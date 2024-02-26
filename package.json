@@ -1,0 +1,19 @@
+{
+  "name": "herp-app",
+  "version": "0.0.1",
+  "description": "The software solution to digitalize your company",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git"
+  },
+  "author": "Johannes Hoffmann",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "bugs": {
+    "url": "https://github.com/herp-app/herp-app/issues"
+  },
+  "homepage": "https://github.com/herp-app/herp-app#readme"
+}
