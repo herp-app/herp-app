@@ -1,0 +1,190 @@
+import ConfigurationGenerator from '../../../../test/ConfigurationGenerator';
+import TestSetup from '../../../../test/TestSetup';
+import { IValues } from '../BaseCollection';
+import { ValidationMode } from '../../schemas/ISchema';
+import FieldBlock, { IFieldBlock } from './FieldBlock';
+
+describe('FieldBlock Tests', () => {
+    const fieldConfiguration: IFieldBlock = {
+        label: 'Test Field',
+        type: "field", 
+        name: "test",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+        fieldType: 'block',
+        description: 'My custom description of this field',
+        optional: false,
+        fields: {
+            headline: {
+                type: "field", 
+                name: "test",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                fieldType: 'string',
+                label: 'The Headline',
+            },
+            text: {
+                type: "field", 
+                name: "test",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                fieldType: 'string',
+                label: 'The Body Text',
+            },
+            author: {
+                type: "field", 
+                name: "test",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                fieldType: 'string',
+                label: 'The Author',
+            },
+        },
+    };
+
+    it('should validate data', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+        const valid = field.validate({validationMode: ValidationMode.create}, { headline: 'Click bait title' });
+        expect(valid).toStrictEqual({ _hid: valid["_hid"], headline: 'Click bait title' });
+    });
+
+    it('should validate optional data', async () => {
+        const field = new FieldBlock({
+            ...fieldConfiguration,
+            optional: true,
+        });
+        const valid = field.validate({validationMode: ValidationMode.create});
+
+        expect(valid).toBeUndefined();
+    });
+
+    it('required field should be optional on update', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+        const valid = field.validate({validationMode: ValidationMode.update}, undefined, { text: 'boring long text...' });
+
+        expect(valid).toStrictEqual({ text: 'boring long text...' });
+    });
+
+    it('should set default value', async () => {
+        const field = new FieldBlock({
+            ...fieldConfiguration,
+            optional: true,
+            defaultValue: "text",
+        });
+        const valid = field.validate({validationMode: ValidationMode.create});
+
+        expect(valid).toStrictEqual('text');
+    });
+
+    it('should throw error on invalid data', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+
+        const data = 'hello world';
+
+        expect(() => {
+            const valid = field.validate({validationMode: ValidationMode.create}, data);
+        }).toThrowError();
+    });
+
+    it('should throw error on empty data', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+
+        expect(() => {
+            const valid = field.validate({validationMode: ValidationMode.create});
+        }).toThrowError();
+    });
+
+    it('should throw error if user data of a block is invalid', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+
+        expect(() => {
+            field.validate({validationMode: ValidationMode.create}, { headline: 2 });
+        }).toThrowError();
+    });
+
+    it('should throw error when more then one block is selected', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+
+        expect(() => {
+            field.validate({validationMode: ValidationMode.create}, { headline: 'hello', text: 'i should only be able to select one D:' });
+        }).toThrowError();
+    });
+
+    it('should protect the fields value on update', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+
+        const value1 = field.validate({validationMode: ValidationMode.create}, { headline: 'My cool Headline' }, { text: 'herp will be the best!' });
+        expect(value1).toStrictEqual({ _hid: value1["_hid"],  headline: 'My cool Headline' });
+
+        const newField = field.protect();
+
+        const value2 = newField.validate({validationMode: ValidationMode.update}, { text: 'The future will be now' }, { author: 'Uncle Bob' });
+        expect(value2).toStrictEqual({ author: 'Uncle Bob' });
+    });
+
+    it('should take initial value of a protected field', async () => {
+        const field = new FieldBlock(fieldConfiguration);
+        field.protect();
+        const value2 = field.validate({validationMode: ValidationMode.create}, { author: 'Turing' });
+        expect(value2).toStrictEqual({ _hid: value2["_hid"],  author: 'Turing' });
+    });
+
+
+    it("should validate forbidden field as undefined", async () => {
+        const field = new FieldBlock({
+            ...fieldConfiguration,
+            optional: true,
+        });
+        field.forbid();
+
+        const valid = field.validate({validationMode: ValidationMode.create}, { text: 'The future will be now' });
+        
+        expect(valid).toBeUndefined();
+    });
+
+
+    it("forbidden field on update should return old value", async () => {
+        const field = new FieldBlock(fieldConfiguration);
+        field.forbid();
+        const valid = field.validate({validationMode: ValidationMode.update}, { text: 'The future will be now' }, { text: 'Uncle Bob' });
+
+        expect(valid).toStrictEqual({ text: 'Uncle Bob' });
+    });
+
+
+    describe("test fieldDocument with references", () => {
+        const test = new TestSetup();
+
+        let field1;
+        let field2;
+
+        beforeAll(async () => {
+            field1 = ConfigurationGenerator.fields.fieldString();
+            test.addConfiguration(field1);
+            field2 = ConfigurationGenerator.fields.fieldNumber();
+            test.addConfiguration(field2);
+
+            await test.beforeAll();
+        });
+        beforeEach(async () => {
+            await test.beforeEach();
+        });
+        afterEach(async () => {
+            await test.afterEach();
+        });
+        afterAll(async () => {
+            await test.afterAll();
+        });
+
+        it("validate content with field documentation with references in configuration", async () => {
+            const configuration: IFieldBlock = ConfigurationGenerator.fields.fieldBlock({
+                name: field1._hid,
+                age: field2._hid,
+            });
+            const field = new FieldBlock(configuration);
+
+            const valid1 = field.validate({validationMode: ValidationMode.create}, {name: "Martin"}) as IValues;
+            expect(valid1).toEqual({_hid: valid1._hid, name: "Martin"});
+
+            const valid2 = field.validate({validationMode: ValidationMode.create}, {age: 22}) as IValues;
+            expect(valid2).toEqual({_hid: valid2._hid, age: 22});
+        });
+    });
+
+});

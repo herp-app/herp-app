@@ -1,0 +1,195 @@
+import * as Joi from 'joi';
+import { StorageTypes } from '../../../adapters/MongoAdapter';
+import { consoleError, isOfType } from '../../utils/helper';
+import HerpId from '../../utils/idProvider/IdProvider';
+import { IValues } from '../BaseCollection';
+import Field, { IField } from '../Field';
+import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
+import SchemaStarter from '../../schemas/SchemaStarter';
+import ValidationError from '../../schemas/ValidationError';
+import ReferenceValue from './ReferenceValue';
+
+export interface IFieldReferenceBackwards extends IField {
+    reference: {
+        type: string;
+        field: string;
+        fieldKey: string;
+        multiple: boolean;
+    };
+}
+
+/**
+ * A field handling string values
+ *
+ * @class FieldReference
+ * @extends {Field}
+ */
+export default class FieldReferenceBackwards extends Field {
+    static fieldType = 'referenceBackwards';
+    
+    public readonly storageType = StorageTypes.Virtual;
+    
+    private _type: string;
+    private readonly _referenceField: string;
+    private readonly _fieldKey: string;
+    private readonly _multiple: boolean;
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
+        .keys({
+            fieldType: Joi.string().valid('referenceBackwards').required(),
+            reference: Joi.object({
+                field: Joi.string(),
+                type: Joi.string(),
+                fieldKey: Joi.string(),
+                multiple: Joi.boolean(),
+            }),
+        })
+        .id('FieldReferenceBackwards');
+
+    static schema = new SchemaStarter("Field__" + FieldReferenceBackwards.fieldType, FieldReferenceBackwards.schemaRaw);
+
+    /**
+     * Creates an instance of FieldReference.
+     * @param {IFieldReferenceBackwards} field configuration of the fields to reference back
+     * @memberof FieldReferenceBackwards
+     */
+    constructor(field: IFieldReferenceBackwards) {
+        super(field, FieldReferenceBackwards.schema);
+        this._referenceField = field.reference.field;
+        this._type = field.reference.type;
+        this._fieldKey = field.reference.fieldKey;
+        this._multiple = field.reference.multiple;
+    }
+
+    public get referenceBackTo(): string {
+        return this._type;
+    }
+
+
+    public get foreignFieldKey(): string {
+        return this._fieldKey;
+    }
+
+    public get multiple(): boolean {
+        return this._multiple;
+    }
+
+    /**
+     * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
+     * It only validates the data structure and not the integrity
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {unknown}
+     * @memberof Field
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
+        const { validationMode } = validationOptions;
+        
+        // its a non changing update - no value should be updated
+        if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is  protected
+        if (validationMode === ValidationMode.update && this._protected && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden but on update return the value before
+        if (
+            this._forbidden 
+            && validationMode === ValidationMode.update 
+            && valueBeforeUpdate !== undefined ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // no value is given
+        if (
+            validationMode !== ValidationMode.update &&
+            this._referenceField !== undefined &&
+            value === undefined &&
+            valueBeforeUpdate === undefined
+        ) {
+            return this._referenceField;
+        }
+
+
+
+        // this field should be reset
+        if (validationMode === ValidationMode.update && value === null) {
+            return undefined;
+        }
+
+
+        // skip validating undefined value when field is optional
+        if (value === undefined && this.optional) {
+            return undefined;
+        }
+
+        // skip validating undefined value when validation mode is special
+        if (value === undefined &&  [
+            ValidationMode.update,
+            ValidationMode.saveLoad,
+            ValidationMode.saveRead,
+        ].indexOf(validationMode) > -1) {
+            return undefined;
+        }
+
+        // validate data
+        // extracting id
+        let id: ReferenceValue;
+        if (value && typeof value === "string") {
+            const hid = new HerpId(this._type, value);
+            id = new ReferenceValue(hid.toString());
+        } else if (value && value instanceof ReferenceValue) {
+            id = value;
+        } else if (value && isOfType<IValues>(value, "_hid")) {
+            // we got the populated data to validate. So create the Reference type and set data
+            id = new ReferenceValue(value._hid as string);
+            try {
+                id.setPopulatedDataRaw(value);
+            } catch (e) {
+                consoleError(e);
+            }
+        } else if (Array.isArray(value) && this._multiple && value.length === 1) {
+            // 1:n backwards relationships are not implemented yet. See issue https://github.com/herp-app/herp-server/issues/220
+            throw new ValidationError({
+                path: this._path, 
+                message: "Backwards reference field works only inside a multiple field. Pleas fix your configuration",
+                value,
+            });
+        } else if (typeof value === "object") {
+            // case it is a ObjectID type
+            const hid = new HerpId(this._type, value.toString());
+            id = new ReferenceValue(hid.toString());
+        } else {
+            throw new ValidationError({
+                path: this._path, 
+                message: "This value is not an id or the populated content of the reference",
+                value,
+            });
+        }
+
+        return id;
+    }
+
+    public getDefinition(): IFieldReferenceBackwards {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldReferenceBackwards.fieldType,
+            reference: {
+                type: this._type,
+                field: this._referenceField,
+                fieldKey: this._fieldKey,
+                multiple: this._multiple,
+            },
+        };
+    }
+}

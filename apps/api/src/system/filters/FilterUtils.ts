@@ -1,0 +1,164 @@
+import { IField } from "../fields/Field";
+import { IFieldMultiple } from "../fields/fields/FieldMultiple";
+import ReferenceValue from "../fields/fields/ReferenceValue";
+import { ISchema } from "../schemas/ISchema";
+import { isOfType } from "../utils/helper";
+
+const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex" | "$gt" | "$gte" | "$lt" | "$lte" | "$exists">} = {
+    "block": ["$eq", "$exists"],
+    "boolean": ["$eq", "$ne"],
+    "string": ["$eq", "$regex", "$exists"],
+    "serial": ["$eq", "$regex"],
+    "enumeration": ["$in", "$exists"],
+    "reference": ["$in", "$exists"],
+    "number": ["$eq", "$gt", "$gte", "$lt", "$lte", "$exists"],
+    "date": ["$gt", "$lt", "$exists"],
+    "multiple": ["$in"],
+};
+
+
+export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter" = "filter", options?: {disable$not?: boolean}): ISchema {
+    let field = {...fieldToFilter};
+
+    let fieldFilters: ISchema = {};
+
+    let conditions = conditionsPerField[field.fieldType] ? conditionsPerField[field.fieldType] : ["$eq"];
+
+    if (field.fieldType === "hid") {
+        field.fieldType = "string";
+    }
+
+    if (!options?.disable$not) {
+        fieldFilters.$not = {
+            ...field,
+            fieldType: "document",
+            name: "not",
+            label: "Not",
+            protected: false,
+            optional: true,
+            defaultValue: undefined,
+            fields: getFiltersForField(fieldToFilter, mode, {disable$not: true}),
+        };
+    }
+
+    // filter mode sets conditions to all conditions
+    if (mode === "filter") {
+        conditions = ["$eq", "$ne", "$in", "$regex", "$gt", "$lt", "$gte", "$lte", "$exists"];
+    }
+
+    if (conditions.includes("$eq")) {
+        fieldFilters.$eq = {
+            ...field,
+            name: "equal",
+            label: "equal",
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? field.defaultValue : undefined,
+        };
+    }
+
+    if (conditions.includes("$ne")) {
+        fieldFilters.$ne = {
+            ...field,
+            name: "notEqual",
+            label: "not equal",
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? field.defaultValue : undefined,
+        };
+    }
+
+    if (conditions.includes("$in")) {
+        let fieldForIn = field;
+
+        if (field.fieldType === "multiple" && isOfType<IFieldMultiple>(field, "items")) {
+            fieldForIn = field.items instanceof ReferenceValue ? field : field.items;
+        }
+
+        fieldFilters.$in = {
+            name: "in",
+            label: "one of",
+            type: "field",
+            fieldType: "multiple",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            optional: true,
+            items: {
+                ...fieldForIn,
+                name: fieldForIn.name,
+                label: fieldForIn.label,
+                protected: false,
+                defaultValue: mode === "form" ? field.defaultValue : undefined,
+            }
+        };
+    }
+
+    if (conditions.includes("$regex") ) {
+        fieldFilters.$regex = {
+                ...field,
+                name: "regex",
+                label: "contains",
+                protected: false,
+                optional: true,
+                defaultValue: mode === "form" ? field.defaultValue : undefined,
+        };
+    }
+
+    if (conditions.includes("$gt")) {
+        fieldFilters.$gt = {
+                ...field,
+                name: "gt",
+                label: "greater than",
+                protected: false,
+                optional: true,
+                defaultValue: mode === "form" ? field.defaultValue : undefined,
+        };
+    }
+
+    if (conditions.includes("$gte")) {
+        fieldFilters.$gte = {
+                ...field,
+                name: "gte",
+                label: "greater than or equal",
+                protected: false,
+                optional: true,
+                defaultValue: mode === "form" ? field.defaultValue : undefined,
+        };
+    }
+
+    if (conditions.includes("$lt")) {
+        fieldFilters.$lt = {
+                ...field,
+                name: "lt",
+                label: "lower than",
+                protected: false,
+                optional: true,
+                defaultValue: mode === "form" ? field.defaultValue : undefined,
+        };
+    }
+
+    if (conditions.includes("$lte")) {
+        fieldFilters.$lte = {
+                ...field,
+                name: "lte",
+                label: "lower than or equal",
+                protected: false,
+                optional: true,
+                defaultValue: mode === "form" ? field.defaultValue : undefined,
+        };
+    }
+
+    if (conditions.includes("$exists") && field.optional === true) {
+        fieldFilters.$exists = {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "exists",
+            label: "exists",
+            protected: false,
+            optional: true,
+            defaultValue: mode === "form" ? true : undefined,
+        };
+    }
+
+    return fieldFilters;
+}

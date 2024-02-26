@@ -1,0 +1,5 @@
+type: bundle
+name: tasks
+label: Tasks
+description: 'Functionality for a simple Todo List'
+icon: check_circle_outline

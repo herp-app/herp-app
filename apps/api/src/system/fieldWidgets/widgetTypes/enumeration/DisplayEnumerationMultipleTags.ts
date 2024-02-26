@@ -1,0 +1,32 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const DisplayEnumerationMultipleTags: IFieldWidgetType = {
+    _hid: "FieldWidgetType.61ee70a5399d147f6693b1ab",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "display",
+    forFieldsOf: "Field__enumeration",
+    name: "tagsDisplay",
+    label: "Tags",
+    multiple: true,
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        colors: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "keyValue",
+            name: "colors",
+            label: "Colors of the tags",
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "color",
+                label: "Color of the tag",
+            }
+        },
+    }
+};
+
+export default DisplayEnumerationMultipleTags;

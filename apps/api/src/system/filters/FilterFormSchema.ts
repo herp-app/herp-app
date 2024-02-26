@@ -1,0 +1,95 @@
+import { ISchema } from "../schemas/ISchema";
+import Schema from "../schemas/Schema";
+import { eachFieldDeep } from "../schemas/SchemaUtils";
+import Filter, { IFilter } from "./Filter";
+import { getFiltersForField } from "./FilterUtils";
+
+
+class FilterFormSchema extends Schema {
+
+    constructor(schema: Schema) {
+        super("FilterForm" + schema.name);
+
+        let filterSchemaToLoad: ISchema = {};
+
+        let labelChain: Array<string> = [];
+        eachFieldDeep(schema, (path, fieldName, field, schemaPath) => {
+
+
+            if (path.length < labelChain.length) {
+                labelChain = labelChain.slice(0, path.length);
+                labelChain[path.length - 1] = field.label;
+            }
+            if (path.length > labelChain.length) {
+                labelChain.push(field.label);
+            }
+            if (path.length === labelChain.length) {
+                labelChain[labelChain.length - 1] = field.label;
+            }
+
+            if (field.fieldType === "document" || field.fieldType === "block") {
+                return;
+            }
+
+            let fieldFilters = getFiltersForField(
+                {
+                    ...field,
+                    label: labelChain.map(text => `{{t(${text})}}`).join(" - "),
+                },
+                "form"
+            );
+
+            // use / as delimiter for nested document paths in filters. Using a dot causes complex problems with the path implementation in the frontend. The frontend then replaces the / to a dot.
+            filterSchemaToLoad[path.join("/")] = {
+                type: "field",
+                fieldType: "block",
+                name: path.join("/"),
+                label: labelChain.map(text => `{{t(${text})}}`).join(" - "),
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                optional: true,
+                fields: fieldFilters,
+                defaultInputWidget: "FieldWidget.624bed69bc690b5417e69724",
+            };
+        });
+        
+        this.load({
+            filters: {
+                name: "filters",
+                label: "Filters",
+                type: "field",
+                fieldType: "multiple",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                defaultInputWidget: "FieldWidget.62611ca7b3c622e42344ce8b",
+                optional: true,
+                items: {
+                    type: "field",
+                    fieldType: "block",
+                    name: "filter",
+                    label: "Filter",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    defaultInputWidget: "FieldWidget.624bed69bc690b5417e69724",
+                    fields: filterSchemaToLoad,
+                }
+            },
+        });
+    }
+
+    getDefinition(): ISchema {
+        let definition = super.getDefinition();
+
+        // remove hid fields added by schema automatically
+        for (const fieldName of Object.keys(definition.filters.items["fields"])) {
+            delete definition.filters.items["fields"][fieldName]["fields"]["_hid"];
+        }
+
+        return definition;
+    }
+
+
+    build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
+        const filterValues = super.build(data, dataBeforeUpdate);
+        return new Filter(filterValues.values as IFilter, this);
+    }
+}
+
+export default FilterFormSchema;

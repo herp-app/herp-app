@@ -1,0 +1,223 @@
+import * as Joi from "joi";
+import { StorageTypes } from "../../adapters/MongoAdapter";
+import { IFieldWidget } from "../fieldWidgets/FieldWidget";
+import HerpId from "../utils/idProvider/IdProvider";
+import BaseCollection, { IValues } from "./BaseCollection";
+import ReferenceValue from "./fields/ReferenceValue";
+import { FieldPath, FieldPosition, IValidationOptions, ValidationMode } from "../schemas/ISchema";
+import SchemaBase from "../schemas/SchemaBase";
+
+interface IFieldBase<Options = IFieldOptions> extends IValues {
+    type: "field";
+    fieldType: string;
+    bundle: string | ReferenceValue<"Bundle">;
+    name: string;
+    label: string;
+    optional?: boolean;
+    description?: string;
+    protected?: boolean;
+    defaultValue?: unknown;
+    forbidden?: boolean;
+    options?: Options;
+    unique?: boolean;
+}
+
+export interface IField<Options = IFieldOptions> extends IFieldBase<Options> {
+    defaultInputWidget?: string;
+    defaultDisplayWidget?:  string;
+}
+
+export interface IFieldPopulated<Options = IFieldOptions> extends IFieldBase<Options> {
+    defaultInputWidget?: IFieldWidget;
+    defaultDisplayWidget?:  IFieldWidget;
+}
+
+export interface IFieldOptions extends IValues {
+    prefix?: string;
+    suffix?: string;
+    disabled?: boolean;
+}
+
+/**
+ * A base field containing identical configurations each field must have.
+ *
+ * @export
+ * @abstract
+ * @class Field
+ * @extends {BaseCollection}
+ */
+export default abstract class Field extends BaseCollection {
+
+    public readonly _hid: HerpId;
+    static fieldType: string;
+    public abstract readonly storageType: StorageTypes;
+    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly name: string;
+    public readonly optional: boolean = false;
+    public readonly  label: string;
+    public readonly  description: string = "";
+    protected  _protected: boolean = false;
+    public readonly  defaultValue: unknown;
+    protected  _path: FieldPath = [];
+    protected  _forbidden: boolean = false;
+    public readonly unique: boolean = false;
+    public readonly options: IFieldOptions;
+    // public readonly defaultInputWidget?: ReferenceValue<"FieldWidget">;
+    // public readonly defaultDisplayWidget?: ReferenceValue<"FieldWidget">;
+    public readonly defaultInputWidget?: string;
+    public readonly defaultDisplayWidget?: string;
+    protected _values: IField;
+    public get values(): IField {
+        return this._values;
+    }
+
+    static schemaOptions: Joi.ObjectSchema = Joi.object().keys({
+        prefix: Joi.string().optional().label("Prefix"),
+        suffix: Joi.string().optional().label("Suffix"),
+        disabled: Joi.boolean().optional().label("Disabled"),
+    }).optional();
+
+
+    static schemaRaw: Joi.ObjectSchema = Joi.object().keys({
+        _hid: Joi.string().optional(),
+        type: Joi.string().required().label("Type"),
+        bundle: Joi.custom((value) => {
+            if (typeof value === "object" && !(value instanceof ReferenceValue)) {
+                console.log("V before", value, "after", value.toString()); 
+            }
+            return value.toString(); 
+        }).required().label("Bundle"),
+        name: Joi.string().required().label("Name"),
+        fieldType: Joi.string().required().label("Field Type"),
+        label: Joi.string().required().label("Label"),
+        description: Joi.string().optional().label("Description"),
+        optional: Joi.boolean().optional().label("Optional"),
+        protected: Joi.boolean().optional().label("Protected").description("Once this field has a value it can not be overwritten anymore"),
+        forbidden: Joi.boolean().optional().label("Forbidden").description("The value of the field is not readable by anyone"),
+        defaultValue: Joi.string().optional().label("Default Value"),
+        options: Field.schemaOptions,
+        defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget"),
+        defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget"),
+        unique: Joi.boolean().optional().label("Unique Values"),
+    })
+    .id('Field');
+
+    static schema: SchemaBase;
+
+
+    /**
+     * Creates an instance of Field.
+     * @param {IField} field  containing the configuration of the field
+     * @param {SchemaBase} schema a schema describing the configuration structure ot the field
+     * @memberof Field
+     */
+    constructor (field: IField, schema: SchemaBase) {
+        super(field, schema);
+        schema.protectField("name");
+        schema.protectField("fieldType");
+        const data = this.schema.build(field).values;
+        this._hid = new HerpId(data._hid as string);
+        this.bundle = field.bundle instanceof ReferenceValue ? field.bundle : new ReferenceValue(field.bundle);
+        this.name = field.name;
+        this.optional = data?.optional ? data.optional as boolean : this.optional;
+        this.label = data.label as string;
+        this.description = data?.description ? data.description as string : undefined;
+        this._protected = data?.protected ? data.protected as boolean : false;
+        this.defaultValue = data?.defaultValue ? data.defaultValue : undefined;
+        this._forbidden = data?.forbidden ? data.forbidden as boolean : undefined;
+        this.unique = data?.unique ? data.unique as boolean : undefined;
+        this.options = data?.options ? data.options as IField["options"] : undefined;
+        this.defaultDisplayWidget = this.values.defaultDisplayWidget;
+        this.defaultInputWidget = this.values.defaultInputWidget;
+    }
+
+
+    public get path() {
+        return this._path;
+    }
+
+    public get protected() {
+        return this._protected;
+    }
+
+    public get forbidden() {
+        return this._forbidden;
+    }
+
+
+    /**
+     * protects this fields value for future overwrites
+     *
+     * @param {FieldPosition} [path]
+     * @memberof Field
+     */
+    public protect(path?: FieldPosition): this {
+        this._protected = true;
+        return this;
+    }
+
+
+    /**
+     * Forbid this field to read or update
+     *
+     * @param {FieldPosition} [path]
+     * @memberof Field
+     */
+    public forbid(path?: FieldPosition) {
+        this._forbidden = true;
+    }
+
+
+    /**
+     * sets the path of this field and the position inside a schema
+     *
+     * @param {FieldPath} path
+     * @memberof Field
+     */
+    public setPath(path: FieldPath) {
+        this._path = path;
+    }
+
+
+    /**
+     * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {unknown}
+     * @memberof Field
+     */
+    abstract validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown;
+
+    /**
+     * returns the definition of the field. A definition is a object containing all settings of the field. The definition can be loaded by a schema.
+     *
+     * @return {*}  {IField}
+     * @memberof Field
+     */
+    public getDefinition(): IField {
+        return {
+            _hid: this._hid ? this._hid.toString() : new HerpId("Field").toString(),
+            name: this.name,
+            label: this.label,
+            type: "field",
+            fieldType: "",
+            bundle: this.bundle,
+            description: this.description,
+            optional: this.optional,
+            protected: this._protected,
+            defaultValue: this.defaultValue,
+            unique: this.unique,
+            forbidden: this._forbidden,
+            options: this.options,
+            defaultDisplayWidget: this.defaultDisplayWidget,
+            defaultInputWidget: this.defaultInputWidget,
+        };
+    }
+
+    getValuesSave(): IField {
+        return super.getValuesSave() as IField;
+    }
+
+}

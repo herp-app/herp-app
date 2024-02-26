@@ -1,0 +1,186 @@
+import { FastifyInstance } from "fastify";
+import Joi = require("joi");
+import ContentResolver from "../../../resolvers/ContentResolver";
+import { IContent } from "../../../system/content/Content";
+import { IFilter } from "../../../system/filters/Filter";
+
+export function routeContent(fastify: FastifyInstance) {
+    // Login
+    fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: {populate: string | string[], populateLevel: number; limit: number, skip: number, sort: string, filter: string }}>({
+        method: 'GET',
+        url: '/content/:bundleName/:entityName',
+        schema: {
+            description: 'Get all contents of a bundle and entity combination',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                bundleName: { type: "string"},
+                entityName: { type: "string"},
+            },
+            querystring: {
+                populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                populateLevel: { type: "number" },
+                limit: { type: "number" },
+                skip: { type: "number" },
+                sort: { type: "string" },
+                filter: { type: "string"},
+            },
+        },
+        handler: async function (request, reply) {
+            const populate = request.query.populate ? Array.isArray(request.query.populate) ? request.query.populate : [request.query.populate] : undefined;
+            const populateLevel = request.query.populateLevel ? request.query.populateLevel : undefined;
+            const limit = request.query.limit ? request.query.limit : undefined;
+            const skip = request.query.skip ? request.query.skip : undefined;
+            const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
+
+            const sortRaw = request.query.sort ? JSON.parse(request.query.sort) : undefined;
+            const sortValidator = Joi.object().pattern(
+                /^/,
+                Joi.number().valid(-1, 1).required(),
+            ).optional();
+            const sort = sortValidator.validate(sortRaw);
+            if (sort.error) {
+                throw sort.error;
+            }
+            
+            const contents = await ContentResolver.getInstance().findContent({
+                user: request.User, 
+                bundle: request.params.bundleName, 
+                entity: request.params.entityName, 
+                populate, 
+                populateLevel,
+                limit, 
+                skip, 
+                sort: sort.value,
+                filter,
+            });
+            
+            reply.status(200).send({
+                data: contents.data,
+                length: contents.length,
+                limit,
+                skip,
+            });
+        }
+    });
+
+
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: {populate: string | string[]; populateLevel: number; }}>({
+        method: 'GET',
+        url: '/content/:bundleName/:entityName/:id',
+        schema: {
+            description: 'Get a content entry with a bundle, entity and id combination',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                bundleName: { type: "string"},
+                entityName: { type: "string"},
+                id: { type: "string"}
+            },
+            querystring: {
+                populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                populateLevel: { type: "number" },
+            },
+        },
+        handler: async function (request, reply) {
+            const populate = request.query.populate ? Array.isArray(request.query.populate) ? request.query.populate : [request.query.populate] : undefined;
+            const populateLevel = request.query.populateLevel ? request.query.populateLevel : undefined;
+            const content = await ContentResolver.getInstance().getContentById({
+                user: request.User,  
+                bundle: request.params.bundleName, 
+                entity: request.params.entityName, 
+                id: request.params.id, 
+                populate,
+                populateLevel,
+            });
+            reply.status(200).send(content);
+        }
+    });
+
+    fastify.route<{Params: { bundleName: string; entityName: string; }}>({
+        method: 'POST',
+        url: '/content/:bundleName/:entityName',
+        schema: {
+            description: 'Create a content with bundle and entity combination',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                bundleName: { type: "string"},
+                entityName: { type: "string"},
+            },
+            body: {},
+        },
+        handler: async function (request, reply) {
+            const content = await ContentResolver.getInstance().createContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, content: request.body as IContent});
+            reply.status(200).send(content);
+        }
+    });
+
+
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }}>({
+        method: 'PUT',
+        url: '/content/:bundleName/:entityName/:id',
+        schema: {
+            description: 'Update a content entry with bundle, entity and id combination',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ],
+              params: {
+                bundleName: { type: "string"},
+                entityName: { type: "string"},
+                id: { type: "string"}
+              }
+        },
+        handler: async function (request, reply) {
+            if (request.params.id) {
+                const content = await ContentResolver.getInstance().updateContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, content: request.body as Partial<IContent>});
+                reply.status(200).send(content);
+            }
+        }
+    });
+
+
+    fastify.route<{Params: { bundleName: string; entityName: string; id: string; }}>({
+        method: 'DELETE',
+        url: '/content/:bundleName/:entityName/:id',
+        schema: {
+            description: 'Deletes a content entry with a bundle, entity and id combination',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                bundleName: { type: "string"},
+                entityName: { type: "string"},
+                id: { type: "string"}
+            },
+        },
+        handler: async function (request, reply) {
+            const content = await ContentResolver.getInstance().deleteContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id});
+            reply.status(200).send(content);
+        }
+    });
+    
+}

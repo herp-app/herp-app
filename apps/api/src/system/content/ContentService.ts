@@ -1,0 +1,236 @@
+import MongoAdapter from "../../adapters/MongoAdapter";
+import { IBundle } from "../bundles/Bundle";
+import BundleService from "../bundles/BundleService";
+import Entity, { IEntityPopulated } from "../entities/Entity";
+import EntityService from "../entities/EntityService";
+import ReferenceValue from "../fields/fields/ReferenceValue";
+import { ISchemaValidationOptions, ValidationMode } from "../schemas/ISchema";
+import { populateByLevel } from "../schemas/SchemaUtils";
+import Filter from "../filters/Filter";
+import { consoleLog, isOfType } from "../utils/helper";
+import HerpId from "../utils/idProvider/IdProvider";
+import { IListResponse, IListSort } from "../utils/query/IQuery";
+import Content  from "./Content";
+import ContentSchema from "./ContentSchema";
+import { Populate } from "../schemas/Population";
+import SchemaService from "../schemas/SchemaService";
+import SchemaCache from "../schemas/SchemaCache";
+
+
+/**
+ * Service singleton to work with content
+ *
+ * @class ContentService
+ */
+class ContentService {
+    private static instance: ContentService;
+
+    private _contentSchemas: Array<ContentSchema> = []; // first implementation that this service holds it's own schemas. can be maybe moved to SchemaService (maybe get problems with recursive imports)
+
+    public static getInstance(): ContentService {
+        if (!ContentService.instance) {
+            ContentService.instance = new ContentService();
+        }
+
+        return ContentService.instance;
+    }
+
+    public async init() {
+        // creates Content instances from all available entities
+        const entities: Array<Entity> = EntityService.getInstance().getEntities().data;
+
+        for (const entity of entities) {
+            try {
+                // populate fields but prevent resolving of field widgets. This will lead into validation errors on ContentSchema creation!
+                let populatedEntity = await populateByLevel({data: entity, noFieldWidgets: true}) as IEntityPopulated;
+                const bundle = await entity.bundle.getPopulatedData();
+                const schema = new ContentSchema(populatedEntity.fields, bundle.name, entity.name);
+                this._contentSchemas.push(schema);
+                SchemaService.getInstance().setSchemaGeneric(schema); // send custom schemas over to SchemaService cause other parts of this software using this api.
+
+                // Send Schema to MongoDB to create MongoDB Schemas
+                MongoAdapter.getInstance().createSchema(this._getCollectionName(bundle.name, entity.name), schema);
+            } catch (e) {
+                   consoleLog("This Content is not valid", e);
+            }
+       }
+    }
+
+    private _getSchema(bundleId: string | ReferenceValue<"Bundle"> | IBundle, entity: string) {
+        const bundle = isOfType<IBundle>(bundleId, "_hid") ? BundleService.getInstance().getBundleById(bundleId._hid.toString())
+        : typeof bundleId === "string" && bundleId.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleId.toString()) 
+        : bundleId instanceof ReferenceValue ? BundleService.getInstance().getBundleById(bundleId.toString())
+        : BundleService.getInstance().getBundleByName(bundleId.toString());
+
+        if (!bundle) {
+            throw new Error(`Error: Wrong data! Bundle ${bundleId} does not exist.`);
+        }
+        
+        return this._contentSchemas.find(currentSchema => currentSchema.bundle === bundle.name && currentSchema.entity === entity);
+    }
+
+    private _getCollectionName(bundleId: string | ReferenceValue<"Bundle">, entity: string): string {
+        const bundle = bundleId.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleId.toString()) : BundleService.getInstance().getBundleByName(bundleId.toString());
+        return `${bundle.name}__${entity}`;
+    }
+    
+
+    /**
+     * Returns all content schemas created from entities
+     *
+     * @return {*}  {Array<ContentSchema>}
+     * @memberof ContentService
+     */
+    getContentSchemas(): Array<ContentSchema> {
+        return this._contentSchemas;
+    }
+
+
+    /**
+     * Returns all content schemas created from entities
+     *
+     * @return {*}  {Array<ContentSchema>}
+     * @memberof ContentService
+     */
+    getContentSchemaByName(bundle: string | ReferenceValue<"Bundle">, entity: string): ContentSchema {
+        return this._getSchema(bundle, entity);
+    }
+
+
+    /**
+     * saves content data by its content identification combination of bundle and entity.
+     *
+     * @param {string} bundle for the name bundle is necessary
+     * @param {string} entity for the name entity is necessary
+     * @param {*} data the data to save. This must be in structure like the schema of the referenced entity.
+     * @return {*}  {Content}
+     * @memberof ContentService
+     */
+    async create(data: Content): Promise<Content> {
+        const schema = this._getSchema(data.bundle, data.entity);
+
+        if (schema) {
+            const content = schema.build(data.values);  // No SaveLoad here because the freshly created content has to be valid strict!
+            await MongoAdapter.getInstance().createDocument(this._getCollectionName(data.bundle, data.entity), content);
+
+            return content;
+        } else {
+            throw new Error("Schema not found");
+        }
+    }
+
+
+    /**
+     * saves content data by its content identification combination of bundle and entity.
+     *
+     * @param {string} bundle for the name bundle is necessary
+     * @param {string} entity for the name entity is necessary
+     * @param {*} data the data to save. This must be in structure like the schema of the referenced entity.
+     * @return {*}  {Content}
+     * @memberof ContentService
+     */
+    async update(id: string, content: Content): Promise<Content> {
+        const schema = this._getSchema(content.bundle, content.entity);
+        if (schema) {
+            const contentToUpdate = schema.build(content.values);
+
+            const contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
+
+            return schema.build(contentUpdated); // No SaveLoad here because the freshly updated content has to be valid strict!
+        } else {
+            throw new Error("Schema not found");
+        }
+    }
+
+    /**
+     * Returns a single Content by its HerpID.
+     *
+     * @param {HerpId} id the id of the content to fetch
+     * @param {ContentSchema} [schema]
+     * @return {*} 
+     * @memberof ContentService
+     */
+    async getByHerpId(id: HerpId, validationOptions?: {validationMode: ValidationMode}) {
+        const types = id.getType().split('__');
+        if (types[0] !== 'Content') {
+            throw new Error(`Error: This id ${id.toString()} is not a Content`);
+        }
+        const bundle = types[1];
+        const entity = types[2];
+        const validation = validationOptions ? validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
+        const contentSchema = this._getSchema(bundle, entity);
+        const content = await MongoAdapter.getInstance().findDocumentById(this._getCollectionName(bundle, entity), id.toString());
+        return contentSchema.build(content, undefined, validation);
+    }
+
+    /**
+     * Returns a single Content by its id and identification combination of bundle and entity.
+     *
+     * @param {string} bundle the bundle name of the identification
+     * @param {string} entity the entity name of the identification
+     * @param {string} id the id of the content to fetch
+     * @return {*}  {Content}
+     * @memberof ContentService
+     */
+    async getByNameAndId(args: {bundle: string, entity: string, id: string,  validationOptions?: {validationMode: ValidationMode} }): Promise<Content> {
+        const {bundle, entity, id} = args;
+        const schema = this._getSchema(bundle, entity);
+        const content = await MongoAdapter.getInstance().findDocumentById(this._getCollectionName(bundle, entity), id);
+        const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
+        const output = schema.build(content, undefined, validationOptions);
+        return output;
+    }
+
+
+    /**
+     * Returns a list of Content with a combination of bundle and entity naming.
+     *
+     * @param {string} bundle the bundle name of the identification
+     * @param {string} entity the entity name of the identification
+     * @param {} args the settings for the request like query stuff and validation options
+     * @return {*}  {Content}
+     * @memberof ContentService
+     */
+    async get(
+        bundle: string, 
+        entity: string, 
+        args?: { 
+            limit?: number; 
+            skip?: number; 
+            sort?: IListSort; 
+            filter?: Filter,
+            validationOptions?: ISchemaValidationOptions,
+            populate?: Populate,
+    }): Promise<IListResponse<Content>> {
+        const schema = this._getSchema(bundle, entity);
+        const contents = await MongoAdapter.getInstance().findDocuments(this._getCollectionName(bundle, entity), schema, {...args, sort: {...args?.sort ? args.sort : {updatedAt: -1}}});
+        const length = await MongoAdapter.getInstance().countDocuments(this._getCollectionName(bundle, entity), schema, args?.filter);
+        const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
+        const schemaCache = new SchemaCache();
+        let outputs: IListResponse<Content> = {
+            data: contents.map(content => schema.build(content, undefined, {...validationOptions, schemaCache})),
+            length,
+        };
+        
+        return outputs;
+    }
+
+
+    /**
+     * Returns a single Content by its id and identification combination of bundle and entity.
+     *
+     * @param {string} bundle the bundle name of the identification
+     * @param {string} entity the entity name of the identification
+     * @param {string} id the id of the content to fetch
+     * @return {*}  {Content}
+     * @memberof ContentService
+     */
+    async deleteByNameAndId(bundle: string, entity: string, id: string): Promise<Content> {
+        const schema = this._getSchema(bundle, entity);
+        const content = await MongoAdapter.getInstance().deleteDocumentById(this._getCollectionName(bundle, entity), id);
+        return schema.build(content);
+    }
+}
+
+// Singleton export
+export default ContentService;

@@ -1,0 +1,203 @@
+import { IBundle } from "../system/bundles/Bundle";
+import BundleService from "../system/bundles/BundleService";
+import PermissionService from "../system/permissions/PermissionService";
+import User from "../system/user/User";
+import * as _ from 'lodash';
+import BundleSchema from "../system/bundles/BundleSchema";
+import SocketService from "../api/websocket/SocketService";
+import { ISchema } from "../system/schemas/ISchema";
+import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
+import FilterService from "../system/filters/FilterService";
+import Schema from "../system/schemas/Schema";
+import FieldService from "../system/fields/FieldService";
+import { populateByLevel } from "../system/schemas/SchemaUtils";
+import SchemaService from "../system/schemas/SchemaService";
+import { IFilter } from "../system/filters/Filter";
+
+
+const permissionRead = PermissionService.getInstance().createPermission({
+    label: "Read a Bundle",
+    type: "allow",
+    schema: "Bundle",
+    actions: ["read"]
+});
+
+const permissionUpdate = PermissionService.getInstance().createPermission({
+    label: "Update a Bundle",
+    type: "allow",
+    schema: "Bundle",
+    actions: ["update"],
+});
+
+const permissionCreate = PermissionService.getInstance().createPermission({
+    label: "Create a Bundle",
+    type: "allow",
+    schema: "Bundle",
+    actions: ["create"],
+});
+
+
+/**
+ * Service singleton to work with bundles
+ *
+ * @class BundleService
+ */
+class BundleResolver {
+    private static instance: BundleResolver;
+    
+    /**
+     * Creates an instance of BundleService.
+     * @memberof BundleService
+     */
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionCreate);
+        permissionService.register(permissionUpdate);
+        permissionService.register(permissionRead);
+    }
+
+    public static getInstance(): BundleResolver {
+        if (!BundleResolver.instance) {
+            BundleResolver.instance = new BundleResolver();
+        }
+
+        return BundleResolver.instance;
+    }
+
+
+    /**
+     * Returns all Bundles for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Array<Bundle>>}
+     * @memberof BundleResolver
+     */
+    public async getBundles(args: {
+        user: User;
+        filter?: IFilter, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<IBundle>>> {
+        const { user, filter, limit, skip, sort } = args;
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+        
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+
+        const filterMask: IFilter = {
+            deleted: {$ne: true},
+            ...filter ? filter : {},
+            ...permissionFilterAddition,
+        };
+
+        const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter: filterMask});
+
+        return {
+            data: permissionReadChecker.applyPermissionOnContents(bundles.data),
+            length: bundles.length,
+        };
+    }
+
+
+    /**
+     * Returns a specific Bundle by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Bundle>}
+     * @memberof BundleResolver
+     */
+    public async getBundleById(id: string, user: User): Promise<Partial<IBundle>> {
+        const roles = await user.getRoles();
+
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const bundle = BundleService.getInstance().getBundleById(id);
+        if (bundle) {
+            return permissionReadChecker.applyPermissionOnContent(bundle);
+        }
+
+        return {};
+    }
+
+
+    /**
+     * Creates a Bundle with user context
+     *
+     * @param {IBundle} bundle
+     * @param {User} user
+     * @return {*}  {Promise<Bundle>}
+     * @memberof BundleResolver
+     */
+    public async createBundle(bundle: IBundle, user: User): Promise<Partial<IBundle>> {
+        const roles = await user.getRoles();
+
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, bundle);
+
+        // get schema with permissions
+        const schema = SchemaService.getInstance().getSchema("bundle");
+        const bundleToCreate = schema.build({
+            ...permissionChecker.applyPermissionOnContent(bundle) as IBundle,
+            type: "bundle",
+            _hid: undefined,
+        });
+        const bundleToReturn = await BundleService.getInstance().createBundle(bundleToCreate.values as IBundle);
+
+         // Trigger events
+         SocketService.getInstance().getNamespace("events").sendEvent({eventName: "bundles:update", payload: new Date()});
+
+
+
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn);
+    }
+
+    /**
+     * Update a Bundle with user context
+     *
+     * @param {IBundle} bundle
+     * @param {User} user
+     * @return {*}  {Promise<Bundle>}
+     * @memberof BundleResolver
+     */
+    public async updateBundle(id: string, bundle: Partial<IBundle>, user: User): Promise<Partial<IBundle>> {
+        const roles = await user.getRoles();
+
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, bundle);
+        const loadedBundle = await BundleService.getInstance().getBundleById(id);
+        const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(bundle);
+
+        const schemaUpdate = SchemaService.getInstance().getSchema("bundle");
+        
+        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
+        const bundleUpdateData = schemaUpdate.build(toUpdateWithPermission as IBundle, loadedBundle.values);
+
+        // perform the update and getting the complete data without handling permission back
+        const bundleToReturn = await BundleService.getInstance().updateBundle(id, bundleUpdateData.values);
+        
+        // Trigger events
+        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "bundles:update", payload: new Date()});
+
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn.values);
+    }
+
+
+    public async getBundleSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
+        const schema = new BundleSchema();
+
+        // Populate form filter to fill with widget data
+        const filterFormSchema = FilterService.getInstance().getFilterFormSchema(schema).getDefinition();
+        const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+        const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
+
+        return {
+            schema: schema.getDefinition(),
+            filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
+        };
+    }
+
+
+}
+
+export default BundleResolver;

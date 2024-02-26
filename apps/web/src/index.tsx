@@ -1,0 +1,47 @@
+import { createRoot } from 'react-dom/client';
+import "./index.css";
+import '@fontsource/roboto/300.css';
+import '@fontsource/roboto/400.css';
+import '@fontsource/roboto/500.css';
+import '@fontsource/roboto/700.css';
+
+import AppGrid from './App';
+import * as serviceWorker from './serviceWorker';
+import Login from "./components/user/Login";
+import Initializer from "./Initializer";
+import { TranslationLoader } from "./components/translation/Translation";
+import { MenuProvider } from "./components/menus/MenuContext";
+import { NotificationProvider } from './components/notifications/NotificationContext';
+import NotificationBar from './components/notifications/NotificationBar';
+import RouteActionMapper from './app/RouteActionMapper';
+
+function App() {
+
+    return (
+      <Initializer>   
+            <Login>
+
+                {/* APP RELEVANT GLOBAL CONTEXTS */}
+                <MenuProvider>
+                <TranslationLoader>
+                <NotificationProvider>
+                    <RouteActionMapper />
+                    <AppGrid />
+                    <NotificationBar />
+                </NotificationProvider>
+                </TranslationLoader>
+                </MenuProvider>
+
+            </Login>
+      </Initializer>
+              
+    );
+};
+
+const container = document.getElementById('root');
+const root = createRoot(container!);
+root.render(<App />);
+
+serviceWorker.unregister();
+
+

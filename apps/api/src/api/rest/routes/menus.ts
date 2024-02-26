@@ -1,0 +1,96 @@
+import { FastifyInstance } from "fastify";
+import MenuResolver from "../../../resolvers/MenuResolver";
+import { IMenu } from "../../../system/menu/Menu";
+
+export function routeMenus(fastify: FastifyInstance) {
+
+
+    // Login
+    fastify.route({
+        method: 'GET',
+        url: '/menus',
+        schema: {
+            description: 'Get all menus',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ]
+        },
+        handler: async function (request, reply) {
+            const menus = await MenuResolver.getInstance().getMenus({user: request.User});
+            reply.status(200).send(menus.data);
+        }
+    });
+
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'GET',
+        url: '/menus/:id',
+        schema: {
+            description: 'Get an menu by id',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                id: { type: "string"}
+            },
+        },
+        handler: async function (request, reply) {
+            const menu = await MenuResolver.getInstance().getMenuById(request.params.id, request.User);
+            reply.status(200).send(menu);
+        }
+    });
+
+    fastify.route<{Body: IMenu}>({
+        method: 'POST',
+        url: '/menus',
+        schema: {
+            description: 'Create an menu',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ]
+        },
+        handler: async function (request, reply) {
+            const menu = await MenuResolver.getInstance().createMenu({...request.body, type: "menu"}, request.User);
+            reply.status(200).send(menu);
+        }
+    });
+
+
+    fastify.route<{Params: { id: string; }, Body: Partial<IMenu>}>({
+        method: 'PUT',
+        url: '/menus/:id',
+        schema: {
+            description: 'Update an menu',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ],
+              params: {
+                  id: { type: "string"}
+              }
+        },
+        handler: async function (request, reply) {
+            if (request.params.id) {
+                const menu = await MenuResolver.getInstance().updateMenu(request.params.id, request.body, request.User);
+                reply.status(200).send(menu);
+            }
+        }
+    });
+
+    
+}

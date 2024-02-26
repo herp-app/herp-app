@@ -1,0 +1,149 @@
+import BundleSchema from "../bundles/BundleSchema";
+import ContextSchema from "../contexts/ContextSchema";
+import DisplaySchema from "../displays/DisplaySchema";
+import EntitySchema from "../entities/EntitySchema";
+import FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema";
+import FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema";
+import FormSchema from "../forms/FormSchema";
+import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema";
+import LayoutSchema from "../layout/LayoutSchema";
+import MenuSchema from "../menu/MenuSchema";
+import MicroserviceSchema from "../microservices/MicroserviceSchema";
+import PermissionSchema from "../permissions/PermissionSchema";
+import PersonaSchema from "../personas/PersonaSchema";
+import ViewSchema from "../views/ViewSchema";
+import NodeTypeMetaSchema from "../workflows/nodes/nodeTypes/NodeTypeMetaSchema";
+import WorkflowSchema from "../workflows/WorkflowSchemas";
+import SchemaBase from "./SchemaBase";
+
+type SchemaRegistry = {
+    bundle?: BundleSchema;
+    fieldWidgetType?: FieldWidgetTypeSchema;
+    fieldWidget?: FieldWidgetSchema;
+    entity?: EntitySchema;
+    form?: FormSchema;
+    view?: ViewSchema;
+    nodeMeta?: NodeTypeMetaSchema;
+    layout?: LayoutSchema;
+    layoutEmbedded?: LayoutEmbeddedSchema;
+    menu?: MenuSchema;
+    persona?: PersonaSchema;
+    workflow?: WorkflowSchema;
+    microservice?: MicroserviceSchema;
+    display?: DisplaySchema;
+    context?: ContextSchema;
+    permission?: PermissionSchema;
+};
+
+class SchemaService {
+    private static instance: SchemaService;
+
+    private _registry: SchemaRegistry = {};
+    private _generics: {[key: string]: SchemaBase} = {};
+    
+    public static getInstance(): SchemaService {
+        if (!SchemaService.instance) {
+            SchemaService.instance = new SchemaService();
+        }
+        
+        return SchemaService.instance;
+    }
+    
+    private constructor() {
+    }
+
+    /**
+     * Adds a generic schema to the registry
+     * @param type 
+     */
+    public setSchemaGeneric(schema: SchemaBase) {
+        // skip all schemas in registry.
+        if (this._registry[schema.name]) {
+            return;
+        }
+
+        this._generics[schema.name] = schema;
+    }
+
+    /**
+     * Get a generic schema without further typings
+     * @param type 
+     * @returns 
+     */
+    public getSchemaGeneric(type: string) : SchemaBase | undefined {
+        if (this._generics[type]) {
+            return this._generics[type];
+        }
+
+        // return also when requested generic schema is in registry 
+        return this.getSchema(type as keyof SchemaRegistry);
+    }
+
+
+    /**
+     * Get a Schema by a defined type
+     * e.g. bundle, menu, permission, etc
+     * @param type 
+     * @returns 
+     */
+    public getSchema<T extends keyof SchemaRegistry>(type: T): SchemaRegistry[T] {
+        const t = type.charAt(0).toLocaleLowerCase() + type.slice(1);
+        if (!this._registry[t]) {            
+            switch (t) {
+                case "bundle":
+                    this._registry.bundle = new BundleSchema();
+                    break;
+                case "fieldWidgetType":
+                    this._registry.fieldWidgetType = new FieldWidgetTypeSchema();
+                    break;
+                case "fieldWidget":
+                    this._registry.fieldWidget = new FieldWidgetSchema();
+                    break;
+                case "entity":
+                    this._registry.entity = new EntitySchema();
+                    break;
+                case "view":
+                    this._registry.view = new ViewSchema();
+                    break;
+                case "form":
+                    this._registry.form = new FormSchema();
+                    break;
+                case "nodeMeta":
+                    this._registry.nodeMeta = new NodeTypeMetaSchema();
+                    break;
+                case "layout":
+                    this._registry.layout = new LayoutSchema();
+                    break;
+                case "layoutEmbedded":
+                    this._registry.layoutEmbedded = new LayoutEmbeddedSchema();
+                    break;
+                case "menu":
+                    this._registry.menu = new MenuSchema();
+                    break;
+                case "persona":
+                    this._registry.persona = new PersonaSchema();
+                    break;
+                case "workflow":
+                    this._registry.workflow = new WorkflowSchema();
+                    break;
+                case "microservice":
+                    this._registry.microservice = new MicroserviceSchema();
+                    break;
+                case "display":
+                    this._registry.display = new DisplaySchema();
+                    break;
+                case "context":
+                    this._registry.context = new ContextSchema();
+                    break;
+                case "permission":
+                    this._registry.permission = new PermissionSchema();
+                    break;
+            }
+        }
+
+
+        return this._registry[t];
+    }
+}
+
+export default SchemaService;

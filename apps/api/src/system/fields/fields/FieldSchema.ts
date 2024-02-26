@@ -1,0 +1,216 @@
+import * as Joi from "joi";
+import { IValues } from "../BaseCollection";
+import Field, { IField } from "../Field";
+import { FieldPosition, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
+import SchemaStarter from "../../schemas/SchemaStarter";
+import FieldIndex from "./index";
+import * as _ from "lodash";
+import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError";
+import { StorageTypes } from "../../../adapters/MongoAdapter";
+
+export interface IFieldSchema extends IField {
+    defaultValue?: IValues;
+}
+
+/**
+ * A field handling schema configurations
+ *
+ * @export
+ * @class FieldSchema
+ * @extends {Field}
+ */
+export default class FieldSchema extends Field {
+
+    static fieldType = "schema";
+    public readonly storageType = StorageTypes.Object;
+
+    static schemaRaw = Field.schemaRaw.keys({
+        fieldType: Joi.string().valid('schema').required(),
+        defaultValue: Joi.object().required().keys().pattern(/./, 
+            Joi.any(),
+        ).min(1).optional(),
+    }).id('FieldSchema');
+
+    static schema = new SchemaStarter("Field__" + FieldSchema.fieldType, FieldSchema.schemaRaw);
+
+
+    private _protectedPaths: Array<string> = [];
+
+    public defaultValue: IValues;
+
+
+    /**
+     * Creates an instance of FieldSchema.
+     * @param {IFieldSchema} field configuration of the fields behavior
+     * @memberof FieldSchema
+     */
+    constructor(field: IFieldSchema) {
+        super(
+            field, 
+            FieldSchema.schema,
+        );
+    }
+
+    /**
+     * protects a value of this field
+     *
+     * @param {FieldPosition} [fieldPath]
+     * @memberof FieldSchema
+     */
+    public protect(fieldPath?: FieldPosition): this {
+        if (!fieldPath) {
+            this._protected = true;
+        } else {
+            this._protectedPaths.push(fieldPath);
+        }
+        return this;
+    }
+
+    
+    /**
+     * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {unknown}
+     * @memberof Field
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+        const { validationMode } = validationOptions;
+        
+        // its a non changing update - no value should be updated
+        if (
+            validationMode === ValidationMode.update  
+            && value === undefined 
+            && valueBeforeUpdate !== undefined
+         ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is  protected
+        if (
+            validationMode === ValidationMode.update 
+            && this._protected 
+            && valueBeforeUpdate !== undefined
+        ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden but on update return the value before
+        if (
+            this._forbidden 
+            && validationMode === ValidationMode.update 
+            && valueBeforeUpdate !== undefined ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // this field should be reset
+        if (
+            validationMode === ValidationMode.update 
+            && value === null
+        ) {
+            return undefined;
+        }
+
+        // return default value if no value is given
+        if (
+            validationMode !== ValidationMode.update  
+            && this.defaultValue !== undefined  
+            && value === undefined 
+            && valueBeforeUpdate === undefined
+        ) {
+            return this.defaultValue;
+        }
+
+        // empty value when keep empty values
+        if (validationOptions.keepEmptyValues && value === null) {
+            return null;
+        }
+
+        // validate data
+        let joi = Joi.object().keys().pattern(/./, 
+            Joi.any(),
+            // Joi.alternatives(FieldIndex.map(classes => classes.schema))
+        );
+
+        // this field is required
+        if (
+            [
+                ValidationMode.update,
+                ValidationMode.saveLoad,
+                ValidationMode.saveRead,
+            ].indexOf(validationMode) === -1
+            && this.optional !== true
+        ) {
+            joi = joi.required().min(1);
+        }
+
+        // validation
+        const joiValidation  = joi.validate(value);
+        if ( joiValidation.error) {
+            throw new ValidationError({
+                path: this._path, 
+                message:  joiValidation.error.details[0].message,
+            });
+        }
+
+        let output: {[key: string]: IField}  =  joiValidation.value;
+
+        // validate each subfield
+        if (validationMode !== ValidationMode.update && output) {
+            for (const [fieldName, fieldConfiguration]of Object.entries(output)) {
+                const fieldSchema = FieldIndex.find(field => field.fieldType === fieldConfiguration.fieldType);
+                if (fieldSchema) {
+                    const joiFieldValidation = fieldSchema.schemaRaw.validate(fieldConfiguration);
+                    if (joiFieldValidation.error) {
+                        const errorDetails = joiFieldValidation.error.details[0];
+                        throw new ValidationError({
+                            path: [...this._path, fieldName, ...errorDetails.path.map(item => item.toString())],   
+                            message: errorDetails.context.message,
+                            type: ValidationErrorType.required,
+                            schemaName: this.name,
+                        });
+                    }
+                } else {
+                    throw new ValidationError({
+                        path: [...this._path, fieldName], 
+                        message: "has a wrong type.",
+                    });
+                }
+                FieldIndex.map(classes => classes.schema);
+            }
+        }
+
+        let protectedValues: IValues = {};
+        for (const protectionPath of this._protectedPaths) {
+            const protectedValue = _.get(valueBeforeUpdate, protectionPath);
+            if (protectedValue) {
+                protectedValues = _.set(protectedValues as IValues, protectionPath, protectedValue);
+            }
+        }
+
+        output = _.merge(valueBeforeUpdate, output, protectedValues);
+
+        if (Object.keys(output).length === 0) {
+            return undefined;
+        }
+
+        return output;
+    }
+
+
+    public getDefinition(): IFieldSchema {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldSchema.fieldType,
+            defaultValue: this.defaultValue,
+        };
+    }
+
+}

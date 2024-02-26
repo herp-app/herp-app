@@ -1,0 +1,106 @@
+import Schema from '../schemas/Schema';
+import FieldService from '../fields/FieldService';
+import SystemConfigurationService from '../configurations/SystemConfigurationService';
+import FieldWidget, { IFieldWidget } from './FieldWidget';
+import FieldReference from '../fields/fields/FieldReference';
+import FieldUnknown from '../fields/fields/FieldUnknown';
+import ValidationError, { ValidationErrorType } from '../schemas/ValidationError';
+import FieldWidgetTypeService from './FieldWidgetTypeService';
+import FieldMultiple from '../fields/fields/FieldMultiple';
+import FieldReferenceMultiple, { IFieldReferenceMultiple } from '../fields/fields/FieldReferenceMultiple';
+
+/**
+ * A Schema that handles Microservice
+ *
+ * @export
+ * @class ServiceSchema
+ * @extends {Schema}
+ */
+export default class FieldWidgetSchema extends Schema {
+    constructor() {
+        super('FieldWidget');
+
+        this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
+        this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+        this.setField("forField", 
+            new FieldReferenceMultiple({
+                ...FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "field")).getValuesSave() as IFieldReferenceMultiple,
+                optional: true,
+            })
+        );
+
+        this.setField(
+            'widgetType',
+            new FieldReference({
+                type: 'field',
+                fieldType: 'reference',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'widgetType',
+                label: 'Widget Type',
+                reference: {
+                    type: "FieldWidgetType" 
+                }
+            }),
+        );
+
+        this.setField("configuration", new FieldUnknown({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "unknown",
+            name: "configuration",
+            label: "Widget Configuration",
+            optional: true,
+        }));
+
+    }
+
+    /**
+     *  Builds a FieldWidget instance containing this schema and the given data
+     *
+     * @param {IValues} data
+     * @return {*}  {FieldWidget}
+     * @memberof FieldWidgetSchema
+     */
+    build(data: IFieldWidget, dataBeforeUpdate?: IFieldWidget): FieldWidget {
+        const fieldsValues = super.build(data, dataBeforeUpdate);
+
+        // Validate configuration based on widgetTypes configurationSchema
+        const widgetType = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(fieldsValues.values.widgetType.toString());
+        let widgetValues: IFieldWidget =  fieldsValues.values as IFieldWidget;
+        if (widgetType?.configurationSchema && data.configuration) {
+            const configurationSchema = new Schema("FieldWidgetConfiguration").setPath(["configuration"]).load(widgetType.configurationSchema);
+            const configuration = configurationSchema.build(data.configuration, dataBeforeUpdate ? dataBeforeUpdate.configuration : undefined);
+            widgetValues.configuration = configuration.values;
+        }
+
+        if (fieldsValues.values.forField) {
+            // Check if forField type is valid with forFieldOf from FieldWidgetType
+            const referencedFieldType = fieldsValues.values.forField.toString().split(".")[0];
+            if (widgetType.multiple) {
+                const multipleField = FieldService.getInstance().getFieldById<FieldMultiple>(fieldsValues.values.forField.toString());
+                if (referencedFieldType !== "Field__multiple" || multipleField.values.items.toString().split(".")[0] !== widgetType.forFieldsOf) {
+                    throw new ValidationError({
+                        path: ["forField"],   
+                        message: `Referenced Field does not match the widgets field type. The widgetType is for Field__multiple with items of ${widgetType.forFieldsOf} types and the referenced field is of type ${referencedFieldType} with items of ${multipleField.values.items.toString().split(".")[0]}`,
+                        type: ValidationErrorType.general,
+                        schemaName: this.name,
+                    });
+                }
+            }
+    
+            if (!widgetType.multiple && referencedFieldType !== widgetType.forFieldsOf) {
+                throw new ValidationError({
+                    path: ["forField"],   
+                    message: `Referenced Field does not match the widgets field type. The widgetType is for ${widgetType.forFieldsOf} types and the referenced field is of type ${referencedFieldType};`,
+                    type: ValidationErrorType.general,
+                    schemaName: this.name,
+                });
+            }
+        }
+
+        return new FieldWidget(widgetValues, this);
+    }
+}

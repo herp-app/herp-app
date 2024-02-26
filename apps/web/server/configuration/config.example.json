@@ -1,0 +1,5 @@
+{
+    "herp": {
+        "backend_uri": "http://localhost:5050"
+    }
+}

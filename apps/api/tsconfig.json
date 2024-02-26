@@ -1,0 +1,19 @@
+{
+  "compilerOptions": {
+    "outDir": "build",
+    "target": "es6",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "skipLibCheck": true,
+    // "esModuleInterop": true, // this setting breaks mongoose to work properly but fix issue with apollo graphql stuff.
+    "sourceMap": true,
+    "typeRoots": ["node_modules/@types"]
+  },
+  "include": [
+    "src/**/**.ts",
+    "test/**/**.ts"
+  ],
+  "exclude": [
+    "node_modules"
+  ]
+}

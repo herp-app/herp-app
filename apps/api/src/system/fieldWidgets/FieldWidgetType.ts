@@ -1,0 +1,70 @@
+
+import BaseCollection, { IValues } from "../fields/BaseCollection";
+import { IFields } from "../fields/fields";
+import ReferenceValue from "../fields/fields/ReferenceValue";
+import { ISchema } from "../schemas/ISchema";
+import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema";
+
+
+export interface IFieldWidgetType extends IValues {
+    type: "fieldWidgetType";
+    bundle: string | ReferenceValue<"Bundle">;
+    name: string;
+    label: string;
+    description?: string;
+    widgetType: "input" | "display";
+    forFieldsOf: IFields["fieldType"];
+    configurationSchema?: ISchema;
+    multiple?: boolean;
+}
+
+
+/**
+ * An entity that contains data and the schema
+ *
+ * @export
+ * @class Microservice
+ * @extends {BaseCollection}
+ */
+export default class FieldWidgetType extends BaseCollection {
+
+    protected _schema: FieldWidgetTypeSchema;
+    protected _values: IFieldWidgetType;
+    public get values(): IFieldWidgetType {
+        return this._values;
+    }
+
+
+    public readonly name: string;
+    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly label: string;
+    public readonly description: string;
+    public readonly widgetType: IFieldWidgetType["widgetType"];
+    public readonly forFieldsOf: IFieldWidgetType["forFieldsOf"];
+    public readonly configurationSchema: IFieldWidgetType["configurationSchema"];
+    public readonly multiple?: boolean;
+
+
+
+    constructor(values: IFieldWidgetType, schema: FieldWidgetTypeSchema) {
+        super(values, schema);
+
+        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.name = this.values.name;
+        this.label = this.values.label;
+        this.description = this.values.description;
+        this.widgetType = this.values.widgetType;
+        this.forFieldsOf = this.values.forFieldsOf;
+        this.configurationSchema = this.values.configurationSchema;
+        this.multiple = this.values.multiple;
+    }
+
+
+    public get schema(): FieldWidgetTypeSchema {
+        return this._schema;
+    }
+
+    getValuesSave(): IFieldWidgetType {
+        return super.getValuesSave() as IFieldWidgetType;
+    }
+}

@@ -1,0 +1,182 @@
+import { HerpId, IValues } from "../app/IApp";
+import * as _ from "lodash";
+import { IBundle } from "../sections/admin/bundles/IBundle";
+import { getUntrackedObject } from "react-tracked";
+/**
+ * Checks if a object is of an typescript type via an unique key
+ *  @param varToBeChecked a object to check
+ *  @param propertyToCheckFor a property of the type the object must have 
+ */
+ export const isOfType = <T>(
+    varToBeChecked: any,
+    propertyToCheckFor: keyof T | ((value: T) => boolean),
+    value?: any | undefined,
+): varToBeChecked is T => {
+    if (typeof propertyToCheckFor=== "function") {
+        return propertyToCheckFor(varToBeChecked as T);
+    }
+
+    if (varToBeChecked === undefined) {
+        return false;
+    }
+    if (value === undefined) {
+        return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
+    }
+
+    return (varToBeChecked as T)[propertyToCheckFor] === value;
+};
+
+
+export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = false) => {
+        const detector = (object: IValues, labelFragment: string) => {
+            if (_.has(object, labelFragment)) {
+                return labelFragment;
+            }
+            return undefined;
+        }
+
+        if (labelField && detector(item, labelField)) {
+            return detector(item, labelField);
+        }
+
+        if (!auto) {
+            return undefined;
+        }
+
+        if (detector(item, "title")) return detector(item, "title");
+        if (detector(item, "label")) return detector(item, "label");
+        if (detector(item, "name")) return detector(item, "name");
+        if (detector(item, "email")) return detector(item, "email");
+        if (detector(item, "number")) return detector(item, "number");
+}
+
+
+export const getLabel = (item: IValues, labelField?: string, separator: string = ", ") => {
+
+    const labelDetector = (object: IValues, labelFragment?: string, auto: boolean = false): string => {
+        const foundLabel = getLabelKey(object, labelFragment, auto);
+
+        if (foundLabel) {
+            return String(_.get(object, foundLabel));
+        }
+    
+        return "";
+    }
+
+    let labelParts: Array<string> = [];
+
+    if (labelField) {
+        const labelFields = labelField.split(",").map(part => part.trim());
+        for (const labelField of labelFields) {
+            let labelToAdd = labelDetector(item, labelField);
+            if (labelToAdd) {
+                labelParts.push(labelToAdd);
+            }
+        }
+    }
+
+    if (labelParts.length > 0) {
+        return labelParts.join(separator);
+    }
+
+    return labelDetector(item, undefined, true);
+}
+
+export function getHid (object: IValues | HerpId): string {
+    return typeof object === "object" && object._hid ? object._hid.toString()
+            : typeof object === "string" ? object
+            : object.toString();
+}
+
+
+export function getBundleName (object: string | IBundle): string {
+    return isOfType<IBundle>(object, "_hid") ? object.name
+            : object.toString();
+}
+
+export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: string, value: unknown) => boolean): IValues {
+    var keysToOmitIndex =  _.keyBy(Array.isArray(keysToOmit) ? keysToOmit : [keysToOmit] ); // create an index object of the keys that should be omitted
+  
+    function omitFromObject(obj2: IValues): IValues { // the inner function which will be called recursively
+      return _.transform(obj2, function(result, value, key) { // transform to a new object
+        if (key in keysToOmitIndex) { // if the key is in the index skip it
+          if (where && where(key, value)) {
+            return;
+          }
+          if (!where) return;
+        }
+
+        if (_.isArray(value)) {
+            result[key] = value.map(val => {
+                if (_.isObject(val) && val.constructor === Object) {
+                    return omitFromObject(val as IValues);
+                }
+                return val;
+            });
+            return;
+        }
+  
+        if (_.isObject(value) && value.constructor === Object) {
+            result[key] = omitFromObject(value as IValues);
+            return;
+        }
+        
+        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+      });
+    }
+    
+    return omitFromObject(obj); // return the inner function result
+  }
+
+
+
+export function capitalizeFirstLetter(string: string): string {
+    return string.charAt(0).toUpperCase() + string.slice(1);
+}
+
+
+export function eachValueDeep<T extends IValues>(obj: T, alter: (value: unknown) => unknown): T {
+    const runner = (value: unknown): unknown => {
+        if (Array.isArray(value)) {
+            return _.map(value, (val) => runner(val));
+        } 
+        
+        if (typeof value === "object" && value) {
+            let output: {[key: string]: unknown} = {};
+            for (const [key, item] of Object.entries(value)) {
+                output[key] = runner(item);
+            }
+            return output;
+        }
+        
+        return alter(value);
+    }
+
+    return runner(obj) as T;
+}
+
+
+// eslint-disable-next-line arrow-parens
+export function untrackDeep<T>(obj: T): T {
+
+    const runner = (value: unknown): unknown => {
+        if (Array.isArray(value)) {
+            return _.map(value, (val) => runner(val));
+        } 
+        
+        if (typeof value === "object" && value?.constructor === Object && value) {
+            const untracked = getUntrackedObject(value);
+            const valueUntracked = untracked ? untracked : value;
+            let output: {[key: string]: unknown} = {};
+            for (const [key, item] of Object.entries(valueUntracked)) {
+                output[key] = runner(item);
+            }
+            return output;
+        }
+        
+        return value;
+    }
+    
+    return runner(obj) as T;
+};
+

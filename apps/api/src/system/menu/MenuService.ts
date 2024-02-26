@@ -1,0 +1,193 @@
+import MenuSchema from "./MenuSchema";
+import Menu, { IMenu } from "./Menu";
+import ConfigurationService from "../configurations/ConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import * as _ from 'lodash';
+import ConfigurationDAO from "../configurations/ConfigurationDAO";
+import { consoleLog } from "../utils/helper";
+import { IListResponse, IListSort } from "../utils/query/IQuery";
+import Filter from "../filters/Filter";
+import { buildQueryParameters } from "../utils/query/QueryUtils";
+import { Query } from "mingo";
+
+
+/**
+ * Service singleton to work with menus
+ *
+ * @class MenuService
+ */
+class MenuService {
+    private static instance: MenuService;
+
+    private menus: Array<Menu> = [];
+
+    public static getInstance(): MenuService {
+        if (!MenuService.instance) {
+            MenuService.instance = new MenuService();
+        }
+
+        return MenuService.instance;
+    }
+
+    public async init() {
+        // Load system menus
+        const systemMenus = SystemConfigurationService.getInstance().getConfigurationsByType("menu");
+        for (const configuration of systemMenus) {
+            const schema = new MenuSchema();
+            schema.protectFields(configuration.protectedFields);
+            try {
+                let newMenu = schema.build(configuration.configuration as IMenu);
+                this.menus.push(newMenu);
+            } catch (e) {
+                console.log("Error in menu", configuration.configuration, e);
+            }
+        }
+
+        // Load menus from configurations
+        const configurationService = ConfigurationService.getInstance();
+        const configMenus = await configurationService.getConfigurationsByType("menu");
+        for (const configuration of configMenus) {
+            this._setMenu(configuration as IMenu);
+        }
+    }
+
+
+    /**
+     * Creates or updates an menu with given data depending if the menu exists already or not.
+     *
+     * @param {IMenu} menuConfiguration
+     * @return {*}  {Menu}
+     * @memberof MenuService
+     */
+    private _setMenu(configuration: IMenu): Menu {
+        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
+        let menuConfiguration = configuration;
+        const schema = new MenuSchema();
+
+
+        // validate data with the menu schema
+        try {
+            const newMenu = schema.build(menuConfiguration);
+
+            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
+            if (!_.isEqual(configuration, newMenu.values)) {
+                menuConfiguration = newMenu.values;
+                saveBack = true;
+            }
+
+
+            const existingMenuArrayIndex = this.menus.findIndex(menu => menu.name === menuConfiguration.name && menu.bundle.toString() === menuConfiguration.bundle.toString());
+
+            if (existingMenuArrayIndex >= 0) {
+                this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
+                if (saveBack) {
+                    ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
+                }
+                return this.menus[existingMenuArrayIndex];
+            } else {
+                this.menus.push(newMenu);
+                if (saveBack) {
+                    ConfigurationDAO.getInstance().set(newMenu.values);
+                }
+                return newMenu;
+            }
+        } catch (e) {
+            consoleLog(`The configuration ${menuConfiguration.name} is not valid`, e);
+        }
+    }
+
+
+    /**
+     * Creates a new menu
+     *
+     * @param {IMenu} menuConfiguration
+     * @return {*}  {Promise<Menu>}
+     * @memberof MenuService
+     */
+    public async createMenu(menuConfiguration: IMenu): Promise<Menu> {
+        const schema = new MenuSchema();
+        const newMenu = schema.build(menuConfiguration);
+
+        const existingMenuArrayIndex = this.menus.findIndex(menu => menu.name === menuConfiguration.name && menu.bundle.toString() === menuConfiguration.bundle.toString()); // name property has to be unique
+
+        if (existingMenuArrayIndex < 0) {
+            this.menus.push(newMenu);
+            await ConfigurationDAO.getInstance().set(newMenu.values);
+            return newMenu;
+        } else {
+            throw new Error(`The Menu ${newMenu.name} can not be created. The menu already exists.`);
+        }
+    }
+
+
+    /**
+     * Updates an existing menu
+     *
+     * @param {IMenu} menuConfiguration
+     * @return {*}  {Promise<Menu>}
+     * @memberof MenuService
+     */
+    public async updateMenu(id: string, menuConfiguration: IMenu): Promise<Menu> {
+
+        const existingMenuArrayIndex = this.menus.findIndex(menu => menu._hid.toString() === id); // name property has to be unique
+
+        if (existingMenuArrayIndex >= 0) {
+            this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
+            await ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
+            return this.menus[existingMenuArrayIndex];
+        } else {
+            throw new Error(`The Menu ${menuConfiguration.name} with the id ${id} does not exist.`);
+        }
+    }
+
+
+
+    /**
+     * Returns a menus with a specific id
+     *
+     * @return {*}  {Array<Menu>}
+     * @memberof MenuService
+     */
+    getMenuById(id: string): Menu {
+        return this.menus.find(menu => menu._hid.toString() === id);
+    }
+
+
+
+    /**
+     * Returns all available menus
+     *
+     * @return {*}  {Array<Menu>}
+     * @memberof MenuService
+     */
+    getMenus(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<Menu> {
+        if (args) {        
+            const queryParams = buildQueryParameters({
+                limit: args.limit,
+                skip: args.skip,
+                sort: args.sort,
+                filter: args.filter,
+            });
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
+            let query = new Query(filter);
+            const menusRaw = this.menus.map(m => m.getValuesSave());
+            let cursor = query.find(menusRaw);
+            const count = query.find(menusRaw).count();
+
+            const list = cursor.all() as Array<Menu>;
+
+            return {
+                data: _.intersectionWith(this.menus, list, (a, b) => a._hid.toString() === b._hid.toString()),
+                length: count,
+            };
+        }
+
+        return {
+            data: this.menus,
+            length: this.menus.length,
+        };
+    }
+}
+
+// Singleton export
+export default MenuService;

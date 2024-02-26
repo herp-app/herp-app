@@ -1,0 +1,617 @@
+import * as Mongoose from 'mongoose';
+import BaseCollection, { IValues } from '../system/fields/BaseCollection';
+import SchemaBase from '../system/schemas/SchemaBase';
+import * as Configs from '../serverconfig';
+import { IDataConfiguration } from '../serverconfig';
+import { alterValueByKeyName, consoleLog, deepOmit, isOfType } from '../system/utils/helper';
+import { eachFieldDeep, eachFieldValueDeep } from '../system/schemas/SchemaUtils';
+import * as _ from 'lodash';
+import HerpId from '../system/utils/idProvider/IdProvider';
+import { IFieldWithSubFields } from '../system/schemas/ISchema';
+import FieldReference from '../system/fields/fields/FieldReference';
+import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple';
+import FieldMultiple, { IFieldMultiple } from '../system/fields/fields/FieldMultiple';
+import Filter from '../system/filters/Filter';
+import FieldReferenceBackwards, { IFieldReferenceBackwards } from '../system/fields/fields/FieldReferenceBackwards';
+import { Populate } from '../system/schemas/Population';
+
+export enum StorageTypes {
+    Boolean = 'boolean',
+    String = 'string',
+    Number = 'number',
+    Date = 'date',
+    Array = 'array',
+    Object = 'object',
+    Reference = 'reference',
+    ReferenceMultiple = 'referenceMultiple',
+    Virtual = 'none',
+}
+
+type Query = Mongoose.Query<
+    Pick<Pick<Mongoose.HydratedDocument<Mongoose.Document<IValues>>, '_id' | 'id'>, '_id' | 'id'>,
+    Mongoose.Document<IValues>
+>;
+export type FilterQuery = Mongoose.FilterQuery<Mongoose.Document<Pick<Mongoose.Document<IValues>, '_id'>>>;
+
+class MongoAdapter {
+    private static _instance: MongoAdapter;
+    private _db: Mongoose.Mongoose;
+    private _dbPatch: Mongoose.Connection;
+    private _models = new Map<string, Mongoose.Model<Mongoose.Document<IValues>>>();
+    private _schemas = new Map<string, SchemaBase>();
+
+
+    private constructor() {}
+
+    public static getInstance(): MongoAdapter {
+        if (!MongoAdapter._instance) {
+            MongoAdapter._instance = new MongoAdapter();
+        }
+
+        return MongoAdapter._instance;
+    }
+
+    public async init(config: IDataConfiguration = Configs.getDatabaseConfig()) {
+        // set mongo settings
+        Mongoose.pluralize(null);
+
+        // connect to default, main database
+        try {
+            this._db = await Mongoose.connect(config.main);
+            consoleLog(`Connected to main database: ${config.main}`);
+        } catch (error) {
+            consoleLog(`Unable to connect to main database: ${config.main}`);
+        }
+
+        // Connect to patch database
+        const versionConnection: string = config.versions || config.main;
+        try {
+            this._dbPatch = await Mongoose.createConnection(versionConnection);
+            consoleLog(`Connected to versions database: ${versionConnection}`);
+        } catch (error) {
+            consoleLog(`Unable to connect to versions database: ${versionConnection}`);
+        }
+    }
+
+    /**
+     * Converts a SchemaBase to the mongoose schema
+     *
+     * @private
+     * @param {SchemaBase} schema
+     * @return {*}  {Mongoose.SchemaDefinition}
+     * @memberof MongoAdapter
+     */
+    private _convertToSchema(schema: SchemaBase, path: Array<string> = [], skipPath?: boolean): Mongoose.SchemaDefinition {
+        const schemaDraft: Mongoose.SchemaDefinition  = { deleted: Boolean };
+        for (const [key, field] of Object.entries(schema.fields)) {
+
+            let fieldDefinition: Mongoose.SchemaTypeOptions<any> = {}; // any here is used by mongoose as well
+
+            // Set the type of each field
+            switch (field.storageType) {
+                case StorageTypes.Boolean:
+                    fieldDefinition.type = Boolean;
+                    break;
+
+                case StorageTypes.String:
+                    fieldDefinition.type = String;
+                    break;
+
+                case StorageTypes.Number:
+                    fieldDefinition.type = Number;
+                    break;
+
+                case StorageTypes.Date:
+                    fieldDefinition.type = Date;
+                    break;
+
+                case StorageTypes.Array:
+                    if (isOfType<IFieldWithSubFields>(field, "getSubSchema")) {
+                        const subSchema = field.getSubSchema();
+
+                        // Skip multiple fields that holding virtual fields
+                        if (subSchema.fields.items.storageType === StorageTypes.Virtual) {
+                            continue;
+                        }
+
+                        schemaDraft[key] = {
+                            type: [
+                                this._convertToSchema(subSchema, [...path, key], true).items
+                            ],
+                            required: !field.optional,
+                            default: undefined,
+                        };
+                        continue;
+                    }
+                    break;
+
+                case StorageTypes.Object:
+                    if (isOfType<IFieldWithSubFields>(field, "getSubSchema")) {
+                        schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]]);
+                        continue;
+                    }
+                    break;
+
+                case StorageTypes.Reference:
+                    if (field instanceof FieldReference) {
+                        fieldDefinition.type = Mongoose.Schema.Types.ObjectId;
+                        if (field.referenceTo.startsWith("Content__")) {
+                            fieldDefinition.ref = field.referenceTo.substring("Content__".length);
+                        } 
+                    }
+
+                    if (field instanceof FieldReferenceMultiple) {
+                        fieldDefinition = {
+                            _objectId: {
+                                type: Mongoose.Schema.Types.ObjectId,
+                                required: true,
+                            },
+                            _document: {
+                                type: Mongoose.Schema.Types.ObjectId,
+                                refPath: [...path,  ...skipPath ? [] : [key], "_model"].join("."),
+                            },
+                            _type: {
+                                type: String,
+                                required: true,
+                            },
+                            _model: {
+                                type: String,
+                            },
+                        };
+                    }
+                    break;
+
+                case StorageTypes.Virtual:
+                    // Do nothing with the mongodb schema on virtual fields... They will be injected via the $lookup in a query later
+                    continue;
+
+                default:
+                    throw new Error('storage type not supported: ' + field.storageType);
+            }
+
+            // Uniqueness
+            if (field.unique) {
+                fieldDefinition.unique = true;
+            }
+
+            schemaDraft[key] = fieldDefinition;
+            
+        }
+
+        return schemaDraft;
+    }
+
+    /**
+     * Handles the population of reference fields - fetches the referenced data
+     *
+     * @private
+     * @param {Query} query a query object to apply the population via mongoose
+     * @param {Mongoose.Schema} [collectionSchema] fields configuration to extract the fields to populate
+     * @param {string} [path=''] chain path of the current position in the fields configuration
+     * @return {*}
+     * @memberof MongoAdapter
+     */
+    private async _populate(results: any[], collectionName: string, populate?: Populate) {
+        const schema = this._schemas.get(collectionName);
+        let output = results;
+        
+        const promises: Array<Promise<any>> = [];
+
+        eachFieldDeep(schema, (path, fieldName, field) => {
+            const promise = new Promise(async (resolve) => {
+                const populateField = async (fieldToCheck, pathToSet) => {
+                    if (fieldToCheck.fieldType === "reference") {
+                        output = await this._models.get(collectionName).populate(
+                            results, 
+                            {
+                                path: pathToSet.join("."),
+                                transform: doc => doc ? doc.toObject() : doc,
+                            });
+                    }
+                    
+                    if (fieldToCheck.fieldType === "referenceMultiple") {
+                        output = await this._models.get(collectionName).populate(
+                            results, 
+                            {
+                                path: [...pathToSet, "_document"].join("."),
+                                transform: doc => doc.toObject(),
+                            });
+                    }
+                };
+                
+                if (populate?.level || (populate?.paths && _.find(populate.paths, (val) => _.isEqual(val, path)))) {
+                    if (isOfType<IFieldMultiple>(field, "items")) {
+                        await populateField(field.items, path);
+                    } else {
+                        await populateField(field, path);
+                    }
+                }
+
+                resolve(output);
+            });
+           
+            promises.push(promise);
+        });
+
+        await Promise.all(promises);
+
+        return output;
+    }
+
+    private _convertToMongoId(herpId: string | Mongoose.Types.ObjectId): Mongoose.Types.ObjectId {
+            const asString = typeof herpId === "object" ? herpId.toString() : herpId;
+            const idParts = asString.split('.');
+            const id = idParts.length === 2 ? idParts[1] : idParts[0];
+            return new Mongoose.Types.ObjectId(id);
+    }
+
+    private _addMongoId(baseCollection: BaseCollection): IValues {
+        let data = {};
+        eachFieldValueDeep(baseCollection, (path, fieldName, field) => {
+            if (!_.has(baseCollection.values, path)) {
+                return;
+            }
+
+            const value = _.cloneDeep(_.get(baseCollection.values, path));
+
+            // Transform _hids to _id
+            if (field.fieldType === "hid") {
+                const id = new HerpId(value as string);
+                const mongoDb = this._convertToMongoId(id.toHexString());
+                _.set(data, [..._.initial(path), "_id"], mongoDb);
+                _.set(data, [..._.initial(path), "_hid"], id.toString());
+                return;
+            }
+
+            // Transform references from _hid format to mongo _id
+            if (field.fieldType === "reference") {
+                const id = new HerpId(value);
+                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                return;
+            }
+
+            // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation
+            if (field.fieldType === "referenceBackwards") {
+                const id = new HerpId(value);
+                _.set(data, [path[0] + "._id", ...path.slice(1)], this._convertToMongoId(id.toHexString()));
+                return;
+            }
+
+            // Transform references from _hid format to mongo specific format
+            if (field.fieldType === "referenceMultiple") {
+                const id = new HerpId(value);
+                _.set(data, path, {
+                    _objectId: this._convertToMongoId(id.toHexString()),
+                    _document: id.getType().startsWith("Content__") ? this._convertToMongoId(id.toHexString()) : undefined,
+                    _model: id.getType().startsWith("Content__") ? id.getType().replace("Content__", "") : undefined,   
+                    _type: id.getType(),
+                });
+                return;
+            }
+
+            _.set(data, path, value);
+        });
+        return data;
+    }
+
+
+    private _removeMongoId(data: IValues): IValues {
+        let d = _.omit(data, ["_id", "__v"]);
+
+        for (const key in d) {
+            if (d[key]) {
+                const sub = d[key];
+                if (Array.isArray(sub)) {
+                    sub.forEach((elem, index) => {
+                        if (typeof elem === "object" && elem.constructor.name === "Object") {
+                            d[key][index] = this._removeMongoId(elem as IValues);
+                        }
+                    });
+                } else if (typeof sub === "object" && sub.constructor.name === "Object") {
+                    d[key] = this._removeMongoId(sub as IValues);
+                }
+            }
+        }
+        return d;
+    }
+
+    private _createAggregation(
+        collectionName: string, 
+        schema: SchemaBase, 
+        fQuery: FilterQuery, 
+        options?: { 
+            aggregationPipeline?: Mongoose.PipelineStage[], 
+            isDocumentCount?: boolean, // when a document count is coming in only resolving for set filter is necessary to speed up query
+        }
+    ) {
+        const selectedModel = this._models.get(collectionName);
+        const lookups: Mongoose.PipelineStage[] = [];
+
+        for (const [fieldName, field] of Object.entries(schema.fields)) {
+
+            // stop procedure when query isDocumentCount and resolve only path needed by the filter query itself
+            if (options?.isDocumentCount && !fQuery.hasOwnProperty(fieldName)) {
+                continue;
+            }
+            
+            if (field.storageType === StorageTypes.Virtual || (field.storageType === StorageTypes.Array &&  isOfType<FieldMultiple>(field, "getSubSchema") && field.getSubSchema()?.fields?.items.storageType === StorageTypes.Virtual)) {
+                const backwardsField = isOfType<FieldMultiple>(field, "getSubSchema")
+                    ? field.getSubSchema().fields.items as FieldReferenceBackwards
+                    : field as FieldReferenceBackwards;
+
+                const schemaName = backwardsField.referenceBackTo;
+                if (schemaName.startsWith("Content__")) {
+                    lookups.push({
+                        $lookup: {
+                            from: schemaName.replace("Content__", ""),
+                            let: {
+                                id: "$_id"
+                            },
+                            pipeline: [
+                                ... backwardsField.multiple ? [{ 
+                                    $addFields: {
+                                        lookupField: {
+                                            $cond: {
+                                                if: {
+                                                    $ne: [ { $type: "$" + backwardsField.foreignFieldKey }, "array" ]
+                                                },
+                                                then: [],
+                                                else: "$" + backwardsField.foreignFieldKey,
+                                            }
+                                        }
+                                    }
+                                }] : [],
+                                {
+                                    $match: {
+                                        $expr: {
+                                            $and: [
+                                                backwardsField.multiple ? {$in: ["$$id", "$lookupField"]}
+                                                : {$eq: ["$$id", "$" + backwardsField.foreignFieldKey]},
+                                            ]
+                                        }
+                                    }
+                                }
+                            ],
+                            as: fieldName,
+                        },
+                    });
+                }
+            }
+        }
+
+        const fQueryWithoutText = _.omit(fQuery, ["$text"]);
+        const fQueryWithCorrectRegex = alterValueByKeyName(fQueryWithoutText, ["$regex"], (key, value) => {
+            return new RegExp(value.toString(), "gi");
+        });
+
+        let query = selectedModel.aggregate([
+            // first add $text because it needs to be in the first pipeline
+            ...fQuery.$text ? [{
+                $match : {
+                    $text: {
+                        $search: fQuery.$text.$search, 
+                        $diacriticSensitive: fQuery.$text.$diacriticSensitive,
+                        $caseSensitive: fQuery.$text.$caseSensitive, 
+                    } 
+                },
+            }] : [],
+            // add all resolved lookups
+            ...lookups,
+            // then add the query without the $text
+            {
+                $match: fQueryWithCorrectRegex,
+            },
+            // add all given pipelines from the functions argument
+            ...options?.aggregationPipeline ? options.aggregationPipeline : [],
+        ]);
+
+        return query;
+    }
+
+    /**
+     * Creates a new Schema
+     *
+     * @param {string} collectionName
+     * @param {SchemaBase} schema
+     * @return {*}
+     * @memberof MongoAdapter
+     */
+    public async createSchema(collectionName: string, schema: SchemaBase) {
+        const mongooseSchema = new Mongoose.Schema<Mongoose.Document<IValues>>(this._convertToSchema(schema));
+
+        // add text index out of all text fields
+        mongooseSchema.index({'$**': 'text'});
+        const newModel = await this._db.model<Mongoose.Document<IValues>>(collectionName, mongooseSchema);
+        this._models.set(collectionName, newModel);
+        this._schemas.set(collectionName, schema);
+    }
+
+    /**
+     * Fetches one entry by an id
+     *
+     * @param {string} collectionName
+     * @param {string} id
+     * @param {*} [fieldsToReturn]
+     * @param {boolean} [populate=true]
+     * @return {*}
+     * @memberof MongoAdapter
+     */
+    public async findDocumentById(
+        collectionName: string,
+        id: string,
+        fieldsToReturn?: any,
+        populate?: Populate,
+    ) {
+        const dbId = this._convertToMongoId(id);
+        const selectedModel = this._models.get(collectionName);
+        let query = selectedModel.findById(dbId, fieldsToReturn ? { fieldsToReturn } : null).lean();
+        let mongooseResults: IValues = await query.exec();
+        let result: IValues = mongooseResults;
+
+        if (populate) {
+            result = (await this._populate([mongooseResults], collectionName, populate))[0];
+        }
+        
+        if (result === null) {
+            throw new Error(`No content found for this request: ${collectionName} and id: ${id}`);
+        }
+
+        return this._removeMongoId(result);
+    }
+
+    /**
+     * Fetches content entries of the given entity
+     *
+     * @param {string} collectionName
+     * @param {FilterQuery} [filterQuery={}]
+     * @param {{limit?: number, skip?: number, sort?: any, fieldsToReturn?: any}} [args]
+     * @param {boolean} [populate=true]
+     * @return {*}
+     * @memberof MongoAdapter
+     */
+    public async findDocuments(
+        collectionName: string,
+        schema: SchemaBase,
+        args?: { limit?: number; skip?: number; sort?: any; fieldsToReturn?: any, filter?: Filter, populate?: Populate, },
+    ) {
+
+        let filter: FilterQuery = {};
+        if (args?.filter) {
+            const filterValuesChanged: IValues = this._addMongoId(args.filter);
+            let filterValues: IValues = {};
+            for (const [key, value] of Object.entries(filterValuesChanged)) {
+                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
+                    continue;
+                }
+
+                filterValues[key] = omittedValue;
+            }
+            filter = filterValues;
+        }
+
+        let fQuery: FilterQuery = {
+            deleted: {$ne: true},
+            ...filter,
+        };
+        
+        const query = this._createAggregation(collectionName, schema, fQuery, {aggregationPipeline: [
+            ...args?.sort ? [{
+                $sort: args.sort
+            }] : [],
+        ]});
+
+        if (args?.skip) {
+            query.skip(args.skip);
+        }
+        if (args?.limit) {
+            query.limit(args.limit);
+        }
+
+        const mongooseResults = await query.exec();
+
+        let results: IValues[] = mongooseResults;
+
+        if (args?.populate) {
+            results = await this._populate(mongooseResults, collectionName, args.populate);
+        }
+
+        return results.map(item => this._removeMongoId(item));
+    }
+
+    /**
+     * Returns the amount of documents, fetched by a query
+     *
+     * @param {string} collectionName
+     * @param {FilterQuery} [filterQuery={}]
+     * @return {*}  {Promise<number>}
+     * @memberof MongoAdapter
+     */
+    public async countDocuments(collectionName: string, schema: SchemaBase, filterQuery?: Filter): Promise<number> {
+
+        let filter: FilterQuery = {};
+        if (filterQuery) {
+            const filterValuesChanged: IValues = this._addMongoId(filterQuery);
+            let filterValues: IValues = {};
+            for (const [key, value] of Object.entries(filterValuesChanged)) {
+                
+                const omittedValue = typeof value === "object" ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
+                    continue;
+                }
+
+                filterValues[key] = omittedValue;
+            }
+            filter = filterValues;
+        }
+
+        let fQuery: FilterQuery = {
+            deleted: {$ne: true},
+            ...filter,
+        };
+
+        const query = this._createAggregation(collectionName, schema, fQuery, {aggregationPipeline: [
+                {
+                    $count: "length",
+                }
+            ],
+            isDocumentCount: true,
+        });
+
+        const mongooseResults = await query.exec();
+
+        return mongooseResults.length === 1 ? mongooseResults[0].length : 0;
+    }
+
+    /**
+     * Creates a new entry of the given entity and returns the id of the created document
+     *
+     * @param {string} collectionName
+     * @param {IValues} data
+     * @return {*}  {Promise<string>}
+     * @memberof MongoAdapter
+     */
+    public async createDocument(collectionName: string, baseCollection: BaseCollection): Promise<IValues> {
+        const selectedModel = this._models.get(collectionName);
+        // transforms _hid to _id
+        let data = this._addMongoId(baseCollection);
+
+        const resultOfCreation = await selectedModel.create(data);
+
+        const resultWithoutId = this._removeMongoId(resultOfCreation.toObject());
+        return resultWithoutId;
+    }
+
+    /**
+     * Updates existing data of the given entity
+     *
+     * @param {string} collectionName
+     * @param {string} id
+     * @param {IValues} data
+     * @memberof MongoAdapter
+     */
+    public async updateDocumentById(collectionName: string, id: string, baseCollection: BaseCollection): Promise<IValues> {
+        const selectedModel = this._models.get(collectionName);
+        let dataToUpdate = this._addMongoId(baseCollection);
+
+        const resultOfUpdate = await selectedModel.findOneAndReplace({_id: {$eq: this._convertToMongoId(id)}}, dataToUpdate, { overwrite: true, new: true });
+        
+        return this._removeMongoId(resultOfUpdate.toObject());
+    }
+
+    /**
+     * Deletes an Entry by setting the deleted flag to true
+     *
+     * @param {string} collectionName
+     * @param {string} id
+     * @memberof MongoAdapter
+     */
+    public async deleteDocumentById(collectionName: string, id: string): Promise<IValues> {
+        const dbId = this._convertToMongoId(id);
+        const selectedModel = this._models.get(collectionName);
+        const deletedDocument = await selectedModel.findByIdAndUpdate({ _id: dbId }, { $set: { deleted: true } });
+        return deletedDocument.toObject();
+    }
+}
+
+export default MongoAdapter;

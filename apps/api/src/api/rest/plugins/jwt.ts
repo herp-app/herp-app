@@ -1,0 +1,47 @@
+import { FastifyInstance } from "fastify";
+import FastifyJwt from "@fastify/jwt";
+import * as Configs from '../../../serverconfig';
+import UserService from "../../../system/user/UserService";
+import User from "../../../system/user/User";
+
+// using declaration merging, add your plugin props to the appropriate fastify interfaces
+declare module 'fastify' {
+    interface FastifyRequest {
+      User: User;
+    }
+  }
+
+export function pluginJwt(fastify: FastifyInstance) {
+
+    fastify.register(FastifyJwt, {
+        secret: Configs.getServerConfigs().jwtSecret,
+        sign: {
+            expiresIn: Configs.getServerConfigs().jwtExpiration,
+        },
+    });
+
+    fastify.addHook("onRequest", async (request, reply) => {
+        
+        const noAuthenticationList: Array<string | RegExp> = [
+            /^\/documentation/,
+            "/users/login",
+            /^\/install/,
+            "/startRunner",
+            "/services/register",
+        ];
+        
+        for (const matcher of noAuthenticationList) {
+            if (request?.routeOptions.url && request.routeOptions.url.match(matcher)) {
+                return;
+            }
+        }
+
+        try {
+            await request.jwtVerify();
+            const user = await UserService.getInstance().getUserById(request.user["id"]);
+            request.User = user;
+        } catch (err) {
+          reply.send(err);
+        }
+      });
+}

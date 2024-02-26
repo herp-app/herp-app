@@ -1,0 +1,81 @@
+import { existsSync } from "fs";
+/**
+ * @file this file initiates the nconf module that will hold configurations for the server.
+ *  The order is:
+ *  #1 Set values via env variables
+ *  #2 Set missing values via args
+ *  #3 Set all missing values with the default config file
+ *  #4 Set missing values via a custom config file.
+ * 
+ */
+
+import * as nconf from "nconf";
+import * as path from "path";
+
+
+// #1 load env
+nconf.env("__");
+
+// #2 load args
+nconf.argv();
+
+
+// #3 load default configurations
+nconf.file(path.join(__dirname, `default.json`));
+
+// #4 load configuration file based on env
+const env = process.env.NODE_ENV ? process.env.NODE_ENV : "dev";
+const configPath = path.join(__dirname, `../../serverconfig/config.${env}.json`);
+if (existsSync(configPath)) {
+    nconf.file(configPath);
+}
+
+
+
+export interface IServerConfigurations {
+  port: number;
+  plugins: Array<string>;
+  jwtSecret: string;
+  jwtExpiration: string;
+  cors?: Array<string> | string | boolean;
+  routePrefix: string;
+  consoleLogging: boolean;
+  version?: number;
+}
+
+export interface IAppConfigurations {
+    workflow: {
+        defaultUser: string;
+    };
+  }
+
+export interface IDataConfiguration {
+  main: string;
+  versions?: string;
+  drafts?: string;
+}
+
+export interface IConfigurationconfigurationManagement {
+  path: string;
+}
+
+export function getDatabaseConfig(): IDataConfiguration {
+  return nconf.get("database");
+}
+
+export function getServerConfigs(): IServerConfigurations {
+  return nconf.get("server");
+}
+
+export function getConfigurationManagement(): IConfigurationconfigurationManagement {
+  return nconf.get("configurationManagement");
+}
+
+export function getAppConfigs(): IAppConfigurations {
+    return nconf.get("app");
+}
+
+export function getConfigurationValues(): {[key: string]: unknown} {
+    return nconf.get("configurationValues");
+}
+

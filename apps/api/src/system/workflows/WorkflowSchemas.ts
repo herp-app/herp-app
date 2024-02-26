@@ -1,0 +1,86 @@
+import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import { IValues } from "../fields/BaseCollection";
+import { IFieldDocument } from "../fields/fields/FieldDocument";
+import FieldMultiple from "../fields/fields/FieldMultiple";
+import FieldNumber from "../fields/fields/FieldNumber";
+import FieldReference from "../fields/fields/FieldReference";
+import FieldString from "../fields/fields/FieldString";
+import FieldService from "../fields/FieldService";
+import Schema from "../schemas/Schema";
+import NodeConfigurationSchema from "./nodes/nodeConfiguration/NodeConfigurationSchema";
+import Workflow, { IWorkflow } from "./Workflow";
+
+/**
+ * A Schema that handles workflows
+ *
+ * @export
+ * @class WorkflowSchema
+ * @extends {Schema}
+ */
+export default class WorkflowSchema extends Schema {
+
+    constructor() {
+        super("Workflow");
+
+        this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
+        this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+
+
+        this.setField("timeout", new FieldNumber({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "number",
+            name: 'timeout',
+            label: "timeout",
+            description: "The maximum time which this workflow can run before it will be aborted in seconds",
+            optional: true,
+            options: {
+                suffix: "seconds"
+            }
+        }));
+
+        this.setField("runAsUser", new FieldReference({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: 'runAsUser',
+            label: "runAsUser",
+            description: "The user which runs this workflow",
+            optional: true,
+            reference: {
+                type: "User",
+            },
+        }));
+
+        this.setField("scope", new FieldMultiple({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "scope",
+            label: "Scope",
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "document",
+                name: "node",
+                label: "Node",
+                fields: new NodeConfigurationSchema().getDefinition(),
+            } as IFieldDocument,
+        }));
+    }
+
+    /**
+     *  Builds an workflow instance containing this schema and the given data
+     *
+     * @param {IValues} data
+     * @return {*}  {Workflow}
+     * @memberof WorkflowSchema
+     */
+    build(data: IWorkflow, dataBeforeUpdate?: IValues): Workflow {
+        const fieldsValues = super.build(data, dataBeforeUpdate);
+        return new Workflow(fieldsValues.values as IWorkflow, this);
+    }
+}

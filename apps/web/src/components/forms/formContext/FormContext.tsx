@@ -1,0 +1,540 @@
+import React, { useCallback } from 'react';
+import { createContainer } from 'react-tracked';
+import * as _ from "lodash";
+import { FormFieldStates, FormValidationModes, IFormFieldState, IFormState } from '../IForm';
+import { IValues } from '../../../app/IApp';
+import { ISchema } from '../../fields/ISchema';
+import { FieldPath } from '../../menus/IMenu';
+import {produce} from "immer";
+import IUser from '../../user/IUser';
+import { socketSend } from '../../../utils/useWebSocket';
+import { schemaRunner } from './schemaRunner';
+import { generateFieldState } from './generateFieldState';
+import { CollaborationEventsClient, IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionFocus, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue } from '../collaboration/IFormCollaborationShared';
+import { ValidationError } from 'yup';
+import { untrackDeep } from '../../../utils/helper';
+import { getFieldValidation } from '../SchemaValidator';
+
+
+// Use socket events also as context events
+// Data structure is everywhere the same: on context, socket as well client or server-side.
+export type FormStateCollaborationActions = 
+    Omit<IFormStateCollaborationActionValue, "collaborationId"> | 
+    Omit<IFormStateCollaborationActionAddMultiple, "collaborationId"> | 
+    Omit<IFormStateCollaborationActionFocus, "collaborationId"> | 
+    Omit<IFormStateCollaborationActionBlock, "collaborationId"> |
+    Omit<IFormStateCollaborationActionRemoveMultiple, "collaborationId">;
+
+
+// Some context actions not needed for collaboration
+export type FormStateActions = {
+    type: "SET_ERROR";
+    error: string;
+    fieldPath: FieldPath;
+} | {
+    type: "REMOVE_ALL_ERRORS";
+} | {
+    type: "CLEAR_COLLABORATION";
+} | {
+    type: "REMOVE_ERROR";
+    fieldPath: FieldPath;
+} | {
+    type: "SHOW_ERROR";
+    fieldPath: FieldPath;
+} | {
+    type: "SET_EDITORS";
+    fieldPath: FieldPath;
+    users: Array<string>;
+} | {
+    type: "TOUCHED";
+    fieldPath: FieldPath;
+} | {
+    type: "VALIDATE_ALL";
+} | {
+    type: "SET_PRESENCE";
+    users: IFormState["presence"];
+} | {
+    type: "SET_COLLABORATORS";
+    users: IFormState["collaborators"];
+} | 
+FormStateCollaborationActions;
+
+const regExpEscape = (expression: string) => {
+    return expression.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
+}
+
+const validateField = (fieldState: IFormFieldState, value: unknown, formConfiguration: IFormState["formConfiguration"], renderedFields: IFormState["renderedFields"]): boolean => {
+    const field = fieldState.field;
+    const validate = 
+        field.fieldType === "block" ?  getFieldValidation({...field, fieldType: "string"}, {mode: formConfiguration.mode})
+        : getFieldValidation(field, {mode: formConfiguration.mode});
+
+    let valid = false;
+    try {
+        const casted = validate.validateSync(value);
+        fieldState.value = casted;
+        fieldState.error = null;
+        valid = true;
+    } catch (e: unknown) {
+        if (e instanceof ValidationError) {
+            if (e.path && renderedFields[e.path]) {
+                renderedFields[e.path].error = e.message;
+            } else {
+                fieldState.error = e.message;
+            }
+        } else {
+            console.log("Unintended error in value validation", e);
+        }
+    }
+
+    return valid;
+}
+
+const reducer = (state: IFormState , action: FormStateActions) => {
+    const newState = produce(state, draftState => {
+
+        const presenceToCollaborator = (draftState: IFormState, editUser: string) => {
+            if (draftState.collaborators.find(editor => editor.user._hid === editUser) === undefined) {
+                const presenceUser = draftState.presence.find(editor2 => editor2.user._hid === editUser);
+                if (presenceUser) {
+                    draftState.collaborators.push(presenceUser);
+                }
+            }
+        }
+
+        switch (action.type) {
+            case "SET_ERROR":
+                draftState.renderedFields[action.fieldPath.join(".")].error = action.error;
+                break;
+            case "REMOVE_ERROR":
+                draftState.renderedFields[action.fieldPath.join(".")].error = null;
+                break;
+            case "REMOVE_ALL_ERRORS":
+                for (const fieldName of Object.keys(draftState.renderedFields)) {
+                    draftState.renderedFields[fieldName].error = null;
+                }
+                break;
+            case "CLEAR_COLLABORATION":
+                for (const fieldName of Object.keys(draftState.renderedFields)) {
+                    draftState.renderedFields[fieldName].edits= [];
+                }
+                break;
+
+            case "SET_BLOCK":
+                const setBlockUser = action.userId ? action.userId : draftState.user._hid;
+                const setBlockPath = action.fieldPath.join(".");
+
+                // Prevent code to run if no real change is requested
+                if (!draftState.renderedFields[setBlockPath]) {
+                    break;
+                }
+                if (action.selectedKey === draftState.renderedFields[setBlockPath].value) {
+                    break;
+                }
+
+                // Set all changed metadata of the field
+                draftState.renderedFields[setBlockPath].value = action.selectedKey;
+                draftState.renderedFields[setBlockPath].changed = true;
+                draftState.renderedFields[setBlockPath].touched = true;
+
+                if (!action.selectedKey) {
+                    return;
+                }
+
+                // Exclude all subpath of the block -> excluded fields will not be added to result object in onSubmit. So only one block tree is excluded: false
+                let pathBlockList: Array<string> = [];
+                for (const fieldPath of Object.keys(draftState.renderedFields)) {
+                    // first check if a child block field added its path to the block list. if yes all child fields will be excluded by the block field itself
+                    if (pathBlockList.filter((value) => fieldPath.startsWith(value)).length > 0) {
+                        continue;
+                    }
+
+                    if (fieldPath.startsWith(setBlockPath)) {
+                        draftState.renderedFields[fieldPath].excluded = true;
+                    }
+
+                    const pathToInclude = [setBlockPath, action.selectedKey].join(".");
+                    if (fieldPath.startsWith(pathToInclude)) {
+                        if (draftState.renderedFields[fieldPath].field.fieldType === "block") {
+                            pathBlockList.push(fieldPath);
+                        }
+                        draftState.renderedFields[fieldPath].excluded = false;
+                    }
+                }
+
+                // Transmit action to collaboration
+                if (draftState.collaborationId && action.source === "local") {
+                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
+                        ...action,
+                        collaborationId: draftState.collaborationId,
+                        userId: setBlockUser,
+                    });
+                }
+
+                // loop through path and check if the set value is inside multiple fields
+                action.fieldPath.forEach((element, key) => {
+                    if (!isNaN(Number(element))) {
+                        // this part is an array so lets update the arrays values
+                        const pathOfArray = action.fieldPath.slice(0, key);
+                        const pathOfValue = action.fieldPath.slice(key, action.fieldPath.length);
+                        const arrayField = draftState.renderedFields[pathOfArray.join(".")];
+                        if (arrayField && typeof arrayField.value === "object") {
+                            _.set(arrayField.value as object, pathOfValue, {});
+                        }
+                    }
+                });
+                
+
+                // SETTING EDIT USER
+                // remove found index to keep set_values on the same field path clean
+                const blockIndex = draftState.renderedFields[setBlockPath].edits.findIndex(editor => editor.userId === setBlockUser)
+                if (blockIndex >= 0) {
+                    draftState.renderedFields[setBlockPath].edits.splice(blockIndex, 1);
+                }
+                // add latest edit to the end of the array
+                draftState.renderedFields[setBlockPath].edits.push({
+                    userId: setBlockUser,
+                });
+                presenceToCollaborator(draftState, setBlockUser);
+
+                break;
+            
+            case "SET_VALUE":
+                const setValuePath = action.fieldPath.join(".");
+                // Skip when field not exists
+                if (!draftState.renderedFields[setValuePath]) {
+                    break;
+                }
+                // skip when value is not changed
+                if (action.value === draftState.renderedFields[setValuePath].value) {
+                    break;
+                }
+
+                // set field meta data
+                draftState.renderedFields[setValuePath].value = action.value;
+                draftState.renderedFields[setValuePath].changed = true;
+                draftState.renderedFields[setValuePath].touched = true;
+
+                // validate new value
+
+                const editUser = action.userId ? action.userId : draftState.user._hid;
+                validateField(draftState.renderedFields[setValuePath], action.value, draftState.formConfiguration, draftState.renderedFields);
+
+                // loop through path and check if the set value is inside multiple fields
+                action.fieldPath.forEach((element, key) => {
+                    if (!isNaN(Number(element))) {
+                        // this part is an array so lets update the arrays values
+                        const pathOfArray = action.fieldPath.slice(0, key);
+                        const pathOfValue = action.fieldPath.slice(key, action.fieldPath.length);
+                        const arrayField = draftState.renderedFields[pathOfArray.join(".")];
+                        if (arrayField && typeof arrayField.value === "object") {
+                            _.set(arrayField.value as object, pathOfValue, action.value);
+                        }
+                    }
+                });
+
+
+                if (action.silent) {
+                    break;
+                }
+                
+                // Transmit action to collaboration
+                if (draftState.collaborationId && action.source === "local") {
+                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
+                        ...action,
+                        value: draftState.renderedFields[setValuePath].value,
+                        collaborationId: draftState.collaborationId,
+                        userId: editUser,
+                    });
+                }
+
+                // SETTING EDIT USER
+                // remove found index to keep set_values on the same field path clean
+                const editIndex = draftState.renderedFields[setValuePath].edits.findIndex(editor => editor.userId === editUser)
+                if (editIndex >= 0) {
+                    draftState.renderedFields[setValuePath].edits.splice(editIndex, 1);
+                }
+                // add latest edit to the end of the array
+                draftState.renderedFields[setValuePath].edits.push({
+                    userId: editUser,
+                });
+                presenceToCollaborator(draftState, editUser);
+                break;
+
+            case "SET_EDITORS":
+                const setEditorsPath = action.fieldPath.join(".");
+                        draftState.renderedFields[setEditorsPath].edits = [
+                            ...action.users.map(userId => ({ userId})),
+                        ];
+                break;
+
+            case "SET_FOCUS":
+                const userToChange = action.userId ? action.userId : draftState.user._hid;
+                // remove all focuses on each field
+                for (const fieldPath of Object.keys(draftState.renderedFields)) {
+                    const foundIndex = draftState.renderedFields[fieldPath].focus.findIndex(({userId}) => userId.toString() === userToChange);
+                    if (foundIndex >= 0) {
+                        draftState.renderedFields[fieldPath].focus.splice(foundIndex, 1);
+                    }
+                }
+
+                // If a path is given then set the new path as focus
+                const setFocusPath = action.fieldPath ? action.fieldPath.join(".") : "";
+                if (draftState.renderedFields[setFocusPath]) {
+                    draftState.renderedFields[setFocusPath].focus.push({userId: userToChange});
+                }
+
+                if (draftState.collaborationId && action.source === "local") {
+                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
+                        ...action,
+                        collaborationId: draftState.collaborationId,
+                        userId: userToChange,
+                    });
+                }
+                break;
+
+            case "TOUCHED":
+                const touchedPath = action.fieldPath.join(".");
+                draftState.renderedFields[touchedPath].touched = true;
+                draftState.renderedFields[touchedPath].errorShow = true;
+                validateField(draftState.renderedFields[touchedPath], draftState.renderedFields[touchedPath].value, draftState.formConfiguration, draftState.renderedFields);
+                break;
+
+            case "SHOW_ERROR":
+                const showErrorPath = action.fieldPath.join(".");
+                draftState.renderedFields[showErrorPath].errorShow = true;
+                break;
+
+            case "ADD_VALUE_TO_MULTIPLE":
+                draftState.renderedFields[action.fieldPath.join(".")].changed = true;
+
+                // find all elements start with the path to get next index
+                const filterSearch = new RegExp("^" + regExpEscape(action.fieldPath.join(".")) + ".[0-9]+$"); // Path regexp to get all keys
+                const arrayEntries = Object.keys(draftState.renderedFields).filter(fieldPath => fieldPath.match(filterSearch)); // All existing entries on that path level
+
+                // get the field from the schema to generate a new value entry
+                const field = _.get(draftState.schema, action.schemaPath);
+                generateFieldState({
+                    field: field.items,
+                    value: action.value ? action.value : "", 
+                    path: [...action.fieldPath, arrayEntries.length.toString()],
+                    renderedFieldsStates: draftState.renderedFields,
+                    schemaPath: [...action.schemaPath, "items"],
+                    formConfiguration: draftState.formConfiguration,
+                });
+
+                // Add the values also to the cumulative array field values
+                const cumulativeArrayPathAdd = action.fieldPath.join(".");
+                const cumulativeValueAdd = draftState.renderedFields[cumulativeArrayPathAdd].value;
+                if (Array.isArray(cumulativeValueAdd)) {
+                    draftState.renderedFields[cumulativeArrayPathAdd].value = [...cumulativeValueAdd, action.value ? action.value : ""];
+                } else {
+                    draftState.renderedFields[cumulativeArrayPathAdd].value = [action.value ? action.value : ""];
+                }
+
+                const editAddValueUser = action.userId ? action.userId : draftState.user._hid;
+                // remove found index
+                const editddValueIndex = draftState.renderedFields[cumulativeArrayPathAdd].edits.findIndex(editor => editor.userId === editAddValueUser)
+                if (editddValueIndex >= 0) {
+                    draftState.renderedFields[cumulativeArrayPathAdd].edits.splice(editddValueIndex, 1);
+                }
+
+                // add latest edit to the end of the array
+                draftState.renderedFields[cumulativeArrayPathAdd].edits.push({
+                    userId: editAddValueUser,
+                });
+
+                if (draftState.collaborationId && action.source === "local") {
+                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
+                        ...action,
+                        collaborationId: draftState.collaborationId,
+                        userId: editAddValueUser,
+                    });
+                }
+
+                presenceToCollaborator(draftState, editAddValueUser);
+                break;
+
+            case "REMOVE_VALUE_FROM_MULTIPLE":
+               draftState.renderedFields[action.fieldPath.slice(0, -1).join(".")].changed = true;
+                if (draftState.renderedFields[action.fieldPath.join(".")]) draftState.renderedFields[action.fieldPath.join(".")].changed = true;
+
+                // find all elements start with the path to get next index
+                const arrayLength = Object.keys(draftState.renderedFields).filter(fieldPath => fieldPath.match(new RegExp("^" + regExpEscape(action.fieldPath.slice(0, -1).join(".")) + ".[0-9]+$")));
+                const keysToRemove = Object.keys(draftState.renderedFields).filter(fieldPath => fieldPath.match(new RegExp("^" + regExpEscape(action.fieldPath.join(".")))));
+                
+                // Remove all keys
+                for (const key of keysToRemove) {
+                    delete draftState.renderedFields[key];
+                }
+
+                // move all indexes after the removed index one step back to fill the gap of the deletion and prevent react for render issues.
+                for (const ePath of arrayLength) {
+                    const elementPath: FieldPath = ePath.split(".");
+                    const currentIndex: number = Number(elementPath[elementPath.length - 1]);
+
+                    if (currentIndex > Number(action.fieldPath[action.fieldPath.length - 1])) {
+                        const keysToSwap = Object.keys(draftState.renderedFields).filter(fieldPath => fieldPath.match(new RegExp("^" + regExpEscape(elementPath.join(".")))));
+                        for (const oldKey of keysToSwap) {
+                            const newKey = oldKey.replace(new RegExp("^" + regExpEscape(elementPath.join("."))), elementPath.slice(0, -1).join(".") + "." + (currentIndex - 1));
+                            draftState.renderedFields[newKey] = draftState.renderedFields[oldKey] ;
+
+                            delete draftState.renderedFields[oldKey];
+                        }
+                    }
+                }
+
+                // delete also from cumulative array value because some field widgets are using this instead of single field blocks
+                const cumulativeArrayPath = action.fieldPath.slice(0, -1).join(".");
+                const cumulativeValue = draftState.renderedFields[cumulativeArrayPath].value;
+                if (Array.isArray(cumulativeValue)) {
+                    const indexToRemove = Number(action.fieldPath[action.fieldPath.length - 1]);
+                    draftState.renderedFields[cumulativeArrayPath].value = cumulativeValue.filter((item, index) => index !== indexToRemove);
+                } else {
+                    draftState.renderedFields[cumulativeArrayPath].value = [];
+                }
+
+                // Set editor
+                const editRemoveValueUser = action.userId ? action.userId : draftState.user._hid;
+                // remove found index
+                const editRemoveValueIndex = draftState.renderedFields[cumulativeArrayPath].edits.findIndex(editor => editor.userId === editRemoveValueUser)
+                if (editRemoveValueIndex >= 0) {
+                    draftState.renderedFields[cumulativeArrayPath].edits.splice(editRemoveValueIndex, 1);
+                }
+
+                // add latest edit to the end of the array
+                draftState.renderedFields[cumulativeArrayPath].edits.push({
+                    userId: editRemoveValueUser,
+                });
+
+                // Transmit change to server
+                if (draftState.collaborationId && action.source === "local") {
+                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
+                        ...action,
+                        collaborationId: draftState.collaborationId,
+                        userId: editRemoveValueUser,
+                    });
+                }
+
+                if (draftState.collaborationId){
+                    presenceToCollaborator(draftState, editRemoveValueUser);
+                }
+                break;
+
+                case "VALIDATE_ALL":
+                    for (const key of Object.keys(draftState.renderedFields)) {
+                        draftState.renderedFields[key].errorShow = true;
+                        validateField(draftState.renderedFields[key], draftState.renderedFields[key].value, draftState.formConfiguration, draftState.renderedFields);
+                    }
+                    break;
+                
+                case "SET_PRESENCE":
+                    draftState.presence = action.users;
+                    break;
+                
+                case "SET_COLLABORATORS":
+                    draftState.collaborators = action.users;
+                    break;
+        }
+    });
+    return newState;
+};
+
+
+
+const stateValueBuilder = (schema: ISchema, values: IValues, formConfiguration: IFormState["formConfiguration"]): FormFieldStates => {
+    // mutable variable
+    let renderedFieldsStates: FormFieldStates = {};
+    schemaRunner({schema, values, path: [], renderedFieldsStates, formConfiguration});
+
+    if (formConfiguration.validateOnLoad) {
+        for (const key of Object.keys(renderedFieldsStates)) {
+            renderedFieldsStates[key].errorShow = true;
+            validateField(renderedFieldsStates[key], renderedFieldsStates[key].value, formConfiguration, renderedFieldsStates);
+        }
+    }
+
+    return renderedFieldsStates;
+}
+
+
+const useFormDispatch = () => {
+    const dispatch = useDispatch();
+    return useCallback((action: FormStateActions) => {
+      const untrackedAction = untrackDeep(action);
+      dispatch(untrackedAction);
+    }, [dispatch]);
+  };
+
+const {
+    Provider: FormProvider,
+    useTrackedState: useFormState,
+    useUpdate: useDispatch,
+} = createContainer<IFormState, (action: FormStateActions) => any, { 
+    name: IFormState["name"];
+    hid: IFormState["hid"];
+    layouts?: IFormState["layouts"];
+    values: IValues;
+    schema: ISchema;
+    user: IUser;
+    collaborationId?: string;
+    formConfiguration?: Partial<IFormState["formConfiguration"]>;
+}>((props) => {
+    const { layouts, hid, name, values, schema, user, collaborationId} = props;
+
+    // Generate Form Schema with only fields appearing in the form
+    let formSchema: ISchema = {};
+    // Create only state for fields inside a form
+    const mainLayout = layouts?.find(layout => layout.for === undefined);
+    if (mainLayout) {
+        for (const element of mainLayout.elements) {
+            if (!element.element) continue;
+            
+            // look in schema if element is available
+            for (const [fieldName, field] of Object.entries(schema)) {
+                const elementHid = typeof element.element === "object" ? element.element._hid.toString() : element.element.toString();
+                if (field._hid === elementHid) {
+                    formSchema[fieldName] = field;
+                }
+            }
+        }
+    }
+
+    if (!mainLayout) {
+        formSchema = schema;
+    }
+
+    const formConfiguration: IFormState["formConfiguration"] = {
+        ...{
+            mode: FormValidationModes.create,
+        },
+        ...(props.formConfiguration ? props.formConfiguration : {}),
+    }
+    
+    const state: IFormState = {
+        layouts, 
+        hid, 
+        name, 
+        liveChanges: [],
+        presence: [],
+        collaborators: [],
+        schema: formSchema,
+        schemaComplete: schema,
+        user,
+        renderedFields: stateValueBuilder(formSchema, values, formConfiguration),
+        initialValues: values,
+        debug: false,
+        collaborationId,
+        formConfiguration,
+    }
+    
+    const [formState, formDispatch] = React.useReducer(reducer, state);
+
+    return [formState, formDispatch];
+});
+
+export {
+    FormProvider,
+    useFormState,
+    useFormDispatch,
+};

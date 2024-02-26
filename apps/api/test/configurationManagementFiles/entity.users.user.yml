@@ -1,0 +1,22 @@
+type: entity
+bundle: system
+name: user
+label: 'User'
+description: 'Users to authenticate'
+fields:
+    email:
+        fieldType: string
+        required: true
+        unique: true
+        label: Email
+        inputWidget: 
+            name: text
+        viewWidget: 
+            name: default
+    password:
+        fieldType: string
+        label: Password
+        inputWidget: 
+            name: password
+        viewWidget: 
+            name: default

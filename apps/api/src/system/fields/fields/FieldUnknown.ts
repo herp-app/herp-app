@@ -1,0 +1,140 @@
+import * as Joi from 'joi';
+import { StorageTypes } from '../../../adapters/MongoAdapter';
+import Field, { IField } from '../Field';
+import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
+import SchemaStarter from '../../schemas/SchemaStarter';
+import ValidationError from '../../schemas/ValidationError';
+
+export interface IFieldUnknown extends IField {}
+
+/**
+ * A field which is a placeholder.
+ * It is commonly used on fields that are available until runtime.
+ *
+ * @export
+ * @class FieldUnknown
+ * @extends {Field}
+ */
+export default class FieldUnknown extends Field {
+    static fieldType = 'unknown';
+    public readonly storageType = StorageTypes.Boolean;
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
+        .keys({
+            fieldType: Joi.string().valid('unknown').required(),
+        })
+        .id('FieldUnknown');
+
+    static schema = new SchemaStarter('Field__' + FieldUnknown.fieldType, FieldUnknown.schemaRaw);
+
+
+    constructor(field: IFieldUnknown) {
+        super(
+            field, 
+            FieldUnknown.schema,
+        );
+    }
+
+    /**
+     * Because this field is just a placeholder, no validation will be run.
+     *
+     * @param {ValidationMode} validationMode
+     * @param {unknown} [value]
+     * @param {unknown} [valueBeforeUpdate]
+     * @return {*}  {unknown}
+     * @memberof FieldUnknown
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
+        const { validationMode } = validationOptions;
+        
+        // its a non changing update - no value should be updated
+        if (
+            validationMode === ValidationMode.update  
+            && value === undefined 
+            && valueBeforeUpdate !== undefined
+        ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is  protected
+        if (
+            validationMode === ValidationMode.update 
+            && this._protected 
+            && valueBeforeUpdate !== undefined
+        ) {
+            return valueBeforeUpdate;
+        }
+
+
+        // this field is forbidden but on update return the value before
+        if (
+            this._forbidden 
+            && validationMode === ValidationMode.update 
+            && valueBeforeUpdate !== undefined ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // no value is given
+        if (
+            validationMode !== ValidationMode.update
+            && this.defaultValue !== undefined  
+            && value === undefined 
+            && valueBeforeUpdate === undefined
+        ) {
+            return this.defaultValue;
+        }
+
+        // this field should be reset
+        if (
+            validationMode === ValidationMode.update 
+            && value === null
+        ) {
+            return undefined;
+        }
+
+        // empty value when keep empty values
+        if (validationOptions.keepEmptyValues && value === null) {
+            return null;
+        }
+
+        // validate data
+        let joi = Joi.any();
+
+        // this field is required
+        if (
+            [
+                ValidationMode.update,
+                ValidationMode.saveLoad,
+                ValidationMode.saveRead,
+            ].indexOf(validationMode) === -1
+            && this.optional !== true
+        ) {
+            joi = joi.required();
+        }
+
+        // validation
+        let output = joi.validate(value);
+        if (output.error) {
+            throw new ValidationError({
+                path: this._path, 
+                message: output.error.details[0].message,
+                value,
+            });
+        }
+        output = output.value;
+
+        return output;
+    }
+
+    public getDefinition(): IFieldUnknown {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldUnknown.fieldType,
+        };
+    }
+}
