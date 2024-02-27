@@ -1,0 +1,337 @@
+import { IBundle } from "../bundles/Bundle";
+import { IEntity } from "../entities/Entity";
+import { IValues } from "../fields/BaseCollection";
+import fields, { IFields } from "../fields/fields";
+import { FieldPosition } from "../schemas/ISchema";
+import { IMenu } from "../menu/Menu";
+import { ITranslation } from "../translations/Translation";
+import { consoleLog } from "../utils/helper";
+import { getSystemId } from "../utils/idProvider/IdProvider";
+
+type SystemConfiguration = {
+    configuration: IValues | IFields | IEntity | IBundle | IMenu | ITranslation;
+    protectedFields: Array<FieldPosition>;
+};
+
+/**
+ * Handles loading and writing of configurations
+ *
+ * @class ConfigurationService
+ */
+class SystemConfigurationService {
+    private static instance: SystemConfigurationService;
+
+
+    private _systemConfigurations: Array<SystemConfiguration> = [];
+    private _externalConfigurations: Array<SystemConfiguration> = [];
+
+    private constructor() {
+
+        // All required system configurations goes here.
+
+        // System Bundle
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "bundle",
+                name: "system",
+                label: "System Bundle",
+                description: "Main functionality for herp",
+                icon: "person",
+            },
+            protectedFields: [
+                "type",
+                "name",
+            ]
+        });
+
+
+        // System Fields Field
+
+        // Field Reference Field
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Field__referenceMultiple.603fa96c6b1f762929c58e60",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "referenceMultiple",
+                name: "field",
+                label: "Field",
+                description: "A Reference to an existing Field",
+                references: [
+                    ...fields.map(instance => ({type: "Field__" + instance.fieldType})),
+                ]
+            },
+            protectedFields: []
+        });
+
+
+        // Deleted Field
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Field__boolean.60758af6c22ee9738dd0898f",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "deleted",
+                fieldType: "boolean",
+                label: "Deleted",
+                optional: true,
+            },
+            protectedFields: [],
+        });
+
+
+        // Fields Object FieldName -> Field 
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Field__keyValue.603fa96c6b1f762929c58e62",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "keyValue",
+                name: "fields",
+                label: "Fields",
+                description: "Add fields to a document",
+                items: "Field__referenceMultiple.603fa96c6b1f762929c58e60", // name: field
+                optional: true,
+            },
+            protectedFields: []
+        });
+
+        // GENERAL FIELDS
+        // bundle
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Field__reference.611cd68087bf126856c05a5d",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "reference",
+                name: "bundle",
+                label: "Bundle",
+                protected: true,
+                reference: {
+                    type: "Bundle",
+                }
+            },
+            protectedFields: [],
+        });
+        
+        // name
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Field__string.611cd68ff5e47a6879d9070e",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "name",
+                label: "Name",
+                protected: true,
+            },
+            protectedFields: [],
+        });
+        
+        // type
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Field__string.611cd6db004a7a68c2c569b0",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "type",
+                label: "Type",
+                protected: true,
+            },
+            protectedFields: [],
+        });
+        
+        // label
+        const labelField = {
+            configuration: {
+                _hid: "Field__string.611cd71361556f68fb9b894d",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "label",
+                label: "Label",
+            },
+            protectedFields: [],
+        };
+        this._systemConfigurations.push(labelField);
+        
+        // description
+        const descriptionField = {
+            configuration: {
+                _hid: "Field__string.611cd7729f4658698208c2b7",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "description",
+                label: "Description",
+                optional: true,
+                defaultInputWidget: "FieldWidget.61e680b6e654c2a409f51d2d",
+            },
+            protectedFields: [],
+        };
+        this._systemConfigurations.push(descriptionField);
+
+        // Default Field Widgets
+        const multiLineFieldWidget = {
+            configuration: {
+                _hid: "FieldWidget.61e680b6e654c2a409f51d2d",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "descriptionWidget",
+                label: "Description Widget",
+                forField: "Field__string.611cd7729f4658698208c2b7",
+                widgetType: "FieldWidgetType.61b9e2a62bc24cb4aa9440e7",
+                configuration: {
+                    autoResize: true,
+                    maxRows: 10,
+                }
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(multiLineFieldWidget);
+
+        
+        
+        // Primary Menu
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Menu.6058c25d2b7824c9382005c7",
+                type: "menu",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "Primary",
+                label: "Primary Menu",
+                action: {
+                    link: "Entity.60225caf44a0b4492923d4f3",
+                }
+            },
+            protectedFields: [
+                "type",
+                "bundle",
+                "name",
+            ]
+        });
+
+        
+        // Admin Menu
+        this._systemConfigurations.push({
+            configuration: {
+                _hid: "Menu.611b822edddd2e37591acf25",
+                type: "menu",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                label: "Admin",
+                name: "admin",
+                action: {
+                    link: "Entity.60225caf44a0b4492923d4f3",
+                }
+            },
+            protectedFields: [
+                "type",
+                "bundle",
+                "name",
+            ]
+        });
+    }
+
+
+    public static getInstance(): SystemConfigurationService {
+        if (!SystemConfigurationService.instance) {
+            SystemConfigurationService.instance = new SystemConfigurationService();
+        }
+
+        return SystemConfigurationService.instance;
+    }
+
+    /**
+     * initiates the SystemConfigurationService.
+     *
+     * @memberof SystemConfigurationService
+     */
+    public init() {
+
+        // initiate all external configurations from other files
+        for (const config of this._externalConfigurations) {
+            this._systemConfigurations.push(config);
+        }
+    }
+
+
+    /**
+     * Returns all configurations of a specific configuration type
+     *
+     * @param {string} type
+     * @return {*}  {Array<IValues>}
+     * @memberof ConfigurationService
+     */
+    public getConfigurationsByType(type: string): Array<{
+        configuration: IValues;
+        protectedFields: Array<FieldPosition>;
+    }> {
+        return this._systemConfigurations.filter(item => item.configuration.type === type);
+    }
+
+
+    /**
+     * Returns the hid of an already created system configuration
+     * This is used to set the dependencies between configurations.
+     *
+     * @param {string} type
+     * @param {string} bundle
+     * @param {string} name
+     * @return {*}  {string}
+     * @memberof SystemConfigurationService
+     */
+    public getHid(type: string, bundle: string, name: string): string {
+        const  bundleLookup = {
+            system: "Bundle.60225c7f7b6d3248e45a5f00",
+        };
+
+        const bundleHid = bundle.startsWith("Bundle.") ? bundle : bundleLookup[bundle];
+
+        const item = this._systemConfigurations.find(entry => entry.configuration.name === name && entry.configuration.type === type && entry.configuration.bundle === bundleHid);
+        if (item) {
+            return item.configuration._hid as string;
+        }
+        const external = this._externalConfigurations.find(entry => entry.configuration.name === name && entry.configuration.type === type && entry.configuration.bundle === bundleHid);
+        if (external) {
+            return external.configuration._hid as string;
+        }
+
+        console.log(`ERROR: getHid could not be resolved with type: ${type}, bundle: ${bundle} and name: ${name}. Maybe order of setConfiguration is incorrect?`);
+    }
+
+
+    /**
+     * Sets any kind of configuration to the system configurations. Takes only impact when set before application boot.
+     *
+     * @param {{
+     *         configuration: IValues;
+     *         protectedFields: Array<FieldPosition>;
+     *     }} config
+     * @memberof SystemConfigurationService
+     */
+    public setConfiguration(externalConfiguration: SystemConfiguration) {
+        this._externalConfigurations.push(externalConfiguration);
+    }
+
+
+    /**
+     * Sets an important configuration directly into the system. An important
+     * configuration is a system relevant configuration.
+     *
+     * @param {SystemConfiguration} config
+     * @memberof SystemConfigurationService
+     */
+    public setSystemRelevantConfiguration(config: SystemConfiguration) {
+        this._systemConfigurations.push(config);
+    }
+
+}
+
+// Singleton export
+export default SystemConfigurationService;

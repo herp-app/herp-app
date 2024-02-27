@@ -1,0 +1,118 @@
+import * as path from 'path';
+import FileAdapter, { FileData } from '../../adapters/FileAdapter';
+import * as configs from '../../serverconfig';
+import { consoleLog, consoleWarn } from '../utils/helper';
+import { IValues } from '../fields/BaseCollection';
+
+class ConfigurationDAO {
+    private static _instance: ConfigurationDAO;
+    private _configurationDir: string = path.join(__dirname, '/../../../', configs.getConfigurationManagement().path);
+    private _fileAdapter: FileAdapter = FileAdapter.getInstance();
+
+    private _configurationFiles: FileData<IValues>[];
+
+    private constructor() {}
+
+    public static getInstance(): ConfigurationDAO {
+        if (!ConfigurationDAO._instance) {
+            ConfigurationDAO._instance = new ConfigurationDAO();
+        }
+
+        return ConfigurationDAO._instance;
+    }
+
+    /**
+     * (Re-)Loads the configurations in the /configurations directory
+     *
+     * @memberof ConfigurationDAO
+     */
+    public async loadConfigurations() {
+        consoleLog(`Loading configurations from ${this._configurationDir}`);
+        const files = await this._fileAdapter.readFilesInDirectory<IValues>(this._configurationDir, ['yml', 'yaml'], true);
+        this._configurationFiles = files.filter((file) => {
+            if (file.data?.type === undefined) {
+                consoleWarn('Invalid configuration: ' + file.fullPath);
+                return false;
+            } else {
+                return true;
+            }
+        });
+    }
+
+    /**
+     * Returns the configuration
+     *
+     * @memberof ConfigurationDAO
+     */
+    public async getAll(type?: string): Promise<Array<IValues>> {
+        const fileData = this._configurationFiles.map((file) => file.data);
+        if (type !== undefined) {
+            return fileData.filter((data) => data.type === type);
+        }
+        return fileData;
+    }
+
+    /**
+     * saves configuration
+     *
+     * @memberof ConfigurationDAO
+     */
+    public async set(data: IValues) {
+        let identifiers: string[] = ['name', 'type'];
+        if (data?.type !== 'bundle') {
+            identifiers.unshift('bundle');
+        }
+
+        identifiers.forEach((identifier) => {
+            if (data[identifier] === undefined) {
+                throw new Error(
+                    'Data which should be saved as a configuration does not have the required identifier. Data: \n' +
+                        data +
+                        '\nIdentifier:' +
+                        identifier,
+                );
+            }
+        });
+
+        const fileToUpdate = this._configurationFiles.find((file) => {
+            return identifiers.every((identifier) => {
+                return file.data[identifier] === data[identifier];
+            });
+        });
+        if (fileToUpdate !== undefined) {
+            this._fileAdapter.writeFile(
+                data,
+                fileToUpdate.path,
+                fileToUpdate.filename,
+                fileToUpdate.fileFormat,
+                identifiers,
+                false,
+            );
+        } else {
+            if (data?.bundle === undefined) {
+                // data is a bundle
+                this._fileAdapter.writeFile(
+                    data,
+                    this._configurationDir + '/' + data.name,
+                    data[identifiers[0]] as string + '.' + data[identifiers[1]] as string,
+                    'yml',
+                    identifiers,
+                    true,
+                );
+            } else {
+                const BundleService = await import( '../bundles/BundleService');
+                const resolvedBundle = BundleService.default.getInstance().getBundleById(data.bundle.toString());
+                this._fileAdapter.writeFile(
+                    data,
+                    this._configurationDir + '/' + (resolvedBundle ? resolvedBundle.name : "unknown"),
+                    data[identifiers[1]] as string + '.' + data[identifiers[2]] as string,
+                    'yml',
+                    identifiers,
+                    true,
+                );
+            }
+        }
+    }
+}
+
+export default ConfigurationDAO;
