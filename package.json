@@ -27,6 +27,7 @@
   "devDependencies": {
     "dotenv-cli": "^7.3.0",
     "nyc": "^15.1.0",
-    "ts-node": "^10.9.2"
+    "ts-node": "^10.9.2",
+    "turbo": "^1.12.4"
   }
 }
