@@ -30,7 +30,7 @@ jobs:
       - name: npm install and test
         run: |
           pnpm install
-          pnpm test -- --testTimeout=50000 --maxWorkers=50% --no-cache
+          pnpm run test -- --testTimeout=50000 --maxWorkers=50% --no-cache
         env:
           CI: true
 
