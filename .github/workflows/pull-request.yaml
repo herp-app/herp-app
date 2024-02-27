@@ -12,7 +12,7 @@ jobs:
     runs-on: self-hosted
     strategy:
       matrix:
-        node-version: [18.x, 20.x]
+        node-version: [20.x, 20.x]
 
     steps:
       - uses: actions/checkout@v4
@@ -41,20 +41,25 @@ jobs:
     runs-on: self-hosted
 
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+    
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 8
 
-    - name: Use Node.js 20.x
-      uses: actions/setup-node@v3
-      with:
-        node-version: 20.x
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20.x
+          cache: 'pnpm'
 
-    - name: pnpm install, build
-      run: |
-        pnpm install
-        pnpm run build
-      env:
-        CI: true
-        MONGOMS_DISABLE_POSTINSTALL: 1
+      - name: pnpm install, build
+        run: |
+          pnpm install
+          pnpm run build
+        env:
+          CI: true
+          MONGOMS_DISABLE_POSTINSTALL: 1
 
 
 
@@ -62,34 +67,39 @@ jobs:
   coverage:
     runs-on: self-hosted
     steps:
-    - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
 
-    - run: |
-        git fetch --no-tags --depth=1 origin ${{ github.base_ref }}
-        git fetch --no-tags --depth=1 origin ${{ github.head_ref }}
-        git checkout origin/${{ github.base_ref }}
-        git checkout origin/${{ github.head_ref }}
-        git checkout ${{ github.sha }}
+      - run: |
+          git fetch --no-tags --depth=1 origin ${{ github.base_ref }}
+          git fetch --no-tags --depth=1 origin ${{ github.head_ref }}
+          git checkout origin/${{ github.base_ref }}
+          git checkout origin/${{ github.head_ref }}
+          git checkout ${{ github.sha }}
 
-    - name: Use Node.js 18.x
-      uses: actions/setup-node@v3
-      with:
-        node-version: 18.x
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 8
 
-    - name: npm run test-coverage
-      run: |
-        pnpm install
-        pnpm run test:coverage -- --testTimeout=50000 --forceExit --maxWorkers=50% --changedSince=origin/${{ github.base_ref }}
-        mkdir -p coverage/workspaces
-        pnpm -r exec bash -c '[ ! -f coverage/coverage-final.json ] && exit 0 || cp coverage/coverage-final.json '$(pwd)'/coverage/workspaces/$(basename $(pwd))-coverage-final.json'
-        npx nyc merge coverage/workspaces coverage/monorepo-coverage.json
-        npx nyc report -t coverage --report-dir coverage --reporter=lcov
-      env:
-        CI: true
-        MONGOMS_DISABLE_POSTINSTALL: 1
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20.x
+          cache: 'pnpm'
 
-    - name: comment coverage result
-      uses: romeovs/lcov-reporter-action@v0.2.21
-      with:
-        github-token: ${{ secrets.GITHUB_TOKEN }}
-        lcov-file: ./coverage/lcov.info
+      - name: npm run test-coverage
+        run: |
+          pnpm install
+          pnpm run test:coverage -- --testTimeout=50000 --forceExit --maxWorkers=50% --changedSince=origin/${{ github.base_ref }}
+          mkdir -p coverage/workspaces
+          pnpm -r exec bash -c '[ ! -f coverage/coverage-final.json ] && exit 0 || cp coverage/coverage-final.json '$(pwd)'/coverage/workspaces/$(basename $(pwd))-coverage-final.json'
+          npx nyc merge coverage/workspaces coverage/monorepo-coverage.json
+          npx nyc report -t coverage --report-dir coverage --reporter=lcov
+        env:
+          CI: true
+          MONGOMS_DISABLE_POSTINSTALL: 1
+
+      - name: comment coverage result
+        uses: romeovs/lcov-reporter-action@v0.2.21
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          lcov-file: ./coverage/lcov.info
