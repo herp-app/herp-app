@@ -1,8 +1,8 @@
 # App Data
 **/untranslated.*.yml
 **/indexes*.yml
-**/configurations/*
-**/serverconfig/*.json
+/apps/api/configurations/*
+/apps/api/serverconfig/*.json
 !**/serverconfig/config.example.json
 !**/serverconfig/config.test.json
 
