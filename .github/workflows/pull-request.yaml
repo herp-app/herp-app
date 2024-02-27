@@ -30,8 +30,7 @@ jobs:
       - name: npm install and test
         run: |
           pnpm install
-          pnpm test -- --clearCache
-          pnpm test -- --testTimeout=50000 --maxWorkers=50%
+          pnpm test -- --testTimeout=50000 --maxWorkers=50% --no-cache
         env:
           CI: true
 
@@ -89,7 +88,7 @@ jobs:
       - name: npm run test-coverage
         run: |
           pnpm install
-          pnpm run test:coverage -- --testTimeout=50000 --forceExit --maxWorkers=50% --changedSince=origin/${{ github.base_ref }}
+          pnpm run test:coverage -- --testTimeout=50000 --forceExit --no-cache --maxWorkers=50% --changedSince=origin/${{ github.base_ref }}
           mkdir -p coverage/workspaces
           pnpm -r exec bash -c '[ ! -f coverage/coverage-final.json ] && exit 0 || cp coverage/coverage-final.json '$(pwd)'/coverage/workspaces/$(basename $(pwd))-coverage-final.json'
           npx nyc merge coverage/workspaces coverage/monorepo-coverage.json
