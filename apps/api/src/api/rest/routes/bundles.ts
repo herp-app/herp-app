@@ -9,7 +9,7 @@ export function routeBundles(fastify: FastifyInstance) {
     // Login
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/bundles',
+        url: '/api/api/bundles',
         schema: {
             description: 'Get all bundles',
             tags: ['bundles'],
@@ -50,7 +50,7 @@ export function routeBundles(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/bundles/:id',
+        url: '/api/api/bundles/:id',
         schema: {
             description: 'Get a bundle by id',
             tags: ['bundles'],
@@ -72,7 +72,7 @@ export function routeBundles(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/bundles',
+        url: '/api/api/bundles',
         schema: {
             description: 'Create a bundle',
             tags: ['bundles'],
@@ -92,7 +92,7 @@ export function routeBundles(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/bundles/:id',
+        url: '/api/api/bundles/:id',
         schema: {
             description: 'Update a bundle',
             tags: ['bundles'],
@@ -117,7 +117,7 @@ export function routeBundles(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
-        url: '/bundles/schema',
+        url: '/api/api/bundles/schema',
         schema: {
             tags: ['bundles'],
             description: 'Get bundle schema',

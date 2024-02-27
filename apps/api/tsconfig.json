@@ -1,11 +1,11 @@
 {
   "compilerOptions": {
-    "outDir": "build",
+    "outDir": "../../build/herp-app/app",
+    "rootDir": "src",
     "target": "es6",
     "module": "commonjs",
     "moduleResolution": "node",
     "skipLibCheck": true,
-    // "esModuleInterop": true, // this setting breaks mongoose to work properly but fix issue with apollo graphql stuff.
     "sourceMap": true,
     "typeRoots": ["node_modules/@types"]
   },
@@ -14,6 +14,8 @@
     "test/**/**.ts"
   ],
   "exclude": [
-    "node_modules"
+    "node_modules",
+    "test/**/**.ts",
+    "src/**/**.spec.ts"
   ]
 }

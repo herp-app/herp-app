@@ -1,5 +1,5 @@
 {
-  "name": "herp-frontend",
+  "name": "web",
   "description": "hERP",
   "version": "0.1.0",
   "private": true,
@@ -8,6 +8,7 @@
     "@emotion/styled": "^11.10.0",
     "@fontsource/roboto": "^4.5.8",
     "@lexical/react": "^0.12.2",
+    "@lexical/utils": "^0.13.1",
     "@mui/icons-material": "^5.8.4",
     "@mui/lab": "^5.0.0-alpha.93",
     "@mui/material": "^5.9.3",
@@ -19,6 +20,7 @@
     "axios": "^0.27.2",
     "classnames": "^2.3.1",
     "date-fns": "^2.29.1",
+    "dnd-core": "^16.0.1",
     "immer": "^9.0.15",
     "lexical": "^0.12.2",
     "lodash": "^4.17.21",
@@ -44,10 +46,10 @@
     "yup": "^1.0.2"
   },
   "scripts": {
-    "start": "react-scripts start",
-    "build": "react-scripts build",
-    "test": "react-scripts test",
-    "test-coverage": "react-scripts test --coverage --watchAll=false",
+    "dev": "react-scripts start",
+    "build": "BUILD_PATH='../../build/herp-app/app/ui' react-scripts build",
+    "test": "react-scripts test --watchAll=false",
+    "test:coverage": "react-scripts test --coverage --watchAll=false",
     "eject": "react-scripts eject"
   },
   "eslintConfig": {

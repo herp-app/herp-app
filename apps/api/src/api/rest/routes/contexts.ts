@@ -11,7 +11,7 @@ export function routeContexts(fastify: FastifyInstance) {
     // Login
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/contexts',
+        url: '/api/contexts',
         schema: {
             description: 'Get all contexts of the requesting user',
             tags: ['contexts'],
@@ -53,7 +53,7 @@ export function routeContexts(fastify: FastifyInstance) {
 
     // fastify.route<{Params: { id: string; }}>({
     //     method: 'GET',
-    //     url: '/entities/:id',
+    //     url: '/api/entities/:id',
     //     schema: {
     //         description: 'Get an entity by id',
     //         tags: ['entities'],
@@ -75,7 +75,7 @@ export function routeContexts(fastify: FastifyInstance) {
 
     // fastify.route({
     //     method: 'POST',
-    //     url: '/entities',
+    //     url: '/api/entities',
     //     schema: {
     //         description: 'Create an entity',
     //         tags: ['entities'],
@@ -95,7 +95,7 @@ export function routeContexts(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }, Body: IContext["data"]}>({
         method: 'PUT',
-        url: '/contexts/:id',
+        url: '/api/contexts/:id',
         schema: {
             description: 'Update a Context',
             tags: ['contexts'],
@@ -120,7 +120,7 @@ export function routeContexts(fastify: FastifyInstance) {
 
     // fastify.route({
     //     method: 'GET',
-    //     url: '/entities/schema',
+    //     url: '/api/entities/schema',
     //     schema: {
     //         tags: ['entities'],
     //         description: 'Get entity schema',

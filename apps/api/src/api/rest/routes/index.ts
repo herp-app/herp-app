@@ -19,9 +19,9 @@ import { routeFieldWidgets } from "./fieldWidgets";
 import { routeDisplays } from "./displays";
 import { routeContexts } from "./contexts";
 import { routePersonas } from "./personas";
+import { routeUi } from "./ui";
 
 export function registerRoutes(fastify: FastifyInstance) {
-
     routeUsers(fastify);
     routeInstall(fastify);
     routeBundles(fastify);
@@ -42,4 +42,5 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeFormsCollaboration(fastify);
     routeWorkflows(fastify);
     routeContexts(fastify);
+    routeUi(fastify);
 }

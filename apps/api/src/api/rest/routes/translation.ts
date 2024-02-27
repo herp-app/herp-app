@@ -7,7 +7,7 @@ export function routeTranslations(fastify: FastifyInstance) {
     // Login
     fastify.route({
         method: 'GET',
-        url: '/translations',
+        url: '/api/translations',
         schema: {
             description: 'Get a list of available contries with translations',
             tags: ['translations'],
@@ -27,7 +27,7 @@ export function routeTranslations(fastify: FastifyInstance) {
 
     fastify.route<{Params: { language: string; }}>({
         method: 'GET',
-        url: '/translations/:language',
+        url: '/api/translations/:language',
         schema: {
             description: 'Get all translations of a language',
             tags: ['translations'],
@@ -50,7 +50,7 @@ export function routeTranslations(fastify: FastifyInstance) {
  
     fastify.route<{Params: { language: string; }, Body: {stringId: string}}>({
         method: 'POST',
-        url: '/translations/:language',
+        url: '/api/translations/:language',
         schema: {
             description: 'Translate a specific text id',
             tags: ['translations'],

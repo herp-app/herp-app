@@ -4,7 +4,7 @@ import NodeResolver from '../../../resolvers/NodeResolver';
 export function routeNodes(fastify: FastifyInstance) {
     fastify.route({
         method: 'GET',
-        url: '/nodes',
+        url: '/api/nodes',
         schema: {
             description: 'Get all nodes',
             tags: ['workflows'],
@@ -23,7 +23,7 @@ export function routeNodes(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'GET',
-        url: '/nodes/:id',
+        url: '/api/nodes/:id',
         schema: {
             description: 'Get an node by id',
             tags: ['workflows'],

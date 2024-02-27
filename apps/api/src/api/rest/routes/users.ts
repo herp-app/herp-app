@@ -10,7 +10,7 @@ export function routeUsers(fastify: FastifyInstance) {
     // Login
     fastify.route({
         method: 'POST',
-        url: '/users/login',
+        url: '/api/users/login',
         schema: {
             description: 'Get own user data',
             tags: ['users'],
@@ -39,7 +39,7 @@ export function routeUsers(fastify: FastifyInstance) {
     // User Info
     fastify.route({
         method: 'GET',
-        url: '/users/info',
+        url: '/api/users/info',
         schema: {
             description: 'Get own user data',
             tags: ['users'],

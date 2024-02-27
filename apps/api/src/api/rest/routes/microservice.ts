@@ -6,7 +6,7 @@ import { buildQueryParameters } from '../../../system/utils/query/QueryUtils';
 export function routeMicroservices(fastify: FastifyInstance) {
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/services',
+        url: '/api/services',
         schema: {
             description: 'Get a list of all services',
             tags: ['microservices'],
@@ -45,7 +45,7 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/services/register',
+        url: '/api/services/register',
         schema: {
             description: 'Registers a new microservice',
             tags: ['microservices'],
@@ -59,7 +59,7 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'GET',
-        url: '/services/install/:id',
+        url: '/api/services/install/:id',
         schema: {
             description: 'Check installation for a microservice',
             tags: ['microservices'],
@@ -81,7 +81,7 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'POST',
-        url: '/services/install/:id',
+        url: '/api/services/install/:id',
         schema: {
             description: 'Install a microservice',
             tags: ['microservices'],
@@ -104,7 +104,7 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
-        url: '/services/schema',
+        url: '/api/services/schema',
         schema: {
             tags: ['microservices'],
             description: 'Get microservice schema',

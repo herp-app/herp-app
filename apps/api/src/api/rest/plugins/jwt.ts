@@ -24,10 +24,14 @@ export function pluginJwt(fastify: FastifyInstance) {
         
         const noAuthenticationList: Array<string | RegExp> = [
             /^\/documentation/,
-            "/users/login",
+            "/api/users/login",
             /^\/install/,
-            "/startRunner",
-            "/services/register",
+            "/api/startRunner",
+            "/api/services/register",
+        ];
+
+        const authenticationList: Array<string | RegExp> = [
+            "/api"
         ];
         
         for (const matcher of noAuthenticationList) {
@@ -36,12 +40,17 @@ export function pluginJwt(fastify: FastifyInstance) {
             }
         }
 
-        try {
-            await request.jwtVerify();
-            const user = await UserService.getInstance().getUserById(request.user["id"]);
-            request.User = user;
-        } catch (err) {
-          reply.send(err);
+        for (const matcher of authenticationList) {
+            if (request?.routeOptions.url && request.routeOptions.url.match(matcher)) {
+                try {
+                    await request.jwtVerify();
+                    const user = await UserService.getInstance().getUserById(request.user["id"]);
+                    request.User = user;
+                    return;
+                } catch (err) {
+                  reply.send(err);
+                }
+            }
         }
-      });
+    });
 }

@@ -10,7 +10,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
     
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/fieldWidgets/types',
+        url: '/api/fieldWidgets/types',
         schema: {
             description: 'Get all fieldWidgetTypes',
             tags: ['fields'],
@@ -52,7 +52,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/fieldWidgets/types/:id',
+        url: '/api/fieldWidgets/types/:id',
         schema: {
             description: 'Get a fieldWidgetType by id',
             tags: ['fields'],
@@ -76,7 +76,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
 
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/fieldWidgets',
+        url: '/api/fieldWidgets',
         schema: {
             description: 'Get all fieldWidgets',
             tags: ['fields'],
@@ -118,7 +118,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/fieldWidgets/:id',
+        url: '/api/fieldWidgets/:id',
         schema: {
             description: 'Get a fieldWidget by id',
             tags: ['fields'],
@@ -140,7 +140,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/fieldWidgets',
+        url: '/api/fieldWidgets',
         schema: {
             description: 'Create a field widget',
             tags: ['fields'],
@@ -160,7 +160,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/fieldWidgets/:id',
+        url: '/api/fieldWidgets/:id',
         schema: {
             description: 'Update a field widget',
             tags: ['fields'],

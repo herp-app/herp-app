@@ -8,7 +8,7 @@ export function routeLayouts(fastify: FastifyInstance) {
     // Layout
     fastify.route({
         method: 'GET',
-        url: '/layouts',
+        url: '/api/layouts',
         schema: {
             description: 'Get all layouts',
             tags: ['layouts'],
@@ -28,7 +28,7 @@ export function routeLayouts(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/layouts/:id',
+        url: '/api/layouts/:id',
         schema: {
             description: 'Get an layout by id',
             tags: ['layouts'],
@@ -50,7 +50,7 @@ export function routeLayouts(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/layouts',
+        url: '/api/layouts',
         schema: {
             description: 'Create an layout',
             tags: ['layouts'],
@@ -70,7 +70,7 @@ export function routeLayouts(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/layouts/:id',
+        url: '/api/layouts/:id',
         schema: {
             description: 'Update an layout',
             tags: ['layouts'],
@@ -96,7 +96,7 @@ export function routeLayouts(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
-        url: '/layouts/embedded',
+        url: '/api/layouts/embedded',
         schema: {
             description: 'Get all layout embedded',
             tags: ['layouts'],
@@ -116,7 +116,7 @@ export function routeLayouts(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/layouts/embedded/:id',
+        url: '/api/layouts/embedded/:id',
         schema: {
             description: 'Get an layout embedded by id',
             tags: ['layouts'],
@@ -138,7 +138,7 @@ export function routeLayouts(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
-        url: '/layouts/schema',
+        url: '/api/layouts/schema',
         schema: {
             tags: ['layouts'],
             description: 'Get layouts schema',

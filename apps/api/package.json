@@ -1,5 +1,5 @@
 {
-  "name": "herp-server",
+  "name": "api",
   "version": "0.8.3",
   "description": "The server component of herp",
   "license": "",
@@ -14,14 +14,15 @@
     "nodejs"
   ],
   "scripts": {
-    "start": "nodemon -e ts --watch ./configurations --watch 'src/**/*.ts' --exec \"npx ts-node\" src/index.ts",
+    "dev": "nodemon -e ts --watch ./configurations --watch 'src/**/*.ts' --exec \"npx ts-node\" src/index.ts",
     "build:lint": "tslint -c tslint.json 'src/**/*.ts'",
-    "build:configs": "cp src/serverconfig/*.json build/src/serverconfig",
+    "build:configs": "cp src/serverconfig/*.json ../../build/herp-app/serverconfig",
     "build:compile": "tsc",
+    "buildEE:compile": "tsc --outDir 'build/api'",
     "build": "npm run build:lint && npm run build:compile && npm run build:configs",
     "setup": "npm install",
     "test": "jest",
-    "test-coverage": "jest --coverage",
+    "test:coverage": "jest --coverage",
     "docs": "typedoc",
     "profile": "node -r ts-node/register --inspect src/index.ts"
   },
@@ -47,6 +48,7 @@
   "dependencies": {
     "@fastify/cors": "^9.0.1",
     "@fastify/jwt": "^8.0.0",
+    "@fastify/static": "^7.0.1",
     "@fastify/swagger": "8.14.0",
     "@fastify/swagger-ui": "^3.0.0",
     "@types/jest-when": "^3.5.5",
@@ -97,8 +99,8 @@
     "tslint": "6.1.2",
     "typedoc": "^0.25.8",
     "typedoc-plugin-markdown": "^3.17.1",
-    "typedoc-plugin-not-exported": "^0.1.6",
     "typedoc-plugin-missing-exports": "^2.2.0",
+    "typedoc-plugin-not-exported": "^0.1.6",
     "typescript": "^5.3.3"
   }
 }

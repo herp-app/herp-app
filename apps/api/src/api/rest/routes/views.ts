@@ -9,7 +9,7 @@ export function routeViews(fastify: FastifyInstance) {
     // Login
     fastify.route({
         method: 'GET',
-        url: '/views',
+        url: '/api/views',
         schema: {
             description: 'Get all views',
             tags: ['views'],
@@ -29,7 +29,7 @@ export function routeViews(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/views/:id',
+        url: '/api/views/:id',
         schema: {
             description: 'Get an view by id',
             tags: ['views'],
@@ -51,7 +51,7 @@ export function routeViews(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/views',
+        url: '/api/views',
         schema: {
             description: 'Create a view',
             tags: ['views'],
@@ -71,7 +71,7 @@ export function routeViews(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/views/:id',
+        url: '/api/views/:id',
         schema: {
             description: 'Update a view',
             tags: ['views'],
@@ -99,7 +99,7 @@ export function routeViews(fastify: FastifyInstance) {
         Body: {_hid: string, toIndex: number, toColumn: string}
     }>({
         method: 'PUT',
-        url: '/views/:id/kanban/card',
+        url: '/api/views/:id/kanban/card',
         schema: {
             description: 'Update a position of a card in a kanban view',
             tags: ['views'],

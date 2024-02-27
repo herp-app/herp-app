@@ -6,7 +6,7 @@ import { buildQueryParameters } from '../../../system/utils/query/QueryUtils';
 export function routeWorkflows(fastify: FastifyInstance) {
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/workflows',
+        url: '/api/workflows',
         schema: {
             description: 'Get a list of all workflows',
             tags: ['workflows'],
@@ -45,7 +45,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/workflows/:id',
+        url: '/api/workflows/:id',
         schema: {
             description: 'Get a workflow by id',
             tags: ['workflows'],
@@ -68,7 +68,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
-        url: '/workflows/schema',
+        url: '/api/workflows/schema',
         schema: {
             tags: ['workflows'],
             description: 'Get workflow schema',

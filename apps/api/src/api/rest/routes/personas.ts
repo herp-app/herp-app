@@ -8,7 +8,7 @@ export function routePersonas(fastify: FastifyInstance) {
     // Login
     fastify.route({
         method: 'GET',
-        url: '/personas',
+        url: '/api/personas',
         schema: {
             description: 'Get all personas',
             tags: ['personas'],
@@ -28,7 +28,7 @@ export function routePersonas(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/personas/:id',
+        url: '/api/personas/:id',
         schema: {
             description: 'Get an persona by id',
             tags: ['personas'],
@@ -50,7 +50,7 @@ export function routePersonas(fastify: FastifyInstance) {
 
     fastify.route<{Body: IPersona}>({
         method: 'POST',
-        url: '/personas',
+        url: '/api/personas',
         schema: {
             description: 'Create an persona',
             tags: ['personas'],
@@ -70,7 +70,7 @@ export function routePersonas(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }, Body: Partial<IPersona>}>({
         method: 'PUT',
-        url: '/personas/:id',
+        url: '/api/personas/:id',
         schema: {
             description: 'Update an persona',
             tags: ['personas'],

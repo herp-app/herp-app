@@ -8,7 +8,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
     // Get all Formcollaborations
     fastify.route<{Params: { collaborationId: string; }}>({
         method: 'GET',
-        url: '/formsCollaboration',
+        url: '/api/formsCollaboration',
         schema: {
             description: 'Get all active collaborations',
             tags: ['formsCollaboration'],
@@ -28,7 +28,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
         // Get current Values
         fastify.route<{Params: { collaborationId: string; }}>({
             method: 'GET',
-            url: '/formsCollaboration/:collaborationId',
+            url: '/api/formsCollaboration/:collaborationId',
             schema: {
                 description: 'Get current values of a collaboration form',
                 tags: ['formsCollaboration'],
@@ -52,7 +52,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
     // Get current Values
     fastify.route<{Params: { collaborationId: string; }}>({
         method: 'GET',
-        url: '/formsCollaboration/:collaborationId/values',
+        url: '/api/formsCollaboration/:collaborationId/values',
         schema: {
             description: 'Get current values of a collaboration form',
             tags: ['formsCollaboration'],
@@ -74,7 +74,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
 
     fastify.route<{Params: { collaborationId: string; }}>({
         method: 'PUT',
-        url: '/formsCollaboration/:collaborationId/values',
+        url: '/api/formsCollaboration/:collaborationId/values',
         schema: {
             description: 'Set Values to a collaboration and notify all participants',
             tags: ['formsCollaboration'],

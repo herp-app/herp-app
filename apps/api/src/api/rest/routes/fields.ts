@@ -7,7 +7,7 @@ export function routeFields(fastify: FastifyInstance) {
 
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/fields',
+        url: '/api/fields',
         schema: {
             description: 'Get all fields',
             tags: ['fields'],
@@ -49,7 +49,7 @@ export function routeFields(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/fields/:id',
+        url: '/api/fields/:id',
         schema: {
             description: 'Get an field by id',
             tags: ['fields'],
@@ -71,7 +71,7 @@ export function routeFields(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/fields',
+        url: '/api/fields',
         schema: {
             description: 'Create a field',
             tags: ['fields'],
@@ -91,7 +91,7 @@ export function routeFields(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/fields/:id',
+        url: '/api/fields/:id',
         schema: {
             description: 'Update an field',
             tags: ['fields'],
@@ -116,7 +116,7 @@ export function routeFields(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
-        url: '/fields/types',
+        url: '/api/fields/types',
         schema: {
             description: 'Get all field types',
             tags: ['fields'],

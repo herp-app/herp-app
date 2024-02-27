@@ -8,7 +8,7 @@ export function getOverrides<K extends Keys>(type: K, overrides: IFormOverrides 
         return undefined;
     }
 
-    let props: variants[K] = {};
+    let props: variants[K] = undefined;
 
     // First overall props settings
     if (overrides?.props && overrides.props[type]) {

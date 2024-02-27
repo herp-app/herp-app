@@ -9,7 +9,7 @@ export function routeEntities(fastify: FastifyInstance) {
     // Login
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/entities',
+        url: '/api/entities',
         schema: {
             description: 'Get all entities',
             tags: ['entities'],
@@ -50,7 +50,7 @@ export function routeEntities(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/entities/:id',
+        url: '/api/entities/:id',
         schema: {
             description: 'Get an entity by id',
             tags: ['entities'],
@@ -73,7 +73,7 @@ export function routeEntities(fastify: FastifyInstance) {
 
     fastify.route<{Params: { bundle: string; name: string }}>({
         method: 'GET',
-        url: '/entities/:bundle/:name',
+        url: '/api/entities/:bundle/:name',
         schema: {
             description: 'Get an entity by bundle and name',
             tags: ['entities'],
@@ -96,7 +96,7 @@ export function routeEntities(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/entities',
+        url: '/api/entities',
         schema: {
             description: 'Create an entity',
             tags: ['entities'],
@@ -116,7 +116,7 @@ export function routeEntities(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/entities/:id',
+        url: '/api/entities/:id',
         schema: {
             description: 'Update an entity',
             tags: ['entities'],
@@ -141,7 +141,7 @@ export function routeEntities(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
-        url: '/entities/schema',
+        url: '/api/entities/schema',
         schema: {
             tags: ['entities'],
             description: 'Get entity schema',

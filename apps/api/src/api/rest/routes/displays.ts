@@ -8,7 +8,7 @@ export function routeDisplays(fastify: FastifyInstance) {
     // Login
     fastify.route({
         method: 'GET',
-        url: '/displays',
+        url: '/api/displays',
         schema: {
             description: 'Get all displays',
             tags: ['displays'],
@@ -28,7 +28,7 @@ export function routeDisplays(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/displays/:id',
+        url: '/api/displays/:id',
         schema: {
             description: 'Get an display by id',
             tags: ['displays'],
@@ -50,7 +50,7 @@ export function routeDisplays(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/displays',
+        url: '/api/displays',
         schema: {
             description: 'Create an display',
             tags: ['displays'],
@@ -70,7 +70,7 @@ export function routeDisplays(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/displays/:id',
+        url: '/api/displays/:id',
         schema: {
             description: 'Update an display',
             tags: ['displays'],

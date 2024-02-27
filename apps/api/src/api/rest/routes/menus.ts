@@ -8,7 +8,7 @@ export function routeMenus(fastify: FastifyInstance) {
     // Login
     fastify.route({
         method: 'GET',
-        url: '/menus',
+        url: '/api/menus',
         schema: {
             description: 'Get all menus',
             tags: ['menus'],
@@ -28,7 +28,7 @@ export function routeMenus(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/menus/:id',
+        url: '/api/menus/:id',
         schema: {
             description: 'Get an menu by id',
             tags: ['menus'],
@@ -50,7 +50,7 @@ export function routeMenus(fastify: FastifyInstance) {
 
     fastify.route<{Body: IMenu}>({
         method: 'POST',
-        url: '/menus',
+        url: '/api/menus',
         schema: {
             description: 'Create an menu',
             tags: ['menus'],
@@ -70,7 +70,7 @@ export function routeMenus(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }, Body: Partial<IMenu>}>({
         method: 'PUT',
-        url: '/menus/:id',
+        url: '/api/menus/:id',
         schema: {
             description: 'Update an menu',
             tags: ['menus'],

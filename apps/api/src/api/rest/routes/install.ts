@@ -8,7 +8,7 @@ export function routeInstall(fastify: FastifyInstance) {
 
     fastify.route<{Body: {email: string; password: string; username: string; realName: string; }}>({
         method: 'POST',
-        url: '/install',
+        url: '/api/install',
         schema: {
             tags: ['install'],
             body: {

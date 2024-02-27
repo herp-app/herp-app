@@ -8,7 +8,7 @@ export function routeContent(fastify: FastifyInstance) {
     // Login
     fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: {populate: string | string[], populateLevel: number; limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/content/:bundleName/:entityName',
+        url: '/api/content/:bundleName/:entityName',
         schema: {
             description: 'Get all contents of a bundle and entity combination',
             tags: ['content'],
@@ -72,7 +72,7 @@ export function routeContent(fastify: FastifyInstance) {
 
     fastify.route<{Params: { bundleName: string; entityName: string; id: string; }, Querystring: {populate: string | string[]; populateLevel: number; }}>({
         method: 'GET',
-        url: '/content/:bundleName/:entityName/:id',
+        url: '/api/content/:bundleName/:entityName/:id',
         schema: {
             description: 'Get a content entry with a bundle, entity and id combination',
             tags: ['content'],
@@ -109,7 +109,7 @@ export function routeContent(fastify: FastifyInstance) {
 
     fastify.route<{Params: { bundleName: string; entityName: string; }}>({
         method: 'POST',
-        url: '/content/:bundleName/:entityName',
+        url: '/api/content/:bundleName/:entityName',
         schema: {
             description: 'Create a content with bundle and entity combination',
             tags: ['content'],
@@ -134,7 +134,7 @@ export function routeContent(fastify: FastifyInstance) {
 
     fastify.route<{Params: { bundleName: string; entityName: string; id: string; }}>({
         method: 'PUT',
-        url: '/content/:bundleName/:entityName/:id',
+        url: '/api/content/:bundleName/:entityName/:id',
         schema: {
             description: 'Update a content entry with bundle, entity and id combination',
             tags: ['content'],
@@ -161,7 +161,7 @@ export function routeContent(fastify: FastifyInstance) {
 
     fastify.route<{Params: { bundleName: string; entityName: string; id: string; }}>({
         method: 'DELETE',
-        url: '/content/:bundleName/:entityName/:id',
+        url: '/api/content/:bundleName/:entityName/:id',
         schema: {
             description: 'Deletes a content entry with a bundle, entity and id combination',
             tags: ['content'],

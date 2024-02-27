@@ -4,7 +4,7 @@ import RunnerService from '../../../system/workflowsExecution/runner/RunnerServi
 export function routeRunner(fastify: FastifyInstance) {
     fastify.route({
         method: 'GET',
-        url: '/startRunner',
+        url: '/api/startRunner',
         schema: {
             description: 'Starts the runner to process the workflow jobs',
             tags: ['runner'],

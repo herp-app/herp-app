@@ -7,7 +7,7 @@ export function routeForms(fastify: FastifyInstance) {
 
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
-        url: '/forms',
+        url: '/api/forms',
         schema: {
             description: 'Get all forms',
             tags: ['forms'],
@@ -49,7 +49,7 @@ export function routeForms(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/forms/:id',
+        url: '/api/forms/:id',
         schema: {
             description: 'Get a form by id',
             tags: ['forms'],
@@ -71,7 +71,7 @@ export function routeForms(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'POST',
-        url: '/forms',
+        url: '/api/forms',
         schema: {
             description: 'Create a form',
             tags: ['forms'],
@@ -91,7 +91,7 @@ export function routeForms(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'PUT',
-        url: '/forms/:id',
+        url: '/api/forms/:id',
         schema: {
             description: 'Update a form',
             tags: ['forms'],
@@ -116,7 +116,7 @@ export function routeForms(fastify: FastifyInstance) {
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
-        url: '/forms/schema',
+        url: '/api/forms/schema',
         schema: {
             description: 'Get form schema',
             tags: ['forms'],

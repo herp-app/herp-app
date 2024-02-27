@@ -9,7 +9,7 @@ const loadedConfig = window.CONFIGURATION && window.CONFIGURATION !== "<%= CONFI
 
 export const Config: IConfig = {
     ...{
-        backend_uri: "http://localhost:5050",
+        backend_uri: "http://localhost:5050/api",
         graphQlEndpoint: "/graphql",
         token: (localStorage.getItem("authToken")) ? String(localStorage.getItem("authToken")) : "",
     },

@@ -29,12 +29,12 @@ module.exports = {
   // An array of regexp pattern strings used to skip coverage collection
   coveragePathIgnorePatterns: [
     "/node_modules/",
-    "/api/"
+    "/src/api/" // This ignores the directory because no tests are implemented there yet.
   ],
 
   // A list of reporter names that Jest uses when writing coverage reports
   coverageReporters: [
-    //"json",
+    "json",
     "text",
     'html',
     "lcov",
