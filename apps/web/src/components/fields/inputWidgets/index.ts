@@ -1,0 +1,104 @@
+import FieldDocumentDefault from "./document/FieldDocumentDefault";
+import FieldMultipleDefault from "./multiple/FieldMultipleDefault";
+import FieldStringDefault from "./string/FieldStringDefault";
+import FieldReferenceDefault from "./reference/FieldReferenceDefault";
+import FieldBooleanDefault from "./boolean/FieldBooleanDefault";
+import FieldMultipleStringDefault from "./string/FieldMultipleStringDefault";
+import FieldPasswordDefault from "./password/FieldPasswordDefault";
+import FieldSerialDefault from "./serial/FieldSerialDefault";
+import FieldEnumerationDefault from "./enumeration/FieldEnumerationDefault";
+import FieldBlockDefault from "./block/FieldBlockDefault";
+import FieldMultipleBlockDefault from "./block/FieldMultipleBlockDefault/FieldMultipleBlockDefault";
+import FieldNumberDefault from "./number/FieldNumberDefault";
+import FieldDateDefault from "./date/FieldDateDefault";
+import FieldStringMultiline from "./string/FieldStringMultiline";
+import FieldStringMarkdown from "./string/FieldStringMarkdown";
+import FieldMultipleEnumerationTags from "./enumeration/FieldMultipleEnumerationTags";
+import FieldReferenceViewForm from "./reference/FieldReferenceViewForm/FieldReferenceViewForm";
+import FieldNumberUnits from "./number/FieldNumberUnits";
+import FieldBlockDropDown from "./block/FieldBlockDropDown";
+import FieldMultipleOneLine from "./multiple/FieldMultipleOneLine";
+import FieldReferenceUser from "./reference/FieldReferenceUser";
+import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceBackwardsDefault/FieldReferenceBackwardsDefault";
+import FieldDocumentEmbedded from "./document/FieldDocumentEmbedded";
+import FieldBlockButtonGroup from "./block/FieldBlockButtonGroup";
+import FieldMultipleReferencesViewForm from "./reference/FieldMultipleReferenceViewForm/FieldMultipleReferencesViewForm";
+
+// {FieldType}{?SubfieldType}{InputWidgetName}
+const Widgets: {[key: string]: any} = {
+    FieldDefaultDefault: FieldStringDefault,
+    FieldMultipleStringDefault,
+    FieldMultipleEnumerationDefault: FieldMultipleEnumerationTags,
+    FieldMultipleDefault,
+    FieldDocumentDefault,
+    FieldBooleanDefault,
+    FieldReferenceDefault,
+    FieldPasswordDefault,
+    FieldSerialDefault,
+    FieldEnumerationDefault,
+    FieldBlockDefault,
+    FieldNumberDefault,
+    FieldDateDefault,
+    FieldMultipleBlockDefault,
+    FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
+    FieldMultipleReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
+}
+
+const WidgetsById: {[key: string]: any} = {
+    // Field__string
+    "FieldWidgetType.6278e30659d65733ff7a1588": FieldStringDefault,
+    "FieldWidgetType.61b9e2a62bc24cb4aa9440e7": FieldStringMultiline,
+    "FieldWidgetType.61e53d8783cb2a7fa58547c1": FieldStringMarkdown,
+
+    // Field__boolean
+    "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,
+
+    // Field__number
+    "FieldWidgetType.6283914361f0340cb09d7211": FieldNumberDefault,
+    "FieldWidgetType.621cf7c83fc2e63cc4912669": FieldNumberUnits,
+
+    // Field__date
+    "FieldWidgetType.6283acbbba9361e0e926aec4": FieldDateDefault,
+
+    // Field__enumeration
+    "FieldWidgetType.6283a9d5edb516b49bcc81df": FieldEnumerationDefault,
+    "FieldWidgetType.61ee701cab7c017edfedf4b3": FieldMultipleEnumerationTags,
+    
+    //Field__reference
+    "FieldWidgetType.627cb10a2f2a48156ea2b8ef": FieldReferenceDefault,
+    "FieldWidgetType.61eeaa5692274c16cd0d386c": FieldReferenceViewForm,
+    "FieldWidgetType.627b7a64b9b1274700e25f61": FieldReferenceUser,
+    "FieldWidgetType.627bab1f64878d105933d282": FieldReferenceUser,
+
+    "FieldWidgetType.63f32c2196873b87f976b832": FieldMultipleReferencesViewForm,
+
+    //Field__referenceBackwards
+    "FieldWidgetType.62bab7138aa7ae27d6c61e85": FieldReferenceBackwardsDefault,
+    
+    //Field__block
+    "FieldWidgetType.6283aaf50e0a1e993854a6ce": FieldBlockDefault,
+    "FieldWidgetType.6322d968b9ecb3ed40275b04": FieldMultipleBlockDefault,
+    "FieldWidgetType.624beae471fce5a2835ae342": FieldBlockDropDown,
+    "FieldWidgetType.636a30a1c7dcb77992d86976": FieldBlockButtonGroup,
+
+    // Field__multiple
+    "FieldWidgetType.6283a57bb7fe2f927f8d5d20": FieldMultipleDefault,
+    "FieldWidgetType.6261197e2f798eafbac4d1d1": FieldMultipleOneLine,
+
+    // Field__document
+    "FieldWidgetType.6274fde3a131b5453395861c": FieldDocumentDefault,
+    "FieldWidgetType.6356a01ae5d9fc744bfe07e0": FieldDocumentEmbedded,
+
+    // Field__serial
+    "FieldWidgetType.628390bb633fb6d03ee8ab49": FieldSerialDefault,
+
+    // Field__password
+    "FieldWidgetType.6283af6f93ddb3e2ad0ba1f2": FieldPasswordDefault,
+    
+}
+
+export function getInputWidgetById (id: string): any | undefined {
+    if (WidgetsById[id]) return WidgetsById[id];
+}
+
+export default Widgets;

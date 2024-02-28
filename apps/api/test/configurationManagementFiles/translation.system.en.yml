@@ -1,0 +1,12 @@
+type: translation
+language: en
+strings:
+  Filter: Filter
+  sort: sort
+  Updated at: Updated at
+  Updated by: Updated by
+  Filter by fields: Filter by fields
+  Previous Page: Previous Page
+  $from - $to of $count: $from - $to of $count
+  Next Page: Next Page
+  'Rows per page:': 'Rows per page:'

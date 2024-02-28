@@ -1,0 +1,17 @@
+{
+    "$schema": "https://turbo.build/schema.json",
+    "globalDotEnv": [".env.local", ".env"],
+    "pipeline": {
+        "build": {
+            "outputs": ["build/**"],
+            "dependsOn": ["^build"]
+        },
+        "test": {},
+        "test:coverage": {},
+        "type-check": {},
+        "dev": {
+            "cache": false,
+            "persistent": true
+        }
+    }
+}

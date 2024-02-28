@@ -1,0 +1,268 @@
+import FileAdapter from './FileAdapter';
+import * as Fs from 'fs';
+import * as fsMock from 'mock-fs';
+import * as consoleLogger from '../system/utils/helper';
+
+describe('Tests for the FileAdapter', () => {
+    const path = 'path/to/fake/dir/';
+    const fileContentRaw = `
+type: entity
+name: todo
+bundle: tasks
+label: ToDo
+fields:
+    - fieldType: string    
+    - name: done
+`;
+
+    const fileContentObject = {
+        type: 'entity',
+        name: 'todo',
+        bundle: 'tasks',
+        label: 'ToDo',
+        fields: [{ fieldType: 'string' }, { name: 'done' }],
+    };
+
+    const fileMultiContentRaw = `---
+type: entity
+value: 2
+---
+type: bundle
+value: 5`;
+
+    const fileMultiContentObject = [
+        {
+            type: 'entity',
+            value: 2,
+        },
+        {
+            type: 'bundle',
+            value: 5,
+        },
+    ];
+
+    const consoleLogMock = jest.spyOn(consoleLogger, 'consoleLog');
+    consoleLogMock.mockImplementation((message: string) => {});
+
+    beforeEach(() => {
+        fsMock({
+            'path/to/fake/dir': {
+                'test-file.yml': fileContentRaw,
+                'file-with-sub-documents.yml': fileMultiContentRaw,
+                'test.regex.yml': fileContentRaw,
+                'incorrect.file.extension': fileContentRaw,
+                'file-no-Access.yml': fsMock.file({ content: fileContentRaw, mode: 0 }),
+                'sub-folder-1': {
+                    'sub-file-no-Access.yml': fsMock.file({ content: fileContentRaw, mode: 0 }),
+                    'sub-sub-folder': {
+                        'recursion-works.yml': fileContentRaw,
+                    },
+                },
+                'empty-folder': {},
+                'sub-folder-2-no-Access': fsMock.directory({ items: {}, mode: 0 }),
+            },
+        });
+    });
+
+    afterEach(() => {
+        fsMock.restore();
+        consoleLogMock.mockClear();
+    });
+    it('smoke test of FileAdapter', () => {
+        expect(FileAdapter.getInstance()).toBeInstanceOf(FileAdapter);
+    });
+
+    it('test read file', async () => {
+        const filename = 'test-file';
+        const fileFormat = 'yml';
+        const result = await FileAdapter.getInstance().readFile(path, filename, fileFormat);
+        expect(result[0].path).toBe(path);
+        expect(result[0].filename).toBe(filename);
+        expect(result[0].fileFormat).toBe(fileFormat);
+        expect(result[0].data).toStrictEqual(fileContentObject);
+    });
+    it('test read file with sub-documents', async () => {
+        const filename = 'file-with-sub-documents';
+        const fileFormat = 'yml';
+        const result = await FileAdapter.getInstance().readFile(path, filename, fileFormat);
+        expect(result[0].path).toBe(path);
+        expect(result[0].filename).toBe(filename);
+        expect(result[0].fileFormat).toBe(fileFormat);
+        expect([result[0].data, result[1].data]).toStrictEqual(fileMultiContentObject);
+    });
+
+    it('test read files of directory', async () => {
+        const result = await FileAdapter.getInstance().readFilesInDirectory(path, ['yml']);
+
+        // 4 because the sub-document has 2 entries
+        expect(result.length).toBe(4);
+        expect(consoleLogMock).toHaveBeenCalledTimes(1);
+        expect(consoleLogMock.mock.calls[0][0]).toMatch(/Permission error: Can not read file/);
+    });
+
+    it('test read files with regex of directory ', async () => {
+        const result = await FileAdapter.getInstance().readFilesInDirectory(path, ['yml'], false, /.regex$/);
+
+        // 4 because the sub-document has 2 entries
+        expect(result.length).toBe(1);
+        expect(result[0].filename).toBe('test.regex');
+    });
+
+    it('test read files of directory recursively', async () => {
+        const result = await FileAdapter.getInstance().readFilesInDirectory(path, ['yml', 'yaml'], true);
+
+        expect(result.length).toBe(5);
+        expect(consoleLogMock).toHaveBeenCalledTimes(3);
+        expect(consoleLogMock.mock.calls[0][0]).toMatch(/Permission error: Can not read file/);
+        expect(consoleLogMock.mock.calls[1][0]).toMatch(/Permission error: Can not read file/);
+        expect(consoleLogMock.mock.calls[2][0]).toMatch(/Permission error: Can not read directory/);
+    });
+
+    it('test write to new file', async () => {
+        const fileAdapter = FileAdapter.getInstance();
+        const filename = 'newFile';
+        const fileFormat = 'yml';
+        await fileAdapter.writeFile(fileContentObject, path, filename, fileFormat, ['type']);
+        const writtenData = await Fs.promises.readFile(path + filename + '.' + fileFormat, 'utf8');
+
+        // remove whitespace
+        const writtenDataWithoutSpace = writtenData.replace(/\s/g, '');
+        const expectedWithoutSpace = fileContentRaw.replace(/\s/g, '');
+
+        expect(writtenDataWithoutSpace).toBe(expectedWithoutSpace);
+    });
+
+    it('test write to existing file', async () => {
+        const filename = 'test-file';
+        const fileFormat = 'yml';
+        const newFileContent = {type: 'menu', name: 'todo'};
+        const newFileContentRaw = 'type:menuname:todo';
+        await FileAdapter.getInstance().writeFile(newFileContent, path, filename, fileFormat, ['label'], false);
+        const writtenData = await Fs.promises.readFile(path + filename + '.' + fileFormat, 'utf-8');
+        // remove whitespace
+        const expectedWithoutSpace = fileContentRaw.replace(/\s/g, '');
+        const writtenDataWithoutSpace = writtenData.replace(/\s/g, '');
+
+        expect(writtenDataWithoutSpace).toBe(newFileContentRaw);
+    });
+
+    it('test write new file in a non existing directory', async () => {
+        const fileAdapter = FileAdapter.getInstance();
+        const filename = 'order.bundle';
+        const fileFormat = 'yml';
+        await fileAdapter.writeFile(fileContentObject, path + 'order/', filename, fileFormat, ['type']);
+        const writtenData = await Fs.promises.readFile(path + 'order/' + filename + '.' + fileFormat, 'utf8');
+
+        // remove whitespace
+        const writtenDataWithoutSpace = writtenData.replace(/\s/g, '');
+        const expectedWithoutSpace = fileContentRaw.replace(/\s/g, '');
+
+        expect(writtenDataWithoutSpace).toBe(expectedWithoutSpace);
+    });
+
+    it('test overwrite to existing file with sub-documents', async () => {
+        const filename = 'file-with-sub-documents';
+        const fileContent = {
+            type: 'entity',
+            value: 1000,
+        };
+        const fileFormat = 'yml';
+        await FileAdapter.getInstance().writeFile(fileContent, path, filename, fileFormat, ['type'], false);
+        const writtenData = await Fs.promises.readFile(path + filename + '.' + fileFormat, 'utf-8');
+        // remove whitespace
+        const expectedWithoutSpace = `---type:entityvalue:1000---type:bundlevalue:5`.replace(/\s/g, '');
+        const writtenDataWithoutSpace = writtenData.replace(/\s/g, '');
+        expect(writtenDataWithoutSpace).toBe(expectedWithoutSpace);
+    });
+
+    it('test write new data to existing file with sub-documents', async () => {
+        const filename = 'file-with-sub-documents';
+        const fileFormat = 'yml';
+        await FileAdapter.getInstance().writeFile(fileContentObject, path, filename, fileFormat, ['label'], false);
+        const writtenData = await Fs.promises.readFile(path + filename + '.' + fileFormat, 'utf-8');
+        // remove whitespace
+        const expectedWithoutSpace = `${fileMultiContentRaw}---${fileContentRaw}`.replace(/\s/g, '');
+        const writtenDataWithoutSpace = writtenData.replace(/\s/g, '');
+
+        expect(writtenDataWithoutSpace).toBe(expectedWithoutSpace);
+    });
+
+    it('test append new data to existing file', async () => {
+        const fileAdapter = FileAdapter.getInstance();
+        const filename = 'test-file';
+        const fileFormat = 'yml';
+        await fileAdapter.appendFile(fileContentObject, path, filename, fileFormat);
+        const writtenData = await Fs.promises.readFile(path + filename + '.' + fileFormat, 'utf8');
+
+        // remove whitespace
+        const writtenDataWithoutSpace = writtenData.replace(/\s/g, '');
+        const expectedWithoutSpace = (fileContentRaw + fileContentRaw).replace(/\s/g, '');
+
+        expect(writtenDataWithoutSpace).toBe(expectedWithoutSpace);
+    });
+
+    it('test append new data to new file', async () => {
+        const fileAdapter = FileAdapter.getInstance();
+        const filename = 'newFile2';
+        const fileFormat = 'yml';
+        await fileAdapter.appendFile(fileContentObject, path, filename, fileFormat);
+        const writtenData = await Fs.promises.readFile(path + filename + '.' + fileFormat, 'utf8');
+
+        // remove whitespace
+        const writtenDataWithoutSpace = writtenData.replace(/\s/g, '');
+        const expectedWithoutSpace = fileContentRaw.replace(/\s/g, '');
+
+        expect(writtenDataWithoutSpace).toBe(expectedWithoutSpace);
+    });
+
+    describe('Error handling', () => {
+        it('test read file with wrong extension', async () => {
+            const filename = 'incorrect.file';
+            const fileFormat = 'extension';
+
+            // @ts-expect-error
+            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrowError(
+                /^File format for decoding not supported:/,
+            );
+        });
+
+        it('read non existing file', async () => {
+            const filename = 'non-existing-file';
+            const fileFormat = 'yml';
+            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrowError(/^File does not exist:/);
+        });
+        it('read non existing directory', async () => {
+            await expect(FileAdapter.getInstance().readFilesInDirectory('non/existing/directory/', ['yml', 'yaml'])).rejects.toThrowError(
+                /^Directory does not exist:/,
+            );
+        });
+        it('write non existing file without auto create', async () => {
+            const filename = 'non-existing-file';
+            const fileFormat = 'yml';
+            await expect(
+                FileAdapter.getInstance().writeFile(fileContentObject, path, filename, fileFormat, ['types'], false),
+            ).rejects.toThrowError(/^File does not exist:/);
+        });
+        it('permission error on read', async () => {
+            const filename = 'file-no-Access';
+            const fileFormat = 'yml';
+            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrowError(
+                /^Permission error: Can not read/,
+            );
+        });
+        it('permission error on write', async () => {
+            const filename = 'file-no-Access';
+            const fileFormat = 'yml';
+            await expect(
+                FileAdapter.getInstance().writeFile(fileContentObject, path, filename, fileFormat, ['types']),
+            ).rejects.toThrowError(/^Permission error: Can not write to/);
+        });
+        it('permission error on append', async () => {
+            const filename = 'file-no-Access';
+            const fileFormat = 'yml';
+            await expect(FileAdapter.getInstance().appendFile(fileContentObject, path, filename, fileFormat)).rejects.toThrowError(
+                /^Permission error: Can not append to/,
+            );
+        });
+    });
+});

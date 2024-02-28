@@ -1,0 +1,303 @@
+import ConfigurationService from '../configurations/ConfigurationService';
+import * as _ from 'lodash';
+import Microservice, { IMicroservice } from './Microservice';
+import MicroserviceSchema from './MicroserviceSchema';
+import * as Bcrypt from 'bcryptjs';
+import * as Generator from 'generate-password';
+import ConfigurationDAO from '../configurations/ConfigurationDAO';
+import Axios from 'axios';
+import ServiceError from './ServiceError';
+import { MicroserviceInstallSchema } from './MicroserviceInstallSchema';
+import UserService from '../user/UserService';
+import HerpId from '../utils/idProvider/IdProvider';
+import { consoleError } from '../utils/helper';
+import { IListFilter, IListResponse, IListSort } from '../utils/query/IQuery';
+import { buildQueryParameters } from '../utils/query/QueryUtils';
+import { Query } from 'mingo';
+import { IPermission } from '../permissions/Permission';
+import Filter from '../filters/Filter';
+
+export interface IMicroserviceInstallation {
+    configurations: Array<{
+        type: string;
+        name: string;
+    }>;
+    permissions: Array<IPermission>;
+}
+
+/**
+ * microservice singleton to work with microservices
+ *
+ * @class MicroserviceService
+ */
+class MicroserviceService {
+    private static instance: MicroserviceService;
+
+    private _microservices: Array<Microservice> = [];
+
+    public static getInstance(): MicroserviceService {
+        if (!MicroserviceService.instance) {
+            MicroserviceService.instance = new MicroserviceService();
+        }
+
+        return MicroserviceService.instance;
+    }
+
+    public async init() {
+        // Load microservices from configurations
+        const configurationService = ConfigurationService.getInstance();
+        const configMicroservice = await configurationService.getConfigurationsByType('microservice');
+        for (let configuration of configMicroservice) {
+            this._setMicroservices(configuration as IMicroservice);
+        }
+    }
+
+    private _setMicroservices(configuration: IMicroservice) {
+        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
+        let microserviceConfiguration = configuration;
+        const schema = new MicroserviceSchema();
+
+        // validate data with the microservice schema
+        try {
+            const newMicroservice = schema.build(microserviceConfiguration);
+
+            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
+            if (!_.isEqual(configuration, newMicroservice.values)) {
+                microserviceConfiguration = newMicroservice.values;
+                saveBack = true;
+            }
+
+            const existingMicroserviceArrayIndex = this._microservices.findIndex(
+                (microservice) =>
+                    microservice.name === microserviceConfiguration.name && microservice.bundle.toString() === microserviceConfiguration.bundle.toString(),
+            );
+
+            if (existingMicroserviceArrayIndex >= 0) {
+                this._microservices[existingMicroserviceArrayIndex] = this._microservices[existingMicroserviceArrayIndex].schema.build(
+                    microserviceConfiguration,
+                    this._microservices[existingMicroserviceArrayIndex].values,
+                );
+                if (saveBack) {
+                    ConfigurationDAO.getInstance().set(this._microservices[existingMicroserviceArrayIndex].values);
+                }
+                return this._microservices[existingMicroserviceArrayIndex];
+            } else {
+                this._microservices.push(newMicroservice);
+                if (saveBack) {
+                    ConfigurationDAO.getInstance().set(newMicroservice.values);
+                }
+                return newMicroservice;
+            }
+        } catch (e) {
+            console.log(`The configuration ${microserviceConfiguration.name} is not valid`, e);
+        }
+    }
+
+    private _installationChecksum(configuration: IMicroserviceInstallation) {
+        return Bcrypt.hashSync(JSON.stringify(configuration));
+    }
+
+    private _getMicroserviceById(id: string): Microservice {
+        const result = this._microservices.find((microserviceOfList) => microserviceOfList._hid.toString() === id.toString());
+        if (!result) {
+            throw new ServiceError('badData', 'This microservice is not yet registered.');
+        }
+         return result;
+    }
+
+    private async _requestInstallation(host: string) {
+        // make request to microservice about installation
+        const response = await Axios.get<IMicroserviceInstallation>(host + '/install').catch((e) => {
+            throw new ServiceError('noConnection', e.message);
+        });
+
+        // check if response is valid
+        if (!response.data) {
+            throw new ServiceError('badData', JSON.stringify(response));
+        }
+
+        // TODO: Switch this out with new Schema validation
+        const valid = MicroserviceInstallSchema.validate(response.data);
+        if (valid.error) {
+            throw new ServiceError('badData', valid.error.annotate());
+        }
+        return response.data;
+    }
+
+    /**
+     * Returns all registered microservices
+     *
+     * @return {*}  {Array<Microservice>}
+     * @memberof MicroserviceService
+     */
+    public getMicroservices(args?: { limit?: number; skip?: number; sort?: IListSort; filter: Filter; }): IListResponse<Microservice> {
+        if (args) {
+            const queryParams = buildQueryParameters({
+                limit: args.limit,
+                skip: args.skip,
+                sort: args.sort,
+                filter: args.filter,
+            });
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
+            let query = new Query(filter);
+            let cursor = query.find(this._microservices);
+            const count = query.find(this._microservices).count();
+            
+            cursor.sort(queryParams.sort)
+            .skip(queryParams.skip)
+            .limit(queryParams.limit);
+            
+            const list = cursor.all() as Array<Microservice>;
+
+            return {
+                data: list,
+                length: count,
+            };
+        }
+
+        return {
+            data: this._microservices,
+            length: this._microservices.length,
+        };
+    }
+
+    /**
+     * register a new microservice in the system
+     *
+     * @param {IMicroservice} microserviceConfiguration
+     * @return {*}
+     * @memberof MicroserviceService
+     */
+    public async registerMicroservice(microserviceConfiguration: IMicroservice) {
+        const schema = new MicroserviceSchema();
+        schema.forbidField("installed");
+        schema.forbidField("installationChecksum");
+        const newMicroservice = schema.build(microserviceConfiguration);
+
+        const existingMicroserviceArrayIndex = this._microservices.findIndex(
+            (microservice) =>
+                microservice.name === microserviceConfiguration.name && microservice.bundle.toString() === microserviceConfiguration.bundle,
+        ); // name property has to be unique
+
+        if (existingMicroserviceArrayIndex < 0) {
+            this._microservices.push(newMicroservice);
+            await ConfigurationDAO.getInstance().set(newMicroservice.values);
+            return newMicroservice;
+        } else {
+            throw new Error(`The microservice ${newMicroservice.name} can not be created. The microservice already exists.`);
+        }
+    }
+
+    /**
+     * returns all information's of an installation process
+     *
+     * @param {string} id identification of an registered microservice
+     * @return {*}  {Microservice}
+     * @memberof MicroserviceService
+     */
+    public async getInstallInfo(id: string) {
+        const microservice = this._getMicroserviceById(id);
+
+        const result = await this._requestInstallation(microservice.host);
+
+        const newMicroservice = microservice.values;
+        newMicroservice.installationChecksum = this._installationChecksum(result);
+
+        this._setMicroservices(newMicroservice);
+
+        const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
+        await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+        return result;
+    }
+
+    /**
+     * installs a registered microservice
+     *
+     * @param {string} id
+     * @return {*}  {Microservice}
+     * @memberof MicroserviceService
+     */
+    public async installMicroservice(id: string) {
+        const microservice = this._getMicroserviceById(id);
+        const response = await this._requestInstallation(microservice.host);
+
+        if (!microservice.installationChecksum) {
+            throw new ServiceError('noPreinstallCheck', 'The installation was not checked before. Please get install information first.');
+        }
+
+        // Check if installation configuration is still the same
+        if (!Bcrypt.compareSync(JSON.stringify(response), microservice.installationChecksum)) {
+            throw new ServiceError('invalidChecksum', 'The installation configuration is not the same transmitted via getInstallInfo');
+        }
+
+        // Create a user with permissions, for the microservice
+        const microServiceUserEmail: string = microservice.name + '@herp.app';
+        const microServiceUserPassword: string = Generator.generate({ length: 32, strict: true, numbers: true, symbols: true });
+        try {
+            const userId = new HerpId('Content__system__users');
+
+            await UserService.getInstance().createUser(
+                {
+                    _hid: userId.toString(),
+                    email: microServiceUserEmail,
+                    password: microServiceUserPassword,
+                    realName: microservice.name,
+                    username: microservice.name,
+                    language: 'en',
+                    roles: [],
+                },
+                {
+                    creatorUserId: userId.toString(),
+                    permissions: response.permissions ? response.permissions : [],
+                },
+            );
+        } catch (error) {
+            throw new ServiceError('badData', `User could not be created: \n ${error}`);
+        }
+
+        // set installed flag to prevent reinstalling
+        const newMicroservice = microservice.values;
+        newMicroservice.installed = true;
+
+        const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
+        await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+
+        // go through configurations and apply them to the system
+        if (response.configurations) {
+            for (const configuration of response.configurations) {
+                try {
+                    await ConfigurationService.getInstance().saveConfiguration(configuration);
+                } catch (e) {
+                    consoleError('Configuration not writable', e.message);
+                }
+            }
+        }
+
+        // send connection credentials to microservice if implemented
+        const responseToService = {
+            installed: true,
+            user: microServiceUserEmail,
+            password: microServiceUserPassword,
+        };
+        try {
+            await Axios.post(microservice.host + '/install', responseToService);
+        } catch (e) {
+            // do nothing here. if microservice has this endpoint not registered than it is also fine.
+        }
+
+        return responseToService;
+    }
+
+    /**
+     * Returns a microservice with a specific id
+     *
+     * @return {*}  {Array<Microservice>}
+     * @memberof MicroserviceService
+     */
+    getMicroserviceById(id: string): Microservice {
+        return this._microservices.find(microservice => microservice._hid.toString() === id);
+    }
+}
+
+// Singleton export
+export default MicroserviceService;

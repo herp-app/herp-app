@@ -1,0 +1,147 @@
+import PermissionService from '../system/permissions/PermissionService';
+import User from '../system/user/User';
+import * as _ from 'lodash';
+import MicroserviceSchema from '../system/microservices/MicroserviceSchema';
+import { IMicroservice } from '../system/microservices/Microservice';
+import MicroserviceService from '../system/microservices/MicroserviceService';
+import { ISchema } from '../system/schemas/ISchema';
+import { IListFilter, IListResponse, IListSort } from '../system/utils/query/IQuery';
+import FilterService from '../system/filters/FilterService';
+import Schema from '../system/schemas/Schema';
+import FieldService from '../system/fields/FieldService';
+import { populateByLevel } from '../system/schemas/SchemaUtils';
+import { IFilter } from '../system/filters/Filter';
+import SchemaService from '../system/schemas/SchemaService';
+
+const permissionRead = PermissionService.getInstance().createPermission({
+    label: 'List microservices',
+    type: "allow",
+    schema: `Microservice`,
+    actions: ['read'],
+});
+
+const permissionInstall = PermissionService.getInstance().createPermission({
+    label: 'Register/Install a microservice',
+    type: "allow",
+    schema: `Microservice`,
+    actions: ['install'],
+});
+
+/**
+ * Service singleton to work with menus
+ *
+ * @class MicroserviceResolver
+ */
+class MicroserviceResolver {
+    private static instance: MicroserviceResolver;
+
+    /**
+     * Creates an instance of MicroserviceResolver.
+     * @memberof MicroserviceResolver
+     */
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionRead);
+        permissionService.register(permissionInstall);
+    }
+
+    public static getInstance(): MicroserviceResolver {
+        if (!MicroserviceResolver.instance) {
+            MicroserviceResolver.instance = new MicroserviceResolver();
+        }
+
+        return MicroserviceResolver.instance;
+    }
+
+    /**
+     * Returns all registered microservices with permission check
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Array<IMicroservice>>}
+     * @memberof MicroserviceResolver
+     */
+    public async getMicroservices(args: {
+        user: User;
+        filter?: IFilter<IMicroservice>, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<IMicroservice>>> {
+        const { user, limit, skip, sort } = args;
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = SchemaService.getInstance().getSchema("microservice");
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+        const filterMask: IFilter = {
+            ...args.filter ? args.filter : {},
+            ...permissionFilterAddition,
+        };
+        const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
+
+        const microservices = MicroserviceService.getInstance().getMicroservices({ filter, limit, sort, skip });
+
+        return {
+            data: permissionReadChecker.applyPermissionOnContents(microservices.data),
+            length: microservices.length,
+        };
+    }
+
+    /**
+     * register a new microservice in the system with permission check
+     *
+     * @param {IMicroservice} microserviceConfiguration
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async registerMicroservice(microserviceConfiguration: IMicroservice, user: User) {
+        const registeredMicroservice = await MicroserviceService.getInstance().registerMicroservice(microserviceConfiguration);
+        return registeredMicroservice.getValuesSave();
+    }
+
+    /**
+     * returns all information's of an installation process with permission check
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof MicroserviceResolver
+     */
+    public async getInstallInfos(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().getInstallInfo(id);
+    }
+
+    /**
+     * installs a registered microservice with permission check
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof MicroserviceResolver
+     */
+    public async installMicroservice(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().installMicroservice(id);
+    }
+
+    public async getMicroserviceSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
+        const schema = new MicroserviceSchema();
+
+        // Populate form filter to fill with widget data
+        const filterFormSchema = FilterService.getInstance().getFilterFormSchema(schema).getDefinition();
+        const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+        const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
+
+        return {
+            schema: schema.getDefinition(),
+            filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
+        };
+    }
+}
+
+export default MicroserviceResolver;

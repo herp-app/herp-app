@@ -1,0 +1,14 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+
+const InputBlockDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.6283aaf50e0a1e993854a6ce",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "input",
+    forFieldsOf: "Field__block",
+    name: "inputBlockDefault",
+    label: "Blocks Selection",
+    description: "Select a block with conditional fields",
+};
+
+export default InputBlockDefault;

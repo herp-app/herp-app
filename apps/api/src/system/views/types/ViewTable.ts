@@ -1,0 +1,66 @@
+import { IFieldDocument } from "../../fields/fields/FieldDocument";
+import ReferenceValue from "../../fields/fields/ReferenceValue";
+
+export interface IViewTable {
+    columns: Array<{
+        field: ReferenceValue<"Field">;
+        sortable?: boolean;
+    }>;
+}
+
+const tableSchema: IFieldDocument = {
+    type: "field",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    fieldType: "document",
+    name: "table",
+    label: "Table",
+    fields: {
+        columns: {
+            type: "field",
+            fieldType: "multiple",
+            name: "columns",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Columns",
+            items: {
+                type: "field",
+                fieldType: "document",
+                name: "column",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                label: "Column",
+                fields: {
+                    sortable: {
+                        type: "field",
+                        fieldType: "boolean",
+                        name: "sortable",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        label: "Sortable",
+                        defaultValue: true,
+                    },
+                    field: "Field__referenceMultiple.603fa96c6b1f762929c58e60", // ID of a system field that can reference any other field!
+                }
+            }
+        },
+        rowActions: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "actions",
+            label: "Actions",
+            description: "Enables action for each row of content",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "reference",
+                name: "action",
+                label: "Action",
+                reference: {
+                    type: "Menu",
+                }
+            }
+        }
+    },
+    
+};
+
+export {tableSchema};

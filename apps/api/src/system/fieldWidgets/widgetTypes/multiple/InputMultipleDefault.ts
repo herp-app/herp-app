@@ -1,0 +1,39 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const InputMultipleDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.6283a57bb7fe2f927f8d5d20",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "input",
+    forFieldsOf: "Field__multiple",
+    name: "multipleInputDefault",
+    label: "Multiple Default",
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        hideItemsLabel: {
+            ...widgetPreset.hideLabel,
+            name: "hideItemsLabel",
+            label: "Hide Items Label",
+        },
+        sortable: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "sortable",
+            label: "Items sortable",
+            optional: true,
+        },
+        columns: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "number",
+            name: "columns",
+            label: "Item Columns",
+            optional: true,
+            description: "Sets the number columns where the items will be set."
+        },
+    }
+};
+
+export default InputMultipleDefault;

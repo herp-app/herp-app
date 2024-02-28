@@ -1,0 +1,257 @@
+import * as Joi from "joi";
+import Field, { IField, IFieldOptions } from "../Field";
+import { FieldPosition, IFieldWithSubFields, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
+import Schema from "../../schemas/Schema";
+import SchemaStarter from "../../schemas/SchemaStarter";
+import ValidationError from "../../schemas/ValidationError";
+import * as _ from "lodash";
+import { StorageTypes } from "../../../adapters/MongoAdapter";
+import FieldService from "../FieldService";
+
+type KeyValue = {[key: string]: unknown};
+
+export interface IFieldKeyValueOptions extends IFieldOptions {
+    min?: number;
+    max?: number;
+}
+
+
+export interface IFieldKeyValue extends IField<IFieldKeyValueOptions> {
+    items: string | IField;
+    defaultValue?: KeyValue;
+}
+
+
+/**
+ * A field handling multiple values of a field
+ *
+ * @export
+ * @class FieldString
+ * @extends {Field}
+ */
+export default class FieldKeyValue extends Field implements IFieldWithSubFields {
+    
+    static fieldType = "keyValue";
+    public readonly storageType = StorageTypes.Object;
+    public readonly defaultValue: KeyValue;
+    public readonly options: IFieldKeyValue["options"];
+
+    private _itemsSchema: Schema;
+    private _protectedIndexes: {
+        [keys: number]: Array<FieldPosition>;
+    } = {};
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        fieldType: Joi.string().valid('keyValue').required(),
+        items: Joi.any().required(),
+        defaultValue: Joi.object().unknown(),
+        options: Field.schemaOptions.keys({
+            min: Joi.number().optional(),
+            max: Joi.number().optional(),
+        }),
+        unique: Joi.forbidden(),
+    }).id('FieldKeyValue');
+    
+    static schema = new SchemaStarter("Field__" + FieldKeyValue.fieldType, FieldKeyValue.schemaRaw);
+
+    /**
+     * Creates an instance of FieldString.
+     * @param {IFieldString)} field configuration of the fields behavior
+     * @memberof FieldMultiple
+     */
+    constructor(field: IFieldKeyValue) {
+        super(
+            field, 
+            FieldKeyValue.schema,
+        );
+
+        try {
+            if (field.items !== undefined && typeof field.items  === 'string') {
+                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items").setField("items", FieldService.getInstance().getFieldById(field.items));
+            } else {
+                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items").load({'items': field.items as IField});
+            }
+        } catch (e) {
+            throw e;
+        }
+
+    }
+
+    /**
+     * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {unknown}
+     * @memberof Field
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+        const { validationMode } = validationOptions;
+        
+        // its a non changing update - no value should be updated
+        if (
+            validationMode === ValidationMode.update  
+            && value === undefined 
+            && valueBeforeUpdate !== undefined
+        ) {
+            return valueBeforeUpdate;
+        }
+
+        // no value is given
+        if (
+            validationMode !== ValidationMode.update  
+            && this.defaultValue !== undefined  
+            && value === undefined 
+            && valueBeforeUpdate === undefined
+        ) {
+            return this.defaultValue;
+        }
+
+        // this field is  protected
+        if (
+            validationMode === ValidationMode.update 
+            && this._protected 
+            && valueBeforeUpdate !== undefined
+         ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden but on update return the value before
+        if (
+            this._forbidden 
+            && validationMode === ValidationMode.update 
+            && valueBeforeUpdate !== undefined ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // empty value when keep empty values
+        if (validationOptions.keepEmptyValues && value === null) {
+            return null;
+        }
+
+        // validate data
+        let joi = Joi.object().unknown();
+
+        // this field is required
+        if (
+            [
+                ValidationMode.update,
+                ValidationMode.saveLoad,
+                ValidationMode.saveRead,
+            ].indexOf(validationMode) === -1
+            && !valueBeforeUpdate 
+            && this.optional !== true
+        ) {
+            joi = joi.required().min(1);
+        }
+
+        // min value option is set:
+        if (this.options?.min) {
+            joi = joi.min(this.options.min);
+        }
+
+        // max value option is set:
+        if (this.options?.max) {
+            joi = joi.max(this.options.max);
+        }
+
+        // validation
+        const joiValidation = joi.validate(value);
+        if (joiValidation.error) {
+            throw new ValidationError({
+                path: this._path, 
+                message: "Field: " + joiValidation.error.details[0].message,
+            });
+        }
+        let validValues: KeyValue = joiValidation.value as KeyValue;
+
+        // validate items on creation
+        if (validationMode !== ValidationMode.update && typeof validValues === "object") {
+            for (const[index, entry] of Object.entries(validValues)) {
+                // we are using a schema with a single field to validate each entry.
+                const tmpSchema = this._itemsSchema;
+                tmpSchema.fields.items.setPath([...this._path, String(index)]);
+                validValues[index] = tmpSchema.build({items: entry}, undefined, validationOptions).values.items;
+            }
+        }
+
+        
+        // validate items on update
+        if (validationMode === ValidationMode.update && typeof validValues === "object" && typeof valueBeforeUpdate === "object") {
+            const updated = _.merge({}, valueBeforeUpdate, validValues);
+
+            for (let [index, valueToUpdate] of Object.entries(updated)) {                
+                // both has the index so we have to check for protections by using a schema with a single field.
+                const tmpSchema = this._itemsSchema;
+                tmpSchema.setPath([...this._path, index]);
+
+                // apply all field related protections
+                if (this._protectedIndexes.hasOwnProperty(index)) {
+                    this._protectedIndexes[index].forEach(protection => {
+                        if (protection === undefined) {
+                            valueToUpdate = valueBeforeUpdate[index];
+                        } else {
+                            tmpSchema.protectField("items." + protection);
+                        }
+                    });
+                }
+
+                validValues[index]  = tmpSchema.build({items: valueToUpdate}, {items: valueBeforeUpdate[index]}, validationOptions).values.items;
+            }
+        }
+
+        return _.omitBy(validValues, _.isNil); // removes all null, undefined elements of the array
+    }
+
+
+    public protect(fieldPath?: FieldPosition): this {
+        const newField = this;
+        if (!fieldPath) {
+            newField._protected = true;
+        } else {
+            const paths = fieldPath.split(".");
+            const path0: string = String(paths[0]);
+
+            if (path0) {
+                const protectionPath = paths.length > 1 ? paths.slice(1, paths.length).join(".") : undefined;
+
+                if (!newField._protectedIndexes.hasOwnProperty(path0)) {
+                    newField._protectedIndexes[path0] = [protectionPath];
+                }
+
+                newField._protectedIndexes[path0].push(protectionPath);
+
+            }
+        }
+        return newField;
+    }
+
+    public forbid(fieldPath?: FieldPosition) {
+        if (!fieldPath) {
+            this._forbidden = true;
+        } else {
+            this._itemsSchema.forbidField("items." + fieldPath);
+        }
+    }
+
+
+
+    public getDefinition(): IFieldKeyValue {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldKeyValue.fieldType,
+            defaultValue: this.defaultValue,
+            items: this._itemsSchema.getDefinition().items._hid.toString(),
+        };
+    }
+
+    public getSubSchema(): Schema {
+        return this._itemsSchema;
+    }
+}

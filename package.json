@@ -1,0 +1,36 @@
+{
+  "name": "herp-app",
+  "version": "0.0.1",
+  "description": "The software solution to digitalize your company",
+  "main": "index.js",
+  "packageManager": "pnpm@8.15.4",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "test": "turbo run test",
+    "test:coverage": "turbo run test:coverage",
+    "dev": "turbo dev",
+    "build": "turbo run build"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/herp-app/herp-app.git"
+  },
+  "author": "Johannes Hoffmann",
+  "license": "SEE LICENSE IN LICENSE.md",
+  "bugs": {
+    "url": "https://github.com/herp-app/herp-app/issues"
+  },
+  "homepage": "https://herp.app",
+  "devDependencies": {
+    "dotenv-cli": "^7.3.0",
+    "nyc": "^15.1.0",
+    "ts-node": "^10.9.2",
+    "turbo": "^1.12.4"
+  },
+  "dependencies": {
+    "@changesets/cli": "^2.27.1"
+  }
+}

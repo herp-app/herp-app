@@ -1,0 +1,284 @@
+import IMenu from "../../components/menus/IMenu";
+
+export function getAdminMenu(name: string): IMenu {
+    const found = adminMenuItems.find(menu => menu.name === name);
+    if (found) {
+        return found;
+    }
+
+    return adminMenuItems[0];
+}
+
+const adminMenuItems: Array<IMenu> = [
+    {
+        _hid: "Menu.639830ae97358f8ef3d26835",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Integration",
+        name: "integration",
+        parents: ["Menu.611b822edddd2e37591acf25"],
+        action: {
+            _hid: "Field__block__fields.63be89227e82c579471c29f8",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "bundles",
+            },
+        }
+    },
+    // BUNDLES
+    {
+        _hid: "Menu.6130bb9bf88181cba45f984a",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Bundles",
+        name: "bundles",
+        icon: "group_work",
+        parents: ["Menu.639830ae97358f8ef3d26835"],
+        action: {
+            _hid: "Field__block__fields.63be892b6c717ff689f47a35",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "bundles",
+            },
+        }
+    },
+        {
+            _hid: "Menu.63be9a7f80a18b5bb69d3d64",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Add",
+            name: "bundleAdd",
+            parents: ["Menu.6130bb9bf88181cba45f984a"],
+            hiddenInLeftSidebar: true,
+            icon: "add",
+            action: {
+                _hid: "Field__block__fields.63be9a8794d7ed64966f6420",
+                edit: {
+                    _hid: "",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    type: "admin",
+                    name: "bundleAdd",
+                },
+            }
+        },
+        {
+            _hid: "Menu.63be991a1b3dcf2620eebdc9",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Edit",
+            name: "bundleEdit",
+            parents: ["Menu.6130bb9bf88181cba45f984a"],
+            hiddenInLeftSidebar: true,
+            icon: "edit",
+            action: {
+                _hid: "Field__block__fields.63be99218d9b0e3d9f62ed03",
+                edit: {
+                    _hid: "",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    type: "admin",
+                    name: "bundleEdit",
+                },
+            }
+        },
+
+    // ENTITIES
+    {
+        _hid: "Menu.6130bbae3db212cbbdf113c7",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Entities",
+        name: "entities",
+        icon: "square",
+        parents: ["Menu.639830ae97358f8ef3d26835"],
+        action: {
+            _hid: "Field__block__fields.63be88f79caa04650b4a7b1c",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "entities",
+            },
+        }
+    },
+    {
+        _hid: "Menu.63bedd9e5f2222d22f6dc8be",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Add",
+        name: "entityAdd",
+        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        hiddenInLeftSidebar: true,
+        icon: "add",
+        action: {
+            _hid: "Field__block__fields.63beddac64ca61cca3a39a7f",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "entityAdd",
+            },
+        }
+    },
+    {
+        _hid: "Menu.63beddb8b5f2208a876cd90b",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Edit",
+        name: "entityEdit",
+        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        hiddenInLeftSidebar: true,
+        icon: "edit",
+        action: {
+            _hid: "Field__block__fields.63beddbf95ea7c92685dd182",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "entityEdit",
+            },
+        }
+    },
+    {
+        _hid: "Menu.63beddf01fe140d9202a08f5",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Manage",
+        name: "entityManage",
+        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        hiddenInLeftSidebar: true,
+        icon: "arrow_forward",
+        action: {
+            _hid: "Field__block__fields.63bede03b224814fb5ea055e",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "entityManage",
+            },
+        }
+    },
+
+    // Designers
+    {
+        _hid: "Menu.63bfe38a776ae9d175e85fd9",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Form Designer",
+        name: "formDesigner",
+        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        hiddenInLeftSidebar: true,
+        action: {
+            _hid: "Field__block__fields.63bfe394f47ebb3f0a9fed57",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "formDesigner",
+            },
+        }
+    },
+    {
+        _hid: "Menu.63f4e694f9e2a9da42ba5c20",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Form Create",
+        name: "formCreate",
+        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        hiddenInLeftSidebar: true,
+        action: {
+            _hid: "Field__block__fields.63f4e6a998a15cd274e5c440",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "formCreate",
+            },
+        }
+    },
+
+
+
+    // MICROSERVICES
+    {
+        _hid: "Menu.61361807e9326b85feae18e2",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Services",
+        name: "microservices",
+        icon: "dns",
+        parents: ["Menu.639830ae97358f8ef3d26835"],
+        action: {
+            _hid: "Field__block__fields.63be89331a7c73eb3c3cd7e5",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "microservices",
+            },
+        }
+    },
+
+    // WORKFLOWS
+    {
+        _hid: "Menu.61361db26c193604aec008c6",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Workflows",
+        name: "workflows",
+        icon: "alt_route",
+        parents: ["Menu.639830ae97358f8ef3d26835"],
+        action: {
+            _hid: "Field__block__fields.63be8941c9a145e62991e10b",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "workflows",
+            },
+        }
+    },
+    {
+        _hid: "Menu.651d5500bca75722a2ac07ed",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Edit",
+        name: "workflowEdit",
+        parents: ["Menu.61361db26c193604aec008c6"],
+        hiddenInLeftSidebar: true,
+        icon: "edit",
+        action: {
+            _hid: "Field__block__fields.651d551cdceaff93c59a976c",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "workflowEdit",
+            },
+        }
+    },
+    {
+        _hid: "Menu.65269859a0380c1f1ade6315",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Add",
+        name: "workflowAdd",
+        parents: ["Menu.61361db26c193604aec008c6"],
+        hiddenInLeftSidebar: true,
+        icon: "plus",
+        action: {
+            _hid: "Field__block__fields.652698629a9c165b92835913",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "workflowAdd",
+            },
+        }
+    },
+];
+
+export default adminMenuItems;

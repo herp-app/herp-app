@@ -1,0 +1,200 @@
+import LayoutSchema from "./LayoutSchema";
+import Layout, { ILayout } from "./Layout";
+import ConfigurationService from "../configurations/ConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import * as _ from 'lodash';
+import ConfigurationDAO from "../configurations/ConfigurationDAO";
+import LayoutEmbedded, { ILayoutEmbedded } from "./embedded/LayoutEmbedded";
+import { setConfiguration } from "../configurations/ConfigurationUtils";
+import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema";
+import { IListResponse, IListSort } from "../utils/query/IQuery";
+import Filter from "../filters/Filter";
+import { buildQueryParameters } from "../utils/query/QueryUtils";
+import { Query } from "mingo";
+
+/**
+ * Service singleton to work with layouts
+ *
+ * @class LayoutService
+ */
+class LayoutService {
+    private static instance: LayoutService;
+
+    private _layouts: Array<Layout> = [];
+    private _embedded: Array<LayoutEmbedded> = [];
+
+    public static getInstance(): LayoutService {
+        if (!LayoutService.instance) {
+            LayoutService.instance = new LayoutService();
+        }
+
+        return LayoutService.instance;
+    }
+
+    private constructor() {}
+
+    public async init() {
+        // Load system layouts
+        const systemLayouts = SystemConfigurationService.getInstance().getConfigurationsByType("layout");
+        for (const configuration of systemLayouts) {
+            const schema = new LayoutSchema();
+            schema.protectFields(configuration.protectedFields);
+            let newLayout = schema.build(configuration.configuration as ILayout);
+            this._layouts.push(newLayout);
+        }
+
+        // Load layouts from configurations
+        const configurationService = ConfigurationService.getInstance();
+        const configLayouts = await configurationService.getConfigurationsByType("layout");
+        for (const configuration of configLayouts) {
+            setConfiguration<ILayout, LayoutSchema, Layout>(configuration as ILayout, new LayoutSchema(), this._layouts, layout => layout.name === configuration.name && layout.bundle.toString() === configuration.bundle);
+        }
+
+
+        // Load layoutEmbedded from configurations
+        const configLayoutEmbedded = await configurationService.getConfigurationsByType("layoutEmbedded");
+        for (const configuration of configLayoutEmbedded) {
+            setConfiguration<ILayoutEmbedded, LayoutEmbeddedSchema, LayoutEmbedded>(configuration as ILayoutEmbedded, new LayoutEmbeddedSchema(), this._embedded, embedded => embedded.name === configuration.name && embedded.bundle.toString() === configuration.bundle);
+        }
+    }
+
+
+    /**
+     * Creates a new layout
+     *
+     * @param {ILayout} layoutConfiguration
+     * @return {*}  {Promise<Layout>}
+     * @memberof LayoutService
+     */
+    public async createLayout(layoutConfiguration: ILayout): Promise<Layout> {
+        const schema = new LayoutSchema();
+        const newLayout = schema.build(layoutConfiguration);
+
+        const existingLayoutArrayIndex = this._layouts.findIndex(layout => layout.name === layoutConfiguration.name && layout.bundle.toString() === layoutConfiguration.bundle); // name property has to be unique
+
+        if (existingLayoutArrayIndex >= 0) {
+            throw new Error(`The Layout ${newLayout.name} can not be created. The layout already exists.`);
+        }
+
+        this._layouts.push(newLayout);
+        await ConfigurationDAO.getInstance().set(newLayout.values);
+        return newLayout;
+    } 
+            
+        
+
+
+    /**
+     * Updates an existing layout
+     *
+     * @param {ILayout} layoutConfiguration
+     * @return {*}  {Promise<Layout>}
+     * @memberof LayoutService
+     */
+    public async updateLayout(id: string, layoutConfiguration: ILayout): Promise<Layout> {
+        const existingLayoutArrayIndex = this._layouts.findIndex(layout => layout._hid.toString() === id); // name property has to be unique
+
+        if (existingLayoutArrayIndex < 0) {
+            throw new Error(`The Layout ${layoutConfiguration.name} with the id ${id} does not exist.`);
+        }
+
+        this._layouts[existingLayoutArrayIndex] = this._layouts[existingLayoutArrayIndex].schema.build(layoutConfiguration, this._layouts[existingLayoutArrayIndex].values);
+        await ConfigurationDAO.getInstance().set(this._layouts[existingLayoutArrayIndex].values);
+        return this._layouts[existingLayoutArrayIndex];
+    }
+
+
+
+    /**
+     * Returns a layouts with a specific id
+     *
+     * @return {*}  {Array<Layout>}
+     * @memberof LayoutService
+     */
+    getLayoutById(id: string, args?: { }): Layout {
+        return this._layouts.find(layout => layout._hid.toString() === id);
+    }
+
+
+
+    /**
+     * Returns all available layouts
+     *
+     * @return {*}  {Array<Layout>}
+     * @memberof LayoutService
+     */
+    getLayouts(args?: { limit?: number; skip?: number; sort?: IListSort;  filter?: Filter; }): IListResponse<Layout> {
+        if (args) {        
+            const queryParams = buildQueryParameters({
+                limit: args.limit,
+                skip: args.skip,
+                sort: args.sort,
+                filter: args.filter,
+            });
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
+            let query = new Query(filter);
+            let cursor = query.find(this._layouts);
+            const count = query.find(this._layouts).count();
+
+            const list = cursor.all() as Array<Layout>;
+
+            return {
+                data: list,
+                length: count,
+            };
+        }
+
+        return {
+            data: this._layouts,
+            length: this._layouts.length,
+        };
+    }
+
+
+    /**
+     * Returns a LayoutEmbedded with a specific id
+     *
+     * @return {*}  {Array<Layout>}
+     * @memberof LayoutService
+     */
+         getLayoutEmbeddedById(id: string): LayoutEmbedded {
+            return this._embedded.find(embedded => embedded._hid.toString() === id);
+        }
+
+
+    /**
+     * Returns all available layoutEmbedded
+     *
+     * @return {*}  {Array<Layout>}
+     * @memberof LayoutService
+     */
+    getLayoutEmbedded(args?: { limit?: number; skip?: number; sort?: IListSort;  filter?: Filter; }): IListResponse<LayoutEmbedded> {
+        if (args) {        
+            const queryParams = buildQueryParameters({
+                limit: args.limit,
+                skip: args.skip,
+                sort: args.sort,
+                filter: args.filter,
+            });
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
+            let query = new Query(filter);
+            let cursor = query.find(this._embedded);
+            const count = query.find(this._embedded).count();
+
+            const list = cursor.all() as Array<LayoutEmbedded>;
+
+            return {
+                data: list,
+                length: count,
+            };
+        }
+
+        return {
+            data: this._embedded,
+            length: this._embedded.length,
+        };
+    }
+}
+
+// Singleton export
+export default LayoutService;

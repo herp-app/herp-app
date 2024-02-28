@@ -1,0 +1,54 @@
+import { IValues } from "../fields/BaseCollection";
+import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import Schema from "../schemas/Schema";
+import Display, { IDisplay } from "./Display";
+import * as _ from "lodash";
+import FieldReference from "../fields/fields/FieldReference";
+import FieldService from "../fields/FieldService";
+
+/**
+ * A Schema that handles Displays
+ *
+ * @export
+ * @class DisplaySchema
+ * @extends {Schema}
+ */
+export default class DisplaySchema extends Schema {
+
+    constructor() {
+        super("Display");
+
+        this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
+        this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+        
+        this.setField("entity", new FieldReference({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: "entity",
+            label: "Entity",
+            description: "The entity fields displayed with this display",
+            reference: {
+                type: "Entity",
+            }
+        }));
+
+        // loading a configuration like a yml to build schema
+        this.setField("layouts", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "layouts")));
+    }
+
+    /**
+     *  Builds an Display instance containing this schema and the given data
+     *
+     * @param {IValues} data
+     * @return {*}  {Display}
+     * @memberof DisplaySchema
+     */
+    build(data: IDisplay, dataBeforeUpdate?: IValues): Display {
+        const fieldsValues = super.build(data, dataBeforeUpdate);
+        return new Display(fieldsValues.values as IDisplay, this);
+    }
+}

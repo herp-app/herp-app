@@ -1,0 +1,23 @@
+{
+    "database": {
+        "main": "mongodb://localhost:27017/herp-test-main",
+        "versions": "mongodb://localhost:27017/herp-test-versions",
+        "drafts": "mongodb://localhost:27017/herp-test-versions"
+    },
+    "server": {
+        "port": 5000,
+        "jwtSecret": "random-secret-password",
+        "jwtExpiration": "1h",
+        "routePrefix": "",
+        "plugins": ["jwt-auth"],
+        "consoleLogging": false
+    },
+    "configurationManagement": {
+        "path": "test/configurationManagementFiles"
+    },
+    "app": {
+        "workflow": {
+            "defaultUser": "5ee77c204faa8974a1e4175c"
+        }
+    }
+}

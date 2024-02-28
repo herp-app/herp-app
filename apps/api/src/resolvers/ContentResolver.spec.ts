@@ -1,0 +1,407 @@
+import ConfigurationGenerator from "../../test/ConfigurationGenerator";
+import TestSetup from "../../test/TestSetup";
+import PermissionService from "../system/permissions/PermissionService";
+import ContentResolver from "./ContentResolver";
+import * as _ from 'lodash';
+import MongoAdapter from "../adapters/MongoAdapter";
+import ContentGenerator from "../../test/ContentGenerator";
+import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
+import SocketService from "../api/websocket/SocketService";
+import ReferenceValue from "../system/fields/fields/ReferenceValue";
+import PermissionError from "../system/permissions/PermissionError";
+import ContentService from "../system/content/ContentService";
+import UserService from "../system/user/UserService";
+import { IContent } from "../system/content/Content";
+
+
+describe("Test ContentResolver", () => {
+
+    const test = new TestSetup();
+    let systemFieldsValues;
+    
+
+    beforeEach(async () => {
+        await test.beforeEach();
+    });
+            
+    beforeAll(async () => {
+        jest.useFakeTimers({now: new Date('2018-11-03T14:10:00Z')});
+
+        const bundle = ConfigurationGenerator.bundles.bundle({name: "foo"});
+        test.addConfiguration(bundle);
+
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "foo",
+            fields: {
+                text: ConfigurationGenerator.fields.fieldString(),
+                on: ConfigurationGenerator.fields.fieldBoolean(),
+                age: ConfigurationGenerator.fields.fieldNumber(),
+            }
+        });
+        
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle:  bundle._hid.toString(),
+            name: "bar",
+            fields: {
+                label: ConfigurationGenerator.fields.fieldString(),
+                bills: ConfigurationGenerator.fields.fieldMultiple(
+                    ConfigurationGenerator.fields.fieldDocument({
+                        item: ConfigurationGenerator.fields.fieldString(),
+                        price: ConfigurationGenerator.fields.fieldNumber(),
+                    })
+                ),
+                calculation: {...ConfigurationGenerator.fields.fieldNumber(), optional: true},
+            }
+        });
+
+        await test.beforeAll();
+        test.spy(WorkflowTriggerService .getInstance(), "trigger").mockImplementation(jest.fn());
+
+        const socketServiceGetNamespaceMock = jest.spyOn(SocketService.getInstance(), "getNamespace");
+        socketServiceGetNamespaceMock.mockImplementation(() => ({
+            sendEvent: jest.fn(),
+        } as any));
+
+        const author = test.createUser(ContentGenerator.users.user());
+        const authorReference = new ReferenceValue(author._hid);
+        authorReference.setPopulatedDataRaw(author.values);
+
+        systemFieldsValues   = {
+            createdBy: authorReference,
+            updatedBy: authorReference,
+            createdAt: new Date('2018-11-01T14:10:00Z'),
+            updatedAt: new Date('2018-11-01T14:10:00Z'),
+        };
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+    afterEach(async () => {
+        await test.afterEach();
+    });
+   
+    it("should register all entities", () => {
+        ContentResolver.getInstance();
+        const permissions = PermissionService.getInstance().getPermissions().filter(perm => perm.schemaName.startsWith("Content__foo"));
+        expect(permissions).toHaveLength(22);
+    });
+
+    
+    describe("Read content", () => {
+
+        beforeAll(async () => {
+            test.spy(MongoAdapter.getInstance(), "findDocuments");
+        });
+
+        beforeEach(() => {
+            test.mocks.MongoAdapter.findDocuments.mockReturnValue(Promise.resolve([
+                {text: "Hello", on: true, age: 1, ...systemFieldsValues},
+                {text: "World", on: false, age: 12, ...systemFieldsValues},
+                {text: "again", on: true, age: 4, ...systemFieldsValues},
+            ]));
+            test.mocks.MongoAdapter.countDocuments.mockReturnValue(Promise.resolve(3));
+            test.mocks.MongoAdapter.findDocumentById.mockReturnValue(Promise.resolve({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP", on: true, age: 2, ...systemFieldsValues}));
+        });
+
+        it("should return all allowed contents", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+
+            const result = await ContentResolver.getInstance().findContent({user, entity: "foo", bundle: "foo"});
+            expect(result.data).toHaveLength(3);
+        });
+
+
+        it("should return all contents but strip forbidden properties", async () => {
+            const user = test.createUser(
+                ContentGenerator.users.user([
+                    ContentGenerator.users.permission("Content", ["all"]), 
+                    {...ContentGenerator.users.permission("Content__foo__foo", ["read"]), type: "disallow", fields: ["age"]},
+                ])
+            );
+            const result = await ContentResolver.getInstance().findContent({user, entity: "foo", bundle: "foo"});
+            expect(result.data).toHaveLength(3);
+            expect(result.data[0]).not.toHaveProperty("age");
+        });
+
+
+        it("should return an error when no read permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]), 
+                {...ContentGenerator.users.permission("Content__foo__foo", ["read"]), type: "disallow"},
+            ]));
+
+            expect.assertions(1);
+
+            try {
+                await ContentResolver.getInstance().findContent({user, entity: "foo", bundle: "foo"});
+            } catch (e) {
+                expect(e).toBeInstanceOf(Error);
+            }
+        });
+
+
+        it("should return content by id", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+            const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
+            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP", on: true, age: 2});
+            expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith("foo__foo", "Content.5e46457051e6aab371ec6667");
+        });
+
+
+        it("should return content by id and strip forbidden fields", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__foo", ["all"]),
+                ContentGenerator.users.permission("Content__foo__foo", ["read"], {type: "disallow", fields: ["age"]}),
+                ContentGenerator.users.permission("Content__foo__foo", ["all"], {type: "disallow", fields: ["on"]}),
+            ]));
+            const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
+            expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP"});
+            expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith("foo__foo", "Content.5e46457051e6aab371ec6667");
+        });
+
+
+        it("should throw an error if no permissions are granted", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__foo", ["read"], {type: "disallow"}),
+            ]));
+            expect.assertions(1);
+
+            try {
+                await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
+            } catch (e) {
+                expect(e).toBeInstanceOf(PermissionError);
+            }
+        });
+
+    });
+
+
+    describe("create content", () => {
+        const createMock = jest.spyOn(ContentService.getInstance(), "create");
+
+        const exampleContent = {
+            label: "TV",
+            bills: [
+                {item:"repair", price: 100},
+                {item:"mounting", price: 10},
+            ],
+            calculation: 110,
+        };
+
+
+        afterEach(() => {
+            createMock.mockClear();
+        });
+
+
+        it("should create a content with given permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__foo", ["read"], {type: "disallow"}),
+            ]));
+            const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: exampleContent});
+            expect(createMock).toHaveBeenCalled();
+            expect(content.label).toBe("TV");
+            expect(content.bills[0].item).toBe("repair");
+            expect(content.bills[1].item).toBe("mounting");
+            expect(content.calculation).toBe(110);
+            expect(content.createdBy.toString()).toBe(user._hid.toString());
+            expect(content.createdAt).toEqual('2018-11-03T14:10:00.000Z');
+            expect(content.updatedBy.toString()).toBe(user._hid.toString());
+            expect(content.updatedAt).toEqual('2018-11-03T14:10:00.000Z');
+        });
+ 
+ 
+        it("should create a content with partial permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["all"], {type: "disallow", fields: ["calculation"]}),
+            ]));
+            const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: exampleContent});
+
+            expect(createMock).toHaveBeenCalled();
+            expect(content.label).toBe("TV");
+            expect(content.bills[0].item).toBe("repair");
+            expect(content.bills[1].item).toBe("mounting");
+            expect(content.calculation).toBeUndefined();
+        });
+
+        
+        it("should not create a content with partial permission on a required field", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["create"], {type: "disallow", fields: ["label"]}),
+            ]));
+
+            expect.assertions(1);
+            try {
+                const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: exampleContent});
+            } catch (e) {
+                expect(e).toBeInstanceOf(Error);
+            }
+        });
+
+
+        it("should create a user but should proxy information to UserService", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            test.spy(UserService.getInstance(), "createUser");
+            const newUser = ContentGenerator.users.user();
+            await ContentResolver.getInstance().createContent({user, bundle: "Bundle.60225c7f7b6d3248e45a5f00", entity: "users", content: newUser});
+            expect(test.mocks.UserService.createUser).toHaveBeenCalled();
+        });
+    });
+
+
+    describe("update content", () => {
+        const updateMock = jest.spyOn(ContentService.getInstance(), "update");
+        test.spy(ContentService.getInstance(), "getByNameAndId");
+
+        beforeEach(() => {
+            const exampleContent = {
+                _hid: "Content.5e46457051e6aab371ec6667",
+                label: "TV",
+                bills: [
+                    {item:"repair", price: 100},
+                    {item:"mounting", price: 10},
+                ],
+                calculation: 110,
+                ...systemFieldsValues,
+            };
+
+            test.mocks.ContentService.getByNameAndId.mockReturnValue(Promise.resolve(ContentService.getInstance().getContentSchemaByName("foo", "bar").build(exampleContent)));
+        });
+
+
+        it("should update a content with given permission", async () => {
+            const updateData: Partial<IContent> = {
+                label: "Television",
+                calculation: 1000,
+            };
+            
+            const user = test.createUser(ContentGenerator.users.user());
+            const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: updateData});
+
+            expect(updateMock).toHaveBeenCalled();
+            expect(content.label).toBe("Television");
+            expect(content.bills[0].item).toBe("repair");
+            expect(content.bills[1].item).toBe("mounting");
+            expect(content.calculation).toBe(1000);
+            expect(content.updatedBy.toString()).toBe(user._hid.toString());
+            expect(content.updatedAt).toEqual('2018-11-03T14:10:00.000Z');
+        });
+
+        it("should update a content with partial permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["update"], {type: "disallow", fields: ["label"]}),
+            ]));
+
+            const updateData: Partial<IContent> = {
+                label: "Television",
+                calculation: 1000,
+            };
+
+            const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: updateData});
+
+            expect(updateMock).toHaveBeenCalled();
+            expect(content.label).toBe("TV");
+            expect(content.bills[0].item).toBe("repair");
+            expect(content.bills[1].item).toBe("mounting");
+            expect(content.calculation).toBe(1000);
+        });
+
+
+        it("should not update a content without permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["update", "read"], {type: "disallow"}),
+            ]));
+
+            const updateData: Partial<IContent> = {
+                label: "Television",
+            };
+
+            expect.assertions(1);
+            try {
+                const content = await ContentResolver.getInstance().updateContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667", content: updateData});
+            } catch (e) {
+                expect(e).toBeInstanceOf(PermissionError);
+            }
+        });
+    });
+
+
+    describe("delete content", () => {
+
+        beforeEach(() => {
+            const exampleContent = {
+                _hid: "Content.5e46457051e6aab371ec6667",
+                label: "TV",
+                bills: [
+                    {item:"repair", price: 100},
+                    {item:"mounting", price: 10},
+                ],
+                calculation: 110,
+                ...systemFieldsValues,
+            };
+
+            test.mocks.ContentService.getByNameAndId.mockReturnValue(Promise.resolve(ContentService.getInstance().getContentSchemaByName("foo", "bar").build(exampleContent)));
+
+        });
+
+
+        it("should delete a content with given permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+
+            const content = await ContentResolver.getInstance().deleteContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667}"});
+
+            expect(content.deleted).toBeTruthy();
+            expect(content.label).toBe("TV");
+            expect(content.bills[0].item).toBe("repair");
+            expect(content.bills[1].item).toBe("mounting");
+            expect(content.calculation).toBe(110);
+        });
+
+
+        it("should delete a content with partial  read permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["read"], {type: "disallow", fields: ["label"]}),
+            ]));
+
+            const content = await ContentResolver.getInstance().deleteContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667}"});
+
+            expect(content.deleted).toBeTruthy();
+            expect(content.label).toBeUndefined();
+            expect(content.bills[0].item).toBe("repair");
+            expect(content.bills[1].item).toBe("mounting");
+            expect(content.calculation).toBe(110);
+        });
+
+
+        it("should not update a content without permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__bar", ["delete"], {type: "disallow"}),
+            ]));
+
+            expect.assertions(1);
+
+            try {
+                await ContentResolver.getInstance().deleteContent({user, bundle: "foo", entity: "bar", id: "Content.5e46457051e6aab371ec6667}"});
+            } catch (e) {
+                expect(e).toBeInstanceOf(Error);
+            }
+        });
+
+    });
+
+});

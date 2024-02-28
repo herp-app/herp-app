@@ -1,0 +1,32 @@
+import Joi = require("joi");
+import { IListFilter, IListSort } from "./IQuery";
+
+export function buildQueryParameters(params?: {
+    limit?: number;
+    skip?: number;
+    filter?: string | IListFilter;
+    sort?: string | IListSort;
+}) {
+    const limit = params && params.limit ? params.limit : -1;
+    const skip = params && params.skip ? params.skip : 0;
+
+    const sortRaw = params && params.sort ? typeof params.sort === "string" ? JSON.parse(params.sort) : params.sort : {};
+    const sortValidator = Joi.object().pattern(
+        /^/,
+        Joi.number().valid(-1, 1).required(),
+    ).optional();
+    const sort = sortValidator.validate(sortRaw);
+    if (sort.error) {
+        throw sort.error;
+    }
+
+    const filter = params && params.filter ? typeof params.filter  === "string" ? JSON.parse(params.filter) : params.filter : {};
+
+    return {
+        limit,
+        skip,
+        sort: sort.value,
+        filter,
+    };
+
+}

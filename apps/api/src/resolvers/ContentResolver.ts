@@ -1,0 +1,443 @@
+import { IContent } from "../system/content/Content";
+import ContentService from "../system/content/ContentService";
+import PermissionService from "../system/permissions/PermissionService";
+import User, { IUser } from "../system/user/User";
+import * as _ from 'lodash';
+import ContentSchema from "../system/content/ContentSchema";
+import { eachFieldDeep, populateByLevel, populateByPath } from "../system/schemas/SchemaUtils";
+import { IValues } from "../system/fields/BaseCollection";
+import ContentDidUpdateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode";
+import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
+import { IListResponse, IListSort } from "../system/utils/query/IQuery";
+import ContentDidCreateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidCreateNode";
+import { ValidationMode } from "../system/schemas/ISchema";
+import UserService from "../system/user/UserService";
+import SocketService from "../api/websocket/SocketService";
+import  { IFilter } from "../system/filters/Filter";
+import FilterService from "../system/filters/FilterService";
+import BundleService from "../system/bundles/BundleService";
+import { Populate } from "../system/schemas/Population";
+
+/**
+ * Service singleton to work with contents
+ *
+ * @class ContentService
+ */
+class ContentResolver {
+    private static instance: ContentResolver;
+    
+    /**
+     * Creates an instance of ContentService.
+     * @memberof ContentService
+     */
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions for all Contents`,
+            type: "allow",
+            schema: "Content",
+            actions: ["create", "read", "update", "delete", "all"],
+        }));
+
+        permissionService.register(permissionService.createPermission({
+            label: `Permissions to override createdBy and createdAt`,
+            type: "allow",
+            schema: "Special",
+            fields: ["content", "createdFields"],
+            actions: ["create"]
+        }));
+    }
+
+    public static getInstance(): ContentResolver {
+        if (!ContentResolver.instance) {
+            ContentResolver.instance = new ContentResolver();
+
+            // initiate
+            // register all contents permission
+
+            const contentSchemas = ContentService.getInstance().getContentSchemas();
+            for (const schema of contentSchemas) {
+                ContentResolver.instance._createPermissionForSchema(schema);
+            }
+
+        }
+
+        return ContentResolver.instance;
+    }
+
+
+    /**
+     * Registers for each field of a schema the permission
+     *
+     * @private
+     * @param {ContentSchema} schema
+     * @memberof ContentResolver
+     */
+    private _createPermissionForSchema(schema: ContentSchema) {
+        const permissionService = PermissionService.getInstance();
+        const bundle = BundleService.getInstance().getBundleByName(schema.bundle);
+        const permission = PermissionService.getInstance().createPermission({
+            // @todo resolve entity and bundle to put label into the string instead of machine name.
+            label: `Permissions for {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
+            type: "allow",
+            schema: `Content__${bundle.name}__${schema.entity}`,
+            actions: ["all", "read", "update", "create", "delete"]
+        });
+
+        permissionService.register(permission);
+
+        eachFieldDeep(schema, (path, fieldName, field) => {
+            const permissionPerField = PermissionService.getInstance().createPermission({
+                // @todo resolve entity and bundle to put label into the string instead of machine name.
+                label: `Permissions for the Field {{t(${field.label})}} {{t(${schema.entity}}} of bundle {{t(${bundle.name}}}`,
+                type: "allow",
+                schema: `Content__${bundle.name}__${schema.entity}`,
+                fields: path,
+                actions: ["all", "read", "update", "create", "delete"]
+            });
+    
+            permissionService.register(permissionPerField);
+        });
+    }
+
+    private _getBundleName(bundle: string) {
+        return  bundle.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundle).name : bundle;
+    }
+
+    /**
+     * Returns all Contents for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Array<Content>>}
+     * @memberof ContentResolver
+     */
+    public async findContent(args : {
+        user: User, 
+        bundle: string, 
+        entity: string, 
+        filter?: IFilter, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+        populate?: Array<string>,
+        populateLevel?: number,
+    }): Promise<IListResponse<IValues>> {
+        const {user, bundle, entity} = args;
+
+        const bundleName = this._getBundleName(bundle);
+
+        // Check has permission in general
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Read Content {{t(${entity}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["read"]
+        });
+
+        const roles = await user.getRoles();
+
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+
+        const schemaWithUser = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const filterMask: IFilter = {
+            deleted: {$ne: true},
+            ...args.filter ? args.filter : {},
+            ...permissionFilterAddition,
+        };
+        let filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
+
+        // get all data
+        const validationOptions = { validationMode: ValidationMode.saveLoad};
+        const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
+        const contentList = await ContentService.getInstance().get(bundle, entity, {...args, filter, validationOptions, populate});
+
+        let outputs: IValues[] = contentList.data.map(d => d.getValuesSave());
+
+        // populate
+        if (args.populate || args.populateLevel) {
+            for (const contentIndex in contentList.data) {
+                if (contentList.data[contentIndex]) {
+                    if (args.populate) {
+                        outputs[contentIndex] = await populateByPath({
+                            populate: args.populate,
+                            data: contentList.data[contentIndex],
+                            validationOptions,
+                        });
+                        continue;
+                    } 
+    
+                    if (args.populateLevel) {
+                        outputs[contentIndex] = await populateByLevel({
+                            maxLevel: args.populateLevel,
+                            data: contentList.data[contentIndex],
+                            validationOptions,
+                        });
+                        continue;
+                    }
+                }
+            }
+        }
+
+        // Apply permission on content
+        outputs = permissionReadChecker.applyPermissionOnContents(outputs, {populate});
+
+        return {
+            data: outputs,
+            length: contentList.length,
+        };
+    }
+
+
+    /**
+     * Returns a specific Content by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Content>}
+     * @memberof ContentResolver
+     */
+    public async getContentById(args:{
+        user: User, 
+        bundle: string, 
+        entity: string, 
+        id: string,
+        populate?: Array<string>,
+        populateLevel?: number,
+    }): Promise<IValues> {
+        const {user, bundle, entity, id} = args;
+        const bundleName = this._getBundleName(bundle);
+        const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
+        
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
+            type: "allow",
+            schema: `Content__${bundle}__${entity}`,
+            actions: ["read"]
+        });
+        
+        const roles = await user.getRoles();
+        
+        const fetchedContent = await ContentService.getInstance().getByNameAndId({bundle: bundleName, entity, id});
+
+        // Check has permission in general
+        const permissionReadChecker = PermissionService.getInstance().checkPermissionStrict(permissionRead, roles, fetchedContent);
+        
+        if (fetchedContent) {
+            let output: IValues = fetchedContent.getValuesSave();
+            if (args.populate) {
+                output = await populateByPath({
+                    populate: args.populate,
+                    data: fetchedContent,
+                    validationOptions: {validationMode: ValidationMode.saveRead},
+                });
+            }
+
+            if (args.populateLevel) {
+                output = await populateByLevel({
+                    maxLevel: args.populateLevel,
+                    data: fetchedContent,
+                    validationOptions: { validationMode: ValidationMode.saveRead }
+                });
+            }
+
+
+            // Apply permission on content
+            return permissionReadChecker.applyPermissionOnContent(output, {populate});
+        }
+        return undefined;
+    }
+
+
+    /**
+     * Creates a Content with user context
+     *
+     * @param {IContent} content
+     * @param {User} user
+     * @return {*}  {Promise<Content>}
+     * @memberof ContentResolver
+     */
+    public async createContent(args: {user: User, bundle: string, entity: string, content: IContent, }): Promise<IValues> {
+        const {user, bundle, entity, content} = args;
+        const bundleName = this._getBundleName(bundle);
+        const permissionCreate = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["create"]
+        });
+
+        const permissionOverrideCreatedFields = PermissionService.getInstance().createPermission({
+            label: `Permissions to override createdBy and createdAt`,
+            type: "allow",
+            schema: `Special`,
+            fields: ["content.createdFields"],
+            actions: ["create"]
+        });
+
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["read"]
+        });
+
+
+        const roles = await user.getRoles();
+        
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, content);
+
+        const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+
+        let contentToCreate = schema.build({
+            ...content, 
+            createdBy: user.values, 
+            updatedBy: user.values, 
+            createdAt: new Date(), 
+            updatedAt: new Date(), 
+        });
+
+        // Allow overriding of createdBy Fields with permission
+        const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
+        if (overrideDatePermissionChecker.hasAccessStrict(contentToCreate)) {
+            contentToCreate = schema.build({
+                createdBy: user.values, 
+                updatedBy: user.values, 
+                createdAt: new Date(), 
+                updatedAt: new Date(), 
+                ...permissionChecker.applyPermissionOnContent(content), 
+            });
+        }
+        
+        let contentCreated;
+
+        // Special case for user creation -> Proxy information to UserService
+        if (contentToCreate.bundle.toString() === "Bundle.60225c7f7b6d3248e45a5f00" && contentToCreate.entity === "users") {
+            contentCreated = await UserService.getInstance().createUser(contentToCreate.getValuesSave() as IUser);
+        } else {
+            contentCreated = await ContentService.getInstance().create(contentToCreate);
+        }
+
+        
+        // run content again through permission filter. It can be that some workflows created properties not allowed to read!
+        const contentToReturn = schema.build(permissionChecker.applyPermissionOnContent(contentCreated.values));
+
+        // trigger workflows
+        WorkflowTriggerService.getInstance().trigger(ContentDidCreateNode, {content: contentToReturn, user}, user);
+
+         // Trigger events over Socket
+         SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
+
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(contentToReturn);
+    }
+
+    /**
+     * Update a Content with user context
+     *
+     * @param {IContent} content
+     * @param {User} user
+     * @return {*}  {Promise<Content>}
+     * @memberof ContentResolver
+     */
+    public async updateContent(args: {user: User, bundle: string, entity: string, id: string, content: Partial<IContent>}): Promise<IValues> {
+        const {user, bundle, entity, id, content} = args;
+        const bundleName = this._getBundleName(bundle);
+        const permissionUpdate = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["update"]
+        });
+
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
+            type: "allow",
+            schema: `Content__${bundleName}__${entity}`,
+            actions: ["read"]
+        });
+
+        const permissionOverrideCreatedFields = PermissionService.getInstance().createPermission({
+            label: `Permissions to override createdBy and createdAt`,
+            type: "allow",
+            schema: `Special`,
+            fields: ["content", "createdFields"],
+            actions: ["update"]
+        });
+
+        const roles = await user.getRoles();
+
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, content);
+
+        const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
+        const contentToUpdateWithPermission = permissionChecker.applyPermissionOnContent(content);
+
+        // Generate content to update
+        let contentToUpdate = {...contentToUpdateWithPermission as IContent, updatedBy: user.values, updatedAt: new Date()};
+
+        // in case of overwrite rights it can be overwritten by the user.
+        const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
+        if (overrideDatePermissionChecker.hasAccessStrict(content)) {
+            contentToUpdate = {updatedBy: user.values, updatedAt: new Date(), ...contentToUpdateWithPermission};
+        }
+
+        // perform the update with a schema
+        const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const contentUpdateData = schema.build(contentToUpdate, loadedContent.values);
+
+        // perform the update and getting the complete data without handling permission back
+        const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
+        const contentToReturnWithPermission = PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updatedContent);
+
+        // trigger workflows
+        WorkflowTriggerService.getInstance().trigger(ContentDidUpdateNode, {content: updatedContent, user}, user);
+
+        // Trigger events over Socket
+        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: updatedContent._hid.toString(), date: new Date()}});
+
+        return contentToReturnWithPermission;
+    }
+
+
+    public async deleteContent(args: {user: User, bundle: string, entity: string, id: string}): Promise<IValues> {
+        const {user, bundle, entity, id} = args;
+        const permissionDelete = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
+            type: "allow",
+            schema: `Content__${bundle}__${entity}`,
+            actions: ["delete"]
+        });
+
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
+            type: "allow",
+            schema: `Content__${bundle}__${entity}`,
+            actions: ["read"]
+        });
+
+        const roles = await user.getRoles();
+        
+        const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id});
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent);
+
+        const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const contentUpdateData = schema.build({deleted: true, updatedBy: user.values, updatedAt: new Date()}, loadedContent.values);
+
+        // perform the update and getting the complete data without handling permission back
+        const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
+        const contentToReturnWithPermission = PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updatedContent);
+
+
+        // Trigger events over Socket
+        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: updatedContent._hid.toString(), date: new Date()}});
+        
+        return contentToReturnWithPermission;
+    }
+
+
+
+
+}
+
+export default ContentResolver;

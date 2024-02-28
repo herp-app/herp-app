@@ -1,0 +1,174 @@
+import React from 'react';
+import CssBaseline from '@mui/material/CssBaseline';
+import Drawer from '@mui/material/Drawer';
+import MuiAppBar, { AppBarProps as MuiAppBarProps } from '@mui/material/AppBar';
+import Toolbar from '@mui/material/Toolbar';
+import Typography from '@mui/material/Typography';
+import logo from '../assets/logo.svg';
+import { useAppDispatch, useAppState } from './AppContext';
+import DrawerResizeDragger from './DrawerResizeDragger';
+import { Box, GlobalStyles, Link } from '@mui/material';
+import { styled } from '@mui/material/styles';
+import { useNavigate } from 'react-router-dom';
+
+const toolbarHeight = 60;
+
+const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && prop !== "drawerWidth" })<{
+    open?: boolean;
+    drawerWidth: number;
+  }>(({ theme, open, drawerWidth }) => ({
+    flexGrow: 1,
+    marginTop: toolbarHeight ,
+    marginLeft: `-${drawerWidth}px`,
+    ...(open && {
+      transition: theme.transitions.create('margin', {
+        easing: theme.transitions.easing.easeOut,
+        duration: theme.transitions.duration.enteringScreen,
+      }),
+      marginLeft: 0,
+      height: `calc(100vh - ${toolbarHeight}px)`,
+    }),
+  }));
+
+  interface AppBarProps extends MuiAppBarProps {
+    open?: boolean;
+  }
+  
+  const AppBar = styled(MuiAppBar, {
+    shouldForwardProp: (prop) => prop !== 'open',
+  })<AppBarProps>(({ theme, open }) => ({
+    background: theme.palette.bar.main,
+    ...(open && {
+      width: "100%"
+    }),
+    "& img": {
+        height: "35px",
+    }
+  }));
+
+
+type AppLayoutProps = {
+    content: React.ReactElement;
+    menuPrimary: React.ReactElement;
+    barRight?: React.ReactElement;
+    barLeft?: React.ReactElement;
+};
+
+export default function AppLayout(props: AppLayoutProps) {
+    const appState = useAppState();
+    const appDispatch = useAppDispatch();
+    const menuWidth = appState.ui.menuWidth ? appState.ui.menuWidth : 300;
+    const open = true;
+    const { content, menuPrimary, barRight, barLeft } = props;
+    const navigate = useNavigate();
+
+    return (
+        <Box sx={{ display: 'flex' }}>
+            <CssBaseline />
+            <GlobalStyles styles={(theme) => ({
+                // This is for alternate the document in document card background
+                ".documentWrapper": {
+                    backgroundColor: theme.palette.background.paper + " !important",
+                    ".documentWrapper": {
+                        background: theme.palette.background.default + " !important",
+                        ".documentWrapper": {
+                            background: theme.palette.background.paper + " !important",
+                            ".documentWrapper": {
+                                background: theme.palette.background.default + " !important",
+                                ".documentWrapper": {
+                                    background: theme.palette.background.paper + " !important",
+                                    ".documentWrapper": {
+                                        background: theme.palette.background.default + " !important",
+                                        ".documentWrapper": {
+                                            background: theme.palette.background.paper + " !important",
+                                            ".documentWrapper": {
+                                                background: theme.palette.background.default + " !important",
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+             })} />
+
+            <AppBar 
+                position="fixed" 
+                open={open}
+            >
+                <Toolbar
+                    sx={{
+                        paddingRight: 24, // keep right padding when drawer closed
+                        minHeight: toolbarHeight + "px",
+                        height: toolbarHeight + "px",
+                        "@media (min-width: 600px)": {
+                            minHeight: toolbarHeight + "px",
+                            height: toolbarHeight + "px",
+                        }
+                    }}
+                >
+                    <Link  
+                        href="/" 
+                        onClick={(e: React.SyntheticEvent) => { e.preventDefault(); navigate("/"); }}
+                        sx={{
+                            display: "flex",
+                            color: "#fff",
+                            mr: 4,
+                        }}
+                    >
+                        <img src={logo} alt="hERP" />
+
+                        <Typography
+                            component="h1"
+                            variant="h6"
+                            color="inherit"
+                            noWrap
+                            sx={{
+                                flexGrow: 1,
+                            }}
+                        >
+                        </Typography>
+                    </Link>
+                    
+                    {barLeft}
+
+                    <Box flexGrow={1} />
+
+                    {barRight}
+
+                </Toolbar>
+            </AppBar>
+
+            <Drawer
+                sx={{
+                    width: menuWidth,
+                    flexShrink: 0,
+                    '& .MuiDrawer-paper': {
+                        width: menuWidth,
+                        boxSizing: 'border-box',
+                        overflowY: appState.ui.menuMode === "icon" ? "visible" : "auto"
+                    },
+                    '& .MuiPaper-root': {
+                        mt: toolbarHeight + "px",
+                    },
+                    position: "relative",
+                }}
+                variant="persistent"
+                anchor="left"
+                open={open}
+            >
+                <DrawerResizeDragger 
+                    position="right" 
+                    drawerWidth={menuWidth}
+                    onChange={(width) => appDispatch({type: "APP_SET_MENU_WIDTH", width})}
+                />
+                {menuPrimary}
+            </Drawer>
+
+            <Main open drawerWidth={500}>
+                {content}
+            </Main>
+        </Box>
+    );
+}

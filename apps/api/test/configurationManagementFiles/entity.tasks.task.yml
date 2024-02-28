@@ -1,0 +1,31 @@
+type: entity
+bundle: tasks
+name: task
+label: 'Task'
+description: 'A todo list example'
+fields:
+    title:
+        fieldType: string
+        label: Title
+        description: 'Title of the Task'
+        required: true
+        inputWidget: 
+            name: text
+        viewWidget: 
+            name: default
+    done:
+        fieldType: boolean
+        label: Done
+        defaultValue: false
+        inputWidget:
+            name: checkbox
+        viewWidget: 
+            name: default
+    description:
+        fieldType: string
+        label: Description
+        description: Describe your task here
+        inputWidget: 
+            name: text
+        viewWidget: 
+            name: default

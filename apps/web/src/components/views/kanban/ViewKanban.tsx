@@ -1,0 +1,96 @@
+import { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "../IView"
+import ViewTableFilter from "../table/ViewTableFilter";
+import { useViewDispatch, useViewState } from "../ViewContext";
+import ViewKanbanBoard from "./ViewKanbanBoard";
+import ViewKanbanSidebar from "./ViewKanbanSidebar";
+import SidebarRight from "../../../ui/SidebarRight";
+import { Box } from "@mui/material";
+import { useMemo } from "react";
+import ViewKanbanSort from "./ViewKanbanSort";
+import { getKanbanOrderFieldName } from "./ViewKanbanUtils";
+import { isOfType } from "../../../utils/helper";
+import { ViewKanbanSettings } from "./ViewKanbanSettings";
+import ViewKanbanPagination from "./ViewKanbanPagination";
+
+type Props = {
+    view: IView;
+} & IViewProps;
+
+
+export default function ViewKanban(props: Props) {
+    const {view} = props;
+
+    if (!view.viewType.kanban) {
+        return <>Error: This view is not a kanban</>
+    }
+
+    return <ViewKanbanView 
+        kanban={view.viewType.kanban} 
+        view={view}
+    />
+}
+
+function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
+    const {kanban, view} = props;
+    const {selected, settings} = useViewState();
+    const open = selected.length === 1 ? true : false;
+    const dispatchViewState = useViewDispatch();
+    const scrollColumnsSeparately = settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true;
+    const editForm = kanban.editForm;
+    const contentId = selected.length === 1 ? selected[0] : undefined;
+
+    // The property name of the field storing ordering index
+    const orderFieldKey = useMemo(() => {
+        const val = getKanbanOrderFieldName(view);
+        if (!val) {
+            return kanban.weight.name;
+        }
+        return val;
+    }, [view, kanban.weight.name]);
+
+
+    return <SidebarRight
+        id={view._hid.toString()}
+        open={open}
+        sidebar={<>
+            {contentId && editForm && <ViewKanbanSidebar
+                    key={contentId}
+                    form={editForm}
+                    entity={view.entity}
+                    contentId={contentId}
+                    handleClose={() => {
+                        dispatchViewState({type: "SELECTION_CLEAR",});
+                    }}
+                />}
+            </>}
+        >
+            <Box sx={{
+                display: "flex",
+                flexDirection: "column",
+                height: "100%",
+            }}>
+                <Box>
+                    {view.filterSchema && <ViewTableFilter 
+                        filterSchema={view.filterSchema}
+                        filterAddons={<>
+                            <ViewKanbanSort orderFieldKey={orderFieldKey} />
+                            <ViewKanbanSettings />
+                            <Box flex={1} />
+                            <ViewKanbanPagination />
+                        </>}    
+                    />}
+                </Box>
+                
+                <Box sx={{
+                    flex: 1,
+                    position: "relative",
+                }}>
+                    <ViewKanbanBoard 
+                        kanban={kanban} 
+                        scrollColumnsSeparately={scrollColumnsSeparately}
+                        orderFieldKey={orderFieldKey} 
+                    />
+                </Box>
+            </Box>
+    </SidebarRight>
+}

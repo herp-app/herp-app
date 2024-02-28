@@ -1,0 +1,233 @@
+import { MongoMemoryServer } from 'mongodb-memory-server';
+import Schema from '../system/schemas/Schema';
+import * as Mongoose from 'mongoose';
+import BaseCollection from '../system/fields/BaseCollection';
+import MongoAdapter from './MongoAdapter';
+
+let mongoServer: MongoMemoryServer;
+
+describe('Mongo Adapter Tests', () => {
+    const collectionName = 'testing__simple';
+    const collectionNameComplex = 'testing__complex';
+
+    const simpleSchema = new Schema("BaseCollection").load({
+        name: { type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Name", unique: true},
+        age: { type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "number", label: "Age"},
+    });
+
+
+    const complexSchema = new Schema("BaseCollection").load({
+        name: { type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Name"},
+        age: { type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "number", label: "Age"},
+        document: {
+            type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: 'document',
+            label: 'Document',
+            fields: {
+                subField: { type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: 'string', label: 'subField' },
+            },
+        },
+        multiple: { 
+            type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: 'multiple', 
+            label: 'Multi', 
+            items: { 
+                type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: 'string', 
+                label: 'subMultiple' 
+            } 
+        },
+    });
+
+    const newData: BaseCollection = simpleSchema.build({
+        _hid: `Content__${collectionName}.5e46457051e6aab371ec6667`,
+        name: 'Hans',
+        age: 31,
+    });
+
+
+    const newData2: BaseCollection = simpleSchema.build({
+        name: 'Tobias',
+        age: 11,
+    });
+
+    const newDataComplex = complexSchema.build({
+        _hid: `Content__${collectionNameComplex}.604229fd98338f3b4a1d73d2`,
+        name: "Foo",
+        age: 100,
+        document: {
+            subField: "My text",
+        },
+        multiple: ["elem1", "elem2"],
+
+    });
+
+    beforeAll(async () => {
+        mongoServer = await MongoMemoryServer.create();
+        const connectionString = await mongoServer.getUri();
+        const mongoAdapter = MongoAdapter.getInstance();
+        await mongoAdapter.init({ main: connectionString });
+        await Mongoose.connect(connectionString);
+    });
+
+    afterEach(async () => {
+        await Mongoose.connection.dropDatabase();
+    });
+
+    afterAll(async () => {
+        await Mongoose.disconnect();
+        await mongoServer.stop();
+    });
+
+    it('smoke test of MongoAdapter', async () => {
+        expect(MongoAdapter.getInstance()).toBeInstanceOf(MongoAdapter);
+    });
+
+    it('create new Schema with all storage types', async () => {
+        await expect(MongoAdapter.getInstance().createSchema(collectionNameComplex, complexSchema)).resolves.not.toThrowError();
+    });
+
+    it('create test Schema', async () => {
+        await expect(MongoAdapter.getInstance().createSchema(collectionName, simpleSchema)).resolves.not.toThrowError();
+    });
+
+    it('create new Document', async () => {
+        const result = await MongoAdapter.getInstance().createDocument(collectionName, newData);
+        expect(result).not.toBe(undefined);
+    });
+
+    it('find all Documents of collection', async () => {
+        await MongoAdapter.getInstance().createDocument(collectionName, newData);
+        await MongoAdapter.getInstance().createDocument(collectionName, newData2);
+        const result = await MongoAdapter.getInstance().findDocuments(collectionName, simpleSchema);
+
+        expect(result).toHaveLength(2);
+        expect(result[0].name).toBe(newData.values.name);
+        expect(result[1].name).toBe(newData2.values.name);
+    });
+
+    it('find Document by ID', async () => {
+        const documentId = await MongoAdapter.getInstance().createDocument(collectionName, newData);
+
+        const result = await MongoAdapter.getInstance().findDocumentById(collectionName, documentId._hid as string);
+        expect(newData.values).toMatchObject(result);
+    });
+
+    it('update Document by ID', async () => {
+        const documentId = await MongoAdapter.getInstance().createDocument(collectionName, newData);
+        await MongoAdapter.getInstance().updateDocumentById(collectionName, documentId._hid as string, simpleSchema.build({ name: 'Walter', age: 39 }, newData.values));
+
+        const result = await MongoAdapter.getInstance().findDocumentById(collectionName, documentId._hid as string);
+        expect(result).toMatchObject({ name: 'Walter', age: 39 });
+    });
+
+    it('count Documents of collection', async () => {
+        await MongoAdapter.getInstance().createDocument(collectionName, newData);
+        await MongoAdapter.getInstance().createDocument(collectionName, newData2);
+        const result = await MongoAdapter.getInstance().countDocuments(collectionName, simpleSchema);
+        expect(result).toEqual(2);
+    });
+
+    it('delete Document by ID', async () => {
+        const mongoAdapter = await MongoAdapter.getInstance();
+        const document = await mongoAdapter.createDocument(collectionName, newData);
+
+        const result = await mongoAdapter.findDocumentById(collectionName, document._hid as string);
+        expect(newData.values).toMatchObject(result);
+
+        await mongoAdapter.deleteDocumentById(collectionName, document._hid as string);
+
+        const afterDeleteResult = await mongoAdapter.findDocumentById(collectionName, document._hid as string);
+        expect(afterDeleteResult.deleted).toBeTruthy();
+    });
+
+
+    it('create and fetch of a complex document', async () => {
+        const result = await MongoAdapter.getInstance().createDocument(collectionNameComplex, newDataComplex);
+        expect(result).toEqual(newDataComplex.values);
+    });
+
+
+    it('should not create a unique field with same entries', async () => {
+        const data = simpleSchema.build({
+            name: "Foo2",
+            age: 100,
+        });
+
+        const result = await MongoAdapter.getInstance().createDocument(collectionName, data);
+        expect.assertions(2);
+        expect(result).toEqual(data.values);
+        try {
+            await MongoAdapter.getInstance().createDocument(collectionName, data);
+        } catch (e) {
+            expect(e).toBeInstanceOf(Error);
+        }
+    });
+
+
+    describe("References and Population behavior", () => {
+        const collectionNameReference = "testing__reference";
+        const referenceSchema = new Schema("BaseCollection").load({
+            single: {
+                type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: 'reference',
+                label: 'Single Reference',
+                reference: {
+                    type: "Content__" + collectionName,
+                }
+            },
+            multiple: { 
+                type: "field", name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: 'referenceMultiple', 
+                label: 'Multi', 
+                references: [
+                    {
+                        type:  "Content__" + collectionName,
+                    },
+                    {
+                        type: "Content__" + collectionNameComplex,
+                    },
+                ],
+            },
+        });
+
+        const referenceDocument = referenceSchema.build({
+            _hid: `Content__${collectionNameReference}.5e46457051e6aab371ec6667`,
+            single: newData._hid.toString(),
+            multiple: newDataComplex._hid.toString(),
+        });
+
+        beforeAll(async () => {
+            await MongoAdapter.getInstance().createSchema(collectionNameReference, referenceSchema);
+        });
+
+        beforeEach(async () => {
+            await MongoAdapter.getInstance().createDocument(collectionNameComplex, newDataComplex);
+            await MongoAdapter.getInstance().createDocument(collectionName, newData);
+            await MongoAdapter.getInstance().createDocument(collectionNameReference, referenceDocument);
+        });
+        
+        it('populate reference by path', async () => {
+            const loadedWithReferences = await MongoAdapter.getInstance().findDocumentById(collectionNameReference, "5e46457051e6aab371ec6667", undefined, {paths: [["single"], ["multiple"]]});
+            const singleDoc = await MongoAdapter.getInstance().findDocumentById(collectionName, newData._hid.toString());
+            const complexDoc = await MongoAdapter.getInstance().findDocumentById(collectionNameComplex, newDataComplex._hid.toString());
+            
+            expect(loadedWithReferences.single).toEqual(singleDoc);
+            expect(loadedWithReferences.multiple["_document"]).toEqual(complexDoc);
+        });
+
+        it('populate reference by partial path', async () => {
+            const loadedWithReferences = await MongoAdapter.getInstance().findDocumentById(collectionNameReference, "5e46457051e6aab371ec6667", undefined, {paths: [["single"]]});
+            const singleDoc = await MongoAdapter.getInstance().findDocumentById(collectionName, newData._hid.toString());
+            const complexDoc = await MongoAdapter.getInstance().findDocumentById(collectionNameComplex, newDataComplex._hid.toString());
+            
+            expect(loadedWithReferences.single).toEqual(singleDoc);
+            expect(loadedWithReferences.multiple["_document"]).not.toEqual(complexDoc);
+        });
+
+        it('populate reference by level', async () => {
+            const loadedWithReferences = await MongoAdapter.getInstance().findDocumentById(collectionNameReference, "5e46457051e6aab371ec6667", undefined, {level: 1});
+            const singleDoc = await MongoAdapter.getInstance().findDocumentById(collectionName, newData._hid.toString());
+            const complexDoc = await MongoAdapter.getInstance().findDocumentById(collectionNameComplex, newDataComplex._hid.toString());
+            
+            expect(loadedWithReferences.single).toEqual(singleDoc);
+            expect(loadedWithReferences.multiple["_document"]).toEqual(complexDoc);
+        });
+
+    });
+});

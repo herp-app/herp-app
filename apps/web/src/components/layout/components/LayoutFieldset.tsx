@@ -1,0 +1,113 @@
+import { ILayoutComponentFieldset } from "../ILayout";
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import Collapse from '@mui/material/Collapse';
+import { styled } from '@mui/material/styles';
+import IconButton, { IconButtonProps } from '@mui/material/IconButton';
+import { Box, Chip, Typography } from "@mui/material";
+import { useEffect,  useMemo,  useState } from "react";
+import T from "../../translation/Translation";
+import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from "../LayoutFormInfoContext";
+import { useFormState } from "../../forms/formContext/FormContext";
+
+interface ExpandMoreProps extends IconButtonProps {
+    expand: boolean;
+  }
+  
+  const ExpandMore = styled((props: ExpandMoreProps) => {
+    const { expand, ...other } = props;
+    return <IconButton {...other} />;
+  })(({ theme, expand }) => ({
+    transform: !expand ? 'rotate(0deg)' : 'rotate(180deg)',
+    marginLeft: 'auto',
+    transition: theme.transitions.create('transform', {
+      duration: theme.transitions.duration.shortest,
+    }),
+  }));
+
+
+type Props = {
+    children: React.ReactNode,
+} & ILayoutComponentFieldset;
+
+export default function LayoutFieldset(props: Props) {
+
+    const dispatch = useLayoutFormInfoDispatch();
+    
+    return <FormLayoutFormInfoProvider onDispatch={(action) => {
+        setTimeout(() => dispatch(action), 10);
+    }}>
+        <Fieldset {...props} />
+    </FormLayoutFormInfoProvider>
+}
+
+function Fieldset(props: Props) {
+    const {children, label, collapsed} = props;
+    
+    const { childrenFieldPath } = useLayoutFormInfo();
+    const data = useFormState();
+    const errors: number = useMemo(() => {
+        let errors = 0;
+        if (data && data.renderedFields) {
+            for (const path of childrenFieldPath) {
+                if (data.renderedFields[path] && data.renderedFields[path].error && !data.renderedFields[path].excluded) {
+                    errors++;
+                }
+            }
+        }
+
+        return errors;
+    }, [data, childrenFieldPath]);
+
+
+
+    return <LayoutFieldsetRaw
+        _hid=""
+        errors={errors}
+        collapsed={collapsed}
+        label={label}
+    >
+        {children}
+    </LayoutFieldsetRaw>
+}
+
+type FieldsetRawProps = {
+    errors?: number;
+    children: React.ReactNode;
+} & ILayoutComponentFieldset;
+export function LayoutFieldsetRaw(props: FieldsetRawProps) {
+    const {errors, collapsed, children, label} = props;
+    const [expanded, setExpanded] = useState<boolean>(collapsed !== undefined ? !collapsed : true);
+    
+    const handleExpandClick = () => {
+        setExpanded(exp => !exp);
+    }
+
+    useEffect(() => {
+        if (errors && errors > 0) {
+            setExpanded(true);
+        }
+
+    }, [errors, setExpanded]);
+
+    return <Box>
+    <Box sx={{display: "flex", alignItems: "center"}}>
+        <ExpandMore
+                expand={expanded}
+                onClick={handleExpandClick}
+                aria-expanded={expanded}
+                aria-label="show more"
+                sx={{flexGrow: 0}}
+        >
+            <ExpandMoreIcon />
+        </ExpandMore>
+        <Typography variant="h5"><T>{label}</T></Typography>
+        {!!errors && errors > 0 && <Chip label={errors} size="small" color="error" sx={{ml: 2}} /> }
+        <Box sx={{flexGrow: 1}}></Box>
+    </Box>
+    <Collapse in={expanded} timeout="auto">
+        <Box sx={{paddingLeft: 5}}>
+            {children}
+        </Box>
+    </Collapse>
+</Box>
+}

@@ -1,0 +1,73 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+
+const InputReferenceBackwardsDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.62bab7138aa7ae27d6c61e85",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "input",
+    forFieldsOf: "Field__referenceBackwards",
+    name: "referenceBackwardsInputDefault",
+    label: "Reference Select Box",
+    multiple: true,
+    configurationSchema: {
+        labelField: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "labelField",
+            label: "Label Field",
+            description: "The key of the field that should be used as label. To combine multiple fields use dot notation and comma as a separator",
+            optional: true,
+        },
+        display: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: "display",
+            label: "Display selected Item",
+            description: "The display layout to render the selected item in. This will override the Label Field",
+            reference: {
+                type: "Display",
+            },
+            optional: true,
+        },
+        selectView: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: "view",
+            label: "View",
+            description: "The view that should be used to enable selection of existing reference. If this has no reference then selecting existing entries is not possible",
+            reference: {
+                type: "View",
+            },
+            optional: true,
+        },
+        createForm: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: "form",
+            label: "Form",
+            description: "The form that should be used to create new reference. If this has no reference then adding new entries is not possible",
+            reference: {
+                type: "Form",
+            },
+            optional: true,
+        },
+        editForm: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: "form",
+            label: "Form",
+            description: "The form that should be used to edit a reference.",
+            reference: {
+                type: "Form",
+            },
+            optional: true,
+        },
+    },
+};
+
+export default InputReferenceBackwardsDefault;

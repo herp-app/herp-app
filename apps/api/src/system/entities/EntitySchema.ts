@@ -1,0 +1,38 @@
+import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import { IValues } from "../fields/BaseCollection";
+import FieldService from "../fields/FieldService";
+import Schema from "../schemas/Schema";
+import Entity, { IEntity } from "./Entity";
+
+/**
+ * A Schema that handles entity data structure
+ *
+ * @export
+ * @class EntitySchema
+ * @extends {Schema}
+ */
+export default class EntitySchema extends Schema {
+
+    constructor() {
+        super("Entity");
+
+        this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
+        this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+        this.setField("fields", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+    }
+
+    /**
+     *  Builds an Entity instance containing this schema and the given data
+     *
+     * @param {IValues} data
+     * @return {*}  {Entity}
+     * @memberof EntitySchema
+     */
+    build(data: IEntity, dataBeforeUpdate?: IValues): Entity {
+        const fieldsValues = super.build(data, dataBeforeUpdate);
+        return new Entity(fieldsValues.values as IEntity, this);
+    }
+}

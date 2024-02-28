@@ -1,0 +1,134 @@
+import Field from "../fields/Field";
+import BaseCollection, { IValues } from "../fields/BaseCollection";
+import SchemaBase from "./SchemaBase";
+import { getFieldInstance } from "../fields/fields";
+import * as _ from "lodash";
+import { FieldPosition, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
+import FieldHid from "../fields/fields/FieldHid";
+import ValidationError from "./ValidationError";
+
+/**
+ * A Schema variant that handles the schema structure with Field instances.
+ *
+ * @export
+ * @class Schema
+ * @extends {SchemaBase}
+ */
+export default class Schema extends SchemaBase {
+
+
+    constructor(name: string) {
+        super(name);
+        
+        return this.setField("_hid", new FieldHid({
+            type: "field",
+            name: "_hid",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "hid",
+            label: "hERP ID",
+            idType: name,
+        })).protectField("_hid");
+    }
+
+    /**
+     * Set/Add a configured Field to this schema like a key value pair.
+     *
+     * @param {string} fieldName the key of the value
+     * @param {Field} field the type the values can be
+     * @return {*}  {Schema}
+     * @memberof Schema
+     */
+    setField(fieldName: string, field: Field): this {
+        field.setPath([...this.path, fieldName]);
+        this._fields[fieldName] = field;
+        return this;
+    }
+
+
+    /**
+     * Creates field instances to the schema with given field configurations
+     *
+     * @param {ISchema} fields
+     * @memberof Schema
+     */
+    load(fields: ISchema): this {
+        for (const [fieldName, field] of Object.entries(fields)) {
+            this.setField(fieldName, getFieldInstance(field));
+        }
+        return this;
+    }
+
+
+    /**
+     * exports the schema as a definition object in the same format that can be loaded into a schema
+     *
+     * @return {*}  {ISchema}
+     * @memberof Schema
+     */
+    getDefinition(): ISchema {
+        let schema: ISchema = {};
+
+        for (const [fieldName, field] of Object.entries(this._fields)) {
+            schema[fieldName] = field.getDefinition();
+        }
+
+        return schema;
+    }
+
+    
+
+    /**
+     * Builds a BaseCollection instance containing this schema and the given data
+     *
+     * @param {*} data a javascript data object with the same structure as this schema
+     * @param {*} dataBeforeUpdate a javascript data object with the before it will be changed with the object in parameter data. if empty it means the creation of data.
+     * @return {*}  {BaseCollection}
+     * @memberof Schema
+     */
+    build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): BaseCollection {
+        try {
+            const validationMode: ValidationMode = 
+                options?.validationMode ? options.validationMode : 
+                data && dataBeforeUpdate ? ValidationMode.update : 
+                ValidationMode.create;
+                
+            let output: IValues = {};
+
+            for (const [fieldName, field] of Object.entries(this._fields)) {
+                const val =  field.validate(
+                    {...options, validationMode},
+                    data && data.hasOwnProperty(fieldName) ? data[fieldName]  : undefined, 
+                    dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
+                );
+                if (val !== undefined) {
+                    output[fieldName] = val;
+                }
+            }
+
+            return new BaseCollection(output, this);
+        } catch (e) {
+            if (e instanceof ValidationError) {
+                e.schemaName = this.name;
+            }
+            throw e;
+        }
+    }
+
+
+    /**
+     * Protects a field value that can not be overwritten via update anymore
+     *
+     * @param {FieldPosition} fieldPath a path of the field to protect. Deep schema fields can be selected by chaining with a dot. e.g. field1.subfield1
+     * @memberof Schema
+     */
+    public protectField(fieldPath: FieldPosition): this {
+        const path = fieldPath.split(".");
+
+        // this if clause is separate because FieldBlock should be checked here as well but does not exists yet
+        if (this._fields[path[0]]) {
+            this._fields[path[0]].protect(path.slice(1, path.length).join("."));
+        }
+        return this;
+    }
+    
+}

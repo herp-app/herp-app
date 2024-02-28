@@ -1,0 +1,154 @@
+import Field from "../fields/Field";
+import BaseCollection, { IValues } from "../fields/BaseCollection";
+import { FieldPath, FieldPosition, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
+import * as _ from "lodash";
+
+/**
+ *The general schema behavior and base class for the other two schema classes
+ *
+ * @export
+ * @abstract
+ * @class SchemaBase
+ */
+export default abstract class SchemaBase {
+
+    protected _fields: {[key: string]: Field} = {};
+    public path: FieldPath = [];
+    private _name: string;
+
+    constructor(name: string) {
+        this._name = name;
+    }
+
+    public get name() {
+        return this._name;
+    }
+
+
+    public get fields() {
+        return this._fields;
+    }
+
+
+    /**
+     * Clones this instance
+     *
+     * @return {*}  {this}
+     * @memberof SchemaBase
+     */
+    public clone(): this {
+        return _.cloneDeep(this);
+    }
+
+
+    /**
+     * Set/Add a configured Field to this schema like a key value pair.
+     *
+     * @param {string} fieldName the key of the value
+     * @param {Field} field the type the values can be
+     * @return {*}  {Schema}
+     * @memberof Schema
+     */
+    setField(fieldName: string, field: Field): this {
+        field.setPath([...this.path, fieldName]);
+        this._fields[fieldName] = field;
+        return this;
+    }
+
+
+    /**
+     * Builds a BaseCollection instance containing this schema and the given data
+     *
+     * @param {IValues} data a javascript data object with the same structure as this schema
+     * @return {*}  {BaseCollection}
+     * @memberof SchemaBase
+     */
+    build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): BaseCollection {
+        const validationMode: ValidationMode = 
+            options?.validationMode ? options.validationMode : 
+            data && dataBeforeUpdate ? ValidationMode.update : 
+            ValidationMode.create;
+
+        let output: IValues = {};
+
+        for (const [fieldName, field] of Object.entries(this._fields)) {
+            try {
+                const val =  field.validate(
+                    {...options, validationMode},
+                    data && data.hasOwnProperty(fieldName) ? data[fieldName]  : undefined, 
+                    dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
+                );
+                if (val !== undefined) {
+                    output[fieldName] = val;
+                }
+            } catch (e) {
+                throw e;
+            }
+    }
+
+        return new BaseCollection(output, this);
+    }
+
+
+    /**
+     * if this schema is a sub schema inside a schema it also needs the path of its position before building or loading the schemas structure.
+     *
+     * @param {FieldPath} path
+     * @return {*}  {Schema}
+     * @memberof Field
+     */
+    public setPath(path: FieldPath): this {
+        this.path = path;
+        return this;
+    }
+
+
+    /**
+     * exports the schema as a definition object in the same format that can be loaded into a schema
+     *
+     * @return {*}  {ISchema}
+     * @memberof Schema
+     */
+    getDefinition(): ISchema {
+        let schema: ISchema = {};
+        for (const [fieldName, field] of Object.entries(this._fields)) {
+            schema[fieldName] = field.getDefinition();
+        }
+
+        return schema;
+    }
+
+
+    /**
+     * Protects a field value that can not be overwritten via update anymore
+     *
+     * @param {FieldPosition} fieldPath a path of the field to protect. Deep schema fields can be selected by chaining with a dot. e.g. field1.subfield1
+     * @memberof Schema
+     */
+    public protectField(fieldPath: FieldPosition): this {
+        const path = fieldPath.split(".");
+        this._fields[path[0]].protect(path.slice(1, path.length).join("."));
+        return this;
+    }
+
+    /**
+     * Protects a set of fields their values can not be overwritten via update anymore
+     *
+     * @param {FieldPosition} fieldPaths a set of paths of the fields to protect. Deep schema fields can be selected by chaining with a dot. e.g. field1.subfield1
+     * @memberof Schema
+     */
+    public protectFields(fieldPaths: Array<FieldPosition>): this {
+        for (const fieldPath of fieldPaths) {
+            this.protectField(fieldPath);
+        }
+        return this;
+    }
+
+    public forbidField(fieldPath: FieldPosition) {
+        const path = fieldPath.split(".");
+        if (this.fields.hasOwnProperty(path[0])) {
+            this.fields[path[0]].forbid(path.slice(1, path.length).join("."));
+        }
+    }
+    
+}

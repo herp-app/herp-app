@@ -1,0 +1,23 @@
+{
+    "database": {
+        "main": "mongodb://localhost:27017/herp-main"
+    },
+    "server": {
+        "port": 5050,
+        "jwtExpiration": "5d",
+        "jwtSecret": "default-seed-128484934745843939",
+        "cors": ["*"],
+        "routePrefix": "",
+        "plugins": ["logger", "jwt-auth", "swagger"],
+        "consoleLogging": true,
+        "version": 2
+    },
+    "configurationManagement": {
+        "path": "configurations"
+    },
+    "app": {
+        "workflow": {
+            "defaultUser": ""
+        }
+    }
+}
