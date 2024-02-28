@@ -6,8 +6,7 @@ RUN npm install forever -g
 
 # Create app directory
 RUN mkdir -p /usr/src/app && mkdir -p /usr/src/configurations
-ADD ./build/src /usr/src/app
-ADD ./node_modules /usr/src/app/node_modules
+ADD ./build /usr/src/app
 WORKDIR /usr/src/app
 
 ARG env=production
