@@ -39,6 +39,10 @@ jobs:
         uses: actions/setup-node@v3
         with:
           node-version: 20.x
+        
+      - name: npm install and test
+        run: |
+          pnpm install
 
       - name: Create Release Pull Request
         uses: changesets/action@v1
