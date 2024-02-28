@@ -2,6 +2,7 @@ name: Prepare new release
 
 on:
   workflow_dispatch:
+    ref: 'develop'
     inputs:
       releaseHerpApp:
         description: "Bump herp-app release number"
