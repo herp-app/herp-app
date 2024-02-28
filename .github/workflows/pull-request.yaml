@@ -95,7 +95,8 @@ jobs:
           MONGOMS_DISABLE_POSTINSTALL: 1
 
       - name: comment coverage result
-        uses: romeovs/lcov-reporter-action@v0.2.21
+        uses: romeovs/lcov-reporter-action@v0.3.1
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           lcov-file: ./coverage/lcov.info
+          filter-changed-files: true
