@@ -1,0 +1,45 @@
+name: Prepare new release
+
+on:
+  workflow_dispatch:
+    inputs:
+      releaseHerpApp:
+        description: "Bump herp-app release number"
+        required: false
+        type: boolean
+      releaseCli:
+        description: "Bump herp-cli release number"
+        required: false
+        type: boolean
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-root
+  cancel-in-progress: true
+
+jobs:
+
+  bump_version:
+    runs-on: self-hosted
+
+    outputs:
+      ref: ${{ steps.push-tag.outputs.commit_long_sha }}
+
+    steps:
+      - name: Checkout Repo
+        uses: actions/checkout@v4
+        with:
+          ref: 'develop'
+
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 8
+
+      - name: Setup Node.js 20.x
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20.x
+
+      - name: Create Release Pull Request
+        uses: changesets/action@v1
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
