@@ -1,0 +1,818 @@
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
+import ContentGenerator from "../../../test/ContentGenerator";
+import TestSetup from "../../../test/TestSetup";
+import { IValues } from "../fields/BaseCollection";
+import PermissionChecker from "./PermissionChecker";
+import PermissionService from "./PermissionService";
+import SchemaService from "../schemas/SchemaService";
+import Schema from "../schemas/Schema";
+import ContentService from "../content/ContentService";
+
+describe("PermissionChecker tests", () => {
+
+    const test = new TestSetup();
+    const ps = PermissionService.getInstance();
+
+    beforeAll(async () => {
+        await test.beforeAll();
+    });
+    beforeEach(async () => {
+        await test.beforeEach();
+    });
+    afterEach(async () => {
+        await test.afterEach();
+    });
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+
+    describe("hasAccess tests", () => {
+
+        it("admin permission", async () => {
+            const roleAdmin = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]})]));
+            const role = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content", ["all"], {type: "disallow"})]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+
+            const checker = new PermissionChecker(permission, [roleAdmin, role]);
+
+            expect(checker.hasAccess()).toBeTruthy();
+        });
+
+        it("overall permission", async () => {
+            const role = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content", ["all"])]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+
+            expect(checker.hasAccess()).toBeTruthy();
+        });
+
+        it("allow all, exclude a schema", async () => {
+            const role = test.createRole(
+                ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__system__users", ["all"], {type: "disallow"}),
+                ])
+            );
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+
+            expect(checker.hasAccess()).toBeFalsy();
+        });
+
+        it("no permission", async () => {
+            const role = test.createRole(
+                ContentGenerator.users.role([]),
+            );
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+
+            expect(checker.hasAccess()).toBeFalsy();
+        });
+
+        it("simple create permission", async () => {
+            const roleManager = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content__system__users", ["create"])]));
+            const roleUser = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content__system__users", ["read"])]));
+
+            const requestPermission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+
+            const checkerManager = new PermissionChecker(requestPermission, [roleManager]);
+            const checkerUser = new PermissionChecker(requestPermission, [roleUser]);
+            const checkerMixed = new PermissionChecker(requestPermission, [roleUser, roleManager]);
+
+            expect(checkerManager.hasAccess()).toBeTruthy();
+            expect(checkerUser.hasAccess()).toBeFalsy();
+            expect(checkerMixed.hasAccess()).toBeTruthy();
+        });
+
+        it("Concurrent Roles - one role allows, one disallow", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content", ["all"])]));
+            const role2 = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"})]));
+    
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+    
+            const checker = new PermissionChecker(permission, [role1, role2]);
+    
+            expect(checker.hasAccess()).toBeTruthy();
+        });
+
+
+        describe("fullAccess tests", () => {
+            it("should have fullAccess", async () => {
+                const role1 = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Personas", ["all"]),
+                    ContentGenerator.users.permission("Personas", ["read"], {type: "disallow", filter: "{\"name\": {\"$in\": [\"backup-management\"]}}"}),
+                    ContentGenerator.users.permission("Content", ["read"]),
+                ]));
+    
+                const role2 = test.createRole(ContentGenerator.users.role([]));
+        
+                const permissionFinanceRead = ps.schema.build(ContentGenerator.users.permission("Content__inquiry__customer", ["read"]));
+        
+                const checker = new PermissionChecker(permissionFinanceRead, [role1, role2]);
+    
+                expect(checker.hasAccess()).toBeTruthy();
+                expect(checker.fullAccess).toBeTruthy();
+            });
+
+            it("should set fullAccess correct based on multiple roles and filter", async () => {
+                const role1 = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Personas", ["all"]),
+                    ContentGenerator.users.permission("Personas", ["read"], {type: "disallow", filter: "{\"name\": {\"$in\": [\"backup-management\"]}}"}),
+                    ContentGenerator.users.permission("Content", ["read"]),
+                ]));
+    
+                const role2 = test.createRole(ContentGenerator.users.role([]));
+        
+                const permissionFinanceRead = ps.schema.build(ContentGenerator.users.permission("Personas", ["read"]));
+        
+                const checker = new PermissionChecker(permissionFinanceRead, [role1, role2]);
+    
+                expect(checker.hasAccess()).toBeTruthy();
+                expect(checker.fullAccess).toBeFalsy();
+            });
+
+            it("should set fullAccess correct based on multiple roles and fields", async () => {
+                const role1 = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Personas", ["all"]),
+                    ContentGenerator.users.permission("Personas", ["read"], {type: "disallow", fields: ["name"]}),
+                    ContentGenerator.users.permission("Content", ["read"]),
+                ]));
+    
+                const role2 = test.createRole(ContentGenerator.users.role([]));
+        
+                const permissionFinanceRead = ps.schema.build(ContentGenerator.users.permission("Personas", ["read"]));
+        
+                const checker = new PermissionChecker(permissionFinanceRead, [role1, role2]);
+    
+                expect(checker.hasAccess()).toBeTruthy();
+                expect(checker.fullAccess).toBeFalsy();
+            });
+        });
+
+        describe("hasAccess disallow", () => {
+            it("Allow all and exclude partial permissions", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"}),
+                    ContentGenerator.users.permission("Content__logistics__tours", ["update"], {type: "disallow"}),
+                ]));
+        
+                const permissionFinanceRead = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const permissionInsuranceCreate = ps.schema.build(ContentGenerator.users.permission("Content__insurance", ["create"]));
+                const permissionLogisticToursUpdate = ps.schema.build(ContentGenerator.users.permission("Content__logistics__tours", ["update"]));
+                const permissionLogisticDriverUpdate = ps.schema.build(ContentGenerator.users.permission("Content__logistics__driver", ["update"]));
+        
+                const checkerFinance = new PermissionChecker(permissionFinanceRead, [role]);
+                const checkerInsuranceCreate = new PermissionChecker(permissionInsuranceCreate, [role]);
+                const checkerLogisticToursUpdate = new PermissionChecker(permissionLogisticToursUpdate, [role]);
+                const checkerLogisticDriverUpdate = new PermissionChecker(permissionLogisticDriverUpdate, [role]);
+
+                expect(checkerFinance.hasAccess()).toBeFalsy();
+                expect(checkerInsuranceCreate.hasAccess()).toBeTruthy();
+                expect(checkerLogisticToursUpdate.hasAccess()).toBeFalsy();
+                expect(checkerLogisticDriverUpdate.hasAccess()).toBeTruthy();
+            });
+
+        });
+
+        describe("hasAccess filters", () => {
+            it("Disallow all but allow content only with a filter", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"}),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {filter: '{"state": {"$eq": "done"}}'}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const permissionFinanceCosts = ps.schema.build(ContentGenerator.users.permission("Content__finance__costs", ["read"]));
+        
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+                const checkerFinanceCosts = new PermissionChecker(permissionFinanceCosts, [role]);
+
+
+                expect(checkerFinanceBill.hasAccess()).toBeTruthy();
+                expect(checkerFinanceCosts.hasAccess()).toBeFalsy();
+            });
+
+            it("Allows all but disallow content only with a filter", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {type: "disallow", filter: '{"state": {"$eq": "done"}}'}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+
+                expect(checkerFinanceBill.hasAccess()).toBeTruthy();
+            });
+        });
+
+        describe("hasAccess fields", () => {
+            it("Disallow all but allow content only for a field", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"}),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {fields: ["status", "type"]}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const permissionFinanceCosts = ps.schema.build(ContentGenerator.users.permission("Content__finance__costs", ["read"]));
+        
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+                const checkerFinanceCosts = new PermissionChecker(permissionFinanceCosts, [role]);
+
+                expect(checkerFinanceBill.hasAccess()).toBeTruthy();
+                expect(checkerFinanceCosts.hasAccess()).toBeFalsy();
+            });
+
+            it("Allows all but disallow content only for fields", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {type: "disallow", fields: ["status", "type"]}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+
+                expect(checkerFinanceBill.hasAccess()).toBeTruthy();
+            });
+        });
+    });
+
+    describe("hasAccessStrict tests", () => {
+        const content: IValues = {_hid: "id", type: "bill", status: "done", amount: 12, currency: "€"};
+
+        it("admin permission", async () => {
+            const roleAdmin = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]})]));
+            const role = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content", ["all"], {type: "disallow"})]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+
+            const checker = new PermissionChecker(permission, [roleAdmin, role]);
+
+            expect(checker.hasAccessStrict(content)).toBeTruthy();
+        });
+
+        it("overall permission", async () => {
+            const role = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content", ["all"])]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+
+            expect(checker.hasAccessStrict(content)).toBeTruthy();
+        });
+
+        it("simple create permission", async () => {
+            const roleManager = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content__system__users", ["create"])]));
+            const roleUser = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content__system__users", ["read"])]));
+
+            const requestPermission = ps.schema.build(ContentGenerator.users.permission("Content__system__users", ["create"]));
+
+            const checkerManager = new PermissionChecker(requestPermission, [roleManager]);
+            const checkerUser = new PermissionChecker(requestPermission, [roleUser]);
+            const checkerMixed = new PermissionChecker(requestPermission, [roleUser, roleManager]);
+
+            expect(checkerManager.hasAccessStrict(content)).toBeTruthy();
+            expect(checkerUser.hasAccessStrict(content)).toBeFalsy();
+            expect(checkerMixed.hasAccessStrict(content)).toBeTruthy();
+        });
+
+        it("partial permission", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Display", ["all"]),
+                ContentGenerator.users.permission("Display", ["create"], {type: "disallow", fields: ["description"]}),
+            ]));
+
+            const requestPermission = ps.schema.build(ContentGenerator.users.permission("Display", ["create"]));
+
+            const checker = new PermissionChecker(requestPermission, [role]);
+
+            expect(checker.hasAccessStrict(content)).toBeTruthy();
+        });
+
+        it("Concurrent Roles - one role allows, one disallow", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content", ["all"])]));
+            const role2 = test.createRole(ContentGenerator.users.role([ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"})]));
+    
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+    
+            const checker = new PermissionChecker(permission, [role1, role2]);
+    
+            expect(checker.hasAccessStrict(content)).toBeTruthy();
+        });
+
+        describe("hasAccessStrict disallow", () => {
+            it("Allow all and exclude partial permissions", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"}),
+                    ContentGenerator.users.permission("Content__logistics__tours", ["update"], {type: "disallow"}),
+                ]));
+        
+                const permissionFinanceRead = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const permissionInsuranceCreate = ps.schema.build(ContentGenerator.users.permission("Content__insurance", ["create"]));
+                const permissionLogisticToursUpdate = ps.schema.build(ContentGenerator.users.permission("Content__logistics__tours", ["update"]));
+                const permissionLogisticDriverUpdate = ps.schema.build(ContentGenerator.users.permission("Content__logistics__driver", ["update"]));
+        
+                const checkerFinance = new PermissionChecker(permissionFinanceRead, [role]);
+                const checkerInsuranceCreate = new PermissionChecker(permissionInsuranceCreate, [role]);
+                const checkerLogisticToursUpdate = new PermissionChecker(permissionLogisticToursUpdate, [role]);
+                const checkerLogisticDriverUpdate = new PermissionChecker(permissionLogisticDriverUpdate, [role]);
+
+                expect(checkerFinance.hasAccessStrict(content)).toBeFalsy();
+                expect(checkerInsuranceCreate.hasAccessStrict(content)).toBeTruthy();
+                expect(checkerLogisticToursUpdate.hasAccessStrict(content)).toBeFalsy();
+                expect(checkerLogisticDriverUpdate.hasAccessStrict(content)).toBeTruthy();
+            });
+        });
+
+        describe("hasAccessStrict filters", () => {
+            it("Disallow all but allow content only with a filter", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"}),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {filter: '{"state": {"$eq": "done"}}'}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const permissionFinanceCosts = ps.schema.build(ContentGenerator.users.permission("Content__finance__costs", ["read"]));
+        
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+                const checkerFinanceCosts = new PermissionChecker(permissionFinanceCosts, [role]);
+
+
+                expect(checkerFinanceBill.hasAccessStrict({...content, state: "done"})).toBeTruthy();
+                expect(checkerFinanceBill.hasAccessStrict({...content, state: "pending"})).toBeFalsy();
+                expect(checkerFinanceCosts.hasAccessStrict(content)).toBeFalsy();
+            });
+
+            it("Concurent Roles - Both disallow with different filters", async () => {
+                const role1 = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {filter: '{"state": {"$in": ["done"]}}', type: "disallow"}),
+                ]));
+                const role2 = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {filter: '{"state": {"$in": ["pending"]}}', type: "disallow"}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+        
+                const user1 = new PermissionChecker(permissionFinanceBill, [role1]);
+                const user2 = new PermissionChecker(permissionFinanceBill, [role2]);
+                const user3 = new PermissionChecker(permissionFinanceBill, [role1, role2]);
+
+                expect(user1.hasAccessStrict({...content, state: "pending"})).toBeTruthy();
+                expect(user1.hasAccessStrict({...content, state: "done"})).toBeFalsy();
+                
+                expect(user2.hasAccessStrict({...content, state: "pending"})).toBeFalsy();
+                expect(user2.hasAccessStrict({...content, state: "done"})).toBeTruthy();
+                
+                expect(user3.hasAccessStrict({...content, state: "pending"})).toBeTruthy();
+                expect(user3.hasAccessStrict({...content, state: "done"})).toBeTruthy();
+            });
+
+            it("Allows all but disallow content only with a filter", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {type: "disallow", filter: '{"state": {"$eq": "done"}}'}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+
+                expect(checkerFinanceBill.hasAccessStrict({...content, state: "pending"})).toBeTruthy();
+                expect(checkerFinanceBill.hasAccessStrict({...content, state: "done"})).toBeFalsy();
+            });
+        });
+
+        describe("hasAccessStrict fields", () => {
+            it("Disallow all but allow content only for a field", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance", ["all"], {type: "disallow"}),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {fields: ["status", "type"]}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const permissionFinanceCosts = ps.schema.build(ContentGenerator.users.permission("Content__finance__costs", ["read"]));
+        
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+                const checkerFinanceCosts = new PermissionChecker(permissionFinanceCosts, [role]);
+
+                expect(checkerFinanceBill.hasAccessStrict(content)).toBeTruthy();
+                expect(checkerFinanceCosts.hasAccessStrict(content)).toBeFalsy();
+            });
+
+            it("Allows all but disallow content only for fields", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance__bills", ["read"], {type: "disallow", fields: ["status", "type"]}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+
+                expect(checkerFinanceBill.hasAccessStrict(content)).toBeTruthy();
+            });
+
+            it("Allows all but disallow content only for fields with filter", async () => {
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance__bills", ["all"], {type: "disallow", fields: ["status", "type"], filter: '{"status": {"$eq": "done"}}'}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role]);
+
+                expect(checkerFinanceBill.hasAccessStrict(content)).toBeTruthy();
+            });
+
+            it("Allows all - disallow should be skipped due to other role with higher permission", async () => {
+                const role1 = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+                ]));
+                const role2 = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"]),
+                    ContentGenerator.users.permission("Content__finance__bills", ["all"], {type: "disallow", filter: '{"status": {"$eq": "done"}}'}),
+                ]));
+        
+                const permissionFinanceBill = ps.schema.build(ContentGenerator.users.permission("Content__finance__bills", ["read"]));
+                const checkerFinanceBill = new PermissionChecker(permissionFinanceBill, [role2, role1]);
+
+                expect(checkerFinanceBill.hasAccessStrict(content)).toBeTruthy();
+            });
+        });
+
+    });
+
+    describe("getNotPermittedFieldPaths tests", () => {
+        const content: IValues = {_hid: "id", type: "bill", status: "done", amount: 12, currency: "€", meta: {date: "today", keywords: "office"}};
+        const content2: IValues = {_hid: "id2", type: "bill", status: "pending", amount: 8, currency: "€", meta: {date: "yesterday", keywords: "private"}};
+
+        const billSchema = new Schema("Content__financial__bills").load({
+            type: ConfigurationGenerator.fields.fieldString(),
+            status: ConfigurationGenerator.fields.fieldString(),
+            name: ConfigurationGenerator.fields.fieldString(),
+            currency: ConfigurationGenerator.fields.fieldString(),
+            amount: ConfigurationGenerator.fields.fieldNumber(),
+            
+            meta: ConfigurationGenerator.fields.fieldDocument({
+                date: ConfigurationGenerator.fields.fieldString(),
+                keywords: ConfigurationGenerator.fields.fieldString(),
+            }),
+        });
+
+        SchemaService.getInstance().setSchemaGeneric(billSchema);
+
+        it("get simple forbidden fields via disallow", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", fields: ["amount", "meta.keywords"]}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+            const paths = checker.getNotPermittedFieldPaths(content);
+
+            expect(paths).toHaveLength(2);
+            expect(paths).toEqual([["amount"], ["meta", "keywords"]]);
+        });
+
+        it("get all paths when complete forbidden", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow"}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+            const paths = checker.getNotPermittedFieldPaths(content);
+
+            expect(paths).toHaveLength(9);
+            expect(paths).toEqual([["_hid"], ["type"], ["status"], ["name"], ["currency"], ["amount"], ["meta"], ["meta", "date"], ["meta", "keywords"]]);
+        });
+
+        it("disallow all and allow partial fields", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow"}),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {fields: ["amount", "meta.keywords"]}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+            const paths = checker.getNotPermittedFieldPaths(content);
+
+            expect(paths).toHaveLength(6);
+            expect(paths).toEqual([["_hid"], ["type"], ["status"], ["name"], ["currency"], ["meta", "date"]]);
+        });
+
+
+        it("forbid fields depending on filter", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", filter: '{"status": {"$eq": "done"}}', fields: ["amount", "meta.keywords"]}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+            const paths = checker.getNotPermittedFieldPaths(content);
+            const paths2 = checker.getNotPermittedFieldPaths(content2);
+
+            expect(paths).toHaveLength(2);
+            expect(paths).toEqual([["amount"], ["meta", "keywords"]]);
+            expect(paths2).toHaveLength(0);
+        });
+
+        it("allow fields depending on filter", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"], {type: "disallow"}),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {filter: '{"status": {"$eq": "done"}}', fields: ["_hid", "type", "status", "name", "currency", "meta.date"]}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+            const paths = checker.getNotPermittedFieldPaths(content);
+            const paths2 = checker.getNotPermittedFieldPaths(content2);
+
+            expect(paths).toHaveLength(2);
+            expect(paths).toEqual([["amount"], ["meta", "keywords"]]);
+            expect(paths2).toHaveLength(9);
+        });
+
+        describe("populated content", () => {
+            // Generate the schemas
+            const childSchema = new Schema("Content__reference__child").load({
+                name: ConfigurationGenerator.fields.fieldString(),
+                type: ConfigurationGenerator.fields.fieldString(),
+            });
+            SchemaService.getInstance().setSchemaGeneric(childSchema);
+
+            const parentSchema = new Schema("Content__reference__parent").load({
+                name: ConfigurationGenerator.fields.fieldString(),
+                child: ConfigurationGenerator.fields.fieldReference({type: "Content__reference__child"}),
+            });
+            SchemaService.getInstance().setSchemaGeneric(parentSchema);
+
+            // set the value
+            const contentParent: IValues = {
+                _hid: "parent",
+                name: "Parent",
+                child: {
+                    _hid: "child",
+                    name: "Child",
+                    type: "teenager",
+                }
+            };
+            
+            it("should check populated content", async () => {
+                // Create roles
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"], {type: "allow"}),
+                    ContentGenerator.users.permission("Content__reference__child", ["read"], {type: "disallow", fields: ["name"]}),
+                ]));
+    
+                // Create permission to check against
+                const permission = ps.schema.build(ContentGenerator.users.permission("Content__reference__parent", ["read"]));
+    
+                // Do
+                const checker = new PermissionChecker(permission, [role]);
+                const paths = checker.getNotPermittedFieldPaths(contentParent, {populate: {level: 1}});
+    
+                expect(paths).toEqual([["child", "name"]]);
+            });
+
+            it("should check populated content overall permission", async () => {
+                // Create roles
+                const role = test.createRole(ContentGenerator.users.role([
+                    ContentGenerator.users.permission("Content", ["all"], {type: "allow"}),
+                    ContentGenerator.users.permission("Content__reference__child", ["read"], {type: "disallow"}),
+                ]));
+    
+                // Create permission to check against
+                const permission = ps.schema.build(ContentGenerator.users.permission("Content__reference__parent", ["read"]));
+    
+                // Do
+                const checker = new PermissionChecker(permission, [role]);
+                const paths = checker.getNotPermittedFieldPaths(contentParent, {populate: {level: 1}});
+    
+                expect(paths).toEqual([["child"]]);
+            });
+        });
+
+
+    });
+
+    describe("test applyPermissionsOnContent", () => {
+        const content: IValues = {_hid: "id", type: "bill", status: "done", amount: 12, currency: "€", meta: {date: "today", keywords: "office"}};
+        const content2: IValues = {_hid: "id2", type: "bill", status: "pending", amount: 8, currency: "€", meta: {date: "yesterday", keywords: "private"}};
+
+        const billSchema = new Schema("Content__financial__bills").load({
+            type: ConfigurationGenerator.fields.fieldString(),
+            status: ConfigurationGenerator.fields.fieldString(),
+            name: ConfigurationGenerator.fields.fieldString(),
+            currency: ConfigurationGenerator.fields.fieldString(),
+            amount: ConfigurationGenerator.fields.fieldNumber(),
+            
+            meta: ConfigurationGenerator.fields.fieldDocument({
+                date: ConfigurationGenerator.fields.fieldString(),
+                keywords: ConfigurationGenerator.fields.fieldString(),
+            }),
+        });
+
+        SchemaService.getInstance().setSchemaGeneric(billSchema);
+
+        it("get simple content with permissions", async () => {
+            const role = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", fields: ["amount", "meta.keywords"]}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role]);
+            const newContent = checker.applyPermissionOnContent(content);
+
+            expect(newContent).toEqual({_hid: "id", type: "bill", status: "done", currency: "€", meta: {date: "today"}});
+        });
+
+
+        it("get content with permissions and filters", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", fields: ["amount", "meta.keywords"]}),
+            ]));
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "allow", fields: ["amount", "meta.keywords"], filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1, role2]);
+            const newContent = checker.applyPermissionOnContent(content);
+            const newContent2 = checker.applyPermissionOnContent(content2);
+
+            expect(newContent).toEqual(content);
+            expect(newContent2).toEqual({_hid: "id2", type: "bill", status: "pending", currency: "€", meta: {date: "yesterday"}});
+        });
+
+        it("Concurrent roles - disallow should repeal each other by two roles", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", filter: ' {"status": {"$eq": "pending"}}'}),
+            ]));
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1, role2]);
+            const newContent = checker.applyPermissionOnContent(content);
+            const newContent2 = checker.applyPermissionOnContent(content2);
+
+            expect(newContent).toEqual(content);
+            expect(newContent2).toEqual(content2);
+        });
+    });
+
+    describe("Test getFilter()", () => {
+        it("get content with permissions and filters", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", fields: ["amount", "meta.keywords"], filter: ' {"status": {"$eq": "done"}}'}),
+                ContentGenerator.users.permission("Content__financial__bills", ["read"], {type: "disallow", filter: ' {"status": {"$eq": "pending"}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({status: {$not: {$eq: "pending"}}});
+        });
+       
+        it("ignore filters with fields", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__financial__inquiries", ["read"], {type: "disallow", fields: ["amount", "meta.keywords"], filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Content__financial__bills", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({});
+        });
+       
+        it("should not use filters when other role has more permission rights", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+           ]));
+
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Persona", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role2, role1]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({});
+        });
+
+        it("should not use filters when other role has more permission rights with other role order", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Special", ["all"], {fields: ["admin"]}),
+           ]));
+
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Persona", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1, role2]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({});
+        });
+
+        it("should create correct filter when other role has empty permission rights", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([]));
+
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Persona", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1, role2]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({status: {$not: {$eq: "done"}}});
+        });
+       
+        it("should use overriding permissions with filter", async () => {
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Persona", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role2]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({status: {$not: {$eq: "done"}}});
+        });
+
+        it("Concurrent Roles - disallow with filter should repeal each other", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$eq": "done"}}'}),
+            ]));
+
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$eq": "pending"}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Persona", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1, role2]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({});
+        });
+
+        it("Concurrent Roles - disallow with filter array should repeal each other", async () => {
+            const role1 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$in": ["done", "open"]}}'}),
+            ]));
+
+            const role2 = test.createRole(ContentGenerator.users.role([
+                ContentGenerator.users.permission("Persona", ["all"]),
+                ContentGenerator.users.permission("Persona", ["all"], {type: "disallow", filter: ' {"status": {"$in": ["pending", "open"]}}'}),
+            ]));
+
+            const permission = ps.schema.build(ContentGenerator.users.permission("Persona", ["read"]));
+
+            const checker = new PermissionChecker(permission, [role1, role2]);
+            const filter = checker.getFilter();
+
+            expect(filter).toEqual({status: {"$not": {$in: ["open"]}}});
+        });
+    });
+
+});

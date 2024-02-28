@@ -1,0 +1,98 @@
+import { Box, IconButton } from "@mui/material";
+import { t } from "../../translation/Translation";
+import { useViewDispatch, useViewState } from "../ViewContext";
+import FirstPageIcon from '@mui/icons-material/FirstPage';
+import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft';
+import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight';
+import LastPageIcon from '@mui/icons-material/LastPage';
+
+interface KanbanPaginationActionsProps {
+    count: number;
+    page: number;
+    rowsPerPage: number;
+    onPageChange: (
+      event: React.MouseEvent<HTMLButtonElement>,
+      newPage: number,
+    ) => void;
+  }
+
+function KanbanPaginationActions(props: KanbanPaginationActionsProps) {
+    const { count, page, rowsPerPage, onPageChange } = props;
+  
+    const handleFirstPageButtonClick = (
+      event: React.MouseEvent<HTMLButtonElement>,
+    ) => {
+      onPageChange(event, 0);
+    };
+  
+    const handleBackButtonClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+      onPageChange(event, page - 1);
+    };
+  
+    const handleNextButtonClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+      onPageChange(event, page + 1);
+    };
+  
+    const handleLastPageButtonClick = (event: React.MouseEvent<HTMLButtonElement>) => {
+      onPageChange(event, Math.max(0, Math.ceil(count / rowsPerPage) - 1));
+    };
+  
+    return (
+      <Box sx={{ flexShrink: 0, ml: 2.5 }}>
+        <IconButton
+          onClick={handleFirstPageButtonClick}
+          disabled={page === 0}
+          aria-label="first page"
+        >
+            <FirstPageIcon />
+        </IconButton>
+        <IconButton
+          onClick={handleBackButtonClick}
+          disabled={page === 0}
+          aria-label="previous page"
+        >
+            <KeyboardArrowLeft />
+        </IconButton>
+        <IconButton
+          onClick={handleNextButtonClick}
+          disabled={page >= Math.ceil(count / rowsPerPage) - 1}
+          aria-label="next page"
+        >
+            <KeyboardArrowRight />
+        </IconButton>
+        <IconButton
+          onClick={handleLastPageButtonClick}
+          disabled={page >= Math.ceil(count / rowsPerPage) - 1}
+          aria-label="last page"
+        >
+            <LastPageIcon />
+        </IconButton>
+      </Box>
+    );
+  }
+
+
+export default function ViewKanbanPagination () {
+    const { query, data } = useViewState();
+    const dispatchViewState = useViewDispatch();
+
+    const limit = query.limit ? query.limit : 999999;
+    const skip = query.skip ? query.skip : 0;
+    const count = data ? data.length : 0;
+
+    const onPageChange = (event: React.MouseEvent<HTMLButtonElement> | null, newPage: number) => { 
+        dispatchViewState({type: "SET_QUERY", query: {skip: newPage * limit}}) 
+    }
+
+    return  <Box sx={{display: "flex", alignItems: "center", }}>
+        <Box>
+          {t("$from - $to of $count", {"$from": skip, "$to": skip + limit, "$count": count})}
+        </Box>
+        <KanbanPaginationActions
+          count={count}
+          onPageChange={onPageChange}
+          page={Math.round(skip / limit)}
+          rowsPerPage={limit}
+        />
+      </Box>
+}

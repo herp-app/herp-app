@@ -1,0 +1,15 @@
+.react-flow__node-default, 
+.react-flow__node-input,
+.react-flow__node-output {
+    background: none;
+    padding: 0;
+    border: 0;
+    color: inherit;
+    text-align: inherit;
+    font-size: inherit;
+}
+
+.react-flow__node.selected,
+.react-flow__node-output.selectable.selected {
+    box-shadow: none;
+}

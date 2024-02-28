@@ -1,0 +1,196 @@
+import Display, { IDisplay } from "../system/displays/Display";
+import DisplayService from "../system/displays/DisplayService";
+import PermissionService from "../system/permissions/PermissionService";
+import User from "../system/user/User";
+import * as _ from 'lodash';
+import { populateByLevel } from "../system/schemas/SchemaUtils";
+import SchemaService from "../system/schemas/SchemaService";
+import { IFilter } from "../system/filters/Filter";
+import { IListResponse, IListSort } from "../system/utils/query/IQuery";
+import FilterService from "../system/filters/FilterService";
+
+
+const permissionRead = PermissionService.getInstance().createPermission({
+    label: "Read a Display",
+    type: "allow",
+    schema: `Display`,
+    actions: ["read"]
+});
+
+const permissionUpdate = PermissionService.getInstance().createPermission({
+    label: "Update a Display",
+    type: "allow",
+    schema: `Display`,
+    actions: ["update"],
+});
+
+const permissionCreate = PermissionService.getInstance().createPermission({
+    label: "Create a Display",
+    type: "allow",
+    schema: `Display`,
+    actions: ["create"],
+});
+
+
+/**
+ * Service singleton to work with displays
+ *
+ * @class DisplayService
+ */
+class DisplayResolver {
+    private static instance: DisplayResolver;
+    
+    /**
+     * Creates an instance of DisplayService.
+     * @memberof DisplayService
+     */
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionCreate);
+        permissionService.register(permissionUpdate);
+        permissionService.register(permissionRead);
+    }
+
+    public static getInstance(): DisplayResolver {
+        if (!DisplayResolver.instance) {
+            DisplayResolver.instance = new DisplayResolver();
+        }
+
+        return DisplayResolver.instance;
+    }
+
+
+    private async _populate (props: {data: Display}): Promise<IDisplay> {
+        const {data} = props;
+
+        return await populateByLevel({maxLevel: 5, data, exclude: [["bundle"], ["layouts", "layout", "parent"], ["entity", "bundle"]]}) as IDisplay;
+    }
+
+    /**
+     * Returns all Displays for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Array<Display>>}
+     * @memberof DisplayResolver
+     */
+    public async getDisplays(args: {
+        user: User;
+        filter?: IFilter<IDisplay>, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<IDisplay>>> {
+        const { user, limit, skip, sort } = args;
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = SchemaService.getInstance().getSchema("display");
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+        const filterMask: IFilter = {
+            ...args.filter ? args.filter : {},
+            ...permissionFilterAddition,
+        };
+        const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
+
+        const displays = DisplayService.getInstance().getDisplays({skip, limit, sort, filter});
+
+        // Populate
+        const populatedDisplays: Array<IDisplay> = [];
+        for (const item of displays.data) {
+            if (item.entity) { // can be undefined due to forbidden permissions - if so the compact below will kick out the item.
+                populatedDisplays.push(await this._populate({data: item}));
+                continue;
+            }
+            // add items unpopulated
+            populatedDisplays.push(item.getValuesSave());
+        }
+
+        return {
+            data: permissionReadChecker.applyPermissionOnContents(populatedDisplays),
+            length: displays.length,
+        };
+    }
+
+
+    /**
+     * Returns a specific Display by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Display>}
+     * @memberof DisplayResolver
+     */
+    public async getDisplayById(id: string, user: User): Promise<Partial<IDisplay>> {
+        const roles = await user.getRoles();
+
+        // check general read permission
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const display = DisplayService.getInstance().getDisplayById(id);
+        let output: IDisplay;
+
+        if (display) {
+            if (display.entity) {
+                output =  await this._populate({data: display});
+            } else {
+                output = display.getValuesSave();
+            }
+        }
+
+        return output ? permissionReadChecker.applyPermissionOnContent(output) : undefined;
+    }
+
+
+    /**
+     * Creates a Display with user context
+     *
+     * @param {IDisplay} display
+     * @param {User} user
+     * @return {*}  {Promise<Display>}
+     * @memberof DisplayResolver
+     */
+    public async createDisplay(display: IDisplay, user: User): Promise<Partial<IDisplay>> {
+        const roles = await user.getRoles();
+
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, display);
+
+        const schema = SchemaService.getInstance().getSchema("display");
+        const displayToCreate = schema.build({
+            ...permissionChecker.applyPermissionOnContent(display) as IDisplay,
+            type: "display",
+            _hid: undefined,
+        });
+        const displayCreated = await DisplayService.getInstance().createDisplay(displayToCreate.values as IDisplay);
+        const populated =  await this._populate({data: displayCreated});
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
+    }
+
+    /**
+     * Update a Display with user context
+     *
+     * @param {IDisplay} display
+     * @param {User} user
+     * @return {*}  {Promise<Display>}
+     * @memberof DisplayResolver
+     */
+    public async updateDisplay(id: string, display: Partial<IDisplay>, user: User): Promise<Partial<IDisplay>> {
+        const roles = await user.getRoles();
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, display);
+        const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(display);
+
+        const loadedDisplay = await DisplayService.getInstance().getDisplayById(id);
+        const schemaUpdate = SchemaService.getInstance().getSchema("display");
+        
+        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
+        const displayUpdateData = schemaUpdate.build(toUpdateWithPermission as IDisplay, loadedDisplay.values);
+
+        const displayUpdated = await DisplayService.getInstance().updateDisplay(id, displayUpdateData.values);
+
+        const populated = await this._populate({data: displayUpdated});
+        return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
+    }
+
+}
+
+export default DisplayResolver;

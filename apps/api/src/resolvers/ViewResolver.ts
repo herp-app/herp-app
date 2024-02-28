@@ -1,0 +1,341 @@
+import View, { IView } from "../system/views/View";
+import ViewService from "../system/views/ViewService";
+import PermissionService from "../system/permissions/PermissionService";
+import User from "../system/user/User";
+import * as _ from 'lodash';
+import { populateByLevel } from "../system/schemas/SchemaUtils";
+import FilterService from "../system/filters/FilterService";
+import { isOfType } from "../system/utils/helper";
+import { IEntity } from "../system/entities/Entity";
+import { ISchema } from "../system/schemas/ISchema";
+import ContentService from "../system/content/ContentService";
+import Schema from "../system/schemas/Schema";
+import FieldService from "../system/fields/FieldService";
+import HerpId from "../system/utils/idProvider/IdProvider";
+import { IValues } from "../system/fields/BaseCollection";
+import { IContent } from "../system/content/Content";
+import SocketService from "../api/websocket/SocketService";
+import IndexProvider from "../system/utils/indexProvider";
+import { IFieldNumber } from "../system/fields/fields/FieldNumber";
+import SchemaService from "../system/schemas/SchemaService";
+import { IFilter } from "../system/filters/Filter";
+import { IListResponse, IListSort } from "../system/utils/query/IQuery";
+
+
+const permissionRead = PermissionService.getInstance().createPermission({
+    label: "Read a View",
+    type: "allow",
+    schema: `View`,
+    actions: ["read"]
+});
+
+const permissionUpdate = PermissionService.getInstance().createPermission({
+    label: "Update a View",
+    type: "allow",
+    schema: `View`,
+    actions: ["update"],
+});
+
+const permissionCreate = PermissionService.getInstance().createPermission({
+    label: "Create a View",
+    type: "allow",
+    schema: `View`,
+    actions: ["create"],
+});
+
+
+/**
+ * Service singleton to work with views
+ *
+ * @class ViewService
+ */
+class ViewResolver {
+    private static instance: ViewResolver;
+    
+    /**
+     * Creates an instance of ViewService.
+     * @memberof ViewService
+     */
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionCreate);
+        permissionService.register(permissionUpdate);
+        permissionService.register(permissionRead);
+    }
+
+    public static getInstance(): ViewResolver {
+        if (!ViewResolver.instance) {
+            ViewResolver.instance = new ViewResolver();
+        }
+
+        return ViewResolver.instance;
+    }
+
+
+    private async _populate (props: {data: View}): Promise<IView> {
+        const {data} = props;
+        // Populate view only by level 3 to prevent heavy data load
+        const output = await populateByLevel({
+            maxLevel: 3,
+            data: data,
+            exclude: [["bundle"]],
+        });
+
+        // Entity needs to be fully populated
+        const entity = await data.entity.getPopulatedData();
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]});
+
+        //  merge both populations together
+        return {
+            ...output,
+            entity: completePopulatedEntity,
+        } as IView;
+    }
+
+    /**
+     * Returns all Views for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Array<View>>}
+     * @memberof ViewResolver
+     */
+    public async getViews(args: {
+        user: User;
+        filter?: IFilter<IView>, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<IView>>> {
+        const { user, limit, skip, sort } = args;
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = SchemaService.getInstance().getSchema("view");
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+        const filterMask: IFilter = {
+            ...args.filter ? args.filter : {},
+            ...permissionFilterAddition,
+        };
+        const filterSchema = FilterService.getInstance().getFilterSchema(schema);
+        const filter = filterSchema.build(filterMask);
+
+        const views = ViewService.getInstance().getViews({skip, limit, sort, filter});
+
+        const data: IView[] = [];
+        for (const item of views.data) {
+            data.push(await this._populate({data: item}));
+        }
+        return {
+            data: permissionReadChecker.applyPermissionOnContents(data),
+            length: data.length,
+        };
+    }
+
+
+    /**
+     * Returns a specific View by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<View>}
+     * @memberof ViewResolver
+     */
+    public async getViewById(id: string, user: User): Promise<Partial<IView>> {
+        const roles = await user.getRoles();
+
+        // check general read permission
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const view = ViewService.getInstance().getViewById(id);
+
+        if (view) {
+            let populatedView = await this._populate({data: view});
+
+            if (!populatedView.entity) {
+                return undefined;
+            }
+            
+            // Populate the entity filter schema
+            if (isOfType<IEntity>(populatedView.entity, "fields")) {
+                let filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
+                const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+                const filterBC = filterSchemaSchema.build({structure: filterSchemaStructure});
+                populatedView.filterSchema = (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema;
+            }
+
+            return permissionReadChecker.applyPermissionOnContent(populatedView);
+        }
+
+        return undefined;
+    }
+
+
+    /**
+     * Creates a View with user context
+     *
+     * @param {IView} view
+     * @param {User} user
+     * @return {*}  {Promise<View>}
+     * @memberof ViewResolver
+     */
+    public async createView(view: IView, user: User): Promise<Partial<IView>> {
+        const roles = await user.getRoles();
+
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, view);
+
+
+        // get schema with permissions
+        const schema = SchemaService.getInstance().getSchema("view");
+        const viewToCreate = schema.build({
+            ...permissionChecker.applyPermissionOnContent(view) as IView,
+            type: "view",
+            _hid: undefined,
+        });
+        const viewCreated = await ViewService.getInstance().createView(viewToCreate.values as IView);
+        const populated = await this._populate({data: viewCreated});
+        return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
+    }
+
+    /**
+     * Update a View with user context
+     *
+     * @param {IView} view
+     * @param {User} user
+     * @return {*}  {Promise<View>}
+     * @memberof ViewResolver
+     */
+    public async updateView(id: string, view: Partial<IView>, user: User): Promise<Partial<IView>> {
+        const roles = await user.getRoles();
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, view);
+        const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(view);
+
+        const loadedView = await ViewService.getInstance().getViewById(id);
+        const schemaUpdate = SchemaService.getInstance().getSchema("view");
+        
+        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
+        const viewUpdateData = schemaUpdate.build(toUpdateWithPermission as IView, loadedView.values);
+
+        const viewUpdated = await ViewService.getInstance().updateView(id, viewUpdateData.values);
+
+        const populated = await this._populate({data: viewUpdated});
+        return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
+    }
+
+    /**
+     * Update a kanban card of a View - special endpoint to make kanban card movement more performant
+     *
+     * @param {IView} update
+     * @param {User} user
+     * @return {*}  {Promise<View>}
+     * @memberof ViewResolver
+     */
+    public async updateViewKanbanCard(id: string, update: {_hid: HerpId, toIndex?: number, toColumn: string, place?: string}, user: User): Promise<IContent> {
+        const roles = await user.getRoles();
+
+        const loadedView = await ViewService.getInstance().getViewById(id);
+        if (!loadedView.viewType.kanban) {
+            throw new Error("View is not a kanban view");
+        }
+
+        const entityOfView = await loadedView.entity.getPopulatedData();
+        const bundleOfEntity = await entityOfView.bundle.getPopulatedData();
+
+        const kanbanSettings = loadedView.viewType.kanban;
+        const columnKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => fieldReference.toString() === kanbanSettings.columns.toString())[0];
+        const indexKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => fieldReference.toString() === kanbanSettings.weight.toString())[0];
+        
+        const hasColumnPermission = PermissionService.getInstance().permission(
+            PermissionService.getInstance().createPermission({actions: ["update"], fields: [columnKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Column"}), 
+            roles
+        ).hasAccess();
+
+        const hasIndexPermission = PermissionService.getInstance().permission(
+            PermissionService.getInstance().createPermission({actions: ["update"], fields: [indexKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Index"}), 
+            roles
+        ).hasAccess();
+
+        const contentToUpdate = await ContentService.getInstance().getByHerpId(update._hid);
+        const initialContent = contentToUpdate.getValuesSave();
+        const contentSchema = ContentService.getInstance().getContentSchemaByName(bundleOfEntity.name, entityOfView.name);
+
+
+        // Update the dropped card
+        let updateObject: IValues = {};
+        
+        if (hasColumnPermission) {
+            if (initialContent[columnKey] !== update.toColumn) {
+                updateObject[columnKey] = update.toColumn;
+            }
+        }
+
+        // Need to set a parking index to move indexes without getting in conflict with unique index field
+        const parkingIndex = 999999999999999;
+        // Check if parking index is free
+        const contentWithParkingIndex = await ContentService.getInstance().get(bundleOfEntity.name, entityOfView.name, {
+            filter: FilterService.getInstance().getFilterSchema(contentSchema).build({
+                [indexKey]: {$gt: parkingIndex - 1000},
+            }),
+        });
+        if (contentWithParkingIndex.length > 0) {
+            for (const toUpdate of contentWithParkingIndex.data) {
+                const weightField = await (await entityOfView.fields[indexKey].getPopulatedData()).getValuesSave();
+                if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string" && weightField.defaultValue.startsWith("%index")) {
+                    const newIndex = IndexProvider.indexUp(weightField.defaultValue.replace("%index(", "").replace(")%", ""));
+                    const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.getValuesSave());
+                    await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent);   
+                }
+                // here could be implemented an alternative approach to reset the parking index when index resolution is not working.
+            }
+        }
+
+        const updateContentToParking = contentSchema.build({...updateObject, [indexKey]: parkingIndex}, initialContent);
+        await ContentService.getInstance().update(update._hid.toString(), updateContentToParking);
+
+        if (hasIndexPermission) {
+            // Move all cards up or down
+            const oldIndex = Number(initialContent[indexKey]);
+            const direction = oldIndex > update.toIndex ? 1 : -1;
+            const indexToSet = direction > 0 && update.place === "below" ? update.toIndex + 1
+                                            : direction < 0 && update.place === "above" ? update.toIndex - 1
+                                            : update.toIndex ? update.toIndex
+                                            : oldIndex;
+            const upperIndex = Math.max(indexToSet, oldIndex);
+            const lowerIndex = Math.min(indexToSet, oldIndex);
+
+            if (initialContent[indexKey] !== indexToSet) {
+                updateObject[indexKey] = indexToSet;
+            }
+
+            const filter = FilterService.getInstance().getFilterSchema(contentSchema).build({
+                [indexKey]: { $gte: lowerIndex, $lte: upperIndex},
+            });
+
+            const contentBetween = await ContentService.getInstance().get(bundleOfEntity.name, entityOfView.name, {
+                filter,
+                sort: {
+                    [indexKey]: direction === 1 ? -1 : 1,
+                }
+            });
+    
+            for (const content of contentBetween.data) {
+                const contentRaw = content.getValuesSave();
+                const cardBetweenToChange = contentSchema.build({
+                    [indexKey]: Number(contentRaw[indexKey]) + direction,
+                }, contentRaw);
+                await ContentService.getInstance().update(contentRaw._hid.toString(), cardBetweenToChange );
+            }
+        }
+
+        // Set index back from parking index to the correct index
+        const updateContent = contentSchema.build(updateObject, initialContent);
+        const contentToReturn = await ContentService.getInstance().update(update._hid.toString(), updateContent);
+
+        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
+
+        return contentToReturn.getValuesSave();
+    }
+
+}
+
+export default ViewResolver;

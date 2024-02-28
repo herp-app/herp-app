@@ -1,0 +1,65 @@
+/**
+ * @file Handles the rendering of one hierarchical layer of fields
+ */
+
+import { Box } from "@mui/material";
+import React, { useMemo } from "react";
+import { HerpId } from "../../../app/IApp";
+import { ISchema } from "../../fields/ISchema";
+import Layout from "../../layout/Layout";
+import { FieldPath } from "../../menus/IMenu";
+import { useFormState } from "../formContext/FormContext";
+import { IFormOverrides } from "../IForm";
+import Field from "./Field";
+
+type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
+
+type Props = {
+    schema: ISchema;
+    layoutElementId?: HerpId; // Element id to select layout from layout pool
+    path?: FieldPath;
+    fieldWrapper?: (props: {children: React.ReactElement, path: FieldPath}) => React.ReactElement;
+    listWrapper?: WrapperComponent;
+    overrides?: IFormOverrides;
+}
+
+
+export default function FieldsLayer (props: Props) {
+    const {schema, layoutElementId, fieldWrapper, listWrapper, overrides} = props;
+    const path = props.path ? props.path : [];
+    const {layouts} = useFormState();
+
+    const Wrapper: WrapperComponent = useMemo(() => listWrapper ? listWrapper : (props: {children: React.ReactElement}) => <Box sx={{width: "100%"}}>{props.children}</Box>, [listWrapper]);
+
+    const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
+
+    Object.entries(schema).forEach(([fieldName, field]) => {
+        const fieldElement = <Field 
+            path={[...path, fieldName]} 
+            key={[...path, fieldName].join(".")} 
+            fieldName={fieldName} 
+            field={field} 
+            overrides={overrides}
+            widget={field.defaultInputWidget}
+        />;
+        let component = fieldElement;
+
+        if (fieldWrapper) {
+            component = fieldWrapper({children: fieldElement, path: [...path, fieldName]});
+        }
+
+        fields.push({
+            hid: field._hid,
+            key: [...path, fieldName].join("."),
+            component,
+        });
+    });
+    
+    return <Wrapper>
+            <>
+                {layouts && <Layout configuration={layouts} elements={fields} forElement={layoutElementId} />}
+                {!layouts && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
+            </>
+        </Wrapper>
+
+}

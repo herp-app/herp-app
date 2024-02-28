@@ -1,0 +1,33 @@
+import { Slide } from "@mui/material";
+import NotificationMessage from "./NotificationMessage";
+import { useNotificationState } from "./NotificationContext";
+import { Box } from "@mui/system";
+
+export default function NotificationBar () {
+    const {notifications} = useNotificationState();
+
+    return <Box
+            sx={{
+                position: "absolute",
+                top: 70,
+                right: 10,
+                zIndex: 1400,
+                minWidth: 350,
+                maxHeight: "60vh",
+                overflowY: "auto",
+                overflowX: "hidden",
+                '& > * + *': {
+                    marginTop: 2,
+                  },
+            }}
+        >
+        
+        {notifications.map(notification =>
+            <Slide key={notification.id} direction="left" in={!notification.hidden} mountOnEnter unmountOnExit>
+                <Box>
+                    <NotificationMessage {...notification} />
+                </Box>
+            </Slide>
+        )}
+    </Box>;
+} 

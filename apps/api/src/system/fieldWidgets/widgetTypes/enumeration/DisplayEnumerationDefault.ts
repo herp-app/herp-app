@@ -1,0 +1,18 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const DisplayEnumerationDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.6283a9f7ab7ea5c06a410dfb",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "display",
+    forFieldsOf: "Field__enumeration",
+    name: "enumerationDefaultDisplay",
+    label: "Enumeration Default Display",
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        variant: widgetPreset.displayVariant,
+    },
+};
+
+export default DisplayEnumerationDefault;

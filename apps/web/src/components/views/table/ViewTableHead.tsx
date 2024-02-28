@@ -1,0 +1,98 @@
+import { TableHead, TableRow, TableSortLabel } from "@mui/material";
+import TableCell, { tableCellClasses } from '@mui/material/TableCell';
+import { IEntity } from "../../forms/IForm";
+import T from "../../translation/Translation";
+import { IViewProps, IViewTable } from "../IView";
+import { useViewDispatch, useViewState } from "../ViewContext";
+import { styled } from "@mui/material/styles"
+
+const VisuallyHidden = styled("span")(({theme}) => ({
+    border: 0,
+    clip: 'rect(0 0 0 0)',
+    height: 1,
+    margin: -1,
+    overflow: 'hidden',
+    padding: 0,
+    position: 'absolute',
+    top: 20,
+    width: 1,
+}));
+
+const StyledTableCell = styled(TableCell)(({ theme }) => ({
+    [`&.${tableCellClasses.head}`]: theme.palette.mode === "light" ? {
+        backgroundColor: theme.palette.background.paper,
+    } : {
+        backgroundColor: theme.palette.background.paper,
+        color: theme.palette.common.white,
+    },
+    [`&.${tableCellClasses.body}`]: {
+        fontSize: 14,
+    },
+}));
+
+type Props = {
+    table: IViewTable;
+} & IViewProps;
+
+export default function ViewTableHead (props: Props) {
+    const {table, disableActions, onSelect} = props;
+    const {query, configuration} = useViewState();
+    const dispatchViewState = useViewDispatch();
+    const sort = query.sort ? query.sort : {};
+
+    const createSortHandler = (property: string, direction: string) => (event: React.MouseEvent<unknown>) => {
+        dispatchViewState({
+            type: "SET_QUERY",
+            query: {
+                skip: 0,
+                sort: {
+                    [property]: direction === "desc" ? -1 : 1,
+                }
+            }
+        })
+    };
+
+    const getColumnNameEntity = (name: string): string => {
+        const entity: IEntity = configuration.entity;
+        const entries = Object.entries(entity.fields);
+        const out = entries.find(([, field]) => field.name === name);
+        if (out) {
+            return out[0];
+        }
+        return name;
+    }
+
+    return <TableHead>
+    <TableRow>
+        {onSelect && <StyledTableCell> 
+        </StyledTableCell>}
+
+        {table.columns.map((column, index) =>  {
+            const fieldName = getColumnNameEntity(column.field.name);
+            const active = sort.hasOwnProperty(fieldName);
+            const direction = sort.hasOwnProperty(fieldName) && sort[fieldName] === 1 ? 'desc' : 'asc';
+
+            return <StyledTableCell key={column.field._hid.toString()}>
+                <TableSortLabel
+                    active={active}
+                    direction={direction}
+                    onClick={createSortHandler(fieldName, direction)}
+                >
+                    <T>{column.field.label}</T>
+                    {active ? (
+                        <VisuallyHidden>
+                            {direction === 'desc' ? 'sorted descending' : 'sorted ascending'}
+                        </VisuallyHidden>
+                    ) : null}
+                </TableSortLabel>
+
+                
+            </StyledTableCell>
+        })}
+
+        {table.rowActions && table.rowActions.length > 0 && !disableActions && <StyledTableCell>
+            <T>Actions</T>    
+        </StyledTableCell>}
+    </TableRow>
+</TableHead>
+}

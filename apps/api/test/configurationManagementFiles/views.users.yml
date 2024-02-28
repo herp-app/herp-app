@@ -1,0 +1,42 @@
+type: view
+name: users_listing
+bundle: system
+viewMode: table
+
+label: "Userslist"
+description: "List all Users"
+
+entityReference:
+    entity: user
+    bundle: system
+
+table:
+  columnFields:
+    - fieldName: email
+      sortable: true
+    - fieldName: roles
+      sortable: true
+    - fieldName: updatedBy
+      sortable: true
+    - fieldName: createdBy
+      sortable: true
+
+---
+
+
+type: view
+name: roles_listing
+bundle: system
+viewMode: table
+
+label: "Roleslist"
+description: "List all Roles"
+
+entityReference:
+    entity: user
+    bundle: system
+
+table:
+  columnFields:
+    - fieldName: name
+      sortable: true

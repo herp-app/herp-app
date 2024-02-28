@@ -1,0 +1,98 @@
+import { IValues } from '../../fields/BaseCollection';
+import Schema from '../../schemas/Schema';
+import FieldString from '../../fields/fields/FieldString';
+import FieldService from '../../fields/FieldService';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService';
+import LayoutEmbedded, { ILayoutEmbedded } from './LayoutEmbedded';
+import FieldBlock from '../../fields/fields/FieldBlock';
+
+/**
+ * A Schema that handles Layouts Embed
+ *
+ * @export
+ * @class ServiceSchema
+ * @extends {Schema}
+ */
+export default class LayoutEmbeddedSchema extends Schema {
+    constructor() {
+        super('LayoutEmbedded');
+
+        this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
+        this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
+        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+
+        this.setField(
+            'embeddedType',
+            new FieldBlock({
+                type: 'field',
+                fieldType: 'block',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'embeddedType',
+                label: 'Type',
+                description: 'Type of the embedded content',
+                fields: {
+                    microservice: {
+                        type: 'field',
+                        fieldType: 'document',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        name: 'embeddedTypeMicroservice',
+                        label: 'Embedded Microservice',
+                        description: 'Content provided by a microservice',
+                        fields: {
+                            microservice: {
+                                type: 'field',
+                                fieldType: 'reference',
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: 'microservice',
+                                label: 'Microservice',
+                                reference: {
+                                    type: "Microservice",
+                                }
+                            },
+                            endpoint: {
+                                type: 'field',
+                                fieldType: 'string',
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: 'endpoint',
+                                label: 'Endpoint',
+                                description: 'The endpoint of the embedded content on the microservice without the host or ip address',
+                            }
+                        }
+                    },
+                    custom: {
+                        type: 'field',
+                        fieldType: 'document',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        name: 'embeddedTypeCustom',
+                        label: 'Custom Embedded Content',
+                        description: 'Embeds content from a custom url',
+                        fields: {
+                            url: {
+                                type: 'field',
+                                fieldType: 'string',
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: 'url',
+                                label: 'URL',
+                                description: 'Hostname and path of the embedded content',
+                            }
+                        }
+                    },
+                }
+            }),
+        );
+    }
+
+    /**
+     *  Builds an Menu instance containing this schema and the given data
+     *
+     * @param {IValues} data
+     * @return {*}  {Menu}
+     * @memberof MenuSchema
+     */
+    build(data: ILayoutEmbedded, dataBeforeUpdate?: IValues): LayoutEmbedded {
+        const fieldsValues = super.build(data, dataBeforeUpdate);
+        return new LayoutEmbedded(fieldsValues.values as ILayoutEmbedded, this);
+    }
+}

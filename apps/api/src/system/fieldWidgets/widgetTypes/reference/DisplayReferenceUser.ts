@@ -1,0 +1,18 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const DisplayReferenceUser: IFieldWidgetType = {
+    _hid: "FieldWidgetType.627a2496d4c92b2920742dec",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "display",
+    forFieldsOf: "Field__reference",
+    name: "referenceUserDisplay",
+    label: "Reference User Display",
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        variant: widgetPreset.displayVariant,
+    },
+};
+
+export default DisplayReferenceUser;

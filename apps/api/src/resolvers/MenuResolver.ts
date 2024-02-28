@@ -1,0 +1,203 @@
+import Menu, { IMenu } from "../system/menu/Menu";
+import MenuService from "../system/menu/MenuService";
+import PermissionService from "../system/permissions/PermissionService";
+import User from "../system/user/User";
+import * as _ from 'lodash';
+import SocketService from "../api/websocket/SocketService";
+import { populateByLevel } from "../system/schemas/SchemaUtils";
+import SchemaService from "../system/schemas/SchemaService";
+import { IFilter } from "../system/filters/Filter";
+import { IDisplay } from "../system/displays/Display";
+import { IListResponse, IListSort } from "../system/utils/query/IQuery";
+import FilterService from "../system/filters/FilterService";
+
+const permissionRead = PermissionService.getInstance().createPermission({
+    label: "Read a Menu",
+    type: "allow",
+    schema: `Menu`,
+    actions: ["read"]
+});
+
+const permissionUpdate = PermissionService.getInstance().createPermission({
+    label: "Update a Menu",
+    type: "allow",
+    schema: `Menu`,
+    actions: ["update"],
+});
+
+const permissionCreate = PermissionService.getInstance().createPermission({
+    label: "Create a Menu",
+    type: "allow",
+    schema: `Menu`,
+    actions: ["create"],
+});
+
+
+/**
+ * Service singleton to work with menus
+ *
+ * @class MenuService
+ */
+class MenuResolver {
+    private static instance: MenuResolver;
+    
+    /**
+     * Creates an instance of MenuService.
+     * @memberof MenuService
+     */
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        permissionService.register(permissionCreate);
+        permissionService.register(permissionUpdate);
+        permissionService.register(permissionRead);
+    }
+
+    public static getInstance(): MenuResolver {
+        if (!MenuResolver.instance) {
+            MenuResolver.instance = new MenuResolver();
+        }
+
+        return MenuResolver.instance;
+    }
+
+
+    private async _populateAction (props: {data: Menu}): Promise<IMenu> {
+        const {data} = props;
+
+        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parents"]]}) as IMenu;
+        return output;
+    }
+
+    /**
+     * Returns all Menus for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Array<Menu>>}
+     * @memberof MenuResolver
+     */
+    public async getMenus(args: {
+        user: User;
+        filter?: IFilter<IDisplay>, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<IMenu>>> {
+        const { user, limit, skip, sort } = args;
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = SchemaService.getInstance().getSchema("menu");
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+        const filterMask: IFilter = {
+            ...args.filter ? args.filter : {},
+            ...permissionFilterAddition,
+        };
+        const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
+
+        const menus = MenuService.getInstance().getMenus({skip, limit, sort, filter});
+
+
+        const data: IMenu[] = [];
+        for (const item of menus.data) {
+            const populated = await this._populateAction({data: item});
+            data.push(populated);
+        }
+        
+        const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data).filter(menu => Object.keys(menu.action).filter(k => !k.startsWith("_")).length > 0);
+        return {
+            data: menusWithPermission,
+            length: menusWithPermission.length,
+        };
+    }
+
+
+    /**
+     * Returns a specific Menu by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Menu>}
+     * @memberof MenuResolver
+     */
+    public async getMenuById(id: string, user: User): Promise<Partial<IMenu>> {
+        const roles = await user.getRoles();
+
+        // check general read permission
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const menu = MenuService.getInstance().getMenuById(id);
+        if (!menu) {
+            return undefined;
+        }
+        const populated = await this._populateAction({data: menu});
+        const populatedWithPermission = permissionReadChecker.applyPermissionOnContent(populated);
+        if (Object.keys(populatedWithPermission.action).filter(k => !k.startsWith("_")).length > 0) {
+            return populatedWithPermission;
+        }
+    }
+
+
+    /**
+     * Creates a Menu with user context
+     *
+     * @param {IMenu} menu
+     * @param {User} user
+     * @return {*}  {Promise<Menu>}
+     * @memberof MenuResolver
+     */
+    public async createMenu(menu: IMenu, user: User): Promise<Partial<IMenu>> {
+        const roles = await user.getRoles();
+
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, menu);
+
+        // get schema with permissions
+        const schema = SchemaService.getInstance().getSchema("menu");
+        const menuToCreate = schema.build({
+            ...permissionChecker.applyPermissionOnContent(menu) as IMenu,
+            type: "menu",
+            _hid: undefined,
+        });
+        const menuCreated = await MenuService.getInstance().createMenu(menuToCreate.values as IMenu);
+        const output = await this._populateAction({data: menuCreated});
+
+        // Trigger events
+        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "menus:update", payload: new Date()});
+
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
+    }
+
+    /**
+     * Update a Menu with user context
+     *
+     * @param {IMenu} menu
+     * @param {User} user
+     * @return {*}  {Promise<Menu>}
+     * @memberof MenuResolver
+     */
+    public async updateMenu(id: string, menu: Partial<IMenu>, user: User): Promise<Partial<IMenu>> {
+        const roles = await user.getRoles();
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, menu);
+        const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(menu);
+
+
+        const loadedMenu = await MenuService.getInstance().getMenuById(id);
+        const schemaUpdate = SchemaService.getInstance().getSchema("menu");
+        
+        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
+        const menuUpdateData = schemaUpdate.build(toUpdateWithPermission as IMenu, loadedMenu.values);
+
+        const menuUpdated = await MenuService.getInstance().updateMenu(id, menuUpdateData.values);
+
+        // pipe result through permissions to remove forbidden fields and apply
+
+        const output = await this._populateAction({data: menuUpdated});
+
+        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "menus:update", payload: new Date()});
+        
+        return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
+    }
+
+}
+
+export default MenuResolver;

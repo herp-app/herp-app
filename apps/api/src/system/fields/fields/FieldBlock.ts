@@ -1,0 +1,281 @@
+import * as Joi from 'joi';
+import Field, { IField } from '../Field';
+import Schema from '../../schemas/Schema';
+import { IFieldWithSubFields, ISchema, IValidationOptions, ValidationMode } from '../../schemas/ISchema';
+import SchemaStarter from '../../schemas/SchemaStarter';
+import ValidationError from '../../schemas/ValidationError';
+import FieldString from './FieldString';
+import FieldBoolean from './FieldBoolean';
+import { StorageTypes } from '../../../adapters/MongoAdapter';
+import FieldMultiple from './FieldMultiple';
+import FieldSchema from './FieldSchema';
+import FieldDate from './FieldDate';
+import FieldEnumeration from './FieldEnumeration';
+import FieldNumber from './FieldNumber';
+import FieldPassword from './FieldPassword';
+import FieldSerial from './FieldSerial';
+import { IValues } from '../BaseCollection';
+import FieldHid from './FieldHid';
+import SchemaBase from '../../schemas/SchemaBase';
+import FieldKeyValue from './FieldKeyValue';
+import FieldService from '../FieldService';
+import FieldReference from './FieldReference';
+import FieldReferenceMultiple from './FieldReferenceMultiple';
+import ReferenceValue from './ReferenceValue';
+
+export interface IFieldBlock extends IField {
+    defaultValue?: string;
+    fields: ISchema;
+}
+
+/**
+ * A field for selecting a predefined of fields. It is for the selection box in the browser to select a specific field (e.g. Headline, Text...).
+ *
+ * @export
+ * @class FieldBlock
+ * @extends {Field}
+ */
+export default class FieldBlock extends Field implements IFieldWithSubFields {
+    public readonly storageType = StorageTypes.Object;
+
+    static fieldType = 'block';
+    public readonly defaultValue: string;
+    public readonly _fields: Schema;
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
+        .keys({
+            fieldType: Joi.string().valid('block').required(),
+            defaultValue: Joi.string().optional(),
+            fields: Joi.object()
+                .required()
+                .keys()
+                .pattern(
+                    /./,
+                    Joi.alternatives(
+                        FieldBoolean.schemaRaw,
+                        FieldDate.schemaRaw,
+                        FieldEnumeration.schemaRaw,
+                        FieldMultiple.schemaRaw,
+                        FieldNumber.schemaRaw,
+                        FieldPassword.schemaRaw,
+                        FieldSchema.schemaRaw,
+                        FieldSerial.schemaRaw,
+                        FieldString.schemaRaw,
+                        FieldHid.schemaRaw,
+                        FieldKeyValue.schemaRaw,
+                        FieldReference.schemaRaw,
+                        FieldReferenceMultiple.schemaRaw,
+                        Joi.string(),
+                        Joi.object().unknown(),
+                        Joi.link('#FieldDocument'),
+                        Joi.link('#FieldBlock'),
+                    ),
+                )
+                .min(1)
+                .required(),
+            unique: Joi.forbidden(),
+        })
+        .id('FieldBlock');
+
+    static schema: SchemaBase = new SchemaStarter("Field__" + FieldBlock.fieldType, FieldBlock.schemaRaw);
+
+    /**
+     * Creates an instance of FieldBlock.
+     * @param {IFieldBlock} field configuration of the fields behavior
+     * @memberof FieldBlock
+     */
+    constructor(field: IFieldBlock) {
+        super(field, FieldBlock.schema);
+
+        try {
+            const schemaName = (field._hid + "__fields").replace(/__/g, "_").replace(".", "_");
+            if (!field._hid) {
+                console.log("Field fail", field);
+            }
+            let schemaDefinitionToLoad: ISchema = {};
+            for (const [fieldName, fieldConfiguration] of Object.entries(field.fields)) {
+                if (typeof fieldConfiguration === "object" && !(fieldConfiguration instanceof ReferenceValue)) {
+                    schemaDefinitionToLoad[fieldName] = fieldConfiguration;
+                    continue;
+                }
+
+                const fieldInstance = FieldService.getInstance().getFieldById(field.fields[fieldName].toString());
+                if (!fieldInstance) {
+                    throw Error(`The field ${fieldName} with reference to ${field.fields[fieldName].toString()} is not available. Maybe this field does not exist or the loading order is wrong.`);
+                }
+
+                schemaDefinitionToLoad[fieldName] = fieldInstance.values;
+            }
+ 
+            this._fields = new Schema(schemaName).load(schemaDefinitionToLoad);
+        } catch (e) {
+            if (e instanceof ValidationError) {
+                throw new ValidationError({
+                    path: this._path, 
+                    message: e.message,
+                    schemaName: e.schemaName,
+                });
+            }
+            throw e;
+        }
+
+        for (const [fieldName, id] of Object.entries(this.values.fields)) {
+            if (typeof id === "string") {
+                this.values.fields[fieldName] = new ReferenceValue(id.toString());
+            }
+        }
+    }
+
+    public get fields () {
+        return this._fields;
+    }
+
+    /**
+     * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {unknown}
+     * @memberof FieldBlock
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
+        const { validationMode, schemaCache } = validationOptions;
+        // its a non changing update - no value should be updated
+        if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is protected
+        if (validationMode === ValidationMode.update && this._protected && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden but on update return the value before
+        if (
+            this._forbidden 
+            && validationMode === ValidationMode.update 
+            && valueBeforeUpdate !== undefined ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // no value is given
+        if (
+            validationMode !== ValidationMode.update &&
+            this.defaultValue !== undefined &&
+            value === undefined &&
+            valueBeforeUpdate === undefined
+        ) {
+            return this.defaultValue;
+        }
+
+        // this field should be reset
+        if (validationMode === ValidationMode.update && value === null) {
+            return undefined;
+        }
+
+        // output empty object when keep empty values
+        if (validationOptions.keepEmptyValues && value === null) {
+            return {};
+        }
+
+        // validate data
+        const validKeys = Object.keys(this._fields.fields).reduce((collectedValidKeys, currentKey) => {
+            collectedValidKeys[currentKey] = Joi.any();
+            return collectedValidKeys;
+        }, {});
+
+        let joi = Joi.object().keys(validKeys);
+
+        // this field is required
+        if (
+            [
+                ValidationMode.update,
+                ValidationMode.saveLoad,
+                ValidationMode.saveRead,
+            ].indexOf(validationMode) === -1
+            && this.optional !== true
+        ) {
+            joi = joi.required();
+        } else {
+            joi = joi.optional();
+        }
+
+        const joiValidation = joi.validate(value);
+
+        let output = {};
+        let subFieldOutput;
+        
+        if (value) {
+            if (typeof value !== "object") {
+                throw new ValidationError({
+                    path: this._path, 
+                    message: `The value ${JSON.stringify(value)} is not a valid block.`,
+                });
+            }
+
+            subFieldOutput = Joi.array().max(1).validate(Object.keys(value).filter(key => key !== "_hid"));
+            const blockKey = subFieldOutput.value[0];
+
+            if (blockKey) {
+                if (!this._fields.fields[blockKey]) {
+                    console.log(this.path);
+                    throw new ValidationError({
+                        path: this._path, 
+                        message: `The block ${blockKey} is not an option.`,
+                    });
+                }
+                this._fields.fields[blockKey].validate(validationOptions, value[blockKey], this.defaultValue);
+    
+                const schemaName = (this._hid + "__" + blockKey).replace(/__/g, "_").replace(".", "_");
+
+                if (schemaCache) {
+                    let schema = schemaCache.getSchema(schemaName);
+                    if (!schema) {
+                        const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
+                        schema = new Schema(schemaName).load(blockSchema);
+                        schemaCache.setSchema(schema);
+                    }
+                    output = schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                }
+
+                if (!schemaCache) {
+                    const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
+                    output = new Schema(schemaName).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                }
+            }
+
+        }
+
+        if (joiValidation.error || subFieldOutput?.error) {
+            throw new ValidationError({
+                path: this._path, 
+                message: JSON.stringify(joiValidation.error),
+            });
+        }
+
+        if (joiValidation.value === undefined) {
+            return undefined;
+        }
+
+        return output;
+    }
+
+    public getDefinition(): IFieldBlock {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldBlock.fieldType,
+            defaultValue: this.defaultValue,
+            fields: this._fields.getDefinition(),
+        };
+    }
+
+    public getSubSchema(): Schema {
+        return this.fields;
+    }
+}

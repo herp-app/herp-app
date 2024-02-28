@@ -1,0 +1,23 @@
+{
+    "database": {
+        "main": "mongodb://localhost:27017/herp-main",
+        "versions": "mongodb://localhost:27017/herp-versions",
+        "drafts": "mongodb://localhost:27017/herp-drafts"
+    },
+    "server": {
+        "port": 5050,
+        "jwtSecret": "create-a-salt-token-here",
+        "jwtExpiration": "7d",
+        "routePrefix": "",
+        "plugins": ["logger", "jwt-auth", "swagger"],
+        "consoleLogging": true
+    },
+    "configurationManagement": {
+        "path": "configurations"
+    },
+    "app": {
+        "workflow": {
+            "defaultUser": "add-userid-after-installation-here"
+        }
+    }
+}

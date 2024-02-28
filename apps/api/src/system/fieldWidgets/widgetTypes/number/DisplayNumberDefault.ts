@@ -1,0 +1,18 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const DisplayNumberDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.6283919b4b435487213731d6",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "display",
+    forFieldsOf: "Field__number",
+    name: "numberDefaultDisplay",
+    label: "Number Default Display",
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        variant: widgetPreset.displayVariant,
+    },
+};
+
+export default DisplayNumberDefault;

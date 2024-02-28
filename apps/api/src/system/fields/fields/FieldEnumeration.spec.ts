@@ -1,0 +1,119 @@
+import { ValidationMode } from '../../schemas/ISchema';
+import FieldEnumeration, { IFieldEnumeration } from './FieldEnumeration';
+
+describe('FieldEnumeration Tests', () => {
+    const fieldConfiguration: IFieldEnumeration = {
+        type: "field", 
+name: "test",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+        fieldType: 'enumeration',
+        label: 'Test Field',
+        description: 'My custom description of this field',
+        optional: false,
+        items: { h1: 'Human-One', h2: 'Human-Two', h3: 'Human-Three' },
+    };
+
+    it('should validate data', async () => {
+        const field = new FieldEnumeration(fieldConfiguration);
+        const valid = field.validate({validationMode: ValidationMode.create}, 'h1');
+
+        expect(valid).toBe('h1');
+    });
+
+    it('should validate optional data', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            optional: true,
+        });
+        const valid = field.validate({validationMode: ValidationMode.create});
+
+        expect(valid).toBeUndefined();
+    });
+
+    it('required field should be optional on update', async () => {
+        const field = new FieldEnumeration(fieldConfiguration);
+        const valid = field.validate({validationMode: ValidationMode.update}, undefined, 'h3');
+
+        expect(valid).toBe('h3');
+    });
+
+    it('should reset field if it is optional', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            optional: true,
+        });
+        const valid = field.validate({validationMode: ValidationMode.update}, undefined, 'h3');
+
+        expect(valid).toBeUndefined();
+    });
+
+    it('should set default value', async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            optional: true,
+            defaultValue: 'h2',
+        });
+        const valid = field.validate({validationMode: ValidationMode.create});
+
+        expect(valid).toBe('h2');
+    });
+
+    it('should throw error on invalid data', async () => {
+        const field = new FieldEnumeration(fieldConfiguration);
+
+        const data = 'hello world';
+
+        expect(() => {
+            const valid = field.validate({validationMode: ValidationMode.create}, data);
+        }).toThrowError();
+    });
+
+    it('should throw error on empty data', async () => {
+        const field = new FieldEnumeration(fieldConfiguration);
+
+        expect(() => {
+            const valid = field.validate({validationMode: ValidationMode.create});
+        }).toThrowError();
+    });
+
+    it('should protect the fields value on update', async () => {
+        const field = new FieldEnumeration(fieldConfiguration);
+
+        const value1 = field.validate({validationMode: ValidationMode.create}, 'h2', 'h1');
+        expect(value1).toEqual('h2');
+
+        const protectedField = field.protect();
+
+        const value2 = protectedField.validate({validationMode: ValidationMode.update}, 'h3', 'h1');
+        expect(value2).toEqual('h1');
+    });
+
+    it('should take initial value of a protected field', async () => {
+        const field = new FieldEnumeration(fieldConfiguration);
+        field.protect();
+        const value2 = field.validate({validationMode: ValidationMode.create}, 'h2');
+        expect(value2).toEqual('h2');
+    });
+
+    it("should validate forbidden field as undefined", async () => {
+        const field = new FieldEnumeration({
+            ...fieldConfiguration,
+            optional: true,
+        });
+        field.forbid();
+
+        const valid = field.validate({validationMode: ValidationMode.create},  "h2");
+        
+        expect(valid).toBeUndefined();
+    });
+
+
+    it("forbidden field on update should return old value", async () => {
+        const field = new FieldEnumeration(fieldConfiguration);
+        field.forbid();
+        const valid = field.validate({validationMode: ValidationMode.update}, "h3", "h1");
+
+        expect(valid).toBe("h1");
+    });
+
+});

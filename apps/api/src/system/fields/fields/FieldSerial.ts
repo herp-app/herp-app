@@ -1,0 +1,174 @@
+import * as Joi from 'joi';
+import IndexProvider from '../../utils/indexProvider';
+import Field, { IField } from '../Field';
+import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
+import SchemaStarter from '../../schemas/SchemaStarter';
+import ValidationError from '../../schemas/ValidationError';
+import * as Moment from 'moment';
+import { StorageTypes } from '../../../adapters/MongoAdapter';
+
+export interface IFieldSerial extends IField {
+    format: string;
+}
+
+/**
+ * A field handling serial number. This is mainly for human identification and is customizable
+ *
+ * @export
+ * @class FieldSerial
+ * @extends {Field}
+ */
+export default class FieldSerial extends Field {
+    public readonly storageType = StorageTypes.String;
+
+    static fieldType = 'serial';
+    private _format: string;
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
+        .keys({
+            fieldType: Joi.string().valid('serial').required(),
+            defaultValue: Joi.string().optional(),
+            format: Joi.string().required(),
+        })
+        .id('FieldSerial');
+
+    static schema = new SchemaStarter("Field__" + FieldSerial.fieldType, FieldSerial.schemaRaw);
+
+    /**
+     * Creates an instance of FieldSerial.
+     * @param {IFieldSerial)} field configuration of the fields behavior
+     * @memberof FieldSerial
+     */
+    constructor(field: IFieldSerial) {
+        super(field, FieldSerial.schema);
+        this._format = field.format;
+    }
+
+    private _generateSerialNumber(format: string) {
+        // date token
+        const regexDate = /%date\((.*?)\)%/gi;
+        format = format.replace(regexDate, (match: string) => {
+            const matches: Array<any> = new RegExp(regexDate).exec(match);
+            const dateString: string = String(matches[1]);
+            return Moment().format(dateString);
+        });
+        // index token
+        const regexIndex = /%index\((.*?)\)%/gi;
+        format = format.replace(regexIndex, (match: string) => {
+            const [indexName, numberLength] = new RegExp(regexIndex).exec(match)[1].split(',');
+            IndexProvider.registerIndex(indexName);
+            let index = String(IndexProvider.indexUp(indexName).value);
+            while (index.length < Number(numberLength)) {
+                index = '0' + index;
+            }
+            return index;
+        });
+        // parentIndex token
+        const regexParentIndex = /%parentIndex\((.*?)\)%/gi;
+        format = format.replace(regexParentIndex, (match: string) => {
+            const [numberLength] = new RegExp(regexParentIndex).exec(match)[1].split(',');
+
+            const arrayIndexParent = this._path[this._path.length - 2];
+            if (Number(arrayIndexParent) >= 0) {
+                let index = String(Number(arrayIndexParent) + 1);
+                while (index.length < Number(numberLength)) {
+                    index = '0' + index;
+                }
+                return index;
+            }
+            return '1';
+        });
+
+        return format;
+    }
+
+    /**
+     * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {unknown}
+     * @memberof FieldSerial
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
+        const { validationMode } = validationOptions;
+        
+        // its a non changing update - no value should be updated
+        if (validationMode === ValidationMode.update && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden but on update return the value before
+        if (
+            this._forbidden 
+            && validationMode === ValidationMode.update 
+            && valueBeforeUpdate !== undefined ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // no value is given
+        if (
+            validationMode !== ValidationMode.update &&
+            this._format !== undefined &&
+            value === undefined &&
+            valueBeforeUpdate === undefined
+        ) {
+            if (this.optional === true) {
+                return this.defaultValue;
+            } else {
+                return this._generateSerialNumber(this._format);
+            }
+        }
+
+        // this field should be reset
+        if (validationMode === ValidationMode.update && value === null) {
+            return undefined;
+        }
+
+        // empty value when keep empty values
+        if (validationOptions.keepEmptyValues && value === null) {
+            return null;
+        }
+
+        // validate data
+        let joi = Joi.string().allow(null);
+
+        // this field is required
+        if (
+            [
+                ValidationMode.update,
+                ValidationMode.saveLoad,
+                ValidationMode.saveRead,
+            ].indexOf(validationMode) === -1
+            && this.optional !== true
+        ) {
+            joi = joi.required();
+        }
+
+        // validation
+        let output = joi.validate(value);
+        if (output.error) {
+            throw new ValidationError({
+                path: this._path, 
+                message: output.error.details[0].message,
+            });
+        }
+        output = output.value;
+
+        return output;
+    }
+
+    public getDefinition(): IFieldSerial {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldSerial.fieldType,
+            format: this._format,
+        };
+    }
+}

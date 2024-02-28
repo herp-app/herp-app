@@ -1,0 +1,151 @@
+
+import { getServerConfigs } from "../../serverconfig";
+import * as _ from "lodash";
+import { IValues } from "../fields/BaseCollection";
+import ReferenceValue from "../fields/fields/ReferenceValue";
+
+// Console logging
+export const consoleLog = function(...args: any[]) {
+    /* istanbul ignore next */
+    if (getServerConfigs().consoleLogging) {
+        console.log.apply(console, arguments);
+    }
+};
+
+// Console logging
+export const consoleError = function(...args: any[]) {
+    /* istanbul ignore next */
+    if (getServerConfigs().consoleLogging) {
+        console.error.apply(console, arguments);
+    }
+};
+
+// Console logging 
+export const consoleWarn = function(...args: any[]) {
+    /* istanbul ignore next */
+    if (getServerConfigs().consoleLogging) {
+        console.warn.apply(console, arguments);
+    }
+};
+
+/**
+ * Checks if a object is of an typescript type via an unique key
+ *  @param varToBeChecked a object to check
+ *  @param propertyToCheckFor a property of the type the object must have 
+ */
+export const isOfType = <T>(
+    varToBeChecked: any,
+    propertyToCheckFor: keyof T,
+    value?: any | undefined
+  ): varToBeChecked is T => {
+    if (value === undefined) {
+        return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
+    }
+    return (varToBeChecked as T)[propertyToCheckFor] === value;
+};
+
+export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: string, value: unknown) => boolean): IValues {
+    var keysToOmitIndex =  _.keyBy(Array.isArray(keysToOmit) ? keysToOmit : [keysToOmit] ); // create an index object of the keys that should be omitted
+  
+    function omitFromObject(obj2: IValues): IValues { // the inner function which will be called recursively
+      return _.transform(obj2, function(result, value, key) { // transform to a new object
+        if (key in keysToOmitIndex) { // if the key is in the index skip it
+            if (where && where(key, value)) {
+              return;
+            }
+            if (!where) {
+                return;
+            }
+        }
+
+        if (_.isArray(value)) {
+            result[key] = value.map(val => {
+                if (_.isObject(val) && val.constructor === Object) {
+                    return omitFromObject(val as IValues);
+                }
+                return val;
+            });
+            return;
+        }
+  
+        if (_.isObject(value) && value.constructor === Object) {
+            result[key] = omitFromObject(value as IValues);
+            return;
+        }
+        
+        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+      });
+    }
+    
+    return omitFromObject(obj); // return the inner function result
+  }
+
+
+  /**
+   * takes IValues and changes all ReferenceValues to simple strings.
+   * @param obj 
+   * @returns 
+   */
+  export function allReferenceValuesToString(obj: IValues): IValues {
+
+    function runner(obj2: IValues): IValues { // the inner function which will be called recursively
+      return _.transform(obj2, function(result, value, key) { // transform to a new object
+        if (value instanceof ReferenceValue) {
+            result[key] = value.toString();
+            return;
+        }
+
+        if (_.isArray(value)) {
+            result[key] = value.map(val => {
+                if (_.isObject(val) && val.constructor === Object) {
+                    return runner(val as IValues);
+                }
+                return val;
+            });
+            return;
+        }
+  
+        if (_.isObject(value) && value.constructor === Object) {
+            result[key] = runner(value as IValues);
+            return;
+        }
+        
+        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+      });
+    }
+    
+    return runner(obj); // return the inner function result
+  }
+
+
+  export function alterValueByKeyName(obj: IValues, keysToAlter: Array<string>, transform: (key: string, value: unknown) => unknown): IValues {
+    var keysToAlterIndex =  _.keyBy(Array.isArray(keysToAlter) ? keysToAlter : [keysToAlter] ); // create an index object of the keys that should be omitted
+  
+    function runner(obj2: IValues): IValues { // the inner function which will be called recursively
+      return _.transform(obj2, function(result, value, key) { // transform to a new object
+        if (key in keysToAlterIndex) { // if the key is in the index skip it
+            result[key] =  transform(key, value);
+            return;
+        }
+
+        if (_.isArray(value)) {
+            result[key] = value.map(val => {
+                if (_.isObject(val) && val.constructor === Object) {
+                    return runner(val as IValues);
+                }
+                return val;
+            });
+            return;
+        }
+  
+        if (_.isObject(value) && value.constructor === Object) {
+            result[key] = runner(value as IValues);
+            return;
+        }
+        
+        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+      });
+    }
+    
+    return runner(obj); // return the inner function result
+  }

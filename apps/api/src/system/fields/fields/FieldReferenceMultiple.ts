@@ -1,0 +1,189 @@
+import * as Joi from 'joi';
+import { StorageTypes } from '../../../adapters/MongoAdapter';
+import { consoleError, isOfType } from '../../utils/helper';
+import HerpId from '../../utils/idProvider/IdProvider';
+import { IValues } from '../BaseCollection';
+import Field, { IField } from '../Field';
+import { FieldPath, IValidationOptions, ValidationMode } from '../../schemas/ISchema';
+import SchemaStarter from '../../schemas/SchemaStarter';
+import ValidationError from '../../schemas/ValidationError';
+import ReferenceValue from './ReferenceValue';
+
+export interface IFieldReferenceMultiple extends IField {
+    defaultValue?: string;
+    references: Array<{
+        type: string;
+        path?: FieldPath;
+    }>;
+}
+
+/**
+ * A field handling string values
+ *
+ * @class FieldReference
+ * @extends {Field}
+ */
+export default class FieldReferenceMultiple extends Field {
+    static fieldType = 'referenceMultiple';
+    
+    public readonly storageType = StorageTypes.Reference;
+    public readonly defaultValue: string;
+
+    private _references: IFieldReferenceMultiple["references"];
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
+        .keys({
+            fieldType: Joi.string().valid('referenceMultiple').required(),
+            defaultValue: Joi.string().optional(),
+            references: Joi.array().items(Joi.object({
+                type: Joi.string().required(),
+                path: Joi.string().optional(),
+            })),
+        })
+        .id('FieldReferenceMultiple');
+
+    static schema = new SchemaStarter("Field__" + FieldReferenceMultiple.fieldType, FieldReferenceMultiple.schemaRaw);
+
+    /**
+     * Creates an instance of FieldReference.
+     * @param {IFieldReference)} field configuration of the fields behavior
+     * @memberof FieldReference
+     */
+    constructor(field: IFieldReferenceMultiple) {
+        super(field, FieldReferenceMultiple.schema);
+        this._references = field.references;
+    }
+
+    public get referenceTo() {
+        return this._references;
+    }
+
+    /**
+     * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
+     * It only validates the data structure and not the integrity
+     * 
+     * The values can be the following format:
+     *     { _hid: "string", ...} <-- populated value with _hid from both directions
+     *     _hid <-- as value from herp
+     *      {type: "string", id: "string"} <-- another _hid format to be more flexible in storage saving like mongodb
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {ReferenceValues}
+     * @memberof Field
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
+        const { validationMode } = validationOptions;
+        
+        // its a non changing update - no value should be updated
+        if (validationMode === ValidationMode.update && value === undefined && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is  protected
+        if (validationMode === ValidationMode.update && this._protected && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden but on update return the value before
+        if (
+            this._forbidden 
+            && validationMode === ValidationMode.update 
+            && valueBeforeUpdate !== undefined ) {
+            return valueBeforeUpdate;
+        }
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // no value is given
+        if (
+            validationMode !== ValidationMode.update &&
+            this.defaultValue !== undefined &&
+            value === undefined &&
+            valueBeforeUpdate === undefined
+        ) {
+            return this.defaultValue;
+        }
+
+        // this field should be reset
+        if (validationMode === ValidationMode.update && value === null) {
+            return undefined;
+        }
+
+        if (value === undefined && this.optional) {
+            return undefined;
+        }
+
+        // empty value when keep empty values
+        if (validationOptions.keepEmptyValues && value === null) {
+            return null;
+        }
+
+        // Validate data
+        const idObjectValidator = Joi.object({
+            _type: Joi.string(),
+            _objectId: Joi.alternatives(Joi.string(), Joi.object({_bsontype: Joi.string(), id: Joi.binary()})),
+            _model: Joi.string().optional(),
+            _document: Joi.any().optional(),
+        });
+
+
+        // validate data
+        let id: ReferenceValue;
+        if (value && typeof value === "string") {
+            const hid = new HerpId(value);
+            id = new ReferenceValue(hid.toString());
+        } else if (value && value instanceof ReferenceValue) {
+            // Already a ReferencedValue
+            id = value;
+        } else if (value && isOfType<IValues>(value, "_hid")) {
+            // populated data. So create the Reference type and set data
+            id = new ReferenceValue(value._hid as string);
+            id.setPopulatedDataRaw(value);
+        } else if (value instanceof HerpId) {
+            // A herp id
+            id = new ReferenceValue(value.toString());
+        } else if (typeof value === "object") {
+            const validate = idObjectValidator.validate(value);
+            if (!validate.error) {
+                // a special id object
+                id = new ReferenceValue(new HerpId(value["_type"], value["_objectId"]).toString());
+                if (value["_document"] && typeof value["_document"] === "object" && value["_document"].constructor.name === "Object") {
+                    try {
+                        id.setPopulatedDataRaw(value["_document"]);
+                    } catch (e) {
+                        consoleError(e);
+                    }
+                }
+            } else {
+                throw new ValidationError({
+                    path: this._path, 
+                    message: "This value is not an id or the populated content of the reference - " + validate.error.message,
+                });
+            }
+        }
+
+        // Validate if Type is in references list
+        if (!this._references.some((ref => ref.type === new HerpId(id.toString()).getType()))) {
+            throw new ValidationError({
+                path: this._path, 
+                message:`The reference to the type ${id.toString()} is not allowed.`,
+            });
+        }
+
+        return id;
+    }
+
+    public getDefinition(): IFieldReferenceMultiple {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldReferenceMultiple.fieldType,
+            defaultValue: this.defaultValue,
+            references: this._references,
+        };
+    }
+}

@@ -1,0 +1,291 @@
+import { IMenu } from "../system/menu/Menu";
+import ValidationError from "../system/schemas/ValidationError";
+import MenuResolver from "./MenuResolver";
+import TestSetup from "../../test/TestSetup";
+import ContentGenerator from "../../test/ContentGenerator";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator";
+import MenuService from "../system/menu/MenuService";
+import SocketService from "../api/websocket/SocketService";
+import ViewService from "../system/views/ViewService";
+import FormService from "../system/forms/FormService";
+import { IEntity } from "../system/entities/Entity";
+import { IBundle } from "../system/bundles/Bundle";
+import { allReferenceValuesToString } from "../system/utils/helper";
+import PermissionError from "../system/permissions/PermissionError";
+
+
+describe("Test MenuResolver", () => {
+
+    const test = new TestSetup();
+
+    let bundle: IBundle;
+    let entity: IEntity;
+    let menu: IMenu;
+    
+    beforeAll(async () => {
+        bundle = ConfigurationGenerator.bundles.bundle({name: "myMenu"});
+        entity = ConfigurationGenerator.entities.entity({bundle: bundle._hid.toString()});
+        menu = ConfigurationGenerator.menus.menu(entity._hid.toString(), {bundle: bundle._hid.toString()});
+        test.addConfiguration(bundle);
+        test.addConfiguration(entity);
+        test.addConfiguration(menu);
+
+        test.spy(SocketService.getInstance(), "getNamespace").mockImplementation(() => ({
+            sendEvent: jest.fn(),
+        }));
+        
+        await test.beforeAll();
+        await MenuService.getInstance().init();
+        await ViewService.getInstance().init();
+        await FormService.getInstance().init();
+    });
+
+    beforeEach(async () => {
+        await test.beforeEach();
+    });
+
+    afterEach(async () => {
+        await test.afterEach();
+    });
+
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+    it('smoke test', () => {
+        expect(MenuResolver.getInstance()).toBeInstanceOf(MenuResolver);
+    });
+
+    describe("getMenus", () => {
+
+        it("should get all Menus with permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+            const menusList = await MenuResolver.getInstance().getMenus({user});
+           expect(menusList.length).toBeGreaterThan(0);
+        });
+    
+    
+        it("should get no Menus without permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["read"], {type: "disallow"}),
+            ]));
+
+            expect.assertions(1);
+            try {
+                await MenuResolver.getInstance().getMenus({user});
+            } catch (e) {
+                expect(e).toBeInstanceOf(Error);
+            }
+        });
+
+        
+        it("should not get Menus without link permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["all"]),
+                ContentGenerator.users.permission(`Entity`, ["read"], {type: "disallow"}),
+            ]));
+
+            const user2 = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["all"]),
+                ContentGenerator.users.permission("Entity", ["all"]),
+            ]));
+
+            const menusUser1 = await MenuResolver.getInstance().getMenus({user, filter: {bundle: {"$eq": menu.bundle}}});
+            const menusUser2 = await MenuResolver.getInstance().getMenus({user: user2, filter: {bundle: {"$eq": menu.bundle}}});
+            expect(menusUser1.data).toHaveLength(0);
+            expect(menusUser2.data).toHaveLength(1);
+        });
+    });
+
+
+    describe("getMenu by ID", () => {
+        it("should get a Menu with permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["read"]),
+                ContentGenerator.users.permission("Entity", ["all"]),
+            ]));
+            const fetchedMenu = await MenuResolver.getInstance().getMenuById(menu._hid.toString(), user);
+            expect(fetchedMenu.name).toBe(menu.name);
+        });
+    
+
+        it("should get no Menus without permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content__system__users", ["read"]),
+            ]));
+
+            expect.assertions(1);
+            try {
+                await MenuResolver.getInstance().getMenuById(menu._hid.toString(), user);
+            } catch (e) {
+                expect(e).toBeInstanceOf(PermissionError);
+            }
+        });
+
+
+        it("should not get a not existing Menu", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+            const fetchedMenu = await MenuResolver.getInstance().getMenuById("Menu.5e464570b8bb5fe826741c97", user);
+            expect(fetchedMenu).toBeUndefined();
+        });
+
+        it("should not get a Menu without link permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["all"]),
+                ContentGenerator.users.permission(`Entity`, ["read"], {type: "disallow"}),
+            ]));
+
+            const user2 = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["all"]),
+                ContentGenerator.users.permission("Entity", ["all"]),
+            ]));
+
+            const menusUser1 = await MenuResolver.getInstance().getMenuById(menu._hid.toString(), user);
+            const menusUser2 = await MenuResolver.getInstance().getMenuById(menu._hid.toString(), user2);
+            expect(menusUser1).toBeUndefined();
+            expect(menusUser2).toBeDefined();
+        });
+    });
+
+    describe("createMenu", () => {
+
+        it("should create a Menu", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+
+            const newMenu: IMenu = {
+                name: "my_one",
+                label: "My Menu",
+                type: "menu",
+                bundle: bundle._hid.toString(),
+                action: {
+                    link: entity._hid.toString(),
+                },
+            };
+    
+            const createdMenu = await MenuResolver.getInstance().createMenu(newMenu, user);
+    
+           expect(allReferenceValuesToString(createdMenu)).toMatchObject({...newMenu, action: { link: JSON.parse(JSON.stringify(entity))}});
+        });
+
+
+        it("should create a partial Menu with permissions", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["create"], {type: "disallow", fields: ["description"]}),
+                ContentGenerator.users.permission("Menu", ["all"]),
+                ContentGenerator.users.permission("Bundle", ["all"]),
+            ]));
+
+            const newMenu: IMenu = {
+                name: "my2",
+                label: "My Menu",
+                type: "menu",
+                description: "my description witch should be cleared",
+                bundle: bundle._hid.toString(),
+                action: {
+                    link: entity._hid.toString(),
+                },
+            };
+    
+            const createdMenu = await MenuResolver.getInstance().createMenu(newMenu, user);
+    
+           expect(createdMenu.name).toBe("my2");
+           expect(createdMenu.label).toBe("My Menu");
+           expect(createdMenu.description).toBeUndefined();
+        });
+      
+      
+        it("should not create a menu with a required field without permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["all"]),
+                ContentGenerator.users.permission("Menu", ["all"], {type: "disallow", fields: ["name"]}),
+            ]));
+
+            const newMenu: IMenu = {
+                name: "my",
+                label: "My Menu",
+                type: "menu",
+                bundle: bundle._hid.toString(),
+                action: {
+                    link: entity._hid.toString(),
+                },
+            };
+    
+            expect.assertions(1);
+
+            try {
+                await MenuResolver.getInstance().createMenu(newMenu, user);
+            } catch (e) {
+                expect(e instanceof ValidationError).toBeTruthy();
+            }
+        });
+        
+    });
+
+
+
+    describe("updateMenu", () => {
+
+        it("should update a Menu", async () => {
+            const user = test.createUser(ContentGenerator.users.user());
+
+            const newMenu: IMenu = {
+                name: "test",
+                label: "My Menu",
+                type: "menu",
+                bundle: bundle._hid.toString(),
+                action: {
+                    link: entity._hid.toString(),
+                },
+            };
+
+            const updatedMenu = await MenuResolver.getInstance().updateMenu(menu._hid.toString(), newMenu, user);
+    
+           expect(updatedMenu.label).toEqual(newMenu.label);
+           expect(updatedMenu.bundle.toString()).toEqual(bundle._hid.toString());
+           expect(updatedMenu.name).toEqual(menu.name);
+        });
+
+
+        it("should update a partial Menu with permissions", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["update"], {type: "disallow", fields: ["label"]}),
+                ContentGenerator.users.permission("Menu", ["all"]),
+            ]));
+
+            const newMenu: Partial<IMenu> = {
+                label: "My new Menu",
+                tooltip: "my description",
+            };
+    
+            const updatedMenu = await MenuResolver.getInstance().updateMenu(menu._hid.toString(), newMenu, user);
+            expect(updatedMenu.name).toBeDefined();
+            expect(updatedMenu.label).toBe("My Menu");
+            expect(updatedMenu.tooltip).toBe("my description");
+        });
+      
+      
+        it("should update a menu with a required field without permission", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Menu", ["all"], {type: "disallow", fields: ["name"]}),
+                ContentGenerator.users.permission("Menu", ["all"]),
+            ]));
+
+            const newMenu: IMenu = {
+                name: "my",
+                label: "My new Menu",
+                type: "menu",
+                bundle: bundle._hid.toString(),
+                action: {
+                    link: entity._hid.toString(),
+                },
+            };
+    
+            const updatedMenu = await MenuResolver.getInstance().updateMenu(menu._hid.toString(), newMenu, user);
+            expect(updatedMenu.name).toBeUndefined();
+            expect(updatedMenu.label).toBe("My new Menu");
+        });
+        
+    });
+    
+
+});

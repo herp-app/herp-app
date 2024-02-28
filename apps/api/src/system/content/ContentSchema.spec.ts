@@ -1,0 +1,65 @@
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
+import TestSetup from "../../../test/TestSetup";
+import { IValues } from "../fields/BaseCollection";
+import { ISchema } from "../schemas/ISchema";
+import Content from "./Content";
+import ContentSchema from "./ContentSchema";
+
+jest.useFakeTimers();
+
+describe("ContentSchema Tests", () => {
+
+    const test = new TestSetup();
+    let contentStructure: ISchema;
+    let schema: ContentSchema;
+
+    beforeAll(async () => {
+        await test.beforeAll();
+
+        contentStructure = {
+            text: {
+                type: "field", 
+                name: "test",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                fieldType: "string",
+                label: "Text",
+            }
+        };
+
+        schema = new ContentSchema(contentStructure, "system", "bundle");
+    });
+    
+    beforeEach(async () => {
+        await test.beforeEach();
+    });
+    afterEach(async () => {
+        await test.afterEach();
+    });
+    afterAll(async () => {
+        await test.afterAll();
+    });
+
+
+    it("should build valid data", async () => {
+        const values: IValues = {
+           text: "test",
+           createdBy: "Content__bundle__entity.60225da27a5b7d4bff0bf776",
+           updatedBy: "Content__bundle__entity.60225da27a5b7d4bff0bf776",
+           createdAt: new Date(),
+           updatedAt: new Date(),
+        };
+
+        const data = schema.build(values);
+        expect(data).toBeInstanceOf(Content);
+        expect(data.values.text).toEqual(values.text);
+    });
+
+
+    it("should not build invalid data", async () => {
+        const values: IValues = {text2: "Test Text"};
+        expect(() => {
+            schema.build(values);
+        }).toThrowError();
+    });
+
+});

@@ -1,0 +1,18 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const DisplayBooleanDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.6283ac55c90b46975df3c679",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "display",
+    forFieldsOf: "Field__boolean",
+    name: "booleanDefaultDisplay",
+    label: "Boolean Default Display",
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        variant: widgetPreset.displayVariant,
+    },
+};
+
+export default DisplayBooleanDefault;

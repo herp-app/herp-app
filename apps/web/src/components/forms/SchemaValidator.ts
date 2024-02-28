@@ -1,0 +1,149 @@
+import { ISchema } from "../fields/ISchema";
+import { IField } from "../fields/IFields";
+import * as Yup from "yup";
+import { ObjectSchema } from "yup";
+import { FormValidationModes, IFormState } from "./IForm";
+import { getHid } from "../../utils/helper";
+
+type FieldValidationOptions = {
+    forceOptional?: boolean; 
+    mode?: IFormState["formConfiguration"]["mode"];
+}
+
+/**
+ * Generates a Yup validation instance based on the given field settings
+ *
+ * @export
+ * @param {IField} field
+ * @return {*}  {Yup.AnySchema}
+ */
+export function getFieldValidation(field: IField, options?: FieldValidationOptions): Yup.Schema {
+    let schema: Yup.Schema = Yup.string();
+
+    if (field.fieldType === "document") {
+        schema = getSchemaValidation(field.fields as ISchema);
+    }
+
+        
+    if (field.fieldType === "block") {
+        const tmpSchema = getSchemaValidation(field.fields as ISchema, { forceOptional: true });
+        let shape: Yup.AnyObject = {};
+        for (const [fieldName] of Object.entries(tmpSchema.fields)) {
+            shape[fieldName] = Yup.lazy((value) => {
+                if (value === undefined) return Yup.mixed().notRequired();
+                return tmpSchema.fields[fieldName] as Yup.Schema;
+            });
+        }
+        schema = Yup.object(shape) as Yup.AnyObjectSchema;
+        if (schema instanceof ObjectSchema) {
+            schema = schema.transform(function(value) {
+                if (value === null) {
+                    return undefined;
+                }
+                // If false is passed, skip the transform
+                if (Object.keys(value).filter(item => !item.startsWith("_")).length === 1) {
+                    return value;
+                }
+                return undefined;
+                }).test(
+                'is-block',
+                'You have to select and fill a block',
+                (value) => {
+                    if (value === null) {
+                        return true;
+                    }    
+                    return Object.keys(value).filter(item => !item.startsWith("_")).length === 1
+                },
+                );
+        }
+    }
+    
+    if (field.fieldType === "multiple") {
+        const arraySchema = Yup.array().of(
+            getFieldValidation(field.items as IField)
+        )
+        .min(field?.options?.min ? Number(field.options.min) : field.optional ? 0 : 1, "This field must have at least {{d($min = 1  >> 1 item; >> $min items)}}")
+        .max(field?.options?.max ? Number(field.options.max) : 9999999999, "This field can not have more than $max items");
+
+        schema = arraySchema;
+    }
+
+    if (field.fieldType === "boolean") {
+        schema = Yup.boolean();
+    }
+
+    if (field.fieldType === "serial") {
+        if (options?.mode && options.mode === "search") {
+            return Yup.string();
+        }
+        
+        return Yup.string().optional();
+    }
+
+    if (field.fieldType === "password") {
+        console.log("Password Validation", options);
+        if (options?.mode && options.mode === FormValidationModes.edit) {
+            return Yup.string().optional();
+        }
+        schema = Yup.string();
+    }
+
+    if (field.fieldType === "number") {
+        let number = Yup.number().typeError('This value should be a number!');
+        if (field?.options?.min !== undefined) {
+            number = number.min(Number(field.options.min), "The value must be greater than or equal to $min");
+        }
+        if (field?.options?.max !== undefined) {
+            number = number.max(Number(field.options.max), "The value must be lower than or equal to $max");
+        }
+        schema = number;
+    }
+
+    if (field.fieldType === "date") {
+        schema = Yup.date().typeError('This value should be a valid date!');
+    }
+
+    if (field.fieldType === "reference") {
+        schema = Yup.string().transform((value) => {
+            return getHid(value);
+        });
+    }
+
+    if (field.fieldType === "string") {
+        schema = Yup.string();
+        if(field.defaultInputWidget?.configuration?.maxLength) {
+            schema = Yup.string().max(Number(field.defaultInputWidget.configuration.maxLength), "This field can not have more than $max characters");
+        }
+    }
+    
+
+    if (!field.optional && options?.forceOptional !== true && field.fieldType !== "block" && !field.protected && !field.options?.disabled) {
+        schema = schema.required("This field is required");
+    } else {
+        schema = schema.nullable();
+    }
+
+    return schema;
+}
+
+
+/**
+ * Generates a Yup validation object based on a given schema
+ *
+ * @export
+ * @param {ISchema} schema
+ * @return {*}  {Yup.ObjectSchema}
+ */
+export function getSchemaValidation(schema: ISchema, options?: FieldValidationOptions): Yup.ObjectSchema<any> {
+    const validation = Yup.object().typeError("");
+
+    let shape: Yup.ObjectShape = {};
+    for (const [fieldName, field] of Object.entries(schema)) {
+        if (["updatedAt", "updatedBy", "createdAt", "createdBy", "deleted"].indexOf(field.name) >= 0) {
+            continue;
+        }
+        shape[fieldName] = getFieldValidation(field, options);
+    }
+
+    return validation.shape(shape);
+}

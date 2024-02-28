@@ -1,0 +1,162 @@
+import { FastifyInstance } from "fastify";
+import EntityResolver from "../../../resolvers/EntityResolver";
+import { IEntity } from "../../../system/entities/Entity";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils";
+
+export function routeEntities(fastify: FastifyInstance) {
+
+
+    // Login
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
+        method: 'GET',
+        url: '/api/entities',
+        schema: {
+            description: 'Get all entities',
+            tags: ['entities'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            querystring: {
+                limit: { type: "number" },
+                skip: { type: "number" },
+                sort: { type: "string" },
+                filter: { type: "string" },
+            },
+        },
+        handler: async function (request, reply) {
+            const queryParams = buildQueryParameters({
+                limit: request.query.limit,
+                skip: request.query.skip,
+                sort: request.query.sort,
+                filter: request.query.filter,
+            });
+
+            const entities = await EntityResolver.getInstance().getEntities({
+                user: request.User,
+                ...queryParams,
+            });
+            reply.status(200).send({
+                data: entities.data,
+                length: entities.length,
+                limit: queryParams.limit,
+                skip: queryParams.skip,
+            });
+        }
+    });
+
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'GET',
+        url: '/api/entities/:id',
+        schema: {
+            description: 'Get an entity by id',
+            tags: ['entities'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                id: { type: "string"}
+            },
+        },
+        handler: async function (request, reply) {
+            const entity = await EntityResolver.getInstance().getEntityById(request.params.id, request.User);
+            reply.status(200).send(entity);
+        }
+    });
+
+
+    fastify.route<{Params: { bundle: string; name: string }}>({
+        method: 'GET',
+        url: '/api/entities/:bundle/:name',
+        schema: {
+            description: 'Get an entity by bundle and name',
+            tags: ['entities'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                bundle: { type: "string"},
+                name: { type: "string"},
+            },
+        },
+        handler: async function (request, reply) {
+            const entity = await EntityResolver.getInstance().getEntityByBundleByName(request.params.bundle, request.params.name, request.User);
+            reply.status(200).send(entity);
+        }
+    });
+
+    fastify.route({
+        method: 'POST',
+        url: '/api/entities',
+        schema: {
+            description: 'Create an entity',
+            tags: ['entities'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ]
+        },
+        handler: async function (request, reply) {
+            const entity = await EntityResolver.getInstance().createEntity({...request.body as IEntity, type: "entity"}, request.User);
+            reply.status(200).send(entity);
+        }
+    });
+
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'PUT',
+        url: '/api/entities/:id',
+        schema: {
+            description: 'Update an entity',
+            tags: ['entities'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ],
+              params: {
+                  id: { type: "string"}
+              }
+        },
+        handler: async function (request, reply) {
+            if (request.params.id) {
+                const entity = await EntityResolver.getInstance().updateEntity(request.params.id, request.body as Partial<IEntity>, request.User);
+                reply.status(200).send(entity);
+            }
+        }
+    });
+
+
+    fastify.route({
+        method: 'GET',
+        url: '/api/entities/schema',
+        schema: {
+            tags: ['entities'],
+            description: 'Get entity schema',
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ]
+        },
+        handler: async function (request, reply) {
+            const entitySchema = await EntityResolver.getInstance().getEntitySchema(request.User);
+            reply.status(200).send(entitySchema);
+        }
+    });
+
+    
+}

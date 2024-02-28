@@ -1,0 +1,18 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const DisplayPasswordDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.6283af9af2c0e4b535ea3441",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "display",
+    forFieldsOf: "Field__password",
+    name: "passwordDefaultDisplay",
+    label: "Password Default Display",
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        variant: widgetPreset.displayVariant,
+    },
+};
+
+export default DisplayPasswordDefault;

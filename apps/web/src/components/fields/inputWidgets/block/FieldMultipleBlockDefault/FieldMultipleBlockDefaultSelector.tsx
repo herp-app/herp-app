@@ -1,0 +1,98 @@
+import { Button, Modal, Typography, MenuList, MenuItem, ListItemText, Paper } from '@mui/material';
+import React, { useCallback, useState } from 'react';
+import AddIcon from "@mui/icons-material/Add";
+import T,  { t } from '../../../../translation/Translation';
+import { IFieldMultiple } from '../../../types/IFieldMultiple';
+import { IFieldBlock } from '../../../types/IFieldBlock';
+
+type BlockSelectorProps = {
+    open?: boolean;
+    handleClose?: () => void;
+    onSelect?: (selectedBlock: string) => void;
+    field: IFieldBlock;
+};
+
+const BlockSelector = (props: BlockSelectorProps) => {
+    const { open, handleClose, field, onSelect } = props;
+
+    return <Modal
+        open={open ? true : false}
+        onClose={handleClose}
+        aria-labelledby="modal-modal-title"
+        aria-describedby="modal-modal-description"
+      >
+        <Paper
+            sx={{
+                position: 'absolute' as 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                minWidth: 400,
+                p: 2
+              }}
+        >
+            <Typography><T>Select a block</T></Typography>
+          <MenuList>
+              {Object.entries(field.fields).map(([blockKey, block]) =><MenuItem key={blockKey} onClick={() => onSelect ? onSelect(blockKey) : null}>
+                    <ListItemText secondary={block.description ? t(block.description) : undefined}><T>{block.label}</T></ListItemText>
+                </MenuItem>)}
+            </MenuList>
+        </Paper>
+      </Modal>
+}
+
+
+type Props = {
+    children: React.ReactNode;
+    field: IFieldMultiple;
+    numberOfElements: number;
+    onBlockAdd?: (blockKey: string) => void;
+}
+
+export default function FieldMultipleBlockDefaultSelector(props: Props) {
+    const {children, field, numberOfElements, onBlockAdd} = props;
+    const [openBlockSelector, setOpenBlockSelector] = useState<boolean>(false);
+
+    const isAddable = (): boolean => {
+        if (field?.options?.max && field.options.max === numberOfElements) {
+            return false;
+        }
+        return true;
+    }
+
+    const addBlock = (selectedBlock: string) => {
+        closeBlockSelector();
+        if (onBlockAdd) onBlockAdd(selectedBlock);
+    }
+
+    const addElement = useCallback(() => {
+        setOpenBlockSelector(true);
+    }, []);
+
+    const closeBlockSelector = () => {
+        setOpenBlockSelector(false);
+    }
+
+    React.useEffect(() => {
+        // Prefill elements when minimum is set
+        if (field?.options?.min && field.options.min > numberOfElements) {
+            const differenceToFillWithElements =  field.options.min - numberOfElements;
+            for (let i: number = 0; i < differenceToFillWithElements; i++) {
+                addElement();
+            }
+        }
+    }, [field.options?.min, numberOfElements, addElement]);
+
+
+    return <>
+        {children}
+        {isAddable() && <Button startIcon={<AddIcon />} onClick={addElement}><T replace={{"$item$": t(field.items.label)}}>Add a $item$</T></Button>}
+
+        <BlockSelector 
+            open={openBlockSelector} 
+            handleClose={closeBlockSelector} 
+            field={field.items as IFieldBlock}
+            onSelect={addBlock}
+        />
+    </>
+}

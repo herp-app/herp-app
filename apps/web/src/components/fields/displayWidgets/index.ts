@@ -1,0 +1,70 @@
+import FieldMultipleDefault from "./multiple/FieldMultipleDefault";
+import FieldDateDefault from "./date/FieldDateDefault";
+import FieldReferenceDefault from "./reference/FieldReferenceDefault";
+import FieldStringDefault from "./string/FieldStringDefault";
+import FieldMultipleStringDefault from "./string/FieldMultipleStringDefault";
+import FieldEnumerationDefault from "./enumeration/FieldEnumerationDefault";
+import FieldBlockDefault from "./block/FieldBlockDefault";
+import FieldNumberDefault from "./number/FieldNumberDefault";
+import FieldStringMarkdown from "./string/FieldStringMarkdown";
+import FieldMultipleEnumerationTags from "./enumeration/FieldMultipleEnumerationTags";
+import FieldDocumentDefault from "./document/FieldDocumentDefault";
+import FieldReferenceUser from "./reference/FieldReferenceUser";
+import FieldReferenceUsers from "./reference/FieldReferenceUsers";
+import FieldBlockContent from "./block/FieldBlockContent";
+import FieldDocumentContent from "./document/FieldDocumentContent";
+import FieldReferenceContent from "./reference/FieldReferenceContent";
+import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceBackwardsDefault";
+
+// {FieldType}{?SubfieldType}{ViewWidgetName}
+const Widgets: {[key: string]: any} = {
+    FieldDefaultDefault: FieldStringDefault,
+    FieldDateDefault: FieldDateDefault,
+    FieldReferenceDefault: FieldReferenceDefault,
+    FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
+    FieldMultipleDefault: FieldMultipleDefault,
+    FieldMultipleStringDefault: FieldMultipleStringDefault,
+    FieldEnumerationDefault: FieldEnumerationDefault,
+    FieldBlockDefault: FieldBlockDefault,
+    FieldNumberDefault: FieldNumberDefault,
+    FieldDocumentDefault: FieldDocumentDefault,
+}
+
+const WidgetsById: {[key: string]: any} = {
+
+    // String
+    "FieldWidgetType.6278f377f8755779ff3fbb85": FieldStringDefault,
+    "FieldWidgetType.61e53e157c62f97ffb5b2401": FieldStringMarkdown,
+
+    // Number
+    "FieldWidgetType.6283919b4b435487213731d6": FieldNumberDefault,
+
+    // Enumeration
+    "FieldWidgetType.6283a9f7ab7ea5c06a410dfb": FieldEnumerationDefault,
+    "FieldWidgetType.61ee70a5399d147f6693b1ab": FieldMultipleEnumerationTags,
+
+    // Reference
+    "FieldWidgetType.627a2496d4c92b2920742dec": FieldReferenceUser,
+    "FieldWidgetType.627a29a49352b91ce12e6258": FieldReferenceUsers,
+    "FieldWidgetType.627cb090a66a6b8aabda1533": FieldReferenceContent,
+
+    // Reference Backwards
+    "FieldWidgetType.62bab957b419df63d78bedb4": FieldReferenceBackwardsDefault,
+
+    // Block
+    "FieldWidgetType.627cb9fb5b21665cf0af70ed": FieldBlockDefault,
+    "FieldWidgetType.627cba49f965e3d5ebdb50ba":  FieldBlockContent,
+
+    // Document
+    "FieldWidgetType.627ccec6bfd48e67365264fe": FieldDocumentDefault,
+    "FieldWidgetType.627cd741d0872e395735d841": FieldDocumentContent,
+
+    // Multiple
+    "FieldWidgetType.6283a677b7f8f87363a48597": FieldMultipleDefault,
+}
+
+export function getDisplayWidgetById (id: string): any | undefined {
+    if (WidgetsById[id]) return WidgetsById[id];
+}
+
+export default Widgets;

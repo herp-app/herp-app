@@ -1,0 +1,25 @@
+import { useMatch} from "react-router-dom";
+import IMenu from "./IMenu";
+import { useMenuState } from "./MenuContext";
+import { getPathFromMenu } from "./MenuUtils";
+import useMenuNavigate from "./useMenuNavigate";
+
+
+export default function useMenuItem(menu: IMenu) {
+    const menuState = useMenuState();
+    const itemPath = getPathFromMenu(menu, menuState.menus);
+    const {go} = useMenuNavigate();
+
+    const match = useMatch({
+        path: "/" + itemPath.join("/")
+      });
+      
+    const goToMenu = () => {
+       go(menu);
+    }
+
+    return {
+        active: match,
+        go: goToMenu,
+    }
+}

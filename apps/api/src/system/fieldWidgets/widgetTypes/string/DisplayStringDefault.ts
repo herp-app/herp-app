@@ -1,0 +1,19 @@
+import { IFieldWidgetType } from "../../FieldWidgetType";
+import widgetPreset from "../widgetPresets";
+
+const DisplayStringDefault: IFieldWidgetType = {
+    _hid: "FieldWidgetType.6278f377f8755779ff3fbb85",
+    type: "fieldWidgetType",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    widgetType: "display",
+    forFieldsOf: "Field__string",
+    name: "stringDefaultDisplay",
+    label: "String Default Display",
+    configurationSchema: {
+        hideLabel: widgetPreset.hideLabel,
+        variant: widgetPreset.displayVariant,
+        maxLength: widgetPreset.maxStringLength,
+    },
+};
+
+export default DisplayStringDefault;

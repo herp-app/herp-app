@@ -1,0 +1,182 @@
+import * as Joi from "joi";
+import { deepOmit } from "../utils/helper";
+import BaseCollection, { IValues } from "../fields/BaseCollection";
+import { ISchema } from "./ISchema";
+import SchemaStarter from "./SchemaStarter";
+
+jest.mock('../utils/idProvider/IdProvider', () => {
+    return {
+        default:  jest.fn().mockImplementation(() => {
+            return {
+                toString: () => {
+                    return 'BaseCollection.60225da27a5b7d4bff0bf776';
+                 },
+            };
+        }),
+    };
+});
+
+describe("Schema Starter Tests", () => {
+
+    const validationObject = Joi.object().keys({
+        text: Joi.string().required(),
+    });
+
+    let schema: SchemaStarter = new SchemaStarter("BaseCollection", validationObject);
+
+    beforeEach(() => {
+        schema = new SchemaStarter("BaseCollection", validationObject);
+    });
+
+    it("should build valid data", async () => {
+        const values: IValues = {text: "Test Text"};
+        const data = schema.build(values);
+        expect(data).toBeInstanceOf(BaseCollection);
+        expect(data.values).toEqual({
+            _hid: "BaseCollection.60225da27a5b7d4bff0bf776",
+            ...values
+        });
+    });
+
+
+    it("should not build invalid data", async () => {
+        const values: IValues = {text2: "Test Text"};
+        expect(() => {
+            const data = schema.build(values);
+        }).toThrowError();
+    });
+
+    it("should generate new hid", async () => {
+        const values: IValues = {text: "Test Text"};
+        const data = schema.build(values);
+        
+        expect(data).toBeInstanceOf(BaseCollection);
+        expect(data.values).toEqual({
+            _hid: "BaseCollection.60225da27a5b7d4bff0bf776",
+            ...values
+        });
+    });
+
+    it("should accept existing hid", async () => {
+        const values: IValues = {_hid: "BaseCollection.60631a1d60c72714b1dbcf2f", text: "Test Text"};
+        const data = schema.build(values);
+        
+        expect(data).toBeInstanceOf(BaseCollection);
+        expect(data.values).toEqual({
+            _hid: "BaseCollection.60631a1d60c72714b1dbcf2f",
+            ...values
+        });
+    });
+
+    it("should strip value of forbidden field", async () => {
+        const values: IValues = {text: "Test Text"};
+        schema.forbidField("text");
+        const data = schema.build(values);
+        expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", });
+    });
+    
+    it("should define a joi schema as ISchema on getDefinition", () => {
+        const mySchema = new SchemaStarter("BaseCollection", Joi.object().keys({
+            text: Joi.string().label("Text").optional(),
+            document: Joi.object().keys({
+                myText: Joi.string().label("Text"),
+                myNumber: Joi.number().label("Number"),
+            }),
+            multiple: Joi.array().items(
+                Joi.string().label("Text"),
+            ).label("Multiple"),
+            multipleDocument: Joi.array().items(
+                Joi.object().keys({
+                    myBoolean: Joi.boolean().label("Boolean"),
+                    myNumber: Joi.number().label("Number"),
+                }),
+            ),
+        }));
+
+        const schemaDefinition = mySchema.getDefinition();
+
+        const shouldBeResult: ISchema = {
+            _hid: {type: "field", name: "_hid", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "hid", label: "hERP ID", optional: true, },
+            text: {type: "field", name: "text", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Text", optional: true, },
+            document: {type: "field", name: "document", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "document", label: "document", optional: false, fields: {
+                myText: {type: "field", name: "myText", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Text", optional: false},
+                myNumber: {type: "field", name: "myNumber", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "number", label: "Number", optional: false},
+            }},
+            multiple: {type: "field", name: "multiple", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "multiple", label: "Multiple", optional: false, items: {
+                type: "field", name: "items", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Text", optional: false
+            }},
+            multipleDocument: {type: "field", name: "multipleDocument", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "multiple", optional: false, label: "multipleDocument", items: {
+                type: "field", name: "items", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "document", label: "items", optional: false, fields: {
+                    myBoolean: {type: "field", name: "myBoolean", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "boolean", label: "Boolean", optional: false},
+                    myNumber: {type: "field", name: "myNumber", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "number", label: "Number", optional: false},
+                }
+            }},
+        };
+
+        expect(deepOmit(schemaDefinition, ["_hid"], (key, value) => typeof value === "string")).toEqual(shouldBeResult);
+    });
+
+
+    it("should update value of a field", async () => {
+        const values: IValues = {text: "Test Text", _hid: "BaseCollection.60225da27a5b7d4bff0bf776"};
+        const data = schema.build({text: "Hello World"}, values);
+        expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", text: "Hello World" });
+    });
+
+    it("should not update value of a protected field", async () => {
+        const values: IValues = {text: "Test Text", _hid: "BaseCollection.60225da27a5b7d4bff0bf776"};
+        schema.protectField("text");
+        const data = schema.build({text: "Hello World"}, values);
+        expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", text: "Test Text" });
+    });
+
+    it("should accept existing hid", async () => {
+        const values: IValues = {_hid: "BaseCollection.60631a1d60c72714b1dbcf2f", text: "Test Text"};
+        const data = schema.build(values);
+        
+        expect(data).toBeInstanceOf(BaseCollection);
+        expect(data.values).toEqual({
+            _hid: "BaseCollection.60631a1d60c72714b1dbcf2f",
+            ...values
+        });
+    });
+
+    it("should strip value of forbidden field", async () => {
+        const values: IValues = {text: "Test Text"};
+        schema.forbidField("text");
+        const data = schema.build(values);
+        expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", });
+    });
+    
+    it("should define a joi schema with meta as ISchema on getDefinition", () => {
+        const mySchema = new SchemaStarter("BaseCollection", Joi.object().keys({
+            items: Joi.object().pattern(Joi.string(), [Joi.string()]).label("Items").meta({fieldType: "keyValue"}),
+        }));
+
+        const schemaDefinition = mySchema.getDefinition();
+
+        const shouldBeResult: ISchema = {
+            _hid: {type: "field", name: "_hid", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "hid", label: "hERP ID", optional: true, },
+           items: {
+                type: "field", 
+                name: "items",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                fieldType: "keyValue", 
+                label: "Items", 
+                optional: false, 
+                items: {
+                    name: "item", 
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                    fieldType: "string", 
+                    label: "item", 
+                    optional: false,
+                    type: "field",
+                }
+            },
+        };
+
+        expect(deepOmit(schemaDefinition, ["_hid"], (key, value) => typeof value === "string") ).toEqual(shouldBeResult);
+    });
+    
+
+});

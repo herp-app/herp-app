@@ -1,0 +1,116 @@
+import * as Joi from "joi";
+import { StorageTypes } from "../../../adapters/MongoAdapter";
+import HerpId from "../../utils/idProvider/IdProvider";
+import Field, { IField } from "../Field";
+import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
+import SchemaStarter from "../../schemas/SchemaStarter";
+import ValidationError from "../../schemas/ValidationError";
+
+export interface IFieldHid extends IField {
+    defaultValue?: string;
+    idType: string;
+}
+
+
+/**
+ * A field handling string values
+ *
+ * @export
+ * @class FieldString
+ * @extends {Field}
+ */
+export default class FieldHid extends Field {
+
+    static fieldType = "hid";
+    
+    public readonly storageType = StorageTypes.String;
+    public readonly defaultValue: string;
+    public readonly idType: string;
+
+    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        fieldType: Joi.string().valid('hid').required(),
+        defaultValue: Joi.string().optional(),
+        idType: Joi.string().required(),
+    }).id('FieldHid');
+
+    static schema = new SchemaStarter("Field__" + FieldHid.fieldType, FieldHid.schemaRaw);
+
+
+    /**
+     * Creates an instance of FieldString.
+     * @param {IFieldString)} field configuration of the fields behavior
+     * @memberof FieldString
+     */
+    constructor(field: IFieldHid) {
+        super(
+            field, 
+            FieldHid.schema,
+        );
+
+        this.idType = field.idType;
+    }
+
+
+    /**
+     * Validates and returns the new hid. This field is auto protected and generate a new hid on creation without values.
+     *
+     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {unknown} [value] the data to validate
+     * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
+     * @return {*}  {unknown}
+     * @memberof Field
+     */
+    public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?:unknown): unknown {
+        const { validationMode } = validationOptions;
+        
+        // this field is  protected
+        if (validationMode === ValidationMode.update && valueBeforeUpdate !== undefined) {
+            return valueBeforeUpdate;
+        }
+        
+
+        // this field is forbidden
+        if (this._forbidden) {
+            return undefined;
+        }
+
+        // no value is given
+        if (
+            value === undefined 
+        ) {
+            return new HerpId(this.idType).toString();
+        }
+
+        try {
+            if (typeof value === "string") {
+                const newId = new HerpId(value);
+                return newId.toString();
+            } else if (typeof value === "object" && value["_objectId"] && value["_type"] ) {
+                return new HerpId(value["_type"], value["_objectId"]);
+            } else {
+                throw new ValidationError({
+                    path: this._path,  
+                    message: "The format of the id is not valid",
+                    value,
+                });
+            }
+        } catch (e) {
+            throw new ValidationError({
+                path: this._path,  
+                message: e.message,
+                value,
+            });
+        }
+
+    }
+
+
+    public getDefinition(): IFieldHid {
+        return {
+            ...super.getDefinition(),
+            fieldType: FieldHid.fieldType,
+            defaultValue: this.defaultValue,
+            idType: this.idType,
+        };
+    }
+}
