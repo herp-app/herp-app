@@ -52,6 +52,11 @@ jobs:
         run: |
           npx changeset version
 
+
+      - name: Get changelogs
+        id: changelogs
+        run: echo "::set-output name=summary::$(node misc/scripts/collect_changelogs.js)"
+
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
         with:
@@ -59,5 +64,7 @@ jobs:
           commit-message: new release
           body: |
             # New Release
+
+            ${{steps.changelogs.outputs.summary}}
           branch: release/${{ steps.date.outputs.date }}
           base: main
