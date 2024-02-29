@@ -46,21 +46,25 @@ jobs:
 
       - name: Get current date
         id: date
-        run: echo "::set-output name=date::$(date +'%Y-%m-%d')"
+        run echo "DATE=$(date +'%Y-%m-%d')" >> "$GITHUB_OUTPUT"
 
       - name: bump versions
         run: |
           npx changeset version
 
-          
+
+      - name: Get changelogs
+        id: changelogs
+        run: echo "SUMMARY='$(node misc/scripts/collect_changelogs.js)'" >> "$GITHUB_OUTPUT"
+
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
         with:
-          title: Release ${{ steps.date.outputs.date }}
+          title: Release ${{ steps.date.outputs.DATE }}
           commit-message: new release
           body: |
             # New Release
 
-            $(node misc/scripts/collect_changelogs.js)
-          branch: release/${{ steps.date.outputs.date }}
+            ${{steps.changelogs.outputs.SUMMARY}}
+          branch: release/${{ steps.date.outputs.DATE }}
           base: main
