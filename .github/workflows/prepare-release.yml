@@ -54,7 +54,7 @@ jobs:
 
 
       - name: Get changelogs
-        id: changelogs
+        id: CHANGELOGS
         run: |
           {
             node misc/scripts/collect_changelogs.js
@@ -69,6 +69,6 @@ jobs:
           body: |
             # New Release
 
-            $(echo $changelogs)
+            ${{ env.CHANGELOGS }}
           branch: release/${{ steps.date.outputs.DATE }}
           base: main
