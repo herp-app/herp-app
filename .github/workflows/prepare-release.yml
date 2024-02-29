@@ -60,3 +60,4 @@ jobs:
           body: |
             # New Release
           branch: release/${{ steps.date.outputs.date }}
+          base: main
