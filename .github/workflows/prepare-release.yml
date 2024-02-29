@@ -54,7 +54,7 @@ jobs:
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
-        width:
+        with:
           title: Release ${{ steps.date.outputs.date }}
           commit-message: new release
           body: |
