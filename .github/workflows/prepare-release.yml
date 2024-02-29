@@ -46,7 +46,7 @@ jobs:
 
       - name: Get current date
         id: date
-        run echo "DATE=$(date +'%Y-%m-%d')" >> "$GITHUB_OUTPUT"
+        run: echo "DATE=$(date +'%Y-%m-%d')" >> "$GITHUB_OUTPUT"
 
       - name: bump versions
         run: |
