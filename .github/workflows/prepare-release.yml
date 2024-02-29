@@ -57,6 +57,7 @@ jobs:
         id: CHANGELOGS
         run: |
           {
+            echo 'CHANGELOGS<<EOF'
             node misc/scripts/collect_changelogs.js
             echo EOF
           } >> "$GITHUB_ENV"
