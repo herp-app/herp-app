@@ -31,4 +31,4 @@ for (const changelog of changelogList) {
     output += `${content}\n`;
 }
 
-console.log(output.substring(0, 60000));
+console.log(JSON.stringify(output.substring(0, 60000)));
