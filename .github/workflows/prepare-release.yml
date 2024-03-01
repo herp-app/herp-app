@@ -79,7 +79,7 @@ jobs:
         id: set-result
         with:
           script: |
-            octokit.rest.pulls.update({
+            github.rest.pulls.update({
               pull_number: ${{ steps.cpr.outputs.pull-request-number }},
               base: 'main'
             });
