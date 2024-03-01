@@ -1,0 +1,22 @@
+name: Main to Dev merging
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  merge:
+
+    runs-on: ubuntu-latest
+
+    steps:
+    
+      - uses: actions/checkout@v4
+      
+      - name: Merge main to develop
+        uses: devmasx/merge-branch@master
+        with:
+          type: now
+          target_branch: develop
+          github_token: ${{ secrets.GITHUB_TOKEN }}
