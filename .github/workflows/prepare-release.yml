@@ -65,6 +65,7 @@ jobs:
 
       - name: Create Pull Request
         uses: peter-evans/create-pull-request@v6
+        id: cpr
         with:
           title: Release v${{ steps.version.outputs.VERSION }}
           commit-message: new release
@@ -73,7 +74,16 @@ jobs:
 
             ${{ env.CHANGELOGS }}
           branch: changeset-release/v${{ steps.version.outputs.VERSION }}
-          base: main
+
+      - uses: actions/github-script@v7
+        id: set-result
+        with:
+          script: |
+            octokit.rest.pulls.update({
+              pull_number: ${{ steps.cpr.outputs.pull-request-number }},
+              base: 'main'
+            });
+
     outputs:
       publishVersion: v${{ steps.version.outputs.VERSION }}
 
