@@ -89,55 +89,54 @@ jobs:
     outputs:
       publishVersion: v${{ steps.version.outputs.VERSION }}
 
-  # build_herpapp:
-  #   runs-on: ubuntu-latest
-  #   needs: bump_version
-  #   steps:
-  #     - uses: actions/checkout@v4
+  build_herpapp:
+    runs-on: ubuntu-latest
+    needs: bump_version
+    steps:
+      - uses: actions/checkout@v4
       
-  #     - uses: pnpm/action-setup@v3
-  #       with:
-  #         version: 8
+      - uses: pnpm/action-setup@v3
+        with:
+          version: 8
 
-  #     - name: Use Node.js 20.x
-  #       uses: actions/setup-node@v3
-  #       with:
-  #         node-version: 20.x
+      - name: Use Node.js 20.x
+        uses: actions/setup-node@v3
+        with:
+          node-version: 20.x
 
-  #     - name: npm install, build, and test
-  #       run: |
-  #         pnpm install
-  #         pnpm run build
-  #       env:
-  #         CI: true
+      - name: npm install, build, and test
+        run: |
+          pnpm install
+          pnpm run build
+        env:
+          CI: true
 
-  #     - name: Set up QEMU
-  #       uses: docker/setup-qemu-action@v3
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
 
-  #     -
-  #       name: Set up Docker Buildx
-  #       uses: docker/setup-buildx-action@v3
-  #     -
-  #       name: Login to DockerHub
-  #       uses: docker/login-action@v3 
-  #       with:
-  #         username: ${{ secrets.DOCKERHUB_USERNAME }}
-  #         password: ${{ secrets.DOCKERHUB_TOKEN }}
-  #     -
-  #       name: Build and push
-  #       uses: docker/build-push-action@v5
-  #       with:
-  #         context: ./apps/api
-  #         file: ./apps/api/Dockerfile
-  #         push: true
-  #         tags: |
-  #           herpapp/herp-app:latest
-  #           herpapp/herp-app:${{ needs.bump_version.outputs.publishVersion }}
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3 
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: ./apps/api
+          file: ./apps/api/Dockerfile
+          push: true
+          tags: |
+            herpapp/herp-app:latest
+            herpapp/herp-app:${{ needs.bump_version.outputs.publishVersion }}
 
 
   prepare_release:
-    # needs: [bump_version, build_herpapp]
-    needs: bump_version
+    needs: [bump_version, build_herpapp]
     runs-on: self-hosted
     steps:
       - name: Checkout
@@ -152,15 +151,17 @@ jobs:
 
       - name: Create release notes
         run: |
-          touch releasenotes.md
-          cat misc/release/release_template.md >> releasenotes.md
-          node misc/scripts/collect_changelogs.js >> releasenotes.md 
+          touch Release.md
+          cat misc/release/release_template.md >> Release.md
+          node misc/scripts/collect_changelogs.js >> Release.md 
 
       - name: Create draft release
         uses: softprops/action-gh-release@v1
         with:
           draft: true
           tag_name: ${{ needs.bump_version.outputs.publishVersion }}
-          generate_release_notes: false
-          body_path: releasenotes.md
+          generate_release_notes: true
+          body_path: Release.md
           prerelease: true
+          files: |
+            Release.md
