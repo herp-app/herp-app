@@ -80,8 +80,10 @@ jobs:
         with:
           script: |
             github.rest.pulls.update({
-              pull_number: ${{ steps.cpr.outputs.pull-request-number }},
-              base: 'main'
+              pull_number: '${{steps.cpr.outputs.pull-request-number}}'',
+              base: 'main',
+              owner: context.repo.owner,
+              repo: context.repo.repo,
             });
 
     outputs:
