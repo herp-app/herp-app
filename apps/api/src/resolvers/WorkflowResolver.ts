@@ -1,20 +1,35 @@
 import FieldService from "../system/fields/FieldService";
 import { ISchema } from "../system/schemas/ISchema";
 import Schema from "../system/schemas/Schema";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
+import { populateByLevel, populateByPath } from "../system/schemas/SchemaUtils";
 import FilterService from "../system/filters/FilterService";
 import PermissionService from "../system/permissions/PermissionService";
 import User from "../system/user/User";
 import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
-import { IWorkflow } from "../system/workflows/Workflow";
+import Workflow, { IWorkflow } from "../system/workflows/Workflow";
 import WorkflowSchema from "../system/workflows/WorkflowSchemas";
 import WorkflowService from "../system/workflows/WorkflowService";
+import SchemaService from "../system/schemas/SchemaService";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read Workflows",
     type: "allow",
     schema: `Workflow`,
     actions: ["read"]
+});
+
+const permissionUpdate = PermissionService.getInstance().createPermission({
+    label: "Update a Workflow",
+    type: "allow",
+    schema: `Workflow`,
+    actions: ["update"],
+});
+
+const permissionCreate = PermissionService.getInstance().createPermission({
+    label: "Create a Workflow",
+    type: "allow",
+    schema: `Workflow`,
+    actions: ["create"],
 });
 
 /**
@@ -32,6 +47,8 @@ class WorkflowResolver {
     private constructor() {
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionRead);
+        permissionService.register(permissionUpdate);
+        permissionService.register(permissionRead);
     }
 
     public static getInstance(): WorkflowResolver {
@@ -40,6 +57,14 @@ class WorkflowResolver {
         }
 
         return WorkflowResolver.instance;
+    }
+
+    private async _populate (props: {data: Workflow}): Promise<IWorkflow> {
+        const {data} = props;
+
+        let output: IWorkflow = await populateByPath({data, populate: ["scope.data.nodeReference"]}) as IWorkflow;
+
+        return output;
     }
 
     /**
@@ -79,12 +104,20 @@ class WorkflowResolver {
      * @return {*}  {Promise<IBaseWorkflow>}
      * @memberof WorkflowResolver
      */
-    public async getWorkflowById(id: string, user: User): Promise<IWorkflow> {
+    public async getWorkflowById(id: string, user: User): Promise<Partial<IWorkflow>> {
         const roles = await user.getRoles();
 
+        // check general read permission
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
         PermissionService.getInstance().checkPermission(permissionRead, roles);
-        
-        return WorkflowService.getInstance().getWorkflow(id)?.getValuesSave() as IWorkflow;
+        const workflow = WorkflowService.getInstance().getWorkflow(id);
+        if (!workflow) {
+            return undefined;
+        }
+        let output = await this._populate({data: workflow});
+
+        return permissionReadChecker.applyPermissionOnContent(output);
     }
 
 
@@ -102,6 +135,57 @@ class WorkflowResolver {
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }
+
+
+    /**
+     * Creates a Workflow with user context
+     *
+     * @param {IWorkflow} workflow
+     * @param {User} user
+     * @return {*}  {Promise<Workflow>}
+     * @memberof WorkflowResolver
+     */
+    public async createWorkflow(workflow: IWorkflow, user: User): Promise<Partial<IWorkflow>> {
+        const roles = await user.getRoles();
+
+        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, workflow);
+
+        const workflowContentWithPermission = permissionChecker.applyPermissionOnContent(workflow) as IWorkflow;
+        // get schema with permissions
+        const schema = SchemaService.getInstance().getSchema("workflow");
+        const workflowToCreate = schema.build({
+            ...workflowContentWithPermission,
+            _hid: undefined,
+            type: "workflow",
+        });
+        const workflowToReturn = await WorkflowService.getInstance().createWorkflow(workflowToCreate.values as IWorkflow);
+
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(workflowToReturn);
+    }
+
+        /**
+     * Update a Workflow with user context
+     *
+     * @param {IWorkflow} workflow
+     * @param {User} user
+     * @return {*}  {Promise<Workflow>}
+     * @memberof WorkflowResolver
+     */
+        public async updateWorkflow(id: string, workflow: Partial<IWorkflow>, user: User): Promise<Partial<IWorkflow>> {
+            const roles = await user.getRoles();
+            const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, workflow);
+            const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(workflow);
+            
+            const loadedWorkflow = await WorkflowService.getInstance().getWorkflow(id);
+            const schemaUpdate = SchemaService.getInstance().getSchema("workflow");
+            
+            //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
+            const workflowUpdateData = schemaUpdate.build(toUpdateWithPermission as IWorkflow, loadedWorkflow.values);
+    
+            const workflowToReturn = await WorkflowService.getInstance().updateWorkflow(id, workflowUpdateData.values);
+            
+            return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(workflowToReturn);
+        }
 } 
 
 export default WorkflowResolver;

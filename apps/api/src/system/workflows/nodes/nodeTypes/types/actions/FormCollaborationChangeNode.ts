@@ -1,6 +1,5 @@
 import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
 import NodeType from '../../NodeType';
-import { ISchema } from '../../../../../schemas/ISchema';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
 import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
 import { IFieldString } from '../../../../../fields/fields/FieldString';
@@ -18,8 +17,8 @@ import { deepOmit } from '../../../../../utils/helper';
  * @extends {NodeType}
  */
 export default class FormCollaborationChangeNode extends NodeType {
-    static metaDataSchema: INodeTypeMeta = {
-        _hid: 'nodeTypeMeta.611a1662f66d33d7b937e69a',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.611a1662f66d33d7b937e69a',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'FormCollaborationChangeNode',
@@ -36,42 +35,35 @@ export default class FormCollaborationChangeNode extends NodeType {
                 description: "The Form this the changes will be apply on."
             } as IFieldReference,
         },
-        inputs: {
+        staticInputs: {
             content: {
-                content: {
-                    type: 'field',
-                    fieldType: 'unknown',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
-                    optional: true,
-                } as IFieldUnknown,
-
-            } as ISchema,
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'input',
+                label: 'input',
+                optional: true,
+            } as IFieldUnknown,
             collaborationId: {
-                collaborationId: {
-                    type: 'field',
-                    fieldType: 'string',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'collaborationId',
-                    label: 'Collaboration',
-                } as IFieldString,
-            } as ISchema,
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'collaborationId',
+                label: 'Collaboration',
+            } as IFieldString,
             unchanged: {
-                entity: {
-                    type: 'field',
-                    fieldType: 'reference',
-                    name: 'entity',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    label: 'Entity',
-                    reference: { type: 'Entity' },
-                    optional: true,
-                } as IFieldReference,
-            } as ISchema,
+                type: 'field',
+                fieldType: 'reference',
+                name: 'entity',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                label: 'Entity',
+                reference: { type: 'Entity' },
+                optional: true,
+            } as IFieldReference,
         },
     };
 
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(FormCollaborationChangeNode.metaDataSchema);
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(FormCollaborationChangeNode.meta);
 
     public async onInit(): Promise<void> {
         

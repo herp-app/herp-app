@@ -22,6 +22,7 @@ import FieldService from '../FieldService';
 import FieldReference from './FieldReference';
 import FieldReferenceMultiple from './FieldReferenceMultiple';
 import ReferenceValue from './ReferenceValue';
+import HerpId from '../../utils/idProvider/IdProvider';
 
 export interface IFieldBlock extends IField {
     defaultValue?: string;
@@ -44,6 +45,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__block").toString()),
             fieldType: Joi.string().valid('block').required(),
             defaultValue: Joi.string().optional(),
             fields: Joi.object()

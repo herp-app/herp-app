@@ -1,10 +1,9 @@
-import NodeTypeMeta from '../../NodeTypeMeta';
+import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
 import NodeType from '../../NodeType';
 import { ISchema } from '../../../../../schemas/ISchema';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
 import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { IFieldString } from '../../../../../fields/fields/FieldString';
-import BaseCollection, { IValues } from '../../../../../fields/BaseCollection';
+import { IValues } from '../../../../../fields/BaseCollection';
 import { IFieldSchema } from '../../../../../fields/fields/FieldSchema';
 import Schema from '../../../../../schemas/Schema';
 
@@ -16,8 +15,8 @@ import Schema from '../../../../../schemas/Schema';
  * @extends {NodeType}
  */
 export default class ValueNode extends NodeType {
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build({
-        _hid: 'nodeTypeMeta.611a4ebf3fa8ccf5fcd80a6e',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.611a4ebf3fa8ccf5fcd80a6e',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'ValueNode',
@@ -40,19 +39,18 @@ export default class ValueNode extends NodeType {
                 optional: true,
             } as IFieldUnknown,
         },
-        outputs: {
+        staticOutputs: {
             value: {
-                unknown: {
-                    type: 'field',
-                    fieldType: 'unknown',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
-                    optional: true,
-                } as IFieldUnknown,
-            } as ISchema,
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'input',
+                label: 'input',
+                optional: true,
+            } as IFieldUnknown,
         },
-    });
+    };
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(ValueNode.meta);
 
     public async process(input, configuration: { schema: ISchema, value: IValues }) {
         const {schema, value} = configuration;

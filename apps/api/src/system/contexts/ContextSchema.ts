@@ -5,6 +5,7 @@ import SystemConfigurationService from '../configurations/SystemConfigurationSer
 import FieldService from '../fields/FieldService';
 import FieldKeyValue from '../fields/fields/FieldKeyValue';
 import Context, { IContext } from './Context';
+import FieldBoolean from '../fields/fields/FieldBoolean';
 
 /**
  * A Schema that handles Jobs
@@ -28,6 +29,20 @@ export default class ContextSchema extends Schema {
                 reference: {
                     type: "Content__system__users",
                 }
+            }),
+        );
+
+        this.setField(
+            'root',
+            new FieldBoolean({
+                type: 'field',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: 'boolean',
+                name: 'root',
+                label: 'Is Root',
+                description: "A root context means that it is the first level of the hierarchy. It can not have a parent context.",
+                defaultValue: false,
+                optional: true,
             }),
         );
 

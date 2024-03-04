@@ -29,14 +29,21 @@ export default class Workflow extends BaseCollection {
         return this._values;
     }
 
+    // General information
     public readonly type: string;
     public readonly name: string;
     public readonly bundle: ReferenceValue<"Bundle">;
     public readonly label: string;
     public readonly description?: string;
+
+    // workflow specific execution information
     public readonly timeout?: number;
     public readonly runAsUser: ReferenceValue;
+
+    // workflow scope
     public readonly scope: Array<NodeConfiguration>;
+
+    
 
     constructor(values: IWorkflow, schema: WorkflowSchema) {
         super(values, schema);

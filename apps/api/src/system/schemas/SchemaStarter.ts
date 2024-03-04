@@ -29,7 +29,7 @@ export default class SchemaStarter extends SchemaBase {
     constructor (name: string, joi: Joi.ObjectSchema) {
         super(name);
         this.validationObject = joi.keys({
-            _hid: Joi.string().optional(),
+            _hid: Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/).default(new HerpId(name).toString()).required(),
         });
     }
 

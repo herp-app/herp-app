@@ -1,8 +1,13 @@
-import { createNodeType, getAllNodeTypeMeta } from './types';
+import { createNodeType, getAllNodeTypeMeta, getNodeTypes } from './types';
 import NodeTypeMeta from './NodeTypeMeta';
 import NodeType from './NodeType';
 import NodeConfiguration from '../nodeConfiguration/NodeConfiguration';
 import Job from '../../../workflowsExecution/job/Job';
+import { IListResponse, IListSort } from '../../../utils/query/IQuery';
+import Filter from '../../../filters/Filter';
+import { Query } from 'mingo';
+import { buildQueryParameters } from '../../../utils/query/QueryUtils';
+import HerpId from '../../../utils/idProvider/IdProvider';
 
 /**
  * A service which is responsible for any operations with NodeType or NodeTypeMeta
@@ -35,8 +40,31 @@ class NodeTypeService {
      * @return {*}  {Array<NodeTypeMeta>}
      * @memberof NodeTypeService
      */
-    public getAllNodeTypes(): Array<NodeTypeMeta> {
-        return this._nodeTypeMetaList;
+    public getAllNodeTypesMeta(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<NodeTypeMeta> {
+        if (args) {        
+            const queryParams = buildQueryParameters({
+                limit: args.limit,
+                skip: args.skip,
+                sort: args.sort,
+                filter: args.filter,
+            });
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
+            let query = new Query(filter);
+            let cursor = query.find(this._nodeTypeMetaList);
+            const count = query.find(this._nodeTypeMetaList).count();
+
+            const list = cursor.all() as Array<NodeTypeMeta>;
+
+            return {
+                data: list,
+                length: count,
+            };
+        }
+
+        return {
+            data: this._nodeTypeMetaList,
+            length: this._nodeTypeMetaList.length,
+        };
     }
 
     /**
@@ -52,7 +80,7 @@ class NodeTypeService {
             return nodeId === id;
         });
         if (result === undefined) {
-            throw new Error('There is no node type with this id.');
+            throw new Error('There is no node type with this id. ' + id);
         }
         return result;
     }
@@ -68,6 +96,12 @@ class NodeTypeService {
      */
     public async buildNodeTypeInstance(nodeConfiguration: NodeConfiguration, job: Job): Promise<NodeType> {
         return await createNodeType(nodeConfiguration, job);
+    }
+
+
+    public async getNodeTypeClassByHid(_hid: HerpId | string) {
+        const nodeTypes = getNodeTypes();
+        return nodeTypes.find(type => type.meta._hid.toString() === _hid.toString());
     }
 
     /**

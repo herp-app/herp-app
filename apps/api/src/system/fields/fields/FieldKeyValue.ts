@@ -7,6 +7,7 @@ import ValidationError from "../../schemas/ValidationError";
 import * as _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter";
 import FieldService from "../FieldService";
+import HerpId from "../../utils/idProvider/IdProvider";
 
 type KeyValue = {[key: string]: unknown};
 
@@ -42,6 +43,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
     } = {};
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__keyValue").toString()),
         fieldType: Joi.string().valid('keyValue').required(),
         items: Joi.any().required(),
         defaultValue: Joi.object().unknown(),

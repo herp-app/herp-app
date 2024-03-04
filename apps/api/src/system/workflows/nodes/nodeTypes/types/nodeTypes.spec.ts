@@ -35,7 +35,7 @@ describe("Tests for nodeTypes", () => {
 
     const nodeConfigurationValues: INodeConfiguration = {
         name: "delayNode",
-        nodeReference: new ReferenceValue("nodeTypeMeta.60bed8d698467391d6105d01"),
+        nodeReference: new ReferenceValue("NodeTypeMeta.60bed8d698467391d6105d01"),
         configuration: {
             verbose: false,
         },

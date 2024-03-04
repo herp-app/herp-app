@@ -12,7 +12,7 @@ interface ILogData {
 }
 
 interface IJobLog {
-    type: 'success' | 'info' | 'warning' | 'error';
+    type: 'success' | 'info' | 'warning' | 'error' | 'paused' | 'needInteraction';
     message: string;
     callPath: string;
     nodeId: string;

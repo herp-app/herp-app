@@ -1,11 +1,14 @@
-import BaseCollection from '../../../fields/BaseCollection';
+import BaseCollection, { IValues } from '../../../fields/BaseCollection';
+import { ISchema } from '../../../schemas/ISchema';
 import Schema from '../../../schemas/Schema';
+import { isOfType } from '../../../utils/helper';
 import HerpId from '../../../utils/idProvider/IdProvider';
 import Job from '../../../workflowsExecution/job/Job';
 import Scope from '../../../workflowsExecution/scope/Scope';
 import { IPortsData } from '../../IWorkflow';
-import NodeConfiguration from '../nodeConfiguration/NodeConfiguration';
-import NodeTypeMeta from './NodeTypeMeta';
+import NodeConfiguration, { INodeConfiguration } from '../nodeConfiguration/NodeConfiguration';
+import NodeConfigurationSchema from '../nodeConfiguration/NodeConfigurationSchema';
+import NodeTypeMeta, { INodeTypeMeta } from './NodeTypeMeta';
 
 /**
  * The fundamental structure of every NodeType
@@ -15,22 +18,59 @@ import NodeTypeMeta from './NodeTypeMeta';
  * @class NodeType
  */
 export default abstract class NodeType {
+    // structural data
+    public _hid: HerpId;
+    public nodeConfiguration: NodeConfiguration;
+    public abstract metaData: NodeTypeMeta;
+
+    static meta: INodeTypeMeta;
+
     private _inputData: { [key: string]: BaseCollection } = {};
     private _outputData: { [key: string]: BaseCollection } = {};
+
+
+    // procedural data
     private _callPaths: Array<Array<string>> = [];
     private _done: boolean = false;
     private _processStarted: boolean = false;
     protected _job: Job;
-    public nodeConfiguration: NodeConfiguration;
     public scope: Scope;
 
-    public _hid: HerpId;
-    public abstract metaData: NodeTypeMeta;
+    
 
     constructor(nodeConfiguration: NodeConfiguration, job: Job) {
         this.nodeConfiguration = nodeConfiguration;
-        this._job = job;
+        // this._job = job;
     }
+
+    public setConfiguration(nodeConfiguration: NodeConfiguration | INodeConfiguration) {
+        if (nodeConfiguration instanceof NodeConfiguration) {
+            this.nodeConfiguration = nodeConfiguration;
+        } else {
+            this.nodeConfiguration = new NodeConfigurationSchema().build(nodeConfiguration);
+        }
+    }
+
+
+    public async getInputSchema(): Promise<ISchema> {
+        return {
+           ...this.metaData.staticInputs,
+        }
+    }
+
+    public async getOutputSchema(): Promise<ISchema> {
+        return {
+           ...this.metaData.staticInputs,
+        }
+    }
+
+
+
+
+
+
+    // OLD IMPLEMENTATION
+
 
     public get isDone(): boolean {
         return this._done;
@@ -48,7 +88,7 @@ export default abstract class NodeType {
         }
         this._processStarted = true;
         this.beforeProcess();
-        const output = this.process(this._inputData, this.nodeConfiguration.configuration);
+        const output = this.process(this._inputData, this.nodeConfiguration.data.configurationData);
         output.then(async (value) => {
             if (value instanceof Object) {
                 this._outputData = value;
@@ -68,7 +108,7 @@ export default abstract class NodeType {
      * @memberof NodeType
      */
     private _checkDataComplete(): boolean {
-        for (const [port, input] of Object.entries(this.metaData.inputs)) {
+        for (const [port, input] of Object.entries(this.metaData.staticInputs)) {
             if (this._inputData[port] === undefined) {
                 const data = this._requestDataFromNode(port);
                 // When no data is available means that the other node is not ready yet to send input data.
@@ -98,7 +138,7 @@ export default abstract class NodeType {
      * @memberof NodeType
      */
     private _validateData(port: string, data: BaseCollection): boolean {
-        const schema = new Schema('NodeInput').load(this.metaData.inputs[port]);
+        const schema = new Schema('NodeInput').load(this.metaData.staticInputs);
         try {
             schema.build(data.getValuesSave());
             return true;
@@ -117,12 +157,13 @@ export default abstract class NodeType {
      * @memberof NodeType
      */
     private _requestDataFromNode(destinationPort: string): BaseCollection {
-        const NodePortMeta = this.nodeConfiguration.from.find((config) => config.destination === destinationPort);
-        if (NodePortMeta === undefined) {
-            return;
-        }
-        const id = new HerpId(NodePortMeta.address.toString());
-        return this.scope.requestDataFromNode(id, NodePortMeta.source, this.getCallPath()) as BaseCollection;
+        // const NodePortMeta = this.nodeConfiguration.from.find((config) => config.destination === destinationPort);
+        // if (NodePortMeta === undefined) {
+        //     return;
+        // }
+        // const id = new HerpId(NodePortMeta.address.toString());
+        // return this.scope.requestDataFromNode(id, NodePortMeta.source, this.getCallPath()) as BaseCollection;
+        return;
     }
 
     /**
@@ -136,7 +177,7 @@ export default abstract class NodeType {
      */
     public setInputData(port: string, data: BaseCollection) {
         this.beforeInputValidation();
-        if (this?.metaData?.inputs[port] === undefined) {
+        if (this?.metaData?.staticInputs[port] === undefined) {
             this.logError(`Input '${port}' on ${this._hid} does not exist`);
             return;
         }
@@ -198,7 +239,7 @@ export default abstract class NodeType {
      * @memberof NodeType
      */
     public getCallPath(): Array<string> {
-        return [...(this._callPaths.length > 0 ? this._callPaths[0] : []), this.nodeConfiguration.name];
+        return [...(this._callPaths.length > 0 ? this._callPaths[0] : []), this.nodeConfiguration._hid.toString()];
     }
 
     /**
@@ -213,12 +254,12 @@ export default abstract class NodeType {
         let path = this.getCallPath();
         path.pop();
 
-        await this._job.logError({
-            callPath: path.join(' => '),
-            message,
-            nodeId: this.nodeConfiguration.name,
-            data: typeof data !== "string" ? JSON.stringify(data) : data,
-        });
+        // await this._job.logError({
+        //     callPath: path.join(' => '),
+        //     message,
+        //     nodeId: this.nodeConfiguration._hid.toString() ,
+        //     data: typeof data !== "string" ? JSON.stringify(data) : data,
+        // });
     }
 
     /**
@@ -233,12 +274,12 @@ export default abstract class NodeType {
         let path = this.getCallPath();
         path.pop();
 
-        await this._job.log({
-            callPath: path.join(' => '),
-            message,
-            nodeId: this.nodeConfiguration.name,
-            data: typeof data !== "string" ? JSON.stringify(data) : data,
-        });
+        // await this._job.log({
+        //     callPath: path.join(' => '),
+        //     message,
+        //     nodeId: this.nodeConfiguration._hid.toString(),
+        //     data: typeof data !== "string" ? JSON.stringify(data) : data,
+        // });
     }
 
     /**
@@ -251,10 +292,10 @@ export default abstract class NodeType {
         this._done = true;
         this.scope.checkDone();
 
-        this.nodeConfiguration.to.forEach((config) => {
-            const id = new HerpId(config.address.toString());
-            this.scope.sendDataToNode(id, config.destination, this._outputData[config.source], this.getCallPath());
-        });
+        // this.nodeConfiguration.to.forEach((config) => {
+        //     const id = new HerpId(config.address.toString());
+        //     this.scope.sendDataToNode(id, config.destination, this._outputData[config.source], this.getCallPath());
+        // });
     }
 
     /**

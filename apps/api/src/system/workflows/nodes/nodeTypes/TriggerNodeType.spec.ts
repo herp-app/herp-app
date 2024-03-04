@@ -25,7 +25,7 @@ class NodeTest extends TriggerNodeType {
 
 const nodeConfigurationValues: INodeConfiguration = {
     name: "testNode",
-    nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844'"), // id does not matter because of mocks
+    nodeReference: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844'"), // id does not matter because of mocks
     configuration: {},
     from: [],
     to: [],
@@ -54,7 +54,7 @@ describe("Tests TriggerNodeType", () => {
         test.spy(NodeTypeService.getInstance(), "getNodeTypeMetaById");
 
         nodeTypeMeta = new NodeTypeMetaSchema().build({
-            _hid: 'nodeTypeMeta.60bebe3cbe2e9d6da93ce844',
+            _hid: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844',
             type: 'nodeTypeMeta',
             bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
             name: 'DebugNode',

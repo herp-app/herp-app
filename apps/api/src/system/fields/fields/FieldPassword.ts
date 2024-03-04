@@ -5,6 +5,7 @@ import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 import * as Bcrypt from 'bcryptjs';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
+import HerpId from '../../utils/idProvider/IdProvider';
 
 export interface IFieldPassword extends IField {}
 
@@ -22,6 +23,7 @@ export default class FieldPassword extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__password").toString()),
             fieldType: Joi.string().valid('password').required(),
         })
         .id('FieldPassword');

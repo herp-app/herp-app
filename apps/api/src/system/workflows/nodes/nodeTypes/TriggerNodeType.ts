@@ -13,7 +13,7 @@ import NodeType from './NodeType';
  * @class TriggerNodeType
  * @extends {NodeType}
  */
-export default abstract class TriggerNodeType extends NodeType {
+export default abstract class TriggerNodeType<Cnf extends IValues = IValues, Inp extends IValues = IValues> extends NodeType {
     /**
      * Will be called to check if the TriggerNodeType is triggered or not.
      * 
@@ -56,13 +56,7 @@ export default abstract class TriggerNodeType extends NodeType {
          public async parseJobData(jobData: string): Promise<JobStartPayload>  {
             const raw = JSON.parse(jobData) as {[key: string]: {values: IValues, schemaName: string, schemaDefinition: ISchema }};
             
-            const data: JobStartPayload = {};
-            const promises = Object.entries(raw).map(async ([key, value]) => {
-                const schema = new Schema(value.schemaName).load(value.schemaDefinition);
-                data[key] = schema.build(value.values);
-            });
-    
-            await Promise.all(promises);
+            const data: JobStartPayload = new Schema("JobStartPayload").load(this.metaData.staticInputs).build(raw);
             return data;
         }
 }

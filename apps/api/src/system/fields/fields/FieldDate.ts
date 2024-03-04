@@ -4,6 +4,7 @@ import Field, { IField } from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
+import HerpId from '../../utils/idProvider/IdProvider';
 
 export interface IFieldDate extends IField {
     defaultValue?: Date;
@@ -24,6 +25,7 @@ export default class FieldDate extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__date").toString()),
             fieldType: Joi.string().valid('date').required(),
             defaultValue: Joi.date().optional(),
         })

@@ -8,7 +8,7 @@ describe("FieldSchema Tests", () => {
 
     const fieldConfiguration: IFieldSchema = {
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         fieldType: "schema",
         label: "Test Field",
@@ -28,11 +28,14 @@ name: "test",
                 }
             }
         );
-        
+
         expect(valid).toStrictEqual({
             text: {
+                _hid: valid["text"]._hid,
                 type: "field", 
-name: "test", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string",
+                name: "test", 
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                fieldType: "string",
                 label: "text",
             }
         });

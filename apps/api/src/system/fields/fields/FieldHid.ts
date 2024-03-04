@@ -28,6 +28,7 @@ export default class FieldHid extends Field {
     public readonly idType: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__hid").toString()),
         fieldType: Joi.string().valid('hid').required(),
         defaultValue: Joi.string().optional(),
         idType: Joi.string().required(),

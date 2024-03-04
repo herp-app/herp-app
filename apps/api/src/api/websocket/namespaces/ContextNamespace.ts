@@ -1,21 +1,19 @@
 import NamespaceSocket from "../NamespaceSocket";
 import { Server, Socket} from "socket.io";
-import { DefaultEventsMap } from "socket.io/dist/typed-events";
 import { SocketEvents } from "../SocketService";
 import ContextResolver from "../../../resolvers/ContextResolver";
-import Context, { IContext } from "../../../system/contexts/Context";
-import ContextService from "../../../system/contexts/ContextService";
+import { IContext } from "../../../system/contexts/Context";
 
 // This type is shared with the client
 type  ContextEventsClient = {
-    create: {transferId: string};
+    create: {transferId: string, root?: boolean};
     update: {contextId: string, data: IContext["data"]}
 };
     
 
 // This type is shared with the client
 type  ContextEventsServer = {
-    created: {transferId: string, contextId: string}
+    created: {transferId: string, contextId: string, data: IContext["data"]}
     update: {contextId: string, data: IContext["data"]}
 };
 
@@ -60,6 +58,7 @@ export default class ContextsNamespace extends NamespaceSocket {
         socket.on("create", async (message) => {
              const newContext = await ContextResolver.getInstance().createContext({
                  data: {},
+                 root: message.root,
              }, socket.User);
 
             if (!this._socketContexts[socket.id]) {
@@ -74,6 +73,7 @@ export default class ContextsNamespace extends NamespaceSocket {
              socket.emit("created", {
                  transferId: message.transferId,
                  contextId: newContext._hid.toString(),
+                 data: newContext.data,
              });
         });
 

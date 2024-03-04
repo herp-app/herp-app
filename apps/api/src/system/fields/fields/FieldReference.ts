@@ -34,6 +34,7 @@ export default class FieldReference extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__reference").toString()),
             fieldType: Joi.string().valid('reference').required(),
             defaultValue: Joi.string().optional(),
             reference: Joi.object({

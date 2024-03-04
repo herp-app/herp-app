@@ -34,7 +34,7 @@ export default class WorkflowSchema extends Schema {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "number",
             name: 'timeout',
-            label: "timeout",
+            label: "Timeout",
             description: "The maximum time which this workflow can run before it will be aborted in seconds",
             optional: true,
             options: {
@@ -47,11 +47,11 @@ export default class WorkflowSchema extends Schema {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "reference",
             name: 'runAsUser',
-            label: "runAsUser",
+            label: "Run as User",
             description: "The user which runs this workflow",
             optional: true,
             reference: {
-                type: "User",
+                type: "Content__system__users",
             },
         }));
 
@@ -68,6 +68,44 @@ export default class WorkflowSchema extends Schema {
                 name: "node",
                 label: "Node",
                 fields: new NodeConfigurationSchema().getDefinition(),
+            } as IFieldDocument,
+        }));
+
+        this.setField("edges", new FieldMultiple({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "edges",
+            label: "Edges",
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "document",
+                name: "node",
+                label: "Node",
+                fields: {
+                    id: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: 'id',
+                        label: "Edge ID",
+                    },
+                    target: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: 'target',
+                        label: "Target ID",
+                    },
+                    source: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: 'source',
+                        label: "Source ID",
+                    },
+                }
             } as IFieldDocument,
         }));
     }

@@ -8,6 +8,7 @@ import * as _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter";
 import FieldService from "../FieldService";
 import ReferenceValue from "./ReferenceValue";
+import HerpId from "../../utils/idProvider/IdProvider";
 
 export interface IFieldMultipleOptions extends IFieldOptions {
     min?: number;
@@ -42,6 +43,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
     private _protectedWildcard: Array<FieldPosition> = [];
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__multiple").toString()),
         fieldType: Joi.string().valid('multiple').required(),
         items: Joi.any(),
         defaultValue: Joi.array().items(

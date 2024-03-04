@@ -23,7 +23,7 @@ type SchemaRegistry = {
     entity?: EntitySchema;
     form?: FormSchema;
     view?: ViewSchema;
-    nodeMeta?: NodeTypeMetaSchema;
+    nodeTypeMeta?: NodeTypeMetaSchema;
     layout?: LayoutSchema;
     layoutEmbedded?: LayoutEmbeddedSchema;
     menu?: MenuSchema;
@@ -108,8 +108,8 @@ class SchemaService {
                 case "form":
                     this._registry.form = new FormSchema();
                     break;
-                case "nodeMeta":
-                    this._registry.nodeMeta = new NodeTypeMetaSchema();
+                case "nodeTypeMeta":
+                    this._registry.nodeTypeMeta = new NodeTypeMetaSchema();
                     break;
                 case "layout":
                     this._registry.layout = new LayoutSchema();

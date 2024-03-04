@@ -2,9 +2,8 @@ import { consoleError, consoleLog } from '../../utils/helper';
 import HerpId from '../../utils/idProvider/IdProvider';
 import NodeConfiguration from '../../workflows/nodes/nodeConfiguration/NodeConfiguration';
 import Job from '../job/Job';
-import JobService, { JobStartPayload } from '../job/JobService';
+import { JobStartPayload } from '../job/JobService';
 import Scope from '../scope/Scope';
-import RunnerService from './RunnerService';
 
 type RunnerOptions = {
     timeout?: number;
@@ -19,9 +18,15 @@ type RunnerOptions = {
 export default class Runner {
     private _scope: Scope;
     private _timeoutWatcher: NodeJS.Timeout;
+
+    
     constructor(nodeConfiguration: Array<NodeConfiguration>, public job: Job, private _options?: RunnerOptions) {
-        this._scope = new Scope(nodeConfiguration, job, async () => {
-            await this.job.setStatus("done");
+        this._scope = new Scope({
+            nodeConfiguration, 
+            job, 
+            isDoneCallback: async () => {
+                await this.done();
+            },
         });
     }
 
@@ -72,5 +77,9 @@ export default class Runner {
      */
     public log(message: string) {
         consoleLog(message);
+    }
+
+    private async done() {
+        await this.job.setStatus("done");
     }
 }

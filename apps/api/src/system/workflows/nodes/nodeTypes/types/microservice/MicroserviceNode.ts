@@ -1,8 +1,8 @@
-import NodeTypeMeta, { INodeTypeMeta, NodeTypePort } from '../../NodeTypeMeta';
+import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
 import NodeType from '../../NodeType';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
 import { IFieldString } from '../../../../../fields/fields/FieldString';
-import BaseCollection, { IValues } from '../../../../../fields/BaseCollection';
+import { IValues } from '../../../../../fields/BaseCollection';
 import axios from 'axios';
 import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
 import { IPortsData } from '../../../../IWorkflow';
@@ -17,13 +17,13 @@ import Schema from '../../../../../schemas/Schema';
  * @extends {NodeType}
  */
 export default class MicroserviceNode extends NodeType {
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build({
-        _hid: 'nodeTypeMeta.61923fb7341d098c5ea2ede9',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.61923fb7341d098c5ea2ede9',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'MicroserviceNode',
         label: 'Fetches data from a microservice endpoint',
-        nodeType: 'output',
+        nodeType: 'microservice',
         configurationSchema: {
             microservice: {
                 type: 'field',
@@ -51,18 +51,19 @@ export default class MicroserviceNode extends NodeType {
                 optional: true,
             }
         },
-    });
+    };
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(MicroserviceNode.meta);
 
     public async onInit() {
         // resolve microservices
-        const microservice = await (this.nodeConfiguration.configuration.microservice as ReferenceValue<"Microservice">).getPopulatedData();
+        const microservice = await (this.nodeConfiguration.data.configurationData.microservice as ReferenceValue<"Microservice">).getPopulatedData();
 
         if (!microservice.installed) {
             await this.logError(`Microservice ${microservice.label} is not installed. Please install service first before using it in workflows`);
             throw new Error(`Microservice ${microservice.label} is not installed. Please install service first before using it in workflows`);
         }
         
-        const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);
+        const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.data.configurationData.endpointId);
 
         const newMetaData = {
             ...(this.metaData.getValuesSave() as INodeTypeMeta),
@@ -70,11 +71,11 @@ export default class MicroserviceNode extends NodeType {
 
         // Set inputs and outputs based on the endpoints configuration!
         if (endpoint.inputs) {
-            newMetaData.inputs = endpoint.inputs;
+            newMetaData.staticInputs = endpoint.inputs;
         }
 
         if (endpoint.outputs) {
-            newMetaData.outputs = endpoint.outputs;
+            newMetaData.staticOutputs = endpoint.outputs;
         }
 
         this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
@@ -84,7 +85,7 @@ export default class MicroserviceNode extends NodeType {
     public async process(input: IPortsData, configuration: { microservice: ReferenceValue<"Microservice">, endpointId: string, configuration: IValues }) {
         const microservice = await configuration.microservice.getPopulatedData();
 
-        const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);
+        const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.data.configurationData.endpointId);
 
         let postData: {[key: string]: IValues} = {};
         for (const [port, data] of Object.entries(input)) {
@@ -108,8 +109,8 @@ export default class MicroserviceNode extends NodeType {
 
         let outputData = {};
         for (const [port, iSchema] of Object.entries(endpoint.outputs)) {
-            const baseCollection = new Schema(port).load(iSchema).build(result.data[port]);
-            outputData[port] = baseCollection;
+            // const baseCollection = new Schema(port).load(iSchema).build(result.data[port]);
+            // outputData[port] = baseCollection;
         }
 
         return outputData;

@@ -33,6 +33,7 @@ export default class FieldReferenceMultiple extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__referenceMultiple").toString()),
             fieldType: Joi.string().valid('referenceMultiple').required(),
             defaultValue: Joi.string().optional(),
             references: Joi.array().items(Joi.object({

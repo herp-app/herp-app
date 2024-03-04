@@ -206,7 +206,6 @@ class FormCollaborationResolver {
             this._workflowTriggerTimeout[message.collaborationId] = setTimeout(async () => {
                 try {
                     const partialFormData = await this._getValuesContent(message.collaborationId, user);
-                    const formId = new Schema("formId").load(FormCollaborationEventNode.metaDataSchema.inputs.formId).build({formId: form._hid.toString(), collaborationId: message.collaborationId});
                     await WorkflowTriggerService
                         .getInstance()
                         .trigger(
@@ -214,7 +213,8 @@ class FormCollaborationResolver {
                             {
                                 changed: partialFormData, 
                                 unchanged: this._workflowTriggerDataBefore[message.collaborationId], 
-                                formId,
+                                formId: form._hid.toString(), 
+                                collaborationId: message.collaborationId,
                             }, 
                             user
                         );

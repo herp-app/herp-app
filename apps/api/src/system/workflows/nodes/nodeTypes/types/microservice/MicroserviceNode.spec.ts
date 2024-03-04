@@ -108,14 +108,14 @@ describe("Tests MicroserviceNode", () => {
 
         nodeConfigurationValues = {
             name: "testNode",
-            nodeReference: new ReferenceValue("nodeTypeMeta.61923fb7341d098c5ea2ede9'"),
+            nodeReference: new ReferenceValue("NodeTypeMeta.61923fb7341d098c5ea2ede9'"),
             configuration: {
                 microservice: new ReferenceValue(microservice1._hid),
                 endpointId: microservice1.endpoints[0]._hid.toString(),
             },
             from: [],
             to: [{
-                address: new ReferenceValue("nodeTypeMeta.61923fb7341d098c5ea2edef"),
+                address: new ReferenceValue("NodeTypeMeta.61923fb7341d098c5ea2edef"),
                 source: "portOut",
                 destination: "content",
             }],

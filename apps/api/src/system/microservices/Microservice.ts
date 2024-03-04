@@ -3,7 +3,6 @@ import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import { ISchema } from "../schemas/ISchema";
 import HerpId from "../utils/idProvider/IdProvider";
-import { NodeTypePort } from "../workflows/nodes/nodeTypes/NodeTypeMeta";
 import MicroserviceSchema from "./MicroserviceSchema";
 
 
@@ -23,8 +22,8 @@ export interface IMicroservice extends IValues {
             path: string;
             timeout?: number;
             configuration?: ISchema;
-            inputs?: NodeTypePort;
-            outputs?: NodeTypePort;
+            inputs?: ISchema;
+            outputs?: ISchema;
         },
     ];
 }

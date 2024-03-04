@@ -6,6 +6,7 @@ import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 import * as Moment from 'moment';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
+import HerpId from '../../utils/idProvider/IdProvider';
 
 export interface IFieldSerial extends IField {
     format: string;
@@ -26,6 +27,7 @@ export default class FieldSerial extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__serial").toString()),
             fieldType: Joi.string().valid('serial').required(),
             defaultValue: Joi.string().optional(),
             format: Joi.string().required(),

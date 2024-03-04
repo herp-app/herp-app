@@ -53,12 +53,21 @@ class ContextResolver {
      * @return {*}  {Promise<Context>}
      * @memberof ContextResolver
      */
-    public async createContext(context: Pick<IContext, "data">, owner: User, user?: User): Promise<IContext> {
+    public async createContext(context: Pick<IContext, "data" | "root">, owner: User, user?: User): Promise<IContext> {
         
         // get schema with permissions
         const schema = new ContextSchema();
         const contextToCreate = schema.build({
             ...context,
+            data: {
+                ...context.data,
+                ...context.root ? {
+                    user: {
+                        values: owner.getValuesSave(),
+                        schema: owner.schema.getDefinition(),
+                    },
+                } : context.data,
+            },
             type: "context",
             owner: new ReferenceValue<"User">(owner._hid),
             createdBy: new ReferenceValue<"User">(user ? user._hid : owner._hid),

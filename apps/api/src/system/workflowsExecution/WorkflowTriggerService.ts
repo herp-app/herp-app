@@ -26,6 +26,12 @@ class WorkflowTriggerService {
         return WorkflowTriggerService.instance;
     }
 
+    /**
+     * Resolve all Workflows that have trigger nodes set to be active on this trigger
+     * @param nodeType 
+     * @param payload 
+     * @returns 
+     */
     private async _findTriggeredWorkflow(nodeType: TriggerNodeType, payload: IPortsData) {
         const workflows = WorkflowService.getInstance().getWorkflows();
 
@@ -38,7 +44,7 @@ class WorkflowTriggerService {
                 if ((nodeMetaType.nodeType === 'trigger' && nodeMetaType._hid.toString() === nodeType.metaData._hid.toString()) === false) {
                     continue;
                 }
-                if (await nodeType.onTriggerCheck(payload, nodeConfiguration.configuration) === false) {
+                if (await nodeType.onTriggerCheck(payload, nodeConfiguration.data.configurationData) === false) {
                     continue;
                 }
                 result.push(workflow);
@@ -73,6 +79,8 @@ class WorkflowTriggerService {
             await JobService.getInstance().createJob(workflow, user, nodeType, payload);
             // run job right after
         }
+
+        // @todo this should be triggerd via events and here.
         await RunnerService.getInstance().execute();
     }
 }

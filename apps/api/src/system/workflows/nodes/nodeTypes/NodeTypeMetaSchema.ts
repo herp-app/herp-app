@@ -19,12 +19,22 @@ import FieldService from "../../../fields/FieldService";
 export default class NodeTypeMetaSchema extends Schema {
 
     constructor() {
-        super("nodeTypeMeta");
+        super("NodeTypeMeta");
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
         this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+
+        this.setField("icon", new FieldString({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "icon",
+            label: "Icon",
+            optional: true,
+        }));
 
         this.setField("nodeType", new FieldString({
             type: "field",
@@ -43,25 +53,8 @@ export default class NodeTypeMetaSchema extends Schema {
             optional: true,
         }));
 
-        this.setField("inputs",  new FieldKeyValue({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: 'inputs',
-            label: 'Inputs',
-            fieldType: 'keyValue',
-            optional: true,
-            items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
-        })); 
-
-        this.setField("outputs",  new FieldKeyValue({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: 'outputs',
-            label: 'Outputs',
-            fieldType: 'keyValue',
-            optional: true,
-            items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
-        })); 
+        this.setField("inputs",  FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"))); 
+        this.setField("outputs",  FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"))); 
     }
 
     /**

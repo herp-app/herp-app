@@ -40,7 +40,7 @@ describe("Tests TriggerNodeType", () => {
 
     const nodeConfigurationValues: INodeConfiguration = {
         name: "testNode",
-        nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844'"),
+        nodeReference: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844'"),
         configuration: {},
         from: [],
         to: [],

@@ -4,6 +4,7 @@ import Field, { IField } from "../Field";
 import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
+import HerpId from "../../utils/idProvider/IdProvider";
 
 export interface IFieldFilter extends IField {
     filterSchema: string;
@@ -27,6 +28,7 @@ export default class FieldFilter extends Field {
     public readonly filterSchema: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__filter").toString()),
         fieldType: Joi.string().valid('filter').required(),
         filterSchema: Joi.string(),
         defaultValue: Joi.string().optional(),

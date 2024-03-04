@@ -6,6 +6,7 @@ import BaseCollection, { IValues } from "./BaseCollection";
 import ReferenceValue from "./fields/ReferenceValue";
 import { FieldPath, FieldPosition, IValidationOptions, ValidationMode } from "../schemas/ISchema";
 import SchemaBase from "../schemas/SchemaBase";
+import { get } from "lodash";
 
 interface IFieldBase<Options = IFieldOptions> extends IValues {
     type: "field";
@@ -79,7 +80,7 @@ export default abstract class Field extends BaseCollection {
 
 
     static schemaRaw: Joi.ObjectSchema = Joi.object().keys({
-        _hid: Joi.string().optional(),
+        _hid: Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/).default(() => new HerpId("Field").toString()),
         type: Joi.string().required().label("Type"),
         bundle: Joi.custom((value) => {
             if (typeof value === "object" && !(value instanceof ReferenceValue)) {

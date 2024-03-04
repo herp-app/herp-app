@@ -5,6 +5,7 @@ import Field, { IField, IFieldOptions } from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
+import HerpId from '../../utils/idProvider/IdProvider';
 
 export interface IFieldNumberOptions extends IFieldOptions {
     min?: number;
@@ -30,6 +31,7 @@ export default class FieldNumber extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__number").toString()),
             fieldType: Joi.string().valid('number').required().label("Field Type"),
             defaultValue: Joi.alternatives([Joi.number().optional(), Joi.string().optional()]).optional().label("Default Value"),
             options: Field.schemaOptions.keys({

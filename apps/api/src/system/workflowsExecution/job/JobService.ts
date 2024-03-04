@@ -10,9 +10,7 @@ import Workflow from '../../workflows/Workflow';
 import Job, { IJob } from './Job';
 import JobSchema from './JobSchema';
 
-export interface JobStartPayload {
-    [port: string]: BaseCollection;
-}
+export type JobStartPayload = BaseCollection;
 
 /**
  * A service which handles all operations about Jobs
