@@ -4,7 +4,7 @@ import Field, { IField } from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
-import * as Moment from 'moment';
+import { format as formatDate } from 'date-fns'
 import { StorageTypes } from '../../../adapters/MongoAdapter';
 
 export interface IFieldSerial extends IField {
@@ -50,7 +50,7 @@ export default class FieldSerial extends Field {
         format = format.replace(regexDate, (match: string) => {
             const matches: Array<any> = new RegExp(regexDate).exec(match);
             const dateString: string = String(matches[1]);
-            return Moment().format(dateString);
+            return formatDate(new Date(), dateString);
         });
         // index token
         const regexIndex = /%index\((.*?)\)%/gi;

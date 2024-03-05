@@ -6,11 +6,12 @@ describe('FieldSerial Tests', () => {
     jest.spyOn(IndexProvider, 'getIndex').mockImplementation((name: string) => ({ name: name, value: 13 }));
     jest.spyOn(IndexProvider, 'registerIndex').mockImplementation((name: string) => IndexProvider.getIndex(name));
     jest.spyOn(IndexProvider, 'indexUp').mockImplementation((name: string) => IndexProvider.getIndex(name));
-    Date.now = jest.fn(() => Date.parse('2020-02-14'));
+
+    jest.useFakeTimers({now: new Date('2020-02-14T14:10:00Z')});
 
     const fieldConfiguration: IFieldSerial = {
         type: "field", 
-name: "test",
+        name: "test",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
         fieldType: 'serial',
         label: 'Test Field',
