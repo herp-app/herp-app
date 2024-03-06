@@ -7,7 +7,8 @@
     "server": {
         "port": 5000,
         "jwtSecret": "random-secret-password",
-        "jwtExpiration": "1h",
+        "jwtAccessExpiration": 180,
+        "jwtRefreshExpiration": 3600,
         "routePrefix": "",
         "plugins": ["jwt-auth"],
         "consoleLogging": false

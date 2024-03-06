@@ -9,6 +9,7 @@ export function pluginCors(fastify: FastifyInstance) {
 
     fastify.register(FastifyCors, {
         // This is NOT recommended for production as it enables reflection exploits
-        origin:  corsConfig !== undefined ? corsConfig : true,
+        origin: corsConfig !== undefined ? corsConfig : true,
+        credentials: true,
     });
 }

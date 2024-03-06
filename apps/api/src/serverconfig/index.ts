@@ -36,7 +36,8 @@ export interface IServerConfigurations {
   port: number;
   plugins: Array<string>;
   jwtSecret: string;
-  jwtExpiration: string;
+  jwtAccessExpiration: number; // in seconds
+  jwtRefreshExpiration: number; // in seconds
   cors?: Array<string> | string | boolean;
   routePrefix: string;
   consoleLogging: boolean;

@@ -15,8 +15,12 @@ export function pluginJwt(fastify: FastifyInstance) {
 
     fastify.register(FastifyJwt, {
         secret: Configs.getServerConfigs().jwtSecret,
+        cookie: {
+            cookieName: "x-refreshToken",
+            signed: false,
+        },
         sign: {
-            expiresIn: Configs.getServerConfigs().jwtExpiration,
+            expiresIn: Configs.getServerConfigs().jwtAccessExpiration,
         },
     });
 
@@ -25,6 +29,8 @@ export function pluginJwt(fastify: FastifyInstance) {
         const noAuthenticationList: Array<string | RegExp> = [
             /^\/documentation/,
             "/api/users/login",
+            "/api/users/logout",
+            "/api/users/refresh",
             /^\/install/,
             "/api/startRunner",
             "/api/services/register",

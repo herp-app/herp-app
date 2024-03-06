@@ -4,7 +4,8 @@
     },
     "server": {
         "port": 5050,
-        "jwtExpiration": "5d",
+        "jwtAccessExpiration": 180,
+        "jwtRefreshExpiration": 7776000,
         "jwtSecret": "default-seed-128484934745843939",
         "cors": ["*"],
         "routePrefix": "",

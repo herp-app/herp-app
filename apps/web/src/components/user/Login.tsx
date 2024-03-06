@@ -52,28 +52,57 @@ const Form = styled("form")(({theme}) => ({
     marginTop: theme.spacing(1),
 }));
 
+const Authenticate = () => {
+    const {dispatch, authenticated} = React.useContext(UsersContext);
+
+
+    React.useEffect(() => {
+        const refresh = async () => {
+            try {
+                const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {}, { withCredentials: true });
+
+                dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+            } catch (e) {
+                // otherwise logout
+                dispatch({type: "USER_LOGOUT"});
+            }
+        };
+        if (authenticated === undefined) {
+            refresh();
+        }
+    }, [dispatch, authenticated]);
+
+    return <CircularProgress size={48} sx={{
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        marginTop: "-12px",
+        marginLeft: "-12px",
+    }} />
+}
+
 
 const Login = (props: any) => {
-    const userStore = React.useContext(UsersContext);
+    const {user, authToken, authenticated, dispatch} = React.useContext(UsersContext);
 
     // Get User Info after token is created
     useEffect(() => {
         const loadUserData = async () => {
-            if (userStore.authToken && !userStore.user._hid) {
+            if (authToken && !user._hid) {
                 // Fetch User Info
                 try {
                     const userInfo: any = await axios.get(Config.backend_uri + '/users/info', {
                         headers: {
-                            'Authorization': userStore.authToken,
+                            'Authorization': authToken,
                         }
                     });
                     
                     if (userInfo.status === 200) {
-                        userStore.dispatch({type: "USER_INFO", user: userInfo.data.user, adminMode: userInfo.data.adminMode});
+                        dispatch({type: "USER_INFO", user: userInfo.data.user, adminMode: userInfo.data.adminMode});
                     }
 
                 } catch (e: any) {
-                    userStore.dispatch({type: "USER_LOGOUT"});
+                    dispatch({type: "USER_LOGOUT"});
                 }  
 
             }
@@ -81,30 +110,50 @@ const Login = (props: any) => {
 
         loadUserData();
         return;
-    }, [userStore.authToken, userStore.user, userStore]);
+    }, [authToken, user, dispatch]);
 
     React.useEffect(() => {
         // Register axios hook once
         axios.interceptors.response.use((response) => {
             return response;
-          }, (error: any) => {
+          }, async (error) => {
               switch (error.message) {
                   case "Request failed with status code 401":
-                    userStore.dispatch({type: "USER_LOGOUT"});
+                    // refresh token
+                    if (String(error.request.responseURL).endsWith("/users/refresh")) {
+                        dispatch({type: "USER_LOGOUT"});
+                        return;
+                    }
+                    console.log(error);
+                    try {
+                        const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
+
+                        dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+                    } catch (e) {
+                        // otherwise logout
+                        dispatch({type: "USER_LOGOUT"});
+                    }
+
+
                     break;
             }
             return Promise.reject(error);
         });
-    }, [userStore]);
+    }, [dispatch]);
 
-    if (userStore.authToken && userStore.user._hid) {
+    if (authToken && user._hid) {
         return(
             props.children
         )
     }
 
+    // First authenticate when remembered login
+    if (authenticated === undefined) {
+        return <Authenticate />
+    }
+
     // Custom Screen for user loading
-    if (!userStore.authToken) {
+    if (authenticated !== undefined && !authenticated) {
         return <LoginForm />
     }
     
@@ -136,7 +185,11 @@ function LoginForm() {
         
         try {
             const authToken = await axios.post<{token: string}>(Config.backend_uri + '/users/login',
-                {email: fieldValues.email, password: fieldValues.password},
+                { 
+                    email: fieldValues.email, 
+                    password: fieldValues.password,
+                    remember: fieldValues.remember,
+                },
                 {
                     headers: {
                         "Content-Type": "application/json; charset=utf-8",
