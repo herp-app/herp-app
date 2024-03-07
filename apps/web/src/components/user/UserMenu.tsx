@@ -6,6 +6,7 @@ import { useNavigate } from "react-router-dom";
 import T from "../../components/translation/Translation";
 import { UsersContext } from "./UserContext";
 import NotificationBell from "../notifications/NotificationBell";
+import UserAvatar from "./UserAvatar";
 
 const UserMenu = () => {
     // create a global store to store the state
@@ -51,7 +52,7 @@ const UserMenu = () => {
             onClick={handleProfileMenuOpen}
             color="inherit"
             size="large">
-          <AccountCircle />
+          {user.avatar ? <UserAvatar user={user} sx={{"& img": {height: "100%"}}} /> : <AccountCircle />}
         </IconButton>
         {renderMenu}
     </>;
