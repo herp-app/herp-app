@@ -8,7 +8,7 @@ export function routeUsers(fastify: FastifyInstance) {
 
 
     // Login
-    fastify.route({
+    fastify.route<{Body: {email: string, password: string, remember?: boolean, deviceName?: string, deviceId?: string}}>({
         method: 'POST',
         url: '/api/users/login',
         schema: {
@@ -18,26 +18,30 @@ export function routeUsers(fastify: FastifyInstance) {
                 email: { type: 'string' },
                 password: { type: 'string' },
                 remember: { type: 'boolean' },
+                deviceName: { type: 'string' },
             },
             response: 200,
         },
         handler: async function (request, reply) {
-            const body = request.body as {email: string, password: string, remember?: boolean};
+            const body = request.body;
             
             const user = await UserService.getInstance().getUserByEmail(body.email);
+
             if (Bcrypt.compareSync(body.password, user.password)) {
+                const tokens = await UserService.getInstance().loginAccessToken({
+                    user,
+                    deviceName: body.deviceName,
+                    remember: body.remember,
+                });
 
-                const accessToken = this.jwt.sign({id: user.id.toString()}, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration,});
-                const refreshToken = this.jwt.sign({id: user.id.toString()}, {expiresIn: Configs.getServerConfigs().jwtRefreshExpiration,});
-
-                reply.setCookie('x-refreshToken', refreshToken, {
+                reply.setCookie('x-refreshToken', tokens.refreshToken, {
                     path: '/',
                     secure: false, // send cookie over HTTPS only
                     httpOnly: true,
                     sameSite: true, // alternative CSRF protection
                     expires: body.remember ? addSeconds(new Date(), Configs.getServerConfigs().jwtRefreshExpiration) : undefined,
                   })
-                .status(200).send({token: accessToken, refreshToken});
+                .status(200).send({token: tokens.accessToken, refreshToken: tokens.refreshToken});
 
             } else {
                 reply.status(401).send({});
@@ -56,7 +60,13 @@ export function routeUsers(fastify: FastifyInstance) {
             response: 200,
         },
         handler: async function (request, reply) {
-            
+            try {
+                await request.jwtVerify({onlyCookie: true});
+                const user = await UserService.getInstance().getUserById(request.user["id"]);
+                setTimeout(async () => {
+                    await UserService.getInstance().logoutRefreshToken({refreshToken: request.cookies["x-refreshToken"], user})
+                }, 1000);
+            } catch (e) {}
             reply.clearCookie('x-refreshToken').send({ message: 'Logged out successfully' });
         }
     });
@@ -75,10 +85,9 @@ export function routeUsers(fastify: FastifyInstance) {
             try {
                 await request.jwtVerify({onlyCookie: true});
                 const user = await UserService.getInstance().getUserById(request.user["id"]);
-                
-                const accessToken = this.jwt.sign({id: user.id.toString()}, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration,});
+                const newTokens = await UserService.getInstance().refreshAccessToken({refreshToken: request.cookies["x-refreshToken"], user});
 
-                reply.status(200).send({token: accessToken});
+                reply.status(200).send({token: newTokens.accessToken});
             } catch (err) {
                 reply.status(401).send({error: "no valid refresh token"});
             }

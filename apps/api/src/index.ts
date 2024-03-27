@@ -24,6 +24,7 @@ import contentSystemConfiguration from "./system/content/ContentSystemConfigurat
 import layoutSystemConfiguration from "./system/layout/LayoutSystemConfigurations";
 import userSystemConfiguration from "./system/user/UserSystemConfigurations";
 import roleSystemConfiguration from "./system/user/RoleSystemConfigurations";
+import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations";
 import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations";
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService";
 import DisplayService from "./system/displays/DisplayService";
@@ -57,6 +58,7 @@ const start = async () => {
     layoutSystemConfiguration();
     userSystemConfiguration();
     roleSystemConfiguration();
+    userDevicesLoggedInSystemConfiguration();
     nodeTypeMetaSystemConfiguration();
     filterSystemConfiguration();
     personaSystemConfiguration();

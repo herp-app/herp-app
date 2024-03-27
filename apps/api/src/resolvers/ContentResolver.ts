@@ -418,8 +418,8 @@ class ContentResolver {
 
         const roles = await user.getRoles();
         
-        const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id});
-        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent);
+        const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent);
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const contentUpdateData = schema.build({deleted: true, updatedBy: user.values, updatedAt: new Date()}, loadedContent.values);
@@ -434,9 +434,6 @@ class ContentResolver {
         
         return contentToReturnWithPermission;
     }
-
-
-
 
 }
 

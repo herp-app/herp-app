@@ -16,6 +16,7 @@ import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";
 import { UsersContext } from "./UserContext";
 import {styled} from "@mui/material/styles"
+import Bowser from "bowser"
 
 export interface IApiError {
     statusCode: number;
@@ -83,7 +84,7 @@ const Authenticate = () => {
 
 
 const Login = (props: any) => {
-    const {user, authToken, authenticated, dispatch} = React.useContext(UsersContext);
+    const {user, authToken, authenticated, dispatch, tokenRefreshPing} = React.useContext(UsersContext);
 
     // Get User Info after token is created
     useEffect(() => {
@@ -124,11 +125,13 @@ const Login = (props: any) => {
                         dispatch({type: "USER_LOGOUT"});
                         return;
                     }
-                    console.log(error);
                     try {
                         const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
-
-                        dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+                        if (authToken.data.token) {
+                            dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+                        } else {
+                            dispatch({type: "USER_LOGOUT"});
+                        }
                     } catch (e) {
                         // otherwise logout
                         dispatch({type: "USER_LOGOUT"});
@@ -139,7 +142,7 @@ const Login = (props: any) => {
             }
             return Promise.reject(error);
         });
-    }, [dispatch]);
+    }, [dispatch, tokenRefreshPing]);
 
     if (authToken && user._hid) {
         return(
@@ -182,6 +185,7 @@ function LoginForm() {
     const formSubmit = async (e: React.ChangeEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsLoading(true);
+        const browser = Bowser.parse(window.navigator.userAgent);
         
         try {
             const authToken = await axios.post<{token: string}>(Config.backend_uri + '/users/login',
@@ -189,6 +193,7 @@ function LoginForm() {
                     email: fieldValues.email, 
                     password: fieldValues.password,
                     remember: fieldValues.remember,
+                    deviceName: `${browser.platform.vendor} ${browser.platform.type} - ${browser.os.name} ${browser.os.version} - ${browser.browser.name} ${browser.browser.version}`,
                 },
                 {
                     headers: {
@@ -197,12 +202,7 @@ function LoginForm() {
                 }
             );
 
-            // Store token to localStorage
-            if (fieldValues.remember) {
-                userStore.dispatch({type: "USER_LOGIN_REMEMBER", authToken: "Bearer " + authToken.data.token });
-            } else {
-                userStore.dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-            }
+            userStore.dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
 
             setErrorMessage({statusCode: 0, error: "", message: ""});
             setIsLoading(false);

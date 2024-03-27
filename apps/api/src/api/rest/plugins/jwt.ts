@@ -49,7 +49,10 @@ export function pluginJwt(fastify: FastifyInstance) {
         for (const matcher of authenticationList) {
             if (request?.routeOptions.url && request.routeOptions.url.match(matcher)) {
                 try {
-                    await request.jwtVerify();
+                    const tokenData = await request.jwtVerify() as {id: string; access?: boolean};
+                    if (!tokenData.access) {
+                        throw Error("Unauthorized");
+                    }
                     const user = await UserService.getInstance().getUserById(request.user["id"]);
                     request.User = user;
                     return;

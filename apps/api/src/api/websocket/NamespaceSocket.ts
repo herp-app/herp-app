@@ -43,6 +43,7 @@ export default abstract class NamespaceSocket {
                 try {
                     const token = socket.handshake.auth.token.replace("Bearer ", "");
                     jwt.verify(token, Configs.getServerConfigs().jwtSecret);
+                    
                     next();
                 } catch (e) {
                     const err = new Error("not authenticated");
@@ -53,7 +54,7 @@ export default abstract class NamespaceSocket {
             // Error catcher
             socket.on("error", (err) => {
                 if (err && err.message === "not authenticated") {
-                    socket.emit("unauthenticated");
+                    // socket.emit("unauthenticated");
                     socket.disconnect();
                 }
             });
@@ -84,4 +85,5 @@ export default abstract class NamespaceSocket {
     protected _socket(socket: Socket) {
 
     }
+
 }

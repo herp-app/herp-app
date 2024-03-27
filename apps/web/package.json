@@ -18,6 +18,7 @@
     "@mui/x-tree-view": "^6.0.0-beta.0",
     "@tanstack/react-query": "^4.28.0",
     "axios": "^1.6.7",
+    "bowser": "^2.11.0",
     "classnames": "^2.3.1",
     "date-fns": "^2.29.1",
     "dnd-core": "^16.0.1",

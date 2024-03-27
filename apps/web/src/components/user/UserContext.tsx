@@ -11,12 +11,11 @@ type ActionUserLogin= {
     authToken: string;
 }
 
-type ActionUserLoginRemember = {
-    type: "USER_LOGIN_REMEMBER";
-    authToken: string;
+type ActionUserTokenRefresh = {
+    type: "USER_TOKEN_REFRESH";
 }
 
-type ActionUserLogout= {
+type ActionUserLogout = {
     type: "USER_LOGOUT";
 }
 
@@ -26,12 +25,13 @@ type ActionUserInfo = {
     adminMode?: boolean;
 }
 
-type Action = ActionUserLogin | ActionUserLogout | ActionUserLoginRemember | ActionUserInfo;
+type Action = ActionUserLogin | ActionUserLogout | ActionUserInfo | ActionUserTokenRefresh;
 
 export interface IUsersState {
     user: IUser;
     adminMode: boolean;
     authToken: string;
+    tokenRefreshPing: number;
     authenticated?: boolean;
     dispatch: (action: Action) => void,
 }
@@ -53,6 +53,7 @@ let initialState: IUsersState = {
     },
     adminMode: false,
     authToken:  authTokenFromLocalStorage,
+    tokenRefreshPing: 0,
     dispatch: () => {},
 };
 
@@ -67,12 +68,15 @@ const UsersContextProvider = (props: {children: React.ReactNode}) => {
 
             switch (action.type) {
                 case "USER_LOGIN":
-                case "USER_LOGIN_REMEMBER":
                     draft.authToken = action.authToken;
                     draft.authenticated = true;
     
                     // Sets the Authorization header to every axios request by default
                     Axios.defaults.headers.common['Authorization'] = action.authToken;
+                    break;
+
+                case "USER_TOKEN_REFRESH":
+                    draft.tokenRefreshPing++;
                     break;
     
                 case "USER_LOGOUT":

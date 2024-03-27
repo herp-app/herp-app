@@ -4,9 +4,14 @@ import ContentService from '../content/ContentService';
 import { IValues } from '../fields/BaseCollection';
 import { ValidationMode } from '../schemas/ISchema';
 import FilterService from '../filters/FilterService';
-import HerpId from '../utils/idProvider/IdProvider';
 import Role, { IRole } from './Role';
 import User, { IUser } from './User';
+import * as  jwt from "jsonwebtoken";
+import * as Configs from '../../serverconfig';
+import HerpId from '../utils/idProvider/IdProvider';
+import { addSeconds } from "date-fns";
+import * as Bcrypt from "bcryptjs";
+import { isString } from 'lodash';
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
@@ -21,6 +26,7 @@ class UserService {
 
     private _userSchema: ContentSchema;
     private _roleSchema: ContentSchema;
+    private _userDevicesSchema: ContentSchema;
 
     /**
      * Creates an instance of ContentService.
@@ -31,6 +37,7 @@ class UserService {
         const contents: Array<ContentSchema> = ContentService.getInstance().getContentSchemas();
         this._userSchema = contents.find((item) => item.bundle.toString() === 'system' && item.entity === 'users');
         this._roleSchema = contents.find((item) => item.bundle.toString() === 'system' && item.entity === 'roles');
+        this._userDevicesSchema = contents.find((item) => item.bundle.toString() === 'system' && item.entity === 'userDevicesLoggedIn');
     }
 
     public static getInstance(): UserService {
@@ -148,6 +155,96 @@ class UserService {
             updatedAt: date,
         });
         return await ContentService.getInstance().create(newRole) as Role;
+    }
+
+
+    public async loginAccessToken(data: {deviceName?: string, user: User, remember?: boolean}): Promise<{accessToken: string, refreshToken: string}> {
+        const {user, remember} = data;
+
+        const deviceName = data.deviceName ? data.deviceName : "Unknown Device";
+        const refreshExpiry = !!remember
+                                ? Configs.getServerConfigs().jwtRefreshExpiration
+                                :8 * 60 * 60; // limit a session to 8 hours
+
+        const refreshToken = jwt.sign({id: user.id.toString()}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
+        const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
+
+        const device = this._userDevicesSchema.build({
+            device: deviceName, 
+            refreshToken, 
+            expires: addSeconds(new Date(), refreshExpiry),
+            createdBy: user.values, 
+            updatedBy: user.values, 
+            createdAt: new Date(), 
+            updatedAt: new Date(), 
+        });
+
+        // Create a new entry
+        await ContentService.getInstance().create(device);
+        
+        // Remove all expired logins and deleted ones
+        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({deleted: {$eq: true}}));
+        
+        return {accessToken, refreshToken};
+    }
+
+    public async refreshAccessToken(data: {deviceName?: string, refreshToken: string, user: User}): Promise<{accessToken: string, refreshToken: string}> {
+        const {user, refreshToken} = data;
+
+        // remove expired tokens
+        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({expires: {$lt: new Date()}}));
+
+        // verify
+        try {
+            jwt.verify(refreshToken, Configs.getServerConfigs().jwtSecret);
+        } catch (e) {
+            return;
+        }
+
+        // check refreshToken against whitelist
+        const availableToken = await MongoAdapter
+            .getInstance()
+            .findDocuments(
+                this._userDevicesSchema.name.replace("Content__", ""), 
+                this._userDevicesSchema, 
+                {
+                    filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({createdBy: {$eq: user._hid.toString()}})
+                });
+
+        for (const token of availableToken) {
+            if (token?.refreshToken && isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+                const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
+                return {accessToken, refreshToken};
+            }
+        }
+    }
+
+    public async logoutRefreshToken(data: {refreshToken: string, user: User}) {
+        const {user, refreshToken} = data;
+
+        // check refreshToken against whitelist
+        const availableToken = await MongoAdapter
+        .getInstance()
+        .findDocuments(
+            this._userDevicesSchema.name.replace("Content__", ""), 
+            this._userDevicesSchema, 
+            {
+                filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({createdBy: {$eq: user._hid.toString()}})
+            });
+
+        for (const token of availableToken) {
+            if (token?.refreshToken && isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+
+                // remove expired tokens
+                await MongoAdapter
+                .getInstance()
+                .deleteDocumentHardById(this._userDevicesSchema.name.replace("Content__", ""), String(token._hid));
+            }
+        }
+
+
+
+
     }
 }
 

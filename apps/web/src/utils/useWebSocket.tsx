@@ -3,9 +3,10 @@ import { useContext, useEffect } from "react";
 import { io, Socket } from "socket.io-client";
 import { UsersContext } from "../components/user/UserContext";
 import Config from "../Config";
+import axios from "axios";
 
 let namespaces: {[key: string]: Socket} = {
-    "/": io(Config.backend_uri),
+    "/": io(Config.wss_uri),
 };
 
 export function socketSend<M>(type: string, namespace?: string): (message: M) => void {
@@ -32,70 +33,90 @@ export function socketSend<M>(type: string, namespace?: string): (message: M) =>
  * @param namespace  namespace of the socket
  * @returns 
  */
-export function useWebSocket<T, M = T>(callback:(message: T) => void, type: string, namespace?: string): (message: M) => void {
-    const {authToken, dispatch} = useContext(UsersContext);
+let unauthorized: boolean = false;
+export function useWebSocket<T, M = T>(callback:(message: T, send: (message: M) => void) => void, type: string, namespace?: string): (message: M) => void {
+    const {authToken} = useContext(UsersContext);
     const mounted = useRef(true);
+    const namesp = namespace ? namespace : "/";
 
-    let socket = namespaces["/"];
-    if (namespace) {
-        if (!namespaces.hasOwnProperty(namespace)) {
-            namespaces[namespace] = io(Config.backend_uri + namespace, { 
-                 reconnectionDelayMax: 10000,  
-                 auth: {
-                     token: authToken,
+
+    const reconnect = async () => {
+        let s = namespaces[namesp];
+        if (s.connected === false) {
+            await refreshToken();
+            s.connect();
+        }
+    };
+
+    const connect = async () => {
+        if (namesp && namesp !== "/") {
+            if (!namespaces.hasOwnProperty(namesp)) {
+                namespaces[namesp] = io(Config.wss_uri + namesp, { 
+                    reconnectionDelayMax: 1000,  
+                    auth: {
+                        token: authToken,
                     }
-            });
+                });
 
-            namespaces[namespace].on("connect_error", (err: Error) => {
-                if (err.message === "not authenticated") {
-                    // dispatch({type: "USER_LOGOUT"});
-                }
-            });
-            namespaces[namespace].on("unauthenticated", () => {
-                dispatch({type: "USER_LOGOUT"});
-            });
-        } 
-        
-        socket = namespaces[namespace];
+
+                namespaces[namesp].on("connect", () => {
+                    console.log(namespace, "Connected");
+                    unauthorized = false;
+                });
+    
+    
+                namespaces[namesp].on("disconnect", async (reason) => {
+                    await reconnect();
+                });
+            } else {
+                reconnect();
+            }
+        }
+    };
+
+    const refreshToken = async () => {
+        let s = namespaces[namesp];
+
+        try {
+            const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
+            if (authToken?.data?.token) {
+                s.auth = {
+                    token: authToken.data.token,
+                };
+
+                return;
+            }
+            console.log("Error on Axios refresh", authToken);
+        } catch (e) {
+            console.log("Error on refreshing token", e);
+        }
     }
 
-     // act on authToken change caused by login or logout
-     useEffect(() => {
-        // Login from System
-        if (authToken && !socket.connected && (!socket.auth || !socket.auth.hasOwnProperty("token"))) {
-            socket.auth = {
-                token: authToken,
-            };
-            socket.connect();
-        }
 
-        // Logout from System
-        if (!authToken) {
-            socket.auth = {};
-            socket.disconnect();
-        }
-    }, [authToken, socket]);
+    connect();
+    let socket = namespaces[namesp];
+
+    const sendMessage = useCallback((message: M) => {
+        socket.emit(type, message);
+    }, [socket , type]);
 
 
+    // Add eventlistener
     useEffect(() => {
         mounted.current = true;
         function listener(data: T) {
             if (mounted.current === false) {
                 return;
             }
-            callback(data);
+            callback(data, sendMessage);
         };
+
         socket.on(type, listener);
 
         return () => {
             socket.off(type, listener);
         }
-    })
-
-    const defaultNamespace = namespaces[namespace ? namespace : "/"];
-    const sendMessage = useCallback((message: M) => {
-        defaultNamespace.emit(type, message);
-    }, [defaultNamespace , type]);
+    });
 
     return sendMessage;
 }
