@@ -33,7 +33,6 @@ export function socketSend<M>(type: string, namespace?: string): (message: M) =>
  * @param namespace  namespace of the socket
  * @returns 
  */
-let unauthorized: boolean = false;
 export function useWebSocket<T, M = T>(callback:(message: T, send: (message: M) => void) => void, type: string, namespace?: string): (message: M) => void {
     const {authToken} = useContext(UsersContext);
     const mounted = useRef(true);
@@ -57,13 +56,6 @@ export function useWebSocket<T, M = T>(callback:(message: T, send: (message: M) 
                         token: authToken,
                     }
                 });
-
-
-                namespaces[namesp].on("connect", () => {
-                    console.log(namespace, "Connected");
-                    unauthorized = false;
-                });
-    
     
                 namespaces[namesp].on("disconnect", async (reason) => {
                     await reconnect();
