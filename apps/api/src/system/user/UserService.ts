@@ -271,7 +271,7 @@ class UserService {
         return {
             ...apiKey as {secret: string, name: string, _hid: string},
             user: new User(userData, this._userSchema),
-        }
+        };
     }
 }
 
