@@ -5,8 +5,6 @@ import fields, { IFields } from "../fields/fields";
 import { FieldPosition } from "../schemas/ISchema";
 import { IMenu } from "../menu/Menu";
 import { ITranslation } from "../translations/Translation";
-import { consoleLog } from "../utils/helper";
-import { getSystemId } from "../utils/idProvider/IdProvider";
 
 type SystemConfiguration = {
     configuration: IValues | IFields | IEntity | IBundle | IMenu | ITranslation;

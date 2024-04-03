@@ -7,6 +7,7 @@ const Logout = () => {
     const { dispatch } = useContext(UsersContext);
 
     const onClick = () => {
+        
         dispatch({type: "USER_LOGOUT"});
     }
 

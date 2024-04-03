@@ -1,14 +1,14 @@
 import { FastifyInstance } from "fastify";
 import UserService from "../../../system/user/UserService";
 import * as Bcrypt from "bcryptjs";
-import PermissionService from "../../../system/permissions/PermissionService";
-import Permission from "../../../system/permissions/Permission";
+import * as Configs from "../../../serverconfig";
+import { addSeconds } from "date-fns";
 
 export function routeUsers(fastify: FastifyInstance) {
 
 
     // Login
-    fastify.route({
+    fastify.route<{Body: {email: string, password: string, remember?: boolean, deviceName?: string, deviceId?: string}}>({
         method: 'POST',
         url: '/api/users/login',
         schema: {
@@ -16,22 +16,80 @@ export function routeUsers(fastify: FastifyInstance) {
             tags: ['users'],
             body: {
                 email: { type: 'string' },
-                password: { type: 'string' }
+                password: { type: 'string' },
+                remember: { type: 'boolean' },
+                deviceName: { type: 'string' },
             },
             response: 200,
         },
         handler: async function (request, reply) {
-            const body = request.body as {email: string, password: string};
+            const body = request.body;
             
             const user = await UserService.getInstance().getUserByEmail(body.email);
+
             if (Bcrypt.compareSync(body.password, user.password)) {
+                const tokens = await UserService.getInstance().loginAccessToken({
+                    user,
+                    deviceName: body.deviceName,
+                    remember: body.remember,
+                });
 
-                const token = this.jwt.sign({id: user.id.toString()});
-
-                reply.status(200).send({token});
+                reply.setCookie('x-refreshToken', tokens.refreshToken, {
+                    path: '/',
+                    secure: false, // send cookie over HTTPS only
+                    httpOnly: true,
+                    sameSite: true, // alternative CSRF protection
+                    expires: body.remember ? addSeconds(new Date(), Configs.getServerConfigs().jwtRefreshExpiration) : undefined,
+                  })
+                .status(200).send({token: tokens.accessToken, refreshToken: tokens.refreshToken});
 
             } else {
                 reply.status(401).send({});
+            }
+        }
+    });
+
+
+    // Logout
+    fastify.route({
+        method: 'POST',
+        url: '/api/users/logout',
+        schema: {
+            description: 'Logout and clear user data',
+            tags: ['users'],
+            response: 200,
+        },
+        handler: async function (request, reply) {
+            try {
+                await request.jwtVerify({onlyCookie: true});
+                const user = await UserService.getInstance().getUserById(request.user["id"]);
+                setTimeout(async () => {
+                    await UserService.getInstance().logoutRefreshToken({refreshToken: request.cookies["x-refreshToken"], user});
+                }, 1000);
+            } catch (e) {}
+            reply.clearCookie('x-refreshToken').send({ message: 'Logged out successfully' });
+        }
+    });
+
+
+    // refresh
+    fastify.route({
+        method: 'POST',
+        url: '/api/users/refresh',
+        schema: {
+            description: 'Get a new accessToken',
+            tags: ['users'],
+            response: 200,
+        },
+        handler: async function (request, reply) {
+            try {
+                await request.jwtVerify({onlyCookie: true});
+                const user = await UserService.getInstance().getUserById(request.user["id"]);
+                const newTokens = await UserService.getInstance().refreshAccessToken({refreshToken: request.cookies["x-refreshToken"], user});
+
+                reply.status(200).send({token: newTokens.accessToken});
+            } catch (err) {
+                reply.status(401).send({error: "no valid refresh token"});
             }
         }
     });
@@ -54,8 +112,6 @@ export function routeUsers(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             reply.status(200).send({
                 user: request.User.getValuesSave(),
-                // @todo FETCH ADMIN MODE HERE
-                adminMode: true,
             });
         }
     });

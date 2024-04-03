@@ -301,7 +301,7 @@ class ContentResolver {
 
         // Allow overriding of createdBy Fields with permission
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
-        if (overrideDatePermissionChecker.hasAccessStrict(contentToCreate)) {
+        if (!overrideDatePermissionChecker.hasAccessStrict(contentToCreate)) {
             contentToCreate = schema.build({
                 createdBy: user.values, 
                 updatedBy: user.values, 
@@ -322,13 +322,13 @@ class ContentResolver {
 
         
         // run content again through permission filter. It can be that some workflows created properties not allowed to read!
-        const contentToReturn = schema.build(permissionChecker.applyPermissionOnContent(contentCreated.values));
+        const contentToReturn = schema.build(permissionChecker.applyPermissionOnContent(contentCreated.values), {ValidationMode: ValidationMode.saveLoad});
 
         // trigger workflows
         WorkflowTriggerService.getInstance().trigger(ContentDidCreateNode, {content: contentToReturn, user}, user);
 
-         // Trigger events over Socket
-         SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
+        // Trigger events over Socket
+        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(contentToReturn);
     }
@@ -418,8 +418,8 @@ class ContentResolver {
 
         const roles = await user.getRoles();
         
-        const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id});
-        const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent);
+        const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent);
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const contentUpdateData = schema.build({deleted: true, updatedBy: user.values, updatedAt: new Date()}, loadedContent.values);
@@ -434,9 +434,6 @@ class ContentResolver {
         
         return contentToReturnWithPermission;
     }
-
-
-
 
 }
 

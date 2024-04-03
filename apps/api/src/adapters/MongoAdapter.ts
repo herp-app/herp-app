@@ -612,6 +612,48 @@ class MongoAdapter {
         const deletedDocument = await selectedModel.findByIdAndUpdate({ _id: dbId }, { $set: { deleted: true } });
         return deletedDocument.toObject();
     }
+
+
+    /**
+     * Deletes an Entry completely from the database
+     *
+     * @param {string} collectionName
+     * @param {string} id
+     * @memberof MongoAdapter
+     */
+    public async deleteDocumentHardById(collectionName: string, id: string) {
+        const dbId = this._convertToMongoId(id);
+        const selectedModel = this._models.get(collectionName);
+        await selectedModel.deleteOne({ _id: dbId });
+    }
+
+    /**
+     * Deletes entries completely from the database by a filter
+     *
+     * @param {string} collectionName
+     * @param {string} id
+     * @memberof MongoAdapter
+     */
+    public async deleteDocumentHard(collectionName: string, filterSet: Filter) {
+
+        let filter: FilterQuery = {};
+        if (filterSet) {
+            const filterValuesChanged: IValues = this._addMongoId(filterSet);
+            let filterValues: IValues = {};
+            for (const [key, value] of Object.entries(filterValuesChanged)) {
+                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
+                    continue;
+                }
+
+                filterValues[key] = omittedValue;
+            }
+            filter = filterValues;
+        }
+
+        const selectedModel = this._models.get(collectionName);
+        await selectedModel.deleteMany(filter);
+    }
 }
 
 export default MongoAdapter;

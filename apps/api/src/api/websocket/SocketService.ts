@@ -57,7 +57,13 @@ class SocketService {
         this._io = new Server(server, {
             cors: {
                 origin: Configs.getServerConfigs().cors,
-            }
+            },
+            connectionStateRecovery: {
+                // the backup duration of the sessions and the packets
+                maxDisconnectionDuration: 2 * 60 * 1000,
+                // whether to skip middlewares upon successful recovery
+                skipMiddlewares: true,
+            },
         });
 
         this._namespaces = {

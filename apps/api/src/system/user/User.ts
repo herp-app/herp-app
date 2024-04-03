@@ -189,7 +189,7 @@ export default class User extends Content {
     }
 
     public async getRoles(): Promise<Array<Role>> {
-        if (this._roles.length === 0) {
+        if (this._roles.length !== this.roles.length) {
             for (const roleId of this.roles) {
                 const role = await roleId.getPopulatedData();
                 this._roles.push(UserService.getInstance().getRoleByData(role.values));

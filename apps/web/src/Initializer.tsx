@@ -1,4 +1,3 @@
-// import AdapterDateFns from '@mui/lab/AdapterMoment';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { ThemeProvider } from '@mui/material/styles';
@@ -19,6 +18,9 @@ import Config from './Config';
 import { IDataContextData } from './app/dataContext/IDataContext';
 import generateTemporaryHid from './utils/generateTemporaryHid';
 import { getMenuActionSchema } from './components/menus/IMenu';
+
+
+Axios.defaults.withCredentials = true;
 
 const defaultQueryFn = async ({ queryKey, signal, meta }: QueryFunctionContext) => {
     if (!queryKey || (queryKey && queryKey.length === 0)) {

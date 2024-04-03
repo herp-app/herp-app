@@ -24,12 +24,14 @@ import contentSystemConfiguration from "./system/content/ContentSystemConfigurat
 import layoutSystemConfiguration from "./system/layout/LayoutSystemConfigurations";
 import userSystemConfiguration from "./system/user/UserSystemConfigurations";
 import roleSystemConfiguration from "./system/user/RoleSystemConfigurations";
+import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations";
 import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations";
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService";
 import DisplayService from "./system/displays/DisplayService";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations";
 import PersonaService from "./system/personas/PersonaService";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations";
+import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations";
 
 
 // Load server configurations
@@ -57,6 +59,8 @@ const start = async () => {
     layoutSystemConfiguration();
     userSystemConfiguration();
     roleSystemConfiguration();
+    userDevicesLoggedInSystemConfiguration();
+    userApiKeysSystemConfiguration();
     nodeTypeMetaSystemConfiguration();
     filterSystemConfiguration();
     personaSystemConfiguration();

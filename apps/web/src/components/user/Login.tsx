@@ -16,6 +16,7 @@ import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";
 import { UsersContext } from "./UserContext";
 import {styled} from "@mui/material/styles"
+import Bowser from "bowser"
 
 export interface IApiError {
     statusCode: number;
@@ -52,28 +53,57 @@ const Form = styled("form")(({theme}) => ({
     marginTop: theme.spacing(1),
 }));
 
+const Authenticate = () => {
+    const {dispatch, authenticated} = React.useContext(UsersContext);
+
+
+    React.useEffect(() => {
+        const refresh = async () => {
+            try {
+                const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {}, { withCredentials: true });
+
+                dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+            } catch (e) {
+                // otherwise logout
+                dispatch({type: "USER_LOGOUT"});
+            }
+        };
+        if (authenticated === undefined) {
+            refresh();
+        }
+    }, [dispatch, authenticated]);
+
+    return <CircularProgress size={48} sx={{
+        position: 'absolute',
+        top: '50%',
+        left: '50%',
+        marginTop: "-12px",
+        marginLeft: "-12px",
+    }} />
+}
+
 
 const Login = (props: any) => {
-    const userStore = React.useContext(UsersContext);
+    const {user, authToken, authenticated, dispatch, tokenRefreshPing} = React.useContext(UsersContext);
 
     // Get User Info after token is created
     useEffect(() => {
         const loadUserData = async () => {
-            if (userStore.authToken && !userStore.user._hid) {
+            if (authToken && !user._hid) {
                 // Fetch User Info
                 try {
                     const userInfo: any = await axios.get(Config.backend_uri + '/users/info', {
                         headers: {
-                            'Authorization': userStore.authToken,
+                            'Authorization': authToken,
                         }
                     });
                     
                     if (userInfo.status === 200) {
-                        userStore.dispatch({type: "USER_INFO", user: userInfo.data.user, adminMode: userInfo.data.adminMode});
+                        dispatch({type: "USER_INFO", user: userInfo.data.user, adminMode: userInfo.data.adminMode});
                     }
 
                 } catch (e: any) {
-                    userStore.dispatch({type: "USER_LOGOUT"});
+                    dispatch({type: "USER_LOGOUT"});
                 }  
 
             }
@@ -81,30 +111,52 @@ const Login = (props: any) => {
 
         loadUserData();
         return;
-    }, [userStore.authToken, userStore.user, userStore]);
+    }, [authToken, user, dispatch]);
 
     React.useEffect(() => {
         // Register axios hook once
         axios.interceptors.response.use((response) => {
             return response;
-          }, (error: any) => {
-              switch (error.message) {
-                  case "Request failed with status code 401":
-                    userStore.dispatch({type: "USER_LOGOUT"});
+          }, async (error) => {
+              switch (error.response.status) {
+                  case 401:
+                    // refresh token
+                    if (String(error.request.responseURL).endsWith("/users/refresh")) {
+                        dispatch({type: "USER_LOGOUT"});
+                        return;
+                    }
+                    try {
+                        const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
+                        if (authToken.data.token) {
+                            dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+                        } else {
+                            dispatch({type: "USER_LOGOUT"});
+                        }
+                    } catch (e) {
+                        // otherwise logout
+                        dispatch({type: "USER_LOGOUT"});
+                    }
+
+
                     break;
             }
             return Promise.reject(error);
         });
-    }, [userStore]);
+    }, [dispatch, tokenRefreshPing]);
 
-    if (userStore.authToken && userStore.user._hid) {
+    if (authToken && user._hid) {
         return(
             props.children
         )
     }
 
+    // First authenticate when remembered login
+    if (authenticated === undefined) {
+        return <Authenticate />
+    }
+
     // Custom Screen for user loading
-    if (!userStore.authToken) {
+    if (authenticated !== undefined && !authenticated) {
         return <LoginForm />
     }
     
@@ -133,10 +185,16 @@ function LoginForm() {
     const formSubmit = async (e: React.ChangeEvent<HTMLFormElement>) => {
         e.preventDefault();
         setIsLoading(true);
+        const browser = Bowser.parse(window.navigator.userAgent);
         
         try {
             const authToken = await axios.post<{token: string}>(Config.backend_uri + '/users/login',
-                {email: fieldValues.email, password: fieldValues.password},
+                { 
+                    email: fieldValues.email, 
+                    password: fieldValues.password,
+                    remember: fieldValues.remember,
+                    deviceName: `${browser.platform.vendor} ${browser.platform.type} - ${browser.os.name} ${browser.os.version} - ${browser.browser.name} ${browser.browser.version}`,
+                },
                 {
                     headers: {
                         "Content-Type": "application/json; charset=utf-8",
@@ -144,12 +202,7 @@ function LoginForm() {
                 }
             );
 
-            // Store token to localStorage
-            if (fieldValues.remember) {
-                userStore.dispatch({type: "USER_LOGIN_REMEMBER", authToken: "Bearer " + authToken.data.token });
-            } else {
-                userStore.dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-            }
+            userStore.dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
 
             setErrorMessage({statusCode: 0, error: "", message: ""});
             setIsLoading(false);

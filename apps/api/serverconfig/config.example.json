@@ -7,7 +7,8 @@
     "server": {
         "port": 5050,
         "jwtSecret": "create-a-salt-token-here",
-        "jwtExpiration": "7d",
+        "jwtAccessExpiration": 180,
+        "jwtRefreshExpiration": 7776000,
         "routePrefix": "",
         "plugins": ["logger", "jwt-auth", "swagger"],
         "consoleLogging": true
