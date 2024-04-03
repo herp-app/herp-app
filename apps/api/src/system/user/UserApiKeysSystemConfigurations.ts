@@ -1,0 +1,197 @@
+import SystemConfigurationService from "../configurations/SystemConfigurationService";
+
+
+
+export default function userApiKeysSystemConfiguration() {
+    
+    const sysConf = SystemConfigurationService.getInstance();
+
+    // Devices Logged in Fields
+
+    // secret
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__serial.660d1a0fefbaa42b368316dc",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userApiKeysSecret",
+            fieldType: "serial",
+            label: "Secret",
+            description: "Use this secret to sign a request with api key",
+            format: "%generate(12,abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)%",
+            protected: true,
+        },
+        protectedFields: [],
+    });
+
+    // User Devices Logged In Entity
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Entity.660d1a3ee2fea024cf17f468",
+            type: "entity",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userApiKeys",
+            label: "User API Keys",
+            description: "A list of api keys to access the api of herp.",
+            fields: {
+                label: sysConf.getHid("field", "system", "label"),
+                secret: sysConf.getHid("field", "system", "userApiKeysSecret"),
+            },
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+        ]
+    });
+    
+
+    // User Table View
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "View.660d1a877c56865b35107d31",
+            type: "view",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userApiKeysList",
+            label: "API Keys",
+            description: "List all available and valid API keys",
+            entity: sysConf.getHid("entity", "system", "userApiKeys"),
+            actions: ["Menu.660d1c69447730071b8f5fb1"],
+            viewType: {
+                table: {
+                    columns: [
+                        // device label
+                        {
+                            field: sysConf.getHid("field", "system", "label"),
+                            sortable: true,
+                        },
+                        // Created by
+                        {
+                            field: "Field__reference.6075957b7867c07d94d7c841",
+                            sortable: true,
+                        },
+                    ],
+                    rowActions: [
+                        "Menu.660d1b6dd69e500d7367a633",
+                    ]
+                }
+            }
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "entity",
+        ],
+    });
+
+    // Menu User API keys In Table
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Menu.660d1b7da94b0da4be19d2d2",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "API Keys",
+            name: "userApiKeysMenu",
+            icon: "key",
+            parents: ["Menu.6398278ede9e82464566f75f"],
+            action: {
+                link: "View.660d1a877c56865b35107d31",
+            },
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "link",
+        ],
+    });
+
+    // Menu user add api keys
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Menu.660d1c69447730071b8f5fb1",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Add API Key",
+            name: "userApiKeysAddMenu",
+            icon: "add",
+            parents: ["Menu.660d1b7da94b0da4be19d2d2"],
+            hiddenInLeftSidebar: true,
+            action: {
+                link: "Form.660d1cbf3119c2661aa86056",
+            },
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "link",
+        ],
+    });
+
+    // Remove API Key
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Menu.660d1b6dd69e500d7367a633",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Logout",
+            name: "userApiKeysRemove",
+            parents: ["Menu.660d1b7da94b0da4be19d2d2"],
+            hiddenInLeftSidebar: true,
+            action: {
+                delete: sysConf.getHid("entity", "system", "userApiKeys"),
+            },
+            icon: "key-off",
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "link",
+        ],
+    });
+
+
+    // Create API Key Form
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Form.660d1cbf3119c2661aa86056",
+            type: "form",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userApiKeysFormAdd",
+            label: "Create an API Key",
+            entity: sysConf.getHid("entity", "system", "userApiKeys"),
+            layouts: [
+                {
+                    layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
+                    elements: [
+                        // label field
+                        {
+                            element: sysConf.getHid("field", "system", "label"),
+                            region: "middle"
+                        },
+                        // secret
+                        {
+                            element: sysConf.getHid("field", "system", "userApiKeysSecret"),
+                            region: "middle"
+                        },
+                        // user field
+                        {
+                            element: "Field__reference.6075957b7867c07d94d7c841",
+                            region: "middle"
+                        }
+                    ]
+                }
+            ]
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "entity",
+        ],
+    });
+
+}

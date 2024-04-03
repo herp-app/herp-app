@@ -24,42 +24,28 @@ export function pluginJwt(fastify: FastifyInstance) {
         },
     });
 
-    fastify.addHook("onRequest", async (request, reply) => {
-        
-        const noAuthenticationList: Array<string | RegExp> = [
-            /^\/documentation/,
-            "/api/users/login",
-            "/api/users/logout",
-            "/api/users/refresh",
-            /^\/install/,
-            "/api/startRunner",
-            "/api/services/register",
-        ];
-
-        const authenticationList: Array<string | RegExp> = [
-            "/api"
-        ];
-        
-        for (const matcher of noAuthenticationList) {
-            if (request?.routeOptions.url && request.routeOptions.url.match(matcher)) {
-                return;
-            }
-        }
-
-        for (const matcher of authenticationList) {
-            if (request?.routeOptions.url && request.routeOptions.url.match(matcher)) {
-                try {
-                    const tokenData = await request.jwtVerify() as {id: string; access?: boolean};
-                    if (!tokenData.access) {
-                        throw Error("Unauthorized");
-                    }
-                    const user = await UserService.getInstance().getUserById(request.user["id"]);
-                    request.User = user;
-                    return;
-                } catch (err) {
-                  reply.send(err);
+    fastify.decorate("authenticate", function(request, reply, done) {
+        request
+            .jwtVerify()
+            .then((tokenData: {id: string; access?: boolean}) => {
+                if (!tokenData.access) {
+                    return done(new Error("Unauthorized"));
                 }
-            }
-        }
-    });
+
+                UserService
+                    .getInstance()
+                    .getUserById(request.user["id"])
+                    .then(user => {
+                        request.User = user;
+                        done();
+                    })
+                    .catch(err => {
+                        done(err);
+                    });
+            })
+            .catch(err => {
+                done(err);
+            });
+      });
+
 }

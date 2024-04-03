@@ -4,7 +4,7 @@ import Field, { IField } from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
-import { format as formatDate } from 'date-fns'
+import { format as formatDate } from 'date-fns';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
 
 export interface IFieldSerial extends IField {
@@ -52,6 +52,20 @@ export default class FieldSerial extends Field {
             const dateString: string = String(matches[1]);
             return formatDate(new Date(), dateString);
         });
+
+        // generate token
+        const regexGenerate = /%generate\((\d+),(.*?)\)%/gi;
+        format = format.replace(regexGenerate, (match: string) => {
+            const matches: Array<any> = new RegExp(regexGenerate).exec(match);
+            const generateLength: number = Number(matches[1]);
+            const generateCharacters: string = String(matches[2]);
+            let generated = "";
+            for (var i = 0, n = generateCharacters.length; i < generateLength; ++i) {
+                generated += generateCharacters.charAt(Math.floor(Math.random() * n));
+            }
+            return generated;
+        });
+
         // index token
         const regexIndex = /%index\((.*?)\)%/gi;
         format = format.replace(regexIndex, (match: string) => {

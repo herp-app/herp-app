@@ -118,8 +118,8 @@ const Login = (props: any) => {
         axios.interceptors.response.use((response) => {
             return response;
           }, async (error) => {
-              switch (error.message) {
-                  case "Request failed with status code 401":
+              switch (error.response.status) {
+                  case 401:
                     // refresh token
                     if (String(error.request.responseURL).endsWith("/users/refresh")) {
                         dispatch({type: "USER_LOGOUT"});

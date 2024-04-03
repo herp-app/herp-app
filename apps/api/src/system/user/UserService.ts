@@ -27,6 +27,7 @@ class UserService {
     private _userSchema: ContentSchema;
     private _roleSchema: ContentSchema;
     private _userDevicesSchema: ContentSchema;
+    private _userApiKeysSchema: ContentSchema;
 
     /**
      * Creates an instance of ContentService.
@@ -38,6 +39,7 @@ class UserService {
         this._userSchema = contents.find((item) => item.bundle.toString() === 'system' && item.entity === 'users');
         this._roleSchema = contents.find((item) => item.bundle.toString() === 'system' && item.entity === 'roles');
         this._userDevicesSchema = contents.find((item) => item.bundle.toString() === 'system' && item.entity === 'userDevicesLoggedIn');
+        this._userApiKeysSchema = contents.find((item) => item.bundle.toString() === 'system' && item.entity === 'userApiKeys');
     }
 
     public static getInstance(): UserService {
@@ -241,10 +243,33 @@ class UserService {
                 .deleteDocumentHardById(this._userDevicesSchema.name.replace("Content__", ""), String(token._hid));
             }
         }
+    }
 
 
+    public async getApiKeyData(data: {keyId: string}): Promise<{secret: string, name: string, _hid: string, user: User}> {
+        const {keyId} = data;
 
 
+        // get api key entry by keyId
+        const apiKey = await MongoAdapter
+            .getInstance()
+            .findDocumentById(
+                this._userApiKeysSchema.name.replace("Content__", ""), 
+                keyId,
+                null,
+                {
+                    paths: [["createdBy"]],
+                });
+
+        if (apiKey.deleted) {
+            throw Error("Unauthenticated");
+        }
+
+        const user = new User(apiKey.createdBy as IUser, this._userSchema);
+        return {
+            ...apiKey as {secret: string, name: string, _hid: string},
+            user,
+        }
     }
 }
 

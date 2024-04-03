@@ -64,7 +64,7 @@ export function routeUsers(fastify: FastifyInstance) {
                 await request.jwtVerify({onlyCookie: true});
                 const user = await UserService.getInstance().getUserById(request.user["id"]);
                 setTimeout(async () => {
-                    await UserService.getInstance().logoutRefreshToken({refreshToken: request.cookies["x-refreshToken"], user})
+                    await UserService.getInstance().logoutRefreshToken({refreshToken: request.cookies["x-refreshToken"], user});
                 }, 1000);
             } catch (e) {}
             reply.clearCookie('x-refreshToken').send({ message: 'Logged out successfully' });
@@ -112,8 +112,6 @@ export function routeUsers(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             reply.status(200).send({
                 user: request.User.getValuesSave(),
-                // @todo FETCH ADMIN MODE HERE
-                adminMode: true,
             });
         }
     });

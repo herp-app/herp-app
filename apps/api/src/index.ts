@@ -31,6 +31,7 @@ import DisplayService from "./system/displays/DisplayService";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations";
 import PersonaService from "./system/personas/PersonaService";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations";
+import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations";
 
 
 // Load server configurations
@@ -59,6 +60,7 @@ const start = async () => {
     userSystemConfiguration();
     roleSystemConfiguration();
     userDevicesLoggedInSystemConfiguration();
+    userApiKeysSystemConfiguration();
     nodeTypeMetaSystemConfiguration();
     filterSystemConfiguration();
     personaSystemConfiguration();
