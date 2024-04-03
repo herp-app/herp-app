@@ -241,7 +241,7 @@ describe("Test ContentResolver", () => {
 
             expect.assertions(1);
             try {
-                const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: exampleContent});
+                const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: exampleContent,});
             } catch (e) {
                 expect(e).toBeInstanceOf(Error);
             }

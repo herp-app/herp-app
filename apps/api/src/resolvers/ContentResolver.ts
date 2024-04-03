@@ -301,7 +301,7 @@ class ContentResolver {
 
         // Allow overriding of createdBy Fields with permission
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
-        if (overrideDatePermissionChecker.hasAccessStrict(contentToCreate)) {
+        if (!overrideDatePermissionChecker.hasAccessStrict(contentToCreate)) {
             contentToCreate = schema.build({
                 createdBy: user.values, 
                 updatedBy: user.values, 
