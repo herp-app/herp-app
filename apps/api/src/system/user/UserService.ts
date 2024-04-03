@@ -265,10 +265,12 @@ class UserService {
             throw Error("Unauthenticated");
         }
 
-        const user = new User(apiKey.createdBy as IUser, this._userSchema);
+        const user = this._userSchema.build(apiKey.createdBy as IValues, undefined, { validationMode: ValidationMode.saveLoad });
+        const userData = user.values as IUser;
+
         return {
             ...apiKey as {secret: string, name: string, _hid: string},
-            user,
+            user: new User(userData, this._userSchema),
         }
     }
 }
