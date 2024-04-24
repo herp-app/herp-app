@@ -44,7 +44,8 @@
     "reactflow": "^11.9.2",
     "socket.io-client": "^4.5.1",
     "typescript": "^4.7.4",
-    "yup": "^1.0.2"
+    "yup": "^1.0.2",
+    "herp-types": "workspace:*"
   },
   "scripts": {
     "dev": "react-scripts start",

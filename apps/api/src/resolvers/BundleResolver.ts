@@ -146,7 +146,7 @@ class BundleResolver {
         const bundleToReturn = await BundleService.getInstance().createBundle(bundleToCreate.values as IBundle);
 
          // Trigger events
-         SocketService.getInstance().getNamespace("events").sendEvent({eventName: "bundles:update", payload: new Date()});
+         SocketService.getInstance().getNamespace("events").emit("bundles:update", new Date());
 
 
 
@@ -177,7 +177,7 @@ class BundleResolver {
         const bundleToReturn = await BundleService.getInstance().updateBundle(id, bundleUpdateData.values);
         
         // Trigger events
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "bundles:update", payload: new Date()});
+        SocketService.getInstance().getNamespace("events").emit("bundles:update", new Date());
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn.values);
     }

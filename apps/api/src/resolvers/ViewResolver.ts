@@ -331,7 +331,7 @@ class ViewResolver {
         const updateContent = contentSchema.build(updateObject, initialContent);
         const contentToReturn = await ContentService.getInstance().update(update._hid.toString(), updateContent);
 
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
+        SocketService.getInstance().getNamespace("events").emit("content:update", {id: contentToReturn._hid.toString(), date: new Date()});
 
         return contentToReturn.getValuesSave();
     }

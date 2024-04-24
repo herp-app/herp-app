@@ -170,7 +170,7 @@ class PersonaResolver {
         const output = await this._populatePrimaryMenu({data: personaCreated});
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "personas:update", payload: new Date()});
+        SocketService.getInstance().getNamespace("events").emit("personas:update", new Date());
 
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -197,7 +197,7 @@ class PersonaResolver {
 
         const output = await this._populatePrimaryMenu({data: personaUpdated});
 
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "personas:update", payload: new Date()});
+        SocketService.getInstance().getNamespace("events").emit("personas:update", new Date());
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }

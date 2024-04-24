@@ -1,0 +1,13 @@
+{
+    "name": "herp-types",
+    "version": "0.0.1",
+    "dependencies": {
+      "typescript": "latest"
+    },
+    "types": "./src/types.ts",
+    "main": "./src/types.ts",
+    "exports":  {
+      ".": "./src/types.ts",
+      "./namespaceEvents": "./src/namespaceEvents.ts"
+    }
+  }

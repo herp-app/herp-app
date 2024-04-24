@@ -3,6 +3,7 @@ import { getServerConfigs } from "../../serverconfig";
 import * as _ from "lodash";
 import { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
+import {createHash} from "crypto";
 
 // Console logging
 export const consoleLog = function(...args: any[]) {
@@ -149,3 +150,14 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
     
     return runner(obj); // return the inner function result
   }
+
+
+export function generateChecksum(object) {
+    // Convert object to JSON string
+    const jsonString = JSON.stringify(object, Object.keys(object).sort());
+    
+    // Create a hash using SHA-256
+    const hash = createHash('sha256');
+    hash.update(jsonString);
+    return hash.digest('hex');
+}

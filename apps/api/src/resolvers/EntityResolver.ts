@@ -163,7 +163,7 @@ class EntityResolver {
         const entityToReturn = await EntityService.getInstance().createEntity(entityToCreate.values as IEntity);
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "entities:update", payload: new Date()});
+        SocketService.getInstance().getNamespace("events").emit("entities:update", new Date());
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
     }
@@ -190,7 +190,7 @@ class EntityResolver {
         const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values);
         
         // Trigger events
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "entities:update", payload: new Date()});
+        SocketService.getInstance().getNamespace("events").emit("entities:update", new Date());
         
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
     }

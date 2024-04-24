@@ -82,10 +82,23 @@ const Authenticate = () => {
     }} />
 }
 
+const useRefreshToken = () => {
+    const {dispatch} = React.useContext(UsersContext);
+    
+    return async () => {
+        const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
+        if (authToken?.data?.token) {
+            dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+            return authToken.data.token;
+        }
+
+        dispatch({type: "USER_LOGOUT"});
+    }
+};
 
 const Login = (props: any) => {
-    const {user, authToken, authenticated, dispatch, tokenRefreshPing} = React.useContext(UsersContext);
-
+    const {user, authToken, authenticated, dispatch} = React.useContext(UsersContext);
+    const refreshToken = useRefreshToken();
     // Get User Info after token is created
     useEffect(() => {
         const loadUserData = async () => {
@@ -113,36 +126,33 @@ const Login = (props: any) => {
         return;
     }, [authToken, user, dispatch]);
 
-    React.useEffect(() => {
-        // Register axios hook once
+    useEffect(() => {
         axios.interceptors.response.use((response) => {
             return response;
-          }, async (error) => {
-              switch (error.response.status) {
-                  case 401:
-                    // refresh token
-                    if (String(error.request.responseURL).endsWith("/users/refresh")) {
-                        dispatch({type: "USER_LOGOUT"});
-                        return;
-                    }
-                    try {
-                        const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
-                        if (authToken.data.token) {
-                            dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-                        } else {
+        }, async (error) => {
+            if (error?.response?.status) {
+                switch (error.response.status) {
+                      case 401:
+                        // refresh token
+                        if (String(error.request.responseURL).endsWith("/users/refresh")) {
+                            dispatch({type: "USER_LOGOUT"});
+                            return;
+                        }
+                        try {
+                            await refreshToken();
+                        } catch (e) {
+                            // otherwise logout
                             dispatch({type: "USER_LOGOUT"});
                         }
-                    } catch (e) {
-                        // otherwise logout
-                        dispatch({type: "USER_LOGOUT"});
-                    }
-
-
-                    break;
+                        break;
+                }
             }
+            
             return Promise.reject(error);
         });
-    }, [dispatch, tokenRefreshPing]);
+        
+    }, []);
+
 
     if (authToken && user._hid) {
         return(
@@ -173,7 +183,7 @@ const Login = (props: any) => {
 };
 
 export default Login;
-
+export { useRefreshToken };
 
 function LoginForm() {
     const userStore = React.useContext(UsersContext);

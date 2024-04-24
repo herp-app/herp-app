@@ -328,7 +328,7 @@ class ContentResolver {
         WorkflowTriggerService.getInstance().trigger(ContentDidCreateNode, {content: contentToReturn, user}, user);
 
         // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
+        SocketService.getInstance().getNamespace("events").emit("content:update", {id: contentToReturn._hid.toString(), date: new Date()});
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(contentToReturn);
     }
@@ -394,7 +394,7 @@ class ContentResolver {
         WorkflowTriggerService.getInstance().trigger(ContentDidUpdateNode, {content: updatedContent, user}, user);
 
         // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: updatedContent._hid.toString(), date: new Date()}});
+        SocketService.getInstance().getNamespace("events").emit("content:update", {id: updatedContent._hid.toString(), date: new Date()});
 
         return contentToReturnWithPermission;
     }
@@ -430,7 +430,7 @@ class ContentResolver {
 
 
         // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: updatedContent._hid.toString(), date: new Date()}});
+        SocketService.getInstance().getNamespace("events").emit("content:update", {id: updatedContent._hid.toString(), date: new Date()});
         
         return contentToReturnWithPermission;
     }

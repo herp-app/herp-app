@@ -162,7 +162,7 @@ class MenuResolver {
         const output = await this._populateAction({data: menuCreated});
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "menus:update", payload: new Date()});
+        SocketService.getInstance().getNamespace("events").emit("menus:update", new Date());
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -193,7 +193,7 @@ class MenuResolver {
 
         const output = await this._populateAction({data: menuUpdated});
 
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "menus:update", payload: new Date()});
+        SocketService.getInstance().getNamespace("events").emit("menus:update", new Date());
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }

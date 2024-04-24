@@ -3,10 +3,9 @@ import * as http from 'http';
 import { DefaultEventsMap } from "socket.io/dist/typed-events";
 import User from "../../system/user/User";
 import DefaultNamespace from "./namespaces/DefaultNamespace";
-import EventsNamespace from "./namespaces/EventsNamespace";
-import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
-import ContextsNamespace from "./namespaces/ContextNamespace";
 import * as Configs from '../../serverconfig';
+import TestNamespace from "./namespaces/TestNamespace";
+import EventsNamespace from "./namespaces/EventsNamespace";
 
 declare module 'socket.io' {
     interface Socket {
@@ -14,15 +13,10 @@ declare module 'socket.io' {
     }
 }
 
-export type SocketEvents<O> = {
-    [P in keyof O]: (set: O[P]) => void;
-};
-
 interface INamespaces {
     default: DefaultNamespace;
     events: EventsNamespace;
-    formCollaboration: FormCollaborationNamespace;
-    contexts: ContextsNamespace;
+    test: TestNamespace;
 }
 
 /**
@@ -69,8 +63,7 @@ class SocketService {
         this._namespaces = {
             default: new DefaultNamespace(this._io),
             events: new EventsNamespace(this._io),
-            formCollaboration: new FormCollaborationNamespace(this._io),
-            contexts: new ContextsNamespace(this._io),
+            test: new TestNamespace(this._io),
         };
     }
 
