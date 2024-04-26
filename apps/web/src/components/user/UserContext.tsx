@@ -1,5 +1,5 @@
 import React from 'react';
-import IUser from './IUser';
+import {IUser} from 'herp-types/src/dataTypes';
 import Axios from "axios";
 import produce from 'immer';
 import { useQueryClient } from '@tanstack/react-query'

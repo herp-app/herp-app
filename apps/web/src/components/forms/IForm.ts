@@ -4,7 +4,7 @@ import { IField } from "../fields/IFields";
 import { ISchema } from "../fields/ISchema";
 import { LayoutField } from "../layout/ILayout";
 import { FieldPath } from "../menus/IMenu";
-import IUser from "../user/IUser";
+import {IUser} from 'herp-types/src/dataTypes';
 import { IBundle } from "../../sections/admin/bundles/IBundle";
 
 export interface IEntity extends IValues {

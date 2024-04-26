@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { useCallback, useEffect } from "react";
 import axios from "axios";
 import AvatarMui from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
@@ -54,24 +54,14 @@ const Form = styled("form")(({theme}) => ({
 }));
 
 const Authenticate = () => {
-    const {dispatch, authenticated} = React.useContext(UsersContext);
-
+    const {authenticated} = React.useContext(UsersContext);
+    const refresh = useRefreshToken();
 
     React.useEffect(() => {
-        const refresh = async () => {
-            try {
-                const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {}, { withCredentials: true });
-
-                dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-            } catch (e) {
-                // otherwise logout
-                dispatch({type: "USER_LOGOUT"});
-            }
-        };
         if (authenticated === undefined) {
             refresh();
         }
-    }, [dispatch, authenticated]);
+    }, [refresh, authenticated]);
 
     return <CircularProgress size={48} sx={{
         position: 'absolute',
@@ -82,18 +72,35 @@ const Authenticate = () => {
     }} />
 }
 
+let refreshRequest: Promise<string> | undefined;
 const useRefreshToken = () => {
     const {dispatch} = React.useContext(UsersContext);
     
-    return async () => {
-        const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
-        if (authToken?.data?.token) {
-            dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-            return authToken.data.token;
+    return useCallback(async () => {
+        if (!refreshRequest) {
+            refreshRequest = new Promise((resolve, reject) => {
+                axios.post(`${Config.backend_uri}/users/refresh`, {}).then(authToken => {
+                    if (authToken?.data?.token) {
+                        dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+                        resolve(authToken.data.token);
+                        return;
+                    }
+            
+                    dispatch({type: "USER_LOGOUT"});
+                }).catch(error => {
+                    reject(error);
+                });
+            });
         }
 
-        dispatch({type: "USER_LOGOUT"});
-    }
+        // reset itself after resolving
+        refreshRequest.then(() => {
+            console.log("REset itself");
+            refreshRequest = undefined;
+        });
+
+        return refreshRequest;
+    }, [dispatch]);
 };
 
 const Login = (props: any) => {
@@ -124,7 +131,7 @@ const Login = (props: any) => {
 
         loadUserData();
         return;
-    }, [authToken, user, dispatch]);
+    }, [authToken, user, dispatch, refreshToken]);
 
     useEffect(() => {
         axios.interceptors.response.use((response) => {
@@ -139,7 +146,12 @@ const Login = (props: any) => {
                             return;
                         }
                         try {
-                            await refreshToken();
+                            const token = await refreshToken();
+                            if (token) {
+                                // Retry the original request
+                                error.config.headers['Authorization'] = `Bearer ${token}`;
+                                return axios(error.config);
+                            }
                         } catch (e) {
                             // otherwise logout
                             dispatch({type: "USER_LOGOUT"});
@@ -151,7 +163,7 @@ const Login = (props: any) => {
             return Promise.reject(error);
         });
         
-    }, []);
+    }, [dispatch, refreshToken]);
 
 
     if (authToken && user._hid) {

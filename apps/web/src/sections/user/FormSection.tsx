@@ -14,7 +14,6 @@ import SaveIcon from '@mui/icons-material/Save';
 import { t } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
-import { useWebSocket } from "../../utils/useWebSocket";
 import { useSearchParams } from "react-router-dom";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
@@ -24,6 +23,7 @@ import { getSchemaValidation } from "../../components/forms/SchemaValidator";
 import { ISchema } from "../../components/fields/ISchema";
 import { getBundleName } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
+import useSystemEvents from "../../utils/socket/useSystemEvents";
 
 type Props = {
     form: {
@@ -81,13 +81,11 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
 
     // Reload content when content:update appears
-    useWebSocket<{id: string}>((updateEvent) => {
+    useSystemEvents("content:update", (updateEvent) => {
         if (updateEvent && updateEvent.id === contentId) {
             reloadValues();
         }
-    }, "content:update", "/events");
-
-
+    });
 
     const collaborationId = !configuration ? undefined
         : contentId ? configuration._hid + "__" + contentId

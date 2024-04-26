@@ -2,16 +2,8 @@ import { FieldPath } from "../schemas/ISchema";
 import Form from "../forms/Form";
 import { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
+import { IFormStateCollaborationAction } from "herp-types/src/dataTypes";
 
-interface IFormStateCollaborationAction {
-    source: "local" | "server";
-    type: string;
-    fieldPath: FieldPath;
-    userId?: string;
-    collaborationId: string;
-    meta?: {[key: string]: unknown};
-    excluded?: boolean;
-}
 
 export interface IFormStateCollaborationActionValue extends IFormStateCollaborationAction {
     type: "SET_VALUE";

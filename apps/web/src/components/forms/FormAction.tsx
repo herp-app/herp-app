@@ -5,7 +5,6 @@ import { getUntrackedObject } from 'react-tracked';
 import { getSchemaValidation } from "./SchemaValidator";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { socketSend } from "../../utils/useWebSocket";
-import { CollaborationEventsClient } from "./collaboration/IFormCollaborationShared";
 import { IFieldDocument } from "../fields/types/IFieldDocuments";
 import { IFieldBlock } from "../fields/types/IFieldBlock";
 import { IField } from "../fields/IFields";
@@ -15,6 +14,7 @@ import { isEqual } from "lodash";
 import { useDataContextSet } from "../../app/dataContext/DataContext";
 import { Button } from "@mui/material";
 import T from "../translation/Translation";
+import { CollaborationEventsClient } from "herp-types";
 
 export const emptyValue = (field: IField) => {
     if (!field) {

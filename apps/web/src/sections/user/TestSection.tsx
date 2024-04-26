@@ -2,7 +2,7 @@ import { Button, Grid, Typography } from "@mui/material";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
-import T, { t } from "../../components/translation/Translation";
+import { t } from "../../components/translation/Translation";
 import { useState } from "react";
 import { useSocket } from "../../utils/useSocket";
 

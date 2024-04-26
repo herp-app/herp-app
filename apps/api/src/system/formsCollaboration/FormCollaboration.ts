@@ -1,8 +1,7 @@
 import BaseCollection, { IValues } from "../fields/BaseCollection";
-import User, { IUser } from "../user/User";
+import { IUser } from "../user/User";
 import FormCollaborationSchema from "./FormCollaborationSchema";
 import { FormStateCollaborationActions } from "./IFormsCollaborations";
-import Form, { IForm } from "../forms/Form";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 
 

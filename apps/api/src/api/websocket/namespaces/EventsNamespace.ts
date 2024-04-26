@@ -1,4 +1,4 @@
-import { SystemEventServer, SystemEventsClient } from "herp-types";
+import { SystemEventsServer, SystemEventsClient } from "herp-types";
 import NamespaceSocket from "../NamespaceSocket";
 
 
@@ -9,7 +9,7 @@ import NamespaceSocket from "../NamespaceSocket";
  * @class EventNamespace
  * @extends {NamespaceSocket}
  */
-export default class EventNamespace extends NamespaceSocket<SystemEventsClient, SystemEventServer> {
+export default class EventNamespace extends NamespaceSocket<SystemEventsClient, SystemEventsServer> {
 
     constructor(ws) {
         super(ws, "/events");

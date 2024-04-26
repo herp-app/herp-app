@@ -10,11 +10,11 @@ import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
-import { useWebSocket } from '../../../../../utils/useWebSocket';
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import { getHid, getLabel } from '../../../../../utils/helper';
 import useContentById from '../../../../../utils/useContentById';
 import { has } from 'lodash';
+import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 
 export interface ReferenceOption {
     name: string;
@@ -62,12 +62,12 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     }, [value, reloadOption, fieldValue]);
 
     // When content updates then reload new values
-    useWebSocket<{id: string}>((updateEvent) => {
+    useSystemEvents("content:update", (updateEvent) => {
         if (updateEvent && updateEvent.id !== value) {
             return;
         }
         reloadOption();
-    }, "content:update", "/events");
+    });
 
 
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};

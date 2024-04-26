@@ -4,7 +4,7 @@ import { useMemo } from 'react';
 import { IValues } from '../../../../app/IApp';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import IUser from '../../../user/IUser';
+import {IUser} from 'herp-types/src/dataTypes';
 import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
 import { IFieldReference } from '../../types/IFieldReference';
 import UserAvatar from '../../../user/UserAvatar';

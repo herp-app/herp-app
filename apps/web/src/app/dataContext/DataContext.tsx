@@ -4,10 +4,10 @@ import produce from 'immer';
 import { IDataContextState } from './IDataContext';
 import { IValues } from '../IApp';
 import { UsersContext } from '../../components/user/UserContext';
-import IUser from '../../components/user/IUser';
 import { useWebSocket } from '../../utils/useWebSocket';
 import { isEqual } from 'lodash';
 import { ISchema } from '../../components/fields/ISchema';
+import {IUser} from 'herp-types/src/dataTypes';
 
 function generateToken(n: number = 32): string {
     var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';

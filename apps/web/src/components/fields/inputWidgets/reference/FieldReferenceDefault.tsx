@@ -7,7 +7,6 @@ import { IValues } from '../../../../app/IApp';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
-import { useWebSocket } from '../../../../utils/useWebSocket';
 import { IFilter } from '../../../filter/IFilter';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -19,6 +18,7 @@ import { IFieldReference } from '../../types/IFieldReference';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { Query } from "mingo";
 import { has } from 'lodash';
+import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 
 interface IFieldReferenceDefaultConfiguration extends IValues {
     labelField?: string;
@@ -137,11 +137,11 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
 
 
     // LIsten to content update
-    useWebSocket<{id: string}>((updateEvent) => {
+    useSystemEvents("content:update", (updateEvent) => {
         if (updateEvent && updateEvent.id.startsWith(field.reference.type) && optionsList) {
             reloadReferenceList();
       }
-    }, "content:update", "/events");
+    })
 
     // Adornments handling
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};

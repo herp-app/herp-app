@@ -8,7 +8,6 @@ import { IFieldsInputWidgetProps, IFieldWidget } from '../../../IFields';
 import { IFieldReferenceBackwards } from '../../../types/IFieldReferenceBackwards';
 import AddIcon from "@mui/icons-material/Add";
 import ReferenceBackwardsSelectionModal from './ReferenceBackwardsSelectionModal';
-import { useWebSocket } from '../../../../../utils/useWebSocket';
 import { getHid, getLabel, isOfType } from '../../../../../utils/helper';
 import { useFormState } from '../../../../forms/formContext/FormContext';
 import useContent from '../../../../../utils/useContent';
@@ -17,6 +16,7 @@ import ReferenceBackwardsItem from './ReferenceBackwardsItem';
 import Config from '../../../../../Config';
 import { useNotificationDispatch } from '../../../../notifications/NotificationContext';
 import HtmlComment from '../../../../../utils/HtmlComment';
+import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 
 
 
@@ -56,11 +56,11 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     );
 
     // Reload the values when items updated to keep the list up to date
-    useWebSocket<{id: string}>((updateEvent) => {
+    useSystemEvents("content:update", (updateEvent) => {
         if (updateEvent?.id.startsWith(referenceField.reference.type)) {
             reloadValues();
         }
-    }, "content:update", "/events");
+    });
     
     const isAddable = (): boolean => {
         if (multipleField?.options?.max && multipleField.options.max === values?.length) {

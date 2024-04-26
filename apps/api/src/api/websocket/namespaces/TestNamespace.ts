@@ -1,7 +1,12 @@
 import NamespaceSocket from "../NamespaceSocket";
-import { TestEventServer, TestEventsClient } from "herp-types";
 
-
+type  TestEventsClient = {
+    counter: { payload: number };
+    second: { mum: string };
+};
+type  TestEventServer = {
+    counter: { payload: number };
+ };
 
 /**
  * Class to send herp system Tests over the socket server under the /tests namespace

@@ -2,8 +2,8 @@ import { useEffect, useRef } from 'react';
 import IMenu from './IMenu';
 import ListMenu from './list/ListMenu';
 import { useMenuDispatch, useMenuState } from './MenuContext';
-import { useWebSocket } from '../../utils/useWebSocket';
 import useConfiguration from '../../utils/useConfiguration';
+import useSystemEvents from '../../utils/socket/useSystemEvents';
 
 type MenuProps = {
     startItemHid: string;
@@ -26,12 +26,12 @@ const Menu = (props: MenuProps) => {
 
 
     // Load all menus on rendering from backend
-    useWebSocket<string, string>((menusUpdateEvent) => {
-        if (menusUpdateEvent && menusUpdateEvent !== lastUpdateEvent.current) {
+    useSystemEvents("menus:update", (menusUpdateEvent) => {
+        if (menusUpdateEvent && menusUpdateEvent.toString() !== lastUpdateEvent.current) {
             reloadMenu();
-            lastUpdateEvent.current = menusUpdateEvent;
+            lastUpdateEvent.current = menusUpdateEvent.toString();
         }
-    }, "menus:update", "/events");
+    });
 
     return <ListMenu maxDepth={maxDepth ? maxDepth + 1 : undefined} menus={menus} hid={startItemHid} />;
 

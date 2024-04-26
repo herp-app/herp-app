@@ -6,14 +6,14 @@ import { IValues } from '../../../app/IApp';
 import { ISchema } from '../../fields/ISchema';
 import { FieldPath } from '../../menus/IMenu';
 import {produce} from "immer";
-import IUser from '../../user/IUser';
+import {IUser} from 'herp-types/src/dataTypes';
 import { socketSend } from '../../../utils/useWebSocket';
 import { schemaRunner } from './schemaRunner';
 import { generateFieldState } from './generateFieldState';
-import { CollaborationEventsClient, IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionFocus, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue } from '../collaboration/IFormCollaborationShared';
 import { ValidationError } from 'yup';
 import { untrackDeep } from '../../../utils/helper';
 import { getFieldValidation } from '../SchemaValidator';
+import { CollaborationEventsClient, IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionFocus, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue } from 'herp-types';
 
 
 // Use socket events also as context events

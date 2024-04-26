@@ -1,5 +1,5 @@
 import { ISchema } from "../../components/fields/ISchema";
-import IUser from "../../components/user/IUser";
+import {IUser} from 'herp-types/src/dataTypes';
 import { HerpId, IValues } from "../IApp";
 
 export interface IContentContext {

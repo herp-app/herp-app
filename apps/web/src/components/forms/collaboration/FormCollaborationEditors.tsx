@@ -5,7 +5,7 @@ import { useWebSocket } from "../../../utils/useWebSocket";
 import { useNotificationDispatch } from "../../notifications/NotificationContext";
 import UserAvatar from "../../user/UserAvatar";
 import { useFormDispatch, useFormState } from "../formContext/FormContext";
-import { CollaborationEventsServer } from "./IFormCollaborationShared";
+import { CollaborationEventsServer } from "herp-types";
 
 
 

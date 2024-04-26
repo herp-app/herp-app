@@ -5,9 +5,9 @@ import { IView, IViewState, ViewLocalSave } from './IView';
 import * as _ from "lodash";
 import { IQuery, IValues } from '../../app/IApp';
 import useContent from '../../utils/useContent';
-import { useWebSocket } from '../../utils/useWebSocket';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
 import { isOfType } from '../../utils/helper';
+import useSystemEvents from '../../utils/socket/useSystemEvents';
 
 const localStorageKey = "views";
 
@@ -248,11 +248,11 @@ export const {
     );
 
     // Fetch data on update Event
-    useWebSocket<{id: string}>((updateEvent) => {
+    useSystemEvents("content:update", (updateEvent) => {
         if (loadedIds.current?.indexOf(updateEvent.id) >= 0) {
             refetch();
         }
-    }, "content:update", "/events");
+    });
 
     const state: IViewState = {
         data: props.data ? props.data : data ? data : {data: [], length: 0},

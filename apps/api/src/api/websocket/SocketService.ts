@@ -6,6 +6,8 @@ import DefaultNamespace from "./namespaces/DefaultNamespace";
 import * as Configs from '../../serverconfig';
 import TestNamespace from "./namespaces/TestNamespace";
 import EventsNamespace from "./namespaces/EventsNamespace";
+import ContextsNamespace from "./namespaces/ContextNamespace";
+import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
 
 declare module 'socket.io' {
     interface Socket {
@@ -16,6 +18,8 @@ declare module 'socket.io' {
 interface INamespaces {
     default: DefaultNamespace;
     events: EventsNamespace;
+    context: ContextsNamespace;
+    formCollaboration: FormCollaborationNamespace;
     test: TestNamespace;
 }
 
@@ -63,7 +67,9 @@ class SocketService {
         this._namespaces = {
             default: new DefaultNamespace(this._io),
             events: new EventsNamespace(this._io),
+            context: new ContextsNamespace(this._io),
             test: new TestNamespace(this._io),
+            formCollaboration: new FormCollaborationNamespace(this._io),
         };
     }
 

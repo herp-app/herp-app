@@ -127,7 +127,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
      * @param {Socket} socket
      * @memberof NamespaceSocket
      */
-    protected _socket(socket: Socket) {
+    protected _socket(socket: Socket<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>, DefaultEventsMap, any>) {
 
         
     }

@@ -44,7 +44,7 @@ export function useSocket<T extends EventMap, M extends keyof (T & ISocketEvents
      * 
      * @param doNotAddToPipeline tells not to set the syncSendInPipeline flag but perform a sync when the flag is still set.
      */
-    const sync = (doNotAddToPipeline: boolean = false) => {
+    const sync = useCallback((doNotAddToPipeline: boolean = false) => {
         if (!doNotAddToPipeline) {
             syncSendInPipeline.current = true;
         }
@@ -53,7 +53,7 @@ export function useSocket<T extends EventMap, M extends keyof (T & ISocketEvents
             namespaces[namesp].emit("sync", {checksum: lastChecksum.current});
             syncSendInPipeline.current = false;
         }
-    }
+    }, [namesp]);
 
     const connect = async () => {
         if (namesp && namesp !== "/") {
@@ -137,7 +137,7 @@ export function useSocket<T extends EventMap, M extends keyof (T & ISocketEvents
         }
 
         send();
-    }, [socket , type]);
+    }, [socket , type, sync]);
 
 
 

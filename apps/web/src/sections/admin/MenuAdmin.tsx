@@ -1,10 +1,10 @@
 import { useEffect, useRef } from "react";
 import IMenu from "../../components/menus/IMenu";
 import ListMenu from "../../components/menus/list/ListMenu";
-import { useWebSocket } from '../../utils/useWebSocket';
 import useConfiguration from "../../utils/useConfiguration";
 import adminMenuItems from "./adminMenuItems";
 import { useMenuDispatch, useMenuState } from "../../components/menus/MenuContext";
+import useSystemEvents from "../../utils/socket/useSystemEvents";
 
 type MenuProps = {
     startItemHid: string;
@@ -31,13 +31,12 @@ export default function MenuAdmin (props: MenuProps) {
     }, [dispatch, menusFromBackend]);
 
     // Reload menus when change event appears
-    useWebSocket<{type: string}, string>((menusUpdateEvent) => {
-        if (menusUpdateEvent && menusUpdateEvent.type !== lastUpdateEvent.current) {
+    useSystemEvents("menus:update", (menusUpdateEvent) => {
+        if (menusUpdateEvent && menusUpdateEvent.toString() !== lastUpdateEvent.current) {
             reloadMenusFromBackend();
-            lastUpdateEvent.current = menusUpdateEvent.type;
+            lastUpdateEvent.current = menusUpdateEvent.toString();
         }
-    }, "menus:update", "/events");
-
+    })
     return <ListMenu
         maxDepth={maxDepth ? maxDepth + 1 : undefined}
         menus={menus}
