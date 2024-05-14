@@ -26,9 +26,9 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
     });
 
         // Get current Values
-        fastify.route<{Params: { collaborationId: string; }}>({
+        fastify.route<{Params: { collaborationId: string; formId: string; }}>({
             method: 'GET',
-            url: '/api/formsCollaboration/:collaborationId',
+            url: '/api/formsCollaboration/:collaborationId/:formId',
             schema: {
                 description: 'Get current values of a collaboration form',
                 tags: ['formsCollaboration'],
@@ -43,16 +43,16 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
                 },
             },
             handler: async function (request, reply) {
-                const result = await FormCollaborationResolver.getInstance().getFormCollaboration(request.params.collaborationId, request.User);
+                const result = await FormCollaborationResolver.getInstance().getFormCollaboration({collaborationId: request.params.collaborationId, formId: request.params.formId, user: request.User});
                 reply.status(200).send(result);
             }
         });
 
 
     // Get current Values
-    fastify.route<{Params: { collaborationId: string; }}>({
+    fastify.route<{Params: { collaborationId: string; formId: string; }}>({
         method: 'GET',
-        url: '/api/formsCollaboration/:collaborationId/values',
+        url: '/api/formsCollaboration/:collaborationId/:formId/values',
         schema: {
             description: 'Get current values of a collaboration form',
             tags: ['formsCollaboration'],
@@ -67,14 +67,14 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            const result = await FormCollaborationResolver.getInstance().getValues(request.params.collaborationId, request.User);
+            const result = await FormCollaborationResolver.getInstance().getValues(request.params.collaborationId, request.params.formId, request.User);
             reply.status(200).send(result);
         }
     });
 
-    fastify.route<{Params: { collaborationId: string; }}>({
+    fastify.route<{Params: { collaborationId: string; formId: string; }}>({
         method: 'PUT',
-        url: '/api/formsCollaboration/:collaborationId/values',
+        url: '/api/formsCollaboration/:collaborationId/:formId/values',
         schema: {
             description: 'Set Values to a collaboration and notify all participants',
             tags: ['formsCollaboration'],
@@ -89,7 +89,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            const result = await FormCollaborationResolver.getInstance().setValue(request.params.collaborationId, request.body as IValues, request.User);
+            const result = await FormCollaborationResolver.getInstance().setValue(request.params.collaborationId, request.params.formId, request.body as IValues, request.User);
             reply.status(200).send(result);
         }
     });

@@ -5,12 +5,13 @@ import Schema from "../system/schemas/Schema";
 import { partialSchema } from "../system/schemas/SchemaUtils";
 import FormCollaboration, { IFormCollaboration } from "../system/formsCollaboration/FormCollaboration";
 import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService";
-import { FormStateCollaborationActions } from "../system/formsCollaboration/IFormsCollaborations";
 import PermissionService from "../system/permissions/PermissionService";
 import User from "../system/user/User";
 import FormCollaborationEventNode from "../system/workflows/nodes/nodeTypes/types/trigger/FormCollaborationEventNode";
 import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
 import { isEqual } from "lodash";
+import { FormStateCollaborationActions, IFormStateServer } from "herp-types";
+import { IFormEditor } from "herp-types/src/dataTypes";
 
 
 class FormCollaborationResolver {
@@ -54,43 +55,51 @@ class FormCollaborationResolver {
         return FormCollaborationResolver.instance;
     }
 
-    
-
     /**
-     * Joins an user to a collaboration
-     *
-     * @param {string} collaborationId
-     * @param {{user: User, formId: string, initialContent?: IValues}} data
-     * @return {*}  {Promise<FormCollaboration>}
-     * @memberof FormCollaborationResolver
+     * Returns the state of a collaboration
      */
-    public async join(collaborationId: string, data: {user: User, formId: string, initialContent?: IValues}): Promise<FormCollaboration> {
-        const {user} = data;
+    public async getCollaborationStateById(params: {
+        collaborationId: string, 
+        formId: string, 
+        initialContent?: IValues, 
+        user: User,
+    }): Promise<IFormStateServer> {
+        const {user, collaborationId, formId, initialContent} = params;
         const roles = await user.getRoles();
 
         // check join permission
         PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
+        let collaboration = FormCollaborationService.getInstance().getFormCollaboration({collaborationId, formId, initialContent});
 
-        return await FormCollaborationService.getInstance().join(collaborationId, data);
-    }
+        // get permissions for content of collaboration
+        const form = await collaboration.form.getPopulatedData();
+        const formEntity = await form.entity.getPopulatedData();
+        const formBundle = await formEntity.bundle.getPopulatedData();
+        const contentReadPermission  = PermissionService.getInstance().createPermission({
+            label: "Content Permission",
+            type: "allow",
+            schema: `Content__${formBundle.name}__${formEntity.name}`,
+            actions: ["read"]
+        });
+        const contentReadChecker = PermissionService.getInstance().permission(contentReadPermission, roles);
+        const currentValues = await this._getValuesContent(collaborationId, formId, user);
+        const disallowedFieldPaths = contentReadChecker.getNotPermittedFieldPaths(currentValues);
 
-
-    /**
-     * Leaves a collaboration for a user
-     *
-     * @param {string} collaborationId
-     * @param {{user: User}} data
-     * @return {*}  {Promise<FormCollaboration>}
-     * @memberof FormCollaborationResolver
-     */
-    public async leave(collaborationId: string, data: {user: User}): Promise<FormCollaboration> {
-        const {user} = data;
-        const roles = await user.getRoles();
-
-        // check join permission
-        PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
-
-        return await FormCollaborationService.getInstance().leave(collaborationId, data);
+        // Check every event if the user has permission to read the field path
+        let events: IFormCollaboration["contextEvents"] = [];
+        for (const event of collaboration.getContextEvents()) {
+            const isDisallowed = disallowedFieldPaths.find(p => isEqual(p, event.fieldPath));
+            if (!isDisallowed) {
+                events.push(event);
+            }
+        }
+        
+        return {
+            collaborationId: collaborationId,
+            contextEvents: events,
+            collaborators: await collaboration.getCollaborators()  as IFormEditor[],
+            presence: await collaboration.getPresence() as IFormEditor[],
+        }
     }
 
 
@@ -120,12 +129,13 @@ class FormCollaborationResolver {
      * @return {*}  {Promise<FormCollaboration>}
      * @memberof FormCollaborationResolver
      */
-    public async getFormCollaboration(collaborationId: string, user: User): Promise<IFormCollaboration> {
+    public async getFormCollaboration(params: {collaborationId: string, formId: string, initialContent?: IValues, user: User}): Promise<IFormCollaboration> {
+        const {collaborationId, formId, initialContent, user} = params;
         const roles = await user.getRoles();
 
         // check join permission
         const permissionReadChecker = PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
-        let collaboration = FormCollaborationService.getInstance().getFormCollaboration(collaborationId);
+        let collaboration = FormCollaborationService.getInstance().getFormCollaboration({collaborationId, formId, initialContent});
 
         // get permissions for content of collaboration
         const form = await collaboration.form.getPopulatedData();
@@ -138,7 +148,7 @@ class FormCollaborationResolver {
             actions: ["read"]
         });
         const contentReadChecker = PermissionService.getInstance().permission(contentReadPermission, roles);
-        const currentValues = await this._getValuesContent(collaborationId, user);
+        const currentValues = await this._getValuesContent(collaborationId, formId, user);
         const disallowedFieldPaths = contentReadChecker.getNotPermittedFieldPaths(currentValues);
 
         // Check every event if the user has permission to read the field path
@@ -166,16 +176,18 @@ class FormCollaborationResolver {
      * @return {*}  {Promise<FormStateCollaborationActions>}
      * @memberof FormCollaborationResolver
      */
-    public async addEvent(message: FormStateCollaborationActions, user: User): Promise<FormStateCollaborationActions> {
+    public async addEvent(params: {collaborationId: string, formId: string, message: FormStateCollaborationActions, initialContent?: IValues, user: User}): Promise<FormStateCollaborationActions> {
+        const {collaborationId, formId, message, initialContent, user} = params;
         const roles = await user.getRoles();
 
-        this._workflowTriggerDataBefore[message.collaborationId] = await this._getValuesContent(message.collaborationId, user);
+        this._workflowTriggerDataBefore[message.collaborationId] = await this._getValuesContent(message.collaborationId, formId, user);
 
         // check change permission
         PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
-
+        
         // check permission on the set path
-        const form = await FormCollaborationService.getInstance().getFormCollaboration(message.collaborationId).form.getPopulatedData();
+        const collaboration = FormCollaborationService.getInstance().getFormCollaboration({collaborationId, formId, initialContent});
+        const form = await collaboration.form.getPopulatedData();
         const formEntity = await form.entity.getPopulatedData();
         const formBundle = await formEntity.bundle.getPopulatedData();
         const pathPermission = PermissionService.getInstance().createPermission({
@@ -188,8 +200,8 @@ class FormCollaborationResolver {
 
         PermissionService.getInstance().checkPermission(pathPermission, roles);
         
-        await FormCollaborationService.getInstance().addEvent(message);
-
+        collaboration.addEvent(message);
+        
         // trigger workflow event nodes
         if (
             message.type === "SET_VALUE" ||
@@ -200,13 +212,10 @@ class FormCollaborationResolver {
                 clearTimeout(this._workflowTriggerTimeout[message.collaborationId]);
             }
 
-
-
-    
             this._workflowTriggerTimeout[message.collaborationId] = setTimeout(async () => {
                 try {
-                    const partialFormData = await this._getValuesContent(message.collaborationId, user);
-                    const formId = new Schema("formId").load(FormCollaborationEventNode.metaDataSchema.inputs.formId).build({formId: form._hid.toString(), collaborationId: message.collaborationId});
+                    const partialFormData = await this._getValuesContent(message.collaborationId, formId, user);
+                    const formIdBc = new Schema("formId").load(FormCollaborationEventNode.metaDataSchema.inputs.formId).build({formId: form._hid.toString(), collaborationId: message.collaborationId});
                     await WorkflowTriggerService
                         .getInstance()
                         .trigger(
@@ -214,7 +223,7 @@ class FormCollaborationResolver {
                             {
                                 changed: partialFormData, 
                                 unchanged: this._workflowTriggerDataBefore[message.collaborationId], 
-                                formId,
+                                formId: formIdBc,
                             }, 
                             user
                         );
@@ -237,14 +246,14 @@ class FormCollaborationResolver {
      * @return {*} 
      * @memberof FormCollaborationResolver
      */
-    public async receiveEvent(message: FormStateCollaborationActions, user: User): Promise<FormStateCollaborationActions> {
+    public async receiveEvent(message: FormStateCollaborationActions, formId: string, user: User): Promise<FormStateCollaborationActions> {
         const roles = await user.getRoles();
 
         // check read permission
         PermissionService.getInstance().checkPermission(this.permissionRead, roles);
 
         // check permission on the set path
-        const form = await FormCollaborationService.getInstance().getFormCollaboration(message.collaborationId).form.getPopulatedData();
+        const form = await FormCollaborationService.getInstance().getFormCollaboration({collaborationId: message.collaborationId, formId}).form.getPopulatedData();
         const formEntity = await form.entity.getPopulatedData();
         const formBundle = await formEntity.bundle.getPopulatedData();
         const contentReadPermission  = PermissionService.getInstance().createPermission({
@@ -254,7 +263,7 @@ class FormCollaborationResolver {
             actions: ["read"]
         });
         const contentReadChecker = PermissionService.getInstance().permission(contentReadPermission, roles);
-        const currentValues = await this._getValuesContent(message.collaborationId, user);
+        const currentValues = await this._getValuesContent(message.collaborationId, formId, user);
         const disallowedFieldPaths = contentReadChecker.getNotPermittedFieldPaths(currentValues);
 
         const isDisallowed = disallowedFieldPaths.find(p => isEqual(p, message.fieldPath));
@@ -281,7 +290,7 @@ class FormCollaborationResolver {
         let output: Array<IFormCollaboration> = [];
 
         for (const collaboration of collaborations) {
-            const collaborationWithPermission = await this.getFormCollaboration(collaboration.collaborationId, user);
+            const collaborationWithPermission = await this.getFormCollaboration({collaborationId: collaboration.collaborationId, formId: collaboration.values.form.toString(), user});
             output.push(collaborationWithPermission);
         }
 
@@ -297,7 +306,7 @@ class FormCollaborationResolver {
      * @return {*}  {Promise<IValues>}
      * @memberof FormCollaborationResolver
      */
-     private async _getValuesContent(collaborationId: string, user: User): Promise<Content> {
+     private async _getValuesContent(collaborationId: string, formId: string, user: User): Promise<Content> {
         const roles = await user.getRoles();
 
         // check collaboration read permission
@@ -306,7 +315,7 @@ class FormCollaborationResolver {
         const values = await FormCollaborationService.getInstance().getCurrentValues(collaborationId, {withEmptyValues: true}); // withEmptyValues is important to keep blocks and multiple fields visible in the frontend ui
         
         // check for content permissions
-        const form = await FormCollaborationService.getInstance().getFormCollaboration(collaborationId).form.getPopulatedData();
+        const form = await FormCollaborationService.getInstance().getFormCollaboration({collaborationId, formId}).form.getPopulatedData();
         const formEntity = await form.entity.getPopulatedData();
 
         return partialSchema(ContentService.getInstance().getContentSchemaByName(formEntity.bundle, formEntity.name)).build(values, undefined, {keepEmptyValues: true});
@@ -320,11 +329,11 @@ class FormCollaborationResolver {
      * @return {*}  {Promise<IValues>}
      * @memberof FormCollaborationResolver
      */
-    public async getValues(collaborationId: string, user: User): Promise<IValues> {
+    public async getValues(collaborationId: string, formId: string, user: User): Promise<IValues> {
         const roles = await user.getRoles();
-        const content = await this._getValuesContent(collaborationId, user);
+        const content = await this._getValuesContent(collaborationId, formId, user);
 
-        const form = await FormCollaborationService.getInstance().getFormCollaboration(collaborationId).form.getPopulatedData();
+        const form = await FormCollaborationService.getInstance().getFormCollaboration({collaborationId, formId}).form.getPopulatedData();
         const formEntity = await form.entity.getPopulatedData();
         const formBundle = await formEntity.bundle.getPopulatedData();
         const contentReadPermission  = PermissionService.getInstance().createPermission({
@@ -347,18 +356,18 @@ class FormCollaborationResolver {
      * @return {*} 
      * @memberof FormCollaborationResolver
      */
-    public async setValue(collaborationId: string, values: IValues, user: User, trigger: boolean = true): Promise<IValues> {
+    public async setValue(collaborationId: string, formId: string, values: IValues, user: User, trigger: boolean = true): Promise<IValues> {
         const events = await FormCollaborationService.getInstance().getEventsFromChangeValue(collaborationId, values, user);
         
         for (const event of events) {
-            await this.addEvent(event, user);
+            await this.addEvent({collaborationId, formId, message: event, user});
         }
 
         if (!trigger) {
             clearTimeout(this._workflowTriggerTimeout[collaborationId]);
         }
 
-        return await this.getValues(collaborationId, user);
+        return await this.getValues(collaborationId, formId, user);
     }
 
 

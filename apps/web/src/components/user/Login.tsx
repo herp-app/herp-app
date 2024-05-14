@@ -72,30 +72,30 @@ const Authenticate = () => {
     }} />
 }
 
-let refreshRequest: Promise<string> | undefined;
+let refreshRequest: Promise<string | undefined> | undefined;
 const useRefreshToken = () => {
     const {dispatch} = React.useContext(UsersContext);
     
     return useCallback(async () => {
         if (!refreshRequest) {
-            refreshRequest = new Promise((resolve, reject) => {
+            refreshRequest = new Promise<string | undefined>((resolve, reject) => {
                 axios.post(`${Config.backend_uri}/users/refresh`, {}).then(authToken => {
                     if (authToken?.data?.token) {
                         dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
                         resolve(authToken.data.token);
                         return;
                     }
-            
+                    
                     dispatch({type: "USER_LOGOUT"});
+                    resolve(undefined);
                 }).catch(error => {
-                    reject(error);
+                    resolve(undefined);
                 });
             });
         }
 
         // reset itself after resolving
         refreshRequest.then(() => {
-            console.log("REset itself");
             refreshRequest = undefined;
         });
 

@@ -4,7 +4,8 @@ import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
 import { t } from "../../components/translation/Translation";
 import { useState } from "react";
-import { useSocket } from "../../utils/useSocket";
+import { useSocketListener } from "../../utils/socket/useSocketListener";
+import { useSocketSend } from "../../utils/socket/useSocketSend";
 
 
 type Props = {
@@ -15,9 +16,11 @@ const TestSection= (props: Props) => {
 
     const [counts, setCounts] = useState<number>(0);
 
-    const send = useSocket<{counter: {payload: number}}, "counter">((message) => {
+    useSocketListener<{counter: {payload: number}}, "counter">((message) => {
         setCounts(message.payload);
-    }, "counter", "/tests")
+    }, "counter", "/tests");
+    
+    const send = useSocketSend<{counter: {payload: number}}, "counter">("counter", "/tests");
 
     return (
         <Section>

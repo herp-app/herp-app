@@ -1,4 +1,4 @@
-import { IContextData, IFormEditor, IFormStateCollaborationAction } from "./dataTypes";
+import { IContextData, IFormEditor, IFormStateCollaborationAction, IUser } from "./dataTypes";
 import { FieldPath, IValues } from "./types";
 
 // GENERIC HELPER
@@ -99,16 +99,24 @@ export interface IFormStateServer {
  }
 
 export type  CollaborationEventsClient = {
+    presence: {user: IUser, collaborationId: string, formId: string};
+    event: {collaborationId: string, formId: string, action: FormStateCollaborationActions};
+    state: {collaborationId: string, formId: string, initialContent?: IValues};
+    
+
+
+
     join: {collaborationId: string, formId: string, initialContent?: IValues};
     leave: {collaborationId: string};
-    context: FormStateCollaborationActions;
     close: {collaborationId: string};
 };
 
 export type  CollaborationEventsServer = {
     state: IFormStateServer;
     presence: {collaborationId: string; editors: Array<IFormEditor>};
-    context: FormStateCollaborationActions;
+    event: FormStateCollaborationActions;
+
+    
     error: {collaborationId: string; type: string; message: string};
     close: {collaborationId: string};
 };

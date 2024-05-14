@@ -1,7 +1,6 @@
 import { IValues } from "../fields/BaseCollection";
 import User from "../user/User";
 import FormCollaboration  from "./FormCollaboration";
-import { FormStateCollaborationActions, IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue } from "./IFormsCollaborations";
 import FormCollaborationSchema from "./FormCollaborationSchema";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import * as _ from "lodash";
@@ -11,19 +10,13 @@ import { getFieldByPath } from "../schemas/SchemaUtils";
 import Field from "../fields/Field";
 import FieldBlock from "../fields/fields/FieldBlock";
 import { isOfType } from "../utils/helper";
+import { FormStateCollaborationActions, IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue } from "herp-types";
 
 class FormCollaborationService {
     private static instance: FormCollaborationService;
     
     // holds the actual active forms
     private _forms: {[key: string]: FormCollaboration} = {};
-    private _hooks: {
-        onClose: Array<(collaborationId: string) => void>,
-        onEvent: Array<(message: FormStateCollaborationActions) => Promise<void>>,
-    } = {
-        onClose: [],
-        onEvent: [],
-    };
 
     private constructor() {}
 
@@ -40,11 +33,11 @@ class FormCollaborationService {
      * @private
      * @memberof FormsCollaborationService
      */
-     private async _loadCollaboration(props: {
+     private _loadCollaboration(props: {
          collaborationId: string,
          formId: string,
          initialContent?: IValues,
-     }): Promise<FormCollaboration> {
+     }): FormCollaboration {
          const { collaborationId, formId, initialContent } = props;
 
          // @todo validate the initial content here by loading the entity schema from the form id and building a BC of the initial content. This is for stability and safety reasons
@@ -79,11 +72,9 @@ class FormCollaborationService {
      * @return {*}  {IFormCollaborationState}
      * @memberof FormsCollaborationService
      */
-    public getFormCollaboration(collaborationId: string): FormCollaboration {
-        if (this._forms.hasOwnProperty(collaborationId)) {
-            return this._forms[collaborationId];
-        }
-        throw new Error(`There is no ongoing collaboration with the id ${collaborationId}. Please join a collaboration first.`);
+    public getFormCollaboration(params: {collaborationId: string, formId: string, initialContent?: IValues,}): FormCollaboration {
+        const {collaborationId, formId, initialContent} = params;
+        return this._loadCollaboration({collaborationId, formId, initialContent});
     }
 
 
@@ -96,6 +87,7 @@ class FormCollaborationService {
     public getAllFormCollaborations(): Array<FormCollaboration> {
         return Object.entries(this._forms).map(([key, entry]) => entry);
     }
+
     
     /**
      * Joins a User to the collaboration
@@ -105,32 +97,32 @@ class FormCollaborationService {
      * @param {User} user the user to join
      * @memberof FormsCollaborationService
      */
-    public async join(collaborationId: string, data: {user: User, formId: string, initialContent?: IValues}): Promise<FormCollaboration> {
-        const {user, formId, initialContent} = data;
-        const collaboration = await this._loadCollaboration({collaborationId, formId, initialContent});
+    // public async join(collaborationId: string, data: {user: User, formId: string, initialContent?: IValues}): Promise<FormCollaboration> {
+    //     const {user, formId, initialContent} = data;
+    //     const collaboration = await this._loadCollaboration({collaborationId, formId, initialContent});
         
-        if (collaboration.presence.find(editor => editor.user.toString() === user._hid.toString()) !== undefined) {
-            return collaboration;
-        }
+    //     if (collaboration.presence.find(editor => editor.user.toString() === user._hid.toString()) !== undefined) {
+    //         return collaboration;
+    //     }
 
-        let update = collaboration.values;
-        const newPresenceUser = new ReferenceValue<"User">(user._hid.toString());
-        newPresenceUser.setPopulatedData(user);
+    //     let update = collaboration.values;
+    //     const newPresenceUser = new ReferenceValue<"User">(user._hid.toString());
+    //     newPresenceUser.setPopulatedData(user);
 
-        // join the users data to the room
-        this._forms[collaborationId] = collaboration.schema.build(
-            {
-                ...update,
-                presence: [
-                    ...update.presence ? update.presence : [],  
-                    { user: newPresenceUser, }
-                ]
-            },
-            update,
-        );
+    //     // join the users data to the room
+    //     this._forms[collaborationId] = collaboration.schema.build(
+    //         {
+    //             ...update,
+    //             presence: [
+    //                 ...update.presence ? update.presence : [],  
+    //                 { user: newPresenceUser, }
+    //             ]
+    //         },
+    //         update,
+    //     );
 
-        return this._forms[collaborationId];
-    }
+    //     return this._forms[collaborationId];
+    // }
 
 
     /**
@@ -208,10 +200,6 @@ class FormCollaborationService {
         };
 
         this._forms[message.collaborationId].addContextEvent(serverMessage);
-        
-        for (const hookFn of this._hooks.onEvent) {
-            await hookFn(serverMessage);
-        }
 
         // Store user as collaborator
         if (message.userId && this._forms[message.collaborationId].collaborators.find(editor => editor.user.toString() === message.userId) === undefined) {
@@ -236,11 +224,11 @@ class FormCollaborationService {
         let data = _.cloneDeep(collaboration.initialContent ? collaboration.initialContent : {});
 
         for (const event of collaboration.contextEvents) {
-            if (event.type === "SET_VALUE") {
+            if (isOfType<IFormStateCollaborationActionValue>(event, "type", "SET_VALUE")) {
                 _.set(data, event.fieldPath, _.cloneDeep(event.value));
             }
 
-            if (event.type === "ADD_VALUE_TO_MULTIPLE") {
+            if (isOfType<IFormStateCollaborationActionAddMultiple>(event, "type", "ADD_VALUE_TO_MULTIPLE")) {
                 if (!_.has(data, event.fieldPath)) {
                     _.set(data, event.fieldPath, []);
                 }
@@ -255,7 +243,7 @@ class FormCollaborationService {
                 }
             }
 
-            if (event.type === "REMOVE_VALUE_FROM_MULTIPLE") {
+            if (isOfType<IFormStateCollaborationActionRemoveMultiple>(event, "type", "REMOVE_VALUE_FROM_MULTIPLE")) {
                 const fieldPathArray = event.fieldPath.slice(0, event.fieldPath.length - 1);
                 const index: number = Number(event.fieldPath[event.fieldPath.length - 1]);
                 _.set(data, fieldPathArray, _.remove(_.get(data, fieldPathArray), (v, i) => i !== index ));
@@ -427,10 +415,6 @@ class FormCollaborationService {
      */
     public closeCollaboration(collaborationId: string) {
         delete this._forms[collaborationId];
-
-        for (const hook of this._hooks.onClose) {
-            hook(collaborationId);
-        }
     }
 
 
@@ -454,11 +438,11 @@ class FormCollaborationService {
      * @memberof FormCollaborationService
      */
     public onClose(callback: (collaborationId: string) => void) {
-        this._hooks.onClose.push(callback);
+
     }
 
     public onEvent(callback: (message: FormStateCollaborationActions) => Promise<void>) {
-        this._hooks.onEvent.push(callback);
+
     }
 
 }

@@ -85,9 +85,9 @@ export default class FormCollaborationChangeNode extends NodeType {
 
        try {
            const user = await this._job.createdBy.getPopulatedData();
-            const latestFormValues = deepOmit(await FormCollaborationResolver.getInstance().getValues(collaborationId, user), ["_id", "_hid"]);
+            const latestFormValues = deepOmit(await FormCollaborationResolver.getInstance().getValues(collaborationId, configuration.formId, user), ["_id", "_hid"]);
             if (isEqual(latestFormValues, unchanged)) {
-                await FormCollaborationResolver.getInstance().setValue(collaborationId, values, user, false);
+                await FormCollaborationResolver.getInstance().setValue(collaborationId, configuration.formId, values, user, false);
             }
        } catch (e) {
            this.logError(e.message, e);
