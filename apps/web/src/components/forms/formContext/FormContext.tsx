@@ -1,4 +1,4 @@
-import React, { useCallback } from 'react';
+import React, { useCallback, useEffect } from 'react';
 import { createContainer } from 'react-tracked';
 import * as _ from "lodash";
 import { FormFieldStates, FormValidationModes, IFormFieldState, IFormState } from '../IForm';
@@ -7,7 +7,6 @@ import { ISchema } from '../../fields/ISchema';
 import { FieldPath } from '../../menus/IMenu';
 import {produce} from "immer";
 import {IUser} from 'herp-types/src/dataTypes';
-import { socketSend } from '../../../utils/useWebSocket';
 import { schemaRunner } from './schemaRunner';
 import { generateFieldState } from './generateFieldState';
 import { ValidationError } from 'yup';
@@ -56,7 +55,11 @@ export type FormStateActions = {
 } | {
     type: "SET_COLLABORATORS";
     users: IFormState["collaborators"];
-} | 
+} | {
+    type: "SET_RENDERED_FIELDS";
+    renderedFields: IFormState["renderedFields"];
+    collaborators: IFormState["collaborators"];
+} |
 FormStateCollaborationActions;
 
 const regExpEscape = (expression: string) => {
@@ -89,6 +92,31 @@ const validateField = (fieldState: IFormFieldState, value: unknown, formConfigur
 
     return valid;
 }
+
+// Add custom onChange hook feature
+type ListenerFunction = (state: IFormState) => void;
+let onChangeListener: ListenerFunction[] = [];
+const useFormOnChange = (callback: (state: IFormState) => void) => {
+    useEffect(() => {
+        if (!onChangeListener.find(func => func === callback)) {
+            onChangeListener.push(callback);
+        }
+
+        return () => {
+            const index = onChangeListener.findIndex(func => func === callback);
+            if (index >= 0) {
+                onChangeListener.splice(index);
+            }
+        }
+    });
+}
+const doOnChange = (state: IFormState) => {
+    setTimeout(() => {
+        for (const func of onChangeListener) {
+            func(state);
+        }
+    }, 10);
+};
 
 const reducer = (state: IFormState , action: FormStateActions) => {
     const newState = produce(state, draftState => {
@@ -162,15 +190,6 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                     }
                 }
 
-                // Transmit action to collaboration
-                if (draftState.collaborationId && action.source === "local") {
-                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
-                        ...action,
-                        collaborationId: draftState.collaborationId,
-                        userId: setBlockUser,
-                    });
-                }
-
                 // loop through path and check if the set value is inside multiple fields
                 action.fieldPath.forEach((element, key) => {
                     if (!isNaN(Number(element))) {
@@ -237,16 +256,6 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                 if (action.silent) {
                     break;
                 }
-                
-                // Transmit action to collaboration
-                if (draftState.collaborationId && action.source === "local") {
-                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
-                        ...action,
-                        value: draftState.renderedFields[setValuePath].value,
-                        collaborationId: draftState.collaborationId,
-                        userId: editUser,
-                    });
-                }
 
                 // SETTING EDIT USER
                 // remove found index to keep set_values on the same field path clean
@@ -282,14 +291,6 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                 const setFocusPath = action.fieldPath ? action.fieldPath.join(".") : "";
                 if (draftState.renderedFields[setFocusPath]) {
                     draftState.renderedFields[setFocusPath].focus.push({userId: userToChange});
-                }
-
-                if (draftState.collaborationId && action.source === "local") {
-                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
-                        ...action,
-                        collaborationId: draftState.collaborationId,
-                        userId: userToChange,
-                    });
                 }
                 break;
 
@@ -334,23 +335,15 @@ const reducer = (state: IFormState , action: FormStateActions) => {
 
                 const editAddValueUser = action.userId ? action.userId : draftState.user._hid;
                 // remove found index
-                const editddValueIndex = draftState.renderedFields[cumulativeArrayPathAdd].edits.findIndex(editor => editor.userId === editAddValueUser)
-                if (editddValueIndex >= 0) {
-                    draftState.renderedFields[cumulativeArrayPathAdd].edits.splice(editddValueIndex, 1);
+                const editedValueIndex = draftState.renderedFields[cumulativeArrayPathAdd].edits.findIndex(editor => editor.userId === editAddValueUser)
+                if (editedValueIndex >= 0) {
+                    draftState.renderedFields[cumulativeArrayPathAdd].edits.splice(editedValueIndex, 1);
                 }
 
                 // add latest edit to the end of the array
                 draftState.renderedFields[cumulativeArrayPathAdd].edits.push({
                     userId: editAddValueUser,
                 });
-
-                if (draftState.collaborationId && action.source === "local") {
-                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
-                        ...action,
-                        collaborationId: draftState.collaborationId,
-                        userId: editAddValueUser,
-                    });
-                }
 
                 presenceToCollaborator(draftState, editAddValueUser);
                 break;
@@ -407,14 +400,6 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                     userId: editRemoveValueUser,
                 });
 
-                // Transmit change to server
-                if (draftState.collaborationId && action.source === "local") {
-                    socketSend<CollaborationEventsClient["context"]>("context", "/formCollaboration")({
-                        ...action,
-                        collaborationId: draftState.collaborationId,
-                        userId: editRemoveValueUser,
-                    });
-                }
 
                 if (draftState.collaborationId){
                     presenceToCollaborator(draftState, editRemoveValueUser);
@@ -431,12 +416,30 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                 case "SET_PRESENCE":
                     draftState.presence = action.users;
                     break;
+
+                case "SET_RENDERED_FIELDS":
+                    // only alter changed values to prevent all fields to rerender!
+                    if (action.renderedFields) {
+                        for (const [fieldName, fieldState] of Object.entries(action.renderedFields)) {
+                            if (!_.isEqual(draftState.renderedFields[fieldName], fieldState)) {
+                                draftState.renderedFields[fieldName] = fieldState;
+                            }
+                        }
+                    }
+
+                    draftState.collaborators = action.collaborators ? action.collaborators : [];
+                    break;
                 
                 case "SET_COLLABORATORS":
                     draftState.collaborators = action.users;
                     break;
         }
     });
+
+    if (action.type !== "SET_RENDERED_FIELDS") {
+        doOnChange(newState);
+    }
+
     return newState;
 };
 
@@ -456,6 +459,8 @@ const stateValueBuilder = (schema: ISchema, values: IValues, formConfiguration: 
 
     return renderedFieldsStates;
 }
+
+
 
 
 const useFormDispatch = () => {
@@ -537,4 +542,5 @@ export {
     FormProvider,
     useFormState,
     useFormDispatch,
+    useFormOnChange
 };

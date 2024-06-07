@@ -4,30 +4,17 @@ import { FieldPath, IValues } from "./types";
 // GENERIC HELPER
 
 export interface ISocketEventsClient {
-    sync: {checksum: string};
-    test: {other: number};
+    update_token: {token: string};
 }
 
 export interface ISocketEventsServer {
-    unauthenticated: {};
+    unauthenticated: undefined;
 }
 
 // Turns a listener map into functions
 export type EventListenerMap<T> = {
-    [Property in keyof T]: (props: T[Property], meta: ISocketEventMeta, callback: () => void) => void;
+    [Property in keyof T]: (props: T[Property], callback: () => void) => void;
 }
-
-export interface ISocketEventMeta {
-    checksum: string;
-}
-
-export type EventMessageLog<T> = {
-    [K in keyof T]: {
-        name: K;
-        message: T[K];
-        meta: ISocketEventMeta;
-    }
-}[keyof T];
 
 
 // SYSTEM EVENTS

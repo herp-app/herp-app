@@ -20,6 +20,7 @@ import { routeDisplays } from "./displays";
 import { routeContexts } from "./contexts";
 import { routePersonas } from "./personas";
 import { routeUi } from "./ui";
+import { routeCollaboration } from "./collaboration";
 
 export function registerRoutes(fastify: FastifyInstance) {
     routeUsers(fastify);
@@ -43,4 +44,5 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeWorkflows(fastify);
     routeContexts(fastify);
     routeUi(fastify);
+    routeCollaboration(fastify);
 }

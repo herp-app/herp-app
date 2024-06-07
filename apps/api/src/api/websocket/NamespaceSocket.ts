@@ -2,9 +2,7 @@ import { Socket, Server, Namespace } from "socket.io";
 import { DefaultEventsMap, EventsMap } from "socket.io/dist/typed-events";
 import * as  jwt from "jsonwebtoken";
 import * as Configs from '../../serverconfig';
-import UserService from "../../system/user/UserService";
-import { generateChecksum } from "../../system/utils/helper";
-import { EventListenerMap, EventMessageLog, ISocketEventMeta, ISocketEventsClient, ISocketEventsServer } from "herp-types";
+import { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
 import User from "../../system/user/User";
 
 
@@ -18,11 +16,9 @@ import User from "../../system/user/User";
 export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap = DefaultEventsMap, EmitEventMap extends EventsMap = DefaultEventsMap> {
 
     protected _ws: Namespace<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>;
-    private _namespace: string;
+    private _namespace: string | RegExp;
 
-    private _messageStack: EventMessageLog<EmitEventMap>[] = [];
-
-    constructor(ws: Server<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>, namespace: string) {
+    constructor(ws: Server<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>, namespace: string | RegExp) {
         this._namespace = namespace;
         this._ws = ws.of(namespace) as Namespace<
             EventListenerMap<ListenerEventMap & ISocketEventsClient>, 
@@ -30,79 +26,67 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             {},
             {
                 user: User,
-            }
-        ;
-
-        // Authentication middleware on connection setup
-        this._ws.use((socket, next) => {
-            try {
-                const token = socket.handshake.auth.token.replace("Bearer ", "");
-                jwt.verify(token, Configs.getServerConfigs().jwtSecret);
-                const decodedToken = jwt.decode(token);
-                UserService.getInstance().getUserById(decodedToken["id"]).then(user => {
-                    socket.User = user;
-                    next();
-                });
-            } catch (e) {
-                const err = new Error("not authenticated");
-                next(err);
-            }            
-        });
+            };
 
         this._ws.on("connection", (socket) => {
-            // Authentication middleware on every request
-            socket.use((event, next) => {
-                try {
-                    const token = socket.handshake.auth.token.replace("Bearer ", "");
-                    jwt.verify(token, Configs.getServerConfigs().jwtSecret);
-                } catch (e) {
-                    const err = new Error("not authenticated");
-                    next(err);
-                    return;
-                }
-                           
-                // Accept Acknowledge (Last function should always be acknowledge function)
-                // This tells the client if an event was accepted after authentication. 
-                // Otherwise its timeout function will tell to resend after refresh token.
-                const acknowledgeCallback = event[event.length - 1];
-                if (typeof acknowledgeCallback === "function") {
-                    acknowledgeCallback({received: true});
-                }
-                next();
-            });
+            socket.token = socket.handshake.auth.token;
 
-            // // Error catcher
-            socket.on("error", (err) => {
-                if (err && err.message === "not authenticated") {
+            socket.use((event, next) => {
+
+                if (event[0] === "update_token") {
+                    return next();
+                }
+
+                try {
+                    const token = socket.token?.replace("Bearer ", "");
+                    jwt.verify(token, Configs.getServerConfigs().jwtSecret);
+
+                    if (socket.checkDisconnect) {
+                        clearTimeout(socket.checkDisconnect);
+                        delete socket.checkDisconnect;
+                    }
+                    
+                } catch (e) {
                     // @ts-ignore
                     socket.emit("unauthenticated");
                     // disconnect to prevent sending messages to unauthenticated clients
-                    socket.disconnect();
+
+                    if (!socket.checkDisconnect) {
+                        clearTimeout(socket.checkDisconnect);
+                    }
+                    socket.checkDisconnect = setTimeout(() => {
+                        try {
+                            const token = socket.token;
+                            jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
+        
+                            if (socket.checkDisconnect) {
+                                clearTimeout(socket.checkDisconnect);
+                                delete socket.checkDisconnect;
+                            }
+                        } catch (e) {
+                            console.log("DISCONNECTED HAHAHAHA");
+                            socket.disconnect();
+                        }
+                    }, 2000);
+
+                    return next(new Error('Unauthorized'));
                 }
 
-                return err;
+                //@ts-ignore
+                socket.emit("unauthenticated");
+                return next();
             });
 
 
-            // Listen to a sync message to resend messages based on transmitted checksum
             // @ts-ignore
-            socket.on("sync", async (message) => {
-                if (message.checksum !== undefined) {
-                    if (this._messageStack[this._messageStack.length - 1]?.meta.checksum === message.checksum) {
-                        return;
-                    }
-
-                    // find index of last received checksum
-                    const lastMessageIndex = this._messageStack.findIndex(m => m.meta.checksum === message.checksum);
-                    // send all missing packages
-                    if (lastMessageIndex <= this._messageStack.length) {
-                        for (const m of this._messageStack.slice(lastMessageIndex)) {
-                            //@ts-ignore due to some not working type resolving
-                            socket.emit(m.name, m.message, m.meta);
-                        }
-                    }
+            socket.on("update_token", (token: string) => {
+                try {
+                    jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
+                    socket.token = token;
+                } catch (e) {
+                    socket.disconnect();
                 }
-            })
+            });
 
             // Apply all listener
             this._socket(socket);
@@ -134,35 +118,12 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
 
     public emit<K extends keyof EmitEventMap, T extends EmitEventMap[K]>(name: K, message: T, socket?: Socket): void {
-        const meta: ISocketEventMeta = {
-            checksum: generateChecksum({message, date: new Date()} ),
-        }
         if (!socket) {
-            // validate authentication of all sockets
-            this._ws.sockets.forEach((connectedSocket) => {
-                try {
-                    const token = connectedSocket.handshake.auth.token.replace("Bearer ", "");
-                    jwt.verify(token, Configs.getServerConfigs().jwtSecret);
-                } catch (e) {
-                    // @ts-ignore
-                    connectedSocket.emit("unauthenticated");
-                    // disconnect to prevent sending messages to unauthenticated clients
-                    connectedSocket.disconnect();
-                }
-            });
+            //@ts-ignore
+            this._ws.emit(name, message);
+            return;
+        }
 
-            this._messageStack.push({name, message, meta});
-            //@ts-ignore
-            this._ws.emit(name, message, meta);
-            return;
-        }
-        
-        if (socket) {
-            this._messageStack.push({name, message, meta});
-            //@ts-ignore
-            socket.emit(name, message, meta);
-            return;
-        }
     }
 
 }

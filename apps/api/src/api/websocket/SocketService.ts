@@ -2,25 +2,29 @@ import { Server } from "socket.io";
 import * as http from 'http';
 import { DefaultEventsMap } from "socket.io/dist/typed-events";
 import User from "../../system/user/User";
-import DefaultNamespace from "./namespaces/DefaultNamespace";
 import * as Configs from '../../serverconfig';
-import TestNamespace from "./namespaces/TestNamespace";
+import DefaultNamespace from "./namespaces/DefaultNamespace";
+// import TestNamespace from "./namespaces/TestNamespace";
 import EventsNamespace from "./namespaces/EventsNamespace";
-import ContextsNamespace from "./namespaces/ContextNamespace";
-import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
+// import ContextsNamespace from "./namespaces/ContextNamespace";
+// import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
+import YjsNamespace from "./namespaces/YjsNamespace";
 
 declare module 'socket.io' {
     interface Socket {
       User: User;
+      checkDisconnect?: NodeJS.Timeout;
+      token: string;
     }
 }
 
 interface INamespaces {
     default: DefaultNamespace;
     events: EventsNamespace;
-    context: ContextsNamespace;
-    formCollaboration: FormCollaborationNamespace;
-    test: TestNamespace;
+    // context: ContextsNamespace;
+    // formCollaboration: FormCollaborationNamespace;
+    // test: TestNamespace;
+    yjs: YjsNamespace;
 }
 
 /**
@@ -56,6 +60,7 @@ class SocketService {
             cors: {
                 origin: Configs.getServerConfigs().cors,
             },
+            transports: ["websocket", "polling"],
             connectionStateRecovery: {
                 maxDisconnectionDuration: 2 * 60 * 1000,
             },
@@ -64,9 +69,10 @@ class SocketService {
         this._namespaces = {
             default: new DefaultNamespace(this._io),
             events: new EventsNamespace(this._io),
-            context: new ContextsNamespace(this._io),
-            test: new TestNamespace(this._io),
-            formCollaboration: new FormCollaborationNamespace(this._io),
+            // context: new ContextsNamespace(this._io),
+            // test: new TestNamespace(this._io),
+            // formCollaboration: new FormCollaborationNamespace(this._io),
+            yjs: new YjsNamespace(this._io),
         };
     }
 

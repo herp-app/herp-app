@@ -27,7 +27,7 @@ export default function FieldEditedUsers (props: Props) {
     if (!editors || editors.length <= 0 || !collaborationId) {
         return null;
     }
-
+    
     return <AvatarGroupSmall max={4}>
         <Avatar>
             <EditIcon />

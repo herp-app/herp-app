@@ -1,7 +1,7 @@
 import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
 import { useRefreshToken } from "../../components/user/Login";
-import { useCallback, useContext, useMemo, useRef } from "react";
+import { useContext, useEffect, useMemo} from "react";
 import { UsersContext } from "../../components/user/UserContext";
 
 const manager = new Manager(Config.wss_uri, {
@@ -14,78 +14,40 @@ let socketStates: {[key: string]: Socket} = {
     "/": manager.socket("/"),
 };
 
-let token: string = "";
-
-export default function useSocketConnection(namespace: string = "/"): [Socket, (doNotAddToPipeline: boolean) => void] {
-const refreshToken = useRefreshToken();
+export default function useSocketConnection(namespace: string = "/"): [Socket] {
+    const refreshToken = useRefreshToken();
     const {authToken} = useContext(UsersContext);
-    const syncSendInPipeline = useRef<boolean>(false);
-    const messageSendInPipeline = useRef<boolean>(false);
-    const lastChecksum = useRef<string>("");
-    token = authToken;
 
-    /**
-     * 
-     * @param doNotAddToPipeline tells not to set the syncSendInPipeline flag but perform a sync when the flag is still set.
-     */
-    const sync = useCallback((doNotAddToPipeline: boolean = false) => {
-        if (!doNotAddToPipeline) {
-            syncSendInPipeline.current = true;
-        }
-
-        if (socketStates[namespace] && !messageSendInPipeline.current && syncSendInPipeline.current) {
-            socketStates[namespace].emit("sync", {checksum: lastChecksum.current});
-            syncSendInPipeline.current = false;
-        }
-    }, [namespace]);
 
     if (namespace && namespace !== "/") {
         if (!socketStates.hasOwnProperty(namespace)) {
             socketStates[namespace] = manager.socket(namespace, { 
                 auth: {
-                    token,
+                    token: authToken,
                 }
             });
 
-            // perform a sync on connect
-            socketStates[namespace].on("connect", () => {
-                sync();
+            socketStates[namespace].on("unauthenticated", async (ev: any) => {
+                await refreshToken();
             });
-
-            // this event is send by server when authenticationToken expired => try to refresh and reconnect
-            socketStates[namespace].on("unauthenticated", async () => {
-                const newToken = await refreshToken();
-                if (newToken) {
-                    token = newToken;
-                    socketStates[namespace].connect();
-                }
-            });
-
-            // this occurs when server restarts or connection lost. try to refresh once.
-            socketStates[namespace].on("connect_error", async (error: Error) => {
-                const newToken = await refreshToken();
-                if (newToken) {
-                    token = newToken;
-                    
-                    socketStates[namespace].connect();
-                }
-            });
-        }
-        
-        if (socketStates.hasOwnProperty(namespace)) {
-            if (!socketStates[namespace].active) {
-                socketStates[namespace].connect();
-                sync();
-            }
         }
     }
+
+    const socket = socketStates[namespace];
+
+    useEffect(() => {
+        socket.auth = {
+            token: authToken,
+        };
+        socket.emit("update_token", authToken);
+    }, [authToken]);
     
-    // Update token and reconnect
-    if (token === "" && authToken) {
-        token = authToken;
+
+    socket.auth = {token: authToken};
+
+    if (!socket.connected) {
+        socket.connect();
     }
 
-    socketStates[namespace].auth = {token: authToken};
-
-    return [useMemo(() => socketStates[namespace], [namespace]), sync];
+    return [useMemo(() => socketStates[namespace], [namespace])];
 }

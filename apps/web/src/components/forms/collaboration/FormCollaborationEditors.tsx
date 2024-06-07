@@ -1,13 +1,11 @@
 import {Chip, Grow } from "@mui/material";
 import React, { useEffect } from "react";
 import { HerpId, IValues } from "../../../app/IApp";
-import { useWebSocket } from "../../../utils/useWebSocket";
 import { useNotificationDispatch } from "../../notifications/NotificationContext";
 import UserAvatar from "../../user/UserAvatar";
 import { useFormDispatch, useFormState } from "../formContext/FormContext";
-import { CollaborationEventsServer } from "herp-types";
 import useFormCollaboration from "../../../utils/socket/useFormCollaboration";
-
+import { render } from "@testing-library/react";
 
 
 type Props = {
@@ -18,11 +16,11 @@ type Props = {
 
 export default function FormCollaborationEditors (props: Props) {
     const { collaborationId, formId, initialContent } = props;
-    const dispatchForm = useFormDispatch();
-    const {presence} = useFormState();
+
     const notify = useNotificationDispatch();
 
-    useFormCollaboration({formId: formId.toString(), collaborationId, initialContent});
+
+    const [, presence] = useFormCollaboration({formId: formId.toString(), collaborationId});
 
 
     // Proxy socket updates to form context

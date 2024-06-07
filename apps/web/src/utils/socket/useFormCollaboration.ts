@@ -1,66 +1,80 @@
-import { CollaborationEventsClient, CollaborationEventsServer, IValues} from "herp-types";
-import { useSocketListener } from "./useSocketListener";
-import { useSocketSend } from "./useSocketSend";
-import { useEffect } from "react";
-import { useFormDispatch } from "../../components/forms/formContext/FormContext";
+import { IValues} from "herp-types";
+import { useFormDispatch, useFormOnChange, useFormState } from "../../components/forms/formContext/FormContext";
+import { FormFieldStates } from "../../components/forms/IForm";
+import { IUser } from "herp-types/src/dataTypes";
+import useStateBackendSync from "../useStateBackendSync";
+import { isEqual } from "lodash";
 
 
+interface IFormStateShared {
+    [member: string]: {};
+    meta: {        
+        collaborationId?: string;
+        formId: string;
+    }
+    renderedFields: FormFieldStates;
+    collaborators: Array<{
+        user: IUser;
+    }>;
+    initialValues: IValues;
+}
 
-export default function useFormCollaboration(params: {formId: string, collaborationId: string, initialContent?: IValues}) {
+type FormCollaborationSyncActions = {
+    type: "update";
+    renderedFields: IFormStateShared["renderedFields"];
+    collaborators: IFormStateShared["collaborators"];
+}
+
+export default function useFormCollaboration(
+    params: {
+        formId: string, 
+        collaborationId: string, 
+        initialContent?: IFormStateShared
+    }
+): [
+    IFormStateShared, 
+    {user: IUser}[],
+    (action: FormCollaborationSyncActions) => void,
+] {
     const {formId, collaborationId, initialContent} = params;
     const dispatchForm = useFormDispatch();
+    const {renderedFields} = useFormState();
 
-    // State Sync
-    useSocketListener<CollaborationEventsServer, "state">((updateEvent) => {
-        if (!updateEvent) return;
-        if (updateEvent.collaborationId !== collaborationId) return;
-
-        // handle live users
-        dispatchForm({
-            type: "SET_PRESENCE",
-            users: updateEvent.presence,
-        });
-
-        // save collaborators
-        dispatchForm({
-            type: "SET_COLLABORATORS",
-            users: updateEvent.collaborators,
-        });
-
-        // Load stored events for the context
-        if (updateEvent.contextEvents) {
-            for (const event of updateEvent.contextEvents) {
-                dispatchForm(event);
+    const [state, awareness, dispatch] = useStateBackendSync<IFormStateShared, FormCollaborationSyncActions>(
+        `${formId}${collaborationId}`, 
+        (state, action) => {
+            switch(action.type) {
+                case "update":
+                    state.renderedFields = action.renderedFields;
+                    state.collaborators = action.collaborators;
+                    break;
+            }
+            return state;
+        }, {
+            onRemoteChange: ((state) => {
+                dispatchForm({
+                    type: "SET_RENDERED_FIELDS",
+                    renderedFields: state.renderedFields,
+                    collaborators: state.collaborators,
+                });
+                
+            }),
+            onAwarenessChange: (state) => {
+                dispatchForm({
+                    type: "SET_PRESENCE",
+                    users: state,
+                });
             }
         }
-    }, "state", "/formCollaboration");
+    );
 
-    // Handle context events form the server
-    useSocketListener<CollaborationEventsServer, "event">((onContextEvents) => {
-        if (onContextEvents?.collaborationId !== collaborationId) return;
-
-        if (onContextEvents) {
-            dispatchForm(onContextEvents);
-        }
-    }, "event", "/formCollaboration");
-
-    const requestState = useSocketSend<CollaborationEventsClient, "state">("state", "/formCollaboration");
-
-    // on mount request state
-    useEffect(() => {
-        console.log("Onmount request state")
-        requestState({
-            formId,
-            collaborationId,
-            initialContent,
+    useFormOnChange((formState) => {
+        dispatch({
+            type: "update",
+            renderedFields: formState.renderedFields,
+            collaborators: formState.collaborators,
         });
-    }, []);
-
-
-    // present
-
-
-    // 
+    });
     
-    
+    return [state, awareness, dispatch];
 }
