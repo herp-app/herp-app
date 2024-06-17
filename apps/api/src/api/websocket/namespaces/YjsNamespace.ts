@@ -2,16 +2,36 @@ import { Namespace } from "socket.io";
 import { DefaultEventsMap } from "socket.io/dist/typed-events";
 import { Document, YSocketIO } from 'y-socket.io/dist/server'
 import NamespaceSocket from "../NamespaceSocket";
+import { YjsMiddleware } from "../YjsMiddleware";
+import Schema from "../../../system/schemas/Schema";
+import HerpId from "../../../system/utils/idProvider/IdProvider";
 
 export default class YjsNamespace extends NamespaceSocket<DefaultEventsMap, DefaultEventsMap> {
 
-    private _y: YSocketIO;
+    private _y: YjsMiddleware;
     protected _ws: Namespace;
 
     constructor(ws) {
         
-        const y = new YSocketIO(ws, {
-            
+        const y = new YjsMiddleware(ws, {
+            schema: new Schema("TestSchema").load({
+                renderedFields: {
+                    fieldType: "unknown",
+                    name: "renderedFields",
+                    label: "Rendered Fields",
+                    _hid: new HerpId("Field__unknown"),
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    type: "field",
+                },
+                collaborators: {
+                    fieldType: "unknown",
+                    name: "collaboratorsFields",
+                    label: "Collaborators",
+                    _hid: new HerpId("Field__unknown"),
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    type: "field",
+                },
+            })
         });
         y.initialize();
         
