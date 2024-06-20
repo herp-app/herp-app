@@ -3,9 +3,8 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import { useThemeDetector } from "./utils/useThemeDetector";
-import { UsersContextProvider } from "./components/user/UserContext";
+import { UsersProvider } from "./components/user/UserContext";
 import { AppProvider } from './app/AppContext';
-import WebSocket from './utils/WebSocket';
 import { DataContextProvider } from './app/dataContext/DataContext';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
@@ -18,6 +17,7 @@ import Config from './Config';
 import { IDataContextData } from './app/dataContext/IDataContext';
 import generateTemporaryHid from './utils/generateTemporaryHid';
 import { getMenuActionSchema } from './components/menus/IMenu';
+import { useEffect } from 'react';
 
 
 Axios.defaults.withCredentials = true;
@@ -75,13 +75,14 @@ const initialRootContextData: IDataContextData = {
 function Initializer(props: { children: React.ReactNode}) {
   const darkMode = useThemeDetector();
 
+    
+
     return (
         <QueryClientProvider client={queryClient}>
             <DndProvider backend={HTML5Backend}>
                 <AppProvider>
-                    <UsersContextProvider>
+                    <UsersProvider>
                         <DataContextProvider root={true} initialData={initialRootContextData}>
-                                <WebSocket />
                                 <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
                                     <LocalizationProvider dateAdapter={AdapterDateFns} >
                                         <BrowserRouter>
@@ -92,7 +93,7 @@ function Initializer(props: { children: React.ReactNode}) {
                                     </LocalizationProvider>
                             </ThemeProvider>
                         </DataContextProvider>
-                    </UsersContextProvider>
+                    </UsersProvider>
                 </AppProvider>
             </DndProvider>
         </QueryClientProvider>

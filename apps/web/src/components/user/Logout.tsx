@@ -1,10 +1,9 @@
-import { useContext } from "react";
 import { MenuItem } from "@mui/material";
 import T from "../../components/translation/Translation";
-import { UsersContext } from "./UserContext";
+import { useUserDispatch } from "./UserContext";
 
 const Logout = () => {
-    const { dispatch } = useContext(UsersContext);
+    const dispatch = useUserDispatch();
 
     const onClick = () => {
         

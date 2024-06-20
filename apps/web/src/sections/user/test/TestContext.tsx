@@ -4,7 +4,7 @@ import { SocketIOProvider } from 'y-socket.io'
 import { Binder, bind } from 'immer-yjs'
 import Config from '../../../Config';
 import {useSyncExternalStore} from 'react';
-import { UsersContext } from '../../../components/user/UserContext';
+import { useUserState } from '../../../components/user/UserContext';
 import { type Awareness } from "y-protocols/awareness";
 import { IUser } from 'herp-types/src/dataTypes';
 import { useRefreshToken } from '../../../components/user/Login';
@@ -33,7 +33,7 @@ type AwarenessState = IAwarenessStateItem[];
 
 // define a helper hook
 function useBackendState(initialState?: ITestState): [ITestState, AwarenessState, (action: TestStateActions) => void] {
-    const {user, authToken} = useContext(UsersContext);
+    const {user, authToken} = useUserState();
     const stateRef = useRef<AwarenessState>();
     const refreshToken = useRefreshToken();
 

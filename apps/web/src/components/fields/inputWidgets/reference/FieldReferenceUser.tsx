@@ -1,7 +1,7 @@
 import { TextField, InputAdornment, CircularProgress, Chip } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
-import React, { useContext, useState } from 'react';
+import React, { useState } from 'react';
 import { getHid, isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useContent from '../../../../utils/useContent';
@@ -11,7 +11,7 @@ import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import { t } from '../../../translation/Translation';
 import {IUser} from 'herp-types/src/dataTypes';
 import UserAvatar from '../../../user/UserAvatar';
-import { UsersContext } from '../../../user/UserContext';
+import { useUserState } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';
 import { IFieldsInputWidgetProps } from '../../IFields';
 import { IFieldMultiple } from '../../types/IFieldMultiple';
@@ -26,7 +26,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     const [open, setOpen] = React.useState(false);
     const [fieldValue, setFieldValue] = React.useState<Array<IUser>>([]);
     const overrideProps = getOverrides("TextField", overrides, path);
-    const {user: currentUser} = useContext(UsersContext);
+    const {user: currentUser} = useUserState();
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
     const setForm = useFormDispatch();
     const {data: options, isLoading} = useContent<IUser>(

@@ -9,14 +9,14 @@ import LayoutDesigner from "../layouts/LayoutDesigner";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,} from "@mui/material";
 import SidebarRight from "../../../../ui/SidebarRight";
 import { OnPlace } from "../layouts/LayoutDesignerContext";
-import { useContext, useMemo, useRef, useState, } from "react";
+import { useMemo, useRef, useState, } from "react";
 import { LayoutDesignerActionRef } from "../layouts/LayoutDesignerAction";
 import { ILayout } from "../../../../components/layout/ILayout";
 import { FormDesignerProvider, IFormDesignerFieldConfiguration, IFormDesignerFieldType, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
 import FormDesignerSidebar from "./FormDesignerSidebar";
 import FormDesignerFieldPreview from "./FormDesignerFieldPreview";
 import { FormProvider } from "../../../../components/forms/formContext/FormContext";
-import { UsersContext } from "../../../../components/user/UserContext";
+import { useUserState } from "../../../../components/user/UserContext";
 import { getUntrackedObject } from "react-tracked";
 import { deepOmit, eachValueDeep, getHid, isOfType } from "../../../../utils/helper";
 import { IField } from "../../../../components/fields/IFields";
@@ -87,7 +87,7 @@ function FormDesignerUi(props: Props & {contentId: string}) {
     const layout = defaultLayout ? defaultLayout.layout : generatedLayout.current;
     const dispatch = useFormDesignerDispatch();
     const layoutRef = useRef<LayoutDesignerActionRef>(null);
-    const {user} = useContext(UsersContext);
+    const {user} = useUserState();
     const [saveDialogText, setSaveDialogText] = useState<string>();
     const [saveDialogStatus, setSaveDialogStatus] = useState<"saving" | "success" | "none">("none");
 

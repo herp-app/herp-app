@@ -427,7 +427,9 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                         }
                     }
 
-                    draftState.collaborators = action.collaborators ? action.collaborators : [];
+                    if (action.collaborators && !_.isEqual(draftState.collaborators, action.collaborators)) {
+                        draftState.collaborators = action.collaborators ? action.collaborators : [];
+                    }
                     break;
                 
                 case "SET_COLLABORATORS":

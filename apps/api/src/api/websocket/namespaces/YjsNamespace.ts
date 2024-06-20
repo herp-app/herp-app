@@ -12,8 +12,9 @@ export default class YjsNamespace extends NamespaceSocket<DefaultEventsMap, Defa
     protected _ws: Namespace;
 
     constructor(ws) {
-        
-        const y = new YjsMiddleware(ws, {
+        super(ws, /^\/yjs\|.*$/);
+
+        const y = new YjsMiddleware(this._ws, {
             schema: new Schema("TestSchema").load({
                 renderedFields: {
                     fieldType: "unknown",
@@ -33,12 +34,11 @@ export default class YjsNamespace extends NamespaceSocket<DefaultEventsMap, Defa
                 },
             })
         });
+        
+        
         y.initialize();
         
-        super(ws, /^\/yjs\|.*$/);
-
         this._y = y;
-        this._ws = this._y.nsp;
 
         this._y.on('document-update', function(doc: Document, update: Uint8Array) {
             // console.log("updated data ", doc.getMap("data").toJSON());
@@ -46,7 +46,7 @@ export default class YjsNamespace extends NamespaceSocket<DefaultEventsMap, Defa
 
         this._y.on('document-loaded', function(doc: Document) {
             const data = doc.getMap("data");
-            console.log("Actual Data is: ", data);
+            // console.log("Actual Data is: ", data);
 
             data.observe((event, transaction) => {
                 // console.log("Event", event);
@@ -73,11 +73,8 @@ export default class YjsNamespace extends NamespaceSocket<DefaultEventsMap, Defa
 
     protected _socket(socket) {
 
-        console.log("Apply socket listeners");
-
-
-        socket.on('disconnect', () => {
-            console.log('Client disconnected', socket.id);
-        });
+        // socket.on('disconnect', () => {
+        //     console.log('Client disconnected', socket.id);
+        // });
     }
 }

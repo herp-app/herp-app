@@ -14,7 +14,7 @@ import { CircularProgress} from "@mui/material";
 import logo from '../../assets/logo.svg';
 import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";
-import { UsersContext } from "./UserContext";
+import { useUserDispatch, useUserState } from "./UserContext";
 import {styled} from "@mui/material/styles"
 import Bowser from "bowser"
 
@@ -54,7 +54,7 @@ const Form = styled("form")(({theme}) => ({
 }));
 
 const Authenticate = () => {
-    const {authenticated} = React.useContext(UsersContext);
+    const {authenticated} = useUserState();
     const refresh = useRefreshToken();
 
     React.useEffect(() => {
@@ -74,7 +74,7 @@ const Authenticate = () => {
 
 let refreshRequest: Promise<string | undefined> | undefined;
 const useRefreshToken = () => {
-    const {dispatch} = React.useContext(UsersContext);
+    const dispatch = useUserDispatch();
     
     return useCallback(async () => {
         if (!refreshRequest) {
@@ -104,8 +104,10 @@ const useRefreshToken = () => {
 };
 
 const Login = (props: any) => {
-    const {user, authToken, authenticated, dispatch} = React.useContext(UsersContext);
+    const {user, authToken, authenticated} = useUserState();
+    const dispatch = useUserDispatch();
     const refreshToken = useRefreshToken();
+    
     // Get User Info after token is created
     useEffect(() => {
         const loadUserData = async () => {
@@ -131,7 +133,7 @@ const Login = (props: any) => {
 
         loadUserData();
         return;
-    }, [authToken, user, dispatch, refreshToken]);
+    }, [authToken, user, dispatch]);
 
     useEffect(() => {
         axios.interceptors.response.use((response) => {
@@ -167,9 +169,7 @@ const Login = (props: any) => {
 
 
     if (authToken && user._hid) {
-        return(
-            props.children
-        )
+        return props.children;
     }
 
     // First authenticate when remembered login
@@ -198,7 +198,7 @@ export default Login;
 export { useRefreshToken };
 
 function LoginForm() {
-    const userStore = React.useContext(UsersContext);
+    const dispatch = useUserDispatch();
     const [fieldValues, setFieldValues] = React.useState({email: "", password: "", remember: false});
     const [isLoading, setIsLoading] = React.useState(false);
     const initialErrorMessage: IApiError = {statusCode: 0, error: "", message: ""}
@@ -224,7 +224,7 @@ function LoginForm() {
                 }
             );
 
-            userStore.dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
+            dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
 
             setErrorMessage({statusCode: 0, error: "", message: ""});
             setIsLoading(false);

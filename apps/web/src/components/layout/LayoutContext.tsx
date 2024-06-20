@@ -25,4 +25,14 @@ export const {
     Provider: LayoutProvider,
     useTrackedState: useLayoutState,
     useUpdate: useLayoutDispatch,
-} = createContainer<ILayoutState, (...args: any[]) => any, {layouts: ILayoutState["layouts"], loading?: boolean}>(({ layouts, loading }) => React.useReducer(reducer, { layouts, loading }));
+} = createContainer<
+    ILayoutState, 
+    (...args: any[]) => any, 
+    {
+        layouts: ILayoutState["layouts"], 
+        loading?: boolean
+    }
+>(({ 
+    layouts, 
+    loading 
+}) => React.useReducer(reducer, { layouts, loading }));

@@ -19,53 +19,9 @@ export default function FormCollaborationEditors (props: Props) {
 
     const notify = useNotificationDispatch();
 
+    useEffect(() => () => {console.log("Ummount FCE")}, []);
 
     const [, presence] = useFormCollaboration({formId: formId.toString(), collaborationId});
-
-
-    // Proxy socket updates to form context
-    // useWebSocket<CollaborationEventsServer["presence"]>((presentUsers) => {
-    //     if (presentUsers?.collaborationId !== collaborationId) return;
-
-    //     dispatchForm({
-    //         type: "SET_PRESENCE",
-    //         users: presentUsers?.editors ? presentUsers.editors : [],
-    //     });
-    // }, "presence", "/formCollaboration");
-
-
-
-    // Handle error events
-    // useWebSocket<CollaborationEventsServer["error"]>((errorEvents) => {
-    //     if (errorEvents) {
-    //         if (errorEvents.message && errorEvents.message.startsWith("There is no ongoing collaboration with the id")) {
-    //             join({
-    //                 collaborationId: collaborationId,
-    //                 formId: formId.toString(),
-    //                 initialContent,
-    //             });
-    //             return;
-    //         }
-    //         notify({
-    //             type: "NEW", 
-    //             notification: { 
-    //                 title: "Form Collaboration", 
-    //                 message: errorEvents.message, 
-    //                 severity: "error", 
-    //                 removeAfter: "clicked"
-    //             }
-    //         });
-    //     }
-    // }, "error", "/formCollaboration");
-    
-    // useWebSocket<CollaborationEventsServer["close"]>((closeEvents) => {
-    //     if (closeEvents && closeEvents.collaborationId === collaborationId) {
-    //         dispatchForm({
-    //             type: "CLEAR_COLLABORATION",
-    //         });
-    //     }
-    // }, "close", "/formCollaboration");
-
 
     if (!presence) {
         return null;

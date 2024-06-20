@@ -1,17 +1,17 @@
-import React from "react"
-import { useContext } from "react"
+import React, { useEffect, useMemo } from "react"
 import { useDataContextSet } from "../../app/dataContext/DataContext"
 import { HerpId, IValues } from "../../app/IApp"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
 import { ISchema } from "../fields/ISchema"
 import { LayoutField } from "../layout/ILayout"
-import { UsersContext } from "../user/UserContext"
+import { useUserState } from "../user/UserContext"
 import FormCollaborationEditors from "./collaboration/FormCollaborationEditors"
 import FieldsLayer from "./fieldsLayer/FieldsLayer"
 import FormAction, { FormActionChange, FormActionRef, FormActionSubmit } from "./FormAction"
 import { FormProvider } from "./formContext/FormContext"
 import FormWindowCloseHandler, { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
 import { IFormOverrides, IFormState } from "./IForm"
+import { untrackDeep } from "../../utils/helper"
 
 type Props = {
     schema: ISchema;
@@ -33,8 +33,8 @@ type Props = {
 
 export default function Form(props: Props) {
     const { schema, name, hid, layouts, values, onSubmit, onChange, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
-    const {user} = useContext(UsersContext);
-    const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : (props: {children: React.ReactElement}) => <>{props.children}</>;
+    const {user} = useUserState();
+    const FormCollaborationEditorsWrapper = useMemo(() => (formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : (props: {children: React.ReactElement}) => <>{props.children}</>), []); // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
 
     const initialValues = React.useMemo(() => {
@@ -51,7 +51,7 @@ export default function Form(props: Props) {
         layouts={layouts}
         schema={schema}
         values={initialValues}
-        user={user}
+        user={untrackDeep(user)}
         collaborationId={collaborationId}
         formConfiguration={configuration}
     >

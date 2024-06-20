@@ -1,10 +1,12 @@
 import * as Y from 'yjs'
-import { Namespace, Server, Socket } from 'socket.io'
+import { Namespace, Socket } from 'socket.io'
 import * as AwarenessProtocol from 'y-protocols/awareness'
 import { Observable } from 'lib0/observable'
 import SharedService from '../../system/shared/SharedService'
 import BaseCollectionShared from '../../system/shared/BaseCollectionShared'
 import SchemaBase from '../../system/schemas/SchemaBase'
+import SharedResolver from '../../resolvers/SharedResolver'
+import User from '../../system/user/User'
 
 /**
  * Level db persistence object
@@ -31,65 +33,46 @@ export interface YSocketIOConfiguration {
  * YSocketIO class. This handles document synchronization.
  */
 export class YjsMiddleware extends Observable<string> {
-  private readonly _documents: Map<string, BaseCollectionShared> = new Map<string, BaseCollectionShared>()
-  private readonly io: Server
-  private readonly configuration?: YSocketIOConfiguration
-  public nsp: Namespace | null = null
+    private readonly _documents: Map<string, BaseCollectionShared> = new Map<string, BaseCollectionShared>();
+    private readonly configuration?: YSocketIOConfiguration;
+    public nsp: Namespace | null = null;
 
-  /**
-   * YSocketIO constructor.
-   * @constructor
-   * @param {Server} io Server instance from Socket IO
-   * @param {YSocketIOConfiguration} configuration (Optional) The YSocketIO configuration
-   */
-  constructor (io: Server, configuration?: YSocketIOConfiguration) {
-    super()
+    /**
+     * YSocketIO constructor.
+     * @constructor
+     * @param {Namespace} io Server instance from Socket IO
+     * @param {YSocketIOConfiguration} configuration (Optional) The YSocketIO configuration
+     */
+    constructor (io: Namespace, configuration?: YSocketIOConfiguration) {
+        super();
 
-    this.io = io
-    this.configuration = configuration
-  }
+        this.nsp = io;
+        this.configuration = configuration;
+    }
 
-  /**
-   * YSocketIO initialization.
-   *
-   *  This method set ups a dynamic namespace manager for namespaces that match with the regular expression `/^\/yjs\|.*$/`
-   *  and adds the connection authentication middleware to the dynamics namespaces.
-   *
-   *  It also starts socket connection listeners.
-   * @type {() => void}
-   */
-  public initialize (): void {
-    this.nsp = this.io.of(/^\/yjs\|.*$/)
+    /**
+     * YSocketIO initialization.
+     *
+     *  This method set ups a dynamic namespace manager for namespaces that match with the regular expression `/^\/yjs\|.*$/`
+     *  and adds the connection authentication middleware to the dynamics namespaces.
+     *
+     *  It also starts socket connection listeners.
+     * @type {() => void}
+     */
+    public initialize (): void {
+        this.nsp.on('connection', async (socket) => {
+            const namespace = socket.nsp.name.replace(/\/yjs\|/, '');
 
-    this.nsp.use(async (socket, next) => {
-      if ((this.configuration?.authenticate) == null) return next()
-      if (await this.configuration.authenticate(socket.handshake)) return next()
-      else return next(new Error('Unauthorized'))
-    })
+            const doc = await this.initDocument(namespace, socket.nsp, socket.User, this.configuration?.gcEnabled)
 
-    this.nsp.on('connection', async (socket) => {
-      const namespace = socket.nsp.name.replace(/\/yjs\|/, '')
+            this.initSyncListeners(socket, doc);
+            this.initAwarenessListeners(socket, doc);
 
-      const doc = await this.initDocument(namespace, socket.nsp, this.configuration?.gcEnabled)
+            this.initSocketListeners(socket, doc);
 
-      this.initSyncListeners(socket, doc)
-      this.initAwarenessListeners(socket, doc)
-
-      this.initSocketListeners(socket, doc)
-
-      this.startSynchronization(socket, doc)
-    })
-  }
-
-  /**
-   * The document map's getter. If you want to delete a document externally, make sure you don't delete
-   * the document directly from the map, instead use the "destroy" method of the document you want to delete,
-   * this way when you destroy the document you are also closing any existing connection on the document.
-   * @type {Map<string, Document>}
-   */
-  public get documents (): Map<string, BaseCollectionShared> {
-    return this._documents
-  }
+            this.startSynchronization(socket, doc);
+        })
+    }
 
   /**
    * This method creates a yjs document if it doesn't exist in the document map. If the document exists, get the map document.
@@ -104,31 +87,31 @@ export class YjsMiddleware extends Observable<string> {
    * @param {boolean} gc Enable/Disable garbage collection (default: gc=true)
    * @returns {Promise<Document>} The document
    */
-  private async initDocument (name: string, namespace: Namespace, gc: boolean = true): Promise<BaseCollectionShared> {
+  private async initDocument (name: string, namespace: Namespace, user: User, gc: boolean = true): Promise<BaseCollectionShared> {
 
-    // Create shared document from service
+    // const doc = SharedResolver.getInstance().getDocument(name, this.configuration.schema, user);
     const doc = SharedService.getInstance().getDocument(name, this.configuration.schema);
+
     doc.addListener("onUpdate", (doc, update) => {
         this.emit('document-update', [doc, update]);
-        namespace.emit('sync-update', update)
+        namespace.emit('sync-update', update);
     });
     doc.addListener("onChangeAwareness", (doc, update) => {
         this.emit('awareness-update', [doc, update]);
         namespace.emit('awareness-update', update);
     });
     doc.addListener("onDestroy", async (doc) => {
-        this._documents.delete(doc.name)
-        this.emit('document-destroy', [doc])
+        this._documents.delete(doc.name);
+        this.emit('document-destroy', [doc]);
         namespace.disconnectSockets();
     });
 
     doc.gc = gc;
 
-    if (!this._documents.has(name)) {
-      this._documents.set(name, doc)
-      this.emit('document-loaded', [doc])
-    }
-    return doc
+
+    this.emit('document-loaded', [doc]);
+    
+    return doc;
   }
 
   /**

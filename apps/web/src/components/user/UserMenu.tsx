@@ -1,16 +1,16 @@
-import React, { useContext } from "react";
+import React from "react";
 import { Menu, MenuItem, IconButton } from "@mui/material";
 import Logout from "./Logout";
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import { useNavigate } from "react-router-dom";
 import T from "../../components/translation/Translation";
-import { UsersContext } from "./UserContext";
+import { useUserState } from "./UserContext";
 import NotificationBell from "../notifications/NotificationBell";
 import UserAvatar from "./UserAvatar";
 
 const UserMenu = () => {
     // create a global store to store the state
-    const {user} = useContext(UsersContext);
+    const {user} = useUserState();
     const [anchorEl, setAnchorEl] = React.useState(null);
     const isMenuOpen = Boolean(anchorEl);
     const navigate = useNavigate();

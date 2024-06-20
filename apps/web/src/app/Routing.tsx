@@ -5,13 +5,16 @@ import ComponentSelector from './ComponentSelector';
 import AdminSection from "../sections/admin/AdminSection";
 import { useMenuState } from "../components/menus/MenuContext";
 import TestSection from "../sections/user/TestSection";
+import { useEffect } from "react";
 
 const Routing = () => {
     const {menus} = useMenuState();
 
+    useEffect(() => () => console.log("Unmount LayoutFormInfoContext"), []);
     if (!menus) {
         return <CircularProgress size={60} />;
     }
+
 
     return <Routes>
         <Route path="/" element={<HomeSection />} />

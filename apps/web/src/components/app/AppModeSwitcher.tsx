@@ -1,15 +1,15 @@
 import { Box, Button, ClickAwayListener, Grow, MenuItem, MenuList, Paper, Popper, Typography } from "@mui/material";
 import ExpandMore from "@mui/icons-material/ExpandMore";
-import React, { useContext } from "react";
+import React from "react";
 import { useAppDispatch, useAppState } from "../../app/AppContext";
 import IAppState from "../../app/IApp";
 import T from "../translation/Translation";
-import { UsersContext } from "../user/UserContext";
 import { useNavigate } from "react-router-dom";
+import { useUserState } from "../user/UserContext";
 
 
 export default function AppModeSwitcher() {
-    const {user, adminMode} = useContext(UsersContext);
+    const {user, adminMode} = useUserState();
 
     return <Box marginLeft={2}>
         {!adminMode && <Typography>
@@ -25,7 +25,7 @@ export default function AppModeSwitcher() {
 
 function ModeSwitcher() {
     const {appMode} = useAppState();
-    const {user} = useContext(UsersContext);
+    const {user} = useUserState();
     const [open, setOpen] = React.useState<boolean>(false);
     const anchorRef = React.useRef<HTMLButtonElement>(null);
     const appDispatch = useAppDispatch();

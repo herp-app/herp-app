@@ -3,11 +3,12 @@ import { createContainer, getUntrackedObject } from 'react-tracked';
 import produce from 'immer';
 import { IDataContextState } from './IDataContext';
 import { IValues } from '../IApp';
-import { UsersContext } from '../../components/user/UserContext';
 import { useWebSocket } from '../../utils/useWebSocket';
 import { isEqual } from 'lodash';
 import { ISchema } from '../../components/fields/ISchema';
 import {IUser} from 'herp-types/src/dataTypes';
+import { useUserState } from '../../components/user/UserContext';
+import { untrackDeep } from '../../utils/helper';
 
 function generateToken(n: number = 32): string {
     var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -111,13 +112,13 @@ const {
         initialData?: IDataContextState["data"];
     }
 >((props) => {
-    const {user} = useContext(UsersContext);
+    const {user} = useUserState();
     const transferId = useRef(generateToken());
     const didInit = useRef(false);
     const requestContextId = useWebSocket<{transferId: string; root?:boolean;}>(() => {}, "create", "/context");
     let initialState: IDataContextState = {
         _hid: transferId.current,
-        owner: user,
+        owner: untrackDeep(user),
         data: props.initialData ? props.initialData : {},
         root: props.root ? true : false,
     };

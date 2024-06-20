@@ -1,10 +1,10 @@
-import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import * as Y from 'yjs'
 import { SocketIOProvider } from 'y-socket.io'
 import { Binder, bind } from 'immer-yjs'
 import Config from '../Config';
 import {useSyncExternalStore} from 'react';
-import { UsersContext } from '../components/user/UserContext';
+import { useUserState } from '../components/user/UserContext';
 import { type Awareness } from "y-protocols/awareness";
 import { IUser } from 'herp-types/src/dataTypes';
 import { useRefreshToken } from '../components/user/Login';
@@ -13,6 +13,77 @@ interface IDefaultAwarenessItem {
     user: IUser;
 }
 
+interface IUseStateBackendSyncOptions<State, AwarenessItem> {
+    initialState?: State;
+    onChange?: (state: State) => void;
+    onRemoteChange?: (state: State) => void;
+    onAwarenessChange?: (state: AwarenessItem[]) => void;
+}
+
+const connectionStore: Map<string, {
+    wsProvider: SocketIOProvider, 
+    awareness: Awareness, 
+    binder: Binder<{[member: string]: {};}>, 
+    doc: Y.Doc,
+}> = new Map();
+
+const getConnection = <
+    State extends {[member: string]: {};}, 
+    AwarenessItem
+>(
+    authToken: string, 
+    room: string,
+    options?: IUseStateBackendSyncOptions<State, AwarenessItem>
+) => {
+
+    const data = connectionStore.get(room);
+    if (data) {
+        return {
+            ...data,
+            binder: data?.binder as Binder<State>,
+        }
+    }
+
+    const doc: Y.Doc = new Y.Doc();
+
+    // Hook and fire custom listener for onRemoteChange.
+    doc.on("afterTransaction", (transaction: Y.Transaction, ndoc: Y.Doc) => {
+        if (!transaction.local) {
+            setTimeout(() => {
+                if (options?.onRemoteChange) {
+                    options.onRemoteChange(ndoc.getMap("data").toJSON() as State);
+                }
+            }, 10);
+        }
+    });
+
+    // set initial data to yjs doc
+    if (options?.initialState) {
+        for (const [key, value] of Object.entries(options.initialState)) {
+            doc.getMap("data").set(key, value);
+        }
+    }
+
+    const binder = bind<State>(doc.getMap('data'));
+
+    const newProvider = new SocketIOProvider(Config.wss_uri, room, doc, {
+        auth: {
+            token: authToken,
+        },
+        autoConnect: true,
+    });
+
+    const outputPack = {
+        wsProvider: newProvider, 
+        awareness: newProvider.awareness, 
+        binder: binder as Binder<State>,   
+        doc,
+    }
+
+    connectionStore.set(room, outputPack);
+
+    return outputPack;
+}
 
 function useStateBackendSync<
     State extends {[member: string]: {};}, 
@@ -21,53 +92,14 @@ function useStateBackendSync<
 >(
     room: string, 
     reducer: (state: State, actions: Actions) => State, 
-    options?: {
-        initialState?: State;
-        onChange?: (state: State) => void;
-        onRemoteChange?: (state: State) => void;
-        onAwarenessChange?: (state: AwarenessItem[]) => void;
-    }
+    options?: IUseStateBackendSyncOptions<State, AwarenessItem>,
 ): [State, AwarenessItem[], (action:  Actions) => void] {
-    const {user, authToken} = useContext(UsersContext);
+    const {user, authToken} = useUserState();
     const stateRef = useRef<AwarenessItem[]>();
     const refreshToken = useRefreshToken();
 
-    const [wsProvider, awareness, binder, doc]: [SocketIOProvider, Awareness, Binder<State>, Y.Doc] = useMemo(() => {
-        const doc: Y.Doc = new Y.Doc();
+    const {wsProvider, awareness, binder, doc} = getConnection<State, AwarenessItem>(authToken, room, options);
 
-        doc.on("afterTransaction", (transaction: Y.Transaction, ndoc: Y.Doc) => {
-            if (!transaction.local) {
-                setTimeout(() => {
-                    if (options?.onRemoteChange) {
-                        options.onRemoteChange(ndoc.getMap("data").toJSON() as State);
-                    }
-                }, 10);
-            }
-        });
-
-        // set initial data to yjs doc
-        if (options?.initialState) {
-            for (const [key, value] of Object.entries(options.initialState)) {
-                doc.getMap("data").set(key, value);
-            }
-        }
-
-        const binder = bind<State>(doc.getMap('data'));
-
-        const newProvider = new SocketIOProvider(Config.wss_uri, room, doc, {
-            auth: {
-                token: authToken,
-            },
-            autoConnect: true,
-        });
-
-        return [
-            newProvider, 
-            newProvider.awareness, 
-            binder,   
-            doc,
-        ]
-    }, []);
 
     // send updated token to socket when authToken changes
     useEffect(() => {
@@ -105,10 +137,15 @@ function useStateBackendSync<
                 doc.destroy();
                 awareness.destroy();
                 wsProvider.destroy();
+                connectionStore.delete(room);
             }, 100);
         };
-    }, [user, awareness, wsProvider]);
+    }, [user]);
 
+    useEffect(() => () => {
+        console.log("Unmounte useStateBackendSync");
+    }, []);
+ 
 
     const getState = (): AwarenessItem[] => {
         let userState: AwarenessItem[] = [];

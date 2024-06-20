@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
-import { useContext, useEffect } from "react";
+import { useEffect } from "react";
 import { io, Socket } from "socket.io-client";
-import { UsersContext } from "../components/user/UserContext";
+import { useUserState } from "../components/user/UserContext";
 import Config from "../Config";
 import axios from "axios";
 
@@ -34,7 +34,7 @@ export function socketSend<M>(type: string, namespace?: string): (message: M) =>
  * @returns 
  */
 export function useWebSocket<T, M = T>(callback:(message: T, send: (message: M) => void) => void, type: string, namespace?: string): (message: M) => void {
-    const {authToken} = useContext(UsersContext);
+    const {authToken} = useUserState();
     const mounted = useRef(true);
     const namesp = namespace ? namespace : "/";
 

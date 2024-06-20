@@ -57,7 +57,6 @@ export default function useFormCollaboration(
                     renderedFields: state.renderedFields,
                     collaborators: state.collaborators,
                 });
-                
             }),
             onAwarenessChange: (state) => {
                 dispatchForm({

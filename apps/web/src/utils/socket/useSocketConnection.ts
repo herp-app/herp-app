@@ -1,8 +1,8 @@
 import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
 import { useRefreshToken } from "../../components/user/Login";
-import { useContext, useEffect, useMemo} from "react";
-import { UsersContext } from "../../components/user/UserContext";
+import { useEffect, useMemo} from "react";
+import { useUserState } from "../../components/user/UserContext";
 
 const manager = new Manager(Config.wss_uri, {
     reconnectionDelayMax: 10000,
@@ -16,7 +16,7 @@ let socketStates: {[key: string]: Socket} = {
 
 export default function useSocketConnection(namespace: string = "/"): [Socket] {
     const refreshToken = useRefreshToken();
-    const {authToken} = useContext(UsersContext);
+    const {authToken} = useUserState();
 
 
     if (namespace && namespace !== "/") {

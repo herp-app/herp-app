@@ -1,4 +1,4 @@
-import React from 'react';
+import { useReducer } from 'react';
 import { createContainer } from 'react-tracked';
 import produce from 'immer';
 
@@ -60,5 +60,5 @@ export const {
         return reducer(state, action, props.onDispatch);
     }
     
-    return React.useReducer(reducerWrapper, initialState);
+    return useReducer(reducerWrapper, initialState);
 });

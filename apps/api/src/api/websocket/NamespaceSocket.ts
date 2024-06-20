@@ -4,8 +4,9 @@ import * as  jwt from "jsonwebtoken";
 import * as Configs from '../../serverconfig';
 import { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
 import User from "../../system/user/User";
+import UserService from "../../system/user/UserService";
 
-
+const _tokenStore: Map<string, string> = new Map();
 /**
  * Abstract class for each namespace. Handles authentication for each namespace.
  *
@@ -18,6 +19,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
     protected _ws: Namespace<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>;
     private _namespace: string | RegExp;
 
+
+
     constructor(ws: Server<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>, namespace: string | RegExp) {
         this._namespace = namespace;
         this._ws = ws.of(namespace) as Namespace<
@@ -28,8 +31,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 user: User,
             };
 
-        this._ws.on("connection", (socket) => {
-            socket.token = socket.handshake.auth.token;
+        this._ws.on("connection", async (socket) => {
+            _tokenStore.set(socket.id, socket.handshake.auth.token);
 
             socket.use((event, next) => {
 
@@ -38,8 +41,15 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 }
 
                 try {
-                    const token = socket.token?.replace("Bearer ", "");
+                    const token = _tokenStore.get(socket.id).replace("Bearer ", "");
                     jwt.verify(token, Configs.getServerConfigs().jwtSecret);
+
+                    // const decodedToken = jwt.decode(token);
+                    // if (!socket.User) {
+                    //     UserService.getInstance().getUserById(decodedToken["id"]).then(user => {
+                    //         socket.User = user;
+                    //     });
+                    // }
 
                     if (socket.checkDisconnect) {
                         clearTimeout(socket.checkDisconnect);
@@ -51,12 +61,10 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                     socket.emit("unauthenticated");
                     // disconnect to prevent sending messages to unauthenticated clients
 
-                    if (!socket.checkDisconnect) {
-                        clearTimeout(socket.checkDisconnect);
-                    }
+                    clearTimeout(socket.checkDisconnect);
                     socket.checkDisconnect = setTimeout(() => {
                         try {
-                            const token = socket.token;
+                            const token = _tokenStore.get(socket.id);
                             jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
         
                             if (socket.checkDisconnect) {
@@ -64,16 +72,12 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                                 delete socket.checkDisconnect;
                             }
                         } catch (e) {
-                            console.log("DISCONNECTED HAHAHAHA");
                             socket.disconnect();
                         }
-                    }, 2000);
-
-                    return next(new Error('Unauthorized'));
+                    }, 5000);
+                    return next();
                 }
 
-                //@ts-ignore
-                socket.emit("unauthenticated");
                 return next();
             });
 
@@ -82,7 +86,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             socket.on("update_token", (token: string) => {
                 try {
                     jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
-                    socket.token = token;
+                    _tokenStore.set(socket.id, token);
                 } catch (e) {
                     socket.disconnect();
                 }

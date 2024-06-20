@@ -17,8 +17,8 @@ const permissionRead = PermissionService.getInstance().createPermission({
  *
  * @class ShareResolver
  */
-class ShareResolver {
-    private static instance: ShareResolver;
+class SharedResolver {
+    private static instance: SharedResolver;
     private _documents: Map<string, SharedBaseCollectionResolved>;
 
     /**
@@ -32,12 +32,12 @@ class ShareResolver {
         this._documents = new Map();
     }
 
-    public static getInstance(): ShareResolver {
-        if (!ShareResolver.instance) {
-            ShareResolver.instance = new ShareResolver();
+    public static getInstance(): SharedResolver {
+        if (!SharedResolver.instance) {
+            SharedResolver.instance = new SharedResolver();
         }
 
-        return ShareResolver.instance;
+        return SharedResolver.instance;
     }
 
 
@@ -58,4 +58,4 @@ class ShareResolver {
     
 } 
 
-export default ShareResolver;
+export default SharedResolver;
