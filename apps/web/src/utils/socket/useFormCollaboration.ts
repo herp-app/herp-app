@@ -1,10 +1,8 @@
 import { IValues} from "herp-types";
-import { useFormDispatch, useFormOnChange, useFormState } from "../../components/forms/formContext/FormContext";
+import { useFormDispatch, useFormOnChange } from "../../components/forms/formContext/FormContext";
 import { FormFieldStates } from "../../components/forms/IForm";
 import { IUser } from "herp-types/src/dataTypes";
 import useStateBackendSync from "../useStateBackendSync";
-import { isEqual } from "lodash";
-
 
 interface IFormStateShared {
     [member: string]: {};
@@ -36,9 +34,8 @@ export default function useFormCollaboration(
     {user: IUser}[],
     (action: FormCollaborationSyncActions) => void,
 ] {
-    const {formId, collaborationId, initialContent} = params;
+    const {formId, collaborationId} = params;
     const dispatchForm = useFormDispatch();
-    const {renderedFields} = useFormState();
 
     const [state, awareness, dispatch] = useStateBackendSync<IFormStateShared, FormCollaborationSyncActions>(
         `${formId}${collaborationId}`, 
@@ -52,6 +49,7 @@ export default function useFormCollaboration(
             return state;
         }, {
             onRemoteChange: ((state) => {
+                console.log("Remote change", state);
                 dispatchForm({
                     type: "SET_RENDERED_FIELDS",
                     renderedFields: state.renderedFields,
@@ -67,7 +65,8 @@ export default function useFormCollaboration(
         }
     );
 
-    useFormOnChange((formState) => {
+    useFormOnChange((formState) => {  
+        console.log("Send changes to remote");
         dispatch({
             type: "update",
             renderedFields: formState.renderedFields,

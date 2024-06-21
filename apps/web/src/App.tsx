@@ -7,7 +7,6 @@ import { useAppState } from './app/AppContext';
 import { useQueryClient } from '@tanstack/react-query';
 import PersonaSwitcher from './components/app/PersonaSwitcher';
 import useSystemEvents from './utils/socket/useSystemEvents';
-import { useEffect } from 'react';
 
 const App = () => {
     const {persona} = useAppState();

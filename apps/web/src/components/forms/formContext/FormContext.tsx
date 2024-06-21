@@ -12,7 +12,7 @@ import { generateFieldState } from './generateFieldState';
 import { ValidationError } from 'yup';
 import { untrackDeep } from '../../../utils/helper';
 import { getFieldValidation } from '../SchemaValidator';
-import { CollaborationEventsClient, IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionFocus, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue } from 'herp-types';
+import { IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionFocus, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue } from 'herp-types';
 
 
 // Use socket events also as context events
@@ -235,7 +235,6 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                 draftState.renderedFields[setValuePath].touched = true;
 
                 // validate new value
-
                 const editUser = action.userId ? action.userId : draftState.user._hid;
                 validateField(draftState.renderedFields[setValuePath], action.value, draftState.formConfiguration, draftState.renderedFields);
 
@@ -267,6 +266,7 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                 draftState.renderedFields[setValuePath].edits.push({
                     userId: editUser,
                 });
+
                 presenceToCollaborator(draftState, editUser);
                 break;
 
@@ -423,6 +423,12 @@ const reducer = (state: IFormState , action: FormStateActions) => {
                         for (const [fieldName, fieldState] of Object.entries(action.renderedFields)) {
                             if (!_.isEqual(draftState.renderedFields[fieldName], fieldState)) {
                                 draftState.renderedFields[fieldName] = fieldState;
+                                // value update from yjs server can sometimes be behind when typing very fast. This leads to overwrite the new value with an slightly older one.
+                                // react then doesn't know where to put the curser and moves it to the end of the string. This leads in jumping and writing at the end of the text instead of editing.
+                                // This is a fix where we don't change the value when the user has the field in focus.
+                                if (draftState.renderedFields[fieldName].focus.find(focusedUser => focusedUser.userId === draftState.user._hid)) {
+                                    draftState.renderedFields[fieldName].value = state.renderedFields[fieldName].value;
+                                }
                             }
                         }
                     }

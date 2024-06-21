@@ -2,6 +2,7 @@ import { HerpId, IValues } from "../app/IApp";
 import * as _ from "lodash";
 import { IBundle } from "../sections/admin/bundles/IBundle";
 import { getUntrackedObject } from "react-tracked";
+
 /**
  * Checks if a object is of an typescript type via an unique key
  *  @param varToBeChecked a object to check
@@ -180,3 +181,20 @@ export function untrackDeep<T>(obj: T): T {
     return runner(obj) as T;
 };
 
+export async function generateChecksum(object: any) {
+    // Convert object to a JSON string
+    const jsonString = JSON.stringify(object);
+
+    // Encode the JSON string as a Uint8Array
+    const encoder = new TextEncoder();
+    const data = encoder.encode(jsonString);
+
+    // Create a hash using SHA-256
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+
+    // Convert the hash buffer to a hexadecimal string
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const hashHex = hashArray.map(byte => byte.toString(16).padStart(2, '0')).join('');
+
+    return hashHex;
+}

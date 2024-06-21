@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo } from "react"
+import React from "react"
 import { useDataContextSet } from "../../app/dataContext/DataContext"
 import { HerpId, IValues } from "../../app/IApp"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
@@ -34,7 +34,7 @@ type Props = {
 export default function Form(props: Props) {
     const { schema, name, hid, layouts, values, onSubmit, onChange, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
     const {user} = useUserState();
-    const FormCollaborationEditorsWrapper = useMemo(() => (formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : (props: {children: React.ReactElement}) => <>{props.children}</>), []); // memo function to stop remounting on each rerender!
+    const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : (props: {children: React.ReactElement}) => <>{props.children}</>;
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
 
     const initialValues = React.useMemo(() => {

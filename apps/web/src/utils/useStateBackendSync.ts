@@ -8,6 +8,7 @@ import { useUserState } from '../components/user/UserContext';
 import { type Awareness } from "y-protocols/awareness";
 import { IUser } from 'herp-types/src/dataTypes';
 import { useRefreshToken } from '../components/user/Login';
+import { untrackDeep } from './helper';
 
 interface IDefaultAwarenessItem {
     user: IUser;
@@ -15,9 +16,11 @@ interface IDefaultAwarenessItem {
 
 interface IUseStateBackendSyncOptions<State, AwarenessItem> {
     initialState?: State;
+    authToken?: string, 
     onChange?: (state: State) => void;
     onRemoteChange?: (state: State) => void;
     onAwarenessChange?: (state: AwarenessItem[]) => void;
+    onUnauthenticated?: () => void;
 }
 
 const connectionStore: Map<string, {
@@ -31,11 +34,9 @@ const getConnection = <
     State extends {[member: string]: {};}, 
     AwarenessItem
 >(
-    authToken: string, 
     room: string,
     options?: IUseStateBackendSyncOptions<State, AwarenessItem>
 ) => {
-
     const data = connectionStore.get(room);
     if (data) {
         return {
@@ -68,9 +69,16 @@ const getConnection = <
 
     const newProvider = new SocketIOProvider(Config.wss_uri, room, doc, {
         auth: {
-            token: authToken,
+            token: options?.authToken,
         },
         autoConnect: true,
+    });
+
+    // on unauthenticated event => refresh token
+    newProvider.socket.on("unauthenticated", async (ev: any) => {
+        if (options?.onUnauthenticated) {
+            options.onUnauthenticated();
+        }
     });
 
     const outputPack = {
@@ -85,6 +93,9 @@ const getConnection = <
     return outputPack;
 }
 
+
+
+
 function useStateBackendSync<
     State extends {[member: string]: {};}, 
     Actions, 
@@ -98,34 +109,29 @@ function useStateBackendSync<
     const stateRef = useRef<AwarenessItem[]>();
     const refreshToken = useRefreshToken();
 
-    const {wsProvider, awareness, binder, doc} = getConnection<State, AwarenessItem>(authToken, room, options);
+    const {wsProvider, awareness, binder} = getConnection<State, AwarenessItem>(room, {
+        ...options,
+        authToken,
+        onUnauthenticated: () => { console.log("Refresh token"); refreshToken(); },
+    });
 
 
     // send updated token to socket when authToken changes
     useEffect(() => {
+        const { wsProvider } = getConnection<State, AwarenessItem>(room);
         wsProvider.socket.auth = {
             token: authToken,
         };
         wsProvider.socket.emit("update_token", authToken);
-    }, [authToken]);
-
-    // on unauthenticated event => refresh token
-    wsProvider.socket.on("unauthenticated", async (ev: any) => {
-        await refreshToken();
-    });
-
-    // AUTHENTICATION
-    wsProvider.socket.auth = {token: authToken};
-
-    if (!wsProvider.socket.connected) {
-        wsProvider.socket.connect();
-    }
-
+    }, [authToken, room]);
 
 
     // Awareness data handling
     useEffect(() => {
-        awareness.setLocalStateField('user', user);
+
+        const { awareness, wsProvider, doc } = getConnection<State, AwarenessItem>(room);
+
+        awareness.setLocalStateField('user', untrackDeep(user));
 
         // Handle component unmount
         return () => {
@@ -140,14 +146,10 @@ function useStateBackendSync<
                 connectionStore.delete(room);
             }, 100);
         };
-    }, [user]);
-
-    useEffect(() => () => {
-        console.log("Unmounte useStateBackendSync");
-    }, []);
+    }, [user, room]);
  
 
-    const getState = (): AwarenessItem[] => {
+    const getState = useCallback((): AwarenessItem[] => {
         let userState: AwarenessItem[] = [];
         //@ts-ignore
         awareness.getStates().forEach((value) => {
@@ -160,7 +162,7 @@ function useStateBackendSync<
         });
 
         return userState;
-    };
+    }, [awareness]);
 
     // AWARENESS PART
     if (!stateRef.current) {
@@ -187,7 +189,7 @@ function useStateBackendSync<
             awareness.on("change", onChange);
             return () => awareness.off("change", onChange);
         },
-        []
+        [getState, options]
     );
 
 

@@ -40,7 +40,7 @@ export default function useSocketConnection(namespace: string = "/"): [Socket] {
             token: authToken,
         };
         socket.emit("update_token", authToken);
-    }, [authToken]);
+    }, [authToken, socket]);
     
 
     socket.auth = {token: authToken};

@@ -1,12 +1,8 @@
 import {Chip, Grow } from "@mui/material";
-import React, { useEffect } from "react";
+import React from "react";
 import { HerpId, IValues } from "../../../app/IApp";
-import { useNotificationDispatch } from "../../notifications/NotificationContext";
 import UserAvatar from "../../user/UserAvatar";
-import { useFormDispatch, useFormState } from "../formContext/FormContext";
 import useFormCollaboration from "../../../utils/socket/useFormCollaboration";
-import { render } from "@testing-library/react";
-
 
 type Props = {
     collaborationId: string;
@@ -15,11 +11,7 @@ type Props = {
 }
 
 export default function FormCollaborationEditors (props: Props) {
-    const { collaborationId, formId, initialContent } = props;
-
-    const notify = useNotificationDispatch();
-
-    useEffect(() => () => {console.log("Ummount FCE")}, []);
+    const { collaborationId, formId } = props;
 
     const [, presence] = useFormCollaboration({formId: formId.toString(), collaborationId});
 
