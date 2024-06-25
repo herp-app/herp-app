@@ -6,7 +6,6 @@ import { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp
 import User from "../../system/user/User";
 import UserService from "../../system/user/UserService";
 
-const _tokenStore: Map<string, string> = new Map();
 /**
  * Abstract class for each namespace. Handles authentication for each namespace.
  *
@@ -32,23 +31,51 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             };
 
         this._ws.on("connection", async (socket) => {
-            _tokenStore.set(socket.id, socket.handshake.auth.token);
+            socket.token = socket.handshake.auth.token;
+
+            if (socket.handshake.auth.token) {
+                const token = socket.handshake.auth.token.replace("Bearer ", "");
+                try {
+                    jwt.verify(token, Configs.getServerConfigs().jwtSecret);
+    
+                    if (!socket.User) {
+                        const decodedToken = jwt.decode(token);
+                        socket.User = await UserService.getInstance().getUserById(decodedToken["id"]);
+                    }
+                } catch (e) {
+                    // @ts-ignore
+                    socket.emit("unauthenticated");
+                    // disconnect to prevent sending messages to unauthenticated clients
+
+                    clearTimeout(socket.checkDisconnect);
+                    socket.checkDisconnect = setTimeout(() => {
+                        try {
+                            const token = socket.token;
+                            jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
+        
+                            if (socket.checkDisconnect) {
+                                clearTimeout(socket.checkDisconnect);
+                                delete socket.checkDisconnect;
+                            }
+                        } catch (e) {
+                            socket.disconnect();
+                        }
+                    }, 5000);
+                }
+            }
 
             socket.use((event, next) => {
-
                 if (event[0] === "update_token") {
                     return next();
                 }
 
                 try {
-                    const token = _tokenStore.get(socket.id).replace("Bearer ", "");
+                    const token = socket.token.replace("Bearer ", "");
                     jwt.verify(token, Configs.getServerConfigs().jwtSecret);
 
-                    // const decodedToken = jwt.decode(token);
                     // if (!socket.User) {
-                    //     UserService.getInstance().getUserById(decodedToken["id"]).then(user => {
-                    //         socket.User = user;
-                    //     });
+                    //     const decodedToken = jwt.decode(token);
+                    //     // socket.User = await UserService.getInstance().getUserById(decodedToken["id"]);
                     // }
 
                     if (socket.checkDisconnect) {
@@ -64,7 +91,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                     clearTimeout(socket.checkDisconnect);
                     socket.checkDisconnect = setTimeout(() => {
                         try {
-                            const token = _tokenStore.get(socket.id);
+                            const token = socket.token;
                             jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
         
                             if (socket.checkDisconnect) {
@@ -86,7 +113,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             socket.on("update_token", (token: string) => {
                 try {
                     jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
-                    _tokenStore.set(socket.id, token);
+                    socket.token = token;
                 } catch (e) {
                     socket.disconnect();
                 }
@@ -119,7 +146,6 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
         
     }
-
 
     public emit<K extends keyof EmitEventMap, T extends EmitEventMap[K]>(name: K, message: T, socket?: Socket): void {
         if (!socket) {

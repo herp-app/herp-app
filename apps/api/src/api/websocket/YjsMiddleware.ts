@@ -34,7 +34,6 @@ export interface YSocketIOConfiguration {
  */
 export class YjsMiddleware extends Observable<string> {
     private readonly configuration?: YSocketIOConfiguration;
-    public nsp: Namespace | null = null;
 
     /**
      * YSocketIO constructor.
@@ -42,10 +41,9 @@ export class YjsMiddleware extends Observable<string> {
      * @param {Namespace} io Server instance from Socket IO
      * @param {YSocketIOConfiguration} configuration (Optional) The YSocketIO configuration
      */
-    constructor (io: Namespace, configuration?: YSocketIOConfiguration) {
+    constructor (configuration?: YSocketIOConfiguration) {
         super();
 
-        this.nsp = io;
         this.configuration = configuration;
     }
 
@@ -58,20 +56,15 @@ export class YjsMiddleware extends Observable<string> {
      *  It also starts socket connection listeners.
      * @type {() => void}
      */
-    public initialize (): void {
-        this.nsp.on('connection', async (socket) => {
-            console.log("Initialize new connection", socket.id);
-            const namespace = socket.nsp.name.replace(/\/yjs\|/, '');
+    public async initialize (namespace: string, socket: Socket): Promise<void> {
+        const doc = await this.initDocument(namespace, socket.nsp, socket.User, this.configuration?.gcEnabled)
 
-            const doc = await this.initDocument(namespace, socket.nsp, socket.User, this.configuration?.gcEnabled)
+        this.initSyncListeners(socket, doc);
+        this.initAwarenessListeners(socket, doc);
 
-            this.initSyncListeners(socket, doc);
-            this.initAwarenessListeners(socket, doc);
+        this.initSocketListeners(socket, doc);
 
-            this.initSocketListeners(socket, doc);
-
-            this.startSynchronization(socket, doc);
-        })
+        this.startSynchronization(socket, doc);
     }
 
   /**
