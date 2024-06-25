@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useMemo } from "react"
 import { useDataContextSet } from "../../app/dataContext/DataContext"
 import { HerpId, IValues } from "../../app/IApp"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
@@ -31,13 +31,15 @@ type Props = {
     allowDataInput?: boolean;
 }
 
+const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
+
 export default function Form(props: Props) {
     const { schema, name, hid, layouts, values, onSubmit, onChange, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
     const {user} = useUserState();
-    const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : (props: {children: React.ReactElement}) => <>{props.children}</>;
+    const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
 
-    const initialValues = React.useMemo(() => {
+    const initialValues = useMemo(() => {
         const initials = values && Object.keys(values).filter(key => key !== "_hid").length > 0 ? values : defaultValuesFromSchema(schema);
         setTimeout(() => {
             setContext(initials, schema);
@@ -57,7 +59,7 @@ export default function Form(props: Props) {
     >
         <FormWindowCloseHandler ref={closeRef} />
         {collaborationId && <FormCollaborationEditorsWrapper>
-            <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} initialContent={initialValues} />
+            <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
         </FormCollaborationEditorsWrapper>}
         <FieldsLayer schema={schema} overrides={overrides} />
         <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} contextKey={contextKey} />

@@ -23,12 +23,16 @@ interface IUseStateBackendSyncOptions<State, AwarenessItem> {
     onUnauthenticated?: () => void;
 }
 
-const connectionStore: Map<string, {
+interface IStorePack<State extends {[member: string]: {};} = {[member: string]: {};}> {
     wsProvider: SocketIOProvider, 
     awareness: Awareness, 
-    binder: Binder<{[member: string]: {};}>, 
+    binder: Binder<State>, 
     doc: Y.Doc,
-}> = new Map();
+}
+
+const connectionStore: Map<string, IStorePack> = new Map();
+
+
 
 const getConnection = <
     State extends {[member: string]: {};}, 
@@ -39,10 +43,7 @@ const getConnection = <
 ) => {
     const data = connectionStore.get(room);
     if (data) {
-        return {
-            ...data,
-            binder: data?.binder as Binder<State>,
-        }
+        return data as IStorePack<State>;
     }
 
     const doc: Y.Doc = new Y.Doc();
@@ -109,10 +110,10 @@ function useStateBackendSync<
     const stateRef = useRef<AwarenessItem[]>();
     const refreshToken = useRefreshToken();
 
-    const {wsProvider, awareness, binder} = getConnection<State, AwarenessItem>(room, {
+    const {awareness, binder, wsProvider} = getConnection<State, AwarenessItem>(room, {
         ...options,
         authToken,
-        onUnauthenticated: () => { console.log("Refresh token"); refreshToken(); },
+        onUnauthenticated: () => { refreshToken(); },
     });
 
 
@@ -127,29 +128,9 @@ function useStateBackendSync<
 
 
     // Awareness data handling
-    useEffect(() => {
-
-        const { awareness, wsProvider, doc } = getConnection<State, AwarenessItem>(room);
-
-        awareness.setLocalStateField('user', untrackDeep(user));
-
-        // Handle component unmount
-        return () => {
-            // Clear the local user's awareness state
-            awareness.setLocalStateField('user', undefined);
-            
-            // Wait before destroying connection to send awareness update
-            setTimeout(() => {
-                doc.destroy();
-                awareness.destroy();
-                wsProvider.destroy();
-                connectionStore.delete(room);
-            }, 100);
-        };
-    }, [user, room]);
- 
-
     const getState = useCallback((): AwarenessItem[] => {
+        const { awareness } = getConnection<State, AwarenessItem>(room);
+
         let userState: AwarenessItem[] = [];
         //@ts-ignore
         awareness.getStates().forEach((value) => {
@@ -162,7 +143,11 @@ function useStateBackendSync<
         });
 
         return userState;
-    }, [awareness]);
+    }, [room]);
+
+    if (!wsProvider.socket.connected) {
+        wsProvider.socket.connect();
+    }
 
     // AWARENESS PART
     if (!stateRef.current) {
@@ -180,7 +165,7 @@ function useStateBackendSync<
         (awareness: Awareness, callback: () => void) => {
             const onChange = () => {
                 stateRef.current = getState();
-                callback();
+                callback(); // Callback from useSyncExternalStore to fire an update to run new getSnapshot
 
                 if (options?.onAwarenessChange) {
                     options.onAwarenessChange(stateRef.current);
@@ -193,8 +178,32 @@ function useStateBackendSync<
     );
 
 
-    const selection = useSyncExternalStore(binder.subscribe, binder.get, binder.get,)
-    const awarenessData = useSyncExternalStore<AwarenessItem[]>((callback) => subscribe(awareness, callback), getSnapshot)
+    const selection = useSyncExternalStore(binder.subscribe, binder.get, binder.get,);
+    const awarenessData = useSyncExternalStore<AwarenessItem[]>((callback) => subscribe(awareness, callback), getSnapshot);
+
+
+    // Sets awareness on mount and removes it after unmount
+    // This block must be run after awar
+    useEffect(() => {
+        const { awareness, wsProvider, doc } = getConnection<State, AwarenessItem>(room);
+        awareness.setLocalStateField('user', untrackDeep(user));
+
+        // Handle component unmount
+        return () => {
+            // Clear the local user's awareness state
+            awareness.setLocalStateField('user', undefined);
+            
+            // Wait before destroying connection to send awareness update
+            setTimeout(() => {
+                doc.destroy();
+                awareness.destroy();
+                wsProvider.destroy();
+                connectionStore.delete(room);
+                wsProvider.socket.disconnect();
+            }, 1);
+        };
+    }, [user, room]);
+
 
     const dispatch = (action: Actions) => {
         binder.update(state => {

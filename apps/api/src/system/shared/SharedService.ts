@@ -30,10 +30,17 @@ class SharedService {
         // Create shared document from service
         const doc = this._documents.get(name) ?? (new BaseCollectionShared(name, schema));
         if (!this._documents.has(name)) {
-           
             this._documents.set(name, doc)
         }
-        return doc
+
+        return doc;
+    }
+
+    public destroy(name: string) {
+        const doc = this._documents.get(name);
+        if (doc) {
+            this._documents.delete(name);
+        }
     }
 }
 

@@ -40,33 +40,36 @@ export default class YjsNamespace extends NamespaceSocket<DefaultEventsMap, Defa
         
         this._y = y;
 
-        this._y.on('document-update', function(doc: Document, update: Uint8Array) {
-            // console.log("updated data ", doc.getMap("data").toJSON());
-        });
+        // this._y.on('document-update', function(doc: Document, update: Uint8Array) {
+        //     console.log("updated data ", doc.getMap("data").toJSON());
+        // });
+
+        // this._y.on('awareness-update', function(doc: Document, update: Uint8Array) {
+        //     console.log("updated awarness", doc);
+        // });
 
         this._y.on('document-loaded', function(doc: Document) {
             const data = doc.getMap("data");
             // console.log("Actual Data is: ", data);
+3
+            // data.observe((event, transaction) => {
+            //     // console.log("Event", event);
+            //     // console.log("Transaction origin", transaction);
+            //     // console.log("Transaction origin", transaction.afterState);
+            //     // console.log("Transaction origin", transaction.beforeState);
 
-            data.observe((event, transaction) => {
-                // console.log("Event", event);
-                // console.log("Transaction origin", transaction);
-                // console.log("Transaction origin", transaction.afterState);
-                // console.log("Transaction origin", transaction.beforeState);
-
-                // if (transaction.local) {
-                //     return;
-                // }
+            //     // if (transaction.local) {
+            //     //     return;
+            //     // }
                 
-                // //@ts-ignore
-                // data.set("count", count + 1, enhancementOrigin);
-              });
+            //     // //@ts-ignore
+            //     // data.set("count", count + 1, enhancementOrigin);
+            //   });
         });
 
         this._y.on("all-document-connections-closed", function(doc: Document) {
             doc.awareness.destroy();
             doc.destroy();
-            console.log("Destroy document cc");
         });
     }
 

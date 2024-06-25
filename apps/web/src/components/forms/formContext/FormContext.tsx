@@ -444,7 +444,7 @@ const reducer = (state: IFormState , action: FormStateActions) => {
         }
     });
 
-    if (action.type !== "SET_RENDERED_FIELDS") {
+    if ( !["SET_RENDERED_FIELDS", "SET_PRESENCE"].includes(action.type)) {
         doOnChange(newState);
     }
 

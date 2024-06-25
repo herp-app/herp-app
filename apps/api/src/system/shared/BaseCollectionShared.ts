@@ -1,9 +1,8 @@
 import * as Y from 'yjs'
 import * as AwarenessProtocol from 'y-protocols/awareness'
-import BaseCollection from '../fields/BaseCollection'
-import SchemaService from '../schemas/SchemaService'
 import SchemaBase from '../schemas/SchemaBase'
 import { ValidationMode } from '../schemas/ISchema'
+import SharedService from './SharedService'
 
 /**
  * Clients added, updated and deleted to awareness.
@@ -67,7 +66,7 @@ export default class BaseCollectionShared<Schema extends SchemaBase = SchemaBase
         this.awareness = new AwarenessProtocol.Awareness(this);
         this.awareness.setLocalState(null);
 
-        this.awareness.on('update', this.onUpdateAwareness)
+        this.awareness.on('update', this.onUpdateAwareness);
 
         this.on('update', this.onUpdateDoc);
     }
@@ -119,9 +118,6 @@ export default class BaseCollectionShared<Schema extends SchemaBase = SchemaBase
                 console.warn(error);
             }
         }
-
-        console.log("Updated State is", this.getMap("data").toJSON());
-
     }
 
 
@@ -135,14 +131,12 @@ export default class BaseCollectionShared<Schema extends SchemaBase = SchemaBase
     private readonly onUpdateAwareness = ({ added, updated, removed }: AwarenessChange): void => {
         const changedClients = added.concat(updated, removed);
         const update = AwarenessProtocol.encodeAwarenessUpdate(this.awareness, changedClients);
-        if ((this._callbacks?.onChangeAwareness) != null) {
-            try {
-                for (const callback of this._callbacks["onChangeAwareness"]) {
-                    callback(this, update);
-                }
-            } catch (error) {
-                console.warn(error);
+        try {
+            for (const callback of this._callbacks["onChangeAwareness"]) {
+                callback(this, update);
             }
+        } catch (error) {
+            console.warn(error);
         }
     }
 
@@ -150,7 +144,7 @@ export default class BaseCollectionShared<Schema extends SchemaBase = SchemaBase
      * Destroy the document and remove the listeners.
      * @type {() => Promise<void>}
      */
-    public async destroy (): Promise<void> {
+    public async destroy(): Promise<void> {
         if ((this._callbacks?.onDestroy) != null) {
             try {
                 for (const callback of this._callbacks["onDestroy"]) {
@@ -163,6 +157,7 @@ export default class BaseCollectionShared<Schema extends SchemaBase = SchemaBase
         this.awareness.off('update', this.onUpdateAwareness);
         this.off('update', this.onUpdateDoc);
         super.destroy();
+        SharedService.getInstance().destroy(this.name);
     }
 
 

@@ -51,6 +51,9 @@ const FormSection= (props: Props) => {
 }
 
 
+const FormCollaborationEditorsWrapper = ({children}: {children: React.ReactNode}) => <SectionHeaderActions>{children}</SectionHeaderActions>
+
+
 const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const { form, contentId } = props;
     const notify = useNotificationDispatch();
@@ -135,7 +138,6 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                 ...values,
                             }
                             delete valuesToSend._hid;
-                            console.log("on Submit?");
                             try {
                                 // Create Content
                                 if (!contentId) {
@@ -182,7 +184,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
                         }}
                         collaborationId={collaborationId}
-                        formCollaborationEditorsWrapper={({children}) => <SectionHeaderActions>{children}</SectionHeaderActions>}
+                        formCollaborationEditorsWrapper={FormCollaborationEditorsWrapper}
                         contextKey={"formValues"}
                         configuration={{mode: contentId && loadedValues ? FormValidationModes.edit : FormValidationModes.create}}
                     />

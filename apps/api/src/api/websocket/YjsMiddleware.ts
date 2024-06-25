@@ -33,7 +33,6 @@ export interface YSocketIOConfiguration {
  * YSocketIO class. This handles document synchronization.
  */
 export class YjsMiddleware extends Observable<string> {
-    private readonly _documents: Map<string, BaseCollectionShared> = new Map<string, BaseCollectionShared>();
     private readonly configuration?: YSocketIOConfiguration;
     public nsp: Namespace | null = null;
 
@@ -61,6 +60,7 @@ export class YjsMiddleware extends Observable<string> {
      */
     public initialize (): void {
         this.nsp.on('connection', async (socket) => {
+            console.log("Initialize new connection", socket.id);
             const namespace = socket.nsp.name.replace(/\/yjs\|/, '');
 
             const doc = await this.initDocument(namespace, socket.nsp, socket.User, this.configuration?.gcEnabled)
@@ -88,7 +88,6 @@ export class YjsMiddleware extends Observable<string> {
    * @returns {Promise<Document>} The document
    */
   private async initDocument (name: string, namespace: Namespace, user: User, gc: boolean = true): Promise<BaseCollectionShared> {
-
     // const doc = SharedResolver.getInstance().getDocument(name, this.configuration.schema, user);
     const doc = SharedService.getInstance().getDocument(name, this.configuration.schema);
 
@@ -101,7 +100,6 @@ export class YjsMiddleware extends Observable<string> {
         namespace.emit('awareness-update', update);
     });
     doc.addListener("onDestroy", async (doc) => {
-        this._documents.delete(doc.name);
         this.emit('document-destroy', [doc]);
         namespace.disconnectSockets();
     });

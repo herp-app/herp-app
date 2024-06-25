@@ -49,7 +49,6 @@ export default function useFormCollaboration(
             return state;
         }, {
             onRemoteChange: ((state) => {
-                console.log("Remote change", state);
                 dispatchForm({
                     type: "SET_RENDERED_FIELDS",
                     renderedFields: state.renderedFields,
@@ -66,7 +65,6 @@ export default function useFormCollaboration(
     );
 
     useFormOnChange((formState) => {  
-        console.log("Send changes to remote");
         dispatch({
             type: "update",
             renderedFields: formState.renderedFields,
