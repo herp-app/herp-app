@@ -59,6 +59,11 @@ export class YjsMiddleware extends Observable<string> {
     public async initialize (namespace: string, socket: Socket): Promise<void> {
         const doc = await this.initDocument(namespace, socket.nsp, socket.User, this.configuration?.gcEnabled)
 
+        // @todo some doc are undefined. I don't know why - should checked later on
+        if (doc === undefined) {
+          return;
+        }
+
         this.initSyncListeners(socket, doc);
         this.initAwarenessListeners(socket, doc);
 
@@ -81,8 +86,12 @@ export class YjsMiddleware extends Observable<string> {
    * @returns {Promise<Document>} The document
    */
   private async initDocument (name: string, namespace: Namespace, user: User, gc: boolean = true): Promise<BaseCollectionShared> {
-    // const doc = SharedResolver.getInstance().getDocument(name, this.configuration.schema, user);
-    const doc = SharedService.getInstance().getDocument(name, this.configuration.schema);
+    if (!user) {
+      return;
+    }
+
+    const doc = SharedResolver.getInstance().getDocument(name, this.configuration.schema, user);
+    // const doc = SharedService.getInstance().getDocument(name, this.configuration.schema);
 
     doc.addListener("onUpdate", (doc, update) => {
         this.emit('document-update', [doc, update]);
@@ -166,10 +175,11 @@ export class YjsMiddleware extends Observable<string> {
    */
   private readonly initSocketListeners = (socket: Socket, doc: BaseCollectionShared): void => {
     socket.on('disconnect', async () => {
-      if ((await socket.nsp.allSockets()).size === 0) {
-        this.emit('all-document-connections-closed', [doc])
+      if ((await socket.nsp.fetchSockets()).length === 0) {
+        this.emit('all-document-connections-closed', [doc]);
+        SharedResolver.getInstance().destroyDocument(socket.nsp.name.replace(/\/yjs\|/, ''));
       }
-    })
+    });
   }
 
   /**
@@ -181,9 +191,13 @@ export class YjsMiddleware extends Observable<string> {
    * @param {Document} doc The document
    */
   private readonly startSynchronization = (socket: Socket, doc: BaseCollectionShared): void => {
-    socket.emit('sync-step-1', Y.encodeStateVector(doc), (update: Uint8Array) => {
-      Y.applyUpdate(doc, new Uint8Array(update), this)
-    })
-    socket.emit('awareness-update', AwarenessProtocol.encodeAwarenessUpdate(doc.awareness, Array.from(doc.awareness.getStates().keys())))
+    try {
+      socket.emit('sync-step-1', Y.encodeStateVector(doc), (update: Uint8Array) => {
+        Y.applyUpdate(doc, new Uint8Array(update), this)
+      });
+      socket.emit('awareness-update', AwarenessProtocol.encodeAwarenessUpdate(doc.awareness, Array.from(doc.awareness.getStates().keys())))
+    } catch (e) {
+      console.log("E", e);
+    }
   }
 }

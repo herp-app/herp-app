@@ -73,11 +73,6 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                     const token = socket.token.replace("Bearer ", "");
                     jwt.verify(token, Configs.getServerConfigs().jwtSecret);
 
-                    // if (!socket.User) {
-                    //     const decodedToken = jwt.decode(token);
-                    //     // socket.User = await UserService.getInstance().getUserById(decodedToken["id"]);
-                    // }
-
                     if (socket.checkDisconnect) {
                         clearTimeout(socket.checkDisconnect);
                         delete socket.checkDisconnect;

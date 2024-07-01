@@ -1,5 +1,6 @@
 import PermissionService from "../system/permissions/PermissionService";
 import SchemaBase from "../system/schemas/SchemaBase";
+import BaseCollectionShared from "../system/shared/BaseCollectionShared";
 import User from "../system/user/User";
 import SharedBaseCollectionResolved from "./SharedBaseCollectionResolved";
 
@@ -41,16 +42,19 @@ class SharedResolver {
     }
 
 
-    getDocument(name: string, schema: SchemaBase, user: User) {
-
+    public getDocument(name: string, schema: SchemaBase, user: User): BaseCollectionShared {
         // Create shared document from service
         const doc = this._documents.get(name) ?? (new SharedBaseCollectionResolved(name, schema));
         if (!this._documents.has(name)) {
-           
             this._documents.set(name, doc)
         }
         
         return doc.getDocument(user);
+    }
+
+    public destroyDocument(name: string) {
+        this._documents.get(name).destroy();
+        this._documents.delete(name);
     }
 
 

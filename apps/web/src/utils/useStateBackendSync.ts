@@ -186,10 +186,15 @@ function useStateBackendSync<
     // This block must be run after awar
     useEffect(() => {
         const { awareness, wsProvider, doc } = getConnection<State, AwarenessItem>(room);
-        awareness.setLocalStateField('user', untrackDeep(user));
+        
+        const awarenessSend = setTimeout(() => {
+            awareness.setLocalStateField('user', untrackDeep(user));
+        }, 500);
 
         // Handle component unmount
         return () => {
+            clearTimeout(awarenessSend);
+
             // Clear the local user's awareness state
             awareness.setLocalStateField('user', undefined);
             
@@ -200,7 +205,7 @@ function useStateBackendSync<
                 wsProvider.destroy();
                 connectionStore.delete(room);
                 wsProvider.socket.disconnect();
-            }, 1);
+            }, 100);
         };
     }, [user, room]);
 
