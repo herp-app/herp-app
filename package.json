@@ -28,7 +28,7 @@
     "dotenv-cli": "^7.3.0",
     "nyc": "^15.1.0",
     "ts-node": "^10.9.2",
-    "turbo": "^1.12.4"
+    "turbo": "^2.4.4"
   },
   "dependencies": {
     "@changesets/cli": "^2.27.1",
