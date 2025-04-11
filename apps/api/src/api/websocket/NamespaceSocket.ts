@@ -17,6 +17,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
     protected _ws: Namespace<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>;
     private _namespace: string | RegExp;
+    private _recheckAuthenticationTime: number = 1500;
 
 
 
@@ -30,6 +31,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 user: User,
             };
 
+        
         this._ws.on("connection", async (socket) => {
             socket.token = socket.handshake.auth.token;
 
@@ -42,29 +44,20 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                         const decodedToken = jwt.decode(token);
                         socket.User = await UserService.getInstance().getUserById(decodedToken["id"]);
                     }
+
+                    this._checkTokenValidity(socket);
                 } catch (e) {
                     // @ts-ignore
                     socket.emit("unauthenticated");
                     // disconnect to prevent sending messages to unauthenticated clients
 
-                    clearTimeout(socket.checkDisconnect);
-                    socket.checkDisconnect = setTimeout(() => {
-                        try {
-                            const token = socket.token;
-                            jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
-        
-                            if (socket.checkDisconnect) {
-                                clearTimeout(socket.checkDisconnect);
-                                delete socket.checkDisconnect;
-                            }
-                        } catch (e) {
-                            socket.disconnect();
-                        }
-                    }, 5000);
+                    this._checkDisconnect(socket);
                 }
             }
 
             socket.use((event, next) => {
+                console.log("Message", event);
+
                 if (event[0] === "update_token") {
                     return next();
                 }
@@ -80,23 +73,9 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                     
                 } catch (e) {
                     // @ts-ignore
-                    socket.emit("unauthenticated");
-                    // disconnect to prevent sending messages to unauthenticated clients
+                    socket.emit("unauthenticated", event);
 
-                    clearTimeout(socket.checkDisconnect);
-                    socket.checkDisconnect = setTimeout(() => {
-                        try {
-                            const token = socket.token;
-                            jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
-        
-                            if (socket.checkDisconnect) {
-                                clearTimeout(socket.checkDisconnect);
-                                delete socket.checkDisconnect;
-                            }
-                        } catch (e) {
-                            socket.disconnect();
-                        }
-                    }, 5000);
+                    this._checkDisconnect(socket);
                     return next();
                 }
 
@@ -109,6 +88,9 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 try {
                     jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
                     socket.token = token;
+
+                    // Add a check reauthenticate after validity 
+                    this._checkTokenValidity(socket);
                 } catch (e) {
                     socket.disconnect();
                 }
@@ -149,6 +131,38 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             return;
         }
 
+    }
+
+    private _checkTokenValidity (socket: Socket) {
+        // clearTimeout(socket.checkDisconnect);
+        setTimeout(() => {
+            try {
+                const token = socket.token;
+                jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
+            } catch (e) {
+                // @ts-ignore
+                socket.emit("unauthenticated");
+
+                this._checkDisconnect(socket);
+            }
+        }, Configs.getServerConfigs().jwtAccessExpiration * 1000);
+    }
+
+    private _checkDisconnect(socket: Socket) {
+        clearTimeout(socket.checkDisconnect);
+        socket.checkDisconnect = setTimeout(() => {
+            try {
+                const token = socket.token;
+                jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
+                
+                if (socket.checkDisconnect) {
+                    clearTimeout(socket.checkDisconnect);
+                    delete socket.checkDisconnect;
+                }
+            } catch (e) {
+                socket.disconnect();
+            }
+        }, this._recheckAuthenticationTime);
     }
 
 }

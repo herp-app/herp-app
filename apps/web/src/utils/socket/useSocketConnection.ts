@@ -1,8 +1,10 @@
 import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
 import { useRefreshToken } from "../../components/user/Login";
-import { useEffect, useMemo} from "react";
+import { useCallback, useEffect, useMemo, useRef} from "react";
 import { useUserState } from "../../components/user/UserContext";
+
+type EmitArgs = [event: string, ...args: any[]];
 
 const manager = new Manager(Config.wss_uri, {
     reconnectionDelayMax: 10000,
@@ -10,44 +12,62 @@ const manager = new Manager(Config.wss_uri, {
   
 
 // all socket objects for a namespace
-let socketStates: {[key: string]: Socket} = {
-    "/": manager.socket("/"),
-};
+let defaultSocket: Socket = manager.socket("/");
+let socketStates: Map<string, Socket> = new Map();
 
-export default function useSocketConnection(namespace: string = "/"): [Socket] {
+export default function useSocketConnection(namespace: string = "/"): [Socket, (ev: string, ...args: any[]) => void] {
     const refreshToken = useRefreshToken();
     const {authToken} = useUserState();
+    const messagesToResend = useRef<EmitArgs[]>([]);
+    const performUpdateToken = useRef(true);
 
 
-    if (namespace && namespace !== "/") {
-        if (!socketStates.hasOwnProperty(namespace)) {
-            socketStates[namespace] = manager.socket(namespace, { 
-                auth: {
-                    token: authToken,
-                }
-            });
-
-            socketStates[namespace].on("unauthenticated", async (ev: any) => {
-                await refreshToken();
-            });
+    const socket = useMemo(() => {
+        if (namespace && namespace !== "/") {
+            if (!socketStates.has(namespace)) {
+                const connection = manager.socket(namespace, { 
+                    auth: {
+                        token: authToken,
+                    }
+                });
+                socketStates.set(namespace, connection);
+    
+                connection.on("unauthenticated", async (ev: any) => {
+                    performUpdateToken.current = true;
+                    await refreshToken();
+                    messagesToResend.current.push(ev);
+                });
+            }
         }
-    }
-
-    const socket = socketStates[namespace];
+        
+        return socketStates.get(namespace) ?? defaultSocket;
+    }, [namespace]);
 
     useEffect(() => {
-        socket.auth = {
-            token: authToken,
-        };
         socket.emit("update_token", authToken);
+        socket.auth = {token: authToken};
+
+        for (const [ev, args] of messagesToResend.current) {
+            try {
+                socket.emit(ev, ...args);
+            } catch (e) {
+                socket.emit(ev);
+            }
+        }
+        messagesToResend.current = [];
+        performUpdateToken.current = false;
+
     }, [authToken, socket]);
     
 
-    socket.auth = {token: authToken};
+    const emit = useCallback((ev: string, ...args: any[]) => {
+        if (performUpdateToken.current) {
+            messagesToResend.current.push([ev, args]);
+            return;
+        }
 
-    if (!socket.connected) {
-        socket.connect();
-    }
+        socket.emit(ev, ...args);
+    }, [socket]);
 
-    return [useMemo(() => socketStates[namespace], [namespace])];
+    return [socket, emit];
 }
