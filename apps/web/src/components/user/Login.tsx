@@ -75,7 +75,6 @@ const Authenticate = () => {
 let refreshRequest: Promise<string | undefined> | undefined;
 const useRefreshToken = () => {
     const dispatch = useUserDispatch();
-    
     return useCallback(async () => {
         if (!refreshRequest) {
             refreshRequest = new Promise<string | undefined>((resolve, reject) => {
@@ -89,6 +88,7 @@ const useRefreshToken = () => {
                     dispatch({type: "USER_LOGOUT"});
                     resolve(undefined);
                 }).catch(error => {
+                    dispatch({type: "USER_LOGOUT"});
                     resolve(undefined);
                 });
             });
@@ -173,6 +173,7 @@ const Login = (props: any) => {
     }
 
     // First authenticate when remembered login
+    console.log("authenticated", authenticated);
     if (authenticated === undefined) {
         return <Authenticate />
     }
