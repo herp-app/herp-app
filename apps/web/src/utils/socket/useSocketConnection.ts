@@ -3,6 +3,7 @@ import Config from "../../Config";
 import { useRefreshToken } from "../../components/user/Login";
 import { useCallback, useEffect, useMemo, useRef} from "react";
 import { useUserState } from "../../components/user/UserContext";
+import crypto, { createHash } from "crypto";
 
 type EmitArgs = [event: string, ...args: any[]];
 
@@ -31,22 +32,16 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
                     }
                 });
                 socketStates.set(namespace, connection);
-    
-                connection.on("unauthenticated", async (ev: any) => {
-                    performUpdateToken.current = true;
-                    await refreshToken();
-                    messagesToResend.current.push(ev);
-                });
             }
         }
         
         return socketStates.get(namespace) ?? defaultSocket;
-    }, [namespace]);
+    }, [namespace, authToken]);
 
-    useEffect(() => {
-        socket.emit("update_token", authToken);
-        socket.auth = {token: authToken};
-
+    const resendQueue = useCallback(() => {
+        if (!socket.connected) {
+            return;
+        }
         for (const [ev, args] of messagesToResend.current) {
             try {
                 socket.emit(ev, ...args);
@@ -55,13 +50,47 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
             }
         }
         messagesToResend.current = [];
-        performUpdateToken.current = false;
+    }, [socket]);
 
-    }, [authToken, socket]);
+
+    useEffect(() => {
+        const handleConnection = () => {
+            resendQueue();
+        };
+
+        const handleUnauthenticated = async (ev: any) => {
+                performUpdateToken.current = true;
+                await refreshToken();
+                messagesToResend.current.push(ev);
+        }
+
+        socket.on("connected", handleConnection);
+        socket.on("unauthenticated", handleUnauthenticated);
+
+        return () => {
+            socket.off("connected", handleConnection);
+            socket.on("unauthenticated", handleUnauthenticated);
+            socket.disconnect();
+        }
+    }, [socket, resendQueue, refreshToken]);
+
+    useEffect(() => {
+        socket.emit("update_token", authToken);
+        performUpdateToken.current = false;
+        // socket.auth = {token: authToken};
+
+        resendQueue();
+
+    }, [authToken, socket, resendQueue]);
     
 
     const emit = useCallback((ev: string, ...args: any[]) => {
+        if (!socket.connected) {
+            performUpdateToken.current = true;
+            socket.connect();
+        }
         if (performUpdateToken.current) {
+            console.log("Put message into queue")
             messagesToResend.current.push([ev, args]);
             return;
         }

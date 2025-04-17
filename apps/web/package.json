@@ -20,8 +20,11 @@
     "axios": "^1.6.7",
     "bowser": "^2.11.0",
     "classnames": "^2.3.1",
+    "crypto-js": "^4.2.0",
     "date-fns": "^2.29.1",
     "dnd-core": "^16.0.1",
+    "fast-json-patch": "^3.1.1",
+    "herp-types": "workspace:*",
     "immer": "^9.0.15",
     "immer-yjs": "^1.1.1",
     "lexical": "^0.12.2",
@@ -45,11 +48,10 @@
     "reactflow": "^11.9.2",
     "socket.io-client": "^4.5.1",
     "typescript": "^4.7.4",
-    "yup": "^1.0.2",
-    "herp-types": "workspace:*",
     "y-protocols": "^1.0.6",
     "y-websocket": "^2.0.2",
-    "yjs": "^13.6.14"
+    "yjs": "^13.6.14",
+    "yup": "^1.0.2"
   },
   "scripts": {
     "dev": "react-scripts start",
@@ -72,6 +74,7 @@
     "@testing-library/jest-dom": "^5.16.4",
     "@testing-library/react": "^13.3.0",
     "@types/classnames": "^2.3.1",
+    "@types/crypto-js": "^4.2.2",
     "@types/jest": "28.1.6",
     "@types/lodash": "^4.14.182",
     "@types/lru-cache": "^7.10.9",
