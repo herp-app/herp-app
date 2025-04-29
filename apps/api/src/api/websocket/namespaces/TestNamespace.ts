@@ -1,35 +1,40 @@
 import NamespaceSocket from "../NamespaceSocket";
 import * as jsonpatch from "fast-json-patch";
 import { createHash } from "crypto";
-import { Socket } from "socket.io";
+import { Namespace, Socket } from "socket.io";
+import { IUser } from "herp-types/src/dataTypes";
 
 type  TestEventsClient = {
     "document-default": { document: any };
     "sync-1": string;
-    "document-patch": PatchClient;
+    "document-patch": IPatchClient;
+    "presence-update": IRoomData["presence"];
 };
 
 type  TestEventServer = {
+    "presence-ping": {};
     "document-init": any;
-    "document-patch": PatchServer;
+    "document-patch": IPatchServer;
     "sync-2": { version: number; document: any };
 };
 
-interface RoomData {
+interface IRoomData {
     id: string;
     document: any;
     version: number;
-    patchHistory: PatchServer[];
+    patchHistory: IPatchServer[];
+    presence: {user: IUser, lastSeen: Date}[];
+    clearPresenceInterval?: NodeJS.Timeout;
 }
 
 // Shared Types
-interface PatchClient {
+interface IPatchClient {
     fromVersion: number;
     toVersion: number;
     operations: any[]; // JSON Patch operations
 }
 
-interface PatchServer {
+interface IPatchServer {
     fromVersion: number;
     toVersion: number;
     operations: any[]; // JSON Patch operations
@@ -45,22 +50,26 @@ interface PatchServer {
  */
 export default class TestNamespace extends NamespaceSocket<TestEventServer, TestEventsClient> {
 
-    private _rooms: Map<string, RoomData> = new Map();
+    private _rooms: Map<string, IRoomData> = new Map();
     private readonly _maxHistory = 100;
 
     constructor(ws) {
         super(ws, /^\/formCollab\/.*$/);
     }
 
-    private _getRoom(roomName: string): RoomData {
+    private _getRoom(roomName: string): IRoomData {
         if (this._rooms.has(roomName)) {
             return this._rooms.get(roomName);
         } else {
-            const newRoom: RoomData = { 
+            const newRoom: IRoomData = { 
                 id: roomName, 
                 document: undefined,
                 version: 0,
                 patchHistory: [],
+                presence: [],
+                clearPresenceInterval: setInterval(() => {
+                    this._cleanPresence(newRoom,);
+                }, 4000),
             };
             this._rooms.set(roomName, newRoom);
             return newRoom;
@@ -68,13 +77,13 @@ export default class TestNamespace extends NamespaceSocket<TestEventServer, Test
     }
 
     protected _socket(socket: Socket) {
-
-
+        
         const roomName = socket.nsp.name.replace(/\/formCollab\//, '');
         let room = this._getRoom(roomName);
+        this._setPresence(socket, room);
 
+        socket.emit("document-init", {version: room.version, document: room.document ?? {}});
         if (room.document) {
-            socket.emit("document-init", {version: room.version, document: room.document});
         }
 
         // first Room opener can send default document state. Server will use this as the starting point of single source of truth
@@ -86,17 +95,20 @@ export default class TestNamespace extends NamespaceSocket<TestEventServer, Test
                 room.version = 0;
                 this._rooms.set(roomName, room);
             } else {
-                socket.emit("document-init", {version: room.version, document: room.document});
+                socket.emit("document-init", {version: room.version, document: room.document ?? {}});
             }
+            this._setPresence(socket, room);
         });
 
-
         // Patch handling
-        socket.on("document-patch", (patch: PatchClient) => {
+        socket.on("document-patch", (patch: IPatchClient) => {
+            if (!patch) {
+                return;
+            }
+
             const room = this._getRoom(roomName);
             if (room.document) {
                 if (patch.fromVersion !== room.version) {
-                    console.warn('Patch version mismatch');
                     this._patchSync(socket, patch, room);
                     return;
                   }
@@ -114,6 +126,7 @@ export default class TestNamespace extends NamespaceSocket<TestEventServer, Test
                     room.patchHistory.shift();
                 }
 
+                console.log("New State", room.document);
                 this._rooms.set(roomName, room);
 
             
@@ -131,9 +144,83 @@ export default class TestNamespace extends NamespaceSocket<TestEventServer, Test
                 }
             }
         });
+
+        socket.on("presence-ping", () => {
+            const room = this._getRoom(roomName);
+            this._setPresence(socket, room);
+        });
+
+        // Disconnecting
+        socket.on("disconnect", async (reason, details) => {
+            // Remove User from presence.
+            const room = this._getRoom(roomName);
+            this._removeFromPresence(socket, room);
+
+            // Check if document is without connection => remove
+            if (socket.nsp.sockets.size <= 0) {
+                // remove room data from memory
+                clearInterval(room.clearPresenceInterval);
+                this._rooms.delete(roomName);
+            }
+            
+        });
     }
 
-    private _patchSync(socket: Socket, patch: PatchClient, room: RoomData) {
+    private _setPresence(socket: Socket, room: IRoomData, sendUpdate: boolean = false) {
+        if (!socket.User) {
+            return;
+        }
+
+        const alreadyPresentIndex = room.presence.findIndex((p) => p.user._hid === socket.User._hid.toString());
+
+        if (alreadyPresentIndex < 0) {
+            room.presence.push({
+               user: socket.User.getValuesSave() as IUser,
+               lastSeen: new Date(),
+            });
+            this._rooms.set(room.id, room);
+            socket.nsp.emit("presence-update", room.presence);
+        } else {
+            room.presence[alreadyPresentIndex].lastSeen = new Date();
+            this._rooms.set(room.id, room);
+            if (sendUpdate) {
+                socket.emit("presence-update", room.presence);
+            }
+        }
+        
+    }
+
+    private _removeFromPresence(socket: Socket, room: IRoomData) {
+        if (!socket.User) {
+            return;
+        }
+
+        const alreadyPresentIndex = room.presence.findIndex((p) => p.user._hid === socket.User._hid.toString());
+
+        if (alreadyPresentIndex >= 0) {
+            room.presence.splice(alreadyPresentIndex);
+        }
+        this._rooms.set(room.id, room);
+        socket.nsp.emit("presence-update", room.presence);
+    }
+
+    private _cleanPresence(roomData: IRoomData) {
+        const room = this._getRoom(roomData.id);
+        for (const [presenceIndex, presenceData] of room.presence.entries()) {
+            if (Date.now() - presenceData.lastSeen.getTime() >= 10 * 1000 ) {
+                room.presence.splice(presenceIndex);
+            }
+        }
+
+        //@ts-ignore
+        this._ws.children.forEach((value: Namespace) => {
+            if (value.name === "/formCollab/" + room.id) {
+                value.emit("presence-update", room.presence);
+            }
+        });
+    }
+
+    private _patchSync(socket: Socket, patch: IPatchClient, room: IRoomData) {
         if (patch.fromVersion === room.version) {
             // Client is already up to date
             return;
@@ -151,7 +238,7 @@ export default class TestNamespace extends NamespaceSocket<TestEventServer, Test
           }
     }
 
-    private _getStateHash(room: RoomData): string {
+    private _getStateHash(room: IRoomData): string {
         return createHash("sha256").update(JSON.stringify(room.document)).digest("hex").toString()
     }
 }

@@ -1,9 +1,8 @@
 import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
 import { useRefreshToken } from "../../components/user/Login";
-import { useCallback, useEffect, useMemo, useRef} from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useUserState } from "../../components/user/UserContext";
-import crypto, { createHash } from "crypto";
 
 type EmitArgs = [event: string, ...args: any[]];
 
@@ -21,22 +20,25 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
     const {authToken} = useUserState();
     const messagesToResend = useRef<EmitArgs[]>([]);
     const performUpdateToken = useRef(true);
-
+    const firstTimeToken = useRef(authToken);
 
     const socket = useMemo(() => {
         if (namespace && namespace !== "/") {
             if (!socketStates.has(namespace)) {
                 const connection = manager.socket(namespace, { 
                     auth: {
-                        token: authToken,
+                        token: firstTimeToken.current,   
                     }
                 });
                 socketStates.set(namespace, connection);
             }
         }
-        
-        return socketStates.get(namespace) ?? defaultSocket;
-    }, [namespace, authToken]);
+        const s = socketStates.get(namespace) ?? defaultSocket;
+        if (!s.connected) {
+            s.connect();
+        }
+        return s;
+    }, [namespace]);
 
     const resendQueue = useCallback(() => {
         if (!socket.connected) {
@@ -55,46 +57,47 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
 
     useEffect(() => {
         const handleConnection = () => {
+            console.log("Connected", messagesToResend.current, socket);
+            performUpdateToken.current = false;
             resendQueue();
         };
 
+        const handleDisconnect = () => {
+            console.log("Disconnected", messagesToResend.current, socket);
+        };
+
         const handleUnauthenticated = async (ev: any) => {
-                performUpdateToken.current = true;
-                await refreshToken();
-                messagesToResend.current.push(ev);
+            performUpdateToken.current = true;
+            messagesToResend.current.push(ev);
+            const token = await refreshToken();
+            socket.emit("update_token", token);
+            socket.auth = {token: token};
+            performUpdateToken.current = false;
+            resendQueue();
         }
 
-        socket.on("connected", handleConnection);
+        socket.on("disconnect", handleDisconnect);
+        socket.on("connect", handleConnection);
         socket.on("unauthenticated", handleUnauthenticated);
-
+        
         return () => {
-            socket.off("connected", handleConnection);
+            socket.off("disconnect", handleDisconnect);
+            socket.off("connect", handleConnection);
             socket.on("unauthenticated", handleUnauthenticated);
             socket.disconnect();
         }
     }, [socket, resendQueue, refreshToken]);
-
-    useEffect(() => {
-        socket.emit("update_token", authToken);
-        performUpdateToken.current = false;
-        // socket.auth = {token: authToken};
-
-        resendQueue();
-
-    }, [authToken, socket, resendQueue]);
     
 
     const emit = useCallback((ev: string, ...args: any[]) => {
         if (!socket.connected) {
-            performUpdateToken.current = true;
             socket.connect();
         }
+
         if (performUpdateToken.current) {
-            console.log("Put message into queue")
             messagesToResend.current.push([ev, args]);
             return;
         }
-
         socket.emit(ev, ...args);
     }, [socket]);
 

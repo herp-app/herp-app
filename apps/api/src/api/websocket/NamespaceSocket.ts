@@ -40,10 +40,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 try {
                     jwt.verify(token, Configs.getServerConfigs().jwtSecret);
     
-                    if (!socket.User) {
-                        const decodedToken = jwt.decode(token);
-                        socket.User = await UserService.getInstance().getUserById(decodedToken["id"]);
-                    }
+                    await this._loadUser(socket, token);
 
                     this._checkTokenValidity(socket);
                 } catch (e) {
@@ -55,16 +52,16 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 }
             }
 
-            socket.use((event, next) => {
+            socket.use(async (event, next) => {
                 console.log("Message", event);
-
-                if (event[0] === "update_token") {
+                if (event[0] === "update_token" || event[0] === "token") {
                     return next();
                 }
 
                 try {
                     const token = socket.token.replace("Bearer ", "");
                     jwt.verify(token, Configs.getServerConfigs().jwtSecret);
+                    await this._loadUser(socket, token);
 
                     if (socket.checkDisconnect) {
                         clearTimeout(socket.checkDisconnect);
@@ -85,6 +82,19 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
 
             // @ts-ignore
             socket.on("update_token", (token: string) => {
+                try {
+                    jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
+                    socket.token = token;
+
+                    // Add a check reauthenticate after validity 
+                    this._checkTokenValidity(socket);
+                } catch (e) {
+                    socket.disconnect();
+                }
+            });
+
+            // @ts-ignore
+            socket.on("token", (token: string) => {
                 try {
                     jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
                     socket.token = token;
@@ -124,6 +134,13 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         
     }
 
+    protected async _loadUser(socket: Socket, token: string) {
+        if (!socket.User) {
+            const decodedToken = jwt.decode(token);
+            socket.User = await UserService.getInstance().getUserById(decodedToken["id"]);
+        }
+    }
+
     public emit<K extends keyof EmitEventMap, T extends EmitEventMap[K]>(name: K, message: T, socket?: Socket): void {
         if (!socket) {
             //@ts-ignore
@@ -134,13 +151,11 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
     }
 
     private _checkTokenValidity (socket: Socket) {
-        // clearTimeout(socket.checkDisconnect);
         setTimeout(() => {
             try {
                 const token = socket.token;
                 jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
             } catch (e) {
-                // @ts-ignore
                 socket.emit("unauthenticated");
 
                 this._checkDisconnect(socket);
