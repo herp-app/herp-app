@@ -57,13 +57,12 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
 
     useEffect(() => {
         const handleConnection = () => {
-            console.log("Connected", messagesToResend.current, socket);
             performUpdateToken.current = false;
             resendQueue();
         };
 
         const handleDisconnect = () => {
-            console.log("Disconnected", messagesToResend.current, socket);
+            // console.log("Disconnected", messagesToResend.current, socket);
         };
 
         const handleUnauthenticated = async (ev: any) => {
@@ -83,10 +82,11 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
         return () => {
             socket.off("disconnect", handleDisconnect);
             socket.off("connect", handleConnection);
-            socket.on("unauthenticated", handleUnauthenticated);
+            socket.off("unauthenticated", handleUnauthenticated);
             socket.disconnect();
+            socketStates.delete(namespace);
         }
-    }, [socket, resendQueue, refreshToken]);
+    }, [socket, resendQueue, refreshToken, namespace]);
     
 
     const emit = useCallback((ev: string, ...args: any[]) => {

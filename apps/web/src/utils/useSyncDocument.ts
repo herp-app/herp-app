@@ -32,18 +32,6 @@ export function useSyncedDocument<T extends object>(
   const observerRef = useRef<jsonpatch.Observer<T> | null>(
     defaultDocument ? jsonpatch.observe(defaultDocument) : null
   );
-
-  const sentDefaultDocument = useRef(false);
-  if (defaultDocument && !sentDefaultDocument.current) {
-    socket.emit("document-default", {test: "text"});
-
-    if (options.presence) {
-      socket.emit("presence-ping");
-    }
-
-    sentDefaultDocument.current = true;
-  }
-
   // Subscribers for useSyncExternalStore
   const subscribers = useRef(new Set<() => void>());
 
@@ -83,18 +71,6 @@ export function useSyncedDocument<T extends object>(
     subscribersPresence.current.forEach((cb) => cb());
   }, []);
 
-  // Sync check
-  // useEffect(() => {
-  //   // sync check
-  //   const intervalId = setInterval(() => {
-  //     const clientStateHash = SHA256(JSON.stringify(documentRef.current)).toString(encHex)
-  //     socket.emit("sync-1", clientStateHash.toString());
-  //   }, 3000);
-  //   return () => {
-  //     clearInterval(intervalId);
-  //   }
-  // }, []);
-
   // Socket logic
   useLayoutEffect(() => {
     const handleInit = ({version, document}: {version: number, document: T}) => {
@@ -124,16 +100,22 @@ export function useSyncedDocument<T extends object>(
       }
 
       // request sync
-      socket.emit("sync-1", hashState(documentRef.current));
+      emit("sync-1", hashState(documentRef.current));
     };
 
     const handleConnection = () => {
-      socket.emit("sync-1", hashState(documentRef.current));
+      emit("document-default", {test: "text"});
+  
+      if (options.presence) {
+        emit("presence-ping");
+      }
+
+      emit("sync-1", hashState(documentRef.current));
     }
 
     const handlePresencePing = () => {
       if (options.presence) {
-        socket.emit("presence-ping");
+        emit("presence-ping");
       }
     }
     const handlePresenceUpdate = (present: ISyncedDocumentPresent[]) => {
@@ -161,6 +143,7 @@ export function useSyncedDocument<T extends object>(
       socket.off("document-init", handleInit);
       socket.off("sync-2", handleInit);
       socket.off("connect", handleConnection);
+      socket.off("document-patch", handlePatch);
       
       if (options.presence) {
         socket.off("presence-update", handlePresenceUpdate);
