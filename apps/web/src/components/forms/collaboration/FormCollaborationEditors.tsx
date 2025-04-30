@@ -1,8 +1,9 @@
 import {Chip, Grow } from "@mui/material";
-import React, { memo, useEffect } from "react";
-import { HerpId, IValues } from "../../../app/IApp";
+import React, { memo } from "react";
+import { HerpId } from "../../../app/IApp";
 import UserAvatar from "../../user/UserAvatar";
 import useFormCollaboration from "../../../utils/socket/useFormCollaboration";
+import { useFormState } from "../formContext/FormContext";
 
 type Props = {
     collaborationId: string;
@@ -12,7 +13,20 @@ type Props = {
 export default memo(function FormCollaborationEditors (props: Props) {
     const { collaborationId, formId } = props;
 
-    const [, presence] = useFormCollaboration({formId: formId.toString(), collaborationId});
+    const {renderedFields, initialValues} = useFormState();
+    const [, presence] = useFormCollaboration({
+        formId: formId.toString(), 
+        collaborationId, 
+        initialContent: JSON.parse(JSON.stringify({
+            initialValues,
+            renderedFields,
+            collaborators: [],
+            meta: {
+                formId: formId.toString(),
+                collaborationId,
+            }
+        })),
+    });
 
     if (!presence) {
         return null;

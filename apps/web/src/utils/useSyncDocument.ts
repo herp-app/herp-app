@@ -150,7 +150,7 @@ export function useSyncedDocument<T extends object>(
       }
       clearInterval(intervalPingPresence);
     };
-  }, [socket, onPatch, notifySubscribers]);
+  }, [socket, onPatch, notifySubscribers, notifySubscribersPresence, emit, options.presence]);
 
   // Function to mutate the document
   const updateDocument = (updater: (doc: T) => void) => {
