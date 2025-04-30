@@ -126,10 +126,8 @@ export default class TestNamespace extends NamespaceSocket<TestEventServer, Test
                     room.patchHistory.shift();
                 }
 
-                console.log("New State", room.document);
                 this._rooms.set(roomName, room);
 
-            
                 // Broadcast the patch to all other clients
                 socket.broadcast.emit("document-patch", room.patchHistory[room.patchHistory.length - 1]);
             }

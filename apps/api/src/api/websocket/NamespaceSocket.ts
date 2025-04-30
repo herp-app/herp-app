@@ -151,7 +151,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
     }
 
     private _checkTokenValidity (socket: Socket) {
-        setTimeout(() => {
+        clearTimeout(socket.checkValidity);
+        socket.checkValidity = setTimeout(() => {
             try {
                 const token = socket.token;
                 jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
