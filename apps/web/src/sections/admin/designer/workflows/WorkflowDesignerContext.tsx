@@ -7,20 +7,18 @@ import { NodeType } from './nodes/NodeRegistry';
 import { INodeData, IWorkflowConfiguration, INodeConfiguration } from './workflowInterfaces';
 import { IValues } from '../../../../app/IApp';
 import { getSchemaValidation } from "../../../../components//forms/SchemaValidator";
-import { socketSend, useWebSocket } from '../../../../utils/useWebSocket';
 import { useDataContext } from '../../../../app/dataContext/DataContext';
 import { camelCase, omit } from 'lodash';
 
-// This type is shared with the client
-type  WorkflowDesignerEventsClient = {
-    update: {state: IWorkflowDesignerState; contextId: string; editorId: string;}
-};
+// // This type is shared with the client
+// type  WorkflowDesignerEventsClient = {
+//     update: {state: IWorkflowDesignerState; contextId: string; editorId: string;}
+// };
     
-
-// This type is shared with the client
-type  WorkflowDesignerEventsServer = {
-    update: {state: IWorkflowDesignerState}
-};
+// // This type is shared with the client
+// type  WorkflowDesignerEventsServer = {
+//     update: {state: IWorkflowDesignerState}
+// };
 
 interface IWorkflowDesignerState {
     nodes: INodeConfiguration[];
@@ -252,11 +250,11 @@ const reducer = (state: IWorkflowDesignerState , action: WorkflowDesignerActions
             if (!newState.contextId) {
                 return;
             }
-            socketSend<WorkflowDesignerEventsClient["update"]>("update", "/workflowDesigner")({
-                state: newState,
-                contextId:  newState.contextId,
-                editorId: newState.workflowConfiguration._hid?.toString() || "testId",
-            });
+            // socketSend<WorkflowDesignerEventsClient["update"]>("update", "/workflowDesigner")({
+            //     state: newState,
+            //     contextId:  newState.contextId,
+            //     editorId: newState.workflowConfiguration._hid?.toString() || "testId",
+            // });
         }, 500);
     }
     return newState;
@@ -298,9 +296,9 @@ const {
     }, [contextId])
 
     // Listen on socket update events from the server
-    useWebSocket<WorkflowDesignerEventsServer["update"]>((data) => {
-        dispatch({type: "INTERNAL_SET_STATE", state: data.state});
-    }, "update", "/workflowDesigner");
+    // useWebSocket<WorkflowDesignerEventsServer["update"]>((data) => {
+    //     dispatch({type: "INTERNAL_SET_STATE", state: data.state});
+    // }, "update", "/workflowDesigner");
 
     return [state, dispatch];
 });

@@ -4,7 +4,6 @@ import * as _ from "lodash";
 import { getUntrackedObject } from 'react-tracked';
 import { getSchemaValidation } from "./SchemaValidator";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
-import { socketSend } from "../../utils/useWebSocket";
 import { IFieldDocument } from "../fields/types/IFieldDocuments";
 import { IFieldBlock } from "../fields/types/IFieldBlock";
 import { IField } from "../fields/IFields";
@@ -14,7 +13,6 @@ import { isEqual } from "lodash";
 import { useDataContextSet } from "../../app/dataContext/DataContext";
 import { Button } from "@mui/material";
 import T from "../translation/Translation";
-import { CollaborationEventsClient } from "herp-types";
 
 export const emptyValue = (field: IField) => {
     if (!field) {
@@ -49,7 +47,7 @@ export type FormActionRef = {
 
 const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
     const { onSubmit, onChange, contextKey } = props;
-    const {renderedFields, schema, collaborationId, formConfiguration} = useFormState();
+    const {renderedFields, schema, formConfiguration} = useFormState();
     const dispatch = useFormDispatch();
     const lastChangedValues = useRef<IValues>();
     const formTouched = useRef(false);
@@ -134,11 +132,6 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
             if (onSubmit) {
                 onSubmit(valid as IValues, dispatch).then(() => {
                     if (callback) callback(true);
-                    if (collaborationId) {
-                        socketSend<CollaborationEventsClient["close"]>("close", "/formCollaboration")({
-                            collaborationId,
-                        });
-                    }
                 }).catch((e) => {
                     if (callback) callback(false);
                     console.log("Error in Form validation", e);

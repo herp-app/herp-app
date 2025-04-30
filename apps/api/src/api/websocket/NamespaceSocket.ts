@@ -46,8 +46,6 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 } catch (e) {
                     // @ts-ignore
                     socket.emit("unauthenticated");
-                    // disconnect to prevent sending messages to unauthenticated clients
-
                     this._checkDisconnect(socket);
                 }
             }

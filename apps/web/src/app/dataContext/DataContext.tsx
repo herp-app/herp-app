@@ -1,10 +1,8 @@
-import React, { useCallback, useContext, useEffect, useRef } from 'react';
+import React, { useCallback, useEffect, useRef } from 'react';
 import { createContainer, getUntrackedObject } from 'react-tracked';
 import produce from 'immer';
 import { IDataContextState } from './IDataContext';
 import { IValues } from '../IApp';
-import { useWebSocket } from '../../utils/useWebSocket';
-import { isEqual } from 'lodash';
 import { ISchema } from '../../components/fields/ISchema';
 import {IUser} from 'herp-types/src/dataTypes';
 import { useUserState } from '../../components/user/UserContext';
@@ -114,8 +112,8 @@ const {
 >((props) => {
     const {user} = useUserState();
     const transferId = useRef(generateToken());
-    const didInit = useRef(false);
-    const requestContextId = useWebSocket<{transferId: string; root?:boolean;}>(() => {}, "create", "/context");
+    // const didInit = useRef(false);
+    // const requestContextId = useWebSocket<{transferId: string; root?:boolean;}>(() => {}, "create", "/context");
     let initialState: IDataContextState = {
         _hid: transferId.current,
         owner: untrackDeep(user),
@@ -124,15 +122,15 @@ const {
     };
 
     const [state, dispatch] = React.useReducer(reducer, initialState);
-    const updateContextToBackend = useWebSocket<{contextId: string, data: IDataContextState["data"]}>((newContext) => {
-        if (state._hid !== newContext.contextId) return;
-        if (isEqual(newContext.data, state.data)) return;
+    // const updateContextToBackend = useWebSocket<{contextId: string, data: IDataContextState["data"]}>((newContext) => {
+    //     if (state._hid !== newContext.contextId) return;
+    //     if (isEqual(newContext.data, state.data)) return;
         
-        dispatch({
-            data: newContext.data,
-            type: "SET_CONTEXT_DATA",
-        });
-    }, "update", "/context");
+    //     dispatch({
+    //         data: newContext.data,
+    //         type: "SET_CONTEXT_DATA",
+    //     });
+    // }, "update", "/context");
 
     useEffect(() => {
         dispatch({type: "OWNER", owner: user});
@@ -140,27 +138,27 @@ const {
 
     
     // Request ContextId on component mount
-    useEffect(() => {
-        if (!didInit.current) {
-            didInit.current = true;
-            requestContextId({transferId: transferId.current, root: initialState.root});
-        }
-    }, [requestContextId, initialState.root]);
+    // useEffect(() => {
+    //     if (!didInit.current) {
+    //         didInit.current = true;
+    //         requestContextId({transferId: transferId.current, root: initialState.root});
+    //     }
+    // }, [requestContextId, initialState.root]);
     
     // When contextId responses then set the contextID to the state
-    useWebSocket<{transferId: string, contextId: string, data?: IDataContextState["data"]}>((createdContext) => {
-        if (createdContext.transferId === transferId.current) {
-            console.log("Got Context ID from transfere id", createdContext.contextId);
-            dispatch({type: "SET_CONTEXT_ID", transferId: transferId.current, contextId: createdContext.contextId, data: createdContext.data});
-        }
-    }, "created", "/context");
+    // useWebSocket<{transferId: string, contextId: string, data?: IDataContextState["data"]}>((createdContext) => {
+    //     if (createdContext.transferId === transferId.current) {
+    //         console.log("Got Context ID from transfere id", createdContext.contextId);
+    //         dispatch({type: "SET_CONTEXT_ID", transferId: transferId.current, contextId: createdContext.contextId, data: createdContext.data});
+    //     }
+    // }, "created", "/context");
 
 
     // Send new state to Backend when changed
-    useEffect(() => {
-        if (!state) return;
-        updateContextToBackend({contextId: state._hid.toString(), data: state.data });
-    }, [state, updateContextToBackend]);
+    // useEffect(() => {
+    //     if (!state) return;
+    //     updateContextToBackend({contextId: state._hid.toString(), data: state.data });
+    // }, [state, updateContextToBackend]);
 
     return [state, dispatch];
 });

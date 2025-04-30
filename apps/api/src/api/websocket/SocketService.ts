@@ -4,12 +4,9 @@ import { DefaultEventsMap } from "socket.io/dist/typed-events";
 import User from "../../system/user/User";
 import * as Configs from '../../serverconfig';
 import DefaultNamespace from "./namespaces/DefaultNamespace";
-// import TestNamespace from "./namespaces/TestNamespace";
 import EventsNamespace from "./namespaces/EventsNamespace";
 // import ContextsNamespace from "./namespaces/ContextNamespace";
-// import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
-import YjsNamespace from "./namespaces/YjsNamespace";
-import TestNamespace from "./namespaces/TestNamespace";
+import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
 
 declare module 'socket.io' {
     interface Socket {
@@ -24,9 +21,7 @@ interface INamespaces {
     default: DefaultNamespace;
     events: EventsNamespace;
     // context: ContextsNamespace;
-    // formCollaboration: FormCollaborationNamespace;
-    test: TestNamespace;
-    // yjs: YjsNamespace;
+    formCollaboration: FormCollaborationNamespace;
 }
 
 /**
@@ -73,8 +68,7 @@ class SocketService {
             default: new DefaultNamespace(this._io),
             events: new EventsNamespace(this._io),
             // context: new ContextsNamespace(this._io),
-            test: new TestNamespace(this._io),
-            // formCollaboration: new FormCollaborationNamespace(this._io),
+            formCollaboration: new FormCollaborationNamespace(this._io),
         };
     }
 

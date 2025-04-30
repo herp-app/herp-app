@@ -1,193 +1,242 @@
 import NamespaceSocket from "../NamespaceSocket";
-import { Socket } from "socket.io";
-import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver";
-import { CollaborationEventsClient, CollaborationEventsServer, EventListenerMap, FormStateCollaborationActions } from "herp-types";
+import * as jsonpatch from "fast-json-patch";
+import { createHash } from "crypto";
+import { Namespace, Socket } from "socket.io";
+import { IUser } from "herp-types/src/dataTypes";
 
+type  TestEventsClient = {
+    "document-default": { document: any };
+    "sync-1": string;
+    "document-patch": IPatchClient;
+    "presence-update": IRoomData["presence"];
+};
+
+type  TestEventServer = {
+    "presence-ping": {};
+    "document-init": any;
+    "document-patch": IPatchServer;
+    "sync-2": { version: number; document: any };
+};
+
+interface IRoomData {
+    id: string;
+    document: any;
+    version: number;
+    patchHistory: IPatchServer[];
+    presence: {user: IUser, lastSeen: Date}[];
+    clearPresenceInterval?: NodeJS.Timeout;
+}
+
+// Shared Types
+interface IPatchClient {
+    fromVersion: number;
+    toVersion: number;
+    operations: any[]; // JSON Patch operations
+}
+
+interface IPatchServer {
+    fromVersion: number;
+    toVersion: number;
+    operations: any[]; // JSON Patch operations
+    integrityCheck: string;
+}
 
 /**
- * Class to send herp system events over the socket server under the /events namespace
+ * Class to send herp system Tests over the socket server under the /tests namespace
  *
  * @export
- * @class EventNamespace
+ * @class TestNamespace
  * @extends {NamespaceSocket}
  */
-export default class FormCollaborationNamespace extends NamespaceSocket<CollaborationEventsClient, CollaborationEventsServer> {
+export default class FormCollaborationNamespace extends NamespaceSocket<TestEventServer, TestEventsClient> {
+
+    private _rooms: Map<string, IRoomData> = new Map();
+    private readonly _maxHistory = 100;
 
     constructor(ws) {
-        super(ws, "/formCollaboration");
-
-        // CLOSE CONNECTIONS WHEN COLLABORATION CLOSES
-        // Listen to Collab onClose event and send event to other participants
-        // FormCollaborationService.getInstance().onClose((collaborationId) => {
-        //     // -- this._ws.to(collaborationId).emit("close", {collaborationId});
-        //     this._ws.socketsLeave(collaborationId);
-        // });
-
-        // BROADCAST EVENTS WHEN COLLABORATION GOT NEW EVENT
-        // Listen to onEvent and send events to other participants
-        // FormCollaborationService.getInstance().onEvent(async (message) => {
-        //     // send changes to all other participants
-        //     for (const clients of this._ws.sockets) {
-        //         const [, socketClient] = clients;
-        //         if (socketClient.in(message.collaborationId)) {
-        //             if (message.userId && socketClient.User._hid.toString() === message.userId && !message?.meta?.setValue) {
-        //                 continue;
-        //             }
-
-        //             try {
-        //                 const allowed = await FormCollaborationResolver.getInstance().receiveEvent(message, socketClient.User);
-        //                 if (allowed) {
-        //                     await this.emit("context", allowed, socketClient);
-        //                 }
-        //             } catch (e) {
-                        
-        //             }
-        //         }
-        //     }
-        // });
+        super(ws, /^\/formCollaboration\/.*$/);
     }
 
+    private _getRoom(roomName: string): IRoomData {
+        if (this._rooms.has(roomName)) {
+            return this._rooms.get(roomName);
+        } else {
+            const newRoom: IRoomData = { 
+                id: roomName, 
+                document: undefined,
+                version: 0,
+                patchHistory: [],
+                presence: [],
+                clearPresenceInterval: setInterval(() => {
+                    this._cleanPresence(newRoom,);
+                }, 4000),
+            };
+            this._rooms.set(roomName, newRoom);
+            return newRoom;
+        }
+    }
 
-    protected _socket(socket: Socket<EventListenerMap<CollaborationEventsClient>, EventListenerMap<CollaborationEventsServer>>) {
+    protected _socket(socket: Socket) {
+        
+        const roomName = socket.nsp.name.replace(/\/formCollaboration\//, '');
+        let room = this._getRoom(roomName);
+        this._setPresence(socket, room);
 
-        // State sync of a form
-        socket.on("state", async ({collaborationId, formId, initialContent}) => {
+        socket.emit("document-init", {version: room.version, document: room.document ?? {}});
+        if (room.document) {
+        }
 
-            const state = await FormCollaborationResolver.getInstance().getCollaborationStateById({
-                user: socket.User,
-                collaborationId,
-                formId,
-                initialContent,
-            });
-
-            this.emit("state", state, socket);
+        // first Room opener can send default document state. Server will use this as the starting point of single source of truth
+        // you can still set document before on server side and then document-default will be ignored.
+        socket.on("document-default", (document) => {
+            const room = this._getRoom(roomName);
+            if (!room.document) {
+                room.document = document;
+                room.version = 0;
+                this._rooms.set(roomName, room);
+            } else {
+                socket.emit("document-init", {version: room.version, document: room.document ?? {}});
+            }
+            this._setPresence(socket, room);
         });
 
-        socket.on("event", async (messageFromClient) => {
-            try {
-                const message: FormStateCollaborationActions = {
-                    ...messageFromClient.action,
-                    source: "server",
-                };
+        // Patch handling
+        socket.on("document-patch", (patch: IPatchClient) => {
+            if (!patch) {
+                return;
+            }
 
-                // await FormCollaborationResolver.getInstance().addEvent(message, socket.User);
-            } catch (e) {
-                this.emit("error", {collaborationId: messageFromClient.collaborationId, type: "error", message: e.message}, socket);
+            const room = this._getRoom(roomName);
+            if (room.document) {
+                if (patch.fromVersion !== room.version) {
+                    this._patchSync(socket, patch, room);
+                    return;
+                  }
+
+                jsonpatch.applyPatch(room.document, patch.operations);
+                room.patchHistory.push({
+                    operations: patch.operations,
+                    fromVersion: room.version,
+                    toVersion: room.version + 1,
+                    integrityCheck: this._getStateHash(room),
+                });
+                room.version++;
+
+                if (room.patchHistory.length > this._maxHistory) {
+                    room.patchHistory.shift();
+                }
+
+                this._rooms.set(roomName, room);
+
+                // Broadcast the patch to all other clients
+                socket.broadcast.emit("document-patch", room.patchHistory[room.patchHistory.length - 1]);
             }
         });
 
+        socket.on("sync-1", (clientStateHash) => {
+            const room = this._getRoom(roomName);
 
-        // Join a form
-        // socket.on("join", async (message) => {
-        //     const {collaborationId, formId, initialContent} = message;
+            if (room.document) {
+                if (this._getStateHash(room) != clientStateHash) {
+                    socket.emit("sync-2", {version: room.version, document: room.document});
+                }
+            }
+        });
+
+        socket.on("presence-ping", () => {
+            const room = this._getRoom(roomName);
+            this._setPresence(socket, room);
+        });
+
+        // Disconnecting
+        socket.on("disconnect", async (reason, details) => {
+            // Remove User from presence.
+            const room = this._getRoom(roomName);
+            this._removeFromPresence(socket, room);
+
+            // Check if document is without connection => remove
+            if (socket.nsp.sockets.size <= 0) {
+                // remove room data from memory
+                clearInterval(room.clearPresenceInterval);
+                this._rooms.delete(roomName);
+            }
             
-        //     try {
-        //         const collaboration = await FormCollaborationResolver.getInstance().join(collaborationId, {
-        //             formId,
-        //             user: socket.User,
-        //             initialContent,
-        //         });
+        });
+    }
 
-        //         // join the socket room of the collaborationId
-        //         socket.join(message.collaborationId);
-                
-        //         // tell other participants that a new one is in the form
-        //         const presence = await collaboration.getPresence() as IFormEditor[];
-        //         const collaborators = await collaboration.getCollaborators() as IFormEditor[];
-        //         this._ws.to(collaborationId).emit("presence", {collaborationId, editors: presence}, {checksum: ""}, () => {});
-    
-        //         // send already created data as initial data to the joined socket.
-        //         const state = await FormCollaborationResolver.getInstance().getFormCollaboration(collaborationId, socket.User);
-        //         this.emit("state", {
-        //             collaborationId,
-        //             contextEvents: state.contextEvents,
-        //             presence,
-        //             collaborators,
-        //         }, socket);
-        //     } catch (e) {
-        //         socket.emit("error", {collaborationId, type: "error", message: e.message}, {checksum: ""}, () => {});
-        //     }
+    private _setPresence(socket: Socket, room: IRoomData, sendUpdate: boolean = false) {
+        if (!socket.User) {
+            return;
+        }
 
-        // });
+        const alreadyPresentIndex = room.presence.findIndex((p) => p.user._hid === socket.User._hid.toString());
 
-        // leave a room
-        // socket.on("leave", async (message) => {
-        //     try {
-        //         const collaboration = await FormCollaborationResolver.getInstance().leave(message.collaborationId, {
-        //             user: socket.User,
-        //         });
-        //         if (collaboration) {
-        //             // tell other participants that a new one is in the form
-        //             if (collaboration.presence.length > 0) {
-        //                 const presence = await collaboration.getPresence()as IFormEditor[];
-        //                 socket.to(message.collaborationId).emit("presence", {collaborationId: message.collaborationId, editors: presence}, {checksum: ""}, () => {});
-        //             }
-        //         }
-        //     } catch (e) {
-        //         console.log("e", e);
-        //         this.emit("error", {collaborationId: message.collaborationId, type: "error", message: e.message}, socket);
-        //     }
-
-        //     // leave the socket room of the formId
-        //     socket.leave(message.collaborationId);
-        // });
-
-
-        // close a collaboration
-        // socket.on("close", async (message) => {
-        //     await FormCollaborationResolver.getInstance().close(message.collaborationId, {user: socket.User}); 
-            
-        //     socket.to(message.collaborationId).emit("close", {collaborationId: message.collaborationId}, {checksum: ""}, () => {});
-
-        //     // Leave all participants the room
-        //     this._ws.socketsLeave(message.collaborationId);
-        // });
-
+        if (alreadyPresentIndex < 0) {
+            room.presence.push({
+               user: socket.User.getValuesSave() as IUser,
+               lastSeen: new Date(),
+            });
+            this._rooms.set(room.id, room);
+            socket.nsp.emit("presence-update", room.presence);
+        } else {
+            room.presence[alreadyPresentIndex].lastSeen = new Date();
+            this._rooms.set(room.id, room);
+            if (sendUpdate) {
+                socket.emit("presence-update", room.presence);
+            }
+        }
         
-        // socket.on("context", async (messageFromClient) => {
-        //     try {
-        //         const message: FormStateCollaborationActions = {
-        //             ...messageFromClient,
-        //             source: "server",
-        //         };
+    }
 
-        //         await FormCollaborationResolver.getInstance().addEvent(message, socket.User);
-        //     } catch (e) {
-        //         this.emit("error", {collaborationId: messageFromClient.collaborationId, type: "error", message: e.message}, socket);
-        //     }
-        // });
+    private _removeFromPresence(socket: Socket, room: IRoomData) {
+        if (!socket.User) {
+            return;
+        }
 
-        // Client stops connection => cleanup collaborations
-        // socket.on("disconnecting", async () => {
-        //     const rooms = socket.rooms;
-        //     for (const room of rooms) {
-        //         try {
-        //             const collaboration = await FormCollaborationResolver.getInstance().getFormCollaboration(room, socket.User);
-        //             if (collaboration && collaboration.presence.length === 1 && collaboration.presence[0].user.toString() === socket.User._hid.toString()) {
-        //                 await FormCollaborationResolver.getInstance().close(room, {user: socket.User});
-        //                 continue;
-        //             }
-        //         } catch (e) {
-                    
-        //         }
+        const alreadyPresentIndex = room.presence.findIndex((p) => p.user._hid === socket.User._hid.toString());
 
-        //         // The user just leaves the collaboration
-        //         try {
-        //             const leaveCollaboration = await FormCollaborationResolver.getInstance().leave(room, {
-        //                 user: socket.User,
-        //             });
-        //             if (leaveCollaboration) {
-        //                 // tell other participants that a new one is in the form
-        //                 if (leaveCollaboration.presence.length > 0) {
-        //                     const presence = await leaveCollaboration.getPresence()as IFormEditor[];
-        //                     socket.to(room).emit("presence", {collaborationId: room, editors: presence}, {checksum: ""}, () => {});
-        //                 }
-        //             }
-        //         } catch (e) {
-        //             console.log("e", e);
-        //             this.emit("error", {collaborationId: room, type: "error", message: e.message}, socket);
-        //         }
-        //     }
-        // });
+        if (alreadyPresentIndex >= 0) {
+            room.presence.splice(alreadyPresentIndex);
+        }
+        this._rooms.set(room.id, room);
+        socket.nsp.emit("presence-update", room.presence);
+    }
+
+    private _cleanPresence(roomData: IRoomData) {
+        const room = this._getRoom(roomData.id);
+        for (const [presenceIndex, presenceData] of room.presence.entries()) {
+            if (Date.now() - presenceData.lastSeen.getTime() >= 10 * 1000 ) {
+                room.presence.splice(presenceIndex);
+            }
+        }
+
+        //@ts-ignore
+        this._ws.children.forEach((value: Namespace) => {
+            if (value.name === "/formCollaboration/" + room.id) {
+                value.emit("presence-update", room.presence);
+            }
+        });
+    }
+
+    private _patchSync(socket: Socket, patch: IPatchClient, room: IRoomData) {
+        if (patch.fromVersion === room.version) {
+            // Client is already up to date
+            return;
+          }
+      
+          const missingPatches = room.patchHistory.filter(p => p.fromVersion >= patch.fromVersion);
+          const hasFullHistory = missingPatches.length > 0;
+      
+          if (hasFullHistory) {
+            for (const patch of missingPatches) {
+                socket.emit("document-patch", patch);
+            }
+          } else {
+            socket.emit("sync-2", {version: room.version, document: room.document});
+          }
+    }
+
+    private _getStateHash(room: IRoomData): string {
+        return createHash("sha256").update(JSON.stringify(room.document)).digest("hex").toString()
     }
 }

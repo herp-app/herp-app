@@ -32,7 +32,7 @@ export default function useFormCollaboration(
     const dispatchForm = useFormDispatch();
     
     const { document, updateDocument, presence } = useSyncedDocument<IFormStateShared>({
-        namespace: "/formCollab/" + collaborationId, // optional
+        namespace: "/formCollaboration/" + collaborationId, // optional
         defaultDocument: initialContent,
         presence: true,
     });
