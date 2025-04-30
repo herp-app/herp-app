@@ -2,9 +2,10 @@ import { IValues} from "herp-types";
 import { useFormDispatch, useFormOnChange } from "../../components/forms/formContext/FormContext";
 import { FormFieldStates } from "../../components/forms/IForm";
 import { IUser } from "herp-types/src/dataTypes";
-import useStateBackendSync from "../useStateBackendSync";
+import { useSyncedDocument } from "../useSyncDocument";
+import { useEffect } from "react";
 
-interface IFormStateShared {
+export interface IFormStateShared {
     [member: string]: {};
     meta: {        
         collaborationId?: string;
@@ -17,12 +18,6 @@ interface IFormStateShared {
     initialValues: IValues;
 }
 
-type FormCollaborationSyncActions = {
-    type: "update";
-    renderedFields: IFormStateShared["renderedFields"];
-    collaborators: IFormStateShared["collaborators"];
-}
-
 export default function useFormCollaboration(
     params: {
         formId: string, 
@@ -32,45 +27,40 @@ export default function useFormCollaboration(
 ): [
     IFormStateShared, 
     {user: IUser}[],
-    (action: FormCollaborationSyncActions) => void,
 ] {
-    const {formId, collaborationId} = params;
+    const {collaborationId, initialContent} = params;
     const dispatchForm = useFormDispatch();
+    
+    const { document, updateDocument, presence } = useSyncedDocument<IFormStateShared>({
+        namespace: "/formCollab/" + collaborationId, // optional
+        defaultDocument: initialContent,
+        presence: true,
+    });
 
-    const [state, awareness, dispatch] = useStateBackendSync<IFormStateShared, FormCollaborationSyncActions>(
-        `${formId}${collaborationId}`, 
-        (state, action) => {
-            switch(action.type) {
-                case "update":
-                    state.renderedFields = action.renderedFields;
-                    state.collaborators = action.collaborators;
-                    break;
-            }
-            return state;
-        }, {
-            onRemoteChange: ((state) => {
-                dispatchForm({
-                    type: "SET_RENDERED_FIELDS",
-                    renderedFields: state.renderedFields,
-                    collaborators: state.collaborators,
-                });
-            }),
-            onAwarenessChange: (state) => {
-                dispatchForm({
-                    type: "SET_PRESENCE",
-                    users: state,
-                });
-            }
+    useEffect(() => {
+
+        if (document && document.renderedFields && document.collaborators) {
+            dispatchForm({
+                type: "SET_RENDERED_FIELDS",
+                renderedFields: document.renderedFields,
+                collaborators: document.collaborators,
+            });
         }
-    );
+    }, [document, dispatchForm]);
 
-    useFormOnChange((formState) => {  
-        dispatch({
-            type: "update",
-            renderedFields: formState.renderedFields,
-            collaborators: formState.collaborators,
+    useFormOnChange((formState) => {
+        updateDocument((doc)=> {
+            doc.renderedFields = formState.renderedFields;
+            doc.collaborators = formState.collaborators;
         });
     });
+
+    useEffect(() => {
+        dispatchForm({
+            type: "SET_PRESENCE",
+            users: presence,
+        })
+    }, [presence, dispatchForm]);
     
-    return [state, awareness, dispatch];
+    return [document, presence];
 }
