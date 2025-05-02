@@ -5,6 +5,7 @@ import * as Configs from '../../serverconfig';
 import { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
 import User from "../../system/user/User";
 import UserService from "../../system/user/UserService";
+import * as crypto from "crypto";
 
 /**
  * Abstract class for each namespace. Handles authentication for each namespace.
@@ -34,6 +35,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         
         this._ws.on("connection", async (socket) => {
             socket.token = socket.handshake.auth.token;
+            socket.signature = socket.handshake.auth.signature;
+
 
             if (socket.handshake.auth.token) {
                 const token = socket.handshake.auth.token.replace("Bearer ", "");
@@ -50,12 +53,31 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 }
             }
 
+            if (socket.signature) {
+                try {
+                    await this._validateApiKey(socket);
+                } catch (e) {
+                    socket.disconnect();
+                }
+            }
+
             socket.use(async (event, next) => {
-                console.log("Message", event);
                 if (event[0] === "update_token" || event[0] === "token") {
                     return next();
                 }
 
+                // When connection uses apiKey
+                if (socket.signature) {
+                    try {
+                        await this._validateApiKey(socket);
+                        return next();
+                    } catch (e) {
+                        socket.disconnect();
+                    }
+                }
+
+
+                // When authenticate via jwt token
                 try {
                     const token = socket.token.replace("Bearer ", "");
                     jwt.verify(token, Configs.getServerConfigs().jwtSecret);
@@ -177,6 +199,50 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 socket.disconnect();
             }
         }, this._recheckAuthenticationTime);
+    }
+
+    private async _validateApiKey(socket: Socket) {
+        if (!socket.signature) {
+            return false;
+        }
+
+        let authorization = socket.signature;
+        const scheme = 'signature'
+        const prefix = authorization.substring(0, scheme.length).toLowerCase()
+        if (prefix !== scheme) {
+          throw new Error('Authorization Signature [params]');
+        }
+    
+        authorization = authorization.substring(scheme.length).trim()
+        const parts = authorization.split(',')
+        let signatureParams: {algorithm?: string; headers?: string; keyid?: string, signature?: string;} = {}
+        for (const part of parts) {
+          const index = part.indexOf('="')
+          const key = part.substring(0, index).toLowerCase()
+          signatureParams[key] = part.substring(index + 2, part.length - 1)
+        }
+
+        const signingString = `(request-target): ${socket.nsp.name}\n}`
+
+        // get secret
+        const apiKeyData = await UserService.getInstance().getApiKeyData({keyId: signatureParams.keyid});
+        if (!apiKeyData) {
+            throw new Error('Authorization Signature [params]');
+        }
+
+        const algorithm = signatureParams.algorithm.split('-')[1];
+        const hmac = crypto.createHmac(algorithm, apiKeyData.secret);
+        hmac.update(signingString);
+
+        /* Use double hmac to protect against timing attacks */
+        let h1 = crypto.createHmac(algorithm, apiKeyData.secret);
+        let h11 = h1.update(hmac.digest()).digest();
+        let h2 = crypto.createHmac(algorithm, apiKeyData.secret)
+        let h21 = h2.update(Buffer.from(signatureParams.signature, 'base64')).digest()
+        
+        if (!h11.equals(h21)) {
+            throw new Error('Authorization Signature [params]');
+        }
     }
 
 }

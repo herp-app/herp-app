@@ -13,7 +13,8 @@ declare module 'socket.io' {
       User: User;
       checkDisconnect?: NodeJS.Timeout;
       checkValidity?: NodeJS.Timeout;
-      token: string;
+      token?: string;
+      signature?: string;
     }
 }
 
