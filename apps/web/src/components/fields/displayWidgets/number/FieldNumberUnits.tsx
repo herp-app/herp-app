@@ -1,13 +1,11 @@
 import { Typography } from '@mui/material';
 import { useAppState } from '../../../../app/AppContext';
-import { IValues } from '../../../../app/IApp';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T, {t} from '../../../translation/Translation';
-import { IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
 import { Unit } from '../../inputWidgets/number/FieldNumberUnits';
-import { IFieldNumber } from '../../types/IFieldNumber';
 import { evaluate } from 'mathjs';
 import { toStringConversion } from '../toStringifiedValue';
+import { IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldNumberUnitsConfiguration extends IValues {
     default: string;

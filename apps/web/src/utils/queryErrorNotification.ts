@@ -1,5 +1,5 @@
 import { AxiosError } from "axios";
-import { INotification } from "../components/notifications/INotifications";
+import { INotification } from "herp-types";
 
 export type ErrorResponse = AxiosError<{message: string}>;
 

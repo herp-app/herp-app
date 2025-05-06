@@ -15,9 +15,8 @@ import lexicalToHerpStringifier from './utils/lexicalToHerpStringifier';
 import herpStringToLexical from './utils/herpStringToLexical';
 import { DateNode } from './nodes/DateNode';
 import DatePlugin from './plugins/DatePlugin';
-import { IField } from '../IFields';
-import { ISchema } from '../ISchema';
 import { camelCase } from 'lodash';
+import { IField, ISchema } from 'herp-types';
 
 const ContentEditable = styled(ContentEditableUnstyled)(({theme}) => ({
     borderColor: "rgba(255, 255, 255, 0.23)",

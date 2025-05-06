@@ -1,5 +1,5 @@
-import { IFormOverrides } from "../forms/IForm";
-import { FieldPath } from "../menus/IMenu";
+import { FieldPath } from "herp-types";
+import { IFormOverrides } from "../forms/FormInterfaces";
 
 type variants = Exclude<IFormOverrides["props"], undefined>;
 type Keys = keyof variants;

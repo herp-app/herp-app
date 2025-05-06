@@ -1,4 +1,4 @@
-import { ILayout, ILayoutColumn } from "../../../../components/layout/ILayout";
+import { ILayout, ILayoutColumn } from "herp-types";
 import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 
 const getNewRow = (columns: ILayoutColumn[] = []) => ({

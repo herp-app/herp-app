@@ -19,19 +19,3 @@ export interface IContextData {
         schema: ISchema;
     };
 };
-
-
-// COLLABORATIOM & FOR
-export interface IFormEditor {
-    user: IUser;
-}
-
-export interface IFormStateCollaborationAction {
-    source: "local" | "server";
-    type: string;
-    fieldPath: FieldPath;
-    userId?: string;
-    collaborationId: string;
-    meta?: {[key: string]: unknown};
-    excluded?: boolean;
-}

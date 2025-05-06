@@ -1,11 +1,7 @@
 import {  InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
-import { ISchema } from '../../../ISchema';
 import { useFormDispatch } from '../../../../forms/formContext/FormContext';
-import { IField, IFieldsInputWidgetProps, IFieldWidget } from "../../../IFields";
 import T,  { t } from '../../../../translation/Translation';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
 import { useMemo } from 'react';
-import { IValues } from '../../../../../app/IApp';
 import { getOverrides } from '../../../FieldUtils';
 import FieldMultipleBlockDefaultItem from './FieldMultipleBlockDefaultItem';
 import FieldMultipleBlockDefaultSelector from './FieldMultipleBlockDefaultSelector';
@@ -13,7 +9,7 @@ import { Masonry } from '@mui/lab';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import defaultValuesFromSchema from '../../../../../utils/defaultValuesFromSchema';
 import { isOfType } from '../../../../../utils/helper';
-import { IFieldBlock } from '../../../types/IFieldBlock';
+import { IField, IFieldBlock, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 
 interface IFieldMultipleBlockDefaultConfiguration extends IValues {
     columns?: number;

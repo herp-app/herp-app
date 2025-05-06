@@ -1,10 +1,9 @@
 import { Checkbox, TableCell, TableRow } from "@mui/material";
 import { useDataContextSet } from "../../../app/dataContext/DataContext";
-import { IValues } from "../../../app/IApp";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
 import useMenuNavigate from "../../menus/useMenuNavigate";
-import { IView, IViewProps, IViewTable } from "../IView";
+import { IValues, IView, IViewProps, IViewTable } from "herp-types";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import ViewTableRowActions from "./ViewTableRowActions";
 

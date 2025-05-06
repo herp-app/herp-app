@@ -1,9 +1,8 @@
 import React, { useMemo, useRef } from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import { IView, IViewState, ViewLocalSave } from './IView';
+import { IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
 import * as _ from "lodash";
-import { IQuery, IValues } from '../../app/IApp';
 import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
 import { isOfType } from '../../utils/helper';

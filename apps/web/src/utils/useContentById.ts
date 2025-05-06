@@ -1,9 +1,9 @@
 import { useNotificationDispatch } from "../components/notifications/NotificationContext";
-import { IQuery, IValues } from "../app/IApp";
 import { QueryKey, QueryObserverResult, RefetchOptions, useQuery, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
 import queryErrorNotification, { ErrorResponse } from "./queryErrorNotification";
 import { useDataContext } from "../app/dataContext/DataContext";
 import getFetchPathById from "./getFetchPathById";
+import { IQuery, IValues } from "herp-types";
 
 /**
  * Fetches a list of content

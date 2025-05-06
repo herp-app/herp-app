@@ -1,14 +1,12 @@
 import { TextField, InputAdornment, Select, MenuItem, SelectChangeEvent } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppState } from '../../../../app/AppContext';
-import { IValues } from '../../../../app/IApp';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { t } from '../../../translation/Translation';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldNumber } from '../../types/IFieldNumber';
 import { evaluate } from 'mathjs';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { IFieldNumber, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 export type Unit = {
     label: string;

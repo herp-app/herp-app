@@ -5,10 +5,10 @@ import { untrackDeep } from '../../../../utils/helper';
 import { Connection, Edge, EdgeChange, NodeChange, addEdge, applyEdgeChanges, applyNodeChanges } from 'reactflow';
 import { NodeType } from './nodes/NodeRegistry';
 import { INodeData, IWorkflowConfiguration, INodeConfiguration } from './workflowInterfaces';
-import { IValues } from '../../../../app/IApp';
 import { getSchemaValidation } from "../../../../components//forms/SchemaValidator";
 import { useDataContext } from '../../../../app/dataContext/DataContext';
 import { camelCase, omit } from 'lodash';
+import { IValues } from 'herp-types';
 
 // // This type is shared with the client
 // type  WorkflowDesignerEventsClient = {

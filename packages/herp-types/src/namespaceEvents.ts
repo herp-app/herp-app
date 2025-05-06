@@ -1,5 +1,6 @@
-import { IContextData, IFormEditor, IFormStateCollaborationAction, IUser } from "./dataTypes";
-import { FieldPath, IValues } from "./types";
+import { IContextData, IUser } from "./dataTypes";
+import { FieldPath, IValues } from "./general";
+import { FormFieldStates, IFormEditor, IFormStateCollaborationAction } from "./IForm";
 
 // GENERIC HELPER
 
@@ -42,6 +43,36 @@ export type  ContextEventsServer = {
     created: {transferId: string, contextId: string}
     update: {contextId: string, data: IContextData}
 };
+
+// COLLABORATION
+
+export interface IFormCollaborationState {
+    [member: string]: {};
+    meta: {        
+        collaborationId?: string;
+        formId: string;
+    }
+    renderedFields: FormFieldStates;
+    collaborators: Array<{
+        user: IUser;
+    }>;
+    initialValues: IValues;
+}
+
+interface IFormStateCollaborationActionPatchClient {
+    fromVersion: number;
+    toVersion: number;
+    operations: any[]; // JSON Patch operations
+}
+
+interface IFormStateCollaborationActionPatchServer {
+    fromVersion: number;
+    toVersion: number;
+    operations: any[]; // JSON Patch operations
+    integrityCheck: string;
+}
+
+
 
 // COLLABORATION
 export interface IFormStateCollaborationActionValue extends IFormStateCollaborationAction {

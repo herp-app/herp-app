@@ -3,14 +3,11 @@ import  { useState, useMemo } from 'react';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../IFields";
 import T, { t } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { IFieldEnumeration } from '../../types/IFieldEnumeration';
-import { IValues } from '../../../../app/IApp';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { IFieldEnumeration, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 type Option = {
     key: string;

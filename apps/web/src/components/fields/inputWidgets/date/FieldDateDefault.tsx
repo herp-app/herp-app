@@ -2,13 +2,11 @@ import { DesktopDatePicker } from '@mui/x-date-pickers';
 import '@mui/lab';
 import { TextField, InputAdornment, TextFieldProps } from '@mui/material';
 import React from 'react';
-import { IValues } from '../../../../app/IApp';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import T, { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldDate } from '../../types/IFieldDate';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { IFieldDate, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldDateDefaultConfiguration extends IValues {
 

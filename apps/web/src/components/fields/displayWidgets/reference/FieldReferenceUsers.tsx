@@ -1,16 +1,14 @@
 import { AvatarGroup, Typography } from '@mui/material';
 import { Skeleton } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { IValues } from '../../../../app/IApp';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import {IUser} from 'herp-types/src/dataTypes';
-import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldReference } from '../../types/IFieldReference';
+import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import UserAvatar from '../../../user/UserAvatar';
 import { isOfType } from '../../../../utils/helper';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
 import useContent from '../../../../utils/useContent';
+import { IFieldMultiple, IFieldReference } from 'herp-types';
 
 interface IFieldReferenceUsersWidgetConfiguration extends IValues {
     hideLabel?: boolean;

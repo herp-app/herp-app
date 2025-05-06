@@ -2,21 +2,18 @@ import { FormControl, FormLabel, FormGroup, FormHelperText, CircularProgress, Bu
 import { Box } from '@mui/system';
 import axios from 'axios';
 import { useState } from 'react';
-import { IValues } from '../../../../../app/IApp';
 import T, { t } from '../../../../translation/Translation';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../../IFields';
-import { IFieldReferenceBackwards } from '../../../types/IFieldReferenceBackwards';
 import AddIcon from "@mui/icons-material/Add";
 import ReferenceBackwardsSelectionModal from './ReferenceBackwardsSelectionModal';
 import { getHid, getLabel, isOfType } from '../../../../../utils/helper';
 import { useFormState } from '../../../../forms/formContext/FormContext';
 import useContent from '../../../../../utils/useContent';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
 import ReferenceBackwardsItem from './ReferenceBackwardsItem';
 import Config from '../../../../../Config';
 import { useNotificationDispatch } from '../../../../notifications/NotificationContext';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
+import { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 
 

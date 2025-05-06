@@ -1,4 +1,4 @@
-import { Fields} from "../../../components/fields/types";
+import { Fields } from "herp-types";
 import generateTemporaryHid from "../../../utils/generateTemporaryHid";
 
 type MappedFields = {

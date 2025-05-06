@@ -2,16 +2,14 @@ import { TextField, InputAdornment } from '@mui/material';
 import  { useState, useMemo } from 'react';
 import { useFormDispatch } from '../../../../forms/formContext/FormContext';
 import Autocomplete from '@mui/material/Autocomplete';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../../IFields";
 import { t } from '../../../../translation/Translation';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
 import { getOverrides } from '../../../FieldUtils';
-import { IFieldReferenceBackwards } from '../../../types/IFieldReferenceBackwards';
 import { IFieldReferenceBackwardsViewFormConfiguration } from './FieldReferenceBackwardsViewForm';
 import { getLabel, isOfType } from '../../../../../utils/helper';
 import useContent from '../../../../../utils/useContent';
+import { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
 
 type Option = {
     key: string;

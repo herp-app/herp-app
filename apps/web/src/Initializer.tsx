@@ -14,10 +14,9 @@ import { HTML5Backend } from 'react-dnd-html5-backend'
 import { QueryClient, QueryClientProvider, QueryFunctionContext } from '@tanstack/react-query';
 import Axios, { AxiosRequestHeaders } from "axios";
 import Config from './Config';
-import { IDataContextData } from './app/dataContext/IDataContext';
 import generateTemporaryHid from './utils/generateTemporaryHid';
-import { getMenuActionSchema } from './components/menus/IMenu';
-import { useEffect } from 'react';
+import { IDataContextData } from 'herp-types';
+import { getMenuActionSchema } from './components/menus/getMenuActionSchema';
 
 
 Axios.defaults.withCredentials = true;

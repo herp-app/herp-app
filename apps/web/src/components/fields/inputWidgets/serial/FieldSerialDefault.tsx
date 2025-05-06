@@ -1,9 +1,8 @@
 import { TextField } from '@mui/material';
 import { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldString } from '../../types/IFieldString';
 import FieldStringDefault, { IFieldStringDefaultConfiguration } from '../string/FieldStringDefault';
+import { IFieldsInputWidgetProps, IFieldString, IFieldWidget } from 'herp-types';
 
 function FieldSerialNumberDefaultCreate(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringDefaultConfiguration>>) {
     const { field, error, errorShow, initialValue, overrides, path} = props;

@@ -3,9 +3,8 @@ import { LayoutPath, useLayoutDesignerDispatch, useLayoutDesignerState } from ".
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import { Button } from "@mui/material";
-import { ILayoutComponentTabs} from "../../../../../components/layout/ILayout";
+import { ILayoutComponentTabs, ISchema} from "herp-types";
 import { get } from "lodash";
-import { ISchema } from "../../../../../components/fields/ISchema";
 import Form from "../../../../../components/forms/Form";
 import { getUntrackedObject } from "react-tracked";
 import T from "../../../../../components/translation/Translation";
@@ -18,7 +17,7 @@ type Props = {
 export default function LayoutDesignerTabsEdit(props: Props) {
     const {path, onClose} = props;
     const {schema: layoutSchema, layout} = useLayoutDesignerState();
-    const schema: ISchema= getUntrackedObject(get(layoutSchema, ["rows", "items", "fields", "component", "fields", "tabs", "fields"]));
+    const schema: ISchema = getUntrackedObject(get(layoutSchema, ["rows", "items", "fields", "component", "fields", "tabs", "fields"]));
     const dispatch = useLayoutDesignerDispatch();
     const submitRef = useRef<FormActionRef>(null);
     const values: ILayoutComponentTabs = getUntrackedObject(get(layout, [...path, "content", "rows", 0, "component", "tabs"]));

@@ -3,7 +3,6 @@ import SectionHeader from "../../../../ui/section/SectionHeader";
 import SectionContent from "../../../../ui/section/SectionContent";
 import T, { t } from "../../../../components/translation/Translation";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
-import { IEntity, IFormResponse } from "../../../../components/forms/IForm";
 import useConfiguration from "../../../../utils/useConfiguration";
 import LayoutDesigner from "../layouts/LayoutDesigner";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,} from "@mui/material";
@@ -11,7 +10,6 @@ import SidebarRight from "../../../../ui/SidebarRight";
 import { OnPlace } from "../layouts/LayoutDesignerContext";
 import { useMemo, useRef, useState, } from "react";
 import { LayoutDesignerActionRef } from "../layouts/LayoutDesignerAction";
-import { ILayout } from "../../../../components/layout/ILayout";
 import { FormDesignerProvider, IFormDesignerFieldConfiguration, IFormDesignerFieldType, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
 import FormDesignerSidebar from "./FormDesignerSidebar";
 import FormDesignerFieldPreview from "./FormDesignerFieldPreview";
@@ -19,13 +17,12 @@ import { FormProvider } from "../../../../components/forms/formContext/FormConte
 import { useUserState } from "../../../../components/user/UserContext";
 import { getUntrackedObject } from "react-tracked";
 import { deepOmit, eachValueDeep, getHid, isOfType } from "../../../../utils/helper";
-import { IField } from "../../../../components/fields/IFields";
 import Axios from "axios";
 import Config from "../../../../Config";
-import { IValues } from "../../../../app/IApp";
 import { camelCase, cloneDeep } from "lodash";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import { getNewLayout } from "../layouts/LayoutDataGenerator";
+import { IEntity, IField, IFormResponse, ILayout, IValues } from "herp-types";
 
 type Props = {
 

@@ -1,6 +1,5 @@
-import { HerpId, IValues } from "../../app/IApp";
-import { IFieldWidget } from "../fields/IFields";
-import { IMicroservice } from "../Interfaces";
+import { HerpId, IValues } from "./general";
+import { IMicroservice } from "./microservice";
 
 export type GridSizes =  1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 
@@ -66,7 +65,8 @@ export interface ILayoutElement {
     hid: HerpId,
     key?: string,
     size?: GridSizes,
-    component: React.ReactElement,
+    // component: React.ReactElement,
+    component: any,
 }
 
 // Data from the backend
@@ -74,7 +74,8 @@ export interface ILayoutElementPlacement {
     element: HerpId | IValues;
     region: string;
     size?: GridSizes,
-    widget?: IFieldWidget;
+    // widget?: IFieldWidget;
+    widget?: any;
 }
 
 // Converted into this in <Container>
@@ -83,7 +84,8 @@ export interface ILayoutElementWithRegion {
     hid: HerpId;
     key?: string;
     region: string;
-    component: React.ReactElement;
+    // component: React.ReactElement;
+    component: any;
     weight: number;
     size?: GridSizes,
 }

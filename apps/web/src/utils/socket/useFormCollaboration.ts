@@ -1,6 +1,6 @@
 import { IValues} from "herp-types";
 import { useFormDispatch, useFormOnChange } from "../../components/forms/formContext/FormContext";
-import { FormFieldStates } from "../../components/forms/IForm";
+import { FormFieldStates } from "herp-types";
 import { IUser } from "herp-types/src/dataTypes";
 import { useSyncedDocument } from "../useSyncDocument";
 import { useEffect } from "react";

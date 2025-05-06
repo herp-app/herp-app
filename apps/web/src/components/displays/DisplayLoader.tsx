@@ -1,8 +1,8 @@
-import { IValues } from "../../app/IApp";
-import { IDisplay } from "./IDisplay";
+
 import { Grid, Skeleton } from "@mui/material";
 import Display from "./Display";
 import useConfiguration from "../../utils/useConfiguration";
+import { IDisplay, IValues } from "herp-types";
 
 type Props = {
     values: IValues;

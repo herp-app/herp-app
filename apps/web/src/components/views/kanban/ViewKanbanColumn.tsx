@@ -1,9 +1,8 @@
 import { Box, Typography } from "@mui/material"
 import { useRef } from "react";
 import { useDrop } from "react-dnd";
-import { IValues } from "../../../app/IApp";
 import T from "../../translation/Translation";
-import { IViewKanban, IViewProps } from "../IView";
+import { IValues, IViewKanban, IViewProps } from "herp-types";
 import { useViewDispatch } from "../ViewContext";
 
 type ColumnProps = {

@@ -2,8 +2,7 @@ import ReactMarkdown from 'markdown-to-jsx';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import Box, { BoxProps } from '@mui/material/Box';
-import { IFieldsDisplayWidgetProps } from '../../IFields';
-import { IFieldString } from '../../types/IFieldString';
+import { IFieldsDisplayWidgetProps, IFieldString } from 'herp-types';
 import T from '../../../translation/Translation';
 import HtmlComment from '../../../../utils/HtmlComment';
 

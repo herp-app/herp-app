@@ -2,8 +2,7 @@ import { Typography } from '@mui/material';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import { IFieldsDisplayWidgetProps } from '../../IFields';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
+import { IFieldMultiple, IFieldsDisplayWidgetProps } from 'herp-types';
 
 function FieldMultipleStringDefault(props: IFieldsDisplayWidgetProps<Array<string>, IFieldMultiple>) {
     const { value, field, display } = props;

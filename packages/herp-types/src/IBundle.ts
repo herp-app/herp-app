@@ -1,8 +1,6 @@
-import { HerpId, IValues } from "../../../app/IApp";
-
+import { IValues } from "./general";
 
 export interface IBundle extends IValues {
-    _hid: HerpId;
     type: "bundle";
     name: string;
     label: string;

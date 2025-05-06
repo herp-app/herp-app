@@ -1,9 +1,9 @@
 import UserAvatar from "../../user/UserAvatar";
 import { Avatar, AvatarGroup } from "@mui/material";
 import EditIcon from '@mui/icons-material/Edit';
-import { IFormFieldState } from "../IForm";
 import { useFormState } from "../formContext/FormContext";
 import { styled } from '@mui/material/styles';
+import { IFormFieldState } from "herp-types";
 
 const AvatarGroupSmall = styled(AvatarGroup)(({theme}) => ({
     "& > div": {

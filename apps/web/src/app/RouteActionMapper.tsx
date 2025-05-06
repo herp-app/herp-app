@@ -1,13 +1,12 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import IPersona from "../components/app/IPersona";
-import { IMenuAction } from "../components/menus/IMenu";
 import { useMenuState } from "../components/menus/MenuContext";
 import { getMenusFromPath, getPathFromMenu } from "../components/menus/MenuUtils";
 import { getHid } from "../utils/helper";
 import useConfiguration from "../utils/useConfiguration";
 import { useAppDispatch, useAppState } from "./AppContext";
 import { useDataContextById, useDataContextSet } from "./dataContext/DataContext";
+import { IMenuAction, IPersona } from "herp-types";
 
 let lastAction: IMenuAction;
 let lastNavigation: string;

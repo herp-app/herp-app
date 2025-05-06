@@ -3,9 +3,8 @@ import { LayoutPath, useLayoutDesignerDispatch, useLayoutDesignerState } from ".
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import { Button } from "@mui/material";
-import { ILayoutRegion } from "../../../../../components/layout/ILayout";
+import { ILayoutRegion, ISchema } from "herp-types";
 import { get } from "lodash";
-import { ISchema } from "../../../../../components/fields/ISchema";
 import Form from "../../../../../components/forms/Form";
 import { getUntrackedObject } from "react-tracked";
 import T from "../../../../../components/translation/Translation";
@@ -19,7 +18,7 @@ type RegionEditProps = {
 export default function LayoutDesignerRegionEdit(props: RegionEditProps) {
     const {values, path, onClose} = props;
     const {schema} = useLayoutDesignerState();
-    const regionSchema: ISchema= getUntrackedObject(get(schema, ["rows", "items", "fields", "columns", "items", "fields", "content", "fields", "region", "fields"]));
+    const regionSchema: ISchema = getUntrackedObject(get(schema, ["rows", "items", "fields", "columns", "items", "fields", "content", "fields", "region", "fields"]));
     const dispatch = useLayoutDesignerDispatch();
     const submitRef = useRef<FormActionRef>(null);
 

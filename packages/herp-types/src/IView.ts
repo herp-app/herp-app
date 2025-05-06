@@ -1,11 +1,12 @@
-import { IListSort, IQuery, IValues } from "../../app/IApp";
-import { IDisplay } from "../displays/IDisplay";
-import { IField } from "../fields/IFields";
-import { ISchema } from "../fields/ISchema";
-import { IFieldEnumeration } from "../fields/types/IFieldEnumeration";
-import { IFieldNumber } from "../fields/types/IFieldNumber";
-import { IEntity, IFormResponse } from "../forms/IForm";
-import IMenu from "../menus/IMenu";
+import { IDisplay } from "./IDisplay";
+import { IField } from "./IFields";
+import { IQuery } from "./IFilter";
+import { IEntity, IFormResponse } from "./IForm";
+import { IMenu } from "./IMenu";
+import { ISchema } from "./ISchema";
+import { IFieldEnumeration } from "./fields/IFieldEnumeration";
+import { IFieldNumber } from "./fields/IFieldNumber";
+import { IValues } from "./general";
 
 export interface IViewTable {
     columns: Array<{

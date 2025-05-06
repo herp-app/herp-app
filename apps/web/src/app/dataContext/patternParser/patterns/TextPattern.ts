@@ -1,4 +1,5 @@
-import Pattern, { IPatternParameter } from "../Pattern";
+import { IPatternParameter } from "herp-types";
+import Pattern from "../Pattern";
 
 export default class TextPattern extends Pattern {
     static type = "text";

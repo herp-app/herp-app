@@ -1,14 +1,4 @@
-import IPersona from "../components/app/IPersona";
-import { IFilter } from "../components/filter/IFilter";
-
-export type HerpId = string | { _hid: string };
-
-
-export interface IValues {
-    _hid: HerpId,
-    [keys: string]: unknown;
-}
-
+import { IPersona }from "herp-types";
 
 export interface IAppStateMenu {
     _hid: string;
@@ -30,21 +20,3 @@ export default interface IAppState {
         [key: string]: unknown;
     },
 }
-
-export interface IListResponse<T> {
-    length: number;
-    data: Array<T>;
-}
-
-export interface IListSort {
-    [key: string]: 1 | -1;
-}
-
-export interface IQuery {
-    sort?: IListSort;
-    skip?: number;
-    limit?: number;
-    filter?: IFilter;
-    populateLevel?: number;
-    populate?: Array<string>;
-};

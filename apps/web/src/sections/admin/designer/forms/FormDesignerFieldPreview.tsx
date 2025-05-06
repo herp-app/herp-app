@@ -2,14 +2,12 @@ import { Box, IconButton } from "@mui/material"
 import { useState } from "react";
 import fieldInputWidgets, { getInputWidgetById } from "../../../../components/fields/inputWidgets";
 import FieldReferenceUser from "../../../../components/fields/inputWidgets/reference/FieldReferenceUser";
-import { IFieldMultiple } from "../../../../components/fields/types/IFieldMultiple";
-import { IFieldReference } from "../../../../components/fields/types/IFieldReference";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../../utils/helper";
 import { IFormDesignerFieldConfiguration, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import FieldDocumentDesignerWidget from "./fieldDesignerWidgets/FieldDocumentDesignerWidget";
-import { IFieldDocument } from "../../../../components/fields/types/IFieldDocuments";
+import { IFieldDocument, IFieldMultiple, IFieldReference } from "herp-types";
 
 type Props = {
     element: IFormDesignerFieldConfiguration;

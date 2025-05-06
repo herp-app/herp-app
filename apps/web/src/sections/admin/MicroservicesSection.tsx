@@ -3,9 +3,8 @@ import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
 import { ViewProvider } from '../../components/views/ViewContext';
 import View from '../../components/views/View';
-import { IView } from '../../components/views/IView';
+import { ISchema, IView } from 'herp-types';
 import { useEffect, useState } from 'react';
-import { ISchema } from '../../components/fields/ISchema';
 import { getTableViewConfigFromSchema } from '../../components/views/ViewUtils';
 import useConfiguration from "../../utils/useConfiguration";
 

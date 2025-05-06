@@ -1,9 +1,8 @@
-import { ILayout } from "../../../../components/layout/ILayout"
+import { ILayout, ISchema } from "herp-types"
 import { ILayoutDesignerElements, LayoutDesignerProvider, OnPlace} from "./LayoutDesignerContext";
 import { getNewLayout } from "./LayoutDataGenerator";
 import LayoutDesignerRows from "./LayoutDesignerRows";
 import useConfiguration from "../../../../utils/useConfiguration";
-import { ISchema } from "../../../../components/fields/ISchema";
 import LayoutDesignerAction, { LayoutDesignerActionRef } from "./LayoutDesignerAction";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 

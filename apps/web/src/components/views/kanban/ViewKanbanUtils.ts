@@ -1,4 +1,5 @@
-import { IView } from "../IView";
+import { IView } from "herp-types";
+
 
 export function getKanbanOrderFieldName(configuration: IView): string | undefined {
     if (configuration.viewType.kanban && configuration.viewType.kanban.weight) {

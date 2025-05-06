@@ -1,11 +1,4 @@
-
-export interface IPatternParameter {[key: string]: string};
-
-export interface IPattern<P extends IPatternParameter = IPatternParameter> {
-    type: string;
-    functionName: string;
-    parameters: P,
-};
+import { IPattern, IPatternParameter } from "herp-types";
 
 export default abstract class Pattern {
     static type: string;

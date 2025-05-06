@@ -4,10 +4,9 @@ import { Box } from "@mui/system";
 import { omit } from "lodash";
 import { useEffect, useRef, useState } from "react";
 import { getUntrackedObject } from "react-tracked";
-import { ISchema } from "../../fields/ISchema";
 import FilterWidgetComponent from "../../filter/FilterWidget";
-import { IFilter } from "../../filter/IFilter";
 import { useViewDispatch, useViewState } from "../ViewContext";
+import { IFilter, ISchema } from "herp-types";
 
 type Props = {
     filterSchema: ISchema;

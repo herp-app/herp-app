@@ -1,7 +1,4 @@
-import { HerpId, IValues } from "../../app/IApp";
-import { ISchema } from "../fields/ISchema";
-import { IEntity } from "../forms/IForm";
-import { LayoutField } from "../layout/ILayout";
+import { HerpId, IEntity, ISchema, IValues, LayoutField } from "./types";
 
 export interface IDisplay extends IValues {
     _hid: HerpId;

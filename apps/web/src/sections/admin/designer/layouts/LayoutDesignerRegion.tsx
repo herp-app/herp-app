@@ -1,7 +1,6 @@
 import { useDrop } from "react-dnd";
 import { Box } from "@mui/material";
 import { useLayoutDesignerState } from "./LayoutDesignerContext";
-import React from "react";
 import LayoutDesignerRegionItem from "./LayoutDesignerRegionItem";
 import { getUntrackedObject } from "react-tracked";
 

@@ -1,4 +1,4 @@
-import { ILayoutStyles } from "./ILayout";
+import { ILayoutStyles } from "herp-types";
 
 export function getSxProps(style?: ILayoutStyles) {
     if (!style) {

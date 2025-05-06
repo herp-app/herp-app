@@ -4,13 +4,11 @@
 
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
-import { HerpId } from "../../../app/IApp";
-import { ISchema } from "../../fields/ISchema";
 import Layout from "../../layout/Layout";
-import { FieldPath } from "../../menus/IMenu";
 import { useFormState } from "../formContext/FormContext";
-import { IFormOverrides } from "../IForm";
 import Field from "./Field";
+import { FieldPath, HerpId, ISchema } from "herp-types";
+import { IFormOverrides } from "../FormInterfaces";
 
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
 

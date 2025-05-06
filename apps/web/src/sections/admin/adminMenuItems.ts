@@ -1,4 +1,4 @@
-import IMenu from "../../components/menus/IMenu";
+import {IMenu } from "herp-types";
 
 export function getAdminMenu(name: string): IMenu {
     const found = adminMenuItems.find(menu => menu.name === name);

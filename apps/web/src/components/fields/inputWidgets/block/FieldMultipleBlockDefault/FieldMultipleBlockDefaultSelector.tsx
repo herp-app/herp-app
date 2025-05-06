@@ -2,8 +2,7 @@ import { Button, Modal, Typography, MenuList, MenuItem, ListItemText, Paper } fr
 import React, { useCallback, useState } from 'react';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { t } from '../../../../translation/Translation';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
-import { IFieldBlock } from '../../../types/IFieldBlock';
+import { IFieldBlock, IFieldMultiple } from 'herp-types';
 
 type BlockSelectorProps = {
     open?: boolean;

@@ -1,10 +1,7 @@
 import React from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import { IDisplayState } from './IDisplay';
-import { ISchema } from '../fields/ISchema';
-import { LayoutField } from '../layout/ILayout';
-import { IValues } from '../../app/IApp';
+import { IDisplayState, ISchema, IValues, LayoutField } from 'herp-types';
 
 export type DisplayStateActions = {
     type: "SET_LAYOUT";

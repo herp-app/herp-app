@@ -1,15 +1,11 @@
 import { InputAdornment, Typography, Card, CardContent, Box, FormHelperText } from '@mui/material';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../IFields";
 import T from '../../../translation/Translation';
-import { IFieldDocument } from '../../types/IFieldDocuments';
-import { IValues } from '../../../../app/IApp';
 import React, { useEffect, useMemo, useRef } from 'react';
-import { ILayoutEmbedded } from '../../../layout/ILayout';
 import LayoutEmbedded from '../../../layout/LayoutEmbedded';
 import { getHid } from '../../../../utils/helper';
 import { getUntrackedObject } from 'react-tracked';
-import { FieldPath } from '../../../menus/IMenu';
 import _ from 'lodash';
+import { FieldPath, IFieldDocument, IFieldsInputWidgetProps, IFieldWidget, ILayoutEmbedded, IValues } from 'herp-types';
 
 type MessageDataChange = {id: string, type: "dataChange", values: [{value: IValues, path: FieldPath}], };
 type MessageDataRequest = { id: string, type: "dataRequest"}

@@ -1,6 +1,6 @@
+import { ILayoutState } from 'herp-types';
 import React from 'react';
 import { createContainer } from 'react-tracked';
-import { ILayoutState } from './ILayout';
 
 type ActionLayoutSet = {
     type: "LAYOUT_SET";

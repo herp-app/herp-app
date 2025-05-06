@@ -1,6 +1,6 @@
 import { Box } from "@mui/material";
 import { get } from "lodash";
-import { ILayoutColumn } from "../../../../components/layout/ILayout"
+import { ILayoutColumn } from "herp-types"
 import { LayoutPath, useLayoutDesignerState } from "./LayoutDesignerContext";
 import { LayoutFieldsetRaw } from "../../../../components/layout/components/LayoutFieldset";
 import { getUntrackedObject } from "react-tracked";

@@ -1,11 +1,9 @@
 import { Typography } from '@mui/material';
-import { IValues } from '../../../../app/IApp';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { useDisplayState } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import T from '../../../translation/Translation';
-import { IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldBlock } from '../../types/IFieldBlock';
+import { IFieldBlock, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 
 interface IFieldBlockDefaultWidgetConfiguration extends IValues {

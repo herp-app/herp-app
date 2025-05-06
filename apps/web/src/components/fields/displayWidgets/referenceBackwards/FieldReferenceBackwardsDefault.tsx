@@ -2,13 +2,12 @@ import { Typography } from '@mui/material';
 import { Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import { useEffect, useState } from 'react';
-import { IValues } from '../../../../app/IApp';
 import { getHid, getLabel } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useContentById from '../../../../utils/useContentById';
 import T from '../../../translation/Translation';
-import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldReference } from '../../types/IFieldReference';
+import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { IFieldReference } from 'herp-types';
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     hideLabel?: boolean;

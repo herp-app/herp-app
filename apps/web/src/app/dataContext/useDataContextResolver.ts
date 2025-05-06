@@ -1,16 +1,14 @@
 import { compact, get, has, isEqual, isString } from "lodash";
 import { useMemo, useRef} from "react";
 // import { getUntrackedObject } from "react-tracked";
-import { FieldPath } from "../../components/menus/IMenu";
 import { isOfType } from "../../utils/helper";
-import { IValues } from "../IApp";
 import { useDataContext } from "./DataContext";
-import { IDataContextState } from "./IDataContext";
 import Path from "path-browserify";
 import PatternParser from "./patternParser/PatternParser";
 import ContextPattern from "./patternParser/patterns/ContextPattern";
 import TextPattern from "./patternParser/patterns/TextPattern";
 import DatePattern from "./patternParser/patterns/DatePattern";
+import { FieldPath, IDataContextState, IValues } from "herp-types";
 
 export function resolveContext(resolve: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
 

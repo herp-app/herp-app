@@ -4,7 +4,7 @@ import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
-import { ILayoutColumn } from "../../../../../components/layout/ILayout";
+import { ILayoutColumn } from "herp-types";
 import T from "../../../../../components/translation/Translation";
 import LayoutDesignerRegionEdit from "./LayoutDesignerRegionEdit";
 import LayoutDesignerRowEdit from "./LayoutDesignerRowEdit";

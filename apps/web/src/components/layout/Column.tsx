@@ -2,11 +2,10 @@ import { Grid } from '@mui/material';
 import LayoutDefaultWrapper from './components/LayoutDefaultWrapper';
 import LayoutFieldset from './components/LayoutFieldset';
 import LayoutFixToTop from './components/LayoutFixToTop';
-
-import { ILayoutColumn, ILayoutElementWithRegion } from './ILayout';
 import { getSxProps } from './LayoutUtils';
 import Region from './Region';
 import Row from './Row';
+import { ILayoutColumn, ILayoutElementWithRegion } from 'herp-types';
 
 type Props = {
     configuration: ILayoutColumn;

@@ -1,4 +1,4 @@
-import { IEntity, IFormResponse } from "../../../components/forms/IForm"
+import { IEntity, IFormResponse } from "herp-types"
 import { Box, Button, Card, CardContent, CardHeader, Divider, IconButton, List, ListItem, ListItemText, Typography } from "@mui/material";
 import T from "../../../components/translation/Translation";
 import useConfiguration from "../../../utils/useConfiguration";

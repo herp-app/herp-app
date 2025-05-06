@@ -2,14 +2,13 @@ import { Card, CardContent, FormHelperText, Typography } from "@mui/material";
 import { camelCase } from "lodash";
 import { useCallback, useMemo } from "react";
 import { getUntrackedObject } from "react-tracked";
-import { IFieldDocument } from "../../../../../components/fields/types/IFieldDocuments";
-import { ILayout } from "../../../../../components/layout/ILayout";
 import { capitalizeFirstLetter, getHid } from "../../../../../utils/helper";
 import { getNewLayout } from "../../layouts/LayoutDataGenerator";
 import LayoutDesigner from "../../layouts/LayoutDesigner";
 import { OnPlace } from "../../layouts/LayoutDesignerContext";
 import { IFormDesignerFieldConfiguration, useFormDesignerDispatch, useFormDesignerState } from "../FormDesignerContext";
 import FormDesignerFieldPreview from "../FormDesignerFieldPreview";
+import { IFieldDocument, ILayout } from "herp-types";
 
 type Props = {
     element: IFormDesignerFieldConfiguration<IFieldDocument>;

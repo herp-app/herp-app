@@ -3,22 +3,19 @@ import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
 import React, { useMemo } from 'react';
 import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
-import { IValues } from '../../../../app/IApp';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
-import { IFilter } from '../../../filter/IFilter';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import T, { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldReference } from '../../types/IFieldReference';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { Query } from "mingo";
 import { has } from 'lodash';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
+import { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
 
 interface IFieldReferenceDefaultConfiguration extends IValues {
     labelField?: string;

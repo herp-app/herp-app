@@ -1,7 +1,6 @@
+import { IMenu, IValues } from "herp-types";
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext";
-import { IValues } from "../../app/IApp";
 import ActionDelete from "./actions/DeleteAction";
-import IMenu from "./IMenu";
 import useMenuNavigate from "./useMenuNavigate";
 
 type Props = {

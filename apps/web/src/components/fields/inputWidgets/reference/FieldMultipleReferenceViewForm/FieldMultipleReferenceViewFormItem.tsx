@@ -4,11 +4,10 @@ import { getHid, getLabel } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import { t } from "../../../../translation/Translation";
-import { IFieldWidget } from "../../../IFields";
-import { IFieldReference } from "../../../types/IFieldReference";
 import { IFieldReferenceViewFormConfiguration, ReferenceOption } from "../FieldReferenceViewForm/FieldReferenceViewForm";
 import EditIcon from '@mui/icons-material/Edit';
 import RemoveIcon from '@mui/icons-material/Remove';
+import { IFieldReference, IFieldWidget } from "herp-types";
 
 
 const EditRow = styled(Box)(({theme}) => ({

@@ -5,7 +5,7 @@ import useConfiguration from "../../../utils/useConfiguration";
 import { useDataContextById, useDataContextSet } from "../../../app/dataContext/DataContext";
 import T, { t } from "../../../components/translation/Translation";
 import { Box, Card, CardContent, Grid, Typography } from "@mui/material";
-import { IEntity } from "../../../components/forms/IForm";
+import { IEntity } from "herp-types";
 import EntityManageFieldsOverview from "./EntityManageFieldsOverview";
 import EntityManageFormsOverview from "./EntityManageFormsOverview";
 import { useEffect } from "react";

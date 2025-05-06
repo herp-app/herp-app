@@ -1,4 +1,3 @@
-import { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "../IView"
 import ViewTableFilter from "../table/ViewTableFilter";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import ViewKanbanBoard from "./ViewKanbanBoard";
@@ -11,6 +10,7 @@ import { getKanbanOrderFieldName } from "./ViewKanbanUtils";
 import { isOfType } from "../../../utils/helper";
 import { ViewKanbanSettings } from "./ViewKanbanSettings";
 import ViewKanbanPagination from "./ViewKanbanPagination";
+import { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "herp-types";
 
 type Props = {
     view: IView;

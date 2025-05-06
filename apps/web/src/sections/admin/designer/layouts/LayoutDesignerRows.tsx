@@ -1,6 +1,6 @@
 import { Box, Grid, IconButton } from "@mui/material";
 import { get } from "lodash";
-import { ILayoutRow } from "../../../../components/layout/ILayout"
+import { ILayoutRow } from "herp-types"
 import { LayoutPath, useLayoutDesignerDispatch, useLayoutDesignerState } from "./LayoutDesignerContext";
 import PlaylistAddIcon from '@mui/icons-material/PlaylistAdd';
 import LayoutDesignerColumns from "./LayoutDesignerColumns";

@@ -1,4 +1,3 @@
-import { ILayoutComponentFieldset } from "../ILayout";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Collapse from '@mui/material/Collapse';
 import { styled } from '@mui/material/styles';
@@ -8,6 +7,7 @@ import { useEffect,  useMemo,  useState } from "react";
 import T from "../../translation/Translation";
 import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from "../LayoutFormInfoContext";
 import { useFormState } from "../../forms/formContext/FormContext";
+import { ILayoutComponentFieldset } from 'herp-types';
 
 interface ExpandMoreProps extends IconButtonProps {
     expand: boolean;

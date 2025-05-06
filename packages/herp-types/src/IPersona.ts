@@ -1,6 +1,6 @@
-import { IValues } from "../../app/IApp";
+import { IValues } from "./general";
 
-export default interface IPersona extends IValues {
+export interface IPersona extends IValues {
     type: "persona";
     bundle: string;
     name: string;

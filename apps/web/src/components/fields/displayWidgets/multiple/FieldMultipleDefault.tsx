@@ -1,11 +1,9 @@
 import { Typography } from '@mui/material';
-import { IValues } from '../../../../app/IApp';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import FieldDisplay from '../../FieldDisplay';
-import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
+import { FieldDisplayVariant, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 
 interface IFieldMultipleDefaultConfiguration extends IValues {

@@ -1,19 +1,15 @@
 import {  InputAdornment, Button, Grid, FormControl, FormLabel, FormGroup, FormHelperText, Box, Stack } from '@mui/material';
 import React, { useState } from 'react';
-import { ISchema } from '../../ISchema';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
-import { FieldPath } from '../../../menus/IMenu';
-import { IField, IFieldsInputWidgetProps, IFieldWidget } from "../../IFields";
 import RemoveIcon from '@mui/icons-material/Remove';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { t } from '../../../translation/Translation';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
 import { getOverrides } from '../../FieldUtils';
-import { IValues } from '../../../../app/IApp';
 import { styled } from "@mui/material/styles";
+import { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 
 
 const FieldBox = styled(Box)(({theme}) => ({

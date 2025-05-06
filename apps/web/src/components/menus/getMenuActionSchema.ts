@@ -1,37 +1,5 @@
-import { IValues } from "../../app/IApp";
+import { ISchema } from "herp-types";
 import generateTemporaryHid from "../../utils/generateTemporaryHid";
-import { ISchema } from "../fields/ISchema";
-
-export interface IMenuLink extends IValues {
-    type: string;
-    bundle: string;
-    name: string;
-}
-
-export interface IMenuAction extends IValues {
-    link?: IMenuLink;
-    edit?: IMenuLink;
-    delete?: boolean;
-}
-
-/**
- *  Interface for Menu Configuration
- */
-export default interface IMenu {
-    _hid: string;
-    type: "menu";
-    bundle: string;
-    name: string;
-    label: string;
-    tooltip?: string;
-    icon?: string;
-    parents?: string[];
-    action: IMenuAction;
-    hiddenInLeftSidebar?: boolean;
-}
-
-export type FieldPosition = string;
-export type FieldPath = Array<FieldPosition>;
 
 export function getMenuActionSchema(): ISchema {
     const menuLinkAction: ISchema = {

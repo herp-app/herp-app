@@ -1,24 +1,19 @@
 import React, { useCallback, useMemo, useState } from "react";
-import { IField, IFieldWidget } from "../../fields/IFields";
-import { FieldPath } from "../../menus/IMenu";
 import { useFormDispatch, useFormState } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
-import { IFieldMultiple } from "../../fields/types/IFieldMultiple";
-import { IFormFieldState, IFormOverrides, IFormState } from "../IForm";
 import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
 import { useEffect } from "react";
 import { useLayoutFormInfoDispatch } from "../../layout/LayoutFormInfoContext";
-import { IFieldReference } from "../../fields/types/IFieldReference";
 import FieldReferenceUser from "../../fields/inputWidgets/reference/FieldReferenceUser";
 import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
-import { IFieldBlock } from "../../fields/types/IFieldBlock";
-import { ISchema } from "../../fields/ISchema";
 import { Box, Button, Tooltip } from "@mui/material";
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import DataInput from "../../fields/dataInputField/DataInput";
 import CreateIcon from '@mui/icons-material/Create';
 import { t } from "../../translation/Translation";
 import PatternParser from "../../../app/dataContext/patternParser/PatternParser";
+import { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
+import { IFormOverrides } from "../FormInterfaces";
 
 type Props = {
     fieldName: string;

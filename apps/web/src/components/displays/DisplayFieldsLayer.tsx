@@ -3,14 +3,10 @@
  */
 
 import React from "react";
-import { HerpId, IValues } from "../../app/IApp";
-import { ISchema } from "../fields/ISchema";
 import Layout from "../layout/Layout";
 import FieldDisplay from "../fields/FieldDisplay";
-import { LayoutField } from "../layout/ILayout";
-import { FieldPath } from "../menus/IMenu";
 import { get } from "lodash";
-import { IFieldsDisplayDefaultConfiguration } from "../fields/IFields";
+import { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
 
 type Props = {
     schema: ISchema;

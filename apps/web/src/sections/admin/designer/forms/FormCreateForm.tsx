@@ -1,6 +1,5 @@
 import { Button } from "@mui/material";
 import { useRef } from "react";
-import { ISchema } from "../../../../components/fields/ISchema";
 import Form from "../../../../components/forms/Form";
 import { FormActionRef } from "../../../../components/forms/FormAction";
 import T, { t } from "../../../../components/translation/Translation";
@@ -10,12 +9,12 @@ import SectionContent from "../../../../ui/section/SectionContent";
 import SectionHeader from "../../../../ui/section/SectionHeader";
 import useConfiguration from "../../../../utils/useConfiguration";
 import Axios from "axios";
-import { IValues } from "../../../../app/IApp";
 import Config from "../../../../Config";
 import useMenuItem from "../../../../components/menus/useMenuItem";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById, useDataContextSet } from "../../../../app/dataContext/DataContext";
 import IDataContextAdmin from "../../IDataContextAdmin";
+import { ISchema, IValues } from "herp-types";
 
 export default function FormCreateForm() {
     const {data: schemaLoaded } = useConfiguration<{schema: ISchema}>("/forms/schema");

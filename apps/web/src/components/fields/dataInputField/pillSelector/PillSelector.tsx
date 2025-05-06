@@ -5,8 +5,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import PillContextDataSelect from "./PillContextDataSelect";
 import PillDateSelect from "./PillDateSelect";
-import { IField } from "../../IFields";
-import { ISchema } from "../../ISchema";
+import { IField, ISchema } from "herp-types";
 
 enum TabValues {
     data = 0,

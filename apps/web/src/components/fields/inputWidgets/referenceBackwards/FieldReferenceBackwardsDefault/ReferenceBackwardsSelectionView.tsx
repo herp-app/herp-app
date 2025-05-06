@@ -1,15 +1,12 @@
 import {useState } from "react";
 import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
-import { IView } from "../../../../views/IView";
 import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
 import T from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
-import { IEntity } from "../../../../forms/IForm";
-import { IFieldReferenceBackwards } from "../../../types/IFieldReferenceBackwards";
 import { getTableViewConfigFromSchema } from "../../../../views/ViewUtils";
 import { getLabelKey } from "../../../../../utils/helper";
-import { IValues } from "../../../../../app/IApp";
+import { IEntity, IFieldReferenceBackwards, IValues, IView } from "herp-types";
 
 type Props = {
     viewId?: string;

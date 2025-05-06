@@ -3,7 +3,7 @@ import { Box } from "@mui/system";
 import { forwardRef, useEffect, useMemo, useRef, useState} from "react";
 import useConfiguration from "../../utils/useConfiguration";
 import { useFormState } from "../forms/formContext/FormContext";
-import { ILayoutEmbedded } from "./ILayout";
+import { ILayoutEmbedded } from "herp-types";
 
 type MessageDataChange = {type: "changeHeight", height: number, };
 

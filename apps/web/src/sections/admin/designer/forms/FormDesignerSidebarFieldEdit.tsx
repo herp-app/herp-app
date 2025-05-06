@@ -1,9 +1,9 @@
 import { Box } from "@mui/material";
 import { camelCase } from "lodash";
 import { getUntrackedObject } from "react-tracked";
-import { IField } from "../../../../components/fields/IFields";
 import Form from "../../../../components/forms/Form";
 import { useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
+import { IField } from "herp-types";
 
 type Props = {
     

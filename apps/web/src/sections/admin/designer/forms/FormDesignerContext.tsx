@@ -1,18 +1,14 @@
 import React, { useCallback } from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import { ILayout } from '../../../../components/layout/ILayout';
-import { ISchema } from '../../../../components/fields/ISchema';
-import { IField } from '../../../../components/fields/IFields';
-import { IFormResponse } from '../../../../components/forms/IForm';
 import { FieldTypes } from '../../fields/fieldsEmptyData';
 import { getHid, isOfType, untrackDeep } from '../../../../utils/helper';
-import { IFieldDocument } from '../../../../components/fields/types/IFieldDocuments';
+import { IField, IFieldDocument, IFormResponse, ILayout, ISchema } from 'herp-types';
 
 
 export interface IFormDesignerFieldType {
     fieldType: FieldTypes; 
-    schema: ISchema
+    schema: ISchema;
 }
 
 export interface IFormDesignerFieldConfiguration<F extends IField = IField> {

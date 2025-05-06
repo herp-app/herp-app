@@ -1,9 +1,7 @@
-import { ISchema } from "../fields/ISchema";
-import { IField } from "../fields/IFields";
 import * as Yup from "yup";
 import { ObjectSchema } from "yup";
-import { FormValidationModes, IFormState } from "./IForm";
 import { getHid } from "../../utils/helper";
+import { FormValidationModes, IField, IFormState, ISchema } from "herp-types";
 
 type FieldValidationOptions = {
     forceOptional?: boolean; 

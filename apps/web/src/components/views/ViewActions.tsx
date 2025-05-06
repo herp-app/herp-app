@@ -1,10 +1,9 @@
 import { Button} from "@mui/material";
 import Icon from "../../ui/Icon";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
-import IMenu from "../menus/IMenu";
 import useMenuItem from "../menus/useMenuItem";
 import { t } from "../translation/Translation";
-import { IView } from "./IView";
+import { IMenu, IView } from "herp-types";
 
 type Props = {
     actions: IView["actions"];

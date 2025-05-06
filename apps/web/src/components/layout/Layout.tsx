@@ -1,6 +1,5 @@
-import { HerpId } from '../../app/IApp';
+import { HerpId, ILayoutElement, LayoutField } from 'herp-types';
 import Container from './Container';
-import { ILayoutElement, LayoutField } from './ILayout';
 import { LayoutProvider } from './LayoutContext';
 
 type Props = {

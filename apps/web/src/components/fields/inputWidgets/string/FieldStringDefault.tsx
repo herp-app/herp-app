@@ -3,11 +3,9 @@ import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldString } from '../../types/IFieldString';
-import { IValues } from '../../../../app/IApp';
 import { isOfType } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 
 export interface IFieldStringDefaultConfiguration extends IValues {
     hideLabel?: boolean;

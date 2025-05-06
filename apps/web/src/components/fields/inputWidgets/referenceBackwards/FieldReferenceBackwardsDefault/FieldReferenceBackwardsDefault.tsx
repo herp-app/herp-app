@@ -1,7 +1,5 @@
+import { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget } from "herp-types";
 import { useFormState } from "../../../../forms/formContext/FormContext";
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../../IFields";
-import { IFieldMultiple } from "../../../types/IFieldMultiple";
-import { IFieldReferenceBackwards } from "../../../types/IFieldReferenceBackwards";
 import FieldReferenceBackwardsSearchMultipleSelect from "./FieldReferenceBackwardsSearchMultipleSelect";
 import FieldReferenceBackwardsViewForm, { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceBackwardsViewForm";
 

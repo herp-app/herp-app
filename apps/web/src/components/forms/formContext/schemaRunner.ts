@@ -1,7 +1,4 @@
-import { IValues } from "../../../app/IApp";
-import { ISchema } from "../../fields/ISchema";
-import { FieldPath } from "../../menus/IMenu";
-import { FormFieldStates, IFormState } from "../IForm";
+import { FieldPath, FormFieldStates, IFormState, ISchema, IValues } from "herp-types";
 import { generateFieldState } from "./generateFieldState";
 
 /**

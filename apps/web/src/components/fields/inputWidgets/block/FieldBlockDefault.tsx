@@ -1,12 +1,9 @@
 import { InputAdornment, FormControl, InputLabel, Select, MenuItem, SelectChangeEvent, FormHelperText } from '@mui/material';
-import {  ISchema } from '../../ISchema';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../IFields";
-import { IFieldBlock} from '../../types/IFieldBlock';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IValues } from '../../../../app/IApp';
+import { IFieldBlock, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 
 interface IFieldBlockDefaultConfiguration extends IValues {
 }

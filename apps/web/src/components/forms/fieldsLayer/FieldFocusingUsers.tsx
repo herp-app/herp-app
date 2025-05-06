@@ -1,7 +1,7 @@
 import UserAvatar from "../../user/UserAvatar";
 import { AvatarGroup } from "@mui/material";
 import { useFormState } from "../formContext/FormContext";
-import { IFormFieldState } from "../IForm"
+import { IFormFieldState } from "herp-types";
 
 type Props = {
     focusing?: IFormFieldState["focus"];

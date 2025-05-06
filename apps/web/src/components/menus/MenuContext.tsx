@@ -1,7 +1,7 @@
 import React from 'react';
-import IMenu from './IMenu';
 import {produce} from "immer";
 import { createContainer } from 'react-tracked';
+import { IMenu } from 'herp-types';
 
 type ActionSetMenusComplete = {
     type: "SET_MENUS_COMPLETE";

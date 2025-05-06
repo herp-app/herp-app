@@ -1,5 +1,5 @@
-import Pattern, { IPatternParameter } from "../Pattern";
-
+import { IPatternParameter } from "herp-types";
+import Pattern from "../Pattern";
 
 export default class ContextPattern extends Pattern {
     static type = "context";

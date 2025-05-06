@@ -1,11 +1,8 @@
 import { InputAdornment, Typography, Card, CardContent, Box, FormHelperText, styled } from '@mui/material';
-import {  ISchema } from '../../ISchema';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../IFields";
 import T from '../../../translation/Translation';
-import { IFieldDocument } from '../../types/IFieldDocuments';
-import { IValues } from '../../../../app/IApp';
 import React from 'react';
+import { IFieldDocument, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 
 const DocumentWrapperCard = styled(Card)(({theme}) => ({
     mb: 4,

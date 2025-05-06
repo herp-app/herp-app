@@ -1,10 +1,8 @@
-import { IFieldsDisplayWidgetProps, IFieldWidget } from "./IFields";
 import fieldDisplayWidgets, { getDisplayWidgetById } from "./displayWidgets";
-import { IFieldMultiple } from "./types/IFieldMultiple";
 import { getHid, isOfType } from "../../utils/helper";
-import { IFieldReference } from "./types/IFieldReference";
 import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
 import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
+import { IFieldMultiple, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget } from "herp-types";
 
 function capitalizeFirstLetter(string: string): string {
     return string.charAt(0).toUpperCase() + string.slice(1);

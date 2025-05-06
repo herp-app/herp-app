@@ -1,6 +1,4 @@
-import { IValues } from "../../app/IApp"
-import { ISchema } from "../fields/ISchema"
-import { LayoutField } from "../layout/ILayout"
+import { ISchema, IValues, LayoutField } from "herp-types";
 import { DisplayProvider } from "./DisplayContext"
 import DisplayFieldsLayer from "./DisplayFieldsLayer"
 

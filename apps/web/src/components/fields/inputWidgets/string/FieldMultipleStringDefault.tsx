@@ -3,12 +3,11 @@ import  { useState, useMemo } from 'react';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
-import { IFieldsInputWidgetProps } from "../../IFields";
 import { t } from '../../../translation/Translation';
-import { IFieldString } from '../../types/IFieldString';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { IFieldsInputWidgetProps, IFieldString } from 'herp-types';
 
 function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>, IFieldString>) {
     const {  value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, overrides } = props;

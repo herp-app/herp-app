@@ -1,7 +1,7 @@
 import { isEqual } from "lodash";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { getUntrackedObject } from "react-tracked";
-import { ILayout } from "../../../../components/layout/ILayout";
+import { ILayout } from "herp-types";
 import { deepOmit } from "../../../../utils/helper";
 import { useLayoutDesignerState } from "./LayoutDesignerContext";
 

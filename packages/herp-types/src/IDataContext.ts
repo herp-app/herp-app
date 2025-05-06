@@ -1,6 +1,6 @@
-import { ISchema } from "../../components/fields/ISchema";
-import {IUser} from 'herp-types/src/dataTypes';
-import { HerpId, IValues } from "../IApp";
+import { IUser } from "./dataTypes";
+import { HerpId, IValues } from "./general";
+import { ISchema } from "./ISchema";
 
 export interface IContentContext {
     values: IValues;
@@ -18,4 +18,12 @@ export interface IDataContextState {
 
 export interface IDataContextData {
     [key: string]: IContentContext;
+};
+
+export interface IPatternParameter {[key: string]: string};
+
+export interface IPattern<P extends IPatternParameter = IPatternParameter> {
+    type: string;
+    functionName: string;
+    parameters: P,
 };

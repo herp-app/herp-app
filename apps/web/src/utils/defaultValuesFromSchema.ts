@@ -1,7 +1,4 @@
-import { IValues } from "../app/IApp";
-import { IField } from "../components/fields/IFields";
-import { ISchema } from "../components/fields/ISchema";
-import { IFieldMultiple } from "../components/fields/types/IFieldMultiple";
+import { IField, IFieldMultiple, ISchema, IValues } from "herp-types";
 import { isOfType } from "./helper";
 
 

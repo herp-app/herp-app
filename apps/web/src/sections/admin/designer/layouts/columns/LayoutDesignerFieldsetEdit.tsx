@@ -3,9 +3,8 @@ import { LayoutPath, useLayoutDesignerDispatch, useLayoutDesignerState } from ".
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import { Button } from "@mui/material";
-import { ILayoutComponentFieldset } from "../../../../../components/layout/ILayout";
+import { ILayoutComponentFieldset, ISchema } from "herp-types";
 import { get } from "lodash";
-import { ISchema } from "../../../../../components/fields/ISchema";
 import Form from "../../../../../components/forms/Form";
 import { getUntrackedObject } from "react-tracked";
 import T from "../../../../../components/translation/Translation";

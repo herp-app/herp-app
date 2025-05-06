@@ -1,7 +1,7 @@
 import React from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import { INotification, INotificationState, INotificationInstance } from './INotifications';
+import { INotification, INotificationInstance, INotificationState } from 'herp-types';
 const BellSound = require("../../assets/sounds/bell.mp3");
 
 

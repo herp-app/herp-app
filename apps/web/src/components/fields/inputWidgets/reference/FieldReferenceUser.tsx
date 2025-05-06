@@ -13,9 +13,7 @@ import {IUser} from 'herp-types/src/dataTypes';
 import UserAvatar from '../../../user/UserAvatar';
 import { useUserState } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps } from '../../IFields';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
-import { IFieldReference } from '../../types/IFieldReference';
+import { IFieldMultiple, IFieldReference, IFieldsInputWidgetProps } from 'herp-types';
 
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;

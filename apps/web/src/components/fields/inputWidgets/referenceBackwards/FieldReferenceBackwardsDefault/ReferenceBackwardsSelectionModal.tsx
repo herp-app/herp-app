@@ -7,7 +7,7 @@ import { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceB
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceBackwardsSelectionView from "./ReferenceBackwardsSelectionView";
 import { styled } from '@mui/material/styles';
-import { IFieldReferenceBackwards } from "../../../types/IFieldReferenceBackwards";
+import { IFieldReferenceBackwards } from "herp-types";
 
 type Props = {
     title: string;

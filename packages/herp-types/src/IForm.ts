@@ -1,11 +1,10 @@
-import { CheckboxProps, SelectProps, TextFieldProps } from "@mui/material";
-import { HerpId, IValues } from "../../app/IApp";
-import { IField } from "../fields/IFields";
-import { ISchema } from "../fields/ISchema";
-import { LayoutField } from "../layout/ILayout";
-import { FieldPath } from "../menus/IMenu";
-import {IUser} from 'herp-types/src/dataTypes';
-import { IBundle } from "../../sections/admin/bundles/IBundle";
+import { FieldPath, HerpId, IValues } from "./general";
+import { IBundle } from "./IBundle";
+import { IUser } from "./dataTypes";
+import { LayoutField } from "./ILayout";
+import { ISchema } from "./ISchema";
+import { IField } from "./IFields";
+
 
 export interface IEntity extends IValues {
     _hid: HerpId;
@@ -80,25 +79,6 @@ export interface IFormState {
     }
 }
 
-type MuiPropsOmitKeys = "onChange" | "onFocus" | "onBlur" |  "value" | "required" | "helperText" | "error" | "required" | "id";
-export type FormFieldPropsMixing = Omit<TextFieldProps, MuiPropsOmitKeys>
-                                | Omit<SelectProps<string>, MuiPropsOmitKeys>
-                                | Omit<CheckboxProps, MuiPropsOmitKeys>;
-
-export interface IFormOverrides {
-    props?: {
-        TextField?: Omit<TextFieldProps, MuiPropsOmitKeys>;
-        SelectField?: Omit<SelectProps<string>, MuiPropsOmitKeys>;
-        CheckBox?: Omit<CheckboxProps, MuiPropsOmitKeys>;
-    };
-    propsByPath?: Array<
-        [
-            RegExp, 
-            FormFieldPropsMixing,
-        ]
-    >;
-}
-
 export interface IFormFieldState {
     hid: HerpId; // id of the field
     initialValue: unknown; // initial loaded value
@@ -119,4 +99,14 @@ export type FormFieldStates = {[key: string]: IFormFieldState}
 
 export interface IFormFieldsLayerState {
     fields: {[keys: string]: IFormFieldState};
+}
+
+export interface IFormStateCollaborationAction {
+    source: "local" | "server";
+    type: string;
+    fieldPath: FieldPath;
+    userId?: string;
+    collaborationId: string;
+    meta?: {[key: string]: unknown};
+    excluded?: boolean;
 }

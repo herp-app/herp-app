@@ -1,4 +1,3 @@
-import { ILayoutComponentTabs, ILayoutElementWithRegion, ILayoutRow } from "../ILayout";
 import { Chip, Grid, Tab,  Tabs,  Typography } from '@mui/material';
 import React, { ReactNode, useEffect, useMemo, useState } from 'react';
 import Column from "../Column";
@@ -7,6 +6,7 @@ import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatc
 import { useFormState } from "../../forms/formContext/FormContext";
 import { Box } from "@mui/system";
 import { t } from "../../translation/Translation";
+import { ILayoutComponentTabs, ILayoutElementWithRegion, ILayoutRow } from 'herp-types';
 
 
 interface TabPanelProps {

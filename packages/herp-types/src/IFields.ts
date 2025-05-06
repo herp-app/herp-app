@@ -1,7 +1,7 @@
-import { HerpId, IValues } from '../../app/IApp';
-import { IFormFieldState, IFormOverrides, IFormState } from '../forms/IForm';
-import { FieldPath } from '../menus/IMenu';
-import { IFieldMultiple } from './types/IFieldMultiple';
+import { IFieldMultiple } from "./fields/IFieldMultiple";
+import { IFormFieldState, IFormState } from "./IForm";
+import { FieldPath, HerpId, IValues } from "./general";
+
 
 export interface IFieldWidget<C extends IValues = IValues> extends IValues {
     _hid: HerpId;
@@ -36,22 +36,22 @@ export interface IFieldOptions extends IValues {
     disabled?: boolean;
 }
 
-export interface IFieldsInputWidgetProps<V, F extends IField = IField, C extends IValues = IValues> extends IFormFieldState {
+export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, Widget extends IValues = IValues, Overrides = any> extends IFormFieldState {
     classes?: any;
     id: HerpId;
-    field: F;
+    field: Field;
     multiple?: IFieldMultiple;
-    value: V | null;
-    initialValue: V | null;
+    value: Value | null;
+    initialValue: Value | null;
     path: FieldPath;
-    onChange: (value: V | null | unknown, path?: FieldPath) => void;
-    onBlur: (value: V | null | unknown, path?: FieldPath) => void;
+    onChange: (value: Value | null | unknown, path?: FieldPath) => void;
+    onBlur: (value: Value | null | unknown, path?: FieldPath) => void;
     onFocus: () => void;
     focusingUsers?: IFormFieldState["focus"];
     editedUsers?: IFormFieldState["edits"];
-    widget: C;
+    widget: Widget;
     formConfiguration: IFormState["formConfiguration"];
-    overrides?: IFormOverrides;
+    overrides?: Overrides;
     updating?: boolean;
 }
 
@@ -60,12 +60,12 @@ export interface IFieldsDisplayDefaultConfiguration extends IValues {
     hideItemLabels?: boolean;
 }
 
-export interface IFieldsDisplayWidgetProps<V, F extends IField = IField, C extends IValues = IValues, D extends IFieldsDisplayDefaultConfiguration = IFieldsDisplayDefaultConfiguration> {
-    widget?: C;
-    display: D;
+export interface IFieldsDisplayWidgetProps<Value, Field extends IField = IField, Widget extends IValues = IValues, Display extends IFieldsDisplayDefaultConfiguration = IFieldsDisplayDefaultConfiguration> {
+    widget?: Widget;
+    display: Display;
     classes?: any;
-    value: V;
-    field: F;
+    value: Value;
+    field: Field;
 }
 
 export type FieldDisplayVariant = "default" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "body1" | "subtitle1" | "subtitle2" | "caption" | "overline";

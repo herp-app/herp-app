@@ -1,14 +1,7 @@
+import { FieldPath, IField, IFieldBlock, IFieldDocument, IFieldEnumeration, IFieldHid, IFieldMultiple, IFieldReference, ISchema } from "herp-types";
 import { isEqual } from "lodash";
-import { IField } from "../components/fields/IFields";
-import { ISchema } from "../components/fields/ISchema";
-import { IFieldEnumeration } from "../components/fields/types/IFieldEnumeration";
-import { FieldPath } from "../components/menus/IMenu";
 import { isOfType } from "./helper";
-import { IFieldReference } from "../components/fields/types/IFieldReference";
-import { IFieldDocument } from "../components/fields/types/IFieldDocuments";
-import { IFieldBlock } from "../components/fields/types/IFieldBlock";
-import { IFieldMultiple } from "../components/fields/types/IFieldMultiple";
-import { IFieldHid } from "../components/fields/types/IFieldHid";
+
 
 
 

@@ -1,6 +1,6 @@
 import { Grid } from "@mui/material";
 import { get } from "lodash";
-import { ILayoutColumn } from "../../../../components/layout/ILayout"
+import { ILayoutColumn } from "herp-types";
 import LayoutDesignerColumn from "./columns/LayoutDesignerColumn";
 import { LayoutPath, useLayoutDesignerState } from "./LayoutDesignerContext";
 

@@ -1,4 +1,3 @@
-import { IView, IViewProps } from "../IView"
 import Table from '@mui/material/Table';
 import TableContainer from '@mui/material/TableContainer';
 import ViewTableBody from "./ViewTableBody";
@@ -6,6 +5,7 @@ import ViewTablePagination from "./ViewTablePagination";
 import ViewTableHead from "./ViewTableHead";
 import ViewTableFilter from "./ViewTableFilter";
 import { Box } from "@mui/system";
+import { IView, IViewProps } from 'herp-types';
 
 type Props = {
     view: IView;

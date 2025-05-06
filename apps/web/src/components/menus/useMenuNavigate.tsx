@@ -1,5 +1,5 @@
+import { IMenu } from "herp-types";
 import { useDataContextClear, useDataContextSet } from "../../app/dataContext/DataContext";
-import IMenu from "./IMenu";
 import { useMenuState } from "./MenuContext";
 
 export default function useMenuNavigate() {

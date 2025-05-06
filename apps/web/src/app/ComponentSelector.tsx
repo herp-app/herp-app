@@ -4,8 +4,8 @@ import FormSection from '../sections/user/FormSection';
 import AdminRouting from '../sections/admin/AdminRouting';
 import ViewSection from '../sections/user/ViewSection';
 import { useDataContextById } from "./dataContext/DataContext";
-import { IMenuAction } from '../components/menus/IMenu';
 import HomeSection from '../sections/user/HomeSection';
+import { IMenuAction } from 'herp-types';
 
 
 export default function ComponentSelector() {

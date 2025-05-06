@@ -1,10 +1,9 @@
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
-import { ISchema } from '../../../components/fields/ISchema';
+import { FieldPath, ISchema, IValues } from 'herp-types';
 import useConfiguration from "../../../utils/useConfiguration";
 import Form from "../../../components/forms/Form";
-import { IValues } from "../../../app/IApp";
 import { useDataContextById } from "../../../app/dataContext/DataContext";
 import { useRef, useState } from "react";
 import { FormActionRef } from "../../../components/forms/FormAction";
@@ -15,7 +14,6 @@ import { t } from "../../../components/translation/Translation";
 import Axios from "axios";
 import Config from "../../../Config";
 import { useNotificationDispatch } from "../../../components/notifications/NotificationContext";
-import { FieldPath } from "../../../components/menus/IMenu";
 
 type Props = {
 

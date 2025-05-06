@@ -4,8 +4,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps } from '../../IFields';
-import { IFieldNumber } from '../../types/IFieldNumber';
+import { IFieldNumber, IFieldsInputWidgetProps } from 'herp-types';
 
 function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>) {
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;

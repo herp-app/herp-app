@@ -1,11 +1,8 @@
 import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Typography, CircularProgress, Button, Tooltip } from '@mui/material';
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo } from 'react';
-import { IValues } from '../../../../../app/IApp';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import T, { t } from '../../../../translation/Translation';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../../IFields';
-import { IFieldReference } from '../../../types/IFieldReference';
 import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
@@ -15,6 +12,7 @@ import { getHid, getLabel } from '../../../../../utils/helper';
 import useContentById from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
+import { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 export interface ReferenceOption {
     name: string;
