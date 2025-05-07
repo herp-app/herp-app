@@ -1,12 +1,20 @@
 import * as Joi from 'joi';
-import Field, { IField } from '../Field';
+import Field from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 import * as Bcrypt from 'bcryptjs';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
+import { IFieldPassword as IFieldPasswordBase } from 'herp-types';
+import ReferenceValue from './ReferenceValue';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
 
-export interface IFieldPassword extends IField {}
+export interface IFieldPassword extends OverrideKeys<IFieldPasswordBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+
 
 /**
  * A field handling password values. Which hashes the value on validation
@@ -18,7 +26,7 @@ export interface IFieldPassword extends IField {}
 export default class FieldPassword extends Field {
     public readonly storageType = StorageTypes.String;
 
-    static fieldType = 'password';
+    static fieldType: IFieldPassword["fieldType"] = 'password';
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
@@ -133,6 +141,6 @@ export default class FieldPassword extends Field {
         return {
             ...super.getDefinition(),
             fieldType: FieldPassword.fieldType,
-        };
+        } as IFieldPassword;
     }
 }

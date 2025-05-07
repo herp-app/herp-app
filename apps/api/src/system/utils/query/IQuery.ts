@@ -1,13 +1,11 @@
+import { IListResponse, IListSort } from "herp-types";
 import { FilterQuery } from "../../../adapters/MongoAdapter";
 
-export interface IListResponse<T> {
-    length: number;
-    data: Array<T>;
-}
+export { 
+    IListResponse,
+    IListSort
+};
 
-export interface IListSort {
-    [key: string]: 1 | -1;
-}
 
 export interface IListFilter extends FilterQuery {
 

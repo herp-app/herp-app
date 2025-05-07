@@ -10,6 +10,7 @@ import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import SchemaService from "../schemas/SchemaService";
 import ReferenceValue from "../fields/fields/ReferenceValue";
+import { IFilter } from "herp-types";
 
 /**
  * Service singleton to work with bundles
@@ -151,7 +152,7 @@ class BundleService {
      * @return {*}  {Array<Bundle>}
      * @memberof BundleService
      */
-    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: IListFilter,  }): IListResponse<Bundle> {
+    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: IFilter,  }): IListResponse<Bundle> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,

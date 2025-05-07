@@ -1,22 +1,15 @@
 
+import { IMicroservice as IMicroserviceBase } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import { ISchema } from "../schemas/ISchema";
 import HerpId from "../utils/idProvider/IdProvider";
 import { NodeTypePort } from "../workflows/nodes/nodeTypes/NodeTypeMeta";
 import MicroserviceSchema from "./MicroserviceSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
-
-export interface IMicroservice extends IValues {
-    type: "microservice";
+export interface IMicroservice extends OverrideKeys<IMicroserviceBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    host: string;
-    frontendURI?: string;
-    installationChecksum?: string;
-    installed?: boolean;
-    version: string;
     endpoints: [
         {
             _hid?: HerpId;
@@ -27,7 +20,9 @@ export interface IMicroservice extends IValues {
             outputs?: NodeTypePort;
         },
     ];
-}
+    
+}> {}
+
 
 
 /**

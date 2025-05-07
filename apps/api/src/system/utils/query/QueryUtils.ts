@@ -1,10 +1,11 @@
 import Joi = require("joi");
 import { IListFilter, IListSort } from "./IQuery";
+import { IFilter } from "herp-types";
 
 export function buildQueryParameters(params?: {
     limit?: number;
     skip?: number;
-    filter?: string | IListFilter;
+    filter?: string | IListFilter | IFilter;
     sort?: string | IListSort;
 }) {
     const limit = params && params.limit ? params.limit : -1;

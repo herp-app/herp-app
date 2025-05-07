@@ -1,11 +1,14 @@
+import { IViewKanban as IViewKanbanBase } from "herp-types";
 import { IFieldDocument } from "../../fields/fields/FieldDocument";
 import ReferenceValue from "../../fields/fields/ReferenceValue";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
 
-export interface IViewKanban {
+export interface IViewKanban extends OverrideKeys<IViewKanbanBase, {
     columns: ReferenceValue<"Field">; // Enumeration field
     weight: ReferenceValue<"Field">; // Number field
     cardDisplay: ReferenceValue<"Display">; // Number field
-}
+}> {}
+
 
 const kanbanSchema: IFieldDocument = {
     type: "field",

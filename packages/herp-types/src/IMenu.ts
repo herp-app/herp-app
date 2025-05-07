@@ -24,6 +24,7 @@ export interface IMenu {
     tooltip?: string;
     icon?: string;
     parents?: string[];
+    weight?: number;
     action: IMenuAction;
     hiddenInLeftSidebar?: boolean;
 }

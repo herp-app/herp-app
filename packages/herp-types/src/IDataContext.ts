@@ -1,4 +1,4 @@
-import { IUser } from "./dataTypes";
+import { IUser } from "./IUser";
 import { HerpId, IValues } from "./general";
 import { ISchema } from "./ISchema";
 

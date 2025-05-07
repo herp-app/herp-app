@@ -1,16 +1,12 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { FieldPosition } from "../schemas/ISchema";
+import { IPermission as IPermissionBase } from "herp-types";
+import BaseCollection from "../fields/BaseCollection";
 import PermissionSchema from "./PermissionSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
 
-export interface IPermission extends IValues {
-    label: string;
-    type: "allow" | "disallow";
-    schema: string;
-    fields?: Array<FieldPosition>;
-    filter?: string;
-    actions: Array<string>;
-}
+export interface IPermission extends OverrideKeys<IPermissionBase, {
+}> {}
+
 
 
 /**

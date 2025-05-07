@@ -1,15 +1,13 @@
 
-import BaseCollection, { IValues } from "../../fields/BaseCollection";
+import { ILayoutEmbedded as ILayoutEmbeddedBase } from "herp-types";
+import BaseCollection from "../../fields/BaseCollection";
 import ReferenceValue from "../../fields/fields/ReferenceValue";
 import { IMicroservice } from "../../microservices/Microservice";
 import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
 
 
-export interface ILayoutEmbedded extends IValues {
-    type: "layoutEmbedded";
-    bundle: string;
-    name: string;
-    label: string;
+export interface ILayoutEmbedded extends OverrideKeys<ILayoutEmbeddedBase, {
     embeddedType: {
         microservice?: {
             microservice: ReferenceValue<"Microservice"> | IMicroservice | string;
@@ -19,7 +17,8 @@ export interface ILayoutEmbedded extends IValues {
             url: string;
         };
     };
-}
+}> {}
+
 
 
 /**

@@ -1,7 +1,10 @@
 
+import { ISchema as ISchemaBase } from "herp-types";
 import { IFields } from "../fields/fields";
 import Schema from "./Schema";
 import SchemaCache from "./SchemaCache";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
+import { IField } from "../fields/Field";
 
 export enum ValidationMode {
     update = "UPDATE",
@@ -22,10 +25,10 @@ export interface IValidationOptions extends ISchemaValidationOptions {
     schemaCache?: SchemaCache;
 }
 
+export interface ISchema extends OverrideKeys<ISchemaBase, {
+    [key: string]: IField;
+}> {}
 
-export interface ISchema {
-    [keys: string]: IFields;
-}
 
 export type FieldPosition = string;
 export type FieldPath = Array<FieldPosition>;

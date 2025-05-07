@@ -1,19 +1,16 @@
 import * as Joi from 'joi';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
 import IndexProvider from '../../utils/indexProvider';
-import Field, { IField, IFieldOptions } from '../Field';
+import Field, { IField } from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
+import { IFieldNumber as IFieldNumberBase, IFieldNumberOptions } from 'herp-types';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
 
-export interface IFieldNumberOptions extends IFieldOptions {
-    min?: number;
-    max?: number;
-}
 
-export interface IFieldNumber extends IField<IFieldNumberOptions> {
-    defaultValue?: number | string;
-}
+export interface IFieldNumber extends OverrideKeys<IFieldNumberBase, IField<IFieldNumberOptions>> {}
+
 
 /**
  * A field handling number values

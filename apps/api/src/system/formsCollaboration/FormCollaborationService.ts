@@ -72,7 +72,7 @@ class FormCollaborationService {
      * @return {*}  {IFormCollaborationState}
      * @memberof FormsCollaborationService
      */
-    public getFormCollaboration(params: {collaborationId: string, formId: string, initialContent?: IValues,}): FormCollaboration {
+    public getFormCollaboration(params: {collaborationId: string, formId: string, initialContent?: IValues, }): FormCollaboration {
         const {collaborationId, formId, initialContent} = params;
         return this._loadCollaboration({collaborationId, formId, initialContent});
     }

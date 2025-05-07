@@ -1,13 +1,19 @@
 import * as Joi from 'joi';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
-import Field, { IField } from '../Field';
+import Field from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 
-export interface IFieldDate extends IField {
-    defaultValue?: Date;
-}
+import { IFieldDate as IFieldDateBase } from 'herp-types';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import ReferenceValue from './ReferenceValue';
+
+export interface IFieldDate extends OverrideKeys<IFieldDateBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
 
 /**
  * A field handling string values
@@ -17,9 +23,9 @@ export interface IFieldDate extends IField {
  * @extends {Field}
  */
 export default class FieldDate extends Field {
-    static fieldType = 'date';
+    static fieldType: IFieldDate["fieldType"] = 'date';
     public readonly storageType = StorageTypes.Date;
-    public readonly defaultValue: Date;
+    public readonly defaultValue: IFieldDate["defaultValue"];
 
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw

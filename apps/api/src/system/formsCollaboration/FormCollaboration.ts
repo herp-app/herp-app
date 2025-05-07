@@ -20,7 +20,7 @@ type Hooks = {
     onClose: () => void,
     onEvent: (message: FormStateCollaborationActions) => Promise<void>,
     onPresentChange: (presence: IFormCollaboration["presence"]) => void,
-}
+};
 
 
 /**
@@ -169,7 +169,7 @@ export default class FormCollaboration extends BaseCollection {
         
         let stillPresentList: IFormCollaboration["presence"] = [];
         for (const present of this._presence) {
-            if (differenceInSeconds(present.lastSeen,new Date()) <= this._lastSeenTimeout) {
+            if (differenceInSeconds(present.lastSeen, new Date()) <= this._lastSeenTimeout) {
                 stillPresentList.push(present);
             }
         }

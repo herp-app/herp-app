@@ -1,7 +1,8 @@
 import { IDisplay } from "./IDisplay";
+import { IEntity } from "./IEntity";
 import { IField } from "./IFields";
 import { IQuery } from "./IFilter";
-import { IEntity, IFormResponse } from "./IForm";
+import { IForm } from "./IForm";
 import { IMenu } from "./IMenu";
 import { ISchema } from "./ISchema";
 import { IFieldEnumeration } from "./fields/IFieldEnumeration";
@@ -25,7 +26,7 @@ export interface IViewKanban {
     weight: IFieldNumber;
     cardDisplay: IDisplay;
     itemActions?: Array<IMenu>;
-    editForm?: IFormResponse;
+    editForm?: IForm;
 }
 
 export interface IViewKanbanSettings {

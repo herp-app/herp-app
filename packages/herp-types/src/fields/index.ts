@@ -4,6 +4,8 @@ import { IFieldBoolean } from "./IFieldBoolean";
 import { IFieldDate } from "./IFieldDate";
 import { IFieldDocument } from "./IFieldDocuments";
 import { IFieldEnumeration } from "./IFieldEnumeration";
+import { IFieldFilter } from "./IFieldFilter";
+import { IFieldKeyValue } from "./IFieldKeyValue";
 import { IFieldMultiple } from "./IFieldMultiple";
 import { IFieldNumber } from "./IFieldNumber";
 import { IFieldPassword } from "./IFieldPassword";
@@ -24,4 +26,6 @@ export type Fields =
                                     | IFieldReferenceBackwards
                                     | IFieldSerial
                                     | IFieldPassword
+                                    | IFieldFilter
+                                    | IFieldKeyValue
                                     | IFieldString;

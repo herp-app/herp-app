@@ -1,20 +1,16 @@
+import { IPersona as IPersonaBase } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import { IMenu } from "../menu/Menu";
 import PersonaSchema from "./PersonaSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
 // All referable populated data structures
-
-export interface IPersona extends IValues {
-    type: "persona";
+export interface IPersona extends OverrideKeys<IPersonaBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    tooltip?: string;
-    icon: string;
-    color: string;
     primaryMenu: string | ReferenceValue<"Menu"> | IMenu;
-}
+}> {}
+
 
 
 /**

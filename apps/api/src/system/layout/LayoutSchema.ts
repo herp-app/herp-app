@@ -10,6 +10,7 @@ import HerpId from "../utils/idProvider/IdProvider";
 import FieldService from "../fields/FieldService";
 import SystemConfigurationService from "../configurations/SystemConfigurationService";
 import { IFieldEnumeration } from "../fields/fields/FieldEnumeration";
+import { IFieldBlock } from "../fields/fields/FieldBlock";
 
 interface ILayoutCssStyle {
     marginTop: IFieldString;
@@ -134,7 +135,7 @@ const rowsDefinition: () => IFieldMultiple = () => ({
                         },
                     }
                 }
-            } as IFieldDocument,
+            } as IFieldBlock,
             columns: {
                 type: "field",
                 fieldType: "multiple",
@@ -212,7 +213,7 @@ const rowsDefinition: () => IFieldMultiple = () => ({
                                     },
                                 },
                             }
-                        } as IFieldDocument,
+                        } as IFieldBlock,
                         content: {
                             type: "field",
                             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

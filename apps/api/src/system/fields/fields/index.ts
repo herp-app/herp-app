@@ -41,6 +41,7 @@ export default [
 
 export type IFields = IFieldDate
                                     | IFieldNumber
+                                    | IFieldBlock
                                     | IFieldBoolean 
                                     | IFieldString 
                                     | IFieldDocument 

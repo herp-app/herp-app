@@ -3,6 +3,14 @@ import { IValues } from "./general";
 type FilterType<T> = {
     $in?: Array<T>,
     $eq?: T,
+    $ne?: T,
+    $regex?: T,
+    $gt?: T,
+    $lt?: T,
+    $gte?: T,
+    $lte?: T,
+    $exists?: boolean,
+    $not?: FilterType<T>,
 };
 
 interface IValuesFilter extends IValues {

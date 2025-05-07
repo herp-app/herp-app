@@ -1,14 +1,19 @@
 import * as Joi from 'joi';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
-import Field, { IField } from '../Field';
+import Field from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 
-export interface IFieldEnumeration extends IField {
-    defaultValue?: string;
-    items: { [key: string]: string };
-}
+import { IFieldEnumeration as IFieldEnumerationBase } from 'herp-types';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import ReferenceValue from './ReferenceValue';
+
+export interface IFieldEnumeration extends OverrideKeys<IFieldEnumerationBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
 
 /**
  * A field handling predefined enumerations values. It is like/for the selection box in the browser.
@@ -20,7 +25,7 @@ export interface IFieldEnumeration extends IField {
 export default class FieldEnumeration extends Field {
     public readonly storageType = StorageTypes.String;
 
-    static fieldType = 'enumeration';
+    static fieldType: IFieldEnumeration["fieldType"] = 'enumeration';
     public readonly defaultValue: string;
     public readonly items: { [key: string]: string };
 

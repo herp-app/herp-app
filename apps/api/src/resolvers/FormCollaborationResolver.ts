@@ -11,7 +11,11 @@ import FormCollaborationEventNode from "../system/workflows/nodes/nodeTypes/type
 import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
 import { isEqual } from "lodash";
 import { FormStateCollaborationActions, IFormStateServer } from "herp-types";
-import { IFormEditor } from "herp-types/src/dataTypes";
+import HerpId from "../system/utils/idProvider/IdProvider";
+
+export interface IFormEditor {
+    userId: HerpId;
+}
 
 
 class FormCollaborationResolver {
@@ -97,9 +101,9 @@ class FormCollaborationResolver {
         return {
             collaborationId: collaborationId,
             contextEvents: events,
-            collaborators: await collaboration.getCollaborators()  as IFormEditor[],
-            presence: await collaboration.getPresence() as IFormEditor[],
-        }
+            collaborators: await collaboration.getCollaborators()  as any[],
+            presence: await collaboration.getPresence() as any[],
+        };
     }
 
 

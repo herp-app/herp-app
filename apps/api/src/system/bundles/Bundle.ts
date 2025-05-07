@@ -1,15 +1,9 @@
+import { IBundle } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import { ISchema } from "../schemas/ISchema";
 import BundleSchema from "./BundleSchema";
 
-export interface IBundle extends IValues {
-    type: string;
-    name: string;
-    label: string;
-    description?: string;
-    icon?: string;
-}
-
+export {IBundle};
 
 /**
  * A bundle that contains data and the schema

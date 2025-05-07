@@ -2,7 +2,7 @@ import NamespaceSocket from "../NamespaceSocket";
 import * as jsonpatch from "fast-json-patch";
 import { createHash } from "crypto";
 import { Namespace, Socket } from "socket.io";
-import { IUser } from "herp-types/src/dataTypes";
+import { IUser } from "herp-types";
 
 type  TestEventsClient = {
     "document-default": { document: any };
@@ -68,7 +68,7 @@ export default class FormCollaborationNamespace extends NamespaceSocket<TestEven
                 patchHistory: [],
                 presence: [],
                 clearPresenceInterval: setInterval(() => {
-                    this._cleanPresence(newRoom,);
+                    this._cleanPresence(newRoom);
                 }, 4000),
             };
             this._rooms.set(roomName, newRoom);
@@ -137,7 +137,7 @@ export default class FormCollaborationNamespace extends NamespaceSocket<TestEven
             const room = this._getRoom(roomName);
 
             if (room.document) {
-                if (this._getStateHash(room) != clientStateHash) {
+                if (this._getStateHash(room) !== clientStateHash) {
                     socket.emit("sync-2", {version: room.version, document: room.document});
                 }
             }
@@ -237,6 +237,6 @@ export default class FormCollaborationNamespace extends NamespaceSocket<TestEven
     }
 
     private _getStateHash(room: IRoomData): string {
-        return createHash("sha256").update(JSON.stringify(room.document)).digest("hex").toString()
+        return createHash("sha256").update(JSON.stringify(room.document)).digest("hex").toString();
     }
 }

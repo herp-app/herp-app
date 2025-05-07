@@ -3,19 +3,25 @@ import { StorageTypes } from '../../../adapters/MongoAdapter';
 import { consoleError, isOfType } from '../../utils/helper';
 import HerpId from '../../utils/idProvider/IdProvider';
 import { IValues } from '../BaseCollection';
-import Field, { IField } from '../Field';
+import Field from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 import ReferenceValue from './ReferenceValue';
+import { IFieldReference as IFieldReferenceBase } from 'herp-types';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
 
-export interface IFieldReference extends IField {
-    defaultValue?: string;
+
+export interface IFieldReference extends OverrideKeys<IFieldReferenceBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     reference: {
         type: string;
         filter?: string;
     };
-}
+}> {}
+
 
 /**
  * A field handling string values
@@ -24,7 +30,7 @@ export interface IFieldReference extends IField {
  * @extends {Field}
  */
 export default class FieldReference extends Field {
-    static fieldType = 'reference';
+    static fieldType: IFieldReference["fieldType"] = 'reference';
     
     public readonly storageType = StorageTypes.Reference;
     public readonly defaultValue: string;

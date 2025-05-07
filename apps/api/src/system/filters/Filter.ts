@@ -1,23 +1,9 @@
+import { IFilter } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import { deepOmit } from "../utils/helper";
 import FilterSchema from "./FilterSchema";
 
-type FilterType<T> = {
-    $in?: Array<T>,
-    $eq?: T,
-    $ne?: T,
-    $regex?: T,
-    $gt?: T,
-    $lt?: T,
-    $gte?: T,
-    $lte?: T,
-    $exists?: boolean,
-    $not?: FilterType<T>,
-};
-
-export type IFilter<T extends IValues = IValues> = {
-    [Property in keyof T]?: FilterType<T[Property]>;
-};
+export { IFilter };
 
 /**
  * An entity that contains data and the schema

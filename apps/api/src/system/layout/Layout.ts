@@ -1,6 +1,8 @@
+import { ILayoutConfiguration as ILayoutConfigurationBase } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import LayoutSchema from "./LayoutSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
 export interface ILayoutStyles {
     marginTop?: string;
@@ -41,15 +43,17 @@ export interface ILayout extends IValues {
     }>;
 }
 
-export type LayoutField = Array<{
+export interface ILayoutConfiguration extends OverrideKeys<ILayoutConfigurationBase, {
     layout: string | ReferenceValue<"Layout"> | ILayout;
     for?: string | ReferenceValue<"Layout"> | ILayout; // detects if the layout is for a sub element with the filled hid of the element here
     elements: Array<{
         element: string | ReferenceValue<"Layout">;
         region: string;
         size?: GridSizes;
-    }>;
-}>;
+    }>
+}> {}
+
+export type LayoutField = Array<ILayoutConfiguration>;
 
 
 /**

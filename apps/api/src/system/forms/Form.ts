@@ -1,19 +1,17 @@
+import { IForm as IFormBase } from "herp-types";
 import { IEntity } from "../entities/Entity";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import { LayoutField } from "../layout/Layout";
 import FormSchema from "./FormSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
 
-export interface IForm extends IValues {
-    type: "form";
+export interface IForm extends OverrideKeys<IFormBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     entity: string | ReferenceValue<"Entity"> | IEntity;
     layouts?: LayoutField;
-}
+}> {}
 
 
 /**

@@ -1,17 +1,7 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
+import { ITranslation, ITranslationStrings } from "herp-types";
+import BaseCollection from "../fields/BaseCollection";
 import { ISchema } from "../schemas/ISchema";
 import TranslationSchema from "./TranslationSchema";
-
-
-export interface ITranslationStrings {
-    [keys: string]: string;
-}
-
-export interface ITranslation extends IValues {
-    type: "translation" | "untranslated";
-    language: string;
-    strings: ITranslationStrings;
-}
 
 
 /**

@@ -4,7 +4,7 @@ import * as _ from 'lodash';
 import { setConfiguration } from "../configurations/ConfigurationUtils";
 import FieldWidget, { IFieldWidget } from "./FieldWidget";
 import FieldWidgetSchema from "./FieldWidgetSchema";
-import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
+import { IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import { Query } from "mingo";
 import SchemaService from "../schemas/SchemaService";

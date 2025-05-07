@@ -1,20 +1,9 @@
 import { FieldPath, HerpId, IValues } from "./general";
-import { IBundle } from "./IBundle";
-import { IUser } from "./dataTypes";
+import { IUser } from "./IUser";
 import { LayoutField } from "./ILayout";
 import { ISchema } from "./ISchema";
 import { IField } from "./IFields";
-
-
-export interface IEntity extends IValues {
-    _hid: HerpId;
-    type: "entity";
-    bundle: string | IBundle;
-    name: string;
-    label: string;
-    description?: string;
-    fields: ISchema;
-}
+import { IEntity } from "./IEntity";
 
 
 export interface IFormEditor {
@@ -23,7 +12,7 @@ export interface IFormEditor {
 
 
 
-export interface IFormResponse extends IValues {
+export interface IForm extends IValues {
     _hid: HerpId;
     type: "form";
     bundle: string;

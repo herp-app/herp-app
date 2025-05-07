@@ -2,10 +2,11 @@
 import * as _ from 'lodash';
 import FileAdapter from '../../adapters/FileAdapter';
 import ConfigurationService from '../configurations/ConfigurationService';
-import Translation, { ITranslation } from './Translation';
+import Translation from './Translation';
 import TranslationSchema from './TranslationSchema';
 import * as configs from '../../serverconfig';
 import * as path from 'path';
+import { ITranslation } from 'herp-types';
 
 /**
  * Service singleton to work with entities

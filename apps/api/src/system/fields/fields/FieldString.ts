@@ -4,10 +4,17 @@ import Field, { IField } from "../Field";
 import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
+import { IFieldString as IFieldStringBase } from "herp-types";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
+import ReferenceValue from "./ReferenceValue";
 
-export interface IFieldString extends IField {
-    defaultValue?: string;
-}
+
+export interface IFieldString extends OverrideKeys<IFieldStringBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+
 
 
 /**
@@ -19,7 +26,7 @@ export interface IFieldString extends IField {
  */
 export default class FieldString extends Field {
 
-    static fieldType = "string";
+    static fieldType: IFieldString["fieldType"] = "string";
     
     public readonly storageType = StorageTypes.String;
     public readonly defaultValue: string;

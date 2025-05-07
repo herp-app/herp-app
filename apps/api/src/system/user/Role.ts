@@ -1,16 +1,11 @@
+import { IRole } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService";
 import Content from "../content/Content";
 import ContentSchema from "../content/ContentSchema";
-import { IValues } from "../fields/BaseCollection";
-import { IPermission } from "../permissions/Permission";
 import PermissionSchemaDefinition from "../permissions/PermissionSchemaDefinition";
 
 
-export interface IRole extends IValues {
-    title: string;
-    type: "system" | "user" | "custom" | "microservice";
-    permissions: Array<IPermission>;
-}
+export { IRole };
 
 const sysConf = SystemConfigurationService.getInstance();
 

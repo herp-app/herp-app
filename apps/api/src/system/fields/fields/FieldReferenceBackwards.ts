@@ -8,15 +8,20 @@ import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 import ReferenceValue from './ReferenceValue';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import { IFieldReferenceBackwards as IFieldReferenceBackwardsBase } from 'herp-types';
 
-export interface IFieldReferenceBackwards extends IField {
+export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBackwardsBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     reference: {
         type: string;
         field: string;
         fieldKey: string;
         multiple: boolean;
     };
-}
+}> {}
 
 /**
  * A field handling string values
@@ -25,7 +30,7 @@ export interface IFieldReferenceBackwards extends IField {
  * @extends {Field}
  */
 export default class FieldReferenceBackwards extends Field {
-    static fieldType = 'referenceBackwards';
+    static fieldType: IFieldReferenceBackwards["fieldType"] = 'referenceBackwards';
     
     public readonly storageType = StorageTypes.Virtual;
     
@@ -190,6 +195,6 @@ export default class FieldReferenceBackwards extends Field {
                 fieldKey: this._fieldKey,
                 multiple: this._multiple,
             },
-        };
+        } as IFieldReferenceBackwards;
     }
 }

@@ -2,9 +2,8 @@ import * as _ from 'lodash';
 import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import { Query } from "mingo";
-import FieldWidgetType, { IFieldWidgetType } from "./FieldWidgetType";
+import FieldWidgetType from "./FieldWidgetType";
 import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema";
-import fields from '../fields/fields';
 import widgetList from './widgetTypes';
 
 /**

@@ -42,6 +42,7 @@ build/Release
 
 #Ignore build folder
 **/build
+**/lib
 out
 
 #Ignore typings

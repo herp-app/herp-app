@@ -2,24 +2,18 @@ import BaseCollection, { IValues } from "../fields/BaseCollection";
 import EntitySchema from "./EntitySchema";
 import { ISchema } from "../schemas/ISchema";
 import ReferenceValue from "../fields/fields/ReferenceValue";
+import { IEntity as IEntityBase } from "herp-types";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
-export interface IEntity extends IValues {
-    type: "entity";
+export interface IEntity extends OverrideKeys<IEntityBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     fields: {[key: string]: ReferenceValue};
-}
+}> {}
 
-export interface IEntityPopulated extends IValues {
-    type: "entity";
+export interface IEntityPopulated extends OverrideKeys<IEntityBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     fields: ISchema;
-}
+}> {}
 
 /**
  * An entity that contains data and the schema

@@ -1,24 +1,18 @@
+import { IUser as IUserBase } from "herp-types";
 import SystemConfigurationService from "../configurations/SystemConfigurationService";
 import Content from "../content/Content";
 import ContentSchema from "../content/ContentSchema";
-import { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import Role, { IRole } from "./Role";
 import UserService from "./UserService";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
-
-export interface IUser extends IValues {
-    realName: string;
-    username: string;
-    email: string;
-    password: string;
-    language: string;
+export interface IUser extends OverrideKeys<IUserBase, {
     roles: Array<ReferenceValue | IRole | string>;
     createdBy?: ReferenceValue | IRole | string;
-    createdAt?: string | Date;
     updatedBy?: ReferenceValue | IRole | string;
-    updatedAt?: string | Date;
-}
+}> {}
+
 
 const sysConf = SystemConfigurationService.getInstance();
 

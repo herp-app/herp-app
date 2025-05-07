@@ -1,5 +1,5 @@
 import * as Joi from "joi";
-import Field, { IField, IFieldOptions } from "../Field";
+import Field, { IField } from "../Field";
 import { FieldPosition, IFieldWithSubFields, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import Schema from "../../schemas/Schema";
 import SchemaStarter from "../../schemas/SchemaStarter";
@@ -8,18 +8,17 @@ import * as _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter";
 import FieldService from "../FieldService";
 import ReferenceValue from "./ReferenceValue";
-
-export interface IFieldMultipleOptions extends IFieldOptions {
-    min?: number;
-    max?: number;
-}
+import { IFieldMultiple as IFieldMultipleBase } from "herp-types";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
 
 
-export interface IFieldMultiple extends IField<IFieldMultipleOptions> {
-    items: ReferenceValue | IField;
+export interface IFieldMultiple extends OverrideKeys<IFieldMultipleBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     defaultValue?: Array<unknown>;
-}
-
+    items: ReferenceValue | IField;
+}> {}
 
 /**
  * A field handling multiple values of a field
@@ -30,7 +29,7 @@ export interface IFieldMultiple extends IField<IFieldMultipleOptions> {
  */
 export default class FieldMultiple extends Field implements IFieldWithSubFields {
     
-    static fieldType = "multiple";
+    static fieldType: IFieldMultiple["fieldType"] = "multiple";
     public readonly storageType = StorageTypes.Array;
     public readonly defaultValue: Array<unknown>;
     public readonly options: IFieldMultiple["options"];

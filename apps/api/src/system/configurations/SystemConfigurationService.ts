@@ -1,13 +1,13 @@
 import { IBundle } from "../bundles/Bundle";
-import { IEntity } from "../entities/Entity";
+import { IEntity, IEntityPopulated } from "../entities/Entity";
 import { IValues } from "../fields/BaseCollection";
 import fields, { IFields } from "../fields/fields";
 import { FieldPosition } from "../schemas/ISchema";
 import { IMenu } from "../menu/Menu";
-import { ITranslation } from "../translations/Translation";
+import { ITranslation } from "herp-types";
 
 type SystemConfiguration = {
-    configuration: IValues | IFields | IEntity | IBundle | IMenu | ITranslation;
+    configuration: IValues | IFields | IEntity | IEntityPopulated | IBundle | IMenu | ITranslation;
     protectedFields: Array<FieldPosition>;
 };
 

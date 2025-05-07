@@ -6,10 +6,16 @@ import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 import { format as formatDate } from 'date-fns';
 import { StorageTypes } from '../../../adapters/MongoAdapter';
+import { IFieldSerial as IFieldSerialBase } from 'herp-types';
+import ReferenceValue from './ReferenceValue';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
 
-export interface IFieldSerial extends IField {
-    format: string;
-}
+export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+
 
 /**
  * A field handling serial number. This is mainly for human identification and is customizable
@@ -21,7 +27,7 @@ export interface IFieldSerial extends IField {
 export default class FieldSerial extends Field {
     public readonly storageType = StorageTypes.String;
 
-    static fieldType = 'serial';
+    static fieldType: IFieldSerial["fieldType"] = 'serial';
     private _format: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
@@ -183,6 +189,6 @@ export default class FieldSerial extends Field {
             ...super.getDefinition(),
             fieldType: FieldSerial.fieldType,
             format: this._format,
-        };
+        } as IFieldSerial;
     }
 }

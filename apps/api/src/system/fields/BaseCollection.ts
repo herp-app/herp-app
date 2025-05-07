@@ -1,10 +1,10 @@
 import HerpId  from "../utils/idProvider/IdProvider";
 import SchemaBase from "../schemas/SchemaBase";
 import * as _ from "lodash";
-export interface IValues {
-    [keys: string]: unknown;
-}
+import { IValues } from "herp-types";
 
+
+export { IValues };
 
 /**
  *Class that holding a schema and a set of representing valid values

@@ -1,6 +1,7 @@
-import { IContextData, IUser } from "./dataTypes";
+import { IContextData } from "./dataTypes";
 import { FieldPath, IValues } from "./general";
 import { FormFieldStates, IFormEditor, IFormStateCollaborationAction } from "./IForm";
+import { IUser } from "./IUser";
 
 // GENERIC HELPER
 

@@ -5,9 +5,16 @@ import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
 
-export interface IFieldBoolean extends IField {
-    defaultValue?: boolean;
-}
+import { IFieldBoolean as IFieldBooleanBase, IFieldBooleanOptions } from 'herp-types';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import ReferenceValue from "./ReferenceValue";
+
+export interface IFieldBoolean extends OverrideKeys<IFieldBooleanBase, {
+    fieldType: "boolean";
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
 
 
 /**
@@ -19,7 +26,7 @@ export interface IFieldBoolean extends IField {
  */
 export default class FieldBoolean extends Field {
 
-    static fieldType = "boolean";
+    static fieldType: IFieldBoolean["fieldType"] = "boolean";
     public readonly storageType = StorageTypes.Boolean;
     public readonly defaultValue: boolean;
 

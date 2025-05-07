@@ -1,5 +1,5 @@
 import * as Joi from "joi";
-import Field, { IField } from "../Field";
+import Field from "../Field";
 import Schema from "../../schemas/Schema";
 import  { FieldPosition, IFieldWithSubFields, ISchema, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import SchemaStarter from "../../schemas/SchemaStarter";
@@ -21,12 +21,18 @@ import FieldService from "../FieldService";
 import FieldReference from "./FieldReference";
 import FieldReferenceMultiple from "./FieldReferenceMultiple";
 import ReferenceValue from "./ReferenceValue";
+import { IFieldDocument as IFieldDocumentBase } from 'herp-types';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
 
 type KeyValue = {[key: string]: string | ReferenceValue};
 
-export interface IFieldDocument extends IField {
-    fields: ISchema | KeyValue;
-}
+export interface IFieldDocument extends OverrideKeys<IFieldDocumentBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+    fields: ISchema | KeyValue; 
+}> {}
+
 
 /**
  * A field handling sub documents
@@ -37,10 +43,10 @@ export interface IFieldDocument extends IField {
  */
 export default class FieldDocument extends Field implements IFieldWithSubFields {
 
-    static fieldType = "document";
+    static fieldType: IFieldDocument["fieldType"] = "document";
     public readonly storageType = StorageTypes.Object;
     private _fields: Schema;
-    public readonly defaultValue: IValues;
+    public readonly defaultValue: IFieldDocument["defaultValue"];
     
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
         fieldType: Joi.string().valid('document').required(),

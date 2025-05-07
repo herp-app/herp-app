@@ -1,14 +1,19 @@
 import * as Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter";
-import Field, { IField } from "../Field";
+import Field from "../Field";
 import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
+import { IFieldFilter as IFieldFilterBase } from "herp-types";
+import ReferenceValue from "./ReferenceValue";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
 
-export interface IFieldFilter extends IField {
-    filterSchema: string;
-    defaultValue?: string;
-}
+export interface IFieldFilter extends OverrideKeys<IFieldFilterBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+
 
 
 /**
@@ -20,7 +25,7 @@ export interface IFieldFilter extends IField {
  */
 export default class FieldFilter extends Field {
 
-    static fieldType = "filter";
+    static fieldType: IFieldFilter["fieldType"] = "filter";
     
     public readonly storageType = StorageTypes.String;
     public readonly defaultValue: string;

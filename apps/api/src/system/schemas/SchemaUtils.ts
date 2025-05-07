@@ -6,8 +6,6 @@ import { FieldPath, IFieldWithSubFields, ISchema, ISchemaValidationOptions, Vali
 import SchemaBase from "./SchemaBase";
 import * as _ from "lodash";
 import Schema from "./Schema";
-import Menu from "../menu/Menu";
-import { ValidationOptions } from "joi";
 
 /**
  * Runs through each field inside a schema and puts the field as argument in a given function. Deep means through the complete hierarchical field tree.

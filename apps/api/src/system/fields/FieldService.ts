@@ -11,6 +11,7 @@ import { IValues } from "./BaseCollection";
 import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import { Query } from "mingo";
+import { IFilter } from "herp-types";
 
 /**
  * Service singleton to work with content
@@ -252,7 +253,7 @@ class FieldService {
         limit?: number; 
         skip?: number; 
         sort?: IListSort; 
-        filter?: IListFilter; 
+        filter?: IFilter; 
     }): IListResponse<Field> {
         if (args) {        
             const queryParams = buildQueryParameters({

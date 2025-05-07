@@ -1,42 +1,23 @@
 import * as Joi from "joi";
 import { StorageTypes } from "../../adapters/MongoAdapter";
-import { IFieldWidget } from "../fieldWidgets/FieldWidget";
 import HerpId from "../utils/idProvider/IdProvider";
 import BaseCollection, { IValues } from "./BaseCollection";
 import ReferenceValue from "./fields/ReferenceValue";
 import { FieldPath, FieldPosition, IValidationOptions, ValidationMode } from "../schemas/ISchema";
 import SchemaBase from "../schemas/SchemaBase";
+import { IField as IFieldBase, IFieldOptions } from "herp-types";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
-interface IFieldBase<Options = IFieldOptions> extends IValues {
-    type: "field";
-    fieldType: string;
+export interface IField<Options = IFieldOptions> extends OverrideKeys<IFieldBase<Options>, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    optional?: boolean;
-    description?: string;
-    protected?: boolean;
-    defaultValue?: unknown;
-    forbidden?: boolean;
-    options?: Options;
-    unique?: boolean;
-}
-
-export interface IField<Options = IFieldOptions> extends IFieldBase<Options> {
     defaultInputWidget?: string;
-    defaultDisplayWidget?:  string;
-}
+    defaultDisplayWidget?: string;
+}> {}
 
-export interface IFieldPopulated<Options = IFieldOptions> extends IFieldBase<Options> {
-    defaultInputWidget?: IFieldWidget;
-    defaultDisplayWidget?:  IFieldWidget;
-}
+export interface IFieldPopulated<Options = IFieldOptions> extends OverrideKeys<IFieldBase<Options>, {
+    bundle: string | ReferenceValue<"Bundle">;
+}> {}
 
-export interface IFieldOptions extends IValues {
-    prefix?: string;
-    suffix?: string;
-    disabled?: boolean;
-}
 
 /**
  * A base field containing identical configurations each field must have.

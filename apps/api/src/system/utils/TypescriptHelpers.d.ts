@@ -6,3 +6,8 @@
  */
 
 export type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+
+// Generic utility type to override specific keys
+export type OverrideKeys<T extends IValues, Overrides extends Partial<Record<keyof T, any>>> = {
+    [K in keyof T]: K extends keyof Overrides ? Overrides[K] : T[K];
+};

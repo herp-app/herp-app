@@ -9,8 +9,10 @@ export interface IFieldWidget<C extends IValues = IValues> extends IValues {
     type: "fieldWidget";
     bundle: string;
     name: string;
+    description?: string;
     label: string;
     configuration: C;
+    forField?: string;
 }
 
 export interface IField<Options = IFieldOptions> extends IValues {

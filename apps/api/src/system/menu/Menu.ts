@@ -1,29 +1,25 @@
+import { IMenu as IMenuBase } from "herp-types";
 import { IEntity } from "../entities/Entity";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
+import BaseCollection from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import { IForm } from "../forms/Form";
 import { IView } from "../views/View";
 import MenuSchema from "./MenuSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
 // All referable populated data structures
 type ReferencedPopulated = IEntity | IView | IForm;
 
-export interface IMenu extends IValues {
-    type: "menu";
+export interface IMenu extends OverrideKeys<IMenuBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    tooltip?: string;
-    icon?: string;
-    weight?: number;
     parents?: Array<string | ReferenceValue<"Menu"> | IMenu>;
     action: {
         link?: string | ReferenceValue | ReferencedPopulated;
         edit?: string | ReferenceValue<"Form"> | IForm;
         delete?: string | ReferenceValue | IEntity;
     };
-    hiddenInLeftSidebar?: boolean;
-}
+}> {}
+
 
 
 /**

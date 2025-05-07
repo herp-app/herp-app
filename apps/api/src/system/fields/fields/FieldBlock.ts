@@ -1,5 +1,5 @@
 import * as Joi from 'joi';
-import Field, { IField } from '../Field';
+import Field from '../Field';
 import Schema from '../../schemas/Schema';
 import { IFieldWithSubFields, ISchema, IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
@@ -22,11 +22,15 @@ import FieldService from '../FieldService';
 import FieldReference from './FieldReference';
 import FieldReferenceMultiple from './FieldReferenceMultiple';
 import ReferenceValue from './ReferenceValue';
+import { IFieldBlock as IFieldBlockBase } from 'herp-types';
+import { OverrideKeys } from '../../utils/TypescriptHelpers';
 
-export interface IFieldBlock extends IField {
-    defaultValue?: string;
+export interface IFieldBlock extends OverrideKeys<IFieldBlockBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     fields: ISchema;
-}
+}> {}
 
 /**
  * A field for selecting a predefined of fields. It is for the selection box in the browser to select a specific field (e.g. Headline, Text...).
@@ -38,8 +42,8 @@ export interface IFieldBlock extends IField {
 export default class FieldBlock extends Field implements IFieldWithSubFields {
     public readonly storageType = StorageTypes.Object;
 
-    static fieldType = 'block';
-    public readonly defaultValue: string;
+    static fieldType: IFieldBlock["fieldType"] = 'block';
+    public readonly defaultValue: IFieldBlock["defaultValue"];
     public readonly _fields: Schema;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw

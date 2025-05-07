@@ -1,3 +1,4 @@
+import { IContextData } from "herp-types";
 import { IEntity } from "../entities/Entity";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
@@ -7,17 +8,13 @@ import ContextSchema from "./ContextSchema";
 
 export interface IContext extends IValues {
     owner: ReferenceValue<"User">;
-    data: {
-        [key: string]: {
-            values: IValues;
-            schema: ISchema;
-        };
-    };
+    data: IContextData;
     createdBy: ReferenceValue<"User">;
     createdAt: Date;
     updatedBy: ReferenceValue<"User">;
     updatedAt: Date;
 }
+
 
 
 /**

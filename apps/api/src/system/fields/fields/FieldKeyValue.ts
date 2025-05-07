@@ -1,5 +1,5 @@
 import * as Joi from "joi";
-import Field, { IField, IFieldOptions } from "../Field";
+import Field, { IField } from "../Field";
 import { FieldPosition, IFieldWithSubFields, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import Schema from "../../schemas/Schema";
 import SchemaStarter from "../../schemas/SchemaStarter";
@@ -7,19 +7,18 @@ import ValidationError from "../../schemas/ValidationError";
 import * as _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter";
 import FieldService from "../FieldService";
+import { IFieldKeyValue as IFieldKeyValueBase } from "herp-types";
+import ReferenceValue from "./ReferenceValue";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
 
 type KeyValue = {[key: string]: unknown};
 
-export interface IFieldKeyValueOptions extends IFieldOptions {
-    min?: number;
-    max?: number;
-}
-
-
-export interface IFieldKeyValue extends IField<IFieldKeyValueOptions> {
+export interface IFieldKeyValue extends OverrideKeys<IFieldKeyValueBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     items: string | IField;
-    defaultValue?: KeyValue;
-}
+}> {}
 
 
 /**
@@ -31,7 +30,7 @@ export interface IFieldKeyValue extends IField<IFieldKeyValueOptions> {
  */
 export default class FieldKeyValue extends Field implements IFieldWithSubFields {
     
-    static fieldType = "keyValue";
+    static fieldType: IFieldKeyValue["fieldType"] = "keyValue";
     public readonly storageType = StorageTypes.Object;
     public readonly defaultValue: KeyValue;
     public readonly options: IFieldKeyValue["options"];

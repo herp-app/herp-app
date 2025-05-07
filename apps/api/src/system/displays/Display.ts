@@ -3,17 +3,14 @@ import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import { LayoutField } from "../layout/Layout";
 import DisplaySchema from "./DisplaySchema";
+import { IDisplay as IDisplayBase } from "herp-types";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
-
-export interface IDisplay extends IValues {
-    type: "display";
+export interface IDisplay extends OverrideKeys<IDisplayBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     entity: string | ReferenceValue<"Entity"> | IEntity;
     layouts?: LayoutField;
-}
+}> {}
 
 
 /**

@@ -1,9 +1,7 @@
 import * as _ from "lodash";
 import Form, { IForm } from "./Form";
-
 import { IValues } from "../fields/BaseCollection";
 import Schema from "../schemas/Schema";
-import FieldString from "../fields/fields/FieldString";
 import FieldReference from "../fields/fields/FieldReference";
 import FieldService from "../fields/FieldService";
 import SystemConfigurationService from "../configurations/SystemConfigurationService";

@@ -1,15 +1,20 @@
 import * as Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter";
 import HerpId from "../../utils/idProvider/IdProvider";
-import Field, { IField } from "../Field";
+import Field from "../Field";
 import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
 import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
+import { IFieldHid as IFieldHidBase } from "herp-types";
+import ReferenceValue from "./ReferenceValue";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
 
-export interface IFieldHid extends IField {
-    defaultValue?: string;
-    idType: string;
-}
+export interface IFieldHid extends OverrideKeys<IFieldHidBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+
 
 
 /**
@@ -21,7 +26,7 @@ export interface IFieldHid extends IField {
  */
 export default class FieldHid extends Field {
 
-    static fieldType = "hid";
+    static fieldType: IFieldHid["fieldType"] = "hid";
     
     public readonly storageType = StorageTypes.String;
     public readonly defaultValue: string;

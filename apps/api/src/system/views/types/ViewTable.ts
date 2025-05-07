@@ -1,12 +1,15 @@
+import { IViewTable as IViewTableBase } from "herp-types";
 import { IFieldDocument } from "../../fields/fields/FieldDocument";
 import ReferenceValue from "../../fields/fields/ReferenceValue";
+import { OverrideKeys } from "../../utils/TypescriptHelpers";
 
-export interface IViewTable {
+export interface IViewTable extends OverrideKeys<IViewTableBase, {
     columns: Array<{
         field: ReferenceValue<"Field">;
         sortable?: boolean;
     }>;
-}
+}> {}
+
 
 const tableSchema: IFieldDocument = {
     type: "field",

@@ -1,9 +1,10 @@
 import { IValues } from "../fields/BaseCollection";
 import Schema from "../schemas/Schema";
-import Translation, { ITranslation } from "./Translation";
+import Translation from "./Translation";
 import * as _ from "lodash";
 import * as Joi from 'joi';
 import { consoleError } from "../utils/helper";
+import { ITranslation } from "herp-types";
 
 /**
  * A Schema that handles translations

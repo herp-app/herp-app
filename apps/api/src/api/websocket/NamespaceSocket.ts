@@ -207,22 +207,22 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         }
 
         let authorization = socket.signature;
-        const scheme = 'signature'
-        const prefix = authorization.substring(0, scheme.length).toLowerCase()
+        const scheme = 'signature';
+        const prefix = authorization.substring(0, scheme.length).toLowerCase();
         if (prefix !== scheme) {
           throw new Error('Authorization Signature [params]');
         }
     
-        authorization = authorization.substring(scheme.length).trim()
-        const parts = authorization.split(',')
-        let signatureParams: {algorithm?: string; headers?: string; keyid?: string, signature?: string;} = {}
+        authorization = authorization.substring(scheme.length).trim();
+        const parts = authorization.split(',');
+        let signatureParams: {algorithm?: string; headers?: string; keyid?: string, signature?: string; } = {};
         for (const part of parts) {
-          const index = part.indexOf('="')
-          const key = part.substring(0, index).toLowerCase()
-          signatureParams[key] = part.substring(index + 2, part.length - 1)
+          const index = part.indexOf('="');
+          const key = part.substring(0, index).toLowerCase();
+          signatureParams[key] = part.substring(index + 2, part.length - 1);
         }
 
-        const signingString = `(request-target): ${socket.nsp.name}\n}`
+        const signingString = `(request-target): ${socket.nsp.name}\n}`;
 
         // get secret
         const apiKeyData = await UserService.getInstance().getApiKeyData({keyId: signatureParams.keyid});
@@ -237,8 +237,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         /* Use double hmac to protect against timing attacks */
         let h1 = crypto.createHmac(algorithm, apiKeyData.secret);
         let h11 = h1.update(hmac.digest()).digest();
-        let h2 = crypto.createHmac(algorithm, apiKeyData.secret)
-        let h21 = h2.update(Buffer.from(signatureParams.signature, 'base64')).digest()
+        let h2 = crypto.createHmac(algorithm, apiKeyData.secret);
+        let h21 = h2.update(Buffer.from(signatureParams.signature, 'base64')).digest();
         
         if (!h11.equals(h21)) {
             throw new Error('Authorization Signature [params]');
