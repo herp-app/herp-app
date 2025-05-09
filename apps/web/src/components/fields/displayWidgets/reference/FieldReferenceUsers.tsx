@@ -3,7 +3,7 @@ import { Skeleton } from '@mui/material';
 import { useEffect, useState } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import {IUser} from 'herp-types/src/dataTypes';
+import {IUser} from 'herp-types';
 import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import UserAvatar from '../../../user/UserAvatar';
 import { isOfType } from '../../../../utils/helper';
@@ -26,7 +26,7 @@ function FieldReferenceUsers(props: IFieldsDisplayWidgetProps<Array<string | IUs
         { 
             skip: 0,
             limit: 200,
-            filter: {_hid: {$in: usersToLoad}}
+            filter: {_hid: "", fields: {_hid: {$in: usersToLoad}}}
         },
         {
             staleTime: 1000 * 60 * 5,

@@ -9,7 +9,7 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import { t } from '../../../translation/Translation';
-import {IUser} from 'herp-types/src/dataTypes';
+import {IUser} from 'herp-types';
 import UserAvatar from '../../../user/UserAvatar';
 import { useUserState } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';

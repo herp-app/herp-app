@@ -37,7 +37,7 @@ class ContextService {
         const schema = SchemaService.getInstance().getSchema("context");
         const newContext = schema.build(contextConfiguration);
 
-        const existingContextArrayIndex = this._contexts.findIndex(context => context._hid === contextConfiguration._hid); // _hid property has to be unique
+        const existingContextArrayIndex = this._contexts.findIndex(context => context._hid.toString() === contextConfiguration._hid.toString()); // _hid property has to be unique
 
         if (existingContextArrayIndex < 0) {
             this._contexts.push(newContext);

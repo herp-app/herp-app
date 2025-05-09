@@ -7,7 +7,7 @@ import { useEffect, useState } from 'react';
 import { getTableViewConfigFromSchema } from '../../../components/views/ViewUtils';
 import useConfiguration from "../../../utils/useConfiguration";
 import { getAdminMenu } from "../adminMenuItems";
-import { ISchema, IView } from "herp-types";
+import { IFilter, ISchema, IView } from "herp-types";
 
 
 type Props = {
@@ -16,7 +16,7 @@ type Props = {
 
 const BundlesTableView= (props: Props) => {
     const [configuration, setConfiguration] = useState<IView>();
-    const {data: schema} = useConfiguration<{schema: ISchema, filterSchema: ISchema}>("/bundles/schema");
+    const {data: schema} = useConfiguration<{schema: ISchema, filterSchema: IFilter}>("/bundles/schema");
 
     useEffect(() => {
         if (!schema) return;

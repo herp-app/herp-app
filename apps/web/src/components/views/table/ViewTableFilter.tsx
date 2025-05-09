@@ -6,10 +6,10 @@ import { useEffect, useRef, useState } from "react";
 import { getUntrackedObject } from "react-tracked";
 import FilterWidgetComponent from "../../filter/FilterWidget";
 import { useViewDispatch, useViewState } from "../ViewContext";
-import { IFilter, ISchema } from "herp-types";
+import { IFilter } from "herp-types";
 
 type Props = {
-    filterSchema: ISchema;
+    filterSchema: IFilter;
     filterAddons?: React.ReactNode;
 }
 
@@ -19,17 +19,17 @@ export default function ViewTableFilter(props: Props) {
     const viewState = useViewState();
     const filterDefault = getUntrackedObject(viewState.query.filter);
     //@ts-ignore // do not know hot wo proper type this in IFilter
-    const [search, setSearch] = useState(filterDefault?.$text?.$search ? filterDefault.$text.$search : "");
+    const [search, setSearch] = useState(filterDefault.fields?.$text?.$search ? filterDefault.fields.$text.$search : "");
     const changeTimeout = useRef<NodeJS.Timeout>();
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {});
-    const loadedFilters = omit(filterDefault, ["$text"]);
-    const loadedFiltersInArrays = Object.keys(loadedFilters).length > 0 
-        ? Object.keys(loadedFilters).map(key => ({[key]: loadedFilters[key]})) 
+    const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {_hid: "", fields: {}});
+    const loadedFilters = filterDefault?.fields ? omit(filterDefault, ["$text"]) : {};
+    const loadedFiltersInArrays = loadedFilters.fields && Object.keys(loadedFilters.fields).length > 0 
+        ? Object.entries(loadedFilters.fields).map(([fieldName, field]) => ({[fieldName]: field})) 
         : [{}]; // this value is to display the first row in the filters to select an field
 
     const setSearchDelayed = (value: string, filter: IFilter) => {
-        let filterToSet: IFilter = filter ? {...filter} : {};
+        let filterToSet: IFilter = filter ? {...filter} : {_hid: "", fields: {}};
         
         // add search to query when set but not in the newFilter
         if (value) {
@@ -60,8 +60,8 @@ export default function ViewTableFilter(props: Props) {
 
 
     const onFilterChange = (filter: IFilter | undefined) => {
-        setFilter(filter ? filter : {});
-        setSearchDelayed(search, filter ? filter : {});
+        setFilter(filter ? filter : {_hid: "", fields: {}});
+        setSearchDelayed(search, filter ? filter : {_hid: "", fields: {}});
     };
 
     const onSearchChange = (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
@@ -107,7 +107,7 @@ export default function ViewTableFilter(props: Props) {
                 size="small"
             />
 
-            <Badge badgeContent={filter ? Object.keys(filter).filter(key => key !== "$text").length : 0} color="error">
+            <Badge badgeContent={filter ? Object.keys(filter.fields).filter(key => key !== "$text").length : 0} color="error">
                 <Button 
                     aria-label="search"
                     sx={{

@@ -10,10 +10,10 @@ import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
 import useContentById from "../../../utils/useContentById";
 import { getBundleName } from "../../../utils/helper";
-import { FieldPath, IEntity, IFormResponse } from "herp-types";
+import { FieldPath, IEntity, IForm } from "herp-types";
 
 type Props = {
-    form: IFormResponse;
+    form: IForm;
     entity: IEntity;
     handleClose?: () => void;
     contentId: string;

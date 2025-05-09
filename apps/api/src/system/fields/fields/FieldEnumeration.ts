@@ -6,10 +6,10 @@ import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 
 import { IFieldEnumeration as IFieldEnumerationBase } from 'herp-types';
-import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
 import ReferenceValue from './ReferenceValue';
 
-export interface IFieldEnumeration extends OverrideKeys<IFieldEnumerationBase, {
+export interface IFieldEnumeration extends OverrideKeys<MakeHidOptional<IFieldEnumerationBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

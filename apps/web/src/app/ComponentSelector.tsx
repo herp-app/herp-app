@@ -9,7 +9,7 @@ import { IMenuAction } from 'herp-types';
 
 
 export default function ComponentSelector() {
-    const action = useDataContextById<IMenuAction>("action");
+    const action = useDataContextById<IMenuAction & {_hid: string }>("action");
 
     if (action) {
         const link = action.link ? action.link

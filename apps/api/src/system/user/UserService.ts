@@ -62,7 +62,7 @@ class UserService {
 
     async getUserByEmail(email: string): Promise<User> {
         // User fetched from mongodb
-        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({email: {$eq: email}});
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
         const mongoDbResults: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
 
         if (mongoDbResults.length !== 1) {
@@ -185,7 +185,7 @@ class UserService {
         await ContentService.getInstance().create(device);
         
         // Remove all expired logins and deleted ones
-        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({deleted: {$eq: true}}));
+        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {deleted: {$eq: true}}} ));
         
         return {accessToken, refreshToken};
     }
@@ -194,7 +194,7 @@ class UserService {
         const {user, refreshToken} = data;
 
         // remove expired tokens
-        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({expires: {$lt: new Date()}}));
+        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
 
         // verify
         try {
@@ -210,7 +210,7 @@ class UserService {
                 this._userDevicesSchema.name.replace("Content__", ""), 
                 this._userDevicesSchema, 
                 {
-                    filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({createdBy: {$eq: user._hid.toString()}})
+                    filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}})
                 });
 
         for (const token of availableToken) {
@@ -231,7 +231,7 @@ class UserService {
             this._userDevicesSchema.name.replace("Content__", ""), 
             this._userDevicesSchema, 
             {
-                filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({createdBy: {$eq: user._hid.toString()}})
+                filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}})
             });
 
         for (const token of availableToken) {

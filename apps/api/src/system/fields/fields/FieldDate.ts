@@ -6,10 +6,10 @@ import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
 
 import { IFieldDate as IFieldDateBase } from 'herp-types';
-import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
 import ReferenceValue from './ReferenceValue';
 
-export interface IFieldDate extends OverrideKeys<IFieldDateBase, {
+export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

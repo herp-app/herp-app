@@ -273,9 +273,9 @@ class ViewResolver {
         const parkingIndex = 999999999999999;
         // Check if parking index is free
         const contentWithParkingIndex = await ContentService.getInstance().get(bundleOfEntity.name, entityOfView.name, {
-            filter: FilterService.getInstance().getFilterSchema(contentSchema).build({
+            filter: FilterService.getInstance().getFilterSchema(contentSchema).build({fields: {
                 [indexKey]: {$gt: parkingIndex - 1000},
-            }),
+            }}),
         });
         if (contentWithParkingIndex.length > 0) {
             for (const toUpdate of contentWithParkingIndex.data) {
@@ -307,9 +307,9 @@ class ViewResolver {
                 updateObject[indexKey] = indexToSet;
             }
 
-            const filter = FilterService.getInstance().getFilterSchema(contentSchema).build({
+            const filter = FilterService.getInstance().getFilterSchema(contentSchema).build({fields: {
                 [indexKey]: { $gte: lowerIndex, $lte: upperIndex},
-            });
+            }});
 
             const contentBetween = await ContentService.getInstance().get(bundleOfEntity.name, entityOfView.name, {
                 filter,

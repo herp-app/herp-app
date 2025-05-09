@@ -6,9 +6,9 @@ import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
 import { IFieldFilter as IFieldFilterBase } from "herp-types";
 import ReferenceValue from "./ReferenceValue";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
+import { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers";
 
-export interface IFieldFilter extends OverrideKeys<IFieldFilterBase, {
+export interface IFieldFilter extends OverrideKeys<MakeHidOptional<IFieldFilterBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

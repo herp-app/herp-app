@@ -27,5 +27,4 @@ export type Fields =
                                     | IFieldSerial
                                     | IFieldPassword
                                     | IFieldFilter
-                                    | IFieldKeyValue
                                     | IFieldString;

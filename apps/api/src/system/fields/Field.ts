@@ -6,15 +6,15 @@ import ReferenceValue from "./fields/ReferenceValue";
 import { FieldPath, FieldPosition, IValidationOptions, ValidationMode } from "../schemas/ISchema";
 import SchemaBase from "../schemas/SchemaBase";
 import { IField as IFieldBase, IFieldOptions } from "herp-types";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers";
 
-export interface IField<Options = IFieldOptions> extends OverrideKeys<IFieldBase<Options>, {
+export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
 
-export interface IFieldPopulated<Options = IFieldOptions> extends OverrideKeys<IFieldBase<Options>, {
+export interface IFieldPopulated<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
     bundle: string | ReferenceValue<"Bundle">;
 }> {}
 

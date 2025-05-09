@@ -143,9 +143,12 @@ class ContentResolver {
 
         const schemaWithUser = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const filterMask: IFilter = {
-            deleted: {$ne: true},
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         let filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
 

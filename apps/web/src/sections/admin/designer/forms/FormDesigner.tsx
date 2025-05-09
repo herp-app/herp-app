@@ -22,7 +22,7 @@ import Config from "../../../../Config";
 import { camelCase, cloneDeep } from "lodash";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import { getNewLayout } from "../layouts/LayoutDataGenerator";
-import { IEntity, IField, IFormResponse, ILayout, IValues } from "herp-types";
+import { IEntity, IField, IForm, ILayout, IValues } from "herp-types";
 
 type Props = {
 
@@ -42,7 +42,7 @@ export default function FormDesigner(props: Props) {
 function FormDesignerDataLoader(props: Props & {contentId: string}) {
     const {contentId} = props;
 
-    const {data: form} = useConfiguration<IFormResponse>(`/forms/${contentId}`);
+    const {data: form} = useConfiguration<IForm>(`/forms/${contentId}`);
     const {data: fieldTypes} = useConfiguration<Array<IFormDesignerFieldType>>("/fields/types");
 
     if (!form || !fieldTypes) {

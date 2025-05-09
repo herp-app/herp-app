@@ -23,9 +23,9 @@ import FieldReference from './FieldReference';
 import FieldReferenceMultiple from './FieldReferenceMultiple';
 import ReferenceValue from './ReferenceValue';
 import { IFieldBlock as IFieldBlockBase } from 'herp-types';
-import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
 
-export interface IFieldBlock extends OverrideKeys<IFieldBlockBase, {
+export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

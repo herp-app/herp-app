@@ -1,7 +1,7 @@
 import { IDisplay } from "./IDisplay";
 import { IEntity } from "./IEntity";
 import { IField } from "./IFields";
-import { IQuery } from "./IFilter";
+import { IFilter, IQuery } from "./IFilter";
 import { IForm } from "./IForm";
 import { IMenu } from "./IMenu";
 import { ISchema } from "./ISchema";
@@ -50,7 +50,7 @@ export interface IView extends IValues {
     selection?: {
         maxSelect?: number;
     };
-    filterSchema?: ISchema;
+    filterSchema?: IFilter;
 }
 
 export interface IViewSettings {

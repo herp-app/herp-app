@@ -9,11 +9,11 @@ import { StorageTypes } from "../../../adapters/MongoAdapter";
 import FieldService from "../FieldService";
 import { IFieldKeyValue as IFieldKeyValueBase } from "herp-types";
 import ReferenceValue from "./ReferenceValue";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
+import { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers";
 
 type KeyValue = {[key: string]: unknown};
 
-export interface IFieldKeyValue extends OverrideKeys<IFieldKeyValueBase, {
+export interface IFieldKeyValue extends OverrideKeys<MakeHidOptional<IFieldKeyValueBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

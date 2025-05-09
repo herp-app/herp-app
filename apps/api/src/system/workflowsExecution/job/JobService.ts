@@ -95,7 +95,7 @@ class JobService {
      * @memberof JobService
      */
     public async getAllPendingJobs(): Promise<Array<Job>> {
-        const filter = FilterService.getInstance().getFilterSchema(this._schema).build({status: {$eq: "pending"}});
+        const filter = FilterService.getInstance().getFilterSchema(this._schema).build({fields: {status: {$eq: "pending"}}});
         const jobObjects = (await MongoAdapter.getInstance().findDocuments(this._collectionName, this._schema, {filter})) as IJob[];
 
         const jobs = jobObjects.map(async (job) => {

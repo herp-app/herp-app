@@ -80,8 +80,10 @@ class FieldResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filter: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            fields: {
+                ...args.filter.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         
         const fields = FieldService.getInstance().getFields({filter, limit, skip, sort});

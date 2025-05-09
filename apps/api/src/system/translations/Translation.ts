@@ -1,8 +1,10 @@
-import { ITranslation, ITranslationStrings } from "herp-types";
+import { ITranslation as ITranslationBase, ITranslationStrings } from "herp-types";
 import BaseCollection from "../fields/BaseCollection";
 import { ISchema } from "../schemas/ISchema";
 import TranslationSchema from "./TranslationSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
+export interface ITranslation extends OverrideKeys<ITranslationBase, {}> {}
 
 /**
  * An entity that contains data and the schema

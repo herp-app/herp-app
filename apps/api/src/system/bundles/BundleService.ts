@@ -10,7 +10,7 @@ import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import SchemaService from "../schemas/SchemaService";
 import ReferenceValue from "../fields/fields/ReferenceValue";
-import { IFilter } from "herp-types";
+import { IFilter } from "../filters/Filter";
 
 /**
  * Service singleton to work with bundles

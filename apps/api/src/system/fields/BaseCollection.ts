@@ -1,8 +1,10 @@
 import HerpId  from "../utils/idProvider/IdProvider";
 import SchemaBase from "../schemas/SchemaBase";
 import * as _ from "lodash";
-import { IValues } from "herp-types";
+import { IValues as IValuesBase } from "herp-types";
+import { MakeHidOptional } from "../utils/TypescriptHelpers";
 
+interface IValues extends MakeHidOptional<IValuesBase> {}
 
 export { IValues };
 
@@ -30,7 +32,6 @@ export default class BaseCollection {
         if (values["_hid"] && typeof values._hid === "string") {
             this._hid = new HerpId(values._hid);
         }
-
         this._values = values;
         this._schema = schema;
     }

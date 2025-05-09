@@ -1,5 +1,5 @@
 import { useReducer } from 'react';
-import {IUser} from 'herp-types/src/dataTypes';
+import { IUser } from 'herp-types';
 import Axios from "axios";
 import produce from 'immer';
 import axios from "axios";

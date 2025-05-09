@@ -1,7 +1,7 @@
 import Axios from "axios";
 import { useMemo, useState } from "react";
 import Form from "../../components/forms/Form";
-import { FieldPath, FormValidationModes, IFormResponse, ISchema, IValues } from "herp-types";
+import { FieldPath, FormValidationModes, IForm, ISchema, IValues } from "herp-types";
 import Config from "../../Config";
 import { useNotificationDispatch } from "../../components/notifications/NotificationContext";
 import SectionHeader from "../../ui/section/SectionHeader";
@@ -54,7 +54,7 @@ const FormCollaborationEditorsWrapper = ({children}: {children: React.ReactNode}
 const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const { form, contentId } = props;
     const notify = useNotificationDispatch();
-    const {data: configuration} = useConfiguration<IFormResponse>('/forms/' + form._hid);
+    const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);
     const actionRef = useRef<FormActionRef>(null);
     const {data: loadedValues, refetch: reloadValues, remove: removeValues } = useContentById(contentId ? contentId.toString() : undefined, undefined);
 

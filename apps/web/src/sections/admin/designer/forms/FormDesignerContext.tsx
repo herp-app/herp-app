@@ -3,7 +3,7 @@ import { createContainer } from 'react-tracked';
 import {produce} from "immer";
 import { FieldTypes } from '../../fields/fieldsEmptyData';
 import { getHid, isOfType, untrackDeep } from '../../../../utils/helper';
-import { IField, IFieldDocument, IFormResponse, ILayout, ISchema } from 'herp-types';
+import { IField, IFieldDocument, IForm, ILayout, ISchema } from 'herp-types';
 
 
 export interface IFormDesignerFieldType {
@@ -29,13 +29,13 @@ interface IFormDesignerState {
     layouts: IFormDesignerLayout[],
     editFieldById?: string;
     fieldTypes: IFormDesignerFieldType[];
-    formConfiguration: IFormResponse;
+    formConfiguration: IForm;
 }
 
 // Some context actions not needed for collaboration
 export type FormDesignerActions = {
     type: "FORM_CONFIGURATION_SET";
-    formConfiguration: Partial<IFormResponse>;
+    formConfiguration: Partial<IForm>;
 } | {
     type: "ELEMENT_SET";
     element: IFormDesignerFieldConfiguration;
@@ -162,7 +162,7 @@ const {
 } = createContainer<IFormDesignerState, (action: FormDesignerActions) => any, { 
     elements?: IFormDesignerFieldConfiguration[];
     fieldTypes: IFormDesignerFieldType[];
-    formConfiguration: IFormResponse;
+    formConfiguration: IForm;
 }>((props) => {
     const { elements, fieldTypes, formConfiguration } = props;
     

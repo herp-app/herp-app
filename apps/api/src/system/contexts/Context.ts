@@ -1,8 +1,6 @@
 import { IContextData } from "herp-types";
-import { IEntity } from "../entities/Entity";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
 import ContextSchema from "./ContextSchema";
 
 

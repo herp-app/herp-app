@@ -479,13 +479,15 @@ class MongoAdapter {
         if (args?.filter) {
             const filterValuesChanged: IValues = this._addMongoId(args.filter);
             let filterValues: IValues = {};
-            for (const [key, value] of Object.entries(filterValuesChanged)) {
-                const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
-                if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
-                    continue;
+            if (filterValuesChanged.fields) {
+                for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
+                    const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
+                    if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
+                        continue;
+                    }
+    
+                    filterValues[key] = omittedValue;
                 }
-
-                filterValues[key] = omittedValue;
             }
             filter = filterValues;
         }
@@ -640,7 +642,7 @@ class MongoAdapter {
         if (filterSet) {
             const filterValuesChanged: IValues = this._addMongoId(filterSet);
             let filterValues: IValues = {};
-            for (const [key, value] of Object.entries(filterValuesChanged)) {
+            for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
                 const omittedValue = typeof value === "object" && !(value instanceof Mongoose.Types.ObjectId)  ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
                 if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {
                     continue;

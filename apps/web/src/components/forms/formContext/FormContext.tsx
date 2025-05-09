@@ -2,7 +2,7 @@ import React, { useCallback, useEffect } from 'react';
 import { createContainer } from 'react-tracked';
 import * as _ from "lodash";
 import {produce} from "immer";
-import {IUser} from 'herp-types/src/dataTypes';
+import { IUser } from 'herp-types';
 import { schemaRunner } from './schemaRunner';
 import { generateFieldState } from './generateFieldState';
 import { ValidationError } from 'yup';
@@ -536,7 +536,7 @@ const {
         collaborationId,
         formConfiguration,
     }
-    
+    console.log("Form State", state);
     const [formState, formDispatch] = React.useReducer(reducer, state);
 
     return [formState, formDispatch];

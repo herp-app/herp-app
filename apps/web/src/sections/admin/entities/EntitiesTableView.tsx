@@ -3,7 +3,7 @@ import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
 import { ViewProvider } from '../../../components/views/ViewContext';
 import View from '../../../components/views/View';
-import { IView, ISchema  } from 'herp-types';
+import { IView, ISchema, IFilter  } from 'herp-types';
 import { useEffect, useState } from 'react';
 import { getTableViewConfigFromSchema } from '../../../components/views/ViewUtils';
 import useConfiguration from "../../../utils/useConfiguration";
@@ -16,7 +16,7 @@ type Props = {
 
 const EntitiesTableView= (props: Props) => {
     const [configuration, setConfiguration] = useState<IView>();
-    const {data :schema} = useConfiguration<{schema: ISchema, filterSchema: ISchema}>("/entities/schema");
+    const {data :schema} = useConfiguration<{schema: ISchema, filterSchema: IFilter}>("/entities/schema");
 
     useEffect(() => {
         if (!schema) return;

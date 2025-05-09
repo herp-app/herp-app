@@ -3,14 +3,15 @@ import { IFieldWidget as IFieldWidgetBase } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import { IFields } from "../fields/fields";
 import ReferenceValue from "../fields/fields/ReferenceValue";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers";
 import FieldWidgetSchema from "./FieldWidgetSchema";
 import { IFieldWidgetType } from "./FieldWidgetType";
 
-export interface IFieldWidget extends OverrideKeys<IFieldWidgetBase, {
+export interface IFieldWidget<C extends MakeHidOptional<IValues> = MakeHidOptional<IValues>> extends OverrideKeys<IFieldWidgetBase, {
     bundle: string | ReferenceValue<"Bundle">;
     widgetType: ReferenceValue<"FieldWidgetType"> | string | IFieldWidgetType;
     forField?: ReferenceValue<"Field"> | string | IFields;
+    configuration: C;
 }> {}
 
 

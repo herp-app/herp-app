@@ -6,7 +6,7 @@ import Config from '../Config';
 import {useSyncExternalStore} from 'react';
 import { useUserState } from '../components/user/UserContext';
 import { type Awareness } from "y-protocols/awareness";
-import { IUser } from 'herp-types/src/dataTypes';
+import { IUser } from 'herp-types/';
 import { useRefreshToken } from '../components/user/Login';
 import { untrackDeep } from './helper';
 

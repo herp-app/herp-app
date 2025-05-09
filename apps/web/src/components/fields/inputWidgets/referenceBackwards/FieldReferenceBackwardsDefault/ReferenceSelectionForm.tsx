@@ -9,7 +9,7 @@ import T from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName, getHid } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
-import { FieldPath, IEntity, IFormResponse } from "herp-types";
+import { FieldPath, IEntity, IForm } from "herp-types";
 
 type Props = {
     formId: string;
@@ -23,7 +23,7 @@ export default function ReferenceSelectionForm (props: Props) {
     const notify = useNotificationDispatch();
     const actionRef = useRef<FormActionRef>(null);
 
-    const {data: configuration} = useConfiguration<IFormResponse>('/forms/' + formId);
+    const {data: configuration} = useConfiguration<IForm>('/forms/' + formId);
     const {data: entity} = useConfiguration<IEntity>(configuration ? '/entities/' + getHid(configuration.entity) : undefined);
     const {data: loadedValues} = useContentById(contentId);
 

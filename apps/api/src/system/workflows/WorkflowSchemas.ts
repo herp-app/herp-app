@@ -38,6 +38,7 @@ export default class WorkflowSchema extends Schema {
             description: "The maximum time which this workflow can run before it will be aborted in seconds",
             optional: true,
             options: {
+                _hid: "",
                 suffix: "seconds"
             }
         }));

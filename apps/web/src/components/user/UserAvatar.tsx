@@ -1,6 +1,6 @@
 import Avatar from '@mui/material/Avatar';
 import { SxProps } from '@mui/system';
-import {IUser} from 'herp-types/src/dataTypes';
+import { IUser } from 'herp-types';
 
 type Props = {
     user: IUser;

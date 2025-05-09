@@ -367,7 +367,7 @@ export default class PermissionChecker {
      * Returns a filter that can be used for database requests to only get allowed content.
      */
     public getFilter(): IFilter {
-        let filter: IFilter = {};
+        let filter: IFilter = {fields: {}};
 
         // when fullAccess is not set yet then run hasAccess to set fullAccess
         if (this._fullAccess === undefined) {
@@ -389,7 +389,7 @@ export default class PermissionChecker {
 
             for (const p of permissionsOfRole) {
                 let index = 0;
-                filterPerRole[index] = {};
+                filterPerRole[index].fields = {};
 
                 if (p.filter && !p.fields) {
                     const f = JSON.parse(p.filter) as IFilter;
@@ -432,15 +432,15 @@ export default class PermissionChecker {
 
             // extra dealing with multiple values to create a solid array
             if (multipleValue) {
-                if (!_.has(filter, [fieldName, "$not", operator])) {
-                    _.set(filter, [fieldName, "$not", operator], []);
+                if (!_.has(filter.fields, [fieldName, "$not", operator])) {
+                    _.set(filter.fields, [fieldName, "$not", operator], []);
                 }
-                filter[fieldName]["$not"][operator].push(multipleValue);
+                filter.fields[fieldName]["$not"][operator].push(multipleValue);
                 continue;
             }
 
             // all other values handle like this:
-            _.set(filter, [fieldName, "$not", operator], value);
+            _.set(filter.fields, [fieldName, "$not", operator], value);
         }
 
 

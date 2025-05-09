@@ -8,7 +8,7 @@ import { populateByLevel } from "../system/schemas/SchemaUtils";
 import SocketService from "../api/websocket/SocketService";
 import { IListResponse, IListSort } from "../system/utils/query/IQuery";
 import { ISchema } from "../system/schemas/ISchema";
-import Filter, { IFilter } from "../system/filters/Filter";
+import { IFilter } from "../system/filters/Filter";
 import FilterService from "../system/filters/FilterService";
 import Schema from "../system/schemas/Schema";
 import FieldService from "../system/fields/FieldService";
@@ -105,7 +105,7 @@ class EntityResolver {
     public async getEntityByBundleByName(bundle: string, name: string, user: User): Promise<Partial<IEntityPopulated>> {
         const entityFilterSchema = FilterService.getInstance().getFilterSchema(new EntitySchema());
         const bundleHid = bundle.startsWith("Bundle.") ? bundle.toString() : BundleService.getInstance().getBundleByName(bundle)._hid.toString();
-        const filter = entityFilterSchema.build({ name: {$eq: name}, bundle: {$eq: bundleHid}});
+        const filter = entityFilterSchema.build({fields: { name: {$eq: name}, bundle: {$eq: bundleHid}}});
         const data = EntityService.getInstance().getEntities({filter});
 
         if (data.length === 1) {

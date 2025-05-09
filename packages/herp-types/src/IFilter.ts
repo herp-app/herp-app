@@ -1,6 +1,6 @@
 import { IValues } from "./general";
 
-type FilterType<T> = {
+export type FilterType<T> = {
     $in?: Array<T>,
     $eq?: T,
     $ne?: T,
@@ -13,15 +13,15 @@ type FilterType<T> = {
     $not?: FilterType<T>,
 };
 
-interface IValuesFilter extends IValues {
+export interface IValuesFilter extends IValues {
     $text?: {
         $search: string;
         $language?: string;
     }
 }
 
-export type IFilter<T extends IValuesFilter = IValuesFilter> = {
-    [Property in keyof T]?: FilterType<T[Property]>
+export interface IFilter<T extends IValuesFilter = IValuesFilter> extends IValues {
+    fields: {[Property in keyof T]?: FilterType<T[Property]>};
 };
 
 

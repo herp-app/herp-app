@@ -7,9 +7,9 @@ import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
 import { IFieldHid as IFieldHidBase } from "herp-types";
 import ReferenceValue from "./ReferenceValue";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
+import { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers";
 
-export interface IFieldHid extends OverrideKeys<IFieldHidBase, {
+export interface IFieldHid extends OverrideKeys<MakeHidOptional<IFieldHidBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

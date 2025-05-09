@@ -10,7 +10,7 @@ import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName, getHid } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
 import { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
-import { FieldPath, FormValidationModes, IEntity, IFormResponse } from "herp-types";
+import { FieldPath, FormValidationModes, IEntity, IForm } from "herp-types";
 
 type Props = {
     formId: string;
@@ -24,7 +24,7 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
     const { formId , handleClose, onChange, contentId} = props;
     const notify = useNotificationDispatch();
     const actionRef = useRef<FormActionRef>(null);
-    const {data: configuration} = useConfiguration<IFormResponse>('/forms/' + formId);
+    const {data: configuration} = useConfiguration<IForm>('/forms/' + formId);
     const {data: entity} = useConfiguration<IEntity>(configuration ? '/entities/' + getHid(configuration.entity) : undefined);
     const {data: loadedValues} = useContentById(contentId);
 

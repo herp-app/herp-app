@@ -1,4 +1,4 @@
-import { IEntity, IFormResponse } from "herp-types"
+import { IEntity, IForm } from "herp-types"
 import { Box, Button, Card, CardContent, CardHeader, Divider, IconButton, List, ListItem, ListItemText, Typography } from "@mui/material";
 import T from "../../../components/translation/Translation";
 import useConfiguration from "../../../utils/useConfiguration";
@@ -13,7 +13,7 @@ type Props = {
 
 export default function EntityManageFormsOverview(props: Props) {
     const {entity} = props;
-    const {data: forms, isLoading} = useConfiguration<{data: Array<IFormResponse>; length: number}>(`/forms?filter={"entity": {"$eq": "${entity._hid.toString()}"}}`);
+    const {data: forms, isLoading} = useConfiguration<{data: Array<IForm>; length: number}>(`/forms?filter={"entity": {"$eq": "${entity._hid.toString()}"}}`);
 
     return <Card>
         <CardHeader 

@@ -6,10 +6,10 @@ import SchemaStarter from "../../schemas/SchemaStarter";
 import ValidationError from "../../schemas/ValidationError";
 
 import { IFieldBoolean as IFieldBooleanBase, IFieldBooleanOptions } from 'herp-types';
-import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
 import ReferenceValue from "./ReferenceValue";
 
-export interface IFieldBoolean extends OverrideKeys<IFieldBooleanBase, {
+export interface IFieldBoolean extends OverrideKeys<MakeHidOptional<IFieldBooleanBase>, {
     fieldType: "boolean";
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;

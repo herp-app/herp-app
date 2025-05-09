@@ -22,11 +22,11 @@ import FieldReference from "./FieldReference";
 import FieldReferenceMultiple from "./FieldReferenceMultiple";
 import ReferenceValue from "./ReferenceValue";
 import { IFieldDocument as IFieldDocumentBase } from 'herp-types';
-import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
 
 type KeyValue = {[key: string]: string | ReferenceValue};
 
-export interface IFieldDocument extends OverrideKeys<IFieldDocumentBase, {
+export interface IFieldDocument extends OverrideKeys<MakeHidOptional<IFieldDocumentBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

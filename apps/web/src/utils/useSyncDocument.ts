@@ -3,7 +3,7 @@ import * as jsonpatch from "fast-json-patch";
 import useSocketConnection from "./socket/useSocketConnection";
 import SHA256 from "crypto-js/sha256";
 import encHex from "crypto-js/enc-hex";
-import { IUser } from "herp-types/src/dataTypes";
+import { IUser } from "herp-types";
 
 type UseSyncedDocumentOptions<T> = {
   namespace?: string;

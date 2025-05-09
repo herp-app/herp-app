@@ -3,7 +3,7 @@ import { Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import {IUser} from 'herp-types/src/dataTypes';
+import {IUser} from 'herp-types';
 import { FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import UserAvatar from '../../../user/UserAvatar';
 import { getHid, isOfType } from '../../../../utils/helper';

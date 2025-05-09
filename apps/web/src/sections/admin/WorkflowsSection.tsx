@@ -3,7 +3,7 @@ import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
 import { ViewProvider } from '../../components/views/ViewContext';
 import View from '../../components/views/View';
-import { ISchema, IView } from 'herp-types';
+import { IFilter, ISchema, IView } from 'herp-types';
 import { useEffect, useState } from 'react';
 import { getTableViewConfigFromSchema } from '../../components/views/ViewUtils';
 import useConfiguration from "../../utils/useConfiguration";
@@ -16,7 +16,7 @@ type Props = {
 
 const WorkflowsSection= (props: Props) => {
     const [configuration, setConfiguration] = useState<IView>();
-    const {data: schema} = useConfiguration<{schema: ISchema, filterSchema: ISchema}>("/workflows/schema")
+    const {data: schema} = useConfiguration<{schema: ISchema, filterSchema: IFilter}>("/workflows/schema")
 
     useEffect(() => {
         if (!schema) return;

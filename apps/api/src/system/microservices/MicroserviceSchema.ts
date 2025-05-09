@@ -98,6 +98,7 @@ export default class MicroserviceSchema extends Schema {
                 label: 'Endpoints',
                 description: 'Available endpoints of this service',
                 options: {
+                    _hid: "",
                     min: 1,
                 },
                 items: {

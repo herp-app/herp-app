@@ -6,13 +6,14 @@ import * as _ from 'lodash';
 import BundleSchema from "../system/bundles/BundleSchema";
 import SocketService from "../api/websocket/SocketService";
 import { ISchema } from "../system/schemas/ISchema";
-import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
+import { IListResponse, IListSort } from "../system/utils/query/IQuery";
 import FilterService from "../system/filters/FilterService";
 import Schema from "../system/schemas/Schema";
 import FieldService from "../system/fields/FieldService";
 import { populateByLevel } from "../system/schemas/SchemaUtils";
 import SchemaService from "../system/schemas/SchemaService";
 import { IFilter } from "../system/filters/Filter";
+import { IValues } from "../system/fields/BaseCollection";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -87,9 +88,11 @@ class BundleResolver {
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
 
         const filterMask: IFilter = {
-            deleted: {$ne: true},
-            ...filter ? filter : {},
-            ...permissionFilterAddition,
+            fields: {
+                deleted: {$ne: true},
+                ...filter.fields ? filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
 
         const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter: filterMask});

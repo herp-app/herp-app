@@ -6,26 +6,29 @@ import { FormActionRef } from "../forms/FormAction";
 import { FormValidationModes, IFilter, ISchema, IValues } from "herp-types";
 
 interface IFilterFormSubmit extends IValues {
-    filters: Array<IFilter>
+    filters: Array<IFilter["fields"]>
 }
 
 type Props = {
-    filterSchema: ISchema;
+    filterSchema: IFilter;
     onChange?: (filter: IFilter | undefined) => void;
-    values?: IValues
+    values?: IFilterFormSubmit
 }
 
 let didInit = false;
 
 function FilterWidget(props: Props) {
-    const contextFilterValues = useDataContextById("filterValues");
-    const initialValues = useRef<IValues>();
+    // Context is used here to remove or set filter values from other parts in the system like menus
+    const contextFilterValues = useDataContextById<IFilterFormSubmit>("filterValues");
+    const initialValues = useRef<IFilterFormSubmit>();
+
     const values = useMemo(() => {
         if (initialValues.current) return initialValues.current ;
 
         const untracked = getUntrackedObject(contextFilterValues);
-        initialValues.current = untracked ? untracked : {_hid: ""};
-
+        initialValues.current = untracked ? untracked : {_hid: "", filters: []};
+        
+        // console.log("Values combination", contextFilterValues, initialValues.current, props.values);
         return {
             ...initialValues.current , 
             ...props.values,
@@ -33,8 +36,11 @@ function FilterWidget(props: Props) {
                 ...initialValues.current?.filters && Array.isArray(initialValues.current.filters) ? initialValues.current.filters : [],
                 ...props?.values?.filters && Array.isArray(props.values.filters) ? props.values.filters : [],
             ]
-        };
+        } as IFilterFormSubmit;
     }, [contextFilterValues, props.values]);
+
+    console.log("Values", values);
+
     return <FilterWidgetComponent {...props} values={values} />;
 }
 
@@ -50,8 +56,8 @@ const FilterWidgetComponent = memo((props: Props) => {
     });
 
     const handleOnChange = (values: IValues) => {
-        const filterSubmit = values as  IFilterFormSubmit;
-        let filter: IFilter = {};
+        const filterSubmit = values as IFilterFormSubmit;
+        let filter: IFilter = {_hid: "", fields: {}};
 
         // tackle all filters inside the array
         for (const filterObject of filterSubmit.filters) {
@@ -76,12 +82,12 @@ const FilterWidgetComponent = memo((props: Props) => {
                     }
                 }
 
-                if (!filter[fieldPath.replaceAll("/", ".")]) {
-                    filter[fieldPath.replaceAll("/", ".")] = field;
+                if (!filter.fields[fieldPath.replaceAll("/", ".")]) {
+                    filter.fields[fieldPath.replaceAll("/", ".")] = field;
                 }
 
-                filter[fieldPath.replaceAll("/", ".")] = {
-                    ...filter[fieldPath.replaceAll("/", ".")],
+                filter.fields[fieldPath.replaceAll("/", ".")] = {
+                    ...filter.fields[fieldPath.replaceAll("/", ".")],
                     ...field,
                 }
             }
@@ -89,9 +95,11 @@ const FilterWidgetComponent = memo((props: Props) => {
 
         currentFilter.current = filter;
         
-        if (Object.keys(filter).length <= 0) {
+        if (Object.keys(filter.fields).length <= 0) {
             currentFilter.current = undefined;
         }
+
+        console.log("Current Filter", currentFilter.current);
         
         if (changeTimeout.current) clearTimeout(changeTimeout.current);
         changeTimeout.current = setTimeout(() => {
@@ -105,22 +113,21 @@ const FilterWidgetComponent = memo((props: Props) => {
             handleOnChange(values);
         }
     }
-
-
+    console.log("Values in form", values);
     return <>
         <Form
             hid={"Filter"}
-            schema={{filters: filterSchema.filters}}
+            schema={{filters: filterSchema.filters} as ISchema}
             name={"Filter"}
             actionRef={actionRef}
-            values={values}
+            values={values ? values as IValues : undefined}
             onChange={handleOnChange}
             onSubmit={async (values, dispatch) => {
                 const filterSubmit = values as  IFilterFormSubmit;
-                let filter: IFilter = {};
+                let filter: IFilter = {_hid: "", fields: {}};
                 for (const filterObject of filterSubmit.filters) {
                     for (const [fieldPath, field] of Object.entries(filterObject)) {
-                        filter[fieldPath.replaceAll("/", ".")] = field;
+                        filter.fields[fieldPath.replaceAll("/", ".")] = field;
                     }
                 }
                 if (onChange) onChange(filter);

@@ -38,50 +38,59 @@ class FilterSchema extends Schema {
         });
         
         this.load({
-            ...filterSchemaToLoad,
-            "$text": {
+            fields: {
                 type: "field",
                 fieldType: "document",
-                name: "$text",
-                label: "Fulltext",
+                name: "fields",
+                label: "Fields",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                optional: true,
                 fields: {
-                    $search: {
+                    ...filterSchemaToLoad,
+                    "$text": {
                         type: "field",
-                        fieldType: "string",
+                        fieldType: "document",
+                        name: "$text",
+                        label: "Fulltext",
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "search",
-                        label: "Search",
                         optional: true,
+                        fields: {
+                            $search: {
+                                type: "field",
+                                fieldType: "string",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "search",
+                                label: "Search",
+                                optional: true,
+                            },
+                            $language: {
+                                type: "field",
+                                fieldType: "string",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "language",
+                                label: "Language",
+                                description: "ISO 639-1 (Two letter codes)",
+                                optional: true,
+                            },
+                            $caseSensitive: {
+                                type: "field",
+                                fieldType: "boolean",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "caseSensetive",
+                                label: "Case Sensetive",
+                                optional: true,
+                            },
+                            $diacriticSensitive: {
+                                type: "field",
+                                fieldType: "boolean",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "diacriticSensetive",
+                                label: "Diacritic Sensetive",
+                                optional: true,
+                            },
+                        }
                     },
-                    $language: {
-                        type: "field",
-                        fieldType: "string",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "language",
-                        label: "Language",
-                        description: "ISO 639-1 (Two letter codes)",
-                        optional: true,
-                    },
-                    $caseSensitive: {
-                        type: "field",
-                        fieldType: "boolean",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "caseSensetive",
-                        label: "Case Sensetive",
-                        optional: true,
-                    },
-                    $diacriticSensitive: {
-                        type: "field",
-                        fieldType: "boolean",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "diacriticSensetive",
-                        label: "Diacritic Sensetive",
-                        optional: true,
-                    },
-                }
-            },
+                },
+            }
         });
     }
 

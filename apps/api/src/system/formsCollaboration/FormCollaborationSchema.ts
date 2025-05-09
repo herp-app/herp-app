@@ -89,6 +89,7 @@ export default class FormCollaborationSchema extends Schema {
             description: "Users currently working with this collaboration",
             items: userReference,
             options: {
+                _hid: "",
                 min: 0,
             },
         }));
@@ -103,6 +104,7 @@ export default class FormCollaborationSchema extends Schema {
             description: "Users already changed content in the form",
             items: userReference,
             options: {
+                _hid: "",
                 min: 0,
             },
         }));
@@ -116,6 +118,7 @@ export default class FormCollaborationSchema extends Schema {
             label: "Context Events",
             description: "Changes of the content user made during collaboration",
             options: {
+                _hid: "",
                 min: 0,
             },
             items: {

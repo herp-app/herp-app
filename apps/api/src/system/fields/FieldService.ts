@@ -11,7 +11,7 @@ import { IValues } from "./BaseCollection";
 import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import { Query } from "mingo";
-import { IFilter } from "herp-types";
+import { IFilter } from "../filters/Filter";
 
 /**
  * Service singleton to work with content

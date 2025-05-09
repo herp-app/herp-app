@@ -45,9 +45,12 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
         hid ? `/content/${bundle}/${entity}` : undefined,
         {
             filter: {
-                [referenceField.reference.fieldKey]: {
-                    $in: [hid]
-                },
+                _hid: "",
+                fields: {
+                    [referenceField.reference.fieldKey]: {
+                        $in: [hid]
+                    },
+                }
             }
         }
     );

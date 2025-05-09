@@ -1,9 +1,13 @@
-import { IFilter } from "herp-types";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
+import { FilterType, IFilter as IFilterBase, IValuesFilter } from "herp-types";
+import BaseCollection from "../fields/BaseCollection";
 import { deepOmit } from "../utils/helper";
 import FilterSchema from "./FilterSchema";
+import { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers";
 
-export { IFilter };
+
+export interface IFilter<T extends MakeHidOptional<IValuesFilter> = MakeHidOptional<IValuesFilter>> extends OverrideKeys<IFilterBase, {}> {
+    fields: {[Property in keyof T]?: FilterType<T[Property]>};
+}
 
 /**
  * An entity that contains data and the schema

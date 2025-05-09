@@ -1,6 +1,6 @@
 import { Box, Button } from "@mui/material"
 import { useRefreshToken } from "../../components/user/Login"
-import { Manager, Socket } from "socket.io-client";
+import { Manager  } from "socket.io-client";
 import Config from "../../Config";
 import { useEffect } from "react";
 import hmacSH256 from "crypto-js/hmac-sha256";
