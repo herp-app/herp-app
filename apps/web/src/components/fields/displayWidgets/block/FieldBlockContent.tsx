@@ -13,9 +13,9 @@ interface IFieldBlockDefaultWidgetConfiguration extends IValues {
 function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock, IFieldWidget<IFieldBlockDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const { layouts } = useDisplayState();
-    
+
     return <div>
-        <HtmlComment text="Display Widget: FieldBlockContent " />
+        <HtmlComment text={`Display Widget: FieldBlockContent ${field._hid.toString()} `} />
         {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <Typography variant="h6" component="h2">
             <T>{field.label}</T>
         </Typography>}

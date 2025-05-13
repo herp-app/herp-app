@@ -173,7 +173,6 @@ const Login = (props: any) => {
     }
 
     // First authenticate when remembered login
-    console.log("authenticated", authenticated);
     if (authenticated === undefined) {
         return <Authenticate />
     }

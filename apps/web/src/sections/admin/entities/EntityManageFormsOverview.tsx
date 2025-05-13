@@ -13,7 +13,7 @@ type Props = {
 
 export default function EntityManageFormsOverview(props: Props) {
     const {entity} = props;
-    const {data: forms, isLoading} = useConfiguration<{data: Array<IForm>; length: number}>(`/forms?filter={"entity": {"$eq": "${entity._hid.toString()}"}}`);
+    const {data: forms, isLoading} = useConfiguration<{data: Array<IForm>; length: number}>(`/forms?filter={"_hid": "", "fields": {"entity": {"$eq": "${entity._hid.toString()}"}}}`);
 
     return <Card>
         <CardHeader 

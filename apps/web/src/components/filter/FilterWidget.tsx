@@ -5,22 +5,22 @@ import Form from "../forms/Form";
 import { FormActionRef } from "../forms/FormAction";
 import { FormValidationModes, IFilter, ISchema, IValues } from "herp-types";
 
-interface IFilterFormSubmit extends IValues {
+export interface IFilterFormValues extends IValues {
     filters: Array<IFilter["fields"]>
 }
 
 type Props = {
     filterSchema: IFilter;
     onChange?: (filter: IFilter | undefined) => void;
-    values?: IFilterFormSubmit
+    values?: IFilterFormValues
 }
 
 let didInit = false;
 
 function FilterWidget(props: Props) {
     // Context is used here to remove or set filter values from other parts in the system like menus
-    const contextFilterValues = useDataContextById<IFilterFormSubmit>("filterValues");
-    const initialValues = useRef<IFilterFormSubmit>();
+    const contextFilterValues = useDataContextById<IFilterFormValues>("filterValues");
+    const initialValues = useRef<IFilterFormValues>();
 
     const values = useMemo(() => {
         if (initialValues.current) return initialValues.current ;
@@ -28,7 +28,6 @@ function FilterWidget(props: Props) {
         const untracked = getUntrackedObject(contextFilterValues);
         initialValues.current = untracked ? untracked : {_hid: "", filters: []};
         
-        // console.log("Values combination", contextFilterValues, initialValues.current, props.values);
         return {
             ...initialValues.current , 
             ...props.values,
@@ -36,10 +35,8 @@ function FilterWidget(props: Props) {
                 ...initialValues.current?.filters && Array.isArray(initialValues.current.filters) ? initialValues.current.filters : [],
                 ...props?.values?.filters && Array.isArray(props.values.filters) ? props.values.filters : [],
             ]
-        } as IFilterFormSubmit;
+        } as IFilterFormValues;
     }, [contextFilterValues, props.values]);
-
-    console.log("Values", values);
 
     return <FilterWidgetComponent {...props} values={values} />;
 }
@@ -56,7 +53,7 @@ const FilterWidgetComponent = memo((props: Props) => {
     });
 
     const handleOnChange = (values: IValues) => {
-        const filterSubmit = values as IFilterFormSubmit;
+        const filterSubmit = values as IFilterFormValues;
         let filter: IFilter = {_hid: "", fields: {}};
 
         // tackle all filters inside the array
@@ -98,8 +95,6 @@ const FilterWidgetComponent = memo((props: Props) => {
         if (Object.keys(filter.fields).length <= 0) {
             currentFilter.current = undefined;
         }
-
-        console.log("Current Filter", currentFilter.current);
         
         if (changeTimeout.current) clearTimeout(changeTimeout.current);
         changeTimeout.current = setTimeout(() => {
@@ -113,7 +108,6 @@ const FilterWidgetComponent = memo((props: Props) => {
             handleOnChange(values);
         }
     }
-    console.log("Values in form", values);
     return <>
         <Form
             hid={"Filter"}
@@ -123,7 +117,7 @@ const FilterWidgetComponent = memo((props: Props) => {
             values={values ? values as IValues : undefined}
             onChange={handleOnChange}
             onSubmit={async (values, dispatch) => {
-                const filterSubmit = values as  IFilterFormSubmit;
+                const filterSubmit = values as  IFilterFormValues;
                 let filter: IFilter = {_hid: "", fields: {}};
                 for (const filterObject of filterSubmit.filters) {
                     for (const [fieldPath, field] of Object.entries(filterObject)) {

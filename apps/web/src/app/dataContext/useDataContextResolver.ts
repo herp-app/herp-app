@@ -44,7 +44,6 @@ export function resolveContext(resolve: IValues, context: IDataContextState, cur
                     }
 
                     if (!resolvable) {
-                        console.log("Fallback?", patternItem.parameters.fallback);
                         // use Fallback
                         if (patternItem.parameters.fallback.startsWith("error:")) {
                             throw new Error(patternItem.parameters.fallback.replace("error:", ""));

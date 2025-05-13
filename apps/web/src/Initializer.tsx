@@ -27,7 +27,7 @@ const defaultQueryFn = async ({ queryKey, signal, meta }: QueryFunctionContext) 
     }
     const queryString = queryKey.slice(1, queryKey.length);
     const uri = `${queryKey[0]}${queryString.length > 0 ? "?" + queryString.join("&") : ""}`;
-
+    
     const data = await Axios.get(
         `${Config.backend_uri}${uri}`, 
         {

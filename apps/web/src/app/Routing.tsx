@@ -10,7 +10,6 @@ import { useEffect } from "react";
 const Routing = () => {
     const {menus} = useMenuState();
 
-    useEffect(() => () => console.log("Unmount LayoutFormInfoContext"), []);
     if (!menus) {
         return <CircularProgress size={60} />;
     }

@@ -536,7 +536,7 @@ const {
         collaborationId,
         formConfiguration,
     }
-    console.log("Form State", state);
+    
     const [formState, formDispatch] = React.useReducer(reducer, state);
 
     return [formState, formDispatch];

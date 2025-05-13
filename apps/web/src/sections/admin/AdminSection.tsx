@@ -25,7 +25,7 @@ const AdminSection= (props: Props) => {
                 <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { message: "Simple Notification"}}) }}>Success</Button>
                 <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { title: "Operation not allowed", message: "I warn you dont do this!!!!", severity: "warning", removeAfter: "hovered"}}) }}>Warning</Button>
                 <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { title: "No Connection", message: "We lost connection to the server...", severity: "error", removeAfter: "clicked"}}) }}>Error</Button>
-                <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { title: "Pleas help", message: "we need a decision...", severity: "info", actions: [{label: "Left", onClick: (id, close) => { console.log("Number", id); close(); }}, {label: "Right", onClick: (id, close) => {close(); }}]}}) }}>Action</Button>
+                <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { title: "Pleas help", message: "we need a decision...", severity: "info", actions: [{label: "Left", onClick: (id, close) => { close(); }}, {label: "Right", onClick: (id, close) => {close(); }}]}}) }}>Action</Button>
             </Box>
         </SectionContent>
         

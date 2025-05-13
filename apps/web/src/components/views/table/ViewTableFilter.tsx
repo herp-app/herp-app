@@ -4,7 +4,7 @@ import { Box } from "@mui/system";
 import { omit } from "lodash";
 import { useEffect, useRef, useState } from "react";
 import { getUntrackedObject } from "react-tracked";
-import FilterWidgetComponent from "../../filter/FilterWidget";
+import FilterWidgetComponent, { IFilterFormValues } from "../../filter/FilterWidget";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import { IFilter } from "herp-types";
 
@@ -19,12 +19,12 @@ export default function ViewTableFilter(props: Props) {
     const viewState = useViewState();
     const filterDefault = getUntrackedObject(viewState.query.filter);
     //@ts-ignore // do not know hot wo proper type this in IFilter
-    const [search, setSearch] = useState(filterDefault.fields?.$text?.$search ? filterDefault.fields.$text.$search : "");
+    const [search, setSearch] = useState(filterDefault?.fields?.$text?.$search ? filterDefault.fields.$text.$search : "");
     const changeTimeout = useRef<NodeJS.Timeout>();
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {_hid: "", fields: {}});
-    const loadedFilters = filterDefault?.fields ? omit(filterDefault, ["$text"]) : {};
-    const loadedFiltersInArrays = loadedFilters.fields && Object.keys(loadedFilters.fields).length > 0 
+    const loadedFilters: Omit<IFilter, "fields.$text"> = filterDefault && filterDefault.fields ? omit(filterDefault.fields, ["$text"]) : {_hid: "", fields: {}};
+    const loadedFiltersInArrays: IFilterFormValues["filters"] = loadedFilters.fields && Object.keys(loadedFilters.fields).length > 0 
         ? Object.entries(loadedFilters.fields).map(([fieldName, field]) => ({[fieldName]: field})) 
         : [{}]; // this value is to display the first row in the filters to select an field
 
@@ -33,12 +33,15 @@ export default function ViewTableFilter(props: Props) {
         
         // add search to query when set but not in the newFilter
         if (value) {
-            filterToSet.$text = {
-                // @ts-ignore
-                $search: value,
-                $language: "de",
-                $diacriticSensitive: false,
-                $caseSensitive: false,
+            filterToSet.fields = {
+                ...filterToSet.fields,
+                $text: {
+                    // @ts-ignore
+                    $search: value,
+                    $language: "de",
+                    $diacriticSensitive: false,
+                    $caseSensitive: false,
+                }
             }
         } else {
             delete filterToSet.$text;

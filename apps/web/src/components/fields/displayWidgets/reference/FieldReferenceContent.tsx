@@ -36,7 +36,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     if (!value) {
         return null;
     }
-
+    
     if (!entity || !reference) {
         return <Skeleton width="100%" height={140}/>;
     }

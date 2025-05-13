@@ -79,7 +79,6 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
     }
 
     if (field.fieldType === "password") {
-        console.log("Password Validation", options);
         if (options?.mode && options.mode === FormValidationModes.edit) {
             return Yup.string().optional();
         }

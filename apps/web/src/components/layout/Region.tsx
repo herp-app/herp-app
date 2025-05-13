@@ -14,7 +14,7 @@ export default function Region (props: Props) {
     const {loading} = useLayoutState();
 
     const elementsToPlace = elements.filter(elem => elem.region === configuration.name);
-
+    
     if (loading) {
         return <>
             {elementsToPlace.map((element, index) => <Skeleton key={(element.hid as string) + "-" + index} width="100%" height={50} variant="rectangular" />)}
