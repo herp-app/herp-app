@@ -12,6 +12,7 @@ import { buildQueryParameters } from "../utils/query/QueryUtils";
 import { Query } from "mingo";
 import SchemaService from "../schemas/SchemaService";
 import Filter from "../filters/Filter";
+import { RawObject } from "mingo/dist/types/types";
 
 
 /**
@@ -208,8 +209,8 @@ class EntityService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
             const entitiesRaw = this.entities.map(e => e.getValuesSave());
             let cursor = query.find(entitiesRaw);
 

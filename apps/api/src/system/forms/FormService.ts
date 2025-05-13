@@ -166,8 +166,8 @@ class FormService {
                 filter: args.filter,
             });
 
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
             const formsRaw = this.forms.map(f => f.getValuesSave());
             let cursor = query.find(formsRaw);
 

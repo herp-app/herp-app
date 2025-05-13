@@ -146,7 +146,7 @@ class ContentResolver {
             _hid: "",
             fields: {
                 deleted: {$ne: true},
-                ...args.filter.fields ? args.filter.fields : {},
+                ...args.filter?.fields ? args.filter.fields : {},
                 ...permissionFilterAddition.fields,
             }
         };

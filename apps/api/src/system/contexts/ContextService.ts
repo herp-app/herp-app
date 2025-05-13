@@ -118,8 +118,8 @@ class ContextService {
                 filter: args.filter,
             });
 
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
             const contextsRaw = this._contexts.map(c => c.getValuesSave());
             let cursor = query.find(contextsRaw);
             const count = query.find(contextsRaw).count();

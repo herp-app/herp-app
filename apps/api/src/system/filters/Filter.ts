@@ -37,8 +37,8 @@ export default class Filter extends BaseCollection {
     }
 
     getValuesSave(): IFilter {
-        const output = super.getValuesSave();
+        const output = deepOmit(super.getValuesSave(), ["_hid"]) as IFilter;
 
-        return deepOmit(output, ["_hid"]) as IFilter;
+        return {fields: {}, ...output};
     }
 }

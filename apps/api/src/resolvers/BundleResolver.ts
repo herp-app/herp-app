@@ -81,7 +81,7 @@ class BundleResolver {
         skip?: number; 
         sort?: IListSort;
     }): Promise<IListResponse<Partial<IBundle>>> {
-        const { user, filter, limit, skip, sort } = args;
+        const { user, limit, skip, sort } = args;
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
         
@@ -90,12 +90,14 @@ class BundleResolver {
         const filterMask: IFilter = {
             fields: {
                 deleted: {$ne: true},
-                ...filter.fields ? filter.fields : {},
+                ...args.filter.fields ? args.filter.fields : {},
                 ...permissionFilterAddition.fields,
             }
         };
+        const bundleFilterSchema = FilterService.getInstance().getFilterSchema(new BundleSchema());
+        const filter = bundleFilterSchema.build(filterMask);
 
-        const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter: filterMask});
+        const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter});
 
         return {
             data: permissionReadChecker.applyPermissionOnContents(bundles.data),

@@ -176,7 +176,7 @@ export default class PermissionChecker {
 
                 // Match the filter if set
                 if (p.filter && !p.fields) {
-                    const filter = JSON.parse(p.filter) as IFilter;
+                    const filter = JSON.parse(p.filter) as IFilter["fields"];
                     let filterAltered = filter;
                     if (p.type === "disallow") {
                         // we have to reverse the disallow filter to get only allowed content back.
@@ -254,7 +254,7 @@ export default class PermissionChecker {
 
                 if (p.filter) {
                     const filter = JSON.parse(p.filter) as IFilter;
-                    let filterAltered = filter;
+                    let filterAltered = filter.fields;
 
                     let query = new Query(filterAltered);
                     let cursor = query.find([c]);
@@ -389,10 +389,10 @@ export default class PermissionChecker {
 
             for (const p of permissionsOfRole) {
                 let index = 0;
-                filterPerRole[index].fields = {};
+                filterPerRole[index] = {fields: {}};
 
                 if (p.filter && !p.fields) {
-                    const f = JSON.parse(p.filter) as IFilter;
+                    const f = JSON.parse(p.filter) as IFilter["fields"];
 
                     if (p.type === "disallow") {
                         // we have to reverse the disallow filter to get only allowed content back.

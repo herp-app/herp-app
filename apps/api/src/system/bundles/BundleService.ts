@@ -10,7 +10,7 @@ import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import SchemaService from "../schemas/SchemaService";
 import ReferenceValue from "../fields/fields/ReferenceValue";
-import { IFilter } from "../filters/Filter";
+import Filter, { IFilter } from "../filters/Filter";
 
 /**
  * Service singleton to work with bundles
@@ -152,7 +152,7 @@ class BundleService {
      * @return {*}  {Array<Bundle>}
      * @memberof BundleService
      */
-    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: IFilter,  }): IListResponse<Bundle> {
+    getBundles(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter,  }): IListResponse<Bundle> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,
@@ -161,7 +161,8 @@ class BundleService {
                 filter: args.filter,
             });
 
-            let query = new Query(queryParams.filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
             let cursor = query.find(this.bundles);
 
             const count = query.find(this.bundles).count();
