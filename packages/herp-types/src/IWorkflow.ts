@@ -8,5 +8,5 @@ export interface IWorkflow extends IValues {
     description?: string;
     timeout?: number;
     runAsUser?: string;
-    scope: Array<INodeConfiguration>;
+    scope: Array<any>;
 }
