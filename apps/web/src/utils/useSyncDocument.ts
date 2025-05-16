@@ -23,7 +23,7 @@ export function useSyncedDocument<T extends object>(
   options: UseSyncedDocumentOptions<T> = {}
 ) {
   const { namespace = "/", defaultDocument, onPatch } = options;
-  const [socket, emit] = useSocketConnection(namespace);
+  const [socket, emit] = useSocketConnection(namespace, {disconnectOnUnmount: true});
 
   // Refs to store and manage document state outside React
   const documentRef = useRef<T>(defaultDocument as T);

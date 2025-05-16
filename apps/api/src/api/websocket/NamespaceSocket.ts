@@ -48,7 +48,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                     this._checkTokenValidity(socket);
                 } catch (e) {
                     // @ts-ignore
-                    socket.emit("unauthenticated");
+                    socket.emit("unauthenticated", []);
                     this._checkDisconnect(socket);
                 }
             }
@@ -122,6 +122,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                     // Add a check reauthenticate after validity 
                     this._checkTokenValidity(socket);
                 } catch (e) {
+
                     socket.disconnect();
                 }
             });
@@ -177,7 +178,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 const token = socket.token;
                 jwt.verify(token.replace("Bearer ", ""), Configs.getServerConfigs().jwtSecret);
             } catch (e) {
-                socket.emit("unauthenticated");
+                socket.emit("unauthenticated", []);
 
                 this._checkDisconnect(socket);
             }

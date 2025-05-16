@@ -1,5 +1,4 @@
 import { Box, Button } from "@mui/material"
-import { useRefreshToken } from "../../components/user/Login"
 import { Manager  } from "socket.io-client";
 import Config from "../../Config";
 import { useEffect } from "react";
@@ -36,8 +35,6 @@ const connection = manager.socket(nsp, {
 
 
 const TestSection = () => {
-    const refreshToken = useRefreshToken();
-
     console.log("Socket", connection);
 
     // const { document, updateDocument } = useSyncedDocument<MyDocType>({
@@ -80,7 +77,7 @@ const TestSection = () => {
 
     return <Box display={"flex"}>
         <Box>
-            <Button onClick={() => refreshToken()}>Refresh</Button>
+            <Button>Refresh</Button>
         </Box>
 
         <Box>

@@ -1,22 +1,25 @@
 import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
-import { useRefreshToken } from "../../components/user/Login";
 import { useCallback, useEffect, useMemo, useRef } from "react";
 import { useUserState } from "../../components/user/UserContext";
+import { refreshToken } from "../tokenManager";
 
 type EmitArgs = [event: string, ...args: any[]];
 
+interface SocketConnectionOptions {
+    disconnectOnUnmount?: boolean; // This option is off by default cause some multiple renderings cause lot of disconnection. But is needed in FormCollaboration to track leaving collaborators.
+}
+
 const manager = new Manager(Config.wss_uri, {
     reconnectionDelayMax: 10000,
-  });
+});
   
 
 // all socket objects for a namespace
 let defaultSocket: Socket = manager.socket("/");
 let socketStates: Map<string, Socket> = new Map();
 
-export default function useSocketConnection(namespace: string = "/"): [Socket, (ev: string, ...args: any[]) => void] {
-    const refreshToken = useRefreshToken();
+export default function useSocketConnection(namespace: string = "/", options?: SocketConnectionOptions): [Socket, (ev: string, ...args: any[]) => void] {
     const {authToken} = useUserState();
     const messagesToResend = useRef<EmitArgs[]>([]);
     const performUpdateToken = useRef(true);
@@ -44,12 +47,8 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
         if (!socket.connected) {
             return;
         }
-        for (const [ev, args] of messagesToResend.current) {
-            try {
-                socket.emit(ev, ...args);
-            } catch (e) {
-                socket.emit(ev);
-            }
+        for (const message of messagesToResend.current) {
+            socket.emit(...message);
         }
         messagesToResend.current = [];
     }, [socket]);
@@ -61,32 +60,33 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
             resendQueue();
         };
 
-        const handleDisconnect = () => {
-            // console.log("Disconnected", messagesToResend.current, socket);
-        };
-
         const handleUnauthenticated = async (ev: any) => {
-            performUpdateToken.current = true;
-            messagesToResend.current.push(ev);
-            const token = await refreshToken();
-            socket.emit("update_token", token);
-            socket.auth = {token: token};
-            performUpdateToken.current = false;
-            resendQueue();
+            if (Array.isArray(ev) && ev.length > 0) {
+                messagesToResend.current.push(ev as EmitArgs);
+            }
+            
+            if (!performUpdateToken.current) {
+                performUpdateToken.current = true;
+                const token = await refreshToken();
+                socket.emit("update_token", token);
+                socket.auth = {token: token};
+                performUpdateToken.current = false;
+                resendQueue();
+            }
         }
 
-        socket.on("disconnect", handleDisconnect);
         socket.on("connect", handleConnection);
         socket.on("unauthenticated", handleUnauthenticated);
         
         return () => {
-            socket.off("disconnect", handleDisconnect);
             socket.off("connect", handleConnection);
             socket.off("unauthenticated", handleUnauthenticated);
-            socket.disconnect();
-            socketStates.delete(namespace);
+            if (options?.disconnectOnUnmount) {
+                socket.disconnect();
+                socketStates.delete(namespace);
+            }
         }
-    }, [socket, resendQueue, refreshToken, namespace]);
+    }, [socket, resendQueue, namespace, options?.disconnectOnUnmount]);
     
 
     const emit = useCallback((ev: string, ...args: any[]) => {
@@ -103,3 +103,4 @@ export default function useSocketConnection(namespace: string = "/"): [Socket, (
 
     return [socket, emit];
 }
+

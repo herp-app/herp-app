@@ -29,7 +29,8 @@ export function pluginJwt(fastify: FastifyInstance) {
             .jwtVerify()
             .then((tokenData: {id: string; access?: boolean}) => {
                 if (!tokenData.access) {
-                    return done(new Error("Unauthorized"));
+                    reply.code(401).send({reason: "unauthorized"});
+                    return done(new Error("unauthorized"));
                 }
 
                 UserService

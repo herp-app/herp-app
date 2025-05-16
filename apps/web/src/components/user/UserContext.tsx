@@ -8,7 +8,7 @@ import { createContainer } from 'react-tracked';
 
 type ActionUserLogin= {
     type: "USER_LOGIN";
-    authToken: string;
+    // authToken: string;
 }
 
 type ActionUserTokenRefresh = {
@@ -40,11 +40,7 @@ const reducer = (state: IUsersState , action: Action) => {
 
         switch (action.type) {
             case "USER_LOGIN":
-                draft.authToken = action.authToken;
                 draft.authenticated = true;
-
-                // Sets the Authorization header to every axios request by default
-                Axios.defaults.headers.common['Authorization'] = action.authToken;
                 break;
 
             case "USER_LOGOUT":
@@ -67,7 +63,6 @@ const reducer = (state: IUsersState , action: Action) => {
         }
 
     });
-    
     return newState;
 };
 

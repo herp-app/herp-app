@@ -1,0 +1,118 @@
+import axios from "axios";
+import Config from "../Config";
+
+let listener: {
+    tokenRefresh: ((token: string) => void)[];
+    tokenInvalid: (() => void)[];
+} = {
+    tokenInvalid: [],
+    tokenRefresh: [],
+}
+let accessToken = "";
+
+axios.interceptors.request.use(request => {
+    if (accessToken) {
+      request.headers['Authorization'] = `Bearer ${accessToken}`;
+    }
+    return request;
+}, error => {
+    return Promise.reject(error);
+});
+
+axios.interceptors.response.use((response) => {
+            return response;
+}, async (error) => {
+    if (error?.response?.status) {
+        switch (error.response.status) {
+                case 401:
+                // refresh token
+                if (String(error.request.responseURL).endsWith("/users/refresh")) {
+                    for (const callback of listener.tokenInvalid) {
+                        callback();
+                    }
+                    return;
+                }
+
+                const token = await refreshToken();
+                if (token) {
+                    // Retry the original request
+                    error.config.headers['Authorization'] = `Bearer ${token}`;
+                    return axios(error.config);
+                }
+                break;
+        }
+    }
+    
+    return Promise.reject(error);
+});
+
+
+export function onTokenRefreshListener(callback: (token: string) => void) {
+    listener.tokenRefresh.push(callback);
+}
+
+export function offTokenRefreshListener(callback: (token: string) => void) {
+    const index = listener.tokenRefresh.findIndex(c => c === callback);
+    if (index >= 0) {
+        listener.tokenRefresh.splice(index);
+    }
+}
+
+export function onTokenInvalidListener(callback: () => void) {
+    listener.tokenInvalid.push(callback);
+}
+
+export function offTokenInvalidListener(callback: (token: string) => void) {
+    const index = listener.tokenInvalid.findIndex(c => c === callback);
+    if (index >= 0) {
+        listener.tokenInvalid.splice(index);
+    }
+}
+
+export async function refreshToken(): Promise<string | undefined> {
+    try {
+        const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
+
+        if (authToken?.data?.token) {
+            accessToken = authToken.data.token;
+
+            for (const callback of listener.tokenRefresh) {
+                callback(accessToken);
+            }
+
+            return accessToken;
+        }
+    } catch (e) {
+        for (const callback of listener.tokenInvalid) {
+            callback();
+        }
+    }
+}
+
+// perform refreshToken once to get accessToken from stored cookie
+refreshToken();
+
+
+export async function login(data: { 
+    email: string;
+    password: string;
+    remember: boolean;
+    deviceName: string;
+},): Promise<string | undefined> {
+    const authToken = await axios.post<{token: string}>(Config.backend_uri + '/users/login',
+        data,
+        {
+            headers: {
+                "Content-Type": "application/json; charset=utf-8",
+            },
+        }
+    );
+
+    if (authToken?.data?.token) {
+        for (const callback of listener.tokenRefresh) {
+            callback(authToken.data.token);
+        }
+
+        return authToken.data.token;
+    }
+}

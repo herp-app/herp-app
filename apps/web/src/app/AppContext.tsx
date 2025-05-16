@@ -48,7 +48,7 @@ const localStorageKey: string = "app";
 let initialState: IAppState = _.merge(
     {
         appMode: "user",
-        persona: "default",
+        persona: undefined,
         menus: [],
         ui: {
             menuMode: "normal",
