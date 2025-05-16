@@ -29,11 +29,12 @@ export default function ViewTableFilter(props: Props) {
         : [{}]; // this value is to display the first row in the filters to select an field
 
     const setSearchDelayed = (value: string, filter: IFilter) => {
-        let filterToSet: IFilter = filter ? {...filter} : {_hid: "", fields: {}};
+        let filterToSet: IFilter = filter ? structuredClone(filter) : {_hid: "", fields: {}};
         
         // add search to query when set but not in the newFilter
         if (value) {
             filterToSet.fields = {
+                ...{},
                 ...filterToSet.fields,
                 $text: {
                     // @ts-ignore
@@ -44,7 +45,9 @@ export default function ViewTableFilter(props: Props) {
                 }
             }
         } else {
-            delete filterToSet.$text;
+            if (filterToSet.fields.$text) {
+                delete filterToSet.fields.$text;
+            }
         }
         
         dispatchViewState({

@@ -229,7 +229,6 @@ export const {
             skip: 0,
             limit: 50,
             // populateLevel: 1,
-            populate: ["customer.existingCustomer"],
         },
         ...defaultQueryByViewType,
         ...(props.query ? props.query : {}),
