@@ -244,6 +244,8 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
         if (!h11.equals(h21)) {
             throw new Error('Authorization Signature [params]');
         }
+        
+        socket.User = apiKeyData.user;
     }
 
 }

@@ -104,7 +104,7 @@ export function useSyncedDocument<T extends object>(
     };
 
     const handleConnection = () => {
-      emit("document-default", {test: "text"});
+      emit("document-default", documentRef.current);
   
       if (options.presence) {
         emit("presence-ping");

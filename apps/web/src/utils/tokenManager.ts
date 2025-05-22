@@ -92,6 +92,10 @@ export async function refreshToken(): Promise<string | undefined> {
 // perform refreshToken once to get accessToken from stored cookie
 refreshToken();
 
+export function getAccessToken() {
+    return accessToken;
+}
+
 
 export async function login(data: { 
     email: string;

@@ -1,8 +1,7 @@
 import { Manager, Socket } from "socket.io-client";
 import Config from "../../Config";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useUserState } from "../../components/user/UserContext";
-import { refreshToken } from "../tokenManager";
+import { refreshToken, getAccessToken } from "../tokenManager";
 
 type EmitArgs = [event: string, ...args: any[]];
 
@@ -20,17 +19,15 @@ let defaultSocket: Socket = manager.socket("/");
 let socketStates: Map<string, Socket> = new Map();
 
 export default function useSocketConnection(namespace: string = "/", options?: SocketConnectionOptions): [Socket, (ev: string, ...args: any[]) => void] {
-    const {authToken} = useUserState();
     const messagesToResend = useRef<EmitArgs[]>([]);
     const performUpdateToken = useRef(true);
-    const firstTimeToken = useRef(authToken);
 
     const socket = useMemo(() => {
         if (namespace && namespace !== "/") {
             if (!socketStates.has(namespace)) {
                 const connection = manager.socket(namespace, { 
                     auth: {
-                        token: firstTimeToken.current,   
+                        token: getAccessToken(),   
                     }
                 });
                 socketStates.set(namespace, connection);
