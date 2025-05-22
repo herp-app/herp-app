@@ -91,24 +91,31 @@ const validateField = (fieldState: IFormFieldState, value: unknown, formConfigur
 
 // Add custom onChange hook feature
 type ListenerFunction = (state: IFormState) => void;
-let onChangeListener: ListenerFunction[] = [];
+let onChangeListener: Map<string, ListenerFunction[]> = new Map();
 const useFormOnChange = (callback: (state: IFormState) => void) => {
+    const {hid} = useFormState();
+    let listener: ListenerFunction[] = onChangeListener.get(hid.toString()) ?? [];
+
     useEffect(() => {
-        if (!onChangeListener.find(func => func === callback)) {
-            onChangeListener.push(callback);
+        
+        if (!listener.find(func => func === callback)) {
+            listener.push(callback);
+            onChangeListener.set(hid.toString(), listener);
         }
 
         return () => {
-            const index = onChangeListener.findIndex(func => func === callback);
+            const index = listener.findIndex(func => func === callback);
             if (index >= 0) {
-                onChangeListener.splice(index);
+                listener.splice(index);
+                onChangeListener.set(hid.toString(), listener);
             }
         }
     });
 }
+
 const doOnChange = (state: IFormState) => {
     setTimeout(() => {
-        for (const func of onChangeListener) {
+        for (const func of onChangeListener.get(state.hid.toString()) ?? []) {
             func(state);
         }
     }, 10);
