@@ -62,14 +62,19 @@ describe('FieldBlock Tests', () => {
     });
 
     it('should set default value', async () => {
+        const defaultValue = {
+            _hid: "",
+            field1: "ok",
+        }
+
         const field = new FieldBlock({
             ...fieldConfiguration,
             optional: true,
-            defaultValue: "text",
+            defaultValue: defaultValue,
         });
         const valid = field.validate({validationMode: ValidationMode.create});
 
-        expect(valid).toStrictEqual('text');
+        expect(valid).toStrictEqual(defaultValue);
     });
 
     it('should throw error on invalid data', async () => {

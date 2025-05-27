@@ -13,18 +13,17 @@ describe("Testing FilterSchema", () => {
         });
 
         const filterSchema = new FilterSchema(schema);
-
         expect(filterSchema.name).toEqual("FilterTest");
-        expect(filterSchema.getDefinition()).toHaveProperty("title");
-        expect(filterSchema.getDefinition()).toHaveProperty("enum");
-        expect(filterSchema.getDefinition().enum.fields).toHaveProperty("$eq");
-        expect(filterSchema.getDefinition()).toHaveProperty("bol");
+        expect(filterSchema.getDefinition()["fields"]["fields"]).toHaveProperty("title");
+        expect(filterSchema.getDefinition()["fields"]["fields"]).toHaveProperty("enum");
+        expect(filterSchema.getDefinition()["fields"]["fields"]["enum"].fields).toHaveProperty("$eq");
+        expect(filterSchema.getDefinition()["fields"]["fields"]).toHaveProperty("bol");
         expect(() => {
-            filterSchema.build({
+            filterSchema.build({fields: {
                 title: {$eq: "Test"},
                 enum: {$in: ["one"]},
                 bol: {$eq: true},
-            });
+            }});
         }).not.toThrowError();
     });
 
@@ -39,15 +38,15 @@ describe("Testing FilterSchema", () => {
         const filterSchema = new FilterSchema(schema);
 
         expect(filterSchema.name).toEqual("FilterTest");
-        expect(filterSchema.getDefinition()).toHaveProperty("title");
-        expect(filterSchema.getDefinition()).toHaveProperty("enum");
-        expect(filterSchema.getDefinition().enum.fields).toHaveProperty("$eq");
-        expect(filterSchema.getDefinition()).toHaveProperty("bol");
-        let filterToBuild = {
+        expect(filterSchema.getDefinition()["fields"]["fields"]).toHaveProperty("title");
+        expect(filterSchema.getDefinition()["fields"]["fields"]).toHaveProperty("enum");
+        expect(filterSchema.getDefinition()["fields"]["fields"]["enum"].fields).toHaveProperty("$eq");
+        expect(filterSchema.getDefinition()["fields"]["fields"]).toHaveProperty("bol");
+        let filterToBuild = {fields: {
             title: {$not: {$eq: "Test"}},
             enum: {$in: ["one"]},
             bol: {$eq: true},
-        };
+        }};
 
         expect(() => {
             filterSchema.build(filterToBuild);

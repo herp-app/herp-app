@@ -1,9 +1,10 @@
-import { IBundle } from "herp-types";
+import { IBundle as IBundleBase } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import { ISchema } from "../schemas/ISchema";
 import BundleSchema from "./BundleSchema";
+import { MakeHidOptional } from "../utils/TypescriptHelpers";
 
-export {IBundle};
+export interface IBundle extends MakeHidOptional<IBundleBase> {}
 
 /**
  * A bundle that contains data and the schema

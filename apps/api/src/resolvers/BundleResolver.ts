@@ -90,7 +90,7 @@ class BundleResolver {
         const filterMask: IFilter = {
             fields: {
                 deleted: {$ne: true},
-                ...args.filter.fields ? args.filter.fields : {},
+                ...args.filter?.fields ? args.filter.fields : {},
                 ...permissionFilterAddition.fields,
             }
         };
@@ -150,8 +150,8 @@ class BundleResolver {
         });
         const bundleToReturn = await BundleService.getInstance().createBundle(bundleToCreate.values as IBundle);
 
-         // Trigger events
-         SocketService.getInstance().getNamespace("events").emit("bundles:update", new Date());
+        // Trigger events
+        SocketService.getInstance().getNamespace("events").emit("bundles:update", new Date());
 
 
 

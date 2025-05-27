@@ -319,6 +319,7 @@ describe("FieldMultiple Tests", () => {
         const field = new FieldMultiple({
             ...fieldConfiguration(),
             options: {
+                _hid: "",
                 max: 5,
                 min: 2,
             }

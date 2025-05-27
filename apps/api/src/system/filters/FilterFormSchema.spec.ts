@@ -25,9 +25,11 @@ describe("Testing FilterFormSchema", () => {
         expect(filterSchema.getDefinition().filters.items["fields"]).toHaveProperty("bol");
         expect(() => {
             filterSchema.build({
-                title: {$eq: "Test"},
-                enum: {$in: ["one"]},
-                bol: {$eq: true},
+                fields: {
+                    title: {$eq: "Test"},
+                    enum: {$in: ["one"]},
+                    bol: {$eq: true},
+                }
             });
         }).not.toThrowError();
 

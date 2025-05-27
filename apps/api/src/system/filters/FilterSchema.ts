@@ -8,13 +8,12 @@ import { getFiltersForField } from "./FilterUtils";
 
 class FilterSchema extends Schema {
 
-    constructor(schema: Schema) {
-        super("Filter" + schema.name);
+    constructor(contentSchema: Schema) {
+        super("Filter" + contentSchema.name);
 
+        // go through every field of given schema to generate a filter schema
         let filterSchemaToLoad: ISchema = {};
-
-        eachFieldDeep(schema, (path, fieldName, field, schemaPath) => {
-
+        eachFieldDeep(contentSchema, (path, fieldName, field, schemaPath) => {
             // filtering keyValue fields is not supported right now -> needs implementation
             if (field.fieldType === "keyValue") {
                 return;

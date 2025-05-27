@@ -11,7 +11,7 @@ import { IValues } from "./BaseCollection";
 import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
 import { buildQueryParameters } from "../utils/query/QueryUtils";
 import { Query } from "mingo";
-import { IFilter } from "../filters/Filter";
+import Filter, { IFilter } from "../filters/Filter";
 
 /**
  * Service singleton to work with content
@@ -260,10 +260,11 @@ class FieldService {
                 limit: args.limit,
                 skip: args.skip,
                 sort: args.sort,
-                filter: args.filter,
+                filter: args?.filter,
             });
 
-            let query = new Query(queryParams.filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
 
             let cursor = query.find(this.fields);
 

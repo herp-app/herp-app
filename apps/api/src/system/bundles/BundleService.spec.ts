@@ -5,6 +5,8 @@ import Bundle, { IBundle } from "./Bundle";
 import BundleService from "./BundleService";
 import * as _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
+import FilterService from "../filters/FilterService";
+import BundleSchema from "./BundleSchema";
 
 // @ts-ignore
 BundleService.getInstance = jest.fn().mockImplementation(() => { return new BundleService(); });
@@ -139,7 +141,9 @@ describe("Bundle Service Tests", () => {
         const bundleService = BundleService.getInstance();
         await bundleService.init();
 
-        const result = bundleService.getBundles({filter: {name: {$regex: "bundle"}}});
+        const filter = FilterService.getInstance().getFilterSchema(new BundleSchema()).build({fields: {name: {$regex: "bundle"}}});
+
+        const result = bundleService.getBundles({filter});
         expect(result.length).toBe(2);
         expect(result.data).toHaveLength(2);
         expect(result.data[0].name).toBe(bundles[0].name);

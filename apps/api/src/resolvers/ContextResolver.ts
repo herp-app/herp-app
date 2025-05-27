@@ -151,12 +151,15 @@ class ContextResolver {
         const { user, limit, skip, sort } = args;
 
         const schema = new ContextSchema();
-    
-        const filter = FilterService.getInstance().getFilterSchema(schema).build({
-            ...args.filter,
-            owner: { "$eq": user._hid.toString()},
-        });
-        
+
+        const filterMask: IFilter = {
+            _hid: "",
+            fields: {
+                ...args.filter?.fields ? args.filter.fields : {},
+                owner: { "$eq": user._hid.toString()},
+            }
+        };
+        let filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
         const contexts = ContextService.getInstance().getContexts({filter, limit, skip, sort});
         // const contextsList = await Promise.all(contexts.data.map(async item => await populateByLevel({data: item}) as IContext));

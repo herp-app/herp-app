@@ -317,6 +317,7 @@ describe("FieldKeyValue Tests", () => {
         const field = new FieldKeyValue({
             ...fieldConfiguration,
             options: {
+                _hid: "",
                 max: 5,
                 min: 2,
             }

@@ -72,6 +72,7 @@ describe("Test ContextResolver", () => {
                  {
                     someKey: {
                         values: {
+                            _hid: "",
                             name: "Hello World",
                         },
                         schema: {},
@@ -93,6 +94,7 @@ describe("Test ContextResolver", () => {
                  {
                     someKey: {
                         values: {
+                            _hid: "",
                             name: "Hello World",
                         },
                         schema: {},
@@ -120,6 +122,7 @@ describe("Test ContextResolver", () => {
                  {
                     someKey: {
                         values: {
+                            _hid: "",
                             name: "Hello World",
                         },
                         schema: {},

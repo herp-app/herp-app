@@ -94,6 +94,7 @@ describe("Context Service Tests", () => {
             data: {
                 someKey: {
                     values: {
+                        _hid: "",
                         name: "Hello World",
                     },
                     schema: {},

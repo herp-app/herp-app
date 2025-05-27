@@ -253,8 +253,8 @@ export default class PermissionChecker {
                 }
 
                 if (p.filter) {
-                    const filter = JSON.parse(p.filter) as IFilter;
-                    let filterAltered = filter.fields;
+                    const filter = {fields: JSON.parse(p.filter)} as IFilter;
+                    let filterAltered = filter?.fields ? filter.fields : {fields: {}};
 
                     let query = new Query(filterAltered);
                     let cursor = query.find([c]);

@@ -13,6 +13,10 @@ import ContentService from "../system/content/ContentService";
 import UserService from "../system/user/UserService";
 import { IContent } from "../system/content/Content";
 
+// @ts-ignore
+SocketService.getInstance = jest.fn().mockImplementation(() => { 
+    return {getNamespace: () => ({emit: () => {}})}; 
+});
 
 describe("Test ContentResolver", () => {
 

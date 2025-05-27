@@ -1,5 +1,4 @@
 import ContentGenerator from "../../test/ContentGenerator";
-import EventNamespace from "../api/websocket/namespaces/EventsNamespace";
 import SocketService from "../api/websocket/SocketService";
 import { IBundle } from "../system/bundles/Bundle";
 import BundleService from "../system/bundles/BundleService";
@@ -14,6 +13,12 @@ import ValidationError from "../system/schemas/ValidationError";
 import Role from "../system/user/Role";
 import User from "../system/user/User";
 import BundleResolver from "./BundleResolver";
+
+// @ts-ignore
+SocketService.getInstance = jest.fn().mockImplementation(() => { 
+    return {getNamespace: () => ({emit: () => {}})}; 
+});
+
 
 describe("Test BundleResolver", () => {
 

@@ -49,7 +49,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
             fieldType: Joi.string().valid('block').required(),
-            defaultValue: Joi.string().optional(),
+            defaultValue: Joi.object().optional(),
             fields: Joi.object()
                 .required()
                 .keys()

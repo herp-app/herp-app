@@ -120,7 +120,7 @@ describe("Entity Service Tests", () => {
         const entityService = EntityService.getInstance();
         await entityService.init();
 
-        const filter = FilterService.getInstance().getFilterSchema(new EntitySchema()).build({bundle: {$eq: bundleSpecial._hid.toString()}});
+        const filter = FilterService.getInstance().getFilterSchema(new EntitySchema()).build({fields: {bundle: {$eq: bundleSpecial._hid.toString()}}});
 
         const result = entityService.getEntities({filter});
         expect(result.length).toBe(2);

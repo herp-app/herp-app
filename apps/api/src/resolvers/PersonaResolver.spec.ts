@@ -16,6 +16,11 @@ import { allReferenceValuesToString } from "../system/utils/helper";
 import PermissionError from "../system/permissions/PermissionError";
 import { omit } from "lodash";
 
+// @ts-ignore
+SocketService.getInstance = jest.fn().mockImplementation(() => { 
+    return {getNamespace: () => ({emit: () => {}})}; 
+});
+
 
 describe("Test PersonaResolver", () => {
 

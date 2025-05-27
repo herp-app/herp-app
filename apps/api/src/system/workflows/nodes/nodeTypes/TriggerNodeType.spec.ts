@@ -1,6 +1,6 @@
 import ConfigurationGenerator from "../../../../../test/ConfigurationGenerator";
 import TestSetup from "../../../../../test/TestSetup";
-import BaseCollection from "../../../fields/BaseCollection";
+import BaseCollection, { IValues } from "../../../fields/BaseCollection";
 import ReferenceValue from "../../../fields/fields/ReferenceValue";
 import Schema from "../../../schemas/Schema";
 import { deepOmit } from "../../../utils/helper";
@@ -91,7 +91,7 @@ describe("Tests TriggerNodeType", () => {
         expect(parsed).toHaveProperty("fieldName");
         expect(parsed.fieldName.schemaName).toBe("data");
         expect(parsed.fieldName.values).toMatchObject({text: "Hello World"});
-        expect(deepOmit(parsed.fieldName.schemaDefinition, ["bundle"])).toEqual(deepOmit(data.schema.getDefinition(), ["bundle"]));
+        expect(deepOmit(parsed.fieldName.schemaDefinition, ["bundle"])).toEqual(deepOmit(data.schema.getDefinition() as IValues, ["bundle"]));
     });
 
     it ("should parse job data to a BasceCollection", async () => {

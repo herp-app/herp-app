@@ -110,7 +110,7 @@ class FormResolver {
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
             fields: {
-                ...args.filter.fields ? args.filter.fields : {},
+                ...args.filter?.fields ? args.filter.fields : {},
                 ...permissionFilterAddition.fields,
             }
         };

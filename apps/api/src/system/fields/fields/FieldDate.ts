@@ -11,6 +11,7 @@ import ReferenceValue from './ReferenceValue';
 
 export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>, {
     bundle: string | ReferenceValue<"Bundle">;
+    defaultValue: Date | string;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}

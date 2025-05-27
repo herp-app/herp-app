@@ -693,7 +693,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role1]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({status: {$not: {$eq: "pending"}}});
+            expect(filter).toEqual({fields: {status: {$not: {$eq: "pending"}}}});
         });
        
         it("ignore filters with fields", async () => {
@@ -707,7 +707,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role1]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({});
+            expect(filter).toEqual({fields: {}});
         });
        
         it("should not use filters when other role has more permission rights", async () => {
@@ -725,7 +725,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role2, role1]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({});
+            expect(filter).toEqual({fields: {}});
         });
 
         it("should not use filters when other role has more permission rights with other role order", async () => {
@@ -743,7 +743,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role1, role2]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({});
+            expect(filter).toEqual({fields: {}});
         });
 
         it("should create correct filter when other role has empty permission rights", async () => {
@@ -759,7 +759,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role1, role2]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({status: {$not: {$eq: "done"}}});
+            expect(filter).toEqual({fields: {status: {$not: {$eq: "done"}}}});
         });
        
         it("should use overriding permissions with filter", async () => {
@@ -773,7 +773,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role2]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({status: {$not: {$eq: "done"}}});
+            expect(filter).toEqual({fields: {status: {$not: {$eq: "done"}}}});
         });
 
         it("Concurrent Roles - disallow with filter should repeal each other", async () => {
@@ -792,7 +792,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role1, role2]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({});
+            expect(filter).toEqual({fields: {}});
         });
 
         it("Concurrent Roles - disallow with filter array should repeal each other", async () => {
@@ -811,7 +811,7 @@ describe("PermissionChecker tests", () => {
             const checker = new PermissionChecker(permission, [role1, role2]);
             const filter = checker.getFilter();
 
-            expect(filter).toEqual({status: {"$not": {$in: ["open"]}}});
+            expect(filter).toEqual({fields: {status: {"$not": {$in: ["open"]}}}});
         });
     });
 

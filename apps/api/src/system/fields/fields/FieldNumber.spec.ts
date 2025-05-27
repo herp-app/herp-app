@@ -93,6 +93,7 @@ name: "test",
         const field = new FieldNumber({
             ...fieldConfiguration,
             options: {
+                _hid: "",
                 max: 10,
                 min: -2,
             }
@@ -107,6 +108,7 @@ name: "test",
         const field = new FieldNumber({
             ...fieldConfiguration,
             options: {
+                _hid: "",
                 max: 10,
                 min: -2,
             }

@@ -7,7 +7,6 @@ import { IFieldBoolean } from "../src/system/fields/fields/FieldBoolean";
 import { IFieldNumber } from "../src/system/fields/fields/FieldNumber";
 import { IFieldMultiple } from "../src/system/fields/fields/FieldMultiple";
 import { IFields } from "../src/system/fields/fields";
-import { IFieldDocument } from "../src/system/fields/fields/FieldDocument";
 import { IMenu } from "../src/system/menu/Menu";
 import { IFieldBlock } from "../src/system/fields/fields/FieldBlock";
 import { IMicroservice } from "../src/system/microservices/Microservice";
@@ -23,6 +22,8 @@ import { IDisplay } from "../src/system/displays/Display";
 import { IFieldEnumeration } from "../src/system/fields/fields/FieldEnumeration";
 import { IPersona } from "../src/system/personas/Persona";
 import { IFieldReference } from "../src/system/fields/fields/FieldReference";
+import { IFieldDocument } from "../src/system/fields/fields/FieldDocument";
+import { IBundle } from "../src/system/bundles/Bundle";
 
 const nameFaker = () => {
     const firstWord = Faker.person.jobArea();
@@ -34,12 +35,12 @@ const nameFaker = () => {
 
 const ConfigurationGenerator = {
     bundles: {
-        bundle: (options: {name?: string} = {}) => ({
+        bundle: (options: {name?: string} = {}): IBundle => ({
             _hid: new HerpId("Bundle").toString(),
-                type: "bundle",
-                label: Faker.lorem.word(),
-                name: options.name ? options.name : nameFaker(),
-                description: Faker.lorem.sentences(3),
+            type: "bundle",
+            label: Faker.lorem.word(),
+            name: options.name ? options.name : nameFaker(),
+            description: Faker.lorem.sentences(3),
         }),
     },
     fields: {
@@ -128,6 +129,7 @@ const ConfigurationGenerator = {
         label: Faker.lorem.word(),
         widgetType: "FieldWidgetType.61b9e2a62bc24cb4aa9440e7",
         forField,
+        configuration: {},
     }),
   },
   entities: {

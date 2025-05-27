@@ -9,7 +9,12 @@ import SystemConfigurationService from "../system/configurations/SystemConfigura
 import FormService from "../system/forms/FormService";
 import LayoutService from "../system/layout/LayoutService";
 import { allReferenceValuesToString } from "../system/utils/helper";
+import SocketService from "../api/websocket/SocketService";
 
+// @ts-ignore
+SocketService.getInstance = jest.fn().mockImplementation(() => { 
+    return {getNamespace: () => ({emit: () => {}})}; 
+});
 
 describe("Test FormResolver", () => {
 

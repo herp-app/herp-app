@@ -3,6 +3,8 @@ import { IValues } from "../fields/BaseCollection";
 import Schema from "../schemas/Schema";
 import FieldUnknown from "../fields/fields/FieldUnknown";
 import FormCollaboration2, { IFormCollaboration2 } from "./FormCollaboration2";
+import FieldDocument from "../fields/fields/FieldDocument";
+import { IFieldDocument } from "herp-types";
 
 /**
  * A Schema that handles Forms
@@ -51,7 +53,6 @@ export default class FormCollaboration2Schema extends Schema {
             label: "Meta",
             optional: true,
         }));
-
     }
 
     /**

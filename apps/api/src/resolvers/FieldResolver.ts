@@ -81,7 +81,7 @@ class FieldResolver {
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filter: IFilter = {
             fields: {
-                ...args.filter.fields ? args.filter.fields : {},
+                ...args?.filter?.fields ? args.filter.fields : {},
                 ...permissionFilterAddition.fields,
             }
         };

@@ -113,7 +113,7 @@ describe("Schema Starter Tests", () => {
             }},
         };
 
-        expect(deepOmit(schemaDefinition, ["_hid"], (key, value) => typeof value === "string")).toEqual(shouldBeResult);
+        expect(deepOmit(schemaDefinition as IValues, ["_hid"], (key, value) => typeof value === "string")).toEqual(shouldBeResult);
     });
 
 
@@ -175,7 +175,7 @@ describe("Schema Starter Tests", () => {
             },
         };
 
-        expect(deepOmit(schemaDefinition, ["_hid"], (key, value) => typeof value === "string") ).toEqual(shouldBeResult);
+        expect(deepOmit(schemaDefinition as IValues, ["_hid"], (key, value) => typeof value === "string") ).toEqual(shouldBeResult);
     });
     
 
