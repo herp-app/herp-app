@@ -153,14 +153,14 @@ export function useSyncedDocument<T extends object>(
   }, [socket, onPatch, notifySubscribers, notifySubscribersPresence, emit, options.presence]);
 
   // Function to mutate the document
-  const updateDocument = (updater: (doc: T) => void) => {
+  const updateDocument = useCallback((updater: (doc: T) => void) => {
     if (!documentRef.current || !observerRef.current) return;
 
     const copy = structuredClone((documentRef.current));
     updater(copy);
 
     const patch = jsonpatch.compare(documentRef.current, copy);
-
+    
     if (patch.length > 0) {
       emit("document-patch", {
         operations: patch,
@@ -172,7 +172,7 @@ export function useSyncedDocument<T extends object>(
       observerRef.current = jsonpatch.observe(copy);
       notifySubscribers();
     }
-  };
+  }, [emit, notifySubscribers]);
 
   const document = useSyncExternalStore(subscribe, getSnapshot);
   const presence = useSyncExternalStore(subscribePresence, getSnapshotPresence);
