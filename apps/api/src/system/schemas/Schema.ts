@@ -92,6 +92,17 @@ export default class Schema extends SchemaBase {
                 data && dataBeforeUpdate ? ValidationMode.update : 
                 ValidationMode.create;
                 
+            // check for non existing fields
+            if (options?.strict) {
+                const notIncludedFields = Object.keys(data).filter(fieldName => !Object.keys(this._fields).includes(fieldName));
+                if (notIncludedFields.length > 0) {
+                    throw new ValidationError({
+                        path: [notIncludedFields[0]],
+                        message: "This field is not valid",
+                    })
+                }
+            }
+
             let output: IValues = {};
 
             for (const [fieldName, field] of Object.entries(this._fields)) {

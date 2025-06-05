@@ -64,7 +64,29 @@ describe("Schema Tests", () => {
         const values: IValues = {text2: "Test Text"};
         expect(() => {
             const data = schema.build(values);
-        }).toThrowError();
+        }).toThrow();
+    });
+
+    it("should strip not existing fields", async () => {
+        const schema = new Schema("BaseCollection")
+            .setField("text", new FieldString({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "string", label: "Text"}))
+            .setField("checked", new FieldBoolean({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "boolean", label: "Checked?"}));
+            
+        const values: IValues = {text: "ok", checked: true, text23: "Test Text"};
+        expect(() => {
+            const data = schema.build(values);
+        }).not.toThrow();
+    });
+
+    it("should throw error from not existing fields in strict mode", async () => {
+        const schema = new Schema("BaseCollection")
+            .setField("text", new FieldString({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "string", label: "Text"}))
+            .setField("checked", new FieldBoolean({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "boolean", label: "Checked?"}));
+            
+        const values: IValues = {text: "ok", checked: true, text23: "Test Text"};
+        expect(() => {
+            const data = schema.build(values, undefined, {strict: true});
+        }).toThrow();
     });
 
 });
