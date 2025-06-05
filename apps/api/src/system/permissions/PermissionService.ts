@@ -143,7 +143,7 @@ class PermissionService {
 
 
     /**
-     * Checks permission strict and throws an error when the permission is not granted.
+     * Checks permission strict and throws an error when the permission is not granted for all fields.
      * @param permission A Permission instance that represents the needed rights to perform an action.
      * @param roles  A array of all roles to check against the given permission before.
      */
@@ -157,7 +157,7 @@ class PermissionService {
 
 
     /**
-     * Checks if a permission meets a requested permission.
+     * Creates a new permission checker without check the permission
      *
      * @param {Permission} permission A Permission instance that represents the needed rights to perform an action.
      * @param {Array<Role>} roles  A array of all roles to check against the given permission before.

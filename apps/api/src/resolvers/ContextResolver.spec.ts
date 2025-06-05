@@ -2,8 +2,6 @@ import ContextResolver from "./ContextResolver";
 import TestSetup from "../../test/TestSetup";
 import ContentGenerator from "../../test/ContentGenerator";
 import ContextService from "../system/contexts/ContextService";
-import Context from "../system/contexts/Context";
-import { createContext } from "vm";
 
 describe("Test ContextResolver", () => {
 

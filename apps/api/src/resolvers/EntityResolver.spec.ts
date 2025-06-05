@@ -7,6 +7,10 @@ import ContentGenerator from "../../test/ContentGenerator";
 import SocketService from "../api/websocket/SocketService";
 import PermissionError from "../system/permissions/PermissionError";
 
+// @ts-ignore
+SocketService.getInstance = jest.fn().mockImplementation(() => { 
+    return {getNamespace: () => ({emit: () => {}})}; 
+});
 
 describe("Test EntityResolver", () => {
 

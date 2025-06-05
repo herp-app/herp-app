@@ -15,11 +15,6 @@ import FieldService from "../system/fields/FieldService";
 import BundleService from "../system/bundles/BundleService";
 import SchemaService from "../system/schemas/SchemaService";
 
-// @ts-ignore
-SocketService.getInstance = jest.fn().mockImplementation(() => { 
-    return {getNamespace: () => ({emit: () => {}})}; 
-});
-
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Entity",
     type: "allow",
