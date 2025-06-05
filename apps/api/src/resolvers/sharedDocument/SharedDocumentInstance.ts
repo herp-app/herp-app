@@ -6,6 +6,8 @@ import * as jsonpatch from "fast-json-patch";
 import { createHash } from "crypto";
 import { IValues } from "../../system/fields/BaseCollection";
 import SharedDocumentUser from "./SharedDocumentUser";
+import { ValidationMode } from "../../system/schemas/ISchema";
+import Permission from "../../system/permissions/Permission";
 
 // Shared Types
 export interface IPatchClient {
@@ -42,6 +44,8 @@ export default class SharedDocumentInstance {
     private readonly _maxHistory = 100;
     private _clearPresenceInterval?: NodeJS.Timeout;
     private _users: Map<string, SharedDocumentUser> = new Map();
+    private _permissionToChange?: Permission;
+    private _permissionToRead?: Permission;
 
 
     get version() {
@@ -60,6 +64,30 @@ export default class SharedDocumentInstance {
         return this._maxHistory;
     }
 
+    get permissionToChange() {
+        return this._permissionToChange;
+    }
+
+    get permissionToRead() {
+        return this._permissionToRead;
+    }
+
+    public async setPermissionToChange(permission: Permission) {
+       this._permissionToChange = permission;
+
+       for (const [, userDoc] of this._users) {
+            await userDoc.loadPermissions();
+        }
+    }
+
+    public async setPermissionToRead(permission: Permission) {
+        this._permissionToRead = permission;
+
+        for (const [, userDoc] of this._users) {
+            await userDoc.loadPermissions();
+        }
+    }
+
 
     constructor(name: string, schema: Schema | string) {
         this._name = name;
@@ -68,6 +96,7 @@ export default class SharedDocumentInstance {
             this._cleanPresence();
         }, 4000);
     }
+
 
     public setInitialDocument(values: IValues) {
         if (Object.keys(this._document).length <= 1) { // 1 because of _hid
@@ -80,13 +109,14 @@ export default class SharedDocumentInstance {
         }
     }
 
-    public join(user: User): SharedDocumentUser {
+    public async join(user: User): Promise<SharedDocumentUser> {
         if (this._users.has(user._hid.toString())) {
             return this._users.get(user._hid.toString());
         }
 
         const newUser = new SharedDocumentUser(this, user);
         this._users.set(user._hid.toString(), newUser);
+        await newUser.loadPermissions();
         newUser.syncDocument();
         return newUser;
     }
@@ -118,35 +148,45 @@ export default class SharedDocumentInstance {
                 return;
             }
 
+            let documentToCheck =  this.document;
+            jsonpatch.applyPatch(documentToCheck, patch.operations);
 
-            jsonpatch.applyPatch(this._document, patch.operations);
-            this._patchHistory.push({
-                operations: patch.operations,
-                fromVersion: this._version,
-                toVersion: this._version + 1,
-                integrityCheck: this._getStateHash(),
-            });
-            this._version++;
-    
-            if (this._patchHistory.length > this._maxHistory) {
-                this._patchHistory.shift();
-            }
+            // validate
+            try {
+                const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
+            
+                const diff = jsonpatch.compare(this._document, doc.getValuesSave());
+                
+                this._document = doc.getValuesSave();
 
-            for (const [userId, userDoc] of this._users.entries()) {
-                userDoc.applyLatestPatches();
+                this._patchHistory.push({
+                    operations: diff,
+                    fromVersion: this._version,
+                    toVersion: this._version + 1,
+                    integrityCheck: this._getStateHash(),
+                });
+                this._version++;
+        
+                if (this._patchHistory.length > this._maxHistory) {
+                    this._patchHistory.shift();
+                }
+
+                for (const [, userDoc] of this._users.entries()) {
+                    userDoc.applyLatestPatches();
+                }
+
+            } catch (e) {
+                // validation errors just leave by
             }
+        } else {
+            this._users.get(user._hid.toString())?.syncDocument();
         }
     }
 
-    public sync(user: User): string {
-        return "";
-    }
 
     private _getStateHash(): string {
         return createHash("sha256").update(JSON.stringify(this._document)).digest("hex").toString();
     }
-
-
 
 
     public setPresence(user: User, sendUpdate: boolean = false) {
@@ -183,6 +223,7 @@ export default class SharedDocumentInstance {
             users.setPresentUsers(newPresence);
         }
     }
+
 
     private _cleanPresence() {
         const newPresence = this._presence.filter(p => (Date.now() - p.lastSeen.getTime() <= 10 * 1000));

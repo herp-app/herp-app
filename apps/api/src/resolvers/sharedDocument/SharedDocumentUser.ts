@@ -3,6 +3,10 @@ import User from "../../system/user/User";
 import SharedDocumentInstance, { IPatchClient, IPatchServer, ISyncDocumentPresent, ISyncDocumentServer } from "./SharedDocumentInstance";
 import * as jsonPatch from "fast-json-patch";
 import { createHash } from "crypto";
+import PermissionService from "../../system/permissions/PermissionService";
+import PermissionChecker from "../../system/permissions/PermissionChecker";
+import Role from "../../system/user/Role";
+import * as jsonpatch from "fast-json-patch";
 
 type ChangeListenerCallback = (patch: IPatchServer) => void;
 type SyncListenerCallback = (patch: ISyncDocumentServer) => void;
@@ -12,6 +16,7 @@ export default class SharedDocumentUser {
 
     private _main: SharedDocumentInstance;
     private _user: User;
+    private _roles: Array<Role>;
     private _document: IValues = {_hid: ""};
     private _version: number = 0;
     private _patchHistory: IPatchServer[] = [];
@@ -19,6 +24,9 @@ export default class SharedDocumentUser {
     private _onChangeListener: ChangeListenerCallback[] = [];
     private _onSyncListener: SyncListenerCallback[] = [];
     private _onPresentChangeListener: PresenceChangeListenerCallback[] = [];
+
+    private _permissionCheckerToChange: PermissionChecker;
+    private _permissionCheckerToRead: PermissionChecker;
 
     get version() {
         return this._version;
@@ -51,22 +59,65 @@ export default class SharedDocumentUser {
         }
 
         this._document = this._main.document;
+        if (this._permissionCheckerToChange) {
+            this._document = this._permissionCheckerToRead.applyPermissionOnContent(this._main.document);
+        }
         this._version = this._main.version;
-        this._patchHistory = this._main.patchHistory;
+
+        this._patchHistory = this._main.patchHistory.map(patch => {
+            const newPatch = {
+                ...patch,
+                operations: this._patchOperationsWithPermission(patch),
+                integrityCheck: "",
+            };
+
+            return newPatch;
+        });
+        if (this._patchHistory.length > 0) {
+            this._patchHistory[this._patchHistory.length - 1].integrityCheck = this.getStateHash();
+        }
+
+        for (const callback of this._onSyncListener) {
+            callback({
+                document: this._document,
+                version: this._version,
+            });
+        }
     }
 
 
     public getDocument(): IValues {
-        return this._document;
+        return structuredClone(this._document);
     }
 
-    public patch(patch: IPatchClient, stopPropagation: boolean = false) {
+    public patch(patch: IPatchClient) {
         // Check sync with main
         if (this._version !== this._main.version) {
             this.syncDocument();
         }
 
-        this._main.patch(patch, this._user);
+
+        if (this._permissionCheckerToChange) {
+            if (!this._permissionCheckerToChange.hasAccess()) {
+                return;
+            }
+
+            let documentToCheck =  this._main.document;
+            jsonpatch.applyPatch(documentToCheck, patch.operations);
+            const fieldPaths = this._permissionCheckerToChange.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
+
+            for (const [index, operation] of patch.operations.entries()){
+                if (fieldPaths.includes(operation.path)) {
+                    patch.operations.splice(index);
+                }
+            }
+
+        }
+
+
+        if (patch.operations.length > 0) {
+            this._main.patch(patch, this._user);
+        }
     }
 
     public applyLatestPatches() {
@@ -74,25 +125,47 @@ export default class SharedDocumentUser {
         const patchesToApply = this._main.patchHistory.filter(p => p.fromVersion >= this._version);
 
         for (const patch of patchesToApply) {
-            // client is in sync and patch can be applied
-            jsonPatch.applyPatch(this._document, patch.operations);
-            this._patchHistory.push({
-                operations: patch.operations,
+            const newPatch = {
+                operations: this._patchOperationsWithPermission(patch),
                 fromVersion: this._version,
                 toVersion: this._version + 1,
-                integrityCheck: this.getStateHash(),
-            });
+                integrityCheck: "",
+            };
+
+            jsonPatch.applyPatch(this._document, patch.operations);
+
+            newPatch.integrityCheck = this.getStateHash();
+
+            
+            this._patchHistory.push(newPatch);
             this._version++;
-    
+
+           
             if (this._patchHistory.length > this._main.maxHistory) {
                 this._patchHistory.shift();
             }
 
             for (const callback of this._onChangeListener) {
-                callback(patch);
+                callback(newPatch);
             }
         }
 
+    }
+
+    private _patchOperationsWithPermission(patch: IPatchServer): IPatchServer["operations"] {
+        if (this._permissionCheckerToRead) {
+            let documentToCheck =  this._main.document;
+            jsonpatch.applyPatch(documentToCheck, patch.operations);
+            const fieldPaths = this._permissionCheckerToRead.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
+
+            for (const [index, operation] of patch.operations.entries()){
+                if (fieldPaths.includes(operation.path)) {
+                    patch.operations.splice(index);
+                }
+            }
+        }
+
+        return patch.operations;
     }
 
     public pingPresent() {
@@ -132,6 +205,19 @@ export default class SharedDocumentUser {
 
     public getStateHash(): string {
         return createHash("sha256").update(JSON.stringify(this._document)).digest("hex").toString();
+    }
+
+    public async loadPermissions() {
+        if (!this._roles || this._roles.length === 0) {
+            this._roles = await this._user.getRoles();
+        }
+        if (this._main.permissionToChange) {
+            this._permissionCheckerToChange = PermissionService.getInstance().permission(this._main.permissionToChange, this._roles);
+        }
+
+        if (this._main.permissionToRead) {
+            this._permissionCheckerToRead = PermissionService.getInstance().permission(this._main.permissionToRead, this._roles);
+        }
     }
 
 
