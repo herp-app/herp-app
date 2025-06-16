@@ -1,21 +1,16 @@
 import { useRef, useLayoutEffect, useCallback, useSyncExternalStore} from "react";
-import * as jsonpatch from "fast-json-patch";
+import * as jsonPatch from "fast-json-patch";
 import useSocketConnection from "./socket/useSocketConnection";
 import SHA256 from "crypto-js/sha256";
 import encHex from "crypto-js/enc-hex";
-import { IUser } from "herp-types";
+import { IPatchServer, ISyncDocumentPresent } from "herp-types";
 
 type UseSyncedDocumentOptions<T> = {
   namespace?: string;
   defaultDocument?: T;
-  onPatch?: (patch: jsonpatch.Operation[]) => void;
+  onPatch?: (patch: jsonPatch.Operation[]) => void;
   presence?: boolean,
 };
-
-interface ISyncedDocumentPresent {
-  user: IUser;
-  lastSeen: string;
-}
 
 const hashState = (document: any): string => (SHA256(JSON.stringify(document)).toString(encHex));
 
@@ -27,10 +22,10 @@ export function useSyncedDocument<T extends object>(
 
   // Refs to store and manage document state outside React
   const documentRef = useRef<T>(defaultDocument as T);
-  const presenceRef = useRef<ISyncedDocumentPresent[]>([]);
+  const presenceRef = useRef<ISyncDocumentPresent[]>([]);
   const patchVersionRef = useRef(0);
-  const observerRef = useRef<jsonpatch.Observer<T> | null>(
-    defaultDocument ? jsonpatch.observe(defaultDocument) : null
+  const observerRef = useRef<jsonPatch.Observer<T> | null>(
+    defaultDocument ? jsonPatch.observe(defaultDocument) : null
   );
   // Subscribers for useSyncExternalStore
   const subscribers = useRef(new Set<() => void>());
@@ -75,16 +70,16 @@ export function useSyncedDocument<T extends object>(
   useLayoutEffect(() => {
     const handleInit = ({version, document}: {version: number, document: T}) => {
       documentRef.current = structuredClone(document);
-      observerRef.current = jsonpatch.observe(documentRef.current);
+      observerRef.current = jsonPatch.observe(documentRef.current);
       patchVersionRef.current = version;
       notifySubscribers();
     };
 
-    const handlePatch = (patch: {operations: jsonpatch.Operation[], fromVersion: number, toVersion: number, integrityCheck: string}) => {
+    const handlePatch = (patch: IPatchServer) => {
       if (!documentRef.current) return;
       
       if (patch.fromVersion === patchVersionRef.current) {        
-        const updatedDocument = jsonpatch.applyPatch(
+        const updatedDocument = jsonPatch.applyPatch(
           structuredClone(documentRef.current),
           patch.operations,
         ).newDocument;
@@ -92,7 +87,7 @@ export function useSyncedDocument<T extends object>(
         // check integrety:
         if (hashState(updatedDocument) === patch.integrityCheck) {
           documentRef.current = updatedDocument;
-          observerRef.current = jsonpatch.observe(documentRef.current);
+          observerRef.current = jsonPatch.observe(documentRef.current);
           notifySubscribers();
           return;
         }
@@ -118,7 +113,7 @@ export function useSyncedDocument<T extends object>(
         emit("presence-ping");
       }
     }
-    const handlePresenceUpdate = (present: ISyncedDocumentPresent[]) => {
+    const handlePresenceUpdate = (present: ISyncDocumentPresent[]) => {
       presenceRef.current = present;
       notifySubscribersPresence();
     }
@@ -159,7 +154,7 @@ export function useSyncedDocument<T extends object>(
     const copy = structuredClone((documentRef.current));
     updater(copy);
 
-    const patch = jsonpatch.compare(documentRef.current, copy);
+    const patch = jsonPatch.compare(documentRef.current, copy);
     
     if (patch.length > 0) {
       emit("document-patch", {
@@ -169,7 +164,7 @@ export function useSyncedDocument<T extends object>(
       });
       patchVersionRef.current++;
       documentRef.current = copy;
-      observerRef.current = jsonpatch.observe(copy);
+      observerRef.current = jsonPatch.observe(copy);
       notifySubscribers();
     }
   }, [emit, notifySubscribers]);

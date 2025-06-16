@@ -8,32 +8,22 @@ import { IValues } from "../../system/fields/BaseCollection";
 import SharedDocumentUser from "./SharedDocumentUser";
 import { ValidationMode } from "../../system/schemas/ISchema";
 import Permission from "../../system/permissions/Permission";
+import { IPatchClient, IPatchServer, ISyncDocumentPresent as ISyncDocumentPresentBase, ISyncDocumentServer as ISyncDocumentServerBase } from "herp-types";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
 
-// Shared Types
-export interface IPatchClient {
-    fromVersion: number;
-    toVersion: number;
-    operations: any[]; // JSON Patch operations
-}
 
-export interface IPatchServer {
-    fromVersion: number;
-    toVersion: number;
-    operations: any[]; // JSON Patch operations
-    integrityCheck: string;
-}
-
-export interface ISyncDocumentServer {
-    version: number;
-    document: IValues;
-}
-
-export interface ISyncDocumentPresent {
+export interface ISyncDocumentPresent extends OverrideKeys<ISyncDocumentPresentBase, {
     user: IUser;
-    lastSeen: Date;
-}
+}> {}
 
-export default class SharedDocumentInstance {
+export interface ISyncDocumentServer extends OverrideKeys<ISyncDocumentServerBase, {
+    document: IValues,
+}> {}
+
+
+type DeleteListenerCallback = (room: SharedDocumentInstance) => void;
+
+export default class SharedDocumentInstance<U extends SharedDocumentUser = SharedDocumentUser> {
 
     private _schema: SchemaBase;
     private _name: string;
@@ -43,11 +33,16 @@ export default class SharedDocumentInstance {
     private _patchHistory: IPatchServer[] = [];
     private readonly _maxHistory = 100;
     private _clearPresenceInterval?: NodeJS.Timeout;
-    private _users: Map<string, SharedDocumentUser> = new Map();
+    private _users: Map<string, U> = new Map();
     private _permissionToChange?: Permission;
     private _permissionToRead?: Permission;
+    private _onDeleteListener: DeleteListenerCallback[] = [];
 
-
+   
+    get name() {
+        return this._name;
+    }
+    
     get version() {
         return this._version;
     }
@@ -89,7 +84,7 @@ export default class SharedDocumentInstance {
     }
 
 
-    constructor(name: string, schema: Schema | string) {
+    constructor(name: string, schema: Schema | string, private UserDocumentClass: new (main: SharedDocumentInstance, user: User) => U = SharedDocumentUser as new (main: SharedDocumentInstance, user: User) => U) {
         this._name = name;
         this._schema = typeof schema === "string" ? SchemaService.getInstance().getSchemaGeneric(schema) : schema;
         this._clearPresenceInterval = setInterval(() => {
@@ -100,7 +95,7 @@ export default class SharedDocumentInstance {
 
     public setInitialDocument(values: IValues) {
         if (Object.keys(this._document).length <= 1) { // 1 because of _hid
-            this._document = values;
+            this._document = this._schema.build(values).getValuesSave();
             this._version = 0;
 
             for (const [userId, doc] of this._users.entries()) {
@@ -109,16 +104,20 @@ export default class SharedDocumentInstance {
         }
     }
 
-    public async join(user: User): Promise<SharedDocumentUser> {
+    public async join(user: User): Promise<U> {
         if (this._users.has(user._hid.toString())) {
             return this._users.get(user._hid.toString());
         }
 
-        const newUser = new SharedDocumentUser(this, user);
+        const newUser = this._newUserDoc(user);
         this._users.set(user._hid.toString(), newUser);
         await newUser.loadPermissions();
         newUser.syncDocument();
         return newUser;
+    }
+
+    private _newUserDoc(user: User): U {
+        return new this.UserDocumentClass(this, user);
     }
 
 
@@ -132,6 +131,10 @@ export default class SharedDocumentInstance {
     public delete() {
         for (const [, user] of this._users) {
             user.leave();
+        }
+
+        for (const callback of this._onDeleteListener) {
+            callback(this);
         }
 
         clearInterval(this._clearPresenceInterval);
@@ -236,6 +239,13 @@ export default class SharedDocumentInstance {
         }
     }
 
+    public onDelete(callback: DeleteListenerCallback) {
+        this._onDeleteListener.push(callback);
+    }
+
+    public offDelete(callback: DeleteListenerCallback) {
+        this._onDeleteListener = this._onDeleteListener.filter(c => c !== callback);
+    }
 
 
 }

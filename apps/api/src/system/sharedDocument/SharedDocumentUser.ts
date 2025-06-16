@@ -1,12 +1,12 @@
 import { IValues } from "../../system/fields/BaseCollection";
 import User from "../../system/user/User";
-import SharedDocumentInstance, { IPatchClient, IPatchServer, ISyncDocumentPresent, ISyncDocumentServer } from "./SharedDocumentInstance";
-import * as jsonPatch from "fast-json-patch";
+import SharedDocumentInstance, {ISyncDocumentPresent, ISyncDocumentServer } from "./SharedDocumentInstance";
 import { createHash } from "crypto";
 import PermissionService from "../../system/permissions/PermissionService";
 import PermissionChecker from "../../system/permissions/PermissionChecker";
 import Role from "../../system/user/Role";
-import * as jsonpatch from "fast-json-patch";
+import * as jsonPatch from "fast-json-patch";
+import { IPatchClient, IPatchServer} from "herp-types";
 
 type ChangeListenerCallback = (patch: IPatchServer) => void;
 type SyncListenerCallback = (patch: ISyncDocumentServer) => void;
@@ -34,6 +34,10 @@ export default class SharedDocumentUser {
 
     get patchHistory() {
         return this._patchHistory;
+    }
+
+    get user() {
+        return this._user;
     }
 
     constructor(main: SharedDocumentInstance, user: User) {
@@ -103,7 +107,7 @@ export default class SharedDocumentUser {
             }
 
             let documentToCheck =  this._main.document;
-            jsonpatch.applyPatch(documentToCheck, patch.operations);
+            jsonPatch.applyPatch(documentToCheck, patch.operations);
             const fieldPaths = this._permissionCheckerToChange.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
 
             for (const [index, operation] of patch.operations.entries()){
@@ -155,7 +159,7 @@ export default class SharedDocumentUser {
     private _patchOperationsWithPermission(patch: IPatchServer): IPatchServer["operations"] {
         if (this._permissionCheckerToRead) {
             let documentToCheck =  this._main.document;
-            jsonpatch.applyPatch(documentToCheck, patch.operations);
+            jsonPatch.applyPatch(documentToCheck, patch.operations);
             const fieldPaths = this._permissionCheckerToRead.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
 
             for (const [index, operation] of patch.operations.entries()){

@@ -4,6 +4,7 @@ import * as _ from "lodash";
 import { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import {createHash} from "crypto";
+import { FieldPath } from "../schemas/ISchema";
 
 // Console logging
 export const consoleLog = function(...args: any[]) {
@@ -119,6 +120,28 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
   }
 
 
+  export function forEachValueDeep<T extends IValues>(obj: T, callback: (value: unknown, path: FieldPath) => void): T {
+    const runner = (value: unknown, path: FieldPath): unknown => {
+        if (Array.isArray(value)) {
+            return value.forEach((val, i) => runner(val, [...path, i.toString()]));
+        } 
+        
+        if (typeof value === "object" && value) {
+            
+            for (const [key, item] of Object.entries(value)) {
+                runner(item, [...path, key]);
+            }
+            return;
+        }
+        
+        return callback(value, path);
+    }
+
+    return runner(obj, []) as T;
+}
+
+
+
   export function alterValueByKeyName(obj: IValues, keysToAlter: Array<string>, transform: (key: string, value: unknown) => unknown): IValues {
     var keysToAlterIndex =  _.keyBy(Array.isArray(keysToAlter) ? keysToAlter : [keysToAlter] ); // create an index object of the keys that should be omitted
   
@@ -149,7 +172,8 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
     }
     
     return runner(obj); // return the inner function result
-  }
+}
+
 
 
 export function generateChecksum(object) {

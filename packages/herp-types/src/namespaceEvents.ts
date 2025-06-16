@@ -1,6 +1,6 @@
 import { IContextData } from "./dataTypes";
-import { FieldPath, IValues } from "./general";
-import { FormFieldStates, IFormEditor, IFormStateCollaborationAction } from "./IForm";
+import { IValues } from "./general";
+import { FormFieldStates } from "./IForm";
 import { IUser } from "./IUser";
 
 // GENERIC HELPER
@@ -72,70 +72,3 @@ interface IFormStateCollaborationActionPatchServer {
     operations: any[]; // JSON Patch operations
     integrityCheck: string;
 }
-
-
-
-// COLLABORATION
-export interface IFormStateCollaborationActionValue extends IFormStateCollaborationAction {
-    type: "SET_VALUE";
-    value: unknown;
-    silent?: boolean;
-}
-
-export interface IFormStateCollaborationActionAddMultiple extends IFormStateCollaborationAction {
-    type: "ADD_VALUE_TO_MULTIPLE";
-    schemaPath: FieldPath;
-    value?: unknown;
-}
-
-export interface IFormStateCollaborationActionRemoveMultiple extends IFormStateCollaborationAction {
-    type: "REMOVE_VALUE_FROM_MULTIPLE";
-    schemaPath: FieldPath;
-    value?: unknown;
-}
-
-export interface IFormStateCollaborationActionFocus extends IFormStateCollaborationAction {
-    type: "SET_FOCUS";
-}
-
-export interface IFormStateCollaborationActionBlock extends IFormStateCollaborationAction {
-    type: "SET_BLOCK";
-    selectedKey?: string;
-}
-
-export type FormStateCollaborationActions = 
-    IFormStateCollaborationActionValue | 
-    IFormStateCollaborationActionAddMultiple | 
-    IFormStateCollaborationActionFocus |
-    IFormStateCollaborationActionBlock |
-    IFormStateCollaborationActionRemoveMultiple;
-
-export interface IFormStateServer {
-    collaborationId: string;
-    presence: Array<IFormEditor>;
-    collaborators: Array<IFormEditor>;
-    contextEvents: Array<FormStateCollaborationActions>;
- }
-
-export type  CollaborationEventsClient = {
-    presence: {user: IUser, collaborationId: string, formId: string};
-    event: {collaborationId: string, formId: string, action: FormStateCollaborationActions};
-    state: {collaborationId: string, formId: string, initialContent?: IValues};
-    
-
-
-
-    join: {collaborationId: string, formId: string, initialContent?: IValues};
-    leave: {collaborationId: string};
-    close: {collaborationId: string};
-};
-
-export type  CollaborationEventsServer = {
-    state: IFormStateServer;
-    presence: {collaborationId: string; editors: Array<IFormEditor>};
-    event: FormStateCollaborationActions;
-
-    
-    error: {collaborationId: string; type: string; message: string};
-    close: {collaborationId: string};
-};

@@ -8,17 +8,7 @@ import { generateFieldState } from './generateFieldState';
 import { ValidationError } from 'yup';
 import { untrackDeep } from '../../../utils/helper';
 import { getFieldValidation } from '../SchemaValidator';
-import { FieldPath, FormFieldStates, FormValidationModes, IFormFieldState, IFormState, IFormStateCollaborationActionAddMultiple, IFormStateCollaborationActionBlock, IFormStateCollaborationActionFocus, IFormStateCollaborationActionRemoveMultiple, IFormStateCollaborationActionValue, ISchema, IValues } from 'herp-types';
-
-
-// Use socket events also as context events
-// Data structure is everywhere the same: on context, socket as well client or server-side.
-export type FormStateCollaborationActions = 
-    Omit<IFormStateCollaborationActionValue, "collaborationId"> | 
-    Omit<IFormStateCollaborationActionAddMultiple, "collaborationId"> | 
-    Omit<IFormStateCollaborationActionFocus, "collaborationId"> | 
-    Omit<IFormStateCollaborationActionBlock, "collaborationId"> |
-    Omit<IFormStateCollaborationActionRemoveMultiple, "collaborationId">;
+import { FieldPath, FormFieldStates, FormValidationModes, IFormFieldState, IFormState, ISchema, IValues } from 'herp-types';
 
 
 // Some context actions not needed for collaboration
@@ -55,8 +45,53 @@ export type FormStateActions = {
     type: "SET_RENDERED_FIELDS";
     renderedFields: IFormState["renderedFields"];
     collaborators: IFormState["collaborators"];
-} |
-FormStateCollaborationActions;
+} | {
+    type: "SET_VALUE";
+    value: unknown;
+    silent?: boolean;
+    fieldPath: FieldPath;
+    userId?: string;
+    meta?: {[key: string]: unknown};
+    excluded?: boolean;
+    source: "local" | "server";
+} | {
+    type: "ADD_VALUE_TO_MULTIPLE";
+    schemaPath: FieldPath;
+    value?: unknown;
+    silent?: boolean;
+    fieldPath: FieldPath;
+    userId?: string;
+    meta?: {[key: string]: unknown};
+    excluded?: boolean;
+    source: "local" | "server";
+} | {
+    type: "REMOVE_VALUE_FROM_MULTIPLE";
+    schemaPath: FieldPath;
+    value?: unknown;
+    silent?: boolean;
+    fieldPath: FieldPath;
+    userId?: string;
+    meta?: {[key: string]: unknown};
+    excluded?: boolean;
+    source: "local" | "server";
+} | {
+    type: "SET_FOCUS";
+    silent?: boolean;
+    fieldPath: FieldPath;
+    userId?: string;
+    meta?: {[key: string]: unknown};
+    excluded?: boolean;
+    source: "local" | "server";
+} | {
+    type: "SET_BLOCK";
+    selectedKey?: string;
+    silent?: boolean;
+    fieldPath: FieldPath;
+    userId?: string;
+    meta?: {[key: string]: unknown};
+    excluded?: boolean;
+    source: "local" | "server";
+};
 
 const regExpEscape = (expression: string) => {
     return expression.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
@@ -451,6 +486,7 @@ const reducer = (state: IFormState , action: FormStateActions) => {
         doOnChange(newState);
     }
 
+    console.log("New State", newState);
     return newState;
 };
 

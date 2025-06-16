@@ -43,3 +43,5 @@ export * from './fields/IFieldKeyValue';
 export * from './fields/IFieldFilter';
 export * from './IUser';
 export * from './ITranslation';
+export * from './IFormCollaboration';
+export * from './ISharedDocument';

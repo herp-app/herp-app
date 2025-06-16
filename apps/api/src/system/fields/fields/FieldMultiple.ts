@@ -152,6 +152,11 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
             return undefined;
         }
 
+        // empty value when keep empty values
+        if (validationOptions.keepEmptyValues && Array.isArray(value) && value.length === 0) {
+            return [];
+        }
+
         // validate data
         let joi = Joi.array().items(
             Joi.any(),

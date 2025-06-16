@@ -89,13 +89,3 @@ export type FormFieldStates = {[key: string]: IFormFieldState}
 export interface IFormFieldsLayerState {
     fields: {[keys: string]: IFormFieldState};
 }
-
-export interface IFormStateCollaborationAction {
-    source: "local" | "server";
-    type: string;
-    fieldPath: FieldPath;
-    userId?: string;
-    collaborationId: string;
-    meta?: {[key: string]: unknown};
-    excluded?: boolean;
-}

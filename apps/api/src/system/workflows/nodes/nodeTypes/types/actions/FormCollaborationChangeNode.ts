@@ -84,11 +84,11 @@ export default class FormCollaborationChangeNode extends NodeType {
         const unchanged = deepOmit(input.unchanged.getValuesSave(), ["_id", "_hid"]);
 
        try {
-           const user = await this._job.createdBy.getPopulatedData();
-            const latestFormValues = deepOmit(await FormCollaborationResolver.getInstance().getValues(collaborationId, configuration.formId, user), ["_id", "_hid"]);
-            if (isEqual(latestFormValues, unchanged)) {
-                await FormCollaborationResolver.getInstance().setValue(collaborationId, configuration.formId, values, user, false);
-            }
+        //    const user = await this._job.createdBy.getPopulatedData();
+        //     const latestFormValues = deepOmit(await FormCollaborationResolver.getInstance().getValues(collaborationId, configuration.formId, user), ["_id", "_hid"]);
+        //     if (isEqual(latestFormValues, unchanged)) {
+        //         await FormCollaborationResolver.getInstance().setValue(collaborationId, configuration.formId, values, user, false);
+        //     }
        } catch (e) {
            this.logError(e.message, e);
        }
