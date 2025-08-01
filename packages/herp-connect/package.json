@@ -1,0 +1,27 @@
+{
+  "name": "herp-connect",
+  "version": "1.0.0",
+  "description": "",
+  "main": "./lib/HerpConnect.js",
+  "exports": {
+    ".": "./lib/HerpConnect.js"
+  },
+  "devDependencies": {
+    "@types/crypto-js": "^4.2.2",
+    "@types/jest": "^30.0.0",
+    "@types/node": "^24.0.4",
+    "jest": "^29.7.0",
+    "typescript": "latest"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "jest"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.10.0",
+    "herp-types": "workspace:*"
+  }
+}
