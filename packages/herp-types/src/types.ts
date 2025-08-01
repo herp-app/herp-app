@@ -45,3 +45,4 @@ export * from './IUser';
 export * from './ITranslation';
 export * from './IFormCollaboration';
 export * from './ISharedDocument';
+export * from "./api";

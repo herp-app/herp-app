@@ -7,7 +7,9 @@ export interface IMicroservice extends IValues {
     bundle: string;
     name: string;
     label: string;
+    description?: string;
     host: string;
+    port: number;
     frontendURI?: string;
     installationChecksum?: string;
     installed?: boolean;
