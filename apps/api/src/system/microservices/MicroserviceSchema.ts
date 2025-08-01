@@ -6,6 +6,7 @@ import Microservice, { IMicroservice } from './Microservice';
 import FieldService from '../fields/FieldService';
 import SystemConfigurationService from '../configurations/SystemConfigurationService';
 import FieldMultiple from '../fields/fields/FieldMultiple';
+import FieldNumber from '../fields/fields/FieldNumber';
 
 /**
  * A Schema that handles Microservice
@@ -33,6 +34,19 @@ export default class MicroserviceSchema extends Schema {
                 name: 'host',
                 label: 'Host',
                 description: 'Hostname and path to the services endpoints',
+            }),
+        );
+
+
+        this.setField(
+            'port',
+            new FieldNumber({
+                type: 'field',
+                fieldType: 'number',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'port',
+                label: 'Port',
+                description: 'Port to the microservices webserver',
             }),
         );
 

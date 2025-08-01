@@ -2,6 +2,7 @@ import { FastifyInstance } from 'fastify';
 import MicroserviceResolver from '../../../resolvers/MicroserviceResolver';
 import { IMicroservice } from '../../../system/microservices/Microservice';
 import { buildQueryParameters } from '../../../system/utils/query/QueryUtils';
+import ServiceError from '../../../system/microservices/ServiceError';
 
 export function routeMicroservices(fastify: FastifyInstance) {
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
@@ -74,8 +75,16 @@ export function routeMicroservices(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            const microservices = await MicroserviceResolver.getInstance().getInstallInfos(request.params.id, request.User);
-            reply.status(200).send(microservices);
+            try {
+                const microservices = await MicroserviceResolver.getInstance().getInstallInfos(request.params.id, request.User);
+                reply.status(200).send(microservices);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    reply.status(503).send(e);
+                    return;
+                }
+                throw e;
+            }
         },
     });
 

@@ -217,7 +217,7 @@ class ContentResolver {
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: `Content__${bundleName}__${entity}`,
             actions: ["read"]
         });
         
@@ -405,17 +405,18 @@ class ContentResolver {
 
     public async deleteContent(args: {user: User, bundle: string, entity: string, id: string}): Promise<IValues> {
         const {user, bundle, entity, id} = args;
+        const bundleName = this._getBundleName(bundle);
         const permissionDelete = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: `Content__${bundleName}__${entity}`,
             actions: ["delete"]
         });
 
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: `Content__${bundleName}__${entity}`,
             actions: ["read"]
         });
 

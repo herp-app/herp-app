@@ -11,6 +11,7 @@ import FormCollaborationEventNode from "../system/workflows/nodes/nodeTypes/type
 import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
 import { isEqual } from "lodash";
 import HerpId from "../system/utils/idProvider/IdProvider";
+import FormService from "../system/forms/FormService";
 
 export interface IFormEditor {
     userId: HerpId;
@@ -56,6 +57,58 @@ class FormCollaborationResolver {
         }
 
         return FormCollaborationResolver.instance;
+    }
+
+
+    public async getCollaboration(params: {
+        collaborationId: string, 
+        formId: string, 
+        initialContent?: IValues, 
+        user: User,
+    }): Promise<FormCollaboration> {  
+        const {collaborationId, user, formId} = params;
+        const roles = await user.getRoles();
+
+         // check join permission
+        PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
+    
+        const collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
+
+        if (!collaboration.permissionToChange) {
+            await collaboration.setPermissionToChange(this.permissionChange);
+        }
+
+        if (!collaboration.permissionToRead) {
+            await collaboration.setPermissionToRead(this.permissionRead);
+        }
+
+        // get permissions for content of collaboration
+        const form = await FormService.getInstance().getFormById(formId);
+        const formEntity = await form.entity.getPopulatedData();
+        const formBundle = await formEntity.bundle.getPopulatedData();
+
+        if (!collaboration.permissionContentRead) {
+            const contentReadPermission  = PermissionService.getInstance().createPermission({
+                label: "Content Permission",
+                type: "allow",
+                schema: `Content__${formBundle.name}__${formEntity.name}`,
+                actions: ["read"]
+            });
+
+            collaboration.setPermissionContentRead(contentReadPermission);
+        }
+
+        if (!collaboration.permissionContentChange) {
+            const contentUpdatePermission  = PermissionService.getInstance().createPermission({
+                label: "Content Permission",
+                type: "allow",
+                schema: `Content__${formBundle.name}__${formEntity.name}`,
+                actions: ["update"]
+            });
+            collaboration.setPermissionContentChange(contentUpdatePermission);
+        }
+
+        return collaboration;
     }
 
     // /**

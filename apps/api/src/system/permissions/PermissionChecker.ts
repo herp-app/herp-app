@@ -331,8 +331,6 @@ export default class PermissionChecker {
             });
         }
 
-
-
         return paths;
     }
 

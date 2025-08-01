@@ -61,7 +61,7 @@ describe("Tests FormCollaborationEventNode", () => {
         await test.beforeAll();
         await NodeTypeService.getInstance().init();
         test.spy(NodeTypeService.getInstance(), "getNodeTypeMetaById");
-        test.spy(FormCollaborationResolver.getInstance(), "setValue");
+        // test.spy(FormCollaborationResolver.getInstance(), "setValue");
         await FormService.getInstance().init();
     });
     beforeEach(async () => {

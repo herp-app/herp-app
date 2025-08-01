@@ -65,8 +65,14 @@ class ContentService {
         if (!bundle) {
             throw new Error(`Error: Wrong data! Bundle ${bundleId} does not exist.`);
         }
+
+        const schema = this._contentSchemas.find(currentSchema => currentSchema.bundle === bundle.name && currentSchema.entity === entity);
+
+        if (!schema) {
+            throw new Error(`Error: Wrong data! Schema with Bundle ${bundleId} and Entity ${entity} does not exist.`);
+        }
         
-        return this._contentSchemas.find(currentSchema => currentSchema.bundle === bundle.name && currentSchema.entity === entity);
+        return schema;
     }
 
     private _getCollectionName(bundleId: string | ReferenceValue<"Bundle">, entity: string): string {

@@ -12,11 +12,11 @@ type ChangeListenerCallback = (patch: IPatchServer) => void;
 type SyncListenerCallback = (patch: ISyncDocumentServer) => void;
 type PresenceChangeListenerCallback = (present: ISyncDocumentPresent[]) => void;
 
-export default class SharedDocumentUser {
+export default class SharedDocumentUser<D extends IValues = IValues> {
 
-    private _main: SharedDocumentInstance;
+    protected _main: SharedDocumentInstance;
     private _user: User;
-    private _roles: Array<Role>;
+    protected _roles: Array<Role>;
     private _document: IValues = {_hid: ""};
     private _version: number = 0;
     private _patchHistory: IPatchServer[] = [];
@@ -46,6 +46,9 @@ export default class SharedDocumentUser {
     }
 
     
+    /**
+     * Leaving the document cleans up everything
+     */
     public leave() {
         if (this._main) {
             this._main.leave(this._user);
@@ -57,26 +60,36 @@ export default class SharedDocumentUser {
         this._document = undefined;
     }
 
+
+    /**
+     * in case path History is out of version then a complete document sync can be done.
+     * @returns 
+     */
     public syncDocument() {
         if (!this._main) {
             return;
         }
 
+        console.log("======== Sync Document ==========")
+
         this._document = this._main.document;
         if (this._permissionCheckerToChange) {
             this._document = this._permissionCheckerToRead.applyPermissionOnContent(this._main.document);
         }
+        this._document = this._alterSyncDocumentWithPermission(this._document as D);
+
         this._version = this._main.version;
 
         this._patchHistory = this._main.patchHistory.map(patch => {
             const newPatch = {
                 ...patch,
-                operations: this._patchOperationsWithPermission(patch),
+                operations: this._patchOperationsWithReadPermission(patch),
                 integrityCheck: "",
             };
 
             return newPatch;
         });
+
         if (this._patchHistory.length > 0) {
             this._patchHistory[this._patchHistory.length - 1].integrityCheck = this.getStateHash();
         }
@@ -90,10 +103,17 @@ export default class SharedDocumentUser {
     }
 
 
-    public getDocument(): IValues {
-        return structuredClone(this._document);
+    public getDocument(): D {
+        return structuredClone(this._document) as D;
     }
 
+
+    /**
+     * Actively path the document by giving it down to the main. Main will then patch the children including the patching child
+     * When permission is set it will also prove patch to be allowed
+     * @param patch 
+     * @returns 
+     */
     public patch(patch: IPatchClient) {
         // Check sync with main
         if (this._version !== this._main.version) {
@@ -107,16 +127,22 @@ export default class SharedDocumentUser {
             }
 
             let documentToCheck =  this._main.document;
-            jsonPatch.applyPatch(documentToCheck, patch.operations);
-            const fieldPaths = this._permissionCheckerToChange.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
-
-            for (const [index, operation] of patch.operations.entries()){
-                if (fieldPaths.includes(operation.path)) {
-                    patch.operations.splice(index);
+            try {
+                jsonPatch.applyPatch(documentToCheck, patch.operations);
+                const fieldPaths = this._permissionCheckerToChange.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
+    
+                for (const [index, operation] of patch.operations.entries()){
+                    if (fieldPaths.includes(operation.path)) {
+                        patch.operations.splice(index);
+                    }
                 }
-            }
 
+            } catch (e) {
+                this.syncDocument();
+            }
         }
+
+        this._alterPatchWithChangePermission(patch);
 
 
         if (patch.operations.length > 0) {
@@ -124,19 +150,25 @@ export default class SharedDocumentUser {
         }
     }
 
+
+    /**
+     * Applies the latest patches from the main document by also checking permissions if given.
+     */
     public applyLatestPatches() {
 
         const patchesToApply = this._main.patchHistory.filter(p => p.fromVersion >= this._version);
 
         for (const patch of patchesToApply) {
             const newPatch = {
-                operations: this._patchOperationsWithPermission(patch),
+                operations: this._patchOperationsWithReadPermission(patch),
                 fromVersion: this._version,
                 toVersion: this._version + 1,
                 integrityCheck: "",
             };
 
-            jsonPatch.applyPatch(this._document, patch.operations);
+            if (patch.operations && patch.operations.length > 0) {
+                jsonPatch.applyPatch(this._document, patch.operations);
+            }
 
             newPatch.integrityCheck = this.getStateHash();
 
@@ -156,25 +188,73 @@ export default class SharedDocumentUser {
 
     }
 
-    private _patchOperationsWithPermission(patch: IPatchServer): IPatchServer["operations"] {
+
+    /**
+     * removes operations when path has no permission
+     * @param patch 
+     * @returns 
+     */
+    private _patchOperationsWithReadPermission(patch: IPatchServer): IPatchServer["operations"] {
         if (this._permissionCheckerToRead) {
             let documentToCheck =  this._main.document;
-            jsonPatch.applyPatch(documentToCheck, patch.operations);
-            const fieldPaths = this._permissionCheckerToRead.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
-
-            for (const [index, operation] of patch.operations.entries()){
-                if (fieldPaths.includes(operation.path)) {
-                    patch.operations.splice(index);
+            
+            try {
+                jsonPatch.applyPatch(documentToCheck, patch.operations);
+                
+                const fieldPaths = this._permissionCheckerToRead.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
+    
+                for (const [index, operation] of patch.operations.entries()){
+                    if (fieldPaths.includes(operation.path)) {
+                        patch.operations.splice(index);
+                    }
                 }
+            } catch (e) {
+                
+                console.log("Error in ", e, patch, documentToCheck);
             }
         }
+
+        this._alterPatchWithReadPermission(patch);
 
         return patch.operations;
     }
 
+    /**
+     * Enables custom permission logic 
+     * @param patch 
+     * @returns 
+     */
+    protected _alterPatchWithReadPermission(patch: IPatchServer): IPatchServer {
+        return patch;
+    }
+
+    /**
+     * Enables custom permission logic 
+     * @param patch 
+     * @returns 
+     */
+    protected _alterPatchWithChangePermission(patch: IPatchClient): IPatchClient {
+        return patch;
+    }
+
+    /**
+     * Enables custom permission logic for document syncing
+     * @param patch 
+     * @returns 
+     */
+    protected _alterSyncDocumentWithPermission(document: D): D {
+        return document;
+    }
+
+
+
+    /**
+     * Tell the document you are still here
+     */
     public pingPresent() {
         this._main.setPresence(this._user);
     }
+
 
     public setPresentUsers(users: ISyncDocumentPresent[]) {
         for (const callback of this._onPresentChangeListener) {

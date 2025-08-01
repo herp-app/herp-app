@@ -535,7 +535,7 @@ class MongoAdapter {
         if (filterQuery) {
             const filterValuesChanged: IValues = this._addMongoId(filterQuery);
             let filterValues: IValues = {};
-            for (const [key, value] of Object.entries(filterValuesChanged)) {
+            for (const [key, value] of Object.entries(filterValuesChanged.fields)) {
                 
                 const omittedValue = typeof value === "object" ? deepOmit(value as IValues, ["_id", "_hid"]) : value;
                 if (typeof omittedValue === "object" && Object.keys(omittedValue).length === 0) {

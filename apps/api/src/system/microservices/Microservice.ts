@@ -47,6 +47,7 @@ export default class Microservice extends BaseCollection {
     public readonly bundle: ReferenceValue<"Bundle">;
     public readonly label: string;
     public readonly host: string;
+    public readonly port: number;
     public readonly frontendURI: string;
     public readonly installationChecksum: string;
     public readonly installed: boolean;
@@ -61,6 +62,7 @@ export default class Microservice extends BaseCollection {
         this.name = this.values.name;
         this.label = this.values.label;
         this.host = this.values.host;
+        this.port = this.values.port;
         this.frontendURI = this.values.frontendURI;
         this.installationChecksum = this.values.installationChecksum;
         this.installed = this.values.installed;

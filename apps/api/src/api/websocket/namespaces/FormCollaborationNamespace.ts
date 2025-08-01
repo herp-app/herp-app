@@ -2,6 +2,7 @@ import { FormCollaborationEventsClient, FormCollaborationEventsServer, IPatchCli
 import FormCollaborationService from "../../../system/formsCollaboration/FormCollaborationService";
 import NamespaceSocket from "../NamespaceSocket";
 import { Socket } from "socket.io";
+import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver";
 
 
 /**
@@ -21,80 +22,87 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
     protected _socket(socket: Socket) {
         const roomName = socket.nsp.name.replace(/\/formCollaboration\//, '');
 
-        let room = FormCollaborationService.getInstance().getCollaboration(roomName);
-
         if (!socket.User) {
             return;
         }
 
 
-        room.join(socket.User).then(userDoc => {
-            const initialDocument = userDoc.getDocument();
-            socket.emit("document-init", {version: userDoc.version, document: initialDocument ?? {}});
-    
-            userDoc.onChange((patch) => {
-                socket.emit("document-patch", userDoc.patchHistory[userDoc.patchHistory.length - 1]);
-            });
-            
-            userDoc.onSync((sync) => {
-                socket.emit("sync-2", sync);
-            });
-    
-    
-            userDoc.onPresentChange((users) => {
-                socket.emit("presence-update", users);
-            });
-    
-            userDoc.pingPresent();
-            
-            // first Room opener can send default document state. Server will use this as the starting point of single source of truth
-            // you can still set document before on server side and then document-default will be ignored.
-            socket.on("document-default", (document) => {
-                room.setInitialDocument(document);
-            });
-    
-    
-            // Patch handling
-            socket.on("document-patch", (patch: IPatchClient) => {
-                if (!patch) {
-                    return;
-                }
-    
-                if (userDoc.getDocument()) {
-                    userDoc.patch(patch);
-                }
-            });
-    
-            socket.on("sync-1", (clientStateHash) => {
-                if (userDoc.getDocument()) {
-                    if (userDoc.getStateHash() !== clientStateHash) {
-                        socket.emit("sync-2", {version: userDoc.version, document: userDoc.getDocument()});
-                    }
-                }
-            });
-    
-            socket.on("presence-ping", () => {
-                userDoc.pingPresent();
-            });
-
-            socket.on("set-values", () => {
-                userDoc.setValues({_hid: ""});
-            });
-    
-            // Disconnecting
-            socket.on("disconnect", async (reason, details) => {
-                if (userDoc) {
-                    userDoc.leave();
-                }
-    
-                // Check if document is without connection => remove
-                if (socket.nsp.sockets.size <= 0) {
-                    // remove room data from memory
-                    room.delete();
-                }
+        FormCollaborationResolver.getInstance().getCollaboration({
+            collaborationId: roomName,
+            user: socket.User,
+            formId: roomName.split("__")[0],
+        }).then((room) => {
+            room.join(socket.User).then(userDoc => {
+                const initialDocument = userDoc.getDocument();
+                socket.emit("document-init", {version: userDoc.version, document: initialDocument ?? {}});
+        
+                userDoc.onChange((patch) => {
+                    socket.emit("document-patch", userDoc.patchHistory[userDoc.patchHistory.length - 1]);
+                });
                 
+                userDoc.onSync((sync) => {
+                    socket.emit("sync-2", sync);
+                });
+        
+        
+                userDoc.onPresentChange((users) => {
+                    socket.emit("presence-update", users);
+                });
+        
+                userDoc.pingPresent();
+                
+                // first Room opener can send default document state. Server will use this as the starting point of single source of truth
+                // you can still set document before on server side and then document-default will be ignored.
+                socket.on("document-default", (document) => {
+                    room.setInitialDocument(document);
+                });
+        
+        
+                // Patch handling
+                socket.on("document-patch", (patch: IPatchClient) => {
+                    if (!patch) {
+                        return;
+                    }
+        
+                    if (userDoc.getDocument()) {
+                        userDoc.patch(patch);
+                    }
+                });
+        
+                socket.on("sync-1", (clientStateHash) => {
+                    if (userDoc.getDocument()) {
+                        if (userDoc.getStateHash() !== clientStateHash) {
+                            socket.emit("sync-2", {version: userDoc.version, document: userDoc.getDocument()});
+                        }
+                    }
+                });
+        
+                socket.on("presence-ping", () => {
+                    userDoc.pingPresent();
+                });
+    
+                socket.on("set-values", () => {
+                    userDoc.setValues({_hid: ""});
+                });
+        
+                // Disconnecting
+                socket.on("disconnect", async (reason, details) => {
+                    if (userDoc) {
+                        userDoc.leave();
+                    }
+        
+                    // Check if document is without connection => remove
+                    if (socket.nsp.sockets.size <= 0) {
+                        // remove room data from memory
+                        room.delete();
+                    }
+                    
+                });
             });
         });
+
+
+
 
 
     }

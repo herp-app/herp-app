@@ -2,7 +2,7 @@ import Schema from "../../system/schemas/Schema";
 import SchemaBase from "../../system/schemas/SchemaBase";
 import SchemaService from "../../system/schemas/SchemaService";
 import User, { IUser } from "../../system/user/User";
-import * as jsonpatch from "fast-json-patch";
+import * as jsonPatch from "fast-json-patch";
 import { createHash } from "crypto";
 import { IValues } from "../../system/fields/BaseCollection";
 import SharedDocumentUser from "./SharedDocumentUser";
@@ -23,7 +23,7 @@ export interface ISyncDocumentServer extends OverrideKeys<ISyncDocumentServerBas
 
 type DeleteListenerCallback = (room: SharedDocumentInstance) => void;
 
-export default class SharedDocumentInstance<U extends SharedDocumentUser = SharedDocumentUser> {
+export default class SharedDocumentInstance<D extends IValues = IValues, U extends SharedDocumentUser = SharedDocumentUser<D>> {
 
     private _schema: SchemaBase;
     private _name: string;
@@ -67,15 +67,27 @@ export default class SharedDocumentInstance<U extends SharedDocumentUser = Share
         return this._permissionToRead;
     }
 
-    public async setPermissionToChange(permission: Permission) {
-       this._permissionToChange = permission;
+    get users() {
+        return this._users;
+    }
 
-       for (const [, userDoc] of this._users) {
+    public async setPermissionToChange(permission: Permission) {
+        if (this._permissionToChange) {
+            return;
+        }
+
+        this._permissionToChange = permission;
+
+        for (const [, userDoc] of this._users) {
             await userDoc.loadPermissions();
         }
     }
 
     public async setPermissionToRead(permission: Permission) {
+        if (this._permissionToRead) {
+            return;
+        }
+
         this._permissionToRead = permission;
 
         for (const [, userDoc] of this._users) {
@@ -152,13 +164,13 @@ export default class SharedDocumentInstance<U extends SharedDocumentUser = Share
             }
 
             let documentToCheck =  this.document;
-            jsonpatch.applyPatch(documentToCheck, patch.operations);
+            jsonPatch.applyPatch(documentToCheck, patch.operations);
 
             // validate
             try {
-                const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
+                const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});                
             
-                const diff = jsonpatch.compare(this._document, doc.getValuesSave());
+                const diff = jsonPatch.compare(this._document, doc.getValuesSave());
                 
                 this._document = doc.getValuesSave();
 
