@@ -20,5 +20,11 @@
       "cache": false,
       "persistent": true
     }
-  }
+  },
+  "workspaces": [
+    "apps/*",
+    "apps/**",
+    "packages/*",
+    "packages/**"
+  ]
 }
