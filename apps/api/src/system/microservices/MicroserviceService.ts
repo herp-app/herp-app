@@ -17,6 +17,7 @@ import { Query } from 'mingo';
 import { IPermission } from '../permissions/Permission';
 import Filter from '../filters/Filter';
 import ContentService from '../content/ContentService';
+import { IMicroserviceTaskResponse } from 'herp-types';
 
 export interface IMicroserviceInstallation {
     configurations: Array<{
@@ -109,7 +110,7 @@ class MicroserviceService {
     private async _requestInstallation(microservice: Microservice) {
         // make request to microservice about installation
         const response = await Axios.get<IMicroserviceInstallation>(`http://${microservice.host}:${microservice.port}/install`).catch((e) => {
-            throw new ServiceError('noConnection', e.message);
+            throw new ServiceError('noConnection', "no connection to service");
         });
 
         // check if response is valid
@@ -326,6 +327,44 @@ class MicroserviceService {
      */
     getMicroserviceById(id: string): Microservice {
         return this._microservices.find(microservice => microservice._hid.toString() === id);
+    }
+
+
+    /**
+     * gets status information from a task of a service
+     *
+     * @param {string} id identification of an registered microservice
+     * @return {*}  {Microservice}
+     * @memberof MicroserviceService
+     */
+    public async getTaskStatus(id: string, taskName: string): Promise<IMicroserviceTaskResponse<any>> {
+        const microservice = this._getMicroserviceById(id);
+        const task = microservice.endpoints.find(e => e.task && e.task.name === taskName);
+
+        console.log("Path", `http://${microservice.host}:${microservice.port}${task.task.path}`);
+        const response = await Axios.get<IMicroserviceTaskResponse<any>>(`http://${microservice.host}:${microservice.port}${task.task.path}`).catch((e) => {
+            throw new ServiceError('noConnection', "no connection to service");
+        });
+
+        return response.data;
+    }
+
+    /**
+     * starts a task of a microservice
+     *
+     * @param {string} id identification of an registered service
+     * @return {*}  {Microservice}
+     * @memberof MicroserviceService
+     */
+    public async startTask(id: string, taskName: string): Promise<IMicroserviceTaskResponse<any>> {
+        const microservice = this._getMicroserviceById(id);
+        const task = microservice.endpoints.find(e => e.task && e.task.name === taskName);
+
+        const response = await Axios.post<IMicroserviceTaskResponse<any>>(`http://${microservice.host}:${microservice.port}${task.task.path}`, {}).catch((e) => {
+            throw new ServiceError('noConnection', "no connection to service");
+        });
+
+        return response.data;
     }
 }
 

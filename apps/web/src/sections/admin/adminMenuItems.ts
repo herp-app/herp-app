@@ -208,7 +208,7 @@ const adminMenuItems: Array<IMenu> = [
         type: "menu",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Services",
-        name: "microservices",
+        name: "services",
         icon: "dns",
         parents: ["Menu.639830ae97358f8ef3d26835"],
         action: {
@@ -217,7 +217,26 @@ const adminMenuItems: Array<IMenu> = [
                 _hid: "",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 type: "admin",
-                name: "microservices",
+                name: "services",
+            },
+        }
+    },
+    {
+        _hid: "Menu.689b4d4c5e6279930b17661e",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Manage",
+        name: "serviceManage",
+        parents: ["Menu.61361807e9326b85feae18e2"],
+        hiddenInLeftSidebar: true,
+        icon: "arrow_forward",
+        action: {
+            _hid: "Field__block__fields.689b4d69495e64ae21c5fa2e",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "serviceManage",
             },
         }
     },

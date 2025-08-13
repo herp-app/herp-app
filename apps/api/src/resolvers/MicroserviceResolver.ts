@@ -27,6 +27,13 @@ const permissionInstall = PermissionService.getInstance().createPermission({
     actions: ['install'],
 });
 
+const permissionTasks = PermissionService.getInstance().createPermission({
+    label: 'Run a task of a microservice',
+    type: "allow",
+    schema: `Microservice`,
+    actions: ['task'],
+});
+
 /**
  * Service singleton to work with menus
  *
@@ -92,6 +99,25 @@ class MicroserviceResolver {
     }
 
     /**
+     * Returns a specific Service by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Service>}
+     * @memberof MicroserviceResolver
+     */
+    public async getServiceById(id: string, user: User): Promise<Partial<IMicroservice>> {
+        const roles = await user.getRoles();
+
+        // check general read permission
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const service = MicroserviceService.getInstance().getMicroserviceById(id);
+
+        return  service ? permissionReadChecker.applyPermissionOnContent(service) : undefined;
+    }
+
+    /**
      * register a new microservice in the system with permission check
      *
      * @param {IMicroservice} microserviceConfiguration
@@ -133,6 +159,44 @@ class MicroserviceResolver {
         return await MicroserviceService.getInstance().installMicroservice(id);
     }
 
+
+    /**
+     * Checks the status of a specific task of a service
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof MicroserviceResolver
+     */
+    public async getTaskStatus(id: string, taskName: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return await MicroserviceService.getInstance().getTaskStatus(id, taskName);
+    }
+
+
+    /**
+     * Checks the status of a specific task of a service
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof MicroserviceResolver
+     */
+    public async startTask(id: string, taskName: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return await MicroserviceService.getInstance().startTask(id, taskName);
+    }
+    
+
+    /**
+     * Returns the schema of a microservice
+     * @param user 
+     * @returns 
+     */
     public async getMicroserviceSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
         const schema = new MicroserviceSchema();
 

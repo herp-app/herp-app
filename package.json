@@ -3,7 +3,7 @@
   "version": "0.0.1",
   "description": "The software solution to digitalize your company",
   "main": "index.js",
-  "packageManager": "pnpm@8.15.4",
+  "packageManager": "pnpm@10.14.0",
   "workspaces": [
     "packages/*",
     "apps/*"
@@ -25,13 +25,13 @@
   },
   "homepage": "https://herp.app",
   "devDependencies": {
-    "dotenv-cli": "^7.3.0",
-    "nyc": "^15.1.0",
+    "dotenv-cli": "^10.0.0",
+    "nyc": "^17.1.0",
     "ts-node": "^10.9.2",
-    "turbo": "^2.4.4"
+    "turbo": "^2.5.5"
   },
   "dependencies": {
-    "@changesets/cli": "^2.27.1",
+    "@changesets/cli": "^2.29.5",
     "y-socket.io": "^1.1.3"
   }
 }

@@ -10,17 +10,6 @@ import { OverrideKeys } from "../utils/TypescriptHelpers";
 
 export interface IMicroservice extends OverrideKeys<IMicroserviceBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    endpoints: [
-        {
-            _hid?: HerpId;
-            path: string;
-            timeout?: number;
-            configuration?: ISchema;
-            inputs?: NodeTypePort;
-            outputs?: NodeTypePort;
-        },
-    ];
-    
 }> {}
 
 

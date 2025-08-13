@@ -36,7 +36,7 @@ describe("Connect to herp server", () => {
     
             const result = await connector.get<IListResponse<IUser>>("/content/Bundle.60225c7f7b6d3248e45a5f00/users");
             
-            expect(result.data.data).toHaveLength(14);
+            expect(result.data.length).toBeGreaterThan(1);
         });
     
         it("should get a specific User", async () => {

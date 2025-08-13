@@ -11,5 +11,5 @@
   "include": [
     "src/**/**.ts",
     "test/**/**.ts"
-, "../herp-microservice/src/HerpMicroservice.ts"  ],
+  ],
 }

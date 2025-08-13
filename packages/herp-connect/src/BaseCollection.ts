@@ -5,7 +5,7 @@ import HerpConnect from "./HerpConnect";
 
 export default class BaseCollection<T extends IValues> {
 
-    private _hid: string;
+    public readonly _hid: string;
     private _values: T;
     private _bundle: string;
     private _entity: string;

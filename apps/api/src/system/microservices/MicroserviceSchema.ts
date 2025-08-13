@@ -7,6 +7,7 @@ import FieldService from '../fields/FieldService';
 import SystemConfigurationService from '../configurations/SystemConfigurationService';
 import FieldMultiple from '../fields/fields/FieldMultiple';
 import FieldNumber from '../fields/fields/FieldNumber';
+import { optional } from 'joi';
 
 /**
  * A Schema that handles Microservice
@@ -117,56 +118,127 @@ export default class MicroserviceSchema extends Schema {
                 },
                 items: {
                     type: 'field',
-                    fieldType: 'document',
+                    fieldType: 'block',
                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                     name: 'endpoint',
                     label: 'Endpoint',
-                    description: 'A single endpoint with input and output data structure',
+                    description: 'A single endpoint for different purposes',
                     fields: {
-                        path: {
+                        task: {
                             type: 'field',
-                            fieldType: 'string',
+                            fieldType: 'document',
                             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'path',
-                            label: 'Path',
-                            description: 'The path on the host to reach this endpoint',
-                        },
-                        timeout: {
-                            type: 'field',
-                            fieldType: 'number',
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'timeout',
-                            label: 'timeout',
-                            optional: true,
-                            options: {
-                                suffix: "ms",
+                            name: 'task',
+                            label: 'Task',
+                            description: 'Endpoint for a administrational task',
+                            fields: {
+                                name: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'name',
+                                    label: 'Name',
+                                    description: 'Name of the task',
+                                },
+                                title: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'title',
+                                    label: 'Title',
+                                    description: 'Title of the task',
+                                },
+                                path: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'path',
+                                    label: 'Endpoint path',
+                                    description: 'Endpoint path of the service. Post to start, Get to request status, Delete to cancel task.',
+                                },
+                                confirmDialogTitle: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'confirmDialogTitle',
+                                    label: 'Confirm Dialog Title',
+                                    description: 'If filled a dialog appears to confirm the task before running.',
+                                    optional: true,
+                                },
+                                confirmDialogText: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'confirmDialogText',
+                                    label: 'Confirm Dialog Text',
+                                    description: 'If filled a dialog appears to confirm the task before running.',
+                                    optional: true,
+                                },
+                                confirmDialogButtonText: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'confirmDialogButtonText',
+                                    label: 'Confirm Dialog Button Text',
+                                    description: 'Only necessary when title or text is filled. This is the text of the confirm button.',
+                                    optional: true,
+                                },   
                             }
                         },
-                        configuration: {
-                            type: "field",
+                        node: {
+                            type: 'field',
+                            fieldType: 'document',
                             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'configuration',
-                            label: 'Endpoint Configuration',
-                            fieldType: 'schema',
-                            optional: true,
-                        },
-                        inputs: {
-                            type: "field",
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'inputs',
-                            label: 'Inputs',
-                            fieldType: 'keyValue',
-                            optional: true,
-                            items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
-                        },
-                        outputs: {
-                            type: "field",
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'outputs',
-                            label: 'Outputs',
-                            fieldType: 'keyValue',
-                            optional: true,
-                            items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
+                            name: 'node',
+                            label: 'Node',
+                            description: 'Endpoint for a workflow node action',
+                            fields: {
+                                path: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'path',
+                                    label: 'Path',
+                                    description: 'The path on the host to reach this endpoint',
+                                },
+                                timeout: {
+                                    type: 'field',
+                                    fieldType: 'number',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'timeout',
+                                    label: 'timeout',
+                                    optional: true,
+                                    options: {
+                                        suffix: "ms",
+                                    }
+                                },
+                                configuration: {
+                                    type: "field",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'configuration',
+                                    label: 'Endpoint Configuration',
+                                    fieldType: 'schema',
+                                    optional: true,
+                                },
+                                inputs: {
+                                    type: "field",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'inputs',
+                                    label: 'Inputs',
+                                    fieldType: 'keyValue',
+                                    optional: true,
+                                    items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
+                                },
+                                outputs: {
+                                    type: "field",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'outputs',
+                                    label: 'Outputs',
+                                    fieldType: 'keyValue',
+                                    optional: true,
+                                    items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
+                                },
+                            }
                         },
                     }
                 }

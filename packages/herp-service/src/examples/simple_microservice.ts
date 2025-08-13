@@ -1,5 +1,5 @@
-import HerpConnect, { ConnectionDetails } from "../../../herp-connect/src/HerpConnect";
-import HerpService from "../HerpService";
+import HerpConnect, { ConnectionDetails } from "herp-connect";
+import { HerpServiceInstance } from "../HerpService";
 import HerpServiceConfiguration from "../HerpServiceConfiguration";
 import * as Path from 'path';
 
@@ -23,7 +23,7 @@ const configuration = new HerpServiceConfiguration<{connection: ConnectionDetail
 const connector = new HerpConnect(configuration.get().connection);
 
 
-const microservice = new HerpService(connector, {
+const microservice = new HerpServiceInstance(connector, {
     _hid: "Microservice.6867700976f9340a279f395e",
     name: "example_simple_microservice",
     label: "Simple Microservice Example",
@@ -33,9 +33,7 @@ const microservice = new HerpService(connector, {
     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
     type: "microservice",
     version: "1.0.0",
-    endpoints: [{
-        path: "/data-endpoint",
-    }],
+    endpoints: [],
 }, {
     configurations: [],
     permissions: [

@@ -54,65 +54,65 @@ export default class MicroserviceNode extends NodeType {
     });
 
     public async onInit() {
-        // resolve microservices
-        const microservice = await (this.nodeConfiguration.configuration.microservice as ReferenceValue<"Microservice">).getPopulatedData();
+        // // resolve microservices
+        // const microservice = await (this.nodeConfiguration.configuration.microservice as ReferenceValue<"Microservice">).getPopulatedData();
 
-        if (!microservice.installed) {
-            await this.logError(`Microservice ${microservice.label} is not installed. Please install service first before using it in workflows`);
-            throw new Error(`Microservice ${microservice.label} is not installed. Please install service first before using it in workflows`);
-        }
+        // if (!microservice.installed) {
+        //     await this.logError(`Microservice ${microservice.label} is not installed. Please install service first before using it in workflows`);
+        //     throw new Error(`Microservice ${microservice.label} is not installed. Please install service first before using it in workflows`);
+        // }
         
-        const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);
+        // const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);
 
-        const newMetaData = {
-            ...(this.metaData.getValuesSave() as INodeTypeMeta),
-        } as INodeTypeMeta;
+        // const newMetaData = {
+        //     ...(this.metaData.getValuesSave() as INodeTypeMeta),
+        // } as INodeTypeMeta;
 
-        // Set inputs and outputs based on the endpoints configuration!
-        if (endpoint.inputs) {
-            newMetaData.inputs = endpoint.inputs;
-        }
+        // // Set inputs and outputs based on the endpoints configuration!
+        // if (endpoint.inputs) {
+        //     newMetaData.inputs = endpoint.inputs;
+        // }
 
-        if (endpoint.outputs) {
-            newMetaData.outputs = endpoint.outputs;
-        }
+        // if (endpoint.outputs) {
+        //     newMetaData.outputs = endpoint.outputs;
+        // }
 
-        this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
+        // this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
     }
 
 
     public async process(input: IPortsData, configuration: { microservice: ReferenceValue<"Microservice">, endpointId: string, configuration: IValues }) {
-        const microservice = await configuration.microservice.getPopulatedData();
+        // const microservice = await configuration.microservice.getPopulatedData();
 
-        const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);
+        // const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);
 
-        let postData: {[key: string]: IValues} = {};
-        for (const [port, data] of Object.entries(input)) {
-            postData[port] = data.getValuesSave();
-        }
+        // let postData: {[key: string]: IValues} = {};
+        // for (const [port, data] of Object.entries(input)) {
+        //     postData[port] = data.getValuesSave();
+        // }
 
-        // add configuration to post data
-        if (endpoint.configuration) {
-            const configurationSchema = new Schema("configuration").load(endpoint.configuration);
-            const configurationBaseCollection = configurationSchema.build(configuration.configuration);
-            postData.configuration = configurationBaseCollection.getValuesSave();
-        }
+        // // add configuration to post data
+        // if (endpoint.configuration) {
+        //     const configurationSchema = new Schema("configuration").load(endpoint.configuration);
+        //     const configurationBaseCollection = configurationSchema.build(configuration.configuration);
+        //     postData.configuration = configurationBaseCollection.getValuesSave();
+        // }
 
-        const result = await axios.post(
-            `${microservice.host}${Path.join("/", endpoint.path)}`,
-            postData,
-            { timeout: endpoint.timeout ? endpoint.timeout : 1000 },
-        );
+        // const result = await axios.post(
+        //     `${microservice.host}${Path.join("/", endpoint.path)}`,
+        //     postData,
+        //     { timeout: endpoint.timeout ? endpoint.timeout : 1000 },
+        // );
 
-        await this.log(`Executed microservice ${microservice.label} called endpoint: ${microservice.host}${Path.join("/", endpoint.path)}`);
+        // await this.log(`Executed microservice ${microservice.label} called endpoint: ${microservice.host}${Path.join("/", endpoint.path)}`);
 
-        let outputData = {};
-        for (const [port, iSchema] of Object.entries(endpoint.outputs)) {
-            const baseCollection = new Schema(port).load(iSchema).build(result.data[port]);
-            outputData[port] = baseCollection;
-        }
+        // let outputData = {};
+        // for (const [port, iSchema] of Object.entries(endpoint.outputs)) {
+        //     const baseCollection = new Schema(port).load(iSchema).build(result.data[port]);
+        //     outputData[port] = baseCollection;
+        // }
 
-        return outputData;
+        // return outputData;
        
     }
 }

@@ -6,6 +6,7 @@
   "exports": {
     ".": "./lib/HerpConnect.js"
   },
+  "types": "./src/HerpConnect.ts",
   "devDependencies": {
     "@types/crypto-js": "^4.2.2",
     "@types/jest": "^30.0.0",

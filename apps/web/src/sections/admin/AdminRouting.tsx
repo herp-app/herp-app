@@ -8,8 +8,9 @@ import WorkflowDesigner from "./designer/workflows/WorkflowDesigner";
 import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
 import EntityManage from "./entities/EntityManage";
-import MicroservicesSection from "./MicroservicesSection";
+import ServicesTableView from "./services/ServicesTableView";
 import WorkflowsSection from "./WorkflowsSection";
+import ServiceManage from "./services/ServiceManage";
 
 type Props = {
     link: IMenuLink;
@@ -40,8 +41,10 @@ export default function AdminRouting (props: Props) {
         case "formCreate":
             return <FormCreateForm />
 
-        case "microservices":
-            return <MicroservicesSection />
+        case "services":
+            return <ServicesTableView />
+        case "serviceManage":
+            return <ServiceManage />
 
         case "workflows":
             return <WorkflowsSection />
@@ -49,7 +52,7 @@ export default function AdminRouting (props: Props) {
             return <WorkflowDesigner />
         case "workflowAdd":
             return <WorkflowDesigner />
-
+        
         default:
             return <AdminSection />
     }

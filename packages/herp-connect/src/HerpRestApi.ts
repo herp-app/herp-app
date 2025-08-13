@@ -87,7 +87,7 @@ export default class HerpRestApi {
     public async post<T>(path: string, content: any, options?: RestOptions) {
         const result = await axios.post<T>(this._uri + path, content, {
             headers: {
-                Authorization: options?.authentication === false ? this._apiSignature("post", this._config.routePrefix + path)  : "",
+                Authorization: options?.authentication ? "" : this._apiSignature("post", this._config.routePrefix + path),
             }
         });
 

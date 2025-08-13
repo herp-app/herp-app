@@ -38,7 +38,6 @@ export default class HerpServiceConfiguration<C, N extends Record<string, Record
         //  setting defaults
         //
         if (defaultSettings) {
-            console.log("Defaults", defaultSettings);
             Nconf.defaults({service: defaultSettings});
         }
 

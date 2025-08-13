@@ -43,6 +43,28 @@ export function routeMicroservices(fastify: FastifyInstance) {
             });
         },
     });
+   
+    fastify.route<{Params: { id: string; }}>({
+        method: 'GET',
+        url: '/api/services/:id',
+        schema: {
+            description: 'Get a list of all services',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                id: { type: "string"}
+            },
+        },
+        handler: async function (request, reply) {
+            const service = await MicroserviceResolver.getInstance().getServiceById(request.params.id, request.User);
+            reply.status(200).send(service);
+        },
+    });
 
     fastify.route({
         method: 'POST',
@@ -80,8 +102,8 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 reply.status(200).send(microservices);
             } catch (e) {
                 if (e instanceof ServiceError) {
-                    reply.status(503).send(e);
-                    return;
+                    e.statusCode = 503;
+                    throw e;
                 }
                 throw e;
             }
@@ -107,6 +129,70 @@ export function routeMicroservices(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const microservices = await MicroserviceResolver.getInstance().installMicroservice(request.params.id, request.User);
             reply.status(200).send(microservices);
+        },
+    });
+
+
+    fastify.route<{ Params: { id: string; taskName: string } }>({
+        method: 'GET',
+        url: '/api/services/:id/task/:taskName',
+        schema: {
+            description: 'Get status of a task',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                id: { type: 'string' },
+                taskName: { type: 'string' },
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const microservices = await MicroserviceResolver.getInstance().getTaskStatus(request.params.id, request.params.taskName, request.User);
+                reply.status(200).send(microservices);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    e.statusCode = 503;
+                    throw e;
+                }
+                throw e;
+            }
+        },
+    });
+
+
+    fastify.route<{ Params: { id: string; taskName: string } }>({
+        method: 'POST',
+        url: '/api/services/:id/task/:taskName',
+        schema: {
+            description: 'Get status of a task',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                id: { type: 'string' },
+                taskName: { type: 'string' },
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const microservices = await MicroserviceResolver.getInstance().startTask(request.params.id, request.params.taskName, request.User);
+                reply.status(200).send(microservices);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    e.statusCode = 503;
+                    throw e;
+                }
+                throw e;
+            }
         },
     });
 

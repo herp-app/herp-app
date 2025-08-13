@@ -5,6 +5,7 @@
 /apps/api/serverconfig/*.json
 !**/serverconfig/config.example.json
 !**/serverconfig/config.test.json
+**/configuration/*.yml
 
 # Logs
 **/logs
