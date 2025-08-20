@@ -60,7 +60,7 @@ export default abstract class Field extends BaseCollection {
 
 
     static schemaRaw: Joi.ObjectSchema = Joi.object().keys({
-        _hid: Joi.string().optional(),
+        _hid: Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/).default(() => new HerpId("Field").toString()),
         type: Joi.string().required().label("Type"),
         bundle: Joi.custom((value) => {
             if (typeof value === "object" && !(value instanceof ReferenceValue)) {

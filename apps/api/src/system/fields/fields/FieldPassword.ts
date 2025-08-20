@@ -14,6 +14,7 @@ export interface IFieldPassword extends OverrideKeys<IFieldPasswordBase, {
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
+import HerpId from '../../utils/idProvider/IdProvider';
 
 
 /**
@@ -30,6 +31,7 @@ export default class FieldPassword extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__password").toString()),
             fieldType: Joi.string().valid('password').required(),
         })
         .id('FieldPassword');

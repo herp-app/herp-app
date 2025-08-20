@@ -41,6 +41,13 @@ it("", () => {
 //       })
 //     };
 //   });
+    // const nodeConfigurationValues: INodeConfiguration = {
+    //     name: "testNode",
+    //     nodeReference: new ReferenceValue("NodeTypeMeta.611a1662f66d33d7b937e69a'"),
+    //     configuration: {},
+    //     from: [],
+    //     to: [],
+    // };
 
 // describe("Tests FormCollaborationChangeNode", () => {
 //     const test = new TestSetup();

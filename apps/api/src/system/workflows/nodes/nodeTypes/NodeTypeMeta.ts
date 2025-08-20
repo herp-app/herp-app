@@ -10,14 +10,12 @@ export interface INodeTypeMeta extends IValues {
     bundle: string;
     name: string;
     label: string;
+    description?: string;
+    icon?: string;
     nodeType: NodeMetaType;
     configurationSchema?: ISchema;
-    inputs?: NodeTypePort;
-    outputs?: NodeTypePort;
-}
-
-export interface NodeTypePort {
-    [key: string]: ISchema;
+    staticInputs?: ISchema;
+    staticOutputs?: ISchema;
 }
 
 /**
@@ -39,8 +37,8 @@ export default class NodeTypeMeta extends BaseCollection {
     public readonly name: string;
     public readonly label: string;
     public readonly configurationSchema: ISchema;
-    public readonly inputs: INodeTypeMeta['inputs'];
-    public readonly outputs: INodeTypeMeta['outputs'];
+    public readonly staticInputs: INodeTypeMeta['staticInputs'];
+    public readonly staticOutputs: INodeTypeMeta['staticOutputs'];
     public readonly nodeType: NodeMetaType;
 
     constructor(values: INodeTypeMeta) {
@@ -49,8 +47,8 @@ export default class NodeTypeMeta extends BaseCollection {
         this.name = this.values.name;
         this.label = this.values.label;
         this.configurationSchema = this.values.configurationSchema;
-        this.inputs = this.values.inputs;
-        this.outputs = this.values.outputs;
+        this.staticInputs = this.values.staticInputs;
+        this.staticOutputs = this.values.staticOutputs;
         this.nodeType = this.values.nodeType;
     }
 

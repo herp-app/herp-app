@@ -35,6 +35,7 @@ export default class ContextsNamespace extends NamespaceSocket<ContextEventsClie
         socket.on("create", async (message) => {
              const newContext = await ContextResolver.getInstance().createContext({
                  data: {},
+                 root: message,
              }, socket.User);
 
             if (!this._socketContexts[socket.id]) {

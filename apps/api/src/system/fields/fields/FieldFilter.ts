@@ -13,6 +13,7 @@ export interface IFieldFilter extends OverrideKeys<MakeHidOptional<IFieldFilterB
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
+import HerpId from "../../utils/idProvider/IdProvider";
 
 
 
@@ -32,6 +33,7 @@ export default class FieldFilter extends Field {
     public readonly filterSchema: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__filter").toString()),
         fieldType: Joi.string().valid('filter').required(),
         filterSchema: Joi.string(),
         defaultValue: Joi.string().optional(),

@@ -4,6 +4,7 @@ import Field from '../Field';
 import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
 import SchemaStarter from '../../schemas/SchemaStarter';
 import ValidationError from '../../schemas/ValidationError';
+import HerpId from '../../utils/idProvider/IdProvider';
 
 import { IFieldEnumeration as IFieldEnumerationBase } from 'herp-types';
 import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
@@ -31,6 +32,7 @@ export default class FieldEnumeration extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__enumeration").toString()),
             fieldType: Joi.string().valid('enumeration').required().label("Field Type"),
             defaultValue: Joi.string().optional().label("Default Value"),
             items: Joi.object().pattern(Joi.string(), [Joi.string()]).label("Items").meta({fieldType: "keyValue"}),

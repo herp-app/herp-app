@@ -45,7 +45,7 @@ describe("Tests ValueNode", () => {
 
     const nodeConfigurationValues: INodeConfiguration = {
         name: "testNode",
-        nodeReference: new ReferenceValue("nodeTypeMeta.611a1662f66d33d7b937e69a'"),
+        nodeReference: new ReferenceValue("NodeTypeMeta.611a1662f66d33d7b937e69a'"),
         configuration: {
             schema: {
                 text: ConfigurationGenerator.fields.fieldString(),

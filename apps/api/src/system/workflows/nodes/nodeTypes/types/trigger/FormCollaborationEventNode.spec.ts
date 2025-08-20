@@ -49,7 +49,7 @@ describe("Tests FormCollaborationEventNode", () => {
 
     const nodeConfigurationValues: INodeConfiguration = {
         name: "testNode",
-        nodeReference: new ReferenceValue("nodeTypeMeta.6111155fe791ec17d464df45"),
+        nodeReference: new ReferenceValue("NodeTypeMeta.6111155fe791ec17d464df45"),
         configuration: {
             form: "Form.6135e6083239bb6ee38142c8", // Ref to the user edit form
         },
@@ -87,7 +87,7 @@ describe("Tests FormCollaborationEventNode", () => {
         node.scope = new Scope(null, null);
         const processSpy = jest.spyOn(node, "process");
         
-        const formId = new Schema("formId").load(node.metaData.inputs.formId).build({formId: nodeConfigurationValues.configuration.form, collaborationId: "myCollaborationId"});
+        const formId = new Schema("formId").load(node.metaData.staticInputs.formId).build({formId: nodeConfigurationValues.configuration.form, collaborationId: "myCollaborationId"});
 
         node.onInit(); // Trigger manually. This method is called on the createNodeType fabric method
         node.setInputData("changed", user);
@@ -111,7 +111,7 @@ describe("Tests FormCollaborationEventNode", () => {
         const node = new FormCollaborationEventNode(nodeConfiguration, job);
         node.scope = new Scope(null, null);
 
-        const formId = new Schema("formId").load(node.metaData.inputs.formId).build({formId: nodeConfigurationValues.configuration.form, collaborationId: "myCollaborationId"});
+        const formId = new Schema("formId").load(node.metaData.staticInputs.formId).build({formId: nodeConfigurationValues.configuration.form, collaborationId: "myCollaborationId"});
 
         const output = await node.onTriggerCheck({changed: user, formId}, {form: new ReferenceValue(nodeConfigurationValues.configuration.form)});
 
@@ -125,7 +125,7 @@ describe("Tests FormCollaborationEventNode", () => {
         const node = new FormCollaborationEventNode(nodeConfiguration, job);
         node.scope = new Scope(null, null);
 
-        const formId = new Schema("formId").load(node.metaData.inputs.formId).build({formId: "Form.6111155fe791ec17d464df45", collaborationId: "myCollaborationId"});
+        const formId = new Schema("formId").load(node.metaData.staticInputs.formId).build({formId: "Form.6111155fe791ec17d464df45", collaborationId: "myCollaborationId"});
 
 
         const output = await node.onTriggerCheck({changed: role, formId}, {form: new ReferenceValue(nodeConfigurationValues.configuration.form)});

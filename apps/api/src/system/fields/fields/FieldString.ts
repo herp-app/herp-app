@@ -14,6 +14,7 @@ export interface IFieldString extends OverrideKeys<IFieldStringBase, {
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
+import HerpId from "../../utils/idProvider/IdProvider";
 
 
 
@@ -32,6 +33,7 @@ export default class FieldString extends Field {
     public readonly defaultValue: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__string").toString()),
         fieldType: Joi.string().valid('string').required().label("Field Type"),
         defaultValue: Joi.string().optional().label("Default Value"),
     }).id('FieldString');

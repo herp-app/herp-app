@@ -175,7 +175,26 @@ class FormCollaborationResolver {
 
     //     FormCollaborationService.getInstance().closeCollaboration(collaborationId);
     // }
+
     
+            // // comes from workflow rewrite merge 
+            // this._workflowTriggerTimeout[message.collaborationId] = setTimeout(async () => {
+            //     try {
+            //         const partialFormData = await this._getValuesContent(message.collaborationId, user);
+            //         await WorkflowTriggerService
+            //             .getInstance()
+            //             .trigger(
+            //                 FormCollaborationEventNode, 
+            //                 {
+            //                     changed: partialFormData, 
+            //                     unchanged: this._workflowTriggerDataBefore[message.collaborationId], 
+            //                     formId: form._hid.toString(), 
+            //                     collaborationId: message.collaborationId,
+            //                 }, 
+            //                 user
+            //             );
+
+
 
     // /**
     //  * Get all data of a collaboration

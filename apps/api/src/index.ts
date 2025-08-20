@@ -51,7 +51,7 @@ process.on("unhandledRejection", (reason: any) => {
 });
 
 
-const start = async () => {
+const start = async ({config, db}) => {
     await MongoAdapter.getInstance().init();
 
     // Load all SystemConfigurations
@@ -133,4 +133,4 @@ Microservices(${microservices.length})`);
 
 
 // Start the server
-start();
+start({ config: serverConfigs, db: dbConfigs });

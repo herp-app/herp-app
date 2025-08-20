@@ -55,7 +55,7 @@ class NodeTest extends NodeType {
 
 const nodeConfigurationValues: INodeConfiguration = {
     name: "testNode",
-    nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844'"), // id does not matter because of mocks
+    nodeReference: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844'"), // id does not matter because of mocks
     configuration: {},
     from: [],
     to: [],
@@ -72,7 +72,7 @@ describe("Tests NodeType", () => {
         test.spy(NodeTypeService.getInstance(), "getNodeTypeMetaById");
 
         nodeTypeMeta = new NodeTypeMetaSchema().build({
-            _hid: 'nodeTypeMeta.60bebe3cbe2e9d6da93ce844',
+            _hid: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844',
             type: 'nodeTypeMeta',
             bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
             name: 'DebugNode',
@@ -89,7 +89,7 @@ describe("Tests NodeType", () => {
                     defaultValue: false,
                 } as IFieldBoolean,
             },
-            inputs: {
+            staticInputs: {
                 text: {
                     text: {
                         type: 'field',
@@ -255,7 +255,7 @@ describe("Tests NodeType", () => {
             ...nodeConfigurationValues,
             from: [
                 {
-                    address: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                    address: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                     source: "out",
                     destination: "text",
                 }
@@ -273,7 +273,7 @@ describe("Tests NodeType", () => {
         node.setInputData("data", data);
 
         expect(node.scope.requestDataFromNode).toHaveBeenCalledTimes(1);
-        expect(node.scope.requestDataFromNode).toHaveBeenLastCalledWith(new HerpId("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"), "out", ["testNode"]);
+        expect(node.scope.requestDataFromNode).toHaveBeenLastCalledWith(new HerpId("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"), "out", ["testNode"]);
         expect(node.isDone).toBeFalsy();
     });
 
@@ -283,7 +283,7 @@ describe("Tests NodeType", () => {
             ...nodeConfigurationValues,
             from: [
                 {
-                    address: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                    address: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                     source: "out",
                     destination: "text",
                 }
@@ -306,7 +306,7 @@ describe("Tests NodeType", () => {
         node.setInputData("data", data);
 
         expect(node.scope.requestDataFromNode).toHaveBeenCalledTimes(1);
-        expect(node.scope.requestDataFromNode).toHaveBeenLastCalledWith(new HerpId("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"), "out", ["testNode"]);
+        expect(node.scope.requestDataFromNode).toHaveBeenLastCalledWith(new HerpId("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"), "out", ["testNode"]);
         setTimeout(() => {
             expect(nodeProcessSpy).toHaveBeenCalledTimes(1);
             expect(node.isDone).toBeTruthy();
@@ -320,12 +320,12 @@ describe("Tests NodeType", () => {
             ...nodeConfigurationValues,
             from: [
                 {
-                    address: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                    address: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                     source: "out",
                     destination: "text",
                 },
                 {
-                    address: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                    address: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                     source: "out",
                     destination: "data",
                 },
@@ -375,7 +375,7 @@ describe("Tests NodeType", () => {
             ...nodeConfigurationValues,
             to: [
                 {
-                    address: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                    address: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                     source: "outText",
                     destination: "input",
                 }
@@ -408,7 +408,7 @@ describe("Tests NodeType", () => {
         setTimeout(() => {
             expect(nodeProcessSpy).toHaveBeenCalledTimes(1);
             expect(node.scope.sendDataToNode).toHaveBeenCalledTimes(1);
-            expect(node.scope.sendDataToNode).toHaveBeenLastCalledWith(new HerpId("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"), "input", data, ["testNode"]);
+            expect(node.scope.sendDataToNode).toHaveBeenLastCalledWith(new HerpId("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"), "input", data, ["testNode"]);
             expect(node.isDone).toBeTruthy();
             done();
         }, 100);
@@ -420,7 +420,7 @@ describe("Tests NodeType", () => {
             ...nodeConfigurationValues,
             to: [
                 {
-                    address: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                    address: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                     source: "outText",
                     destination: "input",
                 }

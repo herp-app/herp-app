@@ -41,6 +41,7 @@ export default class FieldReferenceBackwards extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__referenceBackwards").toString()),
             fieldType: Joi.string().valid('referenceBackwards').required(),
             reference: Joi.object({
                 field: Joi.string(),

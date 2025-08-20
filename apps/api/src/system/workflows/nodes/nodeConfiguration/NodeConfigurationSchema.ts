@@ -9,6 +9,7 @@ import FieldMultiple from "../../../fields/fields/FieldMultiple";
 import FieldDocument, { IFieldDocument } from "../../../fields/fields/FieldDocument";
 import NodeTypeService from "../nodeTypes/NodeTypeService";
 import FieldUnknown from "../../../fields/fields/FieldUnknown";
+import ReferenceValue from '../../../fields/fields/ReferenceValue';
 
 /**
  * A Schema that handles the NodeConfiguration
@@ -22,123 +23,78 @@ export default class NodeConfigurationSchema extends Schema {
         super('NodeConfiguration');
 
         this.setField(
-            'name',
+            'id',
             new FieldString({
                 type: 'field',
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 fieldType: 'string',
-                name: 'name',
-                label: 'Name',
+                name: 'id',
+                label: 'Id',
             }),
         );
 
         this.setField(
-            'nodeReference',
-            new FieldReference({
+            'position',
+            new FieldDocument({
                 type: 'field',
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                fieldType: 'reference',
-                name: 'nodeReference',
-                label: 'Node Reference',
-                reference: { type: 'nodeTypeMeta' },
-            }),
-        );
-
-        this.setField(
-            'configuration',
-            new FieldUnknown({
-                type: 'field',
-                fieldType: 'unknown',
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                name: 'configuration',
-                label: 'Configuration',
+                fieldType: 'document',
+                name: 'position',
+                label: 'Position',
                 optional: true,
-            }),
-        );
-
-        this.setField(
-            'from',
-            new FieldMultiple({
-                type: 'field',
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                fieldType: 'multiple',
-                name: 'from',
-                label: 'From',
-                optional: true,
-                items: {
-                    type: 'field',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    fieldType: 'document',
-                    name: 'from_settings',
-                    label: 'From settings',
-                    fields: {
-                        address: {
-                            type: 'field',
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            fieldType: 'reference',
-                            name: 'address',
-                            label: 'Address',
-                            reference: { type: 'NodeConfiguration' },
-                        } as IFieldReference,
-                        source: {
-                            type: 'field',
-                            fieldType: 'string',
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'source',
-                            label: 'Source',
-                        } as IFieldString,
-                        destination: {
-                            type: 'field',
-                            fieldType: 'string',
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'destination',
-                            label: 'Destination',
-                        } as IFieldString,
+                fields: {
+                    x: {
+                        type: 'field',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: 'number',
+                        name: 'x',
+                        label: 'X',
                     },
-                } as IFieldDocument,
+                    y: {
+                        type: 'field',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: 'number',
+                        name: 'y',
+                        label: 'Y',
+                    },
+                }
             }),
         );
 
         this.setField(
-            'to',
-            new FieldMultiple({
+            'data',
+            new FieldDocument({
                 type: 'field',
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                fieldType: 'multiple',
-                name: 'to',
-                label: 'To',
-                optional: true,
-                items: {
-                    type: 'field',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    fieldType: 'document',
-                    name: 'to_settings',
-                    label: 'To settings',
-                    fields: {
-                        address: {
-                            type: 'field',
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            fieldType: 'reference',
-                            name: 'address',
-                            label: 'Address',
-                            reference: { type: 'NodeConfiguration' },
-                        } as IFieldReference,
-                        source: {
-                            type: 'field',
-                            fieldType: 'string',
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'source',
-                            label: 'Source',
-                        } as IFieldString,
-                        destination: {
-                            type: 'field',
-                            fieldType: 'string',
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: 'destination',
-                            label: 'Destination',
-                        } as IFieldString,
+                fieldType: 'document',
+                name: 'data',
+                label: 'Node Data',
+                fields: {
+                    nodeReference: {
+                        type: 'field',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: 'reference',
+                        name: 'nodeReference',
+                        label: 'Node Reference',
+                        reference: { type: 'NodeTypeMeta' },
                     },
-                } as IFieldDocument,
+                    configurationData: {
+                        type: 'field',
+                        fieldType: 'unknown',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        name: 'configurationData',
+                        label: 'Configuration',
+                        optional: true,
+                    },
+                    inputData: {
+                        type: 'field',
+                        fieldType: 'unknown',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        name: 'inputData',
+                        label: 'Input',
+                        optional: true,
+                    },
+                }
             }),
         );
     }
@@ -151,23 +107,52 @@ export default class NodeConfigurationSchema extends Schema {
      * @memberof NodeTypeMetaSchema
      */
     build(data: INodeConfiguration, dataBeforeUpdate?: IValues): NodeConfiguration {
-        const configuration = NodeTypeService.getInstance().getNodeTypeMetaById(data.nodeReference.toString());
+        const configuration = NodeTypeService.getInstance().getNodeTypeMetaById(data.data.nodeReference instanceof ReferenceValue ? data.data.nodeReference.toString() : data.data.nodeReference._hid.toString());
 
-        if (configuration?.configurationSchema !== undefined) {
-            const isOptional = Object.values(configuration.configurationSchema).every((field) => field?.optional === true);
-            this.setField(
-                'configuration',
-                new FieldDocument({
-                    type: 'field',
-                    fieldType: 'document',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'configuration',
-                    label: 'Configuration of the node',
-                    fields: configuration.configurationSchema,
-                    optional: isOptional,
-                } as IFieldDocument),
-            );
-        }
+        this.setField(
+            'data',
+            new FieldDocument({
+                type: 'field',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: 'document',
+                name: 'data',
+                label: 'Node Data',
+                fields: {
+                    nodeReference: {
+                        type: 'field',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: 'reference',
+                        name: 'nodeReference',
+                        label: 'Node Reference',
+                        reference: { type: 'NodeTypeMeta' },
+                    },
+                    configurationData: configuration?.configurationSchema !== undefined ? {
+                        type: 'field',
+                        fieldType: 'document',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        name: 'configuration',
+                        label: 'Configuration of the node',
+                        fields: configuration.configurationSchema,
+                        optional: true,
+                    } : {
+                        type: 'field',
+                        fieldType: 'unknown',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        name: 'configurationData',
+                        label: 'Configuration',
+                        optional: true,
+                    },
+                    inputData: {
+                        type: 'field',
+                        fieldType: 'unknown',
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        name: 'inputData',
+                        label: 'Input',
+                        optional: true,
+                    },
+                }
+            }),
+        );
 
         const fieldsValues = super.build(data, dataBeforeUpdate);
         return new NodeConfiguration(fieldsValues.values as INodeConfiguration, new NodeConfigurationSchema().load(this.getDefinition()));

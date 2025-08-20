@@ -4,7 +4,6 @@ import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import { ISchema } from "../schemas/ISchema";
 import HerpId from "../utils/idProvider/IdProvider";
-import { NodeTypePort } from "../workflows/nodes/nodeTypes/NodeTypeMeta";
 import MicroserviceSchema from "./MicroserviceSchema";
 import { OverrideKeys } from "../utils/TypescriptHelpers";
 

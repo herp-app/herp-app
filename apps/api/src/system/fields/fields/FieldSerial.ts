@@ -15,6 +15,7 @@ export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
+import HerpId from '../../utils/idProvider/IdProvider';
 
 
 /**
@@ -32,6 +33,7 @@ export default class FieldSerial extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__serial").toString()),
             fieldType: Joi.string().valid('serial').required(),
             defaultValue: Joi.string().optional(),
             format: Joi.string().required(),

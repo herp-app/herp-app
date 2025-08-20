@@ -1,6 +1,6 @@
 import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
 import NodeType from '../../NodeType';
-import { ISchema, ValidationMode } from '../../../../../schemas/ISchema';
+import { ValidationMode } from '../../../../../schemas/ISchema';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
 import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
 import BaseCollection from '../../../../../fields/BaseCollection';
@@ -17,8 +17,8 @@ import ContentService from '../../../../../content/ContentService';
  * @extends {NodeType}
  */
 export default class ContentUpdateNode extends NodeType {
-    static metaDataSchema: INodeTypeMeta = {
-        _hid: 'nodeTypeMeta.636506b296ab2e13399d3f84',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.636506b296ab2e13399d3f84',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'ContentUpdateNode',
@@ -34,21 +34,19 @@ export default class ContentUpdateNode extends NodeType {
                 reference: { type: 'Entity' },
             } as IFieldReference,
         },
-        inputs: {
-            content: {
-                data: {
-                    type: 'field',
-                    fieldType: 'unknown',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
-                    optional: true,
-                } as IFieldUnknown,
-            } as ISchema,
+        staticInputs: {
+            data: {
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'input',
+                label: 'input',
+                optional: true,
+            } as IFieldUnknown,
         },
     };
 
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(ContentUpdateNode.metaDataSchema);
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(ContentUpdateNode.meta);
 
     public async onInit(): Promise<void> {
         

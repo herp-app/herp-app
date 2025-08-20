@@ -7,6 +7,7 @@ import FieldIndex from "./index";
 import * as _ from "lodash";
 import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError";
 import { StorageTypes } from "../../../adapters/MongoAdapter";
+import HerpId from "../../utils/idProvider/IdProvider";
 
 export interface IFieldSchema extends IField {
     defaultValue?: IValues;
@@ -25,6 +26,7 @@ export default class FieldSchema extends Field {
     public readonly storageType = StorageTypes.Object;
 
     static schemaRaw = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__schema").toString()),
         fieldType: Joi.string().valid('schema').required(),
         defaultValue: Joi.object().required().keys().pattern(/./, 
             Joi.any(),
@@ -177,6 +179,7 @@ export default class FieldSchema extends Field {
                             schemaName: this.name,
                         });
                     }
+                    output[fieldName] = joiFieldValidation.value;
                 } else {
                     throw new ValidationError({
                         path: [...this._path, fieldName], 

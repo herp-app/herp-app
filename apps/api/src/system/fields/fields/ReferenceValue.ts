@@ -184,8 +184,8 @@ export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> 
                     case 'bundle':
                         this._schema = SchemaLoader.default.getInstance().getSchema("bundle");
                         break;
-                    case 'nodemeta':
-                        this._schema = SchemaLoader.default.getInstance().getSchema("nodeMeta");
+                    case 'nodetypemeta':
+                        this._schema = SchemaLoader.default.getInstance().getSchema("nodeTypeMeta");
                     case 'layout':
                         this._schema = SchemaLoader.default.getInstance().getSchema("layout");
                         break;
@@ -276,13 +276,14 @@ export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> 
                         } 
                         loadedData = bundle;
                         break;
-                    case 'nodemeta':
+                    case 'nodetypemeta':
                         const NodeTypeMetaService = await import('../../workflows/nodes/nodeTypes/NodeTypeService');
                         const nodeType = NodeTypeMetaService.default.getInstance().getNodeTypeMetaById(this.toString());
-                        if (!bundle) {
-                            throw new Error(`The bundle ${this.toString()} could not be resolved. This reference does not exist`);
+                        if (!nodeType) {
+                            throw new Error(`The nodeTypeMeta ${this.toString()} could not be resolved. This reference does not exist`);
                         } 
                         loadedData = nodeType;
+                        break;
                     case 'layout':
                         const LayoutService = await import('../../layout/LayoutService');
                         const layout = LayoutService.default.getInstance().getLayoutById(this.toString());

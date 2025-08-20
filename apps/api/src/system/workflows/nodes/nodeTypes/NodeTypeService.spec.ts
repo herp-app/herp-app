@@ -16,7 +16,7 @@ jest.mock("./types", () => ({
     }),
     getAllNodeTypeMeta: jest.fn().mockImplementation(() => ([
         new NodeTypeMetaSchema().build({
-            _hid: 'nodeTypeMeta.60bebe3cbe2e9d6da93ce844',
+            _hid: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce844',
             type: 'nodeTypeMeta',
             bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
             name: 'nodeOne',
@@ -24,7 +24,7 @@ jest.mock("./types", () => ({
             nodeType: 'output',
         }),
         new NodeTypeMetaSchema().build({
-            _hid: 'nodeTypeMeta.60bebe3cbe2e9d6da93ce845',
+            _hid: 'NodeTypeMeta.60bebe3cbe2e9d6da93ce845',
             type: 'nodeTypeMeta',
             bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
             name: 'nodeTwo',
@@ -66,7 +66,7 @@ describe("Tests NodeTypeService", () => {
         const nodeTypeService = NodeTypeService.getInstance();
         nodeTypeService.init();
 
-        const nodeTypeList = nodeTypeService.getAllNodeTypes();
+        const nodeTypeList = nodeTypeService.getAllNodeTypesMeta();
 
         expect(nodeTypeList).toHaveLength(2);
     });
@@ -75,7 +75,7 @@ describe("Tests NodeTypeService", () => {
         const nodeTypeService = NodeTypeService.getInstance();
         nodeTypeService.init();
 
-        const nodeType = nodeTypeService.getNodeTypeMetaById("nodeTypeMeta.60bebe3cbe2e9d6da93ce845");
+        const nodeType = nodeTypeService.getNodeTypeMetaById("NodeTypeMeta.60bebe3cbe2e9d6da93ce845");
 
         expect(nodeType).toBeDefined();
         expect(nodeType.name).toEqual("nodeTwo");
@@ -89,7 +89,7 @@ describe("Tests NodeTypeService", () => {
         const output = nodeTypeService.buildNodeTypeInstance(
             new NodeConfigurationSchema().build({
                 name: "tester",
-                nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                nodeReference: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                 configuration: {},
                 from: [],
                 to: [],

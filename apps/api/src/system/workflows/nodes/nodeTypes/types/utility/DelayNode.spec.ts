@@ -44,7 +44,7 @@ describe("Tests DelayNode", () => {
 
     const nodeConfigurationValues: INodeConfiguration = {
         name: "testNode",
-        nodeReference: new ReferenceValue("nodeTypeMeta.60bed8d698467391d6105d01'"),
+        nodeReference: new ReferenceValue("NodeTypeMeta.60bed8d698467391d6105d01'"),
         configuration: {
             delay: 500,
         },

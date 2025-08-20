@@ -7,6 +7,7 @@ import ContextSchema from "./ContextSchema";
 export interface IContext extends IValues {
     owner: ReferenceValue<"User">;
     data: IContextData;
+    root?: boolean;
     createdBy: ReferenceValue<"User">;
     createdAt: Date;
     updatedBy: ReferenceValue<"User">;

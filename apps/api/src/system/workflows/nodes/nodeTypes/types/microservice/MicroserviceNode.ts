@@ -1,8 +1,8 @@
-import NodeTypeMeta, { INodeTypeMeta, NodeTypePort } from '../../NodeTypeMeta';
+import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
 import NodeType from '../../NodeType';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
 import { IFieldString } from '../../../../../fields/fields/FieldString';
-import BaseCollection, { IValues } from '../../../../../fields/BaseCollection';
+import { IValues } from '../../../../../fields/BaseCollection';
 import axios from 'axios';
 import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
 import { IPortsData } from '../../../../IWorkflow';
@@ -17,13 +17,13 @@ import Schema from '../../../../../schemas/Schema';
  * @extends {NodeType}
  */
 export default class MicroserviceNode extends NodeType {
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build({
-        _hid: 'nodeTypeMeta.61923fb7341d098c5ea2ede9',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.61923fb7341d098c5ea2ede9',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'MicroserviceNode',
         label: 'Fetches data from a microservice endpoint',
-        nodeType: 'output',
+        nodeType: 'microservice',
         configurationSchema: {
             microservice: {
                 type: 'field',
@@ -51,7 +51,8 @@ export default class MicroserviceNode extends NodeType {
                 optional: true,
             }
         },
-    });
+    };
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(MicroserviceNode.meta);
 
     public async onInit() {
         // // resolve microservices

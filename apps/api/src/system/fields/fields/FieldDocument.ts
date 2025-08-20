@@ -23,6 +23,7 @@ import FieldReferenceMultiple from "./FieldReferenceMultiple";
 import ReferenceValue from "./ReferenceValue";
 import { IFieldDocument as IFieldDocumentBase } from 'herp-types';
 import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import HerpId from "../../utils/idProvider/IdProvider";
 
 type KeyValue = {[key: string]: string | ReferenceValue};
 
@@ -48,6 +49,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
     public readonly defaultValue: IFieldDocument["defaultValue"];
     
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__document").toString()),
         fieldType: Joi.string().valid('document').required(),
         fields: Joi.object().required().keys().pattern(/./, 
             Joi.alternatives(

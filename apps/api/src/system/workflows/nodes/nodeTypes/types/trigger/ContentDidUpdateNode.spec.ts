@@ -45,7 +45,7 @@ describe("Tests ContentDidUpdateNode", () => {
 
     const nodeConfigurationValues: INodeConfiguration = {
         name: "testNode",
-        nodeReference: new ReferenceValue("nodeTypeMeta.61265a3fadae805b7bb9a852'"),
+        nodeReference: new ReferenceValue("NodeTypeMeta.61265a3fadae805b7bb9a852'"),
         configuration: {
             entity: "Entity.60225caf44a0b4492923d4f3", // Ref to the user entity
         },
@@ -88,7 +88,7 @@ describe("Tests ContentDidUpdateNode", () => {
 
         expect(processSpy).toHaveBeenCalled();
 
-        expect(Object.keys(node.metaData.inputs.content)).toEqual(expect.arrayContaining(["email", "password", "_hid"]));
+        expect(Object.keys(node.metaData.staticInputs.content)).toEqual(expect.arrayContaining(["email", "password", "_hid"]));
         
         setTimeout(() => {
             const content = node.getOutputData("content");

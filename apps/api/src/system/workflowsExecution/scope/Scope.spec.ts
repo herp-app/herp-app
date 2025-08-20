@@ -31,11 +31,11 @@ describe("Test for Workflow Scope", () => {
 
     const createNodeTypeImplementation = async(nodeConfiguration: NodeConfiguration, job: Job) => {
         switch (nodeConfiguration.nodeReference.toString()) {
-            case "nodeTypeMeta.60bebe3cbe2e9d6da93ce844":
+            case "NodeTypeMeta.60bebe3cbe2e9d6da93ce844":
                 const debugNode = new DebugNode(nodeConfiguration, job);
                 await debugNode.onInit();
                 return debugNode;
-            case "nodeTypeMeta.60bd8989fbb09614608860b6":
+            case "NodeTypeMeta.60bd8989fbb09614608860b6":
                 const contentDidUpdateNode = new ContentDidUpdateNode(nodeConfiguration, job);
                 await contentDidUpdateNode.onInit();
                 return contentDidUpdateNode;

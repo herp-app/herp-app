@@ -24,6 +24,7 @@ import FieldReferenceMultiple from './FieldReferenceMultiple';
 import ReferenceValue from './ReferenceValue';
 import { IFieldBlock as IFieldBlockBase } from 'herp-types';
 import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
+import HerpId from '../../utils/idProvider/IdProvider';
 
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -48,6 +49,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__block").toString()),
             fieldType: Joi.string().valid('block').required(),
             defaultValue: Joi.object().optional(),
             fields: Joi.object()
