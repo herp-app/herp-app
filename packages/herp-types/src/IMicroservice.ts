@@ -14,7 +14,7 @@ export interface IMicroservice extends IValues {
     installationChecksum?: string;
     installed?: boolean;
     version: string;
-    endpoints: {
+    endpoints?: {
         task?: IServiceTask;
         nodes?: {
             _hid?: HerpId;

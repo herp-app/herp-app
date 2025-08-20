@@ -13,11 +13,15 @@ import { ChevronRight } from "@mui/icons-material";
 const ServiceManageTaskRunner = (props: {service: IMicroservice}) => {
     const { service } = props;
 
+
     const tasks = useMemo<IServiceTask[]>(() => {
-        return service.endpoints.filter(e => !!e.task).map(t => (t.task)) as IServiceTask[];
+        if (service.endpoints){
+            return service.endpoints.filter(e => !!e.task).map(t => (t.task)) as IServiceTask[];
+        }
+        return [];
     }, [service.endpoints]);
 
-    console.log("Tasks", tasks);
+    
     return <Card>
                         <CardHeader
                             title={<T>Tasks</T>}
@@ -27,13 +31,14 @@ const ServiceManageTaskRunner = (props: {service: IMicroservice}) => {
                             }}
                         />
                         <CardContent>
-                            <List>
+                            {tasks.length === 0 && <>No tasks available</>}
+                            {tasks.length > 0 && <List>
                                 {tasks.map((item) => (<React.Fragment key={item.name}>
                                     <Task task={item} service={service} />
                                     <Divider />
                                 </React.Fragment>))}
 
-                            </List>
+                            </List>}
                         </CardContent>
                     </Card>
 }

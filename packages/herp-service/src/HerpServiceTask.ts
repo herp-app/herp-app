@@ -1,5 +1,5 @@
 import { IMicroserviceTaskResponse, IServiceTask } from "herp-types";
-import HerpService, { HerpServiceInstance } from "./HerpService";
+import { HerpServiceInstance } from "./HerpService";
 
 
 export default class HerpServiceTask<Start, Status = Start, Done = Start, Abort = Start> {

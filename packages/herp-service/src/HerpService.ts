@@ -1,4 +1,4 @@
-import { IMicroservice, IPermission, IServiceInstallationData, IServiceTask } from "herp-types";
+import { IMicroservice, IServiceInstallationData, IServiceTask } from "herp-types";
 import HerpConnect, { ConnectionDetails } from "herp-connect";
 import HerpServiceConfiguration from "./HerpServiceConfiguration";
 import HerpServiceInstance from "./HerpServiceInstance";

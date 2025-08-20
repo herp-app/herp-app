@@ -4,7 +4,6 @@ import { IField } from "./IFields";
 import { IFilter, IQuery } from "./IFilter";
 import { IForm } from "./IForm";
 import { IMenu } from "./IMenu";
-import { ISchema } from "./ISchema";
 import { IFieldEnumeration } from "./fields/IFieldEnumeration";
 import { IFieldNumber } from "./fields/IFieldNumber";
 import { IValues } from "./general";

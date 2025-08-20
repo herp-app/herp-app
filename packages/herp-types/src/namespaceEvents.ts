@@ -60,13 +60,13 @@ export interface IFormCollaborationState {
     initialValues: IValues;
 }
 
-interface IFormStateCollaborationActionPatchClient {
+export interface IFormStateCollaborationActionPatchClient {
     fromVersion: number;
     toVersion: number;
     operations: any[]; // JSON Patch operations
 }
 
-interface IFormStateCollaborationActionPatchServer {
+export interface IFormStateCollaborationActionPatchServer {
     fromVersion: number;
     toVersion: number;
     operations: any[]; // JSON Patch operations

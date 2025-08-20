@@ -112,10 +112,7 @@ export default class MicroserviceSchema extends Schema {
                 name: 'endpoints',
                 label: 'Endpoints',
                 description: 'Available endpoints of this service',
-                options: {
-                    _hid: "",
-                    min: 1,
-                },
+                optional: true,
                 items: {
                     type: 'field',
                     fieldType: 'block',
