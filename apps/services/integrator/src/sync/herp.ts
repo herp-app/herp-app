@@ -1,4 +1,4 @@
-import { IValues } from "../../../../../packages/herp-types/src/general";
+import { IValues } from "herp-types";
 import { ISyncTable } from "../interfaces/interfaces";
 import HerpService from "herp-service";
 

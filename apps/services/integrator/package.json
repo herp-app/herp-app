@@ -14,10 +14,9 @@
     "author": "Johannes Hoffmann",
     "license": "",
     "devDependencies": {
-        "@types/js-yaml": "^4.0.9",
         "@types/lodash": "^4.17.20",
-        "@types/nconf": "^0.10.7",
         "@types/node": "^24.1.0",
+        "@types/js-yaml": "^4.0.9",
         "fastify-tsconfig": "^3.0.0",
         "nodemon": "^3.1.10",
         "ts-node": "^10.9.2",
@@ -25,12 +24,10 @@
     },
     "dependencies": {
         "herp-service": "workspace:*",
+        "herp-types": "workspace:*",
         "js-yaml": "^4.1.0",
         "lodash": "^4.17.21",
-        "nconf": "^0.13.0",
-        "node-cache": "^5.1.2",
         "node-firebird": "^1.1.9",
-        "node-firebird-dev": "github:sdnetwork/node-firebird",
         "sequelize": "^6.37.7",
         "sqlite3": "^5.1.7"
     }

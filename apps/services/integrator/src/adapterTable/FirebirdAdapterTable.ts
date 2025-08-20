@@ -7,7 +7,7 @@ import transform from "../transformers";
 import AdapterTable from "./AdapterTable";
 import HerpService from "herp-service";
 import { IConfiguration } from "..";
-import { IValues } from "../../../../../packages/herp-types/src/general";
+import { IValues } from "herp-types";
 
 
 export default class FirebirdAdapter extends AdapterTable {

@@ -5,7 +5,7 @@ import HashTable, { HashModel } from "../sync/HashTable";
 import { ISyncTableStatus } from "../sync/Sync";
 import HerpService from "herp-service";
 import { IConfiguration } from "..";
-import { IValues } from "../../../../../packages/herp-types/src/general";
+import { IValues } from "herp-types";
 
 export default class AdapterTable {
     public readonly name: string;

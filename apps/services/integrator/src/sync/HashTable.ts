@@ -2,7 +2,7 @@ import { DataTypes, Model, ModelStatic, Options, Sequelize } from 'sequelize';
 import * as Crypto from "crypto";
 import HerpService from 'herp-service';
 import { IConfiguration } from '..';
-import { IValues } from '../../../../../packages/herp-types/src/general';
+import { IValues } from 'herp-types';
 
 interface IHashTable {
     id: number;
