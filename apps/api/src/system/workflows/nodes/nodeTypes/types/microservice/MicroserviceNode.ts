@@ -3,11 +3,8 @@ import NodeType from '../../NodeType';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
 import { IFieldString } from '../../../../../fields/fields/FieldString';
 import { IValues } from '../../../../../fields/BaseCollection';
-import axios from 'axios';
 import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
 import { IPortsData } from '../../../../IWorkflow';
-import * as Path from "path";
-import Schema from '../../../../../schemas/Schema';
 
 /**
  * NodeType for making a simple fetch request
@@ -23,7 +20,7 @@ export default class MicroserviceNode extends NodeType {
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'MicroserviceNode',
         label: 'Fetches data from a microservice endpoint',
-        nodeType: 'microservice',
+        nodeType: 'service',
         configurationSchema: {
             microservice: {
                 type: 'field',

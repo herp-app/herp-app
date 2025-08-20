@@ -1,4 +1,4 @@
-import { IContext} from "../system/contexts/Context";
+import { IContext, IContextData} from "../system/contexts/Context";
 import ContextService from "../system/contexts/ContextService";
 import PermissionService from "../system/permissions/PermissionService";
 import User from "../system/user/User";
@@ -67,7 +67,7 @@ class ContextResolver {
                         schema: owner.schema.getDefinition(),
                     },
                 } : context.data,
-            },
+            } as IContextData,
             type: "context",
             owner: new ReferenceValue<"User">(owner._hid),
             createdBy: new ReferenceValue<"User">(user ? user._hid : owner._hid),

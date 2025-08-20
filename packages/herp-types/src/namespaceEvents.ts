@@ -1,4 +1,4 @@
-import { IContextData } from "./dataTypes";
+import { IContextData } from "./IContext";
 import { IValues } from "./general";
 import { FormFieldStates } from "./IForm";
 import { IUser } from "./IUser";
@@ -35,14 +35,14 @@ export type  SystemEventsServer = {
 
 
 // CONTEXT
-export type  ContextEventsClient = {
+export type  ContextEventsClient<D = IContextData> = {
     create: {transferId: string};
-    update: {contextId: string, data: IContextData}
+    update: {contextId: string, data: D}
 };
     
-export type  ContextEventsServer = {
+export type  ContextEventsServer<D = IContextData> = {
     created: {transferId: string, contextId: string}
-    update: {contextId: string, data: IContextData}
+    update: {contextId: string, data: D}
 };
 
 // COLLABORATION

@@ -4,7 +4,6 @@ import { IValues } from "../../../fields/BaseCollection";
 import Schema from "../../../schemas/Schema";
 import FieldString from "../../../fields/fields/FieldString";
 import FieldSchema from "../../../fields/fields/FieldSchema";
-import FieldKeyValue from "../../../fields/fields/FieldKeyValue";
 import SystemConfigurationService from "../../../configurations/SystemConfigurationService";
 import FieldService from "../../../fields/FieldService";
 

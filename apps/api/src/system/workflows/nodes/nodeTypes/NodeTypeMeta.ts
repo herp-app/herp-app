@@ -1,22 +1,19 @@
-import BaseCollection, { IValues } from "../../../fields/BaseCollection";
+import { INodeTypeMeta as INodeTypeMetaBase, NodeMetaType } from "herp-types";
+import BaseCollection from "../../../fields/BaseCollection";
 import { ISchema } from "../../../schemas/ISchema";
 import NodeTypeMetaSchema from "./NodeTypeMetaSchema";
+import { OverrideKeys } from "../../../utils/TypescriptHelpers";
+import ReferenceValue from "../../../fields/fields/ReferenceValue";
 
-export type NodeMetaType = 'trigger' | 'action' | 'input' | 'output' | 'microservice' | 'utility';
 
-export interface INodeTypeMeta extends IValues {
-    _hid: string;
-    type: 'nodeTypeMeta';
-    bundle: string;
-    name: string;
-    label: string;
-    description?: string;
-    icon?: string;
-    nodeType: NodeMetaType;
-    configurationSchema?: ISchema;
+
+export interface INodeTypeMeta extends OverrideKeys<INodeTypeMetaBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    configurationSchema: ISchema;
     staticInputs?: ISchema;
     staticOutputs?: ISchema;
-}
+}> {}
+
 
 /**
  * A NodeTypeMeta that contains data and the schema

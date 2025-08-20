@@ -1,7 +1,6 @@
-import BaseCollection, { IValues } from '../../../fields/BaseCollection';
+import BaseCollection from '../../../fields/BaseCollection';
 import { ISchema } from '../../../schemas/ISchema';
 import Schema from '../../../schemas/Schema';
-import { isOfType } from '../../../utils/helper';
 import HerpId from '../../../utils/idProvider/IdProvider';
 import Job from '../../../workflowsExecution/job/Job';
 import Scope from '../../../workflowsExecution/scope/Scope';
@@ -63,7 +62,6 @@ export default abstract class NodeType {
            ...this.metaData.staticInputs,
         }
     }
-
 
 
 

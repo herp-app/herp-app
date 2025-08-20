@@ -1,46 +1,15 @@
 import NamespaceSocket from "../NamespaceSocket";
-import { Server, Socket} from "socket.io";
-import { INodeTypeMeta, NodeMetaType } from "../../../system/workflows/nodes/nodeTypes/NodeTypeMeta";
-import { IWorkflow } from "../../../system/workflows/Workflow";
+import { Socket} from "socket.io";
 import NodeTypeService from "../../../system/workflows/nodes/nodeTypes/NodeTypeService";
-import { INodeConfiguration } from "../../../system/workflows/nodes/nodeConfiguration/NodeConfiguration";
-import { SocketEvents } from "../SocketService";
 import ReferenceValue from "../../../system/fields/fields/ReferenceValue";
+import ContextResolver from "../../../resolvers/ContextResolver";
+import { FormCollaborationEventsClient, FormCollaborationEventsServer, IContextData, IWorkflowDesignerState } from "herp-types";
 import { IValues } from "../../../system/fields/BaseCollection";
 import { ISchema } from "../../../system/schemas/ISchema";
-import ContextResolver from "../../../resolvers/ContextResolver";
-
-interface INodeConfigurationWorkflowDesigner extends INodeConfiguration {
-    data: {
-        nodeReference: INodeTypeMeta;
-        configurationData?: IValues;
-        inputData?: IValues;
-        inputSchema?: ISchema;
-    }
-}
-
-interface IWorkflowDesignerState {
-    nodes: Array<INodeConfigurationWorkflowDesigner>;
-    edges: Array<{
-        id: string;
-        source: string;
-        target: string;
-    }>;
-    addNewNode: boolean;
-    workflowConfiguration: Partial<IWorkflow>;
-}
 
 
-// This type is shared with the client
-type  WorkflowDesignerEventsClient = {
-    update: {state: IWorkflowDesignerState; contextId: string; editorId: string;}
-};
-    
 
-// This type is shared with the client
-type  WorkflowDesignerEventsServer = {
-    update: {state: IWorkflowDesignerState}
-};
+
 
 /**
  * Class to send herp system events over the socket server under the /events namespace
@@ -49,13 +18,13 @@ type  WorkflowDesignerEventsServer = {
  * @class EventNamespace
  * @extends {NamespaceSocket}
  */
-export default class WorkflowDesignerNamespace extends NamespaceSocket {
+export default class WorkflowDesignerNamespace extends NamespaceSocket<FormCollaborationEventsServer, FormCollaborationEventsClient> {
 
     private _openEditors: {[key: string]: Array<{
         state: IWorkflowDesignerState;
     }>} = {};
 
-    constructor(ws: Server<SocketEvents<WorkflowDesignerEventsClient>, SocketEvents<WorkflowDesignerEventsServer>>) {
+    constructor(ws) {
         super(ws, "/workflowDesigner");
     }
 
@@ -70,7 +39,7 @@ export default class WorkflowDesignerNamespace extends NamespaceSocket {
     //     this._ws.emit(event.eventName, payload);
     // }
 
-    protected _socket(socket: Socket<SocketEvents<WorkflowDesignerEventsClient>, SocketEvents<WorkflowDesignerEventsServer>>): void {
+    protected _socket(socket: Socket): void {
 
         // Receives create events from socket connection
         socket.on("update", async (message) => {
@@ -101,7 +70,7 @@ export default class WorkflowDesignerNamespace extends NamespaceSocket {
                             ContextResolver.getInstance().updateContext(
                                 message.contextId,
                                 {
-                                    [nodeConfiguration.id]: {
+                                    ["test"]: {
                                         values: {_hid: ""},
                                         schema: outputSchema,
                                     }

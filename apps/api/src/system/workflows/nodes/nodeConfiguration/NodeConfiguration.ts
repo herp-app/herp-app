@@ -1,6 +1,7 @@
+import { NodeMetaType } from 'herp-types';
 import BaseCollection, { IValues } from '../../../fields/BaseCollection';
 import ReferenceValue from '../../../fields/fields/ReferenceValue';
-import { INodeTypeMeta, NodeMetaType } from '../nodeTypes/NodeTypeMeta';
+import { INodeTypeMeta } from '../nodeTypes/NodeTypeMeta';
 import NodeTypeService from '../nodeTypes/NodeTypeService';
 import NodeConfigurationSchema from './NodeConfigurationSchema';
 

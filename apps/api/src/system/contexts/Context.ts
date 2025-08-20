@@ -1,18 +1,25 @@
-import { IContextData } from "herp-types";
+import { IContextData as IContextDataBase, IContext as IContextBase } from "herp-types";
 import BaseCollection, { IValues } from "../fields/BaseCollection";
 import ReferenceValue from "../fields/fields/ReferenceValue";
 import ContextSchema from "./ContextSchema";
+import { OverrideKeys } from "../utils/TypescriptHelpers";
+import { ISchema } from "../schemas/ISchema";
 
 
-export interface IContext extends IValues {
+export interface IContextData {
+    [key: string]: {
+        values: IValues;
+        schema: ISchema;
+    };
+};
+
+
+export interface IContext extends OverrideKeys<IContextBase, {
     owner: ReferenceValue<"User">;
     data: IContextData;
-    root?: boolean;
     createdBy: ReferenceValue<"User">;
-    createdAt: Date;
     updatedBy: ReferenceValue<"User">;
-    updatedAt: Date;
-}
+}> {};
 
 
 

@@ -1,8 +1,10 @@
 import NamespaceSocket from "../NamespaceSocket";
 import { Socket} from "socket.io";
 import ContextResolver from "../../../resolvers/ContextResolver";
-import { IContext } from "../../../system/contexts/Context";
+import { IContext, IContextData } from "../../../system/contexts/Context";
 import { ContextEventsClient, ContextEventsServer, EventListenerMap } from "herp-types";
+
+
 
 
 /**
@@ -12,7 +14,7 @@ import { ContextEventsClient, ContextEventsServer, EventListenerMap } from "herp
  * @class EventNamespace
  * @extends {NamespaceSocket}
  */
-export default class ContextsNamespace extends NamespaceSocket<ContextEventsClient, ContextEventsServer> {
+export default class ContextsNamespace extends NamespaceSocket<ContextEventsClient<IContextData>, ContextEventsServer<IContextData>> {
 
     private _socketContexts: {[key: string]: Array<string>} = {};
 
@@ -20,7 +22,7 @@ export default class ContextsNamespace extends NamespaceSocket<ContextEventsClie
         super(ws, "/context");
     }
 
-    protected _socket(socket: Socket<EventListenerMap<ContextEventsClient>, EventListenerMap<ContextEventsServer>>) {
+    protected _socket(socket: Socket<EventListenerMap<ContextEventsClient<IContextData>>, EventListenerMap<ContextEventsServer<IContextData>>>) {
 
         // Listener to onUpdate events to notify other participants when changes occur.
         const onUpdate = (context: IContext, source?: string) => {
@@ -35,7 +37,7 @@ export default class ContextsNamespace extends NamespaceSocket<ContextEventsClie
         socket.on("create", async (message) => {
              const newContext = await ContextResolver.getInstance().createContext({
                  data: {},
-                 root: message,
+                //  root: message,
              }, socket.User);
 
             if (!this._socketContexts[socket.id]) {
@@ -63,7 +65,7 @@ export default class ContextsNamespace extends NamespaceSocket<ContextEventsClie
         });
 
         socket.on("update", async (message) => {
-            await ContextResolver.getInstance().updateContext(message.contextId, message.data as IContext["data"], socket.User, "socket");
+            await ContextResolver.getInstance().updateContext(message.contextId, message.data, socket.User, "socket");
         });
     }
 }

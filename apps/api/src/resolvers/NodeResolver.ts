@@ -4,7 +4,7 @@ import PermissionService from "../system/permissions/PermissionService";
 import SchemaService from "../system/schemas/SchemaService";
 import User from "../system/user/User";
 import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import { INodeTypeMeta } from "../system/workflows/nodes/nodeTypes/NodeTypeMeta";
+import NodeTypeMeta, { INodeTypeMeta } from "../system/workflows/nodes/nodeTypes/NodeTypeMeta";
 import NodeTypeService from "../system/workflows/nodes/nodeTypes/NodeTypeService";
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -70,7 +70,7 @@ class NodeResolver {
         const nodeTypes = NodeTypeService.getInstance().getAllNodeTypesMeta({skip, limit, sort, filter});
 
         return {
-            data: permissionReadChecker.applyPermissionOnContents(nodeTypes.data),
+            data: permissionReadChecker.applyPermissionOnContents<INodeTypeMeta, NodeTypeMeta>(nodeTypes.data),
             length: nodeTypes.length,
         };
     }
