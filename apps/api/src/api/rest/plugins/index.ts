@@ -6,6 +6,7 @@ import { pluginStatic } from "./static";
 import { pluginCookie } from "./cookie";
 import { pluginApiKey } from "./apiKey";
 import { pluginAuth } from "./auth";
+import { pluginServiceProxy } from "./serviceProxy";
 
 export async function registerPlugins(fastify: FastifyInstance) {
     pluginCors(fastify);
@@ -14,5 +15,6 @@ export async function registerPlugins(fastify: FastifyInstance) {
     pluginJwt(fastify);
     pluginApiKey(fastify);
     pluginAuth(fastify);
+    pluginServiceProxy(fastify);
     await pluginSwagger(fastify);
 }

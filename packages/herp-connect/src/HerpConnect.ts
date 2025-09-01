@@ -1,5 +1,5 @@
-import HerpRestApi from "./HerpRestApi";
-import HerpContent from "./HerpContent";
+import HerpRestApi from "./HerpRestApi.js";
+import HerpContent from "./HerpContent.js";
 
 export interface ConnectionDetails {
     host: string;

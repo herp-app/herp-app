@@ -1,7 +1,7 @@
 import { IListResponse, IValues, RestApiQueryString } from "herp-types";
-import HerpConnect from "./HerpConnect";
-import { getHidData } from "./utils";
-import BaseCollection from "./BaseCollection";
+import HerpConnect from "./HerpConnect.js";
+import { getHidData } from "./utils.js";
+import BaseCollection from "./BaseCollection.js";
 
 export default class HerpContent {
 

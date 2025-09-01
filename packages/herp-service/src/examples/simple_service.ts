@@ -6,7 +6,7 @@ import * as Path from 'path';
 
 
 // Create a configuration manager to store connection details, microservice settings and so on.
-const configuration = new HerpServiceConfiguration<{connection: ConnectionDetails, server: {port: number}}, {myData: {counter: number, numberOfUsers: number}}>(Path.join(__dirname, `config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,), {
+const configuration = new HerpServiceConfiguration<{connection: ConnectionDetails, server: {port: number}}, {myData: {counter: number, numberOfUsers: number}}>(Path.join(import.meta.dirname, `config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,), {
     connection: {
         apiKey: "",
         apiSecret: "",

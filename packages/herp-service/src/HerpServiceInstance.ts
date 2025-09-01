@@ -1,8 +1,8 @@
 import { IMicroservice, IServiceInstallationData, IServiceInstallationResponse, IServiceTask } from "herp-types";
 import HerpConnect from "herp-connect";
-import Fastify, { FastifyInstance } from 'fastify';
-import HerpServiceConfiguration from "./HerpServiceConfiguration";
-import HerpServiceTask from "./HerpServiceTask";
+import HerpServiceConfiguration from "./HerpServiceConfiguration.js";
+import HerpServiceTask from "./HerpServiceTask.js";
+import Fastify from "fastify";
 
 type EventListener = {
     installed: (data: IServiceInstallationResponse) => void,
@@ -13,7 +13,7 @@ export { HerpServiceConfiguration };
 
 export default class HerpServiceInstance {
 
-    private _fastify: FastifyInstance;
+    private _fastify;
     get fastify() {
         return this._fastify;
     }
@@ -26,15 +26,19 @@ export default class HerpServiceInstance {
 
     private _tasks: HerpServiceTask<unknown>[] = [];
 
+    get config() {
+        return this._config;
+    }
 
 
 
     constructor(private _connector: HerpConnect, private _config: IMicroservice, private _installationData: IServiceInstallationData) {
-
-        this._fastify = Fastify({
-            logger: false,
+        const fastify = Fastify({
+            logger: true,
             pluginTimeout: 60000,
         });
+
+        this._fastify = fastify;
 
 
         this._fastify.get('/install', (req, res) => {
@@ -66,7 +70,7 @@ export default class HerpServiceInstance {
             _hid: this._config._hid,
             type: "microservice",
             endpoints: [
-                ...this._config.endpoints,
+                ...this._config.endpoints ?? [],
                 ...taskEndpoints,
             ]
         };

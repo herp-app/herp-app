@@ -1,6 +1,6 @@
 import { IValues } from "herp-types";
-import { getHidData } from "./utils";
-import HerpConnect from "./HerpConnect";
+import { getHidData } from "./utils.js";
+import HerpConnect from "./HerpConnect.js";
 
 
 export default class BaseCollection<T extends IValues> {

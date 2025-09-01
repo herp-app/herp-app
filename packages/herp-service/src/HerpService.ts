@@ -1,13 +1,15 @@
 import { IMicroservice, IServiceInstallationData, IServiceTask } from "herp-types";
 import HerpConnect, { ConnectionDetails } from "herp-connect";
-import HerpServiceConfiguration from "./HerpServiceConfiguration";
-import HerpServiceInstance from "./HerpServiceInstance";
+import HerpServiceConfiguration from "./HerpServiceConfiguration.js";
+import HerpServiceInstance from "./HerpServiceInstance.js";
 import * as Path from 'path';
 import { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import { IncomingMessage, ServerResponse } from "http";
-import HerpServiceTask from "./HerpServiceTask";
+import HerpServiceTask from "./HerpServiceTask.js";
+import HerpServiceAddon from "./HerpServiceAddon.js";
+import HerpServiceUiAddon from "./HerpServiceUiAddon.js";
 
-export { HerpServiceConfiguration, HerpServiceInstance };
+export { HerpServiceConfiguration, HerpServiceInstance, HerpServiceUiAddon, HerpServiceAddon };
 
 export interface IServiceConfiguration<C = {}> {
     connection: ConnectionDetails;
@@ -15,6 +17,7 @@ export interface IServiceConfiguration<C = {}> {
       port: number;
       host: string;
       routePrefix?: string;
+      ui_base_path?: string;
     }
     service: {
         id: string;
@@ -47,11 +50,16 @@ export default class HerpService<ServiceConfiguration = {}> {
         return this._options;
     }
 
+    private _addons: Map<string, HerpServiceAddon> = new Map();
+    get addons() {
+        return this._addons;
+    }
+
     constructor(serviceInformation: Omit<IMicroservice, "host" | "port">, installationData: IServiceInstallationData, options?: IHerpServiceOptions) {
         this._options = options;
 
         // Create a configuration manager to store connection details, microservice settings and so on.
-        this._configuration = new HerpServiceConfiguration<IServiceConfiguration<ServiceConfiguration>>(options?.configurationPath ?? Path.join(__dirname, `config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,), {
+        this._configuration = new HerpServiceConfiguration<IServiceConfiguration<ServiceConfiguration>>(options?.configurationPath ?? Path.join(import.meta.dirname, `config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`,), {
             connection: {
                 apiKey: "",
                 apiSecret: "",
@@ -97,6 +105,11 @@ export default class HerpService<ServiceConfiguration = {}> {
 
     public task<Start, Status = Start, Done = Start, Abort = Start> (taskConfiguration: IServiceTask): HerpServiceTask<Start, Status, Done, Abort> {
         return this._service.task<Start, Status, Done, Abort>(taskConfiguration);
+    }
+
+    public addon(addon: HerpServiceAddon, options?: any) {
+        this._addons.set(addon.constructor.name, addon);
+        addon.register(this, options);
     }
 
 }
