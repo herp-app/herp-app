@@ -1,9 +1,9 @@
-import { FieldPath, HerpId, IValues } from "./general";
-import { IUser } from "./IUser";
-import { LayoutField } from "./ILayout";
-import { ISchema } from "./ISchema";
-import { IField } from "./IFields";
-import { IEntity } from "./IEntity";
+import { FieldPath, HerpId, IValues } from "./general.js";
+import { IUser } from "./IUser.js";
+import { LayoutField } from "./ILayout.js";
+import { ISchema } from "./ISchema.js";
+import { IField } from "./IFields.js";
+import { IEntity } from "./IEntity.js";
 
 
 export interface IFormEditor {

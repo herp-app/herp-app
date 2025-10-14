@@ -1,6 +1,6 @@
-import { IFieldMultiple } from "./fields/IFieldMultiple";
-import { IFormFieldState, IFormState } from "./IForm";
-import { FieldPath, HerpId, IValues } from "./general";
+import { IFieldMultiple } from "./fields/IFieldMultiple.js";
+import { IFormFieldState, IFormState } from "./IForm.js";
+import { FieldPath, HerpId, IValues } from "./general.js";
 
 
 export interface IFieldWidget<C extends IValues = IValues> extends IValues {

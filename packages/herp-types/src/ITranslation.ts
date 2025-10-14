@@ -1,4 +1,4 @@
-import { IValues } from "./general";
+import { IValues } from "./general.js";
 
 export interface ITranslationStrings {
     [keys: string]: string;

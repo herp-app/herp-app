@@ -1,5 +1,5 @@
-import { IValues } from "./general";
-import { ISchema } from "./types";
+import { IValues } from "./general.js";
+import { ISchema } from "./types.js";
 
 
 // WORKFLOWS

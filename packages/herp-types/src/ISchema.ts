@@ -1,4 +1,4 @@
-import { IField } from "./IFields";
+import { IField } from "./IFields.js";
 
 export interface ISchema {
     [key: string]: IField;

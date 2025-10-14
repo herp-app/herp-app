@@ -1,14 +1,22 @@
 {
   "name": "herp-types",
   "version": "0.0.1",
+  "type": "module",
   "dependencies": {
    
   },
   "types": "./src/types.ts",
   "main": "./lib/types.js",
   "exports": {
-    ".": "./lib/types.js",
-    "./bundle": "./lib/bundle.js"
+    ".": {
+      "types": "./lib/types.d.ts",
+      "import": "./lib/types.js",
+      "require": "./lib/types.js"
+    },
+    "./bundle": {
+      "import": "./lib/bundle.js",
+      "require": "./lib/bundle.js"
+    }
   },
   "devDependencies": {
     "typescript": "latest"

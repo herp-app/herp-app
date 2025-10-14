@@ -1,12 +1,12 @@
-import { IDisplay } from "./IDisplay";
-import { IEntity } from "./IEntity";
-import { IField } from "./IFields";
-import { IFilter, IQuery } from "./IFilter";
-import { IForm } from "./IForm";
-import { IMenu } from "./IMenu";
-import { IFieldEnumeration } from "./fields/IFieldEnumeration";
-import { IFieldNumber } from "./fields/IFieldNumber";
-import { IValues } from "./general";
+import { IDisplay } from "./IDisplay.js";
+import { IEntity } from "./IEntity.js";
+import { IField } from "./IFields.js";
+import { IFilter, IQuery } from "./IFilter.js";
+import { IForm } from "./IForm.js";
+import { IMenu } from "./IMenu.js";
+import { IFieldEnumeration } from "./fields/IFieldEnumeration.js";
+import { IFieldNumber } from "./fields/IFieldNumber.js";
+import { IValues } from "./general.js";
 
 export interface IViewTable {
     columns: Array<{

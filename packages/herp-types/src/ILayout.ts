@@ -1,5 +1,5 @@
-import { HerpId, IValues } from "./general";
-import { IMicroservice } from "./IMicroservice";
+import { HerpId, IValues } from "./general.js";
+import { IMicroservice } from "./IMicroservice.js";
 
 export type GridSizes =  1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12
 

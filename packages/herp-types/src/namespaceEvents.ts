@@ -1,7 +1,7 @@
-import { IContextData } from "./IContext";
-import { IValues } from "./general";
-import { FormFieldStates } from "./IForm";
-import { IUser } from "./IUser";
+import { IContextData } from "./IContext.js";
+import { IValues } from "./general.js";
+import { FormFieldStates } from "./IForm.js";
+import { IUser } from "./IUser.js";
 
 // GENERIC HELPER
 

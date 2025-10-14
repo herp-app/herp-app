@@ -1,4 +1,4 @@
-import { IField, IFieldOptions } from "../IFields";
+import { IField, IFieldOptions } from "../IFields.js";
 
 export interface IFieldReferenceBackwardsOptions extends IFieldOptions {
     

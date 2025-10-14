@@ -1,6 +1,6 @@
-import { IValues } from "../general";
-import { IField, IFieldOptions } from "../IFields";
-import { ISchema } from "../ISchema";
+import { IValues } from "../general.js";
+import { IField, IFieldOptions } from "../IFields.js";
+import { ISchema } from "../ISchema.js";
 
 export interface IFieldBlockOptions extends IFieldOptions {
     

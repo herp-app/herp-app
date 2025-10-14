@@ -1,16 +1,16 @@
-import { IFieldBlock } from "./IFieldBlock";
-import { IFieldBoolean } from "./IFieldBoolean";
-import { IFieldDate } from "./IFieldDate";
-import { IFieldDocument } from "./IFieldDocuments";
-import { IFieldEnumeration } from "./IFieldEnumeration";
-import { IFieldFilter } from "./IFieldFilter";
-import { IFieldMultiple } from "./IFieldMultiple";
-import { IFieldNumber } from "./IFieldNumber";
-import { IFieldPassword } from "./IFieldPassword";
-import { IFieldReference } from "./IFieldReference";
-import { IFieldReferenceBackwards } from "./IFieldReferenceBackwards";
-import { IFieldSerial } from "./IFieldSerial";
-import { IFieldString } from "./IFieldString";
+import { IFieldBlock } from "./IFieldBlock.js";
+import { IFieldBoolean } from "./IFieldBoolean.js";
+import { IFieldDate } from "./IFieldDate.js";
+import { IFieldDocument } from "./IFieldDocuments.js";
+import { IFieldEnumeration } from "./IFieldEnumeration.js";
+import { IFieldFilter } from "./IFieldFilter.js";
+import { IFieldMultiple } from "./IFieldMultiple.js";
+import { IFieldNumber } from "./IFieldNumber.js";
+import { IFieldPassword } from "./IFieldPassword.js";
+import { IFieldReference } from "./IFieldReference.js";
+import { IFieldReferenceBackwards } from "./IFieldReferenceBackwards.js";
+import { IFieldSerial } from "./IFieldSerial.js";
+import { IFieldString } from "./IFieldString.js";
 
 export type Fields = 
                                     IFieldBoolean

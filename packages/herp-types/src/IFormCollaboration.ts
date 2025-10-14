@@ -1,5 +1,5 @@
-import { IPatchClient, IPatchServer } from "./ISharedDocument";
-import { IUser } from "./IUser";
+import { IPatchClient, IPatchServer } from "./ISharedDocument.js";
+import { IUser } from "./IUser.js";
 
 export type  FormCollaborationEventsClient = {
     "document-default": { document: any };

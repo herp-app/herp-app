@@ -1,4 +1,4 @@
-import { HerpId, IEntity, ISchema, IValues, LayoutField } from "./types";
+import { HerpId, IEntity, ISchema, IValues, LayoutField } from "./types.js";
 
 export interface IDisplay extends IValues {
     _hid: HerpId;
