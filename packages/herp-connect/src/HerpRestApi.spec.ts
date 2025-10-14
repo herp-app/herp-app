@@ -1,5 +1,5 @@
 import { IListResponse, IUser } from "herp-types";
-import HerpRestApi from "./HerpRestApi";
+import HerpRestApi from "./HerpRestApi.js";
 
 interface ITestContent {
     _hid: string,
