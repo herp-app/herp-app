@@ -1,9 +1,10 @@
-import { IMicroservice, IServiceInstallationData, IServiceTask } from "herp-types";
-import HerpConnect, { ConnectionDetails } from "herp-connect";
+import type { IMicroservice, IServiceInstallationData, IServiceTask } from "herp-types";
+import type { ConnectionDetails } from "herp-connect";
+import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
+import HerpConnect from "herp-connect";
 import HerpServiceConfiguration from "./HerpServiceConfiguration.js";
 import HerpServiceInstance from "./HerpServiceInstance.js";
 import * as Path from 'path';
-import { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import { IncomingMessage, ServerResponse } from "http";
 import HerpServiceTask from "./HerpServiceTask.js";
 import HerpServiceAddon from "./HerpServiceAddon.js";

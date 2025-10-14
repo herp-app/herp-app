@@ -1,18 +1,18 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "target": "esnext",                                  /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */
-    "module": "esnext",                                /* Specify what module code is generated. */
-    "moduleResolution": "bundler",
-    "outDir": "./lib",                                   /* Specify an output folder for all emitted files. */
-    "esModuleInterop": true,                             /* Emit additional JavaScript to ease support for importing CommonJS modules. This enables 'allowSyntheticDefaultImports' for type compatibility. */
-    "forceConsistentCasingInFileNames": true,            /* Ensure that casing is correct in imports. */
-    "strict": true,                                      /* Enable all strict type-checking options. */
-    "jsx": "react-jsx",                                  /* Enables tsx export */
-    "skipLibCheck": true,                                /* Skip type checking all .d.ts files. */
-    "declaration": true
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "lib",
+    "rootDir": "src",
+    "declaration": true,
+
+    "jsx": "react-jsx",
+    "types": ["node"],
+    "lib": ["ES2022", "DOM"],
+
+    "verbatimModuleSyntax": true
   },
-  "include": [
-    "src/**/**.ts",
-    "test/**/**.ts"
-    , "src/ui/index.tsx"  ],
+  "include": ["src/**/*"],
+  "exclude": ["src/examples/**", "**/__tests__/**", "**/*.test.*"]
 }

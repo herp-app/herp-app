@@ -1,4 +1,5 @@
-import { createTheme, Theme } from '@mui/material/styles';
+import { createTheme } from '@mui/material/styles';
+import type { Theme } from '@mui/material/styles';
 import herpGeneralTheme from "./herpThemeGeneral.js";
 
 const themeGeneral = herpGeneralTheme("dark");

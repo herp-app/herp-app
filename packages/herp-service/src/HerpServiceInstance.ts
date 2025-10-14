@@ -1,8 +1,9 @@
-import { IMicroservice, IServiceInstallationData, IServiceInstallationResponse, IServiceTask } from "herp-types";
+import type { IMicroservice, IServiceInstallationData, IServiceInstallationResponse, IServiceTask } from "herp-types";
 import HerpConnect from "herp-connect";
 import HerpServiceConfiguration from "./HerpServiceConfiguration.js";
 import HerpServiceTask from "./HerpServiceTask.js";
 import Fastify from "fastify";
+import type { FastifyInstance } from "fastify";
 
 type EventListener = {
     installed: (data: IServiceInstallationResponse) => void,
@@ -13,7 +14,7 @@ export { HerpServiceConfiguration };
 
 export default class HerpServiceInstance {
 
-    private _fastify;
+    private _fastify: FastifyInstance;
     get fastify() {
         return this._fastify;
     }

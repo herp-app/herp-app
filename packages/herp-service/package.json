@@ -1,20 +1,19 @@
 {
   "name": "herp-service",
   "version": "1.0.0",
+  "type": "module",
   "description": "",
   "main": "./lib/HerpService.js",
   "exports": {
     ".": {
       "types": "./lib/ui/HerpService.d.ts",
       "import": "./lib/HerpService.js",
-      "require": "./lib/HerpService.js",
-      "default": "./lib/HerpService.js"
+      "require": "./lib/HerpService.js"
     },
     "./ui": {
       "types": "./lib/ui/index.d.ts",
       "import": "./lib/ui/index.js",
-      "require": "./lib/ui/index.js",
-      "default": "./lib/ui/index.js"
+      "require": "./lib/ui/index.js"
     }
   },
   "types": "./src/HerpService.ts",
@@ -29,7 +28,7 @@
   "scripts": {
     "build": "tsc",
     "test": "jest",
-    "example:simple": "nodemon -e ts --watch ./configurations --watch 'src/examples/**/*.ts' --exec \"npx ts-node\" --dev src/examples/simple_microservice.ts"
+    "example:simple": "nodemon ... --exec \"node --loader ts-node/esm\" src/examples/simple_microservice.ts"
   },
   "keywords": [],
   "author": "",

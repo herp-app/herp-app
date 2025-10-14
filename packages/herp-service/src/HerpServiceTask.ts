@@ -1,4 +1,4 @@
-import { IMicroserviceTaskResponse, IServiceTask } from "herp-types";
+import type { IMicroserviceTaskResponse, IServiceTask } from "herp-types";
 import { HerpServiceInstance } from "./HerpService.js";
 
 
