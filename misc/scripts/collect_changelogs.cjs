@@ -1,5 +1,5 @@
-var path = require('path'),
-fs = require('fs');
+import path from "node:path";
+import fs from "node:fs";
 
 function fromDir(startPath, filter, callback) {
 
