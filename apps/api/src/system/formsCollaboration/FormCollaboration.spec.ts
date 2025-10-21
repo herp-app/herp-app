@@ -1,11 +1,11 @@
-import TestSetup from "../../../test/TestSetup";
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import Schema from "../schemas/Schema";
-import ContentGenerator from "../../../test/ContentGenerator";
-import Permission from "../permissions/Permission";
-import PermissionService from "../permissions/PermissionService";
-import FormCollaboration from "./FormCollaboration";
-import { IFormCollaborationData } from "./FormCollaborationData";
+import TestSetup from "../../../test/TestSetup.js";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import Schema from "../schemas/Schema.js";
+import ContentGenerator from "../../../test/ContentGenerator.js";
+import Permission from "../permissions/Permission.js";
+import PermissionService from "../permissions/PermissionService.js";
+import FormCollaboration from "./FormCollaboration.js";
+import { IFormCollaborationData } from "./FormCollaborationData.js";
 
 const documentSchema = new Schema("Test").load({
     name: ConfigurationGenerator.fields.fieldString(),

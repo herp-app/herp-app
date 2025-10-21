@@ -1,11 +1,12 @@
-import { IFilter } from "../system/filters/Filter";
-import FilterService from "../system/filters/FilterService";
-import PermissionService from "../system/permissions/PermissionService";
-import SchemaService from "../system/schemas/SchemaService";
-import User from "../system/user/User";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import NodeTypeMeta, { INodeTypeMeta } from "../system/workflows/nodes/nodeTypes/NodeTypeMeta";
-import NodeTypeService from "../system/workflows/nodes/nodeTypes/NodeTypeService";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { INodeTypeMeta } from "../system/workflows/nodes/nodeTypes/NodeTypeMeta.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import FilterService from "../system/filters/FilterService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import User from "../system/user/User.js";
+import NodeTypeMeta from "../system/workflows/nodes/nodeTypes/NodeTypeMeta.js";
+import NodeTypeService from "../system/workflows/nodes/nodeTypes/NodeTypeService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read Nodes",

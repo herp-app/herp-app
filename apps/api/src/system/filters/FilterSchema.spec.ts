@@ -1,6 +1,6 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import Schema from "../schemas/Schema";
-import FilterSchema from "./FilterSchema";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import Schema from "../schemas/Schema.js";
+import FilterSchema from "./FilterSchema.js";
 
 describe("Testing FilterSchema", () => {
 

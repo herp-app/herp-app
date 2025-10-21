@@ -1,10 +1,10 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import { IBundle } from "../bundles/Bundle";
-import { IValues } from "../fields/BaseCollection";
-import { ISchema } from "../schemas/ISchema";
-import ContentSchema from "./ContentSchema";
-import ContentService from "./ContentService";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import { IBundle } from "../bundles/Bundle.js";
+import { IValues } from "../fields/BaseCollection.js";
+import { ISchema } from "../schemas/ISchema.js";
+import ContentSchema from "./ContentSchema.js";
+import ContentService from "./ContentService.js";
 
 
 describe("Content Service Tests", () => {

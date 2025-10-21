@@ -1,5 +1,5 @@
-import Translation, { ITranslation } from "./Translation";
-import TranslationSchema from "./TranslationSchema";
+import Translation, { ITranslation } from "./Translation.js";
+import TranslationSchema from "./TranslationSchema.js";
 
 jest.mock('../utils/idProvider/IdProvider', () => {
     return {

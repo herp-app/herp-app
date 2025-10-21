@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
-import ValidationError from "../../../system/schemas/ValidationError";
-import PermissionError from "../../../system/permissions/PermissionError";
+import type { FastifyInstance } from "fastify";
+import ValidationError from "../../../system/schemas/ValidationError.js";
+import PermissionError from "../../../system/permissions/PermissionError.js";
 
 
 export function errorHandling(fastify: FastifyInstance) {

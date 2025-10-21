@@ -1,8 +1,8 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import Schema from "../schemas/Schema";
-import FilterFormSchema from "./FilterFormSchema";
-import FilterSchema from "./FilterSchema";
-import FilterService from "./FilterService";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import Schema from "../schemas/Schema.js";
+import FilterFormSchema from "./FilterFormSchema.js";
+import FilterSchema from "./FilterSchema.js";
+import FilterService from "./FilterService.js";
 
 describe("Testing FilterService", () => {
 

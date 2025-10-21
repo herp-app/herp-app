@@ -1,4 +1,4 @@
-import SystemConfigurationService from "../../../configurations/SystemConfigurationService";
+import SystemConfigurationService from "../../../configurations/SystemConfigurationService.js";
 
 
 export function nodeTypeMetaSystemConfiguration () {

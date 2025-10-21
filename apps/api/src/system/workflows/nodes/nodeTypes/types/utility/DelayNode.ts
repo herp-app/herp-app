@@ -1,10 +1,10 @@
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import { ISchema } from '../../../../../schemas/ISchema';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import Content from '../../../../../content/Content';
-import { IFieldNumber } from '../../../../../fields/fields/FieldNumber';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldNumber } from '../../../../../fields/fields/FieldNumber.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import Content from '../../../../../content/Content.js';
 
 /**
  * A NodeType for adding extra delay

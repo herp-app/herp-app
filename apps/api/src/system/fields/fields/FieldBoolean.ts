@@ -1,14 +1,14 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import Field, { IField } from "../Field";
-import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
-import HerpId from "../../utils/idProvider/IdProvider";
-
-import { IFieldBoolean as IFieldBooleanBase, IFieldBooleanOptions } from 'herp-types';
-import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
-import ReferenceValue from "./ReferenceValue";
+import type { IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldBoolean as IFieldBooleanBase, IFieldBooleanOptions } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import ReferenceValue from "./ReferenceValue.js";
 
 export interface IFieldBoolean extends OverrideKeys<MakeHidOptional<IFieldBooleanBase>, {
     fieldType: "boolean";
@@ -29,7 +29,7 @@ export default class FieldBoolean extends Field {
 
     static fieldType: IFieldBoolean["fieldType"] = "boolean";
     public readonly storageType = StorageTypes.Boolean;
-    public readonly defaultValue: boolean;
+    declare public readonly defaultValue: boolean;
 
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({

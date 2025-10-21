@@ -1,8 +1,9 @@
-import BaseCollection, { IValues } from '../../fields/BaseCollection';
-import ReferenceValue from '../../fields/fields/ReferenceValue';
-import { consoleError, consoleLog, consoleWarn } from '../../utils/helper';
-import JobSchema from './JobSchema';
-import JobService from './JobService';
+import type { IValues } from '../../fields/BaseCollection.js';
+import BaseCollection from '../../fields/BaseCollection.js';
+import ReferenceValue from '../../fields/fields/ReferenceValue.js';
+import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
+import JobSchema from './JobSchema.js';
+import JobService from './JobService.js';
 
 interface ILogData {
     message: string;
@@ -46,8 +47,8 @@ export interface IJob extends IValues {
  * @extends {BaseCollection}
  */
 export default class Job extends BaseCollection {
-    protected _schema: JobSchema;
-    protected _values: IJob;
+    declare protected _schema: JobSchema;
+    declare protected _values: IJob;
     public get values(): IJob {
         return this._values;
     }

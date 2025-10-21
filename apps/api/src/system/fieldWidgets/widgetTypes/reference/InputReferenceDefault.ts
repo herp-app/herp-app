@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputReferenceDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.627cb10a2f2a48156ea2b8ef",

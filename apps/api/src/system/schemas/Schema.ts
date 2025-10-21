@@ -1,11 +1,13 @@
-import Field from "../fields/Field";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import SchemaBase from "./SchemaBase";
-import { getFieldInstance } from "../fields/fields";
-import * as _ from "lodash";
-import { FieldPosition, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
-import FieldHid from "../fields/fields/FieldHid";
-import ValidationError from "./ValidationError";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPosition, ISchema, ISchemaValidationOptions } from "./ISchema.js";
+import { ValidationMode } from "./ISchema.js";
+import Field from "../fields/Field.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import SchemaBase from "./SchemaBase.js";
+import { getFieldInstance } from "../fields/fields/index.js";
+import _ from 'lodash';
+import FieldHid from "../fields/fields/FieldHid.js";
+import ValidationError from "./ValidationError.js";
 
 /**
  * A Schema variant that handles the schema structure with Field instances.

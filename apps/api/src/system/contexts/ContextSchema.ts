@@ -1,11 +1,12 @@
-import * as _ from 'lodash';
-import Schema from '../schemas/Schema';
-import FieldReference from '../fields/fields/FieldReference';
-import SystemConfigurationService from '../configurations/SystemConfigurationService';
-import FieldService from '../fields/FieldService';
-import FieldKeyValue from '../fields/fields/FieldKeyValue';
-import Context, { IContext } from './Context';
-import FieldBoolean from '../fields/fields/FieldBoolean';
+import type { IContext } from './Context.js';
+import _ from 'lodash';
+import Schema from '../schemas/Schema.js';
+import FieldReference from '../fields/fields/FieldReference.js';
+import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
+import FieldService from '../fields/FieldService.js';
+import FieldKeyValue from '../fields/fields/FieldKeyValue.js';
+import Context from './Context.js';
+import FieldBoolean from '../fields/fields/FieldBoolean.js';
 
 /**
  * A Schema that handles Jobs

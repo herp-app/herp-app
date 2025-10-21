@@ -1,4 +1,4 @@
-import HerpId, { generateNewId, getSystemId } from "./IdProvider";
+import HerpId, { generateNewId, getSystemId } from "./IdProvider.js";
 
 describe("Tests for IdProvider", () => {
 

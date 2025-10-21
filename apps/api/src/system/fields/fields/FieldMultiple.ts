@@ -1,16 +1,18 @@
-import * as Joi from "joi";
-import Field, { IField } from "../Field";
-import { FieldPosition, IFieldWithSubFields, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import Schema from "../../schemas/Schema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
-import * as _ from "lodash";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import FieldService from "../FieldService";
-import ReferenceValue from "./ReferenceValue";
-import { IFieldMultiple as IFieldMultipleBase, IFieldOptions } from "herp-types";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
-import HerpId from "../../utils/idProvider/IdProvider";
+import Joi from "joi";
+import Field from "../Field.js";
+import type { IField } from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import type { FieldPosition, IFieldWithSubFields, IValidationOptions } from "../../schemas/ISchema.js";
+import Schema from "../../schemas/Schema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import _ from "lodash";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import FieldService from "../FieldService.js";
+import ReferenceValue from "./ReferenceValue.js";
+import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions } from "herp-types";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 export interface IFieldMultipleOptions extends IFieldOptions {
     min?: number;
@@ -37,8 +39,8 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
     
     static fieldType: IFieldMultiple["fieldType"] = "multiple";
     public readonly storageType = StorageTypes.Array;
-    public readonly defaultValue: Array<unknown>;
-    public readonly options: IFieldMultiple["options"];
+    declare public readonly defaultValue: Array<unknown>;
+    declare public readonly options: IFieldMultiple["options"];
 
     private _itemsSchema: Schema;
     private _protectedIndexes: {

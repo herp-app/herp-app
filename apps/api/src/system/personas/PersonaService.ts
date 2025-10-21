@@ -1,13 +1,14 @@
-import PersonaSchema from "./PersonaSchema";
-import Persona, { IPersona } from "./Persona";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import { consoleLog } from "../utils/helper";
-import Filter from "../filters/Filter";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IPersona } from "./Persona.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import PersonaSchema from "./PersonaSchema.js";
+import Persona from "./Persona.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import _ from 'lodash';
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import { consoleLog } from "../utils/helper.js";
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
 

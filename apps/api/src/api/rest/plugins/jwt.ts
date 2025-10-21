@@ -1,8 +1,8 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import FastifyJwt from "@fastify/jwt";
-import * as Configs from '../../../serverconfig';
-import UserService from "../../../system/user/UserService";
-import User from "../../../system/user/User";
+import * as Configs from '../../../serverconfig/index.js';
+import UserService from "../../../system/user/UserService.js";
+import User from "../../../system/user/User.js";
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces
 declare module 'fastify' {

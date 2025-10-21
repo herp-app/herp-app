@@ -1,7 +1,7 @@
-import FileAdapter from './FileAdapter';
+import FileAdapter from './FileAdapter.js';
 import * as Fs from 'fs';
 import * as fsMock from 'mock-fs';
-import * as consoleLogger from '../system/utils/helper';
+import * as consoleLogger from '../system/utils/helper.js';
 
 describe('Tests for the FileAdapter', () => {
     const path = 'path/to/fake/dir/';

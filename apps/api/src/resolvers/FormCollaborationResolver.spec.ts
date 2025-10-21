@@ -2,15 +2,15 @@ it("", () => {
     expect(true).toBeTruthy();
 });
 
-// import TestSetup from "../../test/TestSetup";
-// import ContentGenerator from "../../test/ContentGenerator";
-// import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-// import FormService from "../system/forms/FormService";
-// import LayoutService from "../system/layout/LayoutService";
-// import FormCollaborationResolver from "./FormCollaborationResolver";
-// import User from "../system/user/User";
-// import { FormStateCollaborationActions } from "../system/formsCollaboration/IFormsCollaborations";
-// import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService";
+// import TestSetup from "../../test/TestSetup.js";
+// import ContentGenerator from "../../test/ContentGenerator.js";
+// import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+// import FormService from "../system/forms/FormService.js";
+// import LayoutService from "../system/layout/LayoutService.js";
+// import FormCollaborationResolver from "./FormCollaborationResolver.js";
+// import User from "../system/user/User.js";
+// import { FormStateCollaborationActions } from "../system/formsCollaboration/IFormsCollaborations.js";
+// import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService.js";
 
 // jest.useFakeTimers();
 // describe("Test FormCollaborationResolver", () => {

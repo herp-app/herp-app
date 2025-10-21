@@ -1,15 +1,16 @@
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import { setConfiguration } from "../configurations/ConfigurationUtils";
-import FieldWidget, { IFieldWidget } from "./FieldWidget";
-import FieldWidgetSchema from "./FieldWidgetSchema";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IFieldWidget } from "./FieldWidget.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import _ from 'lodash';
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import FieldWidget from "./FieldWidget.js";
+import FieldWidgetSchema from "./FieldWidgetSchema.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import SchemaService from "../schemas/SchemaService";
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import Filter from "../filters/Filter";
+import SchemaService from "../schemas/SchemaService.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import Filter from "../filters/Filter.js";
 
 /**
  * Service singleton to work with layouts

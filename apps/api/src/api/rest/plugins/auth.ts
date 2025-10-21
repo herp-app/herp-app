@@ -1,5 +1,4 @@
-import { FastifyInstance } from "fastify";
-import * as Configs from '../../../serverconfig';
+import type { FastifyInstance } from "fastify";
 import FastifyAuth from "@fastify/auth";
 
 

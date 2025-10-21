@@ -1,10 +1,10 @@
-import { IEntity } from "../entities/Entity";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { LayoutField } from "../layout/Layout";
-import DisplaySchema from "./DisplaySchema";
-import { IDisplay as IDisplayBase } from "herp-types";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import type { IEntity } from "../entities/Entity.js";
+import type { LayoutField } from "../layout/Layout.js";
+import type { IDisplay as IDisplayBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import DisplaySchema from "./DisplaySchema.js";
 
 export interface IDisplay extends OverrideKeys<IDisplayBase, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -22,8 +22,8 @@ export interface IDisplay extends OverrideKeys<IDisplayBase, {
  */
 export default class Display extends BaseCollection {
 
-    protected _schema: DisplaySchema;
-    protected _values: IDisplay;
+    declare protected _schema: DisplaySchema;
+    declare protected _values: IDisplay;
     public get values(): IDisplay {
         return this._values;
     }

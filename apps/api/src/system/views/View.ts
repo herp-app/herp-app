@@ -1,12 +1,12 @@
-import { IEntity } from "../entities/Entity";
-import BaseCollection from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { IViewKanban } from "./types/ViewKanban";
-import ViewSchema from "./ViewSchema";
-import { IViewTable } from "./types/ViewTable";
-import { IView as IViewBase } from "herp-types";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
-import { ISchema } from "../schemas/ISchema";
+import type { IEntity } from "../entities/Entity.js";
+import type { IViewKanban } from "./types/ViewKanban.js";
+import type { IViewTable } from "./types/ViewTable.js";
+import type { IView as IViewBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import type { ISchema } from "../schemas/ISchema.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import ViewSchema from "./ViewSchema.js";
 
 export interface IView extends OverrideKeys<IViewBase, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -28,8 +28,8 @@ export interface IView extends OverrideKeys<IViewBase, {
  */
 export default class View extends BaseCollection {
 
-    protected _schema: ViewSchema;
-    protected _values: IView;
+    declare protected _schema: ViewSchema;
+    declare protected _values: IView;
     public get values(): IView {
         return this._values;
     }

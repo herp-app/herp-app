@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputPasswordDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6283af6f93ddb3e2ad0ba1f2",

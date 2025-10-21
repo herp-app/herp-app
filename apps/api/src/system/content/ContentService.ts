@@ -1,20 +1,22 @@
-import MongoAdapter from "../../adapters/MongoAdapter";
-import { IBundle } from "../bundles/Bundle";
-import BundleService from "../bundles/BundleService";
-import Entity, { IEntityPopulated } from "../entities/Entity";
-import EntityService from "../entities/EntityService";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchemaValidationOptions, ValidationMode } from "../schemas/ISchema";
-import { populateByLevel } from "../schemas/SchemaUtils";
-import Filter from "../filters/Filter";
-import { consoleLog, isOfType } from "../utils/helper";
-import HerpId from "../utils/idProvider/IdProvider";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import Content  from "./Content";
-import ContentSchema from "./ContentSchema";
-import { Populate } from "../schemas/Population";
-import SchemaService from "../schemas/SchemaService";
-import SchemaCache from "../schemas/SchemaCache";
+import type { IBundle } from "../bundles/Bundle.js";
+import type { IEntityPopulated } from "../entities/Entity.js";
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import type { Populate } from "../schemas/Population.js";
+import { ValidationMode } from "../schemas/ISchema.js";
+import MongoAdapter from "../../adapters/MongoAdapter.js";
+import BundleService from "../bundles/BundleService.js";
+import Entity from "../entities/Entity.js";
+import EntityService from "../entities/EntityService.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import { populateByLevel } from "../schemas/SchemaUtils.js";
+import Filter from "../filters/Filter.js";
+import { consoleLog, isOfType } from "../utils/helper.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import Content  from "./Content.js";
+import ContentSchema from "./ContentSchema.js";
+import SchemaService from "../schemas/SchemaService.js";
+import SchemaCache from "../schemas/SchemaCache.js";
 
 
 /**

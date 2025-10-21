@@ -1,4 +1,4 @@
-import FormCollaboration from "./FormCollaboration";
+import FormCollaboration from "./FormCollaboration.js";
 
 class FormCollaborationService {
     

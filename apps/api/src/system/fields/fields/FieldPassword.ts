@@ -1,20 +1,21 @@
-import * as Joi from 'joi';
-import Field from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldPassword as IFieldPasswordBase } from 'herp-types';
+import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
 import * as Bcrypt from 'bcryptjs';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import { IFieldPassword as IFieldPasswordBase } from 'herp-types';
-import ReferenceValue from './ReferenceValue';
-import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import ReferenceValue from './ReferenceValue.js';
 
 export interface IFieldPassword extends OverrideKeys<IFieldPasswordBase, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
-import HerpId from '../../utils/idProvider/IdProvider';
+import HerpId from '../../utils/idProvider/IdProvider.js';
 
 
 /**

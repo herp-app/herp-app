@@ -1,13 +1,13 @@
-import ConfigurationGenerator from "../../../../../../../test/ConfigurationGenerator";
-import TestSetup from "../../../../../../../test/TestSetup";
-import ReferenceValue from "../../../../../fields/fields/ReferenceValue";
-import Schema from "../../../../../schemas/Schema";
-import Job from "../../../../../workflowsExecution/job/Job";
-import Scope from "../../../../../workflowsExecution/scope/Scope";
-import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema";
-import NodeTypeService from "../../NodeTypeService";
-import DebugNode from "./DebugNode";
+import ConfigurationGenerator from "../../../../../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../../../../../test/TestSetup.js";
+import ReferenceValue from "../../../../../fields/fields/ReferenceValue.js";
+import Schema from "../../../../../schemas/Schema.js";
+import Job from "../../../../../workflowsExecution/job/Job.js";
+import Scope from "../../../../../workflowsExecution/scope/Scope.js";
+import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema.js";
+import NodeTypeService from "../../NodeTypeService.js";
+import DebugNode from "./DebugNode.js";
 
 // Mock Job Class
 jest.mock('../../../../../workflowsExecution/job/Job', () => {

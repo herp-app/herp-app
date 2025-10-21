@@ -1,11 +1,11 @@
-import User from '../user/User';
-import HerpId from '../utils/idProvider/IdProvider';
-import { IPortsData } from '../workflows/IWorkflow';
-import TriggerNodeType from '../workflows/nodes/nodeTypes/TriggerNodeType';
-import Workflow from '../workflows/Workflow';
-import WorkflowService from '../workflows/WorkflowService';
-import JobService from './job/JobService';
-import RunnerService from './runner/RunnerService';
+import type { IPortsData } from '../workflows/IWorkflow.js';
+import User from '../user/User.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
+import TriggerNodeType from '../workflows/nodes/nodeTypes/TriggerNodeType.js';
+import Workflow from '../workflows/Workflow.js';
+import WorkflowService from '../workflows/WorkflowService.js';
+import JobService from './job/JobService.js';
+import RunnerService from './runner/RunnerService.js';
 
 type C<U> = { new (...args: any[]): U };
 

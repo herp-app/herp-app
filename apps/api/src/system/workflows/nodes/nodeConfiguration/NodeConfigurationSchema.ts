@@ -1,15 +1,12 @@
-import * as _ from 'lodash';
-import NodeConfiguration, { INodeConfiguration } from './NodeConfiguration';
-
-import { IValues } from "../../../fields/BaseCollection";
-import Schema from "../../../schemas/Schema";
-import FieldString, { IFieldString } from "../../../fields/fields/FieldString";
-import FieldReference, { IFieldReference } from "../../../fields/fields/FieldReference";
-import FieldMultiple from "../../../fields/fields/FieldMultiple";
-import FieldDocument, { IFieldDocument } from "../../../fields/fields/FieldDocument";
-import NodeTypeService from "../nodeTypes/NodeTypeService";
-import FieldUnknown from "../../../fields/fields/FieldUnknown";
-import ReferenceValue from '../../../fields/fields/ReferenceValue';
+import type { INodeConfiguration } from './NodeConfiguration.js';
+import type { IValues } from "../../../fields/BaseCollection.js";
+import _ from 'lodash';
+import NodeConfiguration from './NodeConfiguration.js';
+import Schema from "../../../schemas/Schema.js";
+import FieldString from "../../../fields/fields/FieldString.js";
+import FieldDocument from "../../../fields/fields/FieldDocument.js";
+import NodeTypeService from "../nodeTypes/NodeTypeService.js";
+import ReferenceValue from '../../../fields/fields/ReferenceValue.js';
 
 /**
  * A Schema that handles the NodeConfiguration

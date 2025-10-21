@@ -1,13 +1,13 @@
-import { createNodeType, getAllNodeTypeMeta, getNodeTypes } from './types';
-import NodeTypeMeta from './NodeTypeMeta';
-import NodeType from './NodeType';
-import NodeConfiguration from '../nodeConfiguration/NodeConfiguration';
-import Job from '../../../workflowsExecution/job/Job';
-import { IListResponse, IListSort } from '../../../utils/query/IQuery';
-import Filter from '../../../filters/Filter';
+import type { IListResponse, IListSort } from '../../../utils/query/IQuery.js';
+import { getAllNodeTypeMeta, getNodeTypes, createNodeType  } from './types/index.js';
+import NodeTypeMeta from './NodeTypeMeta.js';
+import NodeType from './NodeType.js';
+import NodeConfiguration from '../nodeConfiguration/NodeConfiguration.js';
+import Job from '../../../workflowsExecution/job/Job.js';
+import Filter from '../../../filters/Filter.js';
 import { Query } from 'mingo';
-import { buildQueryParameters } from '../../../utils/query/QueryUtils';
-import HerpId from '../../../utils/idProvider/IdProvider';
+import { buildQueryParameters } from '../../../utils/query/QueryUtils.js';
+import HerpId from '../../../utils/idProvider/IdProvider.js';
 
 /**
  * A service which is responsible for any operations with NodeType or NodeTypeMeta

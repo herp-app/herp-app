@@ -1,15 +1,16 @@
-import Schema from "../../system/schemas/Schema";
-import SchemaBase from "../../system/schemas/SchemaBase";
-import SchemaService from "../../system/schemas/SchemaService";
-import User, { IUser } from "../../system/user/User";
+import type { IUser } from "../../system/user/User.js";
+import type { IValues } from "../../system/fields/BaseCollection.js";
+import type { IPatchClient, IPatchServer, ISyncDocumentPresent as ISyncDocumentPresentBase, ISyncDocumentServer as ISyncDocumentServerBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import Schema from "../../system/schemas/Schema.js";
+import SchemaService from "../../system/schemas/SchemaService.js";
+import SchemaBase from "../../system/schemas/SchemaBase.js";
+import User from "../../system/user/User.js";
 import * as jsonPatch from "fast-json-patch";
 import { createHash } from "crypto";
-import { IValues } from "../../system/fields/BaseCollection";
-import SharedDocumentUser from "./SharedDocumentUser";
-import { ValidationMode } from "../../system/schemas/ISchema";
-import Permission from "../../system/permissions/Permission";
-import { IPatchClient, IPatchServer, ISyncDocumentPresent as ISyncDocumentPresentBase, ISyncDocumentServer as ISyncDocumentServerBase } from "herp-types";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import SharedDocumentUser from "./SharedDocumentUser.js";
+import { ValidationMode } from "../../system/schemas/ISchema.js";
+import Permission from "../../system/permissions/Permission.js";
 
 
 export interface ISyncDocumentPresent extends OverrideKeys<ISyncDocumentPresentBase, {

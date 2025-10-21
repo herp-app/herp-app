@@ -1,9 +1,10 @@
-import { NodeMetaType } from 'herp-types';
-import BaseCollection, { IValues } from '../../../fields/BaseCollection';
-import ReferenceValue from '../../../fields/fields/ReferenceValue';
-import { INodeTypeMeta } from '../nodeTypes/NodeTypeMeta';
-import NodeTypeService from '../nodeTypes/NodeTypeService';
-import NodeConfigurationSchema from './NodeConfigurationSchema';
+import type { NodeMetaType } from 'herp-types';
+import BaseCollection from '../../../fields/BaseCollection.js';
+import type { IValues } from '../../../fields/BaseCollection.js';
+import ReferenceValue from '../../../fields/fields/ReferenceValue.js';
+import type { INodeTypeMeta } from '../nodeTypes/NodeTypeMeta.js';
+import NodeTypeService from '../nodeTypes/NodeTypeService.js';
+import NodeConfigurationSchema from './NodeConfigurationSchema.js';
 
 export interface INodeConfiguration<Cnf extends IValues = IValues, Inp extends IValues = IValues> extends IValues {
     id: string;
@@ -27,8 +28,8 @@ export interface INodeConfiguration<Cnf extends IValues = IValues, Inp extends I
  * @extends {BaseCollection}
  */
 export default class NodeConfiguration<Cnf extends IValues = IValues, Inp extends IValues = IValues> extends BaseCollection {
-    protected _schema: NodeConfigurationSchema;
-    protected _values: INodeConfiguration<Cnf, Inp>;
+    declare protected _schema: NodeConfigurationSchema;
+    declare protected _values: INodeConfiguration<Cnf, Inp>;
     public get values(): INodeConfiguration<Cnf, Inp> {
         return this._values;
     }

@@ -1,9 +1,9 @@
-import Permission from "../permissions/Permission";
-import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance";
-import User from "../user/User";
-import { IFormCollaborationData } from "./FormCollaborationData";
-import FormCollaborationDataSchema from "./FormCollaborationDataSchema";
-import FormCollaborationUser from "./FormCollaborationUser";
+import type { IFormCollaborationData } from "./FormCollaborationData.js";
+import Permission from "../permissions/Permission.js";
+import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
+import User from "../user/User.js";
+import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
+import FormCollaborationUser from "./FormCollaborationUser.js";
 
 
 export default class FormCollaboration extends SharedDocumentInstance<IFormCollaborationData, FormCollaborationUser> {

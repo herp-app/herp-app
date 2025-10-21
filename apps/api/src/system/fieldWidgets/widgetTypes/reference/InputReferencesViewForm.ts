@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const InputReferenceMultipleViewForm: IFieldWidgetType = {
     _hid: "FieldWidgetType.63f32c2196873b87f976b832",

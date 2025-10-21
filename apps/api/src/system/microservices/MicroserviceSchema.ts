@@ -1,13 +1,13 @@
-import { IValues } from '../fields/BaseCollection';
-import Schema from '../schemas/Schema';
-import FieldString from '../fields/fields/FieldString';
-import FieldBoolean from '../fields/fields/FieldBoolean';
-import Microservice, { IMicroservice } from './Microservice';
-import FieldService from '../fields/FieldService';
-import SystemConfigurationService from '../configurations/SystemConfigurationService';
-import FieldMultiple from '../fields/fields/FieldMultiple';
-import FieldNumber from '../fields/fields/FieldNumber';
-import { optional } from 'joi';
+import type { IValues } from '../fields/BaseCollection.js';
+import type { IMicroservice } from './Microservice.js';
+import Schema from '../schemas/Schema.js';
+import FieldString from '../fields/fields/FieldString.js';
+import FieldBoolean from '../fields/fields/FieldBoolean.js';
+import Microservice from './Microservice.js';
+import FieldService from '../fields/FieldService.js';
+import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
+import FieldMultiple from '../fields/fields/FieldMultiple.js';
+import FieldNumber from '../fields/fields/FieldNumber.js';
 
 /**
  * A Schema that handles Microservice

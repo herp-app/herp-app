@@ -1,13 +1,13 @@
-import { IContext, IContextData} from "../system/contexts/Context";
-import ContextService from "../system/contexts/ContextService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import ContextSchema from "../system/contexts/ContextSchema";
-import ReferenceValue from "../system/fields/fields/ReferenceValue";
-import Filter, { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
+import type { IContext, IContextData} from "../system/contexts/Context.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import ContextService from "../system/contexts/ContextService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import ContextSchema from "../system/contexts/ContextSchema.js";
+import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import FilterService from "../system/filters/FilterService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Use a Context",

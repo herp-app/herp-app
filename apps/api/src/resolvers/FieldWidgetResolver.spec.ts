@@ -1,11 +1,11 @@
-import { IFieldWidget } from "../system/fieldWidgets/FieldWidget";
-import ConfigurationDAO from "../system/configurations/ConfigurationDAO";
-import ValidationError from "../system/schemas/ValidationError";
-import FieldWidgetResolver from "./FieldWidgetResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import PermissionError from "../system/permissions/PermissionError";
+import { IFieldWidget } from "../system/fieldWidgets/FieldWidget.js";
+import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import FieldWidgetResolver from "./FieldWidgetResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 
 
 describe("Test FieldWidgetResolver", () => {

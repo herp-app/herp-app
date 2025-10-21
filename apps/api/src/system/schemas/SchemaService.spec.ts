@@ -1,7 +1,7 @@
-import SchemaService from "./SchemaService";
+import SchemaService from "./SchemaService.js";
 import * as _ from 'lodash';
-import BundleSchema from "../bundles/BundleSchema";
-import TestSetup from "../../../test/TestSetup";
+import BundleSchema from "../bundles/BundleSchema.js";
+import TestSetup from "../../../test/TestSetup.js";
 
 // @ts-ignore 
 SchemaService.getInstance = jest.fn().mockImplementation(() => { return new SchemaService(); });

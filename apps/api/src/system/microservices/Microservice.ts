@@ -1,11 +1,9 @@
 
-import { IMicroservice as IMicroserviceBase } from "herp-types";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import HerpId from "../utils/idProvider/IdProvider";
-import MicroserviceSchema from "./MicroserviceSchema";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import type { IMicroservice as IMicroserviceBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import MicroserviceSchema from "./MicroserviceSchema.js";
 
 export interface IMicroservice extends OverrideKeys<IMicroserviceBase, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -24,8 +22,8 @@ export default class Microservice extends BaseCollection {
 
     public readonly language: string;
     
-    protected _schema: MicroserviceSchema;
-    protected _values: IMicroservice;
+    declare protected _schema: MicroserviceSchema;
+    declare protected _values: IMicroservice;
     public get values(): IMicroservice {
         return this._values;
     }

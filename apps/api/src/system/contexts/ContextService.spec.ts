@@ -1,13 +1,13 @@
-import Context, { IContext } from "./Context";
-import ContextService from "./ContextService";
+import Context, { IContext } from "./Context.js";
+import ContextService from "./ContextService.js";
 import * as _ from 'lodash';
-import TestSetup from "../../../test/TestSetup";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FilterService from "../filters/FilterService";
-import ContextSchema from "./ContextSchema";
-import ContentGenerator from "../../../test/ContentGenerator";
+import TestSetup from "../../../test/TestSetup.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FilterService from "../filters/FilterService.js";
+import ContextSchema from "./ContextSchema.js";
+import ContentGenerator from "../../../test/ContentGenerator.js";
 import { createContext } from "vm";
 
 // @ts-ignore 

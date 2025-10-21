@@ -1,17 +1,18 @@
-import MongoAdapter from '../../adapters/MongoAdapter';
-import ContentSchema from '../content/ContentSchema';
-import ContentService from '../content/ContentService';
-import { IValues } from '../fields/BaseCollection';
-import { ValidationMode } from '../schemas/ISchema';
-import FilterService from '../filters/FilterService';
-import Role, { IRole } from './Role';
-import User, { IUser } from './User';
+import type { IValues } from '../fields/BaseCollection.js';
+import type { IRole } from './Role.js';
+import type { IUser } from './User.js';
+import MongoAdapter from '../../adapters/MongoAdapter.js';
+import ContentSchema from '../content/ContentSchema.js';
+import ContentService from '../content/ContentService.js';
+import { ValidationMode } from '../schemas/ISchema.js';
+import FilterService from '../filters/FilterService.js';
+import Role from './Role.js';
+import User from './User.js';
 import * as  jwt from "jsonwebtoken";
-import * as Configs from '../../serverconfig';
-import HerpId from '../utils/idProvider/IdProvider';
+import * as Configs from '../../serverconfig/index.js';;
 import { addSeconds } from "date-fns";
 import * as Bcrypt from "bcryptjs";
-import { isString } from 'lodash';
+import _ from 'lodash';
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
@@ -214,7 +215,7 @@ class UserService {
                 });
 
         for (const token of availableToken) {
-            if (token?.refreshToken && isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
                 const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
                 return {accessToken, refreshToken};
             }
@@ -235,7 +236,7 @@ class UserService {
             });
 
         for (const token of availableToken) {
-            if (token?.refreshToken && isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
 
                 // remove expired tokens
                 await MongoAdapter

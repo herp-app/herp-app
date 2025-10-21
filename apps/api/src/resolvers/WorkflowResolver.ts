@@ -1,15 +1,16 @@
-import FieldService from "../system/fields/FieldService";
-import { ISchema } from "../system/schemas/ISchema";
-import Schema from "../system/schemas/Schema";
-import { populateByLevel, populateByPath } from "../system/schemas/SchemaUtils";
-import FilterService from "../system/filters/FilterService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
-import Workflow, { IWorkflow } from "../system/workflows/Workflow";
-import WorkflowSchema from "../system/workflows/WorkflowSchemas";
-import WorkflowService from "../system/workflows/WorkflowService";
-import SchemaService from "../system/schemas/SchemaService";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { IWorkflow } from "../system/workflows/Workflow.js";
+import FieldService from "../system/fields/FieldService.js";
+import Schema from "../system/schemas/Schema.js";
+import { populateByLevel, populateByPath } from "../system/schemas/SchemaUtils.js";
+import FilterService from "../system/filters/FilterService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import Workflow from "../system/workflows/Workflow.js";
+import WorkflowSchema from "../system/workflows/WorkflowSchemas.js";
+import WorkflowService from "../system/workflows/WorkflowService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read Workflows",

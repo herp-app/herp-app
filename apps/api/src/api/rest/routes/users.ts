@@ -1,7 +1,7 @@
-import { FastifyInstance } from "fastify";
-import UserService from "../../../system/user/UserService";
+import type { FastifyInstance } from "fastify";
+import UserService from "../../../system/user/UserService.js";
 import * as Bcrypt from "bcryptjs";
-import * as Configs from "../../../serverconfig";
+import * as Configs from "../../../serverconfig/index.js";
 import { addSeconds } from "date-fns";
 
 export function routeUsers(fastify: FastifyInstance) {
@@ -15,10 +15,14 @@ export function routeUsers(fastify: FastifyInstance) {
             description: 'Get own user data',
             tags: ['users'],
             body: {
-                email: { type: 'string' },
-                password: { type: 'string' },
-                remember: { type: 'boolean' },
-                deviceName: { type: 'string' },
+                type: 'object',
+                properties: {
+                    email: { type: 'string' },
+                    password: { type: 'string' },
+                    remember: { type: 'boolean' },
+                    deviceName: { type: 'string' },
+                },
+                additionalProperties: false
             },
             response: 200,
         },

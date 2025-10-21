@@ -1,8 +1,9 @@
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import { IValues } from "../fields/BaseCollection";
-import FieldService from "../fields/FieldService";
-import Schema from "../schemas/Schema";
-import Entity, { IEntity } from "./Entity";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IEntity } from "./Entity.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldService from "../fields/FieldService.js";
+import Schema from "../schemas/Schema.js";
+import Entity from "./Entity.js";
 
 /**
  * A Schema that handles entity data structure

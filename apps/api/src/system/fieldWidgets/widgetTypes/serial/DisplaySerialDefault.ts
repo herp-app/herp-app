@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplaySerialDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.62790ecc1c7322aba64fa72c",

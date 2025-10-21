@@ -1,10 +1,10 @@
-import Context, { IContext } from "./Context";
-import ContextSchema from "./ContextSchema";
-import * as _ from 'lodash';
-import SchemaService from "../schemas/SchemaService";
-import Filter, { IFilter } from "../filters/Filter";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IContext } from "./Context.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import Context from "./Context.js";
+import _ from 'lodash';
+import SchemaService from "../schemas/SchemaService.js";
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
 class ContextService {

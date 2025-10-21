@@ -1,10 +1,11 @@
 
-import * as _ from 'lodash';
-import FileAdapter from '../../adapters/FileAdapter';
-import ConfigurationService from '../configurations/ConfigurationService';
-import Translation, { ITranslation } from './Translation';
-import TranslationSchema from './TranslationSchema';
-import * as configs from '../../serverconfig';
+import type { ITranslation } from './Translation.js';
+import _ from 'lodash';
+import FileAdapter from '../../adapters/FileAdapter.js';
+import ConfigurationService from '../configurations/ConfigurationService.js';
+import Translation from './Translation.js';
+import TranslationSchema from './TranslationSchema.js';
+import * as configs from '../../serverconfig/index.js';
 import * as path from 'path';
 
 /**
@@ -16,7 +17,7 @@ class TranslationService {
     private static instance: TranslationService;
     private _translations: {[keys: string]: Translation} = {};
     private _untranslated: {[keys: string]: Translation} = {};
-    private _configurationDir: string = path.join(__dirname, '/../../../', configs.getConfigurationManagement().path);
+    private _configurationDir: string = path.join(import.meta.url, '/../../../', configs.getConfigurationManagement().path);
 
     public static getInstance(): TranslationService {
         if (!TranslationService.instance) {

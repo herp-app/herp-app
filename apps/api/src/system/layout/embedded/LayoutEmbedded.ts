@@ -1,10 +1,10 @@
 
-import { ILayoutEmbedded as ILayoutEmbeddedBase } from "herp-types";
-import BaseCollection from "../../fields/BaseCollection";
-import ReferenceValue from "../../fields/fields/ReferenceValue";
-import { IMicroservice } from "../../microservices/Microservice";
-import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
+import type { ILayoutEmbedded as ILayoutEmbeddedBase } from "herp-types";
+import type { IMicroservice } from "../../microservices/Microservice.js";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import BaseCollection from "../../fields/BaseCollection.js";
+import ReferenceValue from "../../fields/fields/ReferenceValue.js";
+import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";
 
 
 export interface ILayoutEmbedded extends OverrideKeys<ILayoutEmbeddedBase, {
@@ -30,8 +30,8 @@ export interface ILayoutEmbedded extends OverrideKeys<ILayoutEmbeddedBase, {
  */
 export default class LayoutEmbedded extends BaseCollection {
 
-    protected _schema: LayoutEmbeddedSchema;
-    protected _values: ILayoutEmbedded;
+    declare protected _schema: LayoutEmbeddedSchema;
+    declare protected _values: ILayoutEmbedded;
     public get values(): ILayoutEmbedded {
         return this._values;
     }

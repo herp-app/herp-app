@@ -1,12 +1,12 @@
-import { IValues } from "../fields/BaseCollection";
-import SharedDocumentUser from "../sharedDocument/SharedDocumentUser";
-import Permission from "../permissions/Permission";
-import { forEachValueDeep } from "../utils/helper";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFormCollaborationData } from "./FormCollaborationData.js";
+import SharedDocumentUser from "../sharedDocument/SharedDocumentUser.js";
+import Permission from "../permissions/Permission.js";
+import { forEachValueDeep } from "../utils/helper.js";
 import * as jsonPatch from "fast-json-patch";
-import { IFormCollaborationData } from "./FormCollaborationData";
-import PermissionService from "../permissions/PermissionService";
-import PermissionChecker from "../permissions/PermissionChecker";
-import { set, unset } from "lodash";
+import PermissionService from "../permissions/PermissionService.js";
+import PermissionChecker from "../permissions/PermissionChecker.js";
+import _ from 'lodash';
 
 export default class FormCollaborationUser extends SharedDocumentUser<IFormCollaborationData> {
 
@@ -57,7 +57,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         if (document.renderedFields) {
             for (const [fieldPath, fieldFormData] of Object.entries(document.renderedFields)) {
                 if (!fieldFormData.excluded) {
-                    set(values, fieldPath, fieldFormData.value);
+                    _.set(values, fieldPath, fieldFormData.value);
                 }
             }
         }
@@ -90,7 +90,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
             const fieldPaths = this._permissionCheckerContentRead.getNotPermittedFieldPaths(values).map(p => (["renderedFields", ...p]));
 
             for (const path of fieldPaths) {
-                unset(document, path);
+                _.unset(document, path);
             }
         } catch (e) {
             console.log("Error e", e);
@@ -142,7 +142,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         for (const [index, operation] of patch.operations.entries()){
             if (operation.path === "/renderedFields") {
                 for (const path of fieldPaths) {
-                    unset(patch.value, path);
+                    _.unset(patch.value, path);
                 }
 
                 continue;

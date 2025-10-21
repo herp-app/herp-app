@@ -1,16 +1,16 @@
-import ConfigurationGenerator from "../../../../../test/ConfigurationGenerator";
-import TestSetup from "../../../../../test/TestSetup";
-import BaseCollection, { IValues } from "../../../fields/BaseCollection";
-import ReferenceValue from "../../../fields/fields/ReferenceValue";
-import Schema from "../../../schemas/Schema";
-import { deepOmit } from "../../../utils/helper";
-import Job from "../../../workflowsExecution/job/Job";
-import NodeConfiguration, { INodeConfiguration } from "../nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../nodeConfiguration/NodeConfigurationSchema";
-import NodeTypeMeta from "./NodeTypeMeta";
-import NodeTypeMetaSchema from "./NodeTypeMetaSchema";
-import NodeTypeService from "./NodeTypeService";
-import TriggerNodeType from "./TriggerNodeType";
+import ConfigurationGenerator from "../../../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../../../test/TestSetup.js";
+import BaseCollection, { IValues } from "../../../fields/BaseCollection.js";
+import ReferenceValue from "../../../fields/fields/ReferenceValue.js";
+import Schema from "../../../schemas/Schema.js";
+import { deepOmit } from "../../../utils/helper.js";
+import Job from "../../../workflowsExecution/job/Job.js";
+import NodeConfiguration, { INodeConfiguration } from "../nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../nodeConfiguration/NodeConfigurationSchema.js";
+import NodeTypeMeta from "./NodeTypeMeta.js";
+import NodeTypeMetaSchema from "./NodeTypeMetaSchema.js";
+import NodeTypeService from "./NodeTypeService.js";
+import TriggerNodeType from "./TriggerNodeType.js";
 
 let nodeTypeMeta: NodeTypeMeta;
 

@@ -1,9 +1,9 @@
-import ContentGenerator from "../../../test/ContentGenerator";
-import TestSetup from "../../../test/TestSetup";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import HerpId from "../utils/idProvider/IdProvider";
-import Context, { IContext } from "./Context";
-import ContextSchema from "./ContextSchema";
+import ContentGenerator from "../../../test/ContentGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import Context, { IContext } from "./Context.js";
+import ContextSchema from "./ContextSchema.js";
 
 
 describe("ContextSchema Tests", () => {

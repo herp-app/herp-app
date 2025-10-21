@@ -1,10 +1,10 @@
 
-import { getServerConfigs } from "../../serverconfig";
-import * as _ from "lodash";
-import { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPath } from "../schemas/ISchema.js";
+import { getServerConfigs } from "../../serverconfig/index.js";
+import _ from 'lodash';
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import {createHash} from "crypto";
-import { FieldPath } from "../schemas/ISchema";
 
 // Console logging
 export const consoleLog = function(...args: any[]) {

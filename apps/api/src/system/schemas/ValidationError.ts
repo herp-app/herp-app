@@ -1,4 +1,4 @@
-import { FieldPath } from "./ISchema";
+import type { FieldPath } from "./ISchema.js";
 
 export enum ValidationErrorType {
     required = "REQUIRED",

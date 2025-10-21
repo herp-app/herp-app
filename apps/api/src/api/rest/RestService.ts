@@ -1,8 +1,9 @@
-import Fastify, { FastifyInstance } from 'fastify';
-import * as Configs from '../../serverconfig';
-import { errorHandling } from './general/errorHandling';
-import { registerPlugins } from './plugins';
-import { registerRoutes } from './routes';
+import type { FastifyInstance } from 'fastify';
+import Fastify from 'fastify';
+import * as Configs from '../../serverconfig/index.js';
+import { errorHandling } from './general/errorHandling.js';
+import { registerPlugins } from './plugins/index.js';
+import { registerRoutes } from './routes/index.js';
 
 class RestService {
 

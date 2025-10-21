@@ -1,6 +1,4 @@
-import { FastifyInstance } from "fastify";
-import * as Path from "path";
-
+import type { FastifyInstance } from "fastify";
 
 export function routeUi(fastify: FastifyInstance) {
 

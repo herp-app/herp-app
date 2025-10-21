@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const DisplayNumberUnits: IFieldWidgetType = {
     _hid: "FieldWidgetType.630c8446166a5cab617b5278",

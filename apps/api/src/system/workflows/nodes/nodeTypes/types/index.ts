@@ -1,18 +1,18 @@
-import NodeTypeMeta from '../NodeTypeMeta';
-import NodeType from '../NodeType';
-import NodeConfiguration from '../../nodeConfiguration/NodeConfiguration';
-import ContentDidUpdateNode from './trigger/ContentDidUpdateNode';
-import DebugNode from './output/DebugNode';
-import DelayNode from './utility/DelayNode';
-import Job from '../../../../workflowsExecution/job/Job';
-import FormCollaborationEventNode from './trigger/FormCollaborationEventNode';
-import FetchNode from './data/FetchNode';
-import FormCollaborationChangeNode from './actions/FormCollaborationChangeNode';
-import ValueNode from './data/ValueNode';
-import ContentDidCreateNode from './trigger/ContentDidCreateNode';
-import MicroserviceNode from './microservice/MicroserviceNode';
-import ContentUpdateNode from './actions/ContentUpdateNode';
-import NodeTypeMetaSchema from '../NodeTypeMetaSchema';
+import NodeTypeMeta from '../NodeTypeMeta.js';
+import NodeType from '../NodeType.js';
+import NodeConfiguration from '../../nodeConfiguration/NodeConfiguration.js';
+import ContentDidUpdateNode from './trigger/ContentDidUpdateNode.js';
+import DebugNode from './output/DebugNode.js';
+import DelayNode from './utility/DelayNode.js';
+import Job from '../../../../workflowsExecution/job/Job.js';
+import FormCollaborationEventNode from './trigger/FormCollaborationEventNode.js';
+import FetchNode from './data/FetchNode.js';
+import FormCollaborationChangeNode from './actions/FormCollaborationChangeNode.js';
+import ValueNode from './data/ValueNode.js';
+import ContentDidCreateNode from './trigger/ContentDidCreateNode.js';
+import MicroserviceNode from './microservice/MicroserviceNode.js';
+import ContentUpdateNode from './actions/ContentUpdateNode.js';
+import NodeTypeMetaSchema from '../NodeTypeMetaSchema.js';
 
 /**
  * List of all active NodeTypes for the system

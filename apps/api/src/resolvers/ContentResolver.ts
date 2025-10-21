@@ -1,22 +1,23 @@
-import { IContent } from "../system/content/Content";
-import ContentService from "../system/content/ContentService";
-import PermissionService from "../system/permissions/PermissionService";
-import User, { IUser } from "../system/user/User";
-import * as _ from 'lodash';
-import ContentSchema from "../system/content/ContentSchema";
-import { eachFieldDeep, populateByLevel, populateByPath } from "../system/schemas/SchemaUtils";
-import { IValues } from "../system/fields/BaseCollection";
-import ContentDidUpdateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode";
-import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import ContentDidCreateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidCreateNode";
-import { ValidationMode } from "../system/schemas/ISchema";
-import UserService from "../system/user/UserService";
-import SocketService from "../api/websocket/SocketService";
-import  { IFilter } from "../system/filters/Filter";
-import FilterService from "../system/filters/FilterService";
-import BundleService from "../system/bundles/BundleService";
-import { Populate } from "../system/schemas/Population";
+import type { IContent } from "../system/content/Content.js";
+import type { IUser } from "../system/user/User.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { Populate } from "../system/schemas/Population.js";
+import ContentService from "../system/content/ContentService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import ContentSchema from "../system/content/ContentSchema.js";
+import { eachFieldDeep, populateByLevel, populateByPath } from "../system/schemas/SchemaUtils.js";
+import ContentDidUpdateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode.js";
+import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
+import ContentDidCreateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidCreateNode.js";
+import { ValidationMode } from "../system/schemas/ISchema.js";
+import UserService from "../system/user/UserService.js";
+import SocketService from "../api/websocket/SocketService.js";
+import FilterService from "../system/filters/FilterService.js";
+import BundleService from "../system/bundles/BundleService.js";
 
 /**
  * Service singleton to work with contents

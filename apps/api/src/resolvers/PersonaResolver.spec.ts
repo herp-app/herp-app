@@ -1,19 +1,19 @@
-import { IPersona } from "../system/personas/Persona";
-import ValidationError from "../system/schemas/ValidationError";
-import PersonaResolver from "./PersonaResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import PersonaService from "../system/personas/PersonaService";
-import SocketService from "../api/websocket/SocketService";
-import ViewService from "../system/views/ViewService";
-import FormService from "../system/forms/FormService";
-import MenuService from "../system/menu/MenuService";
-import { IBundle } from "../system/bundles/Bundle";
-import { IEntity } from "../system/entities/Entity";
-import { IMenu } from "../system/menu/Menu";
-import { allReferenceValuesToString } from "../system/utils/helper";
-import PermissionError from "../system/permissions/PermissionError";
+import { IPersona } from "../system/personas/Persona.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import PersonaResolver from "./PersonaResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import PersonaService from "../system/personas/PersonaService.js";
+import SocketService from "../api/websocket/SocketService.js";
+import ViewService from "../system/views/ViewService.js";
+import FormService from "../system/forms/FormService.js";
+import MenuService from "../system/menu/MenuService.js";
+import { IBundle } from "../system/bundles/Bundle.js";
+import { IEntity } from "../system/entities/Entity.js";
+import { IMenu } from "../system/menu/Menu.js";
+import { allReferenceValuesToString } from "../system/utils/helper.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 import { omit } from "lodash";
 
 // @ts-ignore

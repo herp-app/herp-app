@@ -1,11 +1,11 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Translation, { ITranslation } from "./Translation";
-import TranslationService from "./TranslationService";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Translation, { ITranslation } from "./Translation.js";
+import TranslationService from "./TranslationService.js";
 import * as _ from 'lodash';
 import { when } from "jest-when";
-import FileAdapter from "../../adapters/FileAdapter";
+import FileAdapter from "../../adapters/FileAdapter.js";
 
 // @ts-ignore 
 TranslationService.getInstance = jest.fn().mockImplementation(() => { return new TranslationService(); });

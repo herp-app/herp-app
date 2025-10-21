@@ -1,5 +1,5 @@
-import { SystemEventsServer, SystemEventsClient } from "herp-types";
-import NamespaceSocket from "../NamespaceSocket";
+import type { SystemEventsServer, SystemEventsClient } from "herp-types";
+import NamespaceSocket from "../NamespaceSocket.js";
 
 
 /**

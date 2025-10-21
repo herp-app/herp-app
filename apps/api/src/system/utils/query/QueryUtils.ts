@@ -1,6 +1,6 @@
-import Joi = require("joi");
-import { IListFilter, IListSort } from "./IQuery";
-import { IFilter } from "herp-types";
+import type { IListFilter, IListSort } from "./IQuery.js";
+import type { IFilter } from "herp-types";
+import Joi from "joi";
 
 export function buildQueryParameters(params?: {
     limit?: number;

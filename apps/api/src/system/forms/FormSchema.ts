@@ -1,10 +1,11 @@
-import * as _ from "lodash";
-import Form, { IForm } from "./Form";
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import _ from 'lodash';
+import type { IValues } from "../fields/BaseCollection.js";
+import Form from "./Form.js";
+import type { IForm } from "./Form.js";
+import Schema from "../schemas/Schema.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 /**
  * A Schema that handles Forms

@@ -1,11 +1,10 @@
-import BaseCollection from '../../fields/BaseCollection';
-import HerpId from '../../utils/idProvider/IdProvider';
-import NodeConfiguration from '../../workflows/nodes/nodeConfiguration/NodeConfiguration';
-import NodeType from '../../workflows/nodes/nodeTypes/NodeType';
-import NodeTypeService from '../../workflows/nodes/nodeTypes/NodeTypeService';
-import Job from '../job/Job';
-import { JobStartPayload } from '../job/JobService';
-import Runner from '../runner/Runner';
+import BaseCollection from '../../fields/BaseCollection.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import NodeConfiguration from '../../workflows/nodes/nodeConfiguration/NodeConfiguration.js';
+import NodeType from '../../workflows/nodes/nodeTypes/NodeType.js';
+import NodeTypeService from '../../workflows/nodes/nodeTypes/NodeTypeService.js';
+import Job from '../job/Job.js';
+import type { JobStartPayload } from '../job/JobService.js';
 
 type ScopeProps = {
     nodeConfiguration: Array<NodeConfiguration>;

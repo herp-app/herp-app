@@ -1,4 +1,6 @@
 import { existsSync } from "fs";
+import { fileURLToPath } from "node:url";
+
 /**
  * @file this file initiates the nconf module that will hold configurations for the server.
  *  The order is:
@@ -9,9 +11,8 @@ import { existsSync } from "fs";
  * 
  */
 
-import * as nconf from "nconf";
+import nconf from "nconf";
 import * as path from "path";
-
 
 // #1 load env
 nconf.env("__");
@@ -19,6 +20,8 @@ nconf.env("__");
 // #2 load args
 nconf.argv();
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = path.dirname(__filename);
 
 // #3 load default configurations
 nconf.file(path.join(__dirname, `default.json`));
@@ -27,7 +30,7 @@ nconf.file(path.join(__dirname, `default.json`));
 const env = process.env.NODE_ENV ? process.env.NODE_ENV : "dev";
 const configPath = path.join(__dirname, `../../serverconfig/config.${env}.json`);
 if (existsSync(configPath)) {
-    nconf.file(configPath);
+  nconf.file(configPath);
 }
 
 
@@ -56,7 +59,7 @@ export interface IDataConfiguration {
   drafts?: string;
 }
 
-export interface IConfigurationconfigurationManagement {
+export interface IConfigurationManagement {
   path: string;
 }
 
@@ -68,7 +71,7 @@ export function getServerConfigs(): IServerConfigurations {
   return nconf.get("server");
 }
 
-export function getConfigurationManagement(): IConfigurationconfigurationManagement {
+export function getConfigurationManagement(): IConfigurationManagement {
   return nconf.get("configurationManagement");
 }
 

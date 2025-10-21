@@ -1,12 +1,12 @@
-import { IField } from "../system/fields/Field";
-import ConfigurationDAO from "../system/configurations/ConfigurationDAO";
-import ValidationError from "../system/schemas/ValidationError";
-import FieldResolver from "./FieldResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import SocketService from "../api/websocket/SocketService";
-import PermissionError from "../system/permissions/PermissionError";
+import { IField } from "../system/fields/Field.js";
+import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import FieldResolver from "./FieldResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import SocketService from "../api/websocket/SocketService.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 
 
 describe("Test FieldResolver", () => {

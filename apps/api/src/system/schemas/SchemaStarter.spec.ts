@@ -1,8 +1,8 @@
-import * as Joi from "joi";
-import { deepOmit } from "../utils/helper";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { ISchema } from "./ISchema";
-import SchemaStarter from "./SchemaStarter";
+import Joi from "joi";
+import { deepOmit } from "../utils/helper.js";
+import BaseCollection, { IValues } from "../fields/BaseCollection.js";
+import { ISchema } from "./ISchema.js";
+import SchemaStarter from "./SchemaStarter.js";
 
 jest.mock('../utils/idProvider/IdProvider', () => {
     return {

@@ -1,8 +1,10 @@
-import Field from "../fields/Field";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { FieldPath, FieldPosition, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
-import * as _ from "lodash";
-import ValidationError from "./ValidationError";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPath, FieldPosition, ISchema, ISchemaValidationOptions } from "./ISchema.js";
+import type Field from "../fields/Field.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import { ValidationMode } from "./ISchema.js";
+import _ from 'lodash';
+import ValidationError from "./ValidationError.js";
 
 /**
  *The general schema behavior and base class for the other two schema classes

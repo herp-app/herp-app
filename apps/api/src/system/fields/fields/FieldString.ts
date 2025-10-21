@@ -1,12 +1,13 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import Field, { IField } from "../Field";
-import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
-import { IFieldString as IFieldStringBase } from "herp-types";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
-import ReferenceValue from "./ReferenceValue";
+import type { IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldString as IFieldStringBase } from "herp-types";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import ReferenceValue from "./ReferenceValue.js";
 
 
 export interface IFieldString extends OverrideKeys<IFieldStringBase, {
@@ -14,7 +15,7 @@ export interface IFieldString extends OverrideKeys<IFieldStringBase, {
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
-import HerpId from "../../utils/idProvider/IdProvider";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 
 
@@ -30,7 +31,7 @@ export default class FieldString extends Field {
     static fieldType: IFieldString["fieldType"] = "string";
     
     public readonly storageType = StorageTypes.String;
-    public readonly defaultValue: string;
+    declare public readonly defaultValue: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
         _hid: Joi.string().default(() => new HerpId("Field__string").toString()),

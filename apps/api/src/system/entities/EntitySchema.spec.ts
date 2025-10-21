@@ -1,7 +1,7 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import Entity, { IEntity } from "./Entity";
-import EntitySchema from "./EntitySchema";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import Entity, { IEntity } from "./Entity.js";
+import EntitySchema from "./EntitySchema.js";
 
 
 describe("EntitySchema Tests", () => {

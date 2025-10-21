@@ -1,10 +1,10 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Persona, { IPersona } from "./Persona";
-import PersonaService from "./PersonaService";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Persona, { IPersona } from "./Persona.js";
+import PersonaService from "./PersonaService.js";
 import * as _ from 'lodash';
-import TestSetup from "../../../test/TestSetup";
+import TestSetup from "../../../test/TestSetup.js";
 
 // @ts-ignore 
 PersonaService.getInstance = jest.fn().mockImplementation(() => { return new PersonaService(); });

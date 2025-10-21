@@ -1,5 +1,5 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldHid, { IFieldHid } from "./FieldHid";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldHid, { IFieldHid } from "./FieldHid.js";
 
 describe("FieldHid Tests", () => {
     Date.now = jest.fn(() => Date.parse('2020-02-14T08:00:00.000'));

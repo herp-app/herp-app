@@ -1,8 +1,7 @@
-import { FormCollaborationEventsClient, FormCollaborationEventsServer, IPatchClient } from "herp-types";
-import FormCollaborationService from "../../../system/formsCollaboration/FormCollaborationService";
-import NamespaceSocket from "../NamespaceSocket";
+import type { FormCollaborationEventsClient, FormCollaborationEventsServer, IPatchClient } from "herp-types";
+import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket } from "socket.io";
-import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver";
+import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
 
 
 /**

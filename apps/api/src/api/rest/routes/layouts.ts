@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
-import LayoutResolver from "../../../resolvers/LayoutResolver";
-import { ILayout } from "../../../system/layout/Layout";
+import type { FastifyInstance } from "fastify";
+import type { ILayout } from "../../../system/layout/Layout.js";
+import LayoutResolver from "../../../resolvers/LayoutResolver.js";
 
 export function routeLayouts(fastify: FastifyInstance) {
 
@@ -39,7 +39,11 @@ export function routeLayouts(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -79,10 +83,14 @@ export function routeLayouts(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
@@ -127,7 +135,11 @@ export function routeLayouts(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

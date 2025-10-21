@@ -1,6 +1,6 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import FieldString from "../fields/fields/FieldString";
-import SchemaBase from "./SchemaBase";
+import BaseCollection, { IValues } from "../fields/BaseCollection.js";
+import FieldString from "../fields/fields/FieldString.js";
+import SchemaBase from "./SchemaBase.js";
 
 class SchemaTest extends SchemaBase {}
 

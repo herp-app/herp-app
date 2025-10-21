@@ -1,5 +1,5 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldNumber, { IFieldNumber } from "./FieldNumber";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldNumber, { IFieldNumber } from "./FieldNumber.js";
 
 describe("FieldNumber Tests", () => {
 

@@ -1,5 +1,5 @@
 
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 export default function filterSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();

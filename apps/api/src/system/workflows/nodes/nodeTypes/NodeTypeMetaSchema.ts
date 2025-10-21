@@ -1,11 +1,12 @@
-import * as _ from "lodash";
-import NodeTypeMeta, { INodeTypeMeta } from "./NodeTypeMeta";
-import { IValues } from "../../../fields/BaseCollection";
-import Schema from "../../../schemas/Schema";
-import FieldString from "../../../fields/fields/FieldString";
-import FieldSchema from "../../../fields/fields/FieldSchema";
-import SystemConfigurationService from "../../../configurations/SystemConfigurationService";
-import FieldService from "../../../fields/FieldService";
+import type { INodeTypeMeta } from "./NodeTypeMeta.js";
+import type { IValues } from "../../../fields/BaseCollection.js";
+import _ from 'lodash';
+import NodeTypeMeta from "./NodeTypeMeta.js";
+import Schema from "../../../schemas/Schema.js";
+import FieldString from "../../../fields/fields/FieldString.js";
+import FieldSchema from "../../../fields/fields/FieldSchema.js";
+import SystemConfigurationService from "../../../configurations/SystemConfigurationService.js";
+import FieldService from "../../../fields/FieldService.js";
 
 
 /**

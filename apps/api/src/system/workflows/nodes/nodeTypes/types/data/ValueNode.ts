@@ -1,11 +1,12 @@
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import { ISchema } from '../../../../../schemas/ISchema';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { IValues } from '../../../../../fields/BaseCollection';
-import { IFieldSchema } from '../../../../../fields/fields/FieldSchema';
-import Schema from '../../../../../schemas/Schema';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { ISchema } from '../../../../../schemas/ISchema.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { IValues } from '../../../../../fields/BaseCollection.js';
+import type { IFieldSchema } from '../../../../../fields/fields/FieldSchema.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import Schema from '../../../../../schemas/Schema.js';
 
 /**
  * NodeType for making a simple fetch request

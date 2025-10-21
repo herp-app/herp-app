@@ -1,12 +1,12 @@
 import Axios from 'axios';
 import * as _ from 'lodash';
-import ConfigurationGenerator from '../../../test/ConfigurationGenerator';
-import TestSetup from '../../../test/TestSetup';
-import ServiceError from './ServiceError';
-import UserService from '../user/UserService';
-import Microservice, { IMicroservice } from './Microservice';
-import MicroserviceService, { IMicroserviceInstallation } from './MicroserviceService';
-import ContentGenerator from '../../../test/ContentGenerator';
+import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
+import TestSetup from '../../../test/TestSetup.js';
+import ServiceError from './ServiceError.js';
+import UserService from '../user/UserService.js';
+import Microservice, { IMicroservice } from './Microservice.js';
+import MicroserviceService, { IMicroserviceInstallation } from './MicroserviceService.js';
+import ContentGenerator from '../../../test/ContentGenerator.js';
 
 // @ts-ignore
 MicroserviceService.getInstance = jest.fn().mockImplementation(() => {

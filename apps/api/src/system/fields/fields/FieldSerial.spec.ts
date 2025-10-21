@@ -1,6 +1,6 @@
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldSerial, { IFieldSerial } from './FieldSerial';
-import IndexProvider from '../../utils/indexProvider';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldSerial, { IFieldSerial } from './FieldSerial.js';
+import IndexProvider from '../../utils/indexProvider.js';
 
 describe('FieldSerial Tests', () => {
     jest.spyOn(IndexProvider, 'getIndex').mockImplementation((name: string) => ({ name: name, value: 13 }));

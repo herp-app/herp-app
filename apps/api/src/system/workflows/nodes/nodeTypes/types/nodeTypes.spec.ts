@@ -1,10 +1,10 @@
 import { createNodeType } from ".";
-import TestSetup from "../../../../../../test/TestSetup";
-import ReferenceValue from "../../../../fields/fields/ReferenceValue";
-import Job from "../../../../workflowsExecution/job/Job";
-import NodeConfiguration, { INodeConfiguration } from "../../nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../../nodeConfiguration/NodeConfigurationSchema";
-import DelayNode from "./utility/DelayNode";
+import TestSetup from "../../../../../../test/TestSetup.js";
+import ReferenceValue from "../../../../fields/fields/ReferenceValue.js";
+import Job from "../../../../workflowsExecution/job/Job.js";
+import NodeConfiguration, { INodeConfiguration } from "../../nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../../nodeConfiguration/NodeConfigurationSchema.js";
+import DelayNode from "./utility/DelayNode.js";
 
 // Mock Job Class
 jest.mock('../../../../workflowsExecution/job/Job', () => {

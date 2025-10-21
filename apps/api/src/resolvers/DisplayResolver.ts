@@ -1,13 +1,14 @@
-import Display, { IDisplay } from "../system/displays/Display";
-import DisplayService from "../system/displays/DisplayService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
+import type { IDisplay } from "../system/displays/Display.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import Display from "../system/displays/Display.js";
+import DisplayService from "../system/displays/DisplayService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import FilterService from "../system/filters/FilterService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({

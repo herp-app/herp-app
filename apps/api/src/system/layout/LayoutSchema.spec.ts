@@ -1,6 +1,6 @@
-import TestSetup from "../../../test/TestSetup";
-import Layout, { ILayout } from "./Layout";
-import LayoutSchema from "./LayoutSchema";
+import TestSetup from "../../../test/TestSetup.js";
+import Layout, { ILayout } from "./Layout.js";
+import LayoutSchema from "./LayoutSchema.js";
 describe("LayoutSchema Tests", () => {
 
     const test = new TestSetup();

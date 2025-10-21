@@ -1,6 +1,6 @@
 import { omit } from "lodash";
-import FormCollaborationDataSchema from "./FormCollaborationDataSchema";
-import { deepOmit } from "../utils/helper";
+import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
+import { deepOmit } from "../utils/helper.js";
 
 describe("FormCollaborationDataSchema", () => {
 

@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputMultipleOneLine: IFieldWidgetType = {
     _hid: "FieldWidgetType.6261197e2f798eafbac4d1d1",

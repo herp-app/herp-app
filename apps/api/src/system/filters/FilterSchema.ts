@@ -1,9 +1,10 @@
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import Schema from "../schemas/Schema";
-import { eachFieldDeep } from "../schemas/SchemaUtils";
-import Filter, { IFilter } from "./Filter";
-import { getFiltersForField } from "./FilterUtils";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { IFilter } from "./Filter.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import Schema from "../schemas/Schema.js";
+import { eachFieldDeep } from "../schemas/SchemaUtils.js";
+import Filter from "./Filter.js";
+import { getFiltersForField } from "./FilterUtils.js";
 
 
 class FilterSchema extends Schema {

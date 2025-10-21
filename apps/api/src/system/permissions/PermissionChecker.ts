@@ -1,16 +1,18 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { FieldPath } from "../schemas/ISchema";
-import SchemaService from "../schemas/SchemaService";
-import { eachFieldDeep } from "../schemas/SchemaUtils";
-import { IFilter } from "../filters/Filter";
-import Role from "../user/Role";
-import { isOfType } from "../utils/helper";
-import Permission, { IPermission } from "./Permission";
-import * as _ from 'lodash';
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPath } from "../schemas/ISchema.js";
+import type { IFilter } from "../filters/Filter.js";
+import type { IPermission } from "./Permission.js";
+import type { Populate } from "../schemas/Population.js";
+import type { IFieldReference } from "../fields/fields/FieldReference.js";
+import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import SchemaService from "../schemas/SchemaService.js";
+import { eachFieldDeep } from "../schemas/SchemaUtils.js";
+import Role from "../user/Role.js";
+import { isOfType } from "../utils/helper.js";
+import Permission from "./Permission.js";
+import _ from 'lodash';
 import { Query } from "mingo";
-import { Populate } from "../schemas/Population";
-import { IFieldReference } from "../fields/fields/FieldReference";
-import { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple";
 
 export default class PermissionChecker {
 

@@ -1,19 +1,19 @@
-import { IEntity, IEntityPopulated } from "../system/entities/Entity";
-import EntityService from "../system/entities/EntityService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import EntitySchema from "../system/entities/EntitySchema";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SocketService from "../api/websocket/SocketService";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import { ISchema } from "../system/schemas/ISchema";
-import { IFilter } from "../system/filters/Filter";
-import FilterService from "../system/filters/FilterService";
-import Schema from "../system/schemas/Schema";
-import FieldService from "../system/fields/FieldService";
-import BundleService from "../system/bundles/BundleService";
-import SchemaService from "../system/schemas/SchemaService";
+import type { IEntity, IEntityPopulated } from "../system/entities/Entity.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import EntityService from "../system/entities/EntityService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import EntitySchema from "../system/entities/EntitySchema.js";
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import SocketService from "../api/websocket/SocketService.js";
+import FilterService from "../system/filters/FilterService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
+import BundleService from "../system/bundles/BundleService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Entity",

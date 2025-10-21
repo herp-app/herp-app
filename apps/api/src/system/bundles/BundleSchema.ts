@@ -1,6 +1,7 @@
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import Bundle, { IBundle } from "./Bundle";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IBundle } from "./Bundle.js";
+import Schema from "../schemas/Schema.js";
+import Bundle from "./Bundle.js";
 
 
 /**

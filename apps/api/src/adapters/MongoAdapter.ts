@@ -1,19 +1,21 @@
 import * as Mongoose from 'mongoose';
-import BaseCollection, { IValues } from '../system/fields/BaseCollection';
-import SchemaBase from '../system/schemas/SchemaBase';
-import * as Configs from '../serverconfig';
-import { IDataConfiguration } from '../serverconfig';
-import { alterValueByKeyName, consoleLog, deepOmit, isOfType } from '../system/utils/helper';
-import { eachFieldDeep, eachFieldValueDeep } from '../system/schemas/SchemaUtils';
-import * as _ from 'lodash';
-import HerpId from '../system/utils/idProvider/IdProvider';
-import { IFieldWithSubFields } from '../system/schemas/ISchema';
-import FieldReference from '../system/fields/fields/FieldReference';
-import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple';
-import FieldMultiple, { IFieldMultiple } from '../system/fields/fields/FieldMultiple';
-import Filter from '../system/filters/Filter';
-import FieldReferenceBackwards, { IFieldReferenceBackwards } from '../system/fields/fields/FieldReferenceBackwards';
-import { Populate } from '../system/schemas/Population';
+import BaseCollection from '../system/fields/BaseCollection.js';
+import type { IValues } from '../system/fields/BaseCollection.js';
+import SchemaBase from '../system/schemas/SchemaBase.js';
+import * as Configs from '../serverconfig/index.js';
+import type { IDataConfiguration } from '../serverconfig/index.js';
+import { alterValueByKeyName, consoleLog, deepOmit, isOfType } from '../system/utils/helper.js';
+import { eachFieldDeep, eachFieldValueDeep } from '../system/schemas/SchemaUtils.js';
+import _ from 'lodash';
+import HerpId from '../system/utils/idProvider/IdProvider.js';
+import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
+import FieldReference from '../system/fields/fields/FieldReference.js';
+import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
+import FieldMultiple from '../system/fields/fields/FieldMultiple.js';
+import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
+import Filter from '../system/filters/Filter.js';
+import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackwards.js';
+import type { Populate } from '../system/schemas/Population.js';
 
 export enum StorageTypes {
     Boolean = 'boolean',
@@ -295,7 +297,7 @@ class MongoAdapter {
     }
 
 
-    private _removeMongoId(data: IValues): IValues {
+    private _removeMongoId(data: IValues & {__v?: number}): IValues {
         let d = _.omit(data, ["_id", "__v"]);
 
         for (const key in d) {

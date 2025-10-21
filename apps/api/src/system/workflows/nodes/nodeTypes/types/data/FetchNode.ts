@@ -1,9 +1,10 @@
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { IFieldString } from '../../../../../fields/fields/FieldString';
-import BaseCollection from '../../../../../fields/BaseCollection';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { IFieldString } from '../../../../../fields/fields/FieldString.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import BaseCollection from '../../../../../fields/BaseCollection.js';
 import axios from 'axios';
 
 /**

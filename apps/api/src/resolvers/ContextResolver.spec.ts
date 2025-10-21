@@ -1,7 +1,7 @@
-import ContextResolver from "./ContextResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ContextService from "../system/contexts/ContextService";
+import ContextResolver from "./ContextResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ContextService from "../system/contexts/ContextService.js";
 
 describe("Test ContextResolver", () => {
 

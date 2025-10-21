@@ -1,6 +1,6 @@
-import TestSetup from "../../../test/TestSetup";
-import Persona, { IPersona } from "./Persona";
-import PersonaSchema from "./PersonaSchema";
+import TestSetup from "../../../test/TestSetup.js";
+import Persona, { IPersona } from "./Persona.js";
+import PersonaSchema from "./PersonaSchema.js";
 
 
 describe("PersonaSchema Tests", () => {

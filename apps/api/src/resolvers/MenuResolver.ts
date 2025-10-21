@@ -1,15 +1,16 @@
-import Menu, { IMenu } from "../system/menu/Menu";
-import MenuService from "../system/menu/MenuService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import SocketService from "../api/websocket/SocketService";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IDisplay } from "../system/displays/Display";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
+import type { IMenu } from "../system/menu/Menu.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IDisplay } from "../system/displays/Display.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import Menu from "../system/menu/Menu.js";
+import MenuService from "../system/menu/MenuService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import SocketService from "../api/websocket/SocketService.js";
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import FilterService from "../system/filters/FilterService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Menu",

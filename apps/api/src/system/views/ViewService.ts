@@ -1,14 +1,15 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import { consoleLog } from "../utils/helper";
-import View, { IView } from "./View";
-import ViewSchema from "./ViewSchema";
-import * as _ from 'lodash';
-import SchemaService from "../schemas/SchemaService";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import Filter from "../filters/Filter";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IView } from "./View.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import { consoleLog } from "../utils/helper.js";
+import View from "./View.js";
+import ViewSchema from "./ViewSchema.js";
+import _ from 'lodash';
+import SchemaService from "../schemas/SchemaService.js";
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
 class ViewService {

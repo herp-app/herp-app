@@ -1,14 +1,14 @@
-import ConfigurationGenerator from "../../../../../../../test/ConfigurationGenerator";
-import TestSetup from "../../../../../../../test/TestSetup";
-import FormCollaborationResolver from "../../../../../../resolvers/FormCollaborationResolver";
-import ReferenceValue from "../../../../../fields/fields/ReferenceValue";
-import Schema from "../../../../../schemas/Schema";
-import Job from "../../../../../workflowsExecution/job/Job";
-import Scope from "../../../../../workflowsExecution/scope/Scope";
-import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema";
-import NodeTypeService from "../../NodeTypeService";
-import FetchNode from "./FetchNode";
+import ConfigurationGenerator from "../../../../../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../../../../../test/TestSetup.js";
+import FormCollaborationResolver from "../../../../../../resolvers/FormCollaborationResolver.js";
+import ReferenceValue from "../../../../../fields/fields/ReferenceValue.js";
+import Schema from "../../../../../schemas/Schema.js";
+import Job from "../../../../../workflowsExecution/job/Job.js";
+import Scope from "../../../../../workflowsExecution/scope/Scope.js";
+import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema.js";
+import NodeTypeService from "../../NodeTypeService.js";
+import FetchNode from "./FetchNode.js";
 import Axios from "axios";
 
 // Mock Job Class

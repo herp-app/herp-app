@@ -1,5 +1,5 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldPassword, { IFieldPassword } from "./FieldPassword";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldPassword, { IFieldPassword } from "./FieldPassword.js";
 import * as Bcrypt from "bcryptjs";
 
 describe("FieldPassword Tests", () => {

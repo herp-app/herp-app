@@ -1,25 +1,26 @@
-import View, { IView } from "../system/views/View";
-import ViewService from "../system/views/ViewService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import FilterService from "../system/filters/FilterService";
-import { isOfType } from "../system/utils/helper";
-import { IEntity } from "../system/entities/Entity";
-import { ISchema } from "../system/schemas/ISchema";
-import ContentService from "../system/content/ContentService";
-import Schema from "../system/schemas/Schema";
-import FieldService from "../system/fields/FieldService";
-import HerpId from "../system/utils/idProvider/IdProvider";
-import { IValues } from "../system/fields/BaseCollection";
-import { IContent } from "../system/content/Content";
-import SocketService from "../api/websocket/SocketService";
-import IndexProvider from "../system/utils/indexProvider";
-import { IFieldNumber } from "../system/fields/fields/FieldNumber";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
+import type { IView } from "../system/views/View.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
+import type { IContent } from "../system/content/Content.js";
+import type { IFieldNumber } from "../system/fields/fields/FieldNumber.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import View from "../system/views/View.js";
+import ViewService from "../system/views/ViewService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import FilterService from "../system/filters/FilterService.js";
+import { isOfType } from "../system/utils/helper.js";
+import ContentService from "../system/content/ContentService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
+import HerpId from "../system/utils/idProvider/IdProvider.js";
+import SocketService from "../api/websocket/SocketService.js";
+import IndexProvider from "../system/utils/indexProvider/index.js";
+import SchemaService from "../system/schemas/SchemaService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({

@@ -1,14 +1,14 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import Field from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import HerpId from '../../utils/idProvider/IdProvider';
-
-import { IFieldEnumeration as IFieldEnumerationBase } from 'herp-types';
-import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
-import ReferenceValue from './ReferenceValue';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldEnumeration as IFieldEnumerationBase } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import ReferenceValue from './ReferenceValue.js';
 
 export interface IFieldEnumeration extends OverrideKeys<MakeHidOptional<IFieldEnumerationBase>, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -27,7 +27,7 @@ export default class FieldEnumeration extends Field {
     public readonly storageType = StorageTypes.String;
 
     static fieldType: IFieldEnumeration["fieldType"] = 'enumeration';
-    public readonly defaultValue: string;
+    declare public readonly defaultValue: string;
     public readonly items: { [key: string]: string };
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw

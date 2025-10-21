@@ -1,5 +1,5 @@
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldEnumeration, { IFieldEnumeration } from './FieldEnumeration';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldEnumeration, { IFieldEnumeration } from './FieldEnumeration.js';
 
 describe('FieldEnumeration Tests', () => {
     const fieldConfiguration: IFieldEnumeration = {

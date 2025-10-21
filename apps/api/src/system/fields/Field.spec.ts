@@ -1,5 +1,5 @@
-import Field, { IField } from "./Field";
-import SchemaStarter from "../schemas/SchemaStarter";
+import Field, { IField } from "./Field.js";
+import SchemaStarter from "../schemas/SchemaStarter.js";
 
 // creates a test class to test the abstract class
 class FieldTest extends Field {

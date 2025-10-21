@@ -1,5 +1,5 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldBoolean, { IFieldBoolean } from "./FieldBoolean";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldBoolean, { IFieldBoolean } from "./FieldBoolean.js";
 
 describe("FieldBoolean Tests", () => {
 

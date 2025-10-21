@@ -1,9 +1,9 @@
 import * as Fs from 'fs';
-import * as Configs from "../../../serverconfig";
+import * as Configs from "../../../serverconfig/index.js";
 import * as Yaml from 'js-yaml';
 import * as Path from "path";
 
-const configurationDir: string = Path.join(__dirname, "/../../../../", Configs.getConfigurationManagement().path);
+const configurationDir: string = Path.join(import.meta.url, "/../../../../", Configs.getConfigurationManagement().path);
 
 /* Loads a configuration file and converts from yaml to js object.
 * @param file filename to load inside configurationDir

@@ -1,10 +1,10 @@
-import * as _ from 'lodash';
-import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import _ from 'lodash';
+import type { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import FieldWidgetType from "./FieldWidgetType";
-import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema";
-import widgetList from './widgetTypes';
+import FieldWidgetType from "./FieldWidgetType.js";
+import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
+import widgetList from './widgetTypes/index.js';
 
 /**
  * Service singleton to work with layouts

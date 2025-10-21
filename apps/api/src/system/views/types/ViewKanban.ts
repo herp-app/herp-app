@@ -1,7 +1,7 @@
-import { IViewKanban as IViewKanbanBase } from "herp-types";
-import { IFieldDocument } from "../../fields/fields/FieldDocument";
-import ReferenceValue from "../../fields/fields/ReferenceValue";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
+import type { IViewKanban as IViewKanbanBase } from "herp-types";
+import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import ReferenceValue from "../../fields/fields/ReferenceValue.js";
 
 export interface IViewKanban extends OverrideKeys<IViewKanbanBase, {
     columns: ReferenceValue<"Field">; // Enumeration field

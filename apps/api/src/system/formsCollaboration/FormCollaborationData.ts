@@ -1,7 +1,8 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { FormFieldStates } from "herp-types";
-import FormCollaborationDataSchema from "./FormCollaborationDataSchema";
-import { IUser } from "../user/User";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FormFieldStates } from "herp-types";
+import type { IUser } from "../user/User.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
 
 
 export interface IFormCollaborationData extends IValues {

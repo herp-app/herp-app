@@ -1,13 +1,14 @@
-import MenuSchema from "./MenuSchema";
-import Menu, { IMenu } from "./Menu";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import { consoleLog } from "../utils/helper";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import Filter from "../filters/Filter";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IMenu } from "./Menu.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import MenuSchema from "./MenuSchema.js";
+import Menu from "./Menu.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import _ from 'lodash';
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import { consoleLog } from "../utils/helper.js";
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
 

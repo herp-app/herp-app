@@ -1,11 +1,9 @@
-import NamespaceSocket from "../NamespaceSocket";
+import type { FormCollaborationEventsClient, FormCollaborationEventsServer, IContextData, IWorkflowDesignerState } from "herp-types";
+import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket} from "socket.io";
-import NodeTypeService from "../../../system/workflows/nodes/nodeTypes/NodeTypeService";
-import ReferenceValue from "../../../system/fields/fields/ReferenceValue";
-import ContextResolver from "../../../resolvers/ContextResolver";
-import { FormCollaborationEventsClient, FormCollaborationEventsServer, IContextData, IWorkflowDesignerState } from "herp-types";
-import { IValues } from "../../../system/fields/BaseCollection";
-import { ISchema } from "../../../system/schemas/ISchema";
+import NodeTypeService from "../../../system/workflows/nodes/nodeTypes/NodeTypeService.js";
+import ReferenceValue from "../../../system/fields/fields/ReferenceValue.js";
+import ContextResolver from "../../../resolvers/ContextResolver.js";
 
 
 

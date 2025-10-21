@@ -1,12 +1,12 @@
-import Entity, { IEntity } from "./Entity";
-import EntityService from "./EntityService";
+import Entity, { IEntity } from "./Entity.js";
+import EntityService from "./EntityService.js";
 import * as _ from 'lodash';
-import TestSetup from "../../../test/TestSetup";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FilterService from "../filters/FilterService";
-import EntitySchema from "./EntitySchema";
+import TestSetup from "../../../test/TestSetup.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FilterService from "../filters/FilterService.js";
+import EntitySchema from "./EntitySchema.js";
 
 // @ts-ignore 
 const entityServiceInstance = EntityService.getInstance = jest.fn().mockImplementation(() => { return new EntityService(); });

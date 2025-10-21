@@ -1,9 +1,10 @@
 
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { IFields } from "../fields/fields";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFields } from "../fields/fields/index.js";
+import type { ISchema } from "../schemas/ISchema.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 
 
 export interface IFieldWidgetType extends IValues {
@@ -28,8 +29,8 @@ export interface IFieldWidgetType extends IValues {
  */
 export default class FieldWidgetType extends BaseCollection {
 
-    protected _schema: FieldWidgetTypeSchema;
-    protected _values: IFieldWidgetType;
+    declare protected _schema: FieldWidgetTypeSchema;
+    declare protected _values: IFieldWidgetType;
     public get values(): IFieldWidgetType {
         return this._values;
     }

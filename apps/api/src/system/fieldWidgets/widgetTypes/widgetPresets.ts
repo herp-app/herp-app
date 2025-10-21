@@ -1,7 +1,7 @@
-import { IFieldBoolean } from "../../fields/fields/FieldBoolean";
-import { IFieldEnumeration } from "../../fields/fields/FieldEnumeration";
-import { IFieldNumber } from "../../fields/fields/FieldNumber";
-import { ISchema } from "../../schemas/ISchema";
+import type { IFieldBoolean } from "../../fields/fields/FieldBoolean.js";
+import type { IFieldEnumeration } from "../../fields/fields/FieldEnumeration.js";
+import type { IFieldNumber } from "../../fields/fields/FieldNumber.js";
+import type { ISchema } from "../../schemas/ISchema.js";
 
 interface IPresetTypes extends ISchema {
     hideLabel: IFieldBoolean;

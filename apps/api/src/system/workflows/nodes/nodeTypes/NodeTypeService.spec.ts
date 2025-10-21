@@ -1,11 +1,11 @@
-import TestSetup from "../../../../../test/TestSetup";
-import ReferenceValue from "../../../fields/fields/ReferenceValue";
-import Job from "../../../workflowsExecution/job/Job";
-import NodeConfigurationSchema from "../nodeConfiguration/NodeConfigurationSchema";
-import NodeType from "./NodeType";
-import NodeTypeMetaSchema from "./NodeTypeMetaSchema";
-import NodeTypeService from "./NodeTypeService";
-import { getAllNodeTypeMeta , createNodeType } from "./types";
+import TestSetup from "../../../../../test/TestSetup.js";
+import ReferenceValue from "../../../fields/fields/ReferenceValue.js";
+import Job from "../../../workflowsExecution/job/Job.js";
+import NodeConfigurationSchema from "../nodeConfiguration/NodeConfigurationSchema.js";
+import NodeType from "./NodeType.js";
+import NodeTypeMetaSchema from "./NodeTypeMetaSchema.js";
+import NodeTypeService from "./NodeTypeService.js";
+import { getAllNodeTypeMeta , createNodeType } from "./types.js";
 
 jest.mock("./types", () => ({
     default: jest.fn().mockImplementation(() => {

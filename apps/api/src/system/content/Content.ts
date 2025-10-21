@@ -1,9 +1,10 @@
-import { IBundle } from "../bundles/Bundle";
-import BundleService from "../bundles/BundleService";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { isOfType } from "../utils/helper";
-import ContentSchema from "./ContentSchema";
+import type { IBundle } from "../bundles/Bundle.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import BundleService from "../bundles/BundleService.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import { isOfType } from "../utils/helper.js";
+import ContentSchema from "./ContentSchema.js";
 
 export interface IContent extends IValues {}
 
@@ -18,8 +19,8 @@ export default class Content extends BaseCollection {
 
     public readonly entity: string;
     public readonly bundle: ReferenceValue<"Bundle">;
-    protected _schema: ContentSchema;
-    protected _values: IContent;
+    declare protected _schema: ContentSchema;
+    declare protected _values: IContent;
     public get values(): IContent {
         return this._values;
     }

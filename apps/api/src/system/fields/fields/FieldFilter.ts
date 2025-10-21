@@ -1,19 +1,20 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import Field from "../Field";
-import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
-import { IFieldFilter as IFieldFilterBase } from "herp-types";
-import ReferenceValue from "./ReferenceValue";
-import { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers";
+import type { IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldFilter as IFieldFilterBase } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import ReferenceValue from "./ReferenceValue.js";
 
 export interface IFieldFilter extends OverrideKeys<MakeHidOptional<IFieldFilterBase>, {
     bundle: string | ReferenceValue<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
-import HerpId from "../../utils/idProvider/IdProvider";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 
 
@@ -29,7 +30,7 @@ export default class FieldFilter extends Field {
     static fieldType: IFieldFilter["fieldType"] = "filter";
     
     public readonly storageType = StorageTypes.String;
-    public readonly defaultValue: string;
+    declare public readonly defaultValue: string;
     public readonly filterSchema: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({

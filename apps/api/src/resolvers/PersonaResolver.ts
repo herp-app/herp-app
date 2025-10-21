@@ -1,15 +1,16 @@
-import Persona, { IPersona } from "../system/personas/Persona";
-import PersonaService from "../system/personas/PersonaService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import SocketService from "../api/websocket/SocketService";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
+import type { IPersona } from "../system/personas/Persona.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import Persona from "../system/personas/Persona.js";
+import PersonaService from "../system/personas/PersonaService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import SocketService from "../api/websocket/SocketService.js";
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import FilterService from "../system/filters/FilterService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Persona",

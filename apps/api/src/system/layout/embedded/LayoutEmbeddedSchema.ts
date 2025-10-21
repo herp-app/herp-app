@@ -1,10 +1,10 @@
-import { IValues } from '../../fields/BaseCollection';
-import Schema from '../../schemas/Schema';
-import FieldString from '../../fields/fields/FieldString';
-import FieldService from '../../fields/FieldService';
-import SystemConfigurationService from '../../configurations/SystemConfigurationService';
-import LayoutEmbedded, { ILayoutEmbedded } from './LayoutEmbedded';
-import FieldBlock from '../../fields/fields/FieldBlock';
+import type { IValues } from '../../fields/BaseCollection.js';
+import Schema from '../../schemas/Schema.js';
+import FieldService from '../../fields/FieldService.js';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
+import LayoutEmbedded from './LayoutEmbedded.js';
+import type { ILayoutEmbedded } from './LayoutEmbedded.js';
+import FieldBlock from '../../fields/fields/FieldBlock.js';
 
 /**
  * A Schema that handles Layouts Embed

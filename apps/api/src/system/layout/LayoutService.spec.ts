@@ -1,14 +1,14 @@
-import Layout, { ILayout } from "./Layout";
-import LayoutService from "./LayoutService";
+import Layout, { ILayout } from "./Layout.js";
+import LayoutService from "./LayoutService.js";
 import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import contentSystemConfiguration from "../content/ContentSystemConfigurations";
-import { ILayoutEmbedded } from "./embedded/LayoutEmbedded";
-import FieldService from "../fields/FieldService";
-import FieldWidgetService from "../fieldWidgets/FieldWidgetService";
-import BundleService from "../bundles/BundleService";
-import FieldWidgetTypeService from "../fieldWidgets/FieldWidgetTypeService";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import { ILayoutEmbedded } from "./embedded/LayoutEmbedded.js";
+import FieldService from "../fields/FieldService.js";
+import FieldWidgetService from "../fieldWidgets/FieldWidgetService.js";
+import BundleService from "../bundles/BundleService.js";
+import FieldWidgetTypeService from "../fieldWidgets/FieldWidgetTypeService.js";
 
 // @ts-ignore 
 LayoutService.getInstance = jest.fn().mockImplementation(() => { return new LayoutService(); });

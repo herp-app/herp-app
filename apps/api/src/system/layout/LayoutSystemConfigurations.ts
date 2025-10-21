@@ -1,12 +1,12 @@
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import fields from "../fields/fields";
-import { IFieldDocument } from "../fields/fields/FieldDocument";
-import { IFieldMultiple } from "../fields/fields/FieldMultiple";
-import { IFieldNumber } from "../fields/fields/FieldNumber";
-import { IFieldReference } from "../fields/fields/FieldReference";
-import { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple";
-import { IFieldString } from "../fields/fields/FieldString";
-import { ILayout } from "./Layout";
+import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
+import type { IFieldReference } from "../fields/fields/FieldReference.js";
+import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
+import type { IFieldString } from "../fields/fields/FieldString.js";
+import type { ILayout } from "./Layout.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import fields from "../fields/fields/index.js";
 
 
 export default function layoutSystemConfiguration () {

@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayEnumerationDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6283a9f7ab7ea5c06a410dfb",

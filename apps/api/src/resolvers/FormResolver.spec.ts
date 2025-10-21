@@ -1,15 +1,15 @@
-import { IForm } from "../system/forms/Form";
-import ValidationError from "../system/schemas/ValidationError";
-import FormResolver from "./FormResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import EntityService from "../system/entities/EntityService";
-import SystemConfigurationService from "../system/configurations/SystemConfigurationService";
-import FormService from "../system/forms/FormService";
-import LayoutService from "../system/layout/LayoutService";
-import { allReferenceValuesToString } from "../system/utils/helper";
-import SocketService from "../api/websocket/SocketService";
+import { IForm } from "../system/forms/Form.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import FormResolver from "./FormResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import EntityService from "../system/entities/EntityService.js";
+import SystemConfigurationService from "../system/configurations/SystemConfigurationService.js";
+import FormService from "../system/forms/FormService.js";
+import LayoutService from "../system/layout/LayoutService.js";
+import { allReferenceValuesToString } from "../system/utils/helper.js";
+import SocketService from "../api/websocket/SocketService.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 

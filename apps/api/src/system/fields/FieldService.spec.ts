@@ -1,8 +1,8 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Field, { IField } from "./Field";
-import FieldService from "./FieldService";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Field, { IField } from "./Field.js";
+import FieldService from "./FieldService.js";
 import * as _ from 'lodash';
 
 // @ts-ignore 

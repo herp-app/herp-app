@@ -1,5 +1,5 @@
-import { FastifyInstance } from "fastify";
-import * as Configs from '../../../serverconfig';
+import type { FastifyInstance } from "fastify";
+import * as Configs from '../../../serverconfig/index.js';
 import FastifyCors from "@fastify/cors";
 
 

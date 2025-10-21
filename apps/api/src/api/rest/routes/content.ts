@@ -1,8 +1,7 @@
-import { FastifyInstance } from "fastify";
-import Joi = require("joi");
-import ContentResolver from "../../../resolvers/ContentResolver";
-import { IContent } from "../../../system/content/Content";
-import { IFilter } from "../../../system/filters/Filter";
+import type { FastifyInstance } from "fastify";
+import type { IContent } from "../../../system/content/Content.js";
+import Joi from "joi";
+import ContentResolver from "../../../resolvers/ContentResolver.js";
 
 export function routeContent(fastify: FastifyInstance) {
     // Login
@@ -19,16 +18,24 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
             },
             querystring: {
-                populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                populateLevel: { type: "number" },
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string"},
+                type: 'object',
+                properties: {
+                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                    populateLevel: { type: "number" },
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string"},
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -83,13 +90,21 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
             querystring: {
-                populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                populateLevel: { type: "number" },
+                type: 'object',
+                properties: {
+                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                    populateLevel: { type: "number" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -120,8 +135,12 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
             },
             body: {},
         },
@@ -145,10 +164,14 @@ export function routeContent(fastify: FastifyInstance) {
                 }
               ],
               params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
-                id: { type: "string"}
-              }
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
@@ -172,9 +195,13 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

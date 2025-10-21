@@ -1,10 +1,10 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Menu, { IMenu } from "./Menu";
-import MenuService from "./MenuService";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Menu, { IMenu } from "./Menu.js";
+import MenuService from "./MenuService.js";
 import * as _ from 'lodash';
-import TestSetup from "../../../test/TestSetup";
+import TestSetup from "../../../test/TestSetup.js";
 
 // @ts-ignore 
 MenuService.getInstance = jest.fn().mockImplementation(() => { return new MenuService(); });

@@ -1,14 +1,15 @@
-import * as _ from "lodash";
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FieldBlock from "../fields/fields/FieldBlock";
-import { tableSchema } from "./types/ViewTable";
-import View, { IView } from "./View";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldMultiple from "../fields/fields/FieldMultiple";
-import { kanbanSchema } from "./types/ViewKanban";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IView } from "./View.js";
+import _ from 'lodash';
+import Schema from "../schemas/Schema.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldBlock from "../fields/fields/FieldBlock.js";
+import { tableSchema } from "./types/ViewTable.js";
+import View from "./View.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import { kanbanSchema } from "./types/ViewKanban.js";
 
 /**
  * A Schema that handles Views

@@ -1,21 +1,20 @@
-import { IFieldReference } from '../../../../../fields/fields/FieldReference';
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import { ISchema } from '../../../../../schemas/ISchema';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import Content, { IContent } from '../../../../../content/Content';
-import TriggerNodeType from '../../TriggerNodeType';
-import ContentService from '../../../../../content/ContentService';
-import EntityService from '../../../../../entities/EntityService';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import FormService from '../../../../../forms/FormService';
-import { IFieldString } from '../../../../../fields/fields/FieldString';
-import BaseCollection from '../../../../../fields/BaseCollection';
-import { IPortsData } from '../../../../IWorkflow';
-import { JobStartPayload } from '../../../../../workflowsExecution/job/JobService';
-import { partialSchema } from '../../../../../schemas/SchemaUtils';
-import Schema from '../../../../../schemas/Schema';
-import { IFieldDocument } from '../../../../../fields/fields/FieldDocument';
+import type { IFieldReference } from '../../../../../fields/fields/FieldReference.js';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IContent } from '../../../../../content/Content.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { IFieldString } from '../../../../../fields/fields/FieldString.js';
+import type { IPortsData } from '../../../../IWorkflow.js';
+import type { JobStartPayload } from '../../../../../workflowsExecution/job/JobService.js';
+import type { IFieldDocument } from '../../../../../fields/fields/FieldDocument.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import TriggerNodeType from '../../TriggerNodeType.js';
+import ContentService from '../../../../../content/ContentService.js';
+import EntityService from '../../../../../entities/EntityService.js';
+import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import FormService from '../../../../../forms/FormService.js';
+import { partialSchema } from '../../../../../schemas/SchemaUtils.js';
+import Schema from '../../../../../schemas/Schema.js';
 
 /**
  * A trigger NodeType for when a FormCollaboration gets updates

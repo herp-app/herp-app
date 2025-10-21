@@ -1,7 +1,7 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import FieldBoolean, { IFieldBoolean } from "../fields/fields/FieldBoolean";
-import FieldString from "../fields/fields/FieldString";
-import Schema from "./Schema";
+import BaseCollection, { IValues } from "../fields/BaseCollection.js";
+import FieldBoolean, { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
+import FieldString from "../fields/fields/FieldString.js";
+import Schema from "./Schema.js";
 
 jest.mock('../utils/idProvider/IdProvider', () => {
     return {

@@ -1,8 +1,9 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import * as _ from 'lodash';
-import ConfigurationDAO from "./ConfigurationDAO";
-import { consoleLog } from "../utils/helper";
+import type { IValues } from "../fields/BaseCollection.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import Schema from "../schemas/Schema.js";
+import _ from 'lodash';
+import ConfigurationDAO from "./ConfigurationDAO.js";
+import { consoleLog } from "../utils/helper.js";
 
 export function setConfiguration<T extends IValues, S extends Schema,  O extends BaseCollection>(configuration: T, schema: S, list: Array<O>, matcher: (item: O) => boolean): O {
     let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem

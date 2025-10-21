@@ -1,9 +1,10 @@
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import Translation, { ITranslation } from "./Translation";
-import * as _ from "lodash";
-import * as Joi from 'joi';
-import { consoleError } from "../utils/helper";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { ITranslation } from "./Translation.js";
+import Schema from "../schemas/Schema.js";
+import _ from 'lodash';
+import Translation from "./Translation.js";
+import Joi from "joi";
+import { consoleError } from "../utils/helper.js";
 
 /**
  * A Schema that handles translations

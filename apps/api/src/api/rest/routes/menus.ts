@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
-import MenuResolver from "../../../resolvers/MenuResolver";
-import { IMenu } from "../../../system/menu/Menu";
+import type { FastifyInstance } from "fastify";
+import type { IMenu } from "../../../system/menu/Menu.js";
+import MenuResolver from "../../../resolvers/MenuResolver.js";
 
 export function routeMenus(fastify: FastifyInstance) {
 
@@ -39,7 +39,11 @@ export function routeMenus(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -79,10 +83,14 @@ export function routeMenus(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {

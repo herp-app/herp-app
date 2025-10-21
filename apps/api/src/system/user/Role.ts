@@ -1,9 +1,9 @@
-import { IPermission, IRole as IRoleBase } from "herp-types";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Content from "../content/Content";
-import ContentSchema from "../content/ContentSchema";
-import PermissionSchemaDefinition from "../permissions/PermissionSchemaDefinition";
-import { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers";
+import type { IPermission, IRole as IRoleBase } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Content from "../content/Content.js";
+import ContentSchema from "../content/ContentSchema.js";
+import PermissionSchemaDefinition from "../permissions/PermissionSchemaDefinition.js";
 
 
 export interface IRole extends OverrideKeys<IRoleBase, {

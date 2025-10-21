@@ -1,19 +1,20 @@
-import Form, { IForm } from "../system/forms/Form";
-import FormService from "../system/forms/FormService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import FormSchema from "../system/forms/FormSchema";
-import ReferenceValue from "../system/fields/fields/ReferenceValue";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import { IEntity } from "../system/entities/Entity";
-import Filter, { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
-import { ISchema } from "../system/schemas/ISchema";
-import Schema from "../system/schemas/Schema";
-import FieldService from "../system/fields/FieldService";
-import SchemaService from "../system/schemas/SchemaService";
+import type { IForm } from "../system/forms/Form.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import Form from "../system/forms/Form.js";
+import FormService from "../system/forms/FormService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import FormSchema from "../system/forms/FormSchema.js";
+import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import FilterService from "../system/filters/FilterService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({

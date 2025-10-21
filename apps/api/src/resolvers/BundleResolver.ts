@@ -1,19 +1,19 @@
-import { IBundle } from "../system/bundles/Bundle";
-import BundleService from "../system/bundles/BundleService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import BundleSchema from "../system/bundles/BundleSchema";
-import SocketService from "../api/websocket/SocketService";
-import { ISchema } from "../system/schemas/ISchema";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
-import Schema from "../system/schemas/Schema";
-import FieldService from "../system/fields/FieldService";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IValues } from "../system/fields/BaseCollection";
+import type { IBundle } from "../system/bundles/Bundle.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import BundleService from "../system/bundles/BundleService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import BundleSchema from "../system/bundles/BundleSchema.js";
+import SocketService from "../api/websocket/SocketService.js";
+import FilterService from "../system/filters/FilterService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+
 
 
 const permissionRead = PermissionService.getInstance().createPermission({

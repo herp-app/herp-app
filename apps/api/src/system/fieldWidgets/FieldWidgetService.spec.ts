@@ -1,10 +1,10 @@
-import FieldWidgetService from "./FieldWidgetService";
+import FieldWidgetService from "./FieldWidgetService.js";
 import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import FieldService from "../fields/FieldService";
-import FieldWidgetTypeService from "./FieldWidgetTypeService";
-import FieldWidget from "./FieldWidget";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import FieldService from "../fields/FieldService.js";
+import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
+import FieldWidget from "./FieldWidget.js";
 
 // @ts-ignore 
 FieldWidgetService.getInstance = jest.fn().mockImplementation(() => { return new FieldWidgetService(); });

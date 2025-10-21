@@ -1,17 +1,17 @@
-import ConfigurationGenerator from "../../../../test/ConfigurationGenerator";
-import ContentGenerator from "../../../../test/ContentGenerator";
-import TestSetup from "../../../../test/TestSetup";
-import User from "../../user/User";
-import HerpId from "../../utils/idProvider/IdProvider";
-import NodeConfiguration from "../../workflows/nodes/nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../../workflows/nodes/nodeConfiguration/NodeConfigurationSchema";
-import * as NodeTypes from "../../workflows/nodes/nodeTypes/types";
-import DebugNode from "../../workflows/nodes/nodeTypes/types/output/DebugNode";
-import ContentDidUpdateNode from "../../workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode";
-import Job from "../job/Job";
-import JobService from "../job/JobService";
-import Runner from "../runner/Runner";
-import RunnerService from "./RunnerService";
+import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
+import ContentGenerator from "../../../../test/ContentGenerator.js";
+import TestSetup from "../../../../test/TestSetup.js";
+import User from "../../user/User.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import NodeConfiguration from "../../workflows/nodes/nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../../workflows/nodes/nodeConfiguration/NodeConfigurationSchema.js";
+import * as NodeTypes from "../../workflows/nodes/nodeTypes/types.js";
+import DebugNode from "../../workflows/nodes/nodeTypes/types/output/DebugNode.js";
+import ContentDidUpdateNode from "../../workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode.js";
+import Job from "../job/Job.js";
+import JobService from "../job/JobService.js";
+import Runner from "../runner/Runner.js";
+import RunnerService from "./RunnerService.js";
 
 
 const jobSetStatusSpy = jest.fn();

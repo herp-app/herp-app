@@ -1,12 +1,13 @@
 
-import * as Joi from "joi";
-import HerpId from "../utils/idProvider/IdProvider";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { IField } from "../fields/Field";
-import { FieldPosition, ISchema } from "./ISchema";
-import SchemaBase from "./SchemaBase";
-import ValidationError from "./ValidationError";
-import * as _ from 'lodash';
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IField } from "../fields/Field.js";
+import type { FieldPosition, ISchema } from "./ISchema.js";
+import SchemaBase from "./SchemaBase.js";
+import Joi from "joi";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ValidationError from "./ValidationError.js";
+import _ from 'lodash';
 
 /**
  * A Schema variant only handles schema structure with a joi object. This is needed to break self calling class loop

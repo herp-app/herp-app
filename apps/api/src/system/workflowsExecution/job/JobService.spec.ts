@@ -1,13 +1,13 @@
-import TestSetup from "../../../../test/TestSetup";
-import JobService from "./JobService";
-import ContentGenerator from "../../../../test/ContentGenerator";
-import WorkflowSchema from "../../workflows/WorkflowSchemas";
-import ConfigurationGenerator from "../../../../test/ConfigurationGenerator";
-import ContentDidUpdateNode from "../../workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode";
-import Job from "./Job";
-import User from "../../user/User";
-import Workflow, { IWorkflow } from "../../workflows/Workflow";
-import TriggerNodeType from "../../workflows/nodes/nodeTypes/TriggerNodeType";
+import TestSetup from "../../../../test/TestSetup.js";
+import JobService from "./JobService.js";
+import ContentGenerator from "../../../../test/ContentGenerator.js";
+import WorkflowSchema from "../../workflows/WorkflowSchemas.js";
+import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
+import ContentDidUpdateNode from "../../workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode.js";
+import Job from "./Job.js";
+import User from "../../user/User.js";
+import Workflow, { IWorkflow } from "../../workflows/Workflow.js";
+import TriggerNodeType from "../../workflows/nodes/nodeTypes/TriggerNodeType.js";
 
 
 describe("Tests JobService", () => {

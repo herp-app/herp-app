@@ -1,8 +1,8 @@
-import { IField } from "../fields/Field";
-import { IFieldMultiple } from "../fields/fields/FieldMultiple";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import { isOfType } from "../utils/helper";
+import type { IField } from "../fields/Field.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import type { ISchema } from "../schemas/ISchema.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import { isOfType } from "../utils/helper.js";
 
 const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex" | "$gt" | "$gte" | "$lt" | "$lte" | "$exists">} = {
     "block": ["$eq", "$exists"],

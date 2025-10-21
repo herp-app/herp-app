@@ -1,9 +1,9 @@
-import { INodeTypeMeta as INodeTypeMetaBase, NodeMetaType } from "herp-types";
-import BaseCollection from "../../../fields/BaseCollection";
-import { ISchema } from "../../../schemas/ISchema";
-import NodeTypeMetaSchema from "./NodeTypeMetaSchema";
-import { OverrideKeys } from "../../../utils/TypescriptHelpers";
-import ReferenceValue from "../../../fields/fields/ReferenceValue";
+import type { INodeTypeMeta as INodeTypeMetaBase, NodeMetaType } from "herp-types";
+import type { ISchema } from "../../../schemas/ISchema.js";
+import type { OverrideKeys } from "../../../utils/TypescriptHelpers.js";
+import type ReferenceValue from "../../../fields/fields/ReferenceValue.js";
+import BaseCollection from "../../../fields/BaseCollection.js";
+import NodeTypeMetaSchema from "./NodeTypeMetaSchema.js";
 
 
 
@@ -23,8 +23,8 @@ export interface INodeTypeMeta extends OverrideKeys<INodeTypeMetaBase, {
  * @extends {BaseCollection}
  */
 export default class NodeTypeMeta extends BaseCollection {
-    protected _schema: NodeTypeMetaSchema;
-    protected _values: INodeTypeMeta;
+    declare protected _schema: NodeTypeMetaSchema;
+    declare protected _values: INodeTypeMeta;
     public get values(): INodeTypeMeta {
         return this._values;
     }

@@ -1,6 +1,6 @@
-import { IIndex, IIndexStore } from "./IIndex";
-import * as _ from 'lodash';
-import { readYamlFile, writeYamlFile } from "./IndexProviderUtils";
+import type { IIndex, IIndexStore } from "./IIndex.js";
+import _ from 'lodash';
+import { readYamlFile, writeYamlFile } from "./IndexProviderUtils.js";
 
 let indexStore: IIndexStore = {};
 const indexFile: string = "indexes.yml";

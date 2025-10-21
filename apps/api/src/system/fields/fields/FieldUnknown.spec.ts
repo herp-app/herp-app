@@ -1,5 +1,5 @@
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldUnknown, { IFieldUnknown } from './FieldUnknown';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldUnknown, { IFieldUnknown } from './FieldUnknown.js';
 
 describe('FieldUnknown Tests', () => {
     const fieldConfiguration: IFieldUnknown = {

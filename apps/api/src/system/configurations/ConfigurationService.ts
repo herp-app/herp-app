@@ -1,7 +1,7 @@
-import { IValues } from '../fields/BaseCollection';
-import ConfigurationDAO from './ConfigurationDAO';
-import * as _ from 'lodash';
-import { getConfigurationValues } from '../../serverconfig';
+import type { IValues } from '../fields/BaseCollection.js';
+import ConfigurationDAO from './ConfigurationDAO.js';
+import _ from 'lodash';
+import { getConfigurationValues } from '../../serverconfig/index.js';
 
 /**
  * Handles loading and writing of configurations

@@ -1,6 +1,6 @@
-import TestSetup from "../../../test/TestSetup";
-import Microservice, { IMicroservice } from "./Microservice";
-import MicroserviceSchema from "./MicroserviceSchema";
+import TestSetup from "../../../test/TestSetup.js";
+import Microservice, { IMicroservice } from "./Microservice.js";
+import MicroserviceSchema from "./MicroserviceSchema.js";
 
 
 

@@ -1,6 +1,6 @@
 
-import TranslationService from "../system/translations/TranslationService";
-import TranslationResolver from "./TranslationResolver";
+import TranslationService from "../system/translations/TranslationService.js";
+import TranslationResolver from "./TranslationResolver.js";
 
 
 describe("Test TranslationResolver", () => {

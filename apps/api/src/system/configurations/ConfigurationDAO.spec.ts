@@ -1,6 +1,6 @@
-import ConfigurationDAO from './ConfigurationDAO';
-import FileAdapter, { FileData } from '../../adapters/FileAdapter';
-import * as consoleLogger from '../utils/helper';
+import ConfigurationDAO from './ConfigurationDAO.js';
+import FileAdapter, { FileData } from '../../adapters/FileAdapter.js';
+import * as consoleLogger from '../utils/helper.js';
 
 describe('Tests for ConfigurationDAO', () => {
     const filesMock = [

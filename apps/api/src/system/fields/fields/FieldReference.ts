@@ -1,15 +1,16 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import { consoleError, isOfType } from '../../utils/helper';
-import HerpId from '../../utils/idProvider/IdProvider';
-import { IValues } from '../BaseCollection';
-import Field from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import ReferenceValue from './ReferenceValue';
-import { IFieldReference as IFieldReferenceBase } from 'herp-types';
-import { OverrideKeys } from '../../utils/TypescriptHelpers';
+import type { IValues } from '../BaseCollection.js';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldReference as IFieldReferenceBase } from 'herp-types';
+import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import { consoleError, isOfType } from '../../utils/helper.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import ReferenceValue from './ReferenceValue.js';
 
 
 export interface IFieldReference extends OverrideKeys<IFieldReferenceBase, {
@@ -33,7 +34,7 @@ export default class FieldReference extends Field {
     static fieldType: IFieldReference["fieldType"] = 'reference';
     
     public readonly storageType = StorageTypes.Reference;
-    public readonly defaultValue: string;
+    declare public readonly defaultValue: string;
 
     private _type: string;
     private _filter?: string;

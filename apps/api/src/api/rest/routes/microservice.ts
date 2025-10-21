@@ -1,8 +1,8 @@
-import { FastifyInstance } from 'fastify';
-import MicroserviceResolver from '../../../resolvers/MicroserviceResolver';
-import { IMicroservice } from '../../../system/microservices/Microservice';
-import { buildQueryParameters } from '../../../system/utils/query/QueryUtils';
-import ServiceError from '../../../system/microservices/ServiceError';
+import type { FastifyInstance } from 'fastify';
+import type { IMicroservice } from '../../../system/microservices/Microservice.js';
+import MicroserviceResolver from '../../../resolvers/MicroserviceResolver.js';
+import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';
+import ServiceError from '../../../system/microservices/ServiceError.js';
 
 export function routeMicroservices(fastify: FastifyInstance) {
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
@@ -18,10 +18,14 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 },
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -57,7 +61,11 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 },
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -93,7 +101,11 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 },
             ],
             params: {
-                id: { type: 'string' },
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -123,7 +135,11 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 },
             ],
             params: {
-                id: { type: 'string' },
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -146,8 +162,12 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 },
             ],
             params: {
-                id: { type: 'string' },
-                taskName: { type: 'string' },
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                    taskName: { type: 'string' },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -178,8 +198,12 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 },
             ],
             params: {
-                id: { type: 'string' },
-                taskName: { type: 'string' },
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                    taskName: { type: 'string' },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

@@ -1,17 +1,17 @@
-import PermissionService from '../system/permissions/PermissionService';
-import User from '../system/user/User';
-import * as _ from 'lodash';
-import MicroserviceSchema from '../system/microservices/MicroserviceSchema';
-import { IMicroservice } from '../system/microservices/Microservice';
-import MicroserviceService from '../system/microservices/MicroserviceService';
-import { ISchema } from '../system/schemas/ISchema';
-import { IListFilter, IListResponse, IListSort } from '../system/utils/query/IQuery';
-import FilterService from '../system/filters/FilterService';
-import Schema from '../system/schemas/Schema';
-import FieldService from '../system/fields/FieldService';
-import { populateByLevel } from '../system/schemas/SchemaUtils';
-import { IFilter } from '../system/filters/Filter';
-import SchemaService from '../system/schemas/SchemaService';
+import type { IMicroservice } from '../system/microservices/Microservice.js';
+import type { ISchema } from '../system/schemas/ISchema.js';
+import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
+import type { IFilter } from '../system/filters/Filter.js';
+import PermissionService from '../system/permissions/PermissionService.js';
+import User from '../system/user/User.js';
+import _ from 'lodash';
+import MicroserviceSchema from '../system/microservices/MicroserviceSchema.js';
+import MicroserviceService from '../system/microservices/MicroserviceService.js';
+import FilterService from '../system/filters/FilterService.js';
+import Schema from '../system/schemas/Schema.js';
+import FieldService from '../system/fields/FieldService.js';
+import { populateByLevel } from '../system/schemas/SchemaUtils.js';
+import SchemaService from '../system/schemas/SchemaService.js';
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: 'List microservices',

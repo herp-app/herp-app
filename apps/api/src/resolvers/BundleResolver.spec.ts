@@ -1,18 +1,18 @@
-import ContentGenerator from "../../test/ContentGenerator";
-import SocketService from "../api/websocket/SocketService";
-import { IBundle } from "../system/bundles/Bundle";
-import BundleService from "../system/bundles/BundleService";
-import ConfigurationDAO from "../system/configurations/ConfigurationDAO";
-import ConfigurationService from "../system/configurations/ConfigurationService";
-import SystemConfigurationService from "../system/configurations/SystemConfigurationService";
-import ContentSchema from "../system/content/ContentSchema";
-import ContentService from "../system/content/ContentService";
-import ReferenceValue from "../system/fields/fields/ReferenceValue";
-import PermissionError from "../system/permissions/PermissionError";
-import ValidationError from "../system/schemas/ValidationError";
-import Role from "../system/user/Role";
-import User from "../system/user/User";
-import BundleResolver from "./BundleResolver";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import SocketService from "../api/websocket/SocketService.js";
+import { IBundle } from "../system/bundles/Bundle.js";
+import BundleService from "../system/bundles/BundleService.js";
+import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
+import ConfigurationService from "../system/configurations/ConfigurationService.js";
+import SystemConfigurationService from "../system/configurations/SystemConfigurationService.js";
+import ContentSchema from "../system/content/ContentSchema.js";
+import ContentService from "../system/content/ContentService.js";
+import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import Role from "../system/user/Role.js";
+import User from "../system/user/User.js";
+import BundleResolver from "./BundleResolver.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 

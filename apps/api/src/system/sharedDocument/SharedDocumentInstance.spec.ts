@@ -1,10 +1,10 @@
-import TestSetup from "../../../test/TestSetup";
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import SharedDocumentInstance from "./SharedDocumentInstance";
-import Schema from "../../system/schemas/Schema";
-import ContentGenerator from "../../../test/ContentGenerator";
-import Permission from "../../system/permissions/Permission";
-import PermissionService from "../../system/permissions/PermissionService";
+import TestSetup from "../../../test/TestSetup.js";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import SharedDocumentInstance from "./SharedDocumentInstance.js";
+import Schema from "../../system/schemas/Schema.js";
+import ContentGenerator from "../../../test/ContentGenerator.js";
+import Permission from "../../system/permissions/Permission.js";
+import PermissionService from "../../system/permissions/PermissionService.js";
 
 const documentSchema = new Schema("Test").load({
     name: ConfigurationGenerator.fields.fieldString(),

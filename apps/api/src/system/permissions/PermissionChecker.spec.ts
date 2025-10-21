@@ -1,12 +1,12 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import ContentGenerator from "../../../test/ContentGenerator";
-import TestSetup from "../../../test/TestSetup";
-import { IValues } from "../fields/BaseCollection";
-import PermissionChecker from "./PermissionChecker";
-import PermissionService from "./PermissionService";
-import SchemaService from "../schemas/SchemaService";
-import Schema from "../schemas/Schema";
-import ContentService from "../content/ContentService";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import ContentGenerator from "../../../test/ContentGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import { IValues } from "../fields/BaseCollection.js";
+import PermissionChecker from "./PermissionChecker.js";
+import PermissionService from "./PermissionService.js";
+import SchemaService from "../schemas/SchemaService.js";
+import Schema from "../schemas/Schema.js";
+import ContentService from "../content/ContentService.js";
 
 describe("PermissionChecker tests", () => {
 

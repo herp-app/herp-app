@@ -1,7 +1,6 @@
-import { FastifyInstance } from "fastify";
-import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver";
-import { IValues } from "../../../system/fields/BaseCollection";
-import FormCollaborationService from "../../../system/formsCollaboration/FormCollaborationService";
+import type { FastifyInstance } from "fastify";
+import type { IValues } from "../../../system/fields/BaseCollection.js";
+import FormCollaborationService from "../../../system/formsCollaboration/FormCollaborationService.js";
 
 export function routeFormsCollaboration(fastify: FastifyInstance) {
 
@@ -86,7 +85,11 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
                 }
               ],
             params: {
-                collaborationId: { type: "string"}
+                type: 'object',
+                properties: {
+                    collaborationId: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

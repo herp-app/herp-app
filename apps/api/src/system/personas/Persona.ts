@@ -1,9 +1,9 @@
-import { IPersona as IPersonaBase } from "herp-types";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { IMenu } from "../menu/Menu";
-import PersonaSchema from "./PersonaSchema";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import type { IPersona as IPersonaBase } from "herp-types";
+import type { IMenu } from "../menu/Menu.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import PersonaSchema from "./PersonaSchema.js";
 
 // All referable populated data structures
 export interface IPersona extends OverrideKeys<IPersonaBase, {
@@ -23,8 +23,8 @@ export interface IPersona extends OverrideKeys<IPersonaBase, {
 export default class Persona extends BaseCollection {
 
     public readonly language: string;
-    protected _schema: PersonaSchema;
-    protected _values: IPersona;
+    declare protected _schema: PersonaSchema;
+    declare protected _values: IPersona;
     public get values(): IPersona {
         return this._values;
     }

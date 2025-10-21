@@ -1,9 +1,9 @@
-import { IValues } from '../../../fields/BaseCollection';
-import { ISchema } from '../../../schemas/ISchema';
-import Schema from '../../../schemas/Schema';
-import { JobStartPayload } from '../../../workflowsExecution/job/JobService';
-import { IPortsData } from '../../IWorkflow';
-import NodeType from './NodeType';
+import type { IValues } from '../../../fields/BaseCollection.js';
+import type { ISchema } from '../../../schemas/ISchema.js';
+import type { JobStartPayload } from '../../../workflowsExecution/job/JobService.js';
+import type { IPortsData } from '../../IWorkflow.js';
+import Schema from '../../../schemas/Schema.js';
+import NodeType from './NodeType.js';
 
 /**
  * The fundamental structure of every NodeType which is a trigger

@@ -1,9 +1,9 @@
-import TestSetup from "../../../../test/TestSetup";
-import ContentGenerator from "../../../../test/ContentGenerator";
-import Job from "./Job";
-import JobSchema from "./JobSchema";
-import JobService from "./JobService";
-import { consoleError, consoleLog, consoleWarn } from "../../utils/helper";
+import TestSetup from "../../../../test/TestSetup.js";
+import ContentGenerator from "../../../../test/ContentGenerator.js";
+import Job from "./Job.js";
+import JobSchema from "./JobSchema.js";
+import JobService from "./JobService.js";
+import { consoleError, consoleLog, consoleWarn } from "../../utils/helper.js";
 
 // Mock consoleLog
 jest.mock('../../utils/helper', () => {

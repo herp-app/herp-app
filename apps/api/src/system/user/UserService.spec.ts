@@ -1,12 +1,12 @@
 
-import ContentGenerator from "../../../test/ContentGenerator";
-import TestSetup from "../../../test/TestSetup";
-import ContentService from "../content/ContentService";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import HerpId from "../utils/idProvider/IdProvider";
-import { IRole } from "./Role";
-import { IUser } from "./User";
-import UserService from "./UserService";
+import ContentGenerator from "../../../test/ContentGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import ContentService from "../content/ContentService.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import { IRole } from "./Role.js";
+import { IUser } from "./User.js";
+import UserService from "./UserService.js";
 
 describe("User Service Tests", () => {
 

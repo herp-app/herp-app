@@ -1,17 +1,11 @@
-import Content from "../system/content/Content";
-import ContentService from "../system/content/ContentService";
-import { IValues } from "../system/fields/BaseCollection";
-import Schema from "../system/schemas/Schema";
-import { partialSchema } from "../system/schemas/SchemaUtils";
-import FormCollaboration from "../system/formsCollaboration/FormCollaboration";
-import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import FormCollaborationEventNode from "../system/workflows/nodes/nodeTypes/types/trigger/FormCollaborationEventNode";
-import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
-import { isEqual } from "lodash";
-import HerpId from "../system/utils/idProvider/IdProvider";
-import FormService from "../system/forms/FormService";
+import type { IValues } from "../system/fields/BaseCollection.js";
+import Content from "../system/content/Content.js";
+import FormCollaboration from "../system/formsCollaboration/FormCollaboration.js";
+import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import HerpId from "../system/utils/idProvider/IdProvider.js";
+import FormService from "../system/forms/FormService.js";
 
 export interface IFormEditor {
     userId: HerpId;

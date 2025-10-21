@@ -1,16 +1,18 @@
-import * as Joi from "joi";
-import Field, { IField } from "../Field";
-import { FieldPosition, IFieldWithSubFields, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import Schema from "../../schemas/Schema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
-import * as _ from "lodash";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import FieldService from "../FieldService";
-import { IFieldKeyValue as IFieldKeyValueBase } from "herp-types";
-import ReferenceValue from "./ReferenceValue";
-import { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers";
-import HerpId from "../../utils/idProvider/IdProvider";
+import type { IField } from "../Field.js";
+import type { FieldPosition, IFieldWithSubFields, IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldKeyValue as IFieldKeyValueBase } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import Schema from "../../schemas/Schema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import _ from 'lodash';
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import FieldService from "../FieldService.js";
+import ReferenceValue from "./ReferenceValue.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 type KeyValue = {[key: string]: unknown};
 
@@ -33,8 +35,8 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
     
     static fieldType: IFieldKeyValue["fieldType"] = "keyValue";
     public readonly storageType = StorageTypes.Object;
-    public readonly defaultValue: KeyValue;
-    public readonly options: IFieldKeyValue["options"];
+    declare public readonly defaultValue: KeyValue;
+    declare public readonly options: IFieldKeyValue["options"];
 
     private _itemsSchema: Schema;
     private _protectedIndexes: {

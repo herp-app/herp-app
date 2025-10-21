@@ -1,11 +1,15 @@
+import type { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
+import type { DefaultEventsMap } from "socket.io";
 import { Socket, Server, Namespace } from "socket.io";
-import { DefaultEventsMap, EventsMap } from "socket.io/dist/typed-events";
 import * as  jwt from "jsonwebtoken";
-import * as Configs from '../../serverconfig';
-import { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
-import User from "../../system/user/User";
-import UserService from "../../system/user/UserService";
+import * as Configs from '../../serverconfig/index.js';
+import User from "../../system/user/User.js";
+import UserService from "../../system/user/UserService.js";
 import * as crypto from "crypto";
+
+interface EventsMap {
+    [event: string]: any;
+}
 
 /**
  * Abstract class for each namespace. Handles authentication for each namespace.
@@ -14,7 +18,7 @@ import * as crypto from "crypto";
  * @abstract
  * @class NamespaceSocket
  */
-export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap = DefaultEventsMap, EmitEventMap extends EventsMap = DefaultEventsMap> {
+export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap = EventsMap, EmitEventMap extends EventsMap = EventsMap> {
 
     protected _ws: Namespace<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>>;
     private _namespace: string | RegExp;

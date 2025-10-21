@@ -1,15 +1,13 @@
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import Persona, { IPersona } from "./Persona";
-import * as _ from "lodash";
-import FieldString from "../fields/fields/FieldString";
-import FieldNumber from "../fields/fields/FieldNumber";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldReferenceMultiple from "../fields/fields/FieldReferenceMultiple";
-import FieldBoolean from "../fields/fields/FieldBoolean";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FieldBlock from "../fields/fields/FieldBlock";
+import type { IValues } from "../fields/BaseCollection.js";
+import Schema from "../schemas/Schema.js";
+import Persona from "./Persona.js";
+import type { IPersona } from "./Persona.js";
+import _ from 'lodash';
+import FieldString from "../fields/fields/FieldString.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+
 
 /**
  * A Schema that handles translations

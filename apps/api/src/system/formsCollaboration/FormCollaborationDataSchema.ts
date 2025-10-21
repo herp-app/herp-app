@@ -1,10 +1,11 @@
-import * as _ from "lodash";
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import FieldUnknown from "../fields/fields/FieldUnknown";
-import FormCollaborationData, { IFormCollaborationData } from "./FormCollaborationData";
-import ValidationError from "../schemas/ValidationError";
-import { IFormFieldState } from "herp-types";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFormCollaborationData } from "./FormCollaborationData.js";
+import type { IFormFieldState } from "herp-types";
+import _ from 'lodash';
+import Schema from "../schemas/Schema.js";
+import FieldUnknown from "../fields/fields/FieldUnknown.js";
+import FormCollaborationData from "./FormCollaborationData.js";
+import ValidationError from "../schemas/ValidationError.js";
 
 /**
  * A Schema that handles Forms

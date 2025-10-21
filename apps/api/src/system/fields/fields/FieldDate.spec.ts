@@ -1,5 +1,5 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldDate, { IFieldDate } from "./FieldDate";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldDate, { IFieldDate } from "./FieldDate.js";
 
 describe("FieldDate Tests", () => {
 

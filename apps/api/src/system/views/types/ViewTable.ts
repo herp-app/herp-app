@@ -1,7 +1,7 @@
-import { IViewTable as IViewTableBase } from "herp-types";
-import { IFieldDocument } from "../../fields/fields/FieldDocument";
-import ReferenceValue from "../../fields/fields/ReferenceValue";
-import { OverrideKeys } from "../../utils/TypescriptHelpers";
+import type { IViewTable as IViewTableBase } from "herp-types";
+import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import ReferenceValue from "../../fields/fields/ReferenceValue.js";
 
 export interface IViewTable extends OverrideKeys<IViewTableBase, {
     columns: Array<{

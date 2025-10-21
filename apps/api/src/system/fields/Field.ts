@@ -1,12 +1,12 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../adapters/MongoAdapter";
-import HerpId from "../utils/idProvider/IdProvider";
-import BaseCollection, { IValues } from "./BaseCollection";
-import ReferenceValue from "./fields/ReferenceValue";
-import { FieldPath, FieldPosition, IValidationOptions, ValidationMode } from "../schemas/ISchema";
-import SchemaBase from "../schemas/SchemaBase";
-import { IField as IFieldBase, IFieldOptions } from "herp-types";
-import { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers";
+import type { FieldPath, FieldPosition, IValidationOptions } from "../schemas/ISchema.js";
+import type { IField as IFieldBase, IFieldOptions } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import { StorageTypes } from "../../adapters/MongoAdapter.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import BaseCollection from "./BaseCollection.js";
+import ReferenceValue from "./fields/ReferenceValue.js";
+import SchemaBase from "../schemas/SchemaBase.js";
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -28,8 +28,7 @@ export interface IFieldPopulated<Options = IFieldOptions> extends OverrideKeys<M
  * @extends {BaseCollection}
  */
 export default abstract class Field extends BaseCollection {
-
-    public readonly _hid: HerpId;
+    declare public readonly _hid: HerpId;
     static fieldType: string;
     public abstract readonly storageType: StorageTypes;
     public readonly bundle: ReferenceValue<"Bundle">;
@@ -47,7 +46,7 @@ export default abstract class Field extends BaseCollection {
     // public readonly defaultDisplayWidget?: ReferenceValue<"FieldWidget">;
     public readonly defaultInputWidget?: string;
     public readonly defaultDisplayWidget?: string;
-    protected _values: IField;
+    declare protected _values: IField;
     public get values(): IField {
         return this._values;
     }

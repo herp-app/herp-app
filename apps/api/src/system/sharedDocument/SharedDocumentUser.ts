@@ -1,12 +1,13 @@
-import { IValues } from "../../system/fields/BaseCollection";
-import User from "../../system/user/User";
-import SharedDocumentInstance, {ISyncDocumentPresent, ISyncDocumentServer } from "./SharedDocumentInstance";
+import type { IValues } from "../../system/fields/BaseCollection.js";
+import type {ISyncDocumentPresent, ISyncDocumentServer } from "./SharedDocumentInstance.js";
+import type { IPatchClient, IPatchServer} from "herp-types";
+import User from "../../system/user/User.js";
+import SharedDocumentInstance from "./SharedDocumentInstance.js";
 import { createHash } from "crypto";
-import PermissionService from "../../system/permissions/PermissionService";
-import PermissionChecker from "../../system/permissions/PermissionChecker";
-import Role from "../../system/user/Role";
+import PermissionService from "../../system/permissions/PermissionService.js";
+import PermissionChecker from "../../system/permissions/PermissionChecker.js";
+import Role from "../../system/user/Role.js";
 import * as jsonPatch from "fast-json-patch";
-import { IPatchClient, IPatchServer} from "herp-types";
 
 type ChangeListenerCallback = (patch: IPatchServer) => void;
 type SyncListenerCallback = (patch: ISyncDocumentServer) => void;

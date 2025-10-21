@@ -1,4 +1,4 @@
-import SchemaBase from "./SchemaBase";
+import SchemaBase from "./SchemaBase.js";
 
 class SchemaCache {
     private _cache: Array<SchemaBase> = [];

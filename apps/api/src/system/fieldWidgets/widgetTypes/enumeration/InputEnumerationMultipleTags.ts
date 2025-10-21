@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputEnumerationMultipleTags: IFieldWidgetType = {
     _hid: "FieldWidgetType.61ee701cab7c017edfedf4b3",

@@ -1,10 +1,10 @@
-import Schema from "./Schema";
-import SchemaStarter from "./SchemaStarter";
-import { eachFieldDeep, eachFieldValueDeep, getFieldByPath, partialSchema } from "./SchemaUtils";
-import * as Joi from "joi";
-import FieldBlock from "../fields/fields/FieldBlock";
-import FieldString from "../fields/fields/FieldString";
-import FieldBoolean from "../fields/fields/FieldBoolean";
+import Schema from "./Schema.js";
+import SchemaStarter from "./SchemaStarter.js";
+import { eachFieldDeep, eachFieldValueDeep, getFieldByPath, partialSchema } from "./SchemaUtils.js";
+import Joi from "joi";
+import FieldBlock from "../fields/fields/FieldBlock.js";
+import FieldString from "../fields/fields/FieldString.js";
+import FieldBoolean from "../fields/fields/FieldBoolean.js";
 
 describe("Test Schema Utils", () => {
 

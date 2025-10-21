@@ -1,9 +1,9 @@
 import FieldIndex from ".";
-import ConfigurationGenerator from "../../../../test/ConfigurationGenerator";
-import TestSetup from "../../../../test/TestSetup";
-import { IValues } from "../BaseCollection";
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldDocument, { IFieldDocument } from "./FieldDocument";
+import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../../test/TestSetup.js";
+import { IValues } from "../BaseCollection.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldDocument, { IFieldDocument } from "./FieldDocument.js";
 
 describe("FieldDocument Tests", () => {
 

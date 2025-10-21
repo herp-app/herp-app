@@ -1,11 +1,11 @@
-import { IMenu as IMenuBase } from "herp-types";
-import { IEntity } from "../entities/Entity";
-import BaseCollection from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { IForm } from "../forms/Form";
-import { IView } from "../views/View";
-import MenuSchema from "./MenuSchema";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import type { IMenu as IMenuBase } from "herp-types";
+import type { IEntity } from "../entities/Entity.js";
+import type { IForm } from "../forms/Form.js";
+import type { IView } from "../views/View.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import MenuSchema from "./MenuSchema.js";
 
 // All referable populated data structures
 type ReferencedPopulated = IEntity | IView | IForm;
@@ -32,8 +32,8 @@ export interface IMenu extends OverrideKeys<IMenuBase, {
 export default class Menu extends BaseCollection {
 
     public readonly language: string;
-    protected _schema: MenuSchema;
-    protected _values: IMenu;
+    declare protected _schema: MenuSchema;
+    declare protected _values: IMenu;
     public get values(): IMenu {
         return this._values;
     }

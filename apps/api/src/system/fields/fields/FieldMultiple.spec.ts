@@ -1,7 +1,7 @@
 import FieldIndex from ".";
-import HerpId from "../../utils/idProvider/IdProvider";
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldMultiple, { IFieldMultiple } from "./FieldMultiple";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldMultiple, { IFieldMultiple } from "./FieldMultiple.js";
 
 jest.mock('../../utils/idProvider/IdProvider', () => {
     return {

@@ -1,16 +1,16 @@
-import Schema from "../schemas/Schema";
-import * as _ from "lodash";
-import FieldString, { IFieldString } from "../fields/fields/FieldString";
-import { IFieldNumber } from "../fields/fields/FieldNumber";
-import Layout, { ILayout } from "./Layout";
-import { FieldPath } from "../schemas/ISchema";
-import { IFieldMultiple } from "../fields/fields/FieldMultiple";
-import { IFieldDocument } from "../fields/fields/FieldDocument";
-import HerpId from "../utils/idProvider/IdProvider";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import { IFieldEnumeration } from "../fields/fields/FieldEnumeration";
-import { IFieldBlock } from "../fields/fields/FieldBlock";
+import type { IFieldString } from "../fields/fields/FieldString.js";
+import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
+import type { ILayout } from "./Layout.js";
+import type { FieldPath } from "../schemas/ISchema.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
+import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
+import Schema from "../schemas/Schema.js";
+import _ from 'lodash';
+import Layout from "./Layout.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 interface ILayoutCssStyle {
     marginTop: IFieldString;

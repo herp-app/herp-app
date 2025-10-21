@@ -1,16 +1,16 @@
-import { IView } from "../system/views/View";
-import ValidationError from "../system/schemas/ValidationError";
-import ViewResolver from "./ViewResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import ViewService from "../system/views/ViewService";
-import LayoutService from "../system/layout/LayoutService";
-import MenuService from "../system/menu/MenuService";
-import FormService from "../system/forms/FormService";
-import { IEntity } from "../system/entities/Entity";
-import { IBundle } from "../system/bundles/Bundle";
-import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService";
+import { IView } from "../system/views/View.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import ViewResolver from "./ViewResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import ViewService from "../system/views/ViewService.js";
+import LayoutService from "../system/layout/LayoutService.js";
+import MenuService from "../system/menu/MenuService.js";
+import FormService from "../system/forms/FormService.js";
+import { IEntity } from "../system/entities/Entity.js";
+import { IBundle } from "../system/bundles/Bundle.js";
+import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
 
 
 describe("Test ViewResolver", () => {

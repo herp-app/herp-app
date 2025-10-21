@@ -1,8 +1,12 @@
 import * as path from 'path';
-import FileAdapter, { FileData } from '../../adapters/FileAdapter';
-import * as configs from '../../serverconfig';
-import { consoleLog, consoleWarn } from '../utils/helper';
-import { IValues } from '../fields/BaseCollection';
+import FileAdapter, { FileData } from '../../adapters/FileAdapter.js';
+import * as configs from '../../serverconfig/index.js';
+import { consoleLog, consoleWarn } from '../utils/helper.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = path.dirname(__filename);
 
 class ConfigurationDAO {
     private static _instance: ConfigurationDAO;
@@ -100,7 +104,7 @@ class ConfigurationDAO {
                     true,
                 );
             } else {
-                const BundleService = await import( '../bundles/BundleService');
+                const BundleService = await import( '../bundles/BundleService.js');
                 const resolvedBundle = BundleService.default.getInstance().getBundleById(data.bundle.toString());
                 this._fileAdapter.writeFile(
                     data,

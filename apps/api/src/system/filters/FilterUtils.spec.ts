@@ -1,5 +1,5 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import { getFiltersForField } from "./FilterUtils";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import { getFiltersForField } from "./FilterUtils.js";
 
 describe("Filter Utils Tests", () => {
 

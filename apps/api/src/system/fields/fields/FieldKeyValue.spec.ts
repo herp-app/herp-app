@@ -1,9 +1,9 @@
 import FieldIndex from ".";
-import FieldService from "../FieldService";
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldDocument from "./FieldDocument";
-import FieldKeyValue, { IFieldKeyValue } from "./FieldKeyValue";
-import FieldString from "./FieldString";
+import FieldService from "../FieldService.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldDocument from "./FieldDocument.js";
+import FieldKeyValue, { IFieldKeyValue } from "./FieldKeyValue.js";
+import FieldString from "./FieldString.js";
 
 jest.mock('../../utils/idProvider/IdProvider', () => {
     return {

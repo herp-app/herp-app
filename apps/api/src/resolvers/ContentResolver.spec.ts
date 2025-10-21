@@ -1,17 +1,17 @@
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import TestSetup from "../../test/TestSetup";
-import PermissionService from "../system/permissions/PermissionService";
-import ContentResolver from "./ContentResolver";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import TestSetup from "../../test/TestSetup.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import ContentResolver from "./ContentResolver.js";
 import * as _ from 'lodash';
-import MongoAdapter from "../adapters/MongoAdapter";
-import ContentGenerator from "../../test/ContentGenerator";
-import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
-import SocketService from "../api/websocket/SocketService";
-import ReferenceValue from "../system/fields/fields/ReferenceValue";
-import PermissionError from "../system/permissions/PermissionError";
-import ContentService from "../system/content/ContentService";
-import UserService from "../system/user/UserService";
-import { IContent } from "../system/content/Content";
+import MongoAdapter from "../adapters/MongoAdapter.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
+import SocketService from "../api/websocket/SocketService.js";
+import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import PermissionError from "../system/permissions/PermissionError.js";
+import ContentService from "../system/content/ContentService.js";
+import UserService from "../system/user/UserService.js";
+import { IContent } from "../system/content/Content.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 

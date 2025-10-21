@@ -1,6 +1,6 @@
 import FieldIndex from ".";
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldSchema, { IFieldSchema } from "./FieldSchema";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldSchema, { IFieldSchema } from "./FieldSchema.js";
 
 describe("FieldSchema Tests", () => {
 

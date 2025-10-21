@@ -1,15 +1,17 @@
-import LayoutSchema from "./LayoutSchema";
-import Layout, { ILayout } from "./Layout";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import LayoutEmbedded, { ILayoutEmbedded } from "./embedded/LayoutEmbedded";
-import { setConfiguration } from "../configurations/ConfigurationUtils";
-import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import Filter from "../filters/Filter";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { ILayout } from "./Layout.js";
+import type { ILayoutEmbedded } from "./embedded/LayoutEmbedded.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import LayoutSchema from "./LayoutSchema.js";
+import Layout from "./Layout.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import _ from 'lodash';
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import LayoutEmbedded from "./embedded/LayoutEmbedded.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema.js";
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
 /**

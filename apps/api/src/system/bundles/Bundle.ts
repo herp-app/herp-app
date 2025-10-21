@@ -1,8 +1,8 @@
-import { IBundle as IBundleBase } from "herp-types";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { ISchema } from "../schemas/ISchema";
-import BundleSchema from "./BundleSchema";
-import { MakeHidOptional } from "../utils/TypescriptHelpers";
+import type { IBundle as IBundleBase } from "herp-types";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { MakeHidOptional } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import BundleSchema from "./BundleSchema.js";
 
 export interface IBundle extends MakeHidOptional<IBundleBase> {}
 
@@ -62,8 +62,8 @@ export default class Bundle extends BaseCollection {
     public readonly label: string;
     public readonly description: string;
     public readonly icon: string;
-    protected _schema: BundleSchema;
-    protected _values: IBundle;
+    declare protected _schema: BundleSchema;
+    declare protected _values: IBundle;
     public get values(): IBundle {
         return this._values;
     }

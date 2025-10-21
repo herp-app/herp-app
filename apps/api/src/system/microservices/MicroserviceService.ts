@@ -1,23 +1,24 @@
-import ConfigurationService from '../configurations/ConfigurationService';
-import * as _ from 'lodash';
-import Microservice, { IMicroservice } from './Microservice';
-import MicroserviceSchema from './MicroserviceSchema';
+import type { IMicroservice } from './Microservice.js';
+import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
+import type { IPermission } from '../permissions/Permission.js';
+import type { IMicroserviceTaskResponse } from 'herp-types';
+import ConfigurationService from '../configurations/ConfigurationService.js';
+import _ from 'lodash';
+import Microservice from './Microservice.js';
+import MicroserviceSchema from './MicroserviceSchema.js';
 import * as Bcrypt from 'bcryptjs';
 import * as Generator from 'generate-password';
-import ConfigurationDAO from '../configurations/ConfigurationDAO';
+import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import Axios from 'axios';
-import ServiceError from './ServiceError';
-import { MicroserviceInstallSchema } from './MicroserviceInstallSchema';
-import UserService from '../user/UserService';
-import HerpId from '../utils/idProvider/IdProvider';
-import { consoleError } from '../utils/helper';
-import { IListFilter, IListResponse, IListSort } from '../utils/query/IQuery';
-import { buildQueryParameters } from '../utils/query/QueryUtils';
+import ServiceError from './ServiceError.js';
+import { MicroserviceInstallSchema } from './MicroserviceInstallSchema.js';
+import UserService from '../user/UserService.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
+import { consoleError } from '../utils/helper.js';
+import { buildQueryParameters } from '../utils/query/QueryUtils.js';
 import { Query } from 'mingo';
-import { IPermission } from '../permissions/Permission';
-import Filter from '../filters/Filter';
-import ContentService from '../content/ContentService';
-import { IMicroserviceTaskResponse } from 'herp-types';
+import Filter from '../filters/Filter.js';
+import ContentService from '../content/ContentService.js';
 
 export interface IMicroserviceInstallation {
     configurations: Array<{

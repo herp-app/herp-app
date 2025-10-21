@@ -1,8 +1,8 @@
-import { FastifyInstance } from "fastify";
-import { IRole } from "../../../system/user/Role";
-import { IUser } from "../../../system/user/User";
-import UserService from "../../../system/user/UserService";
-import HerpId from "../../../system/utils/idProvider/IdProvider";
+import type { FastifyInstance } from "fastify";
+import type { IRole } from "../../../system/user/Role.js";
+import type { IUser } from "../../../system/user/User.js";
+import UserService from "../../../system/user/UserService.js";
+import HerpId from "../../../system/utils/idProvider/IdProvider.js";
 
 export function routeInstall(fastify: FastifyInstance) {
 
@@ -12,10 +12,14 @@ export function routeInstall(fastify: FastifyInstance) {
         schema: {
             tags: ['install'],
             body: {
-                username: { type: 'string' },
-                realName: { type: 'string'},
-                email: { type: 'string' },
-                password: { type: 'string'},
+                type: 'object',
+                properties: {
+                    username: { type: 'string' },
+                    realName: { type: 'string'},
+                    email: { type: 'string' },
+                    password: { type: 'string'},
+                },
+                additionalProperties: false
             },
             response: 200,
         },

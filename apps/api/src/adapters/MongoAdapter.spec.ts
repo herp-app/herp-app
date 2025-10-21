@@ -1,8 +1,8 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import Schema from '../system/schemas/Schema';
+import Schema from '../system/schemas/Schema.js';
 import * as Mongoose from 'mongoose';
-import BaseCollection from '../system/fields/BaseCollection';
-import MongoAdapter from './MongoAdapter';
+import BaseCollection from '../system/fields/BaseCollection.js';
+import MongoAdapter from './MongoAdapter.js';
 
 let mongoServer: MongoMemoryServer;
 

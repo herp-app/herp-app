@@ -1,18 +1,18 @@
-import EntitySchema from "./EntitySchema";
-import Entity, { IEntity } from "./Entity";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import { consoleLog, deepOmit } from "../utils/helper";
-import ValidationError from "../schemas/ValidationError";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IEntity } from "./Entity.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import EntitySchema from "./EntitySchema.js";
+import Entity from "./Entity.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import _ from 'lodash';
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import { consoleLog, deepOmit } from "../utils/helper.js";
+import ValidationError from "../schemas/ValidationError.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import SchemaService from "../schemas/SchemaService";
-import Filter from "../filters/Filter";
-import { RawObject } from "mingo/dist/types/types";
+import SchemaService from "../schemas/SchemaService.js";
+import Filter from "../filters/Filter.js";
 
 
 /**

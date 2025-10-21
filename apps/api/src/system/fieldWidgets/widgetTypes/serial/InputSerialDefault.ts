@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputSerialDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.628390bb633fb6d03ee8ab49",

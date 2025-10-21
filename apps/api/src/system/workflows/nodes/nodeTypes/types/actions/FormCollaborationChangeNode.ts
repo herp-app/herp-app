@@ -1,13 +1,13 @@
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { IFieldString } from '../../../../../fields/fields/FieldString';
-import BaseCollection, { IValues } from '../../../../../fields/BaseCollection';
-import { IFieldReference } from '../../../../../fields/fields/FieldReference';
-import FormCollaborationResolver from '../../../../../../resolvers/FormCollaborationResolver';
-import { isEqual } from 'lodash';
-import { deepOmit } from '../../../../../utils/helper';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { IFieldString } from '../../../../../fields/fields/FieldString.js';
+import BaseCollection from '../../../../../fields/BaseCollection.js';
+import type { IValues } from '../../../../../fields/BaseCollection.js';
+import type { IFieldReference } from '../../../../../fields/fields/FieldReference.js';
+import { deepOmit } from '../../../../../utils/helper.js';
 
 /**
  * NodeType for change content inside a form collaboration

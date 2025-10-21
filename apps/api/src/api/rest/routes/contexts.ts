@@ -1,9 +1,7 @@
-import { FastifyInstance } from "fastify";
-import ContextResolver from "../../../resolvers/ContextResolver";
-import EntityResolver from "../../../resolvers/EntityResolver";
-import { IContext } from "../../../system/contexts/Context";
-import { IEntity } from "../../../system/entities/Entity";
-import { buildQueryParameters } from "../../../system/utils/query/QueryUtils";
+import type { FastifyInstance } from "fastify";
+import type { IContext } from "../../../system/contexts/Context.js";
+import ContextResolver from "../../../resolvers/ContextResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeContexts(fastify: FastifyInstance) {
 
@@ -22,10 +20,14 @@ export function routeContexts(fastify: FastifyInstance) {
                 }
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -104,10 +106,14 @@ export function routeContexts(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+            additionalProperties: false
+        },
         },
         handler: async function (request, reply) {
             if (request.params.id) {

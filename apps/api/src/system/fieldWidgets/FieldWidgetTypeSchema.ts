@@ -1,12 +1,13 @@
-import { IValues } from '../fields/BaseCollection';
-import Schema from '../schemas/Schema';
-import FieldService from '../fields/FieldService';
-import SystemConfigurationService from '../configurations/SystemConfigurationService';
-import FieldEnumeration from '../fields/fields/FieldEnumeration';
-import FieldWidgetType, { IFieldWidgetType } from './FieldWidgetType';
-import FieldSchema from '../fields/fields/FieldSchema';
-import fields from "../fields/fields";
-import FieldBoolean from '../fields/fields/FieldBoolean';
+import type { IValues } from '../fields/BaseCollection.js';
+import Schema from '../schemas/Schema.js';
+import FieldService from '../fields/FieldService.js';
+import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
+import FieldEnumeration from '../fields/fields/FieldEnumeration.js';
+import type { IFieldWidgetType } from './FieldWidgetType.js';
+import FieldWidgetType from './FieldWidgetType.js';
+import FieldSchema from '../fields/fields/FieldSchema.js';
+import fields from "../fields/fields/index.js";
+import FieldBoolean from '../fields/fields/FieldBoolean.js';
 
 /**
  * A Schema that handles Microservice

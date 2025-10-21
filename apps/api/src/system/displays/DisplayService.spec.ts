@@ -1,14 +1,14 @@
-import Display, { IDisplay } from "./Display";
-import DisplayService from "./DisplayService";
+import Display, { IDisplay } from "./Display.js";
+import DisplayService from "./DisplayService.js";
 import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import LayoutService from "../layout/LayoutService";
-import layoutSystemConfiguration from "../layout/LayoutSystemConfigurations";
-import contentSystemConfiguration from "../content/ContentSystemConfigurations";
-import FieldService from "../fields/FieldService";
-import BundleService from "../bundles/BundleService";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import LayoutService from "../layout/LayoutService.js";
+import layoutSystemConfiguration from "../layout/LayoutSystemConfigurations.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import FieldService from "../fields/FieldService.js";
+import BundleService from "../bundles/BundleService.js";
 
 // @ts-ignore 
 DisplayService.getInstance = jest.fn().mockImplementation(() => { return new DisplayService(); });

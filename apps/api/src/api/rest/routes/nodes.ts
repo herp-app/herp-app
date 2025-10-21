@@ -1,6 +1,6 @@
-import { FastifyInstance } from 'fastify';
-import NodeResolver from '../../../resolvers/NodeResolver';
-import Joi = require('joi');
+import type { FastifyInstance } from 'fastify';
+import NodeResolver from '../../../resolvers/NodeResolver.js';
+import Joi from "joi";
 
 export function routeNodes(fastify: FastifyInstance) {
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
@@ -16,10 +16,14 @@ export function routeNodes(fastify: FastifyInstance) {
                 },
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string"},
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string"},
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -61,7 +65,11 @@ export function routeNodes(fastify: FastifyInstance) {
                 },
             ],
             params: {
-                id: { type: 'string' },
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

@@ -1,8 +1,9 @@
-import { ILayoutConfiguration as ILayoutConfigurationBase } from "herp-types";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import LayoutSchema from "./LayoutSchema";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import type { ILayoutConfiguration as ILayoutConfigurationBase } from "herp-types";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import LayoutSchema from "./LayoutSchema.js";
 
 export interface ILayoutStyles {
     marginTop?: string;
@@ -67,8 +68,8 @@ export default class Layout extends BaseCollection {
 
     public readonly language: string;
     
-    protected _schema: LayoutSchema;
-    protected _values: ILayout;
+    declare protected _schema: LayoutSchema;
+    declare protected _values: ILayout;
     public get values(): ILayout {
         return this._values;
     }

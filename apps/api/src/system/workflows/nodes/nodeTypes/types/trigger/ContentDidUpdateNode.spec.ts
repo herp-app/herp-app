@@ -1,15 +1,15 @@
-import ContentGenerator from "../../../../../../../test/ContentGenerator";
-import TestSetup from "../../../../../../../test/TestSetup";
-import FormCollaborationResolver from "../../../../../../resolvers/FormCollaborationResolver";
-import Content from "../../../../../content/Content";
-import BaseCollection from "../../../../../fields/BaseCollection";
-import ReferenceValue from "../../../../../fields/fields/ReferenceValue";
-import Job from "../../../../../workflowsExecution/job/Job";
-import Scope from "../../../../../workflowsExecution/scope/Scope";
-import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema";
-import NodeTypeService from "../../NodeTypeService";
-import ContentDidUpdateNode from "./ContentDidUpdateNode";
+import ContentGenerator from "../../../../../../../test/ContentGenerator.js";
+import TestSetup from "../../../../../../../test/TestSetup.js";
+import FormCollaborationResolver from "../../../../../../resolvers/FormCollaborationResolver.js";
+import Content from "../../../../../content/Content.js";
+import BaseCollection from "../../../../../fields/BaseCollection.js";
+import ReferenceValue from "../../../../../fields/fields/ReferenceValue.js";
+import Job from "../../../../../workflowsExecution/job/Job.js";
+import Scope from "../../../../../workflowsExecution/scope/Scope.js";
+import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema.js";
+import NodeTypeService from "../../NodeTypeService.js";
+import ContentDidUpdateNode from "./ContentDidUpdateNode.js";
 
 // Mock Job Class
 jest.mock('../../../../../workflowsExecution/job/Job', () => {

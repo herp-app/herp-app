@@ -1,6 +1,7 @@
-import Schema from "../schemas/Schema";
-import Permission, { IPermission } from "./Permission";
-import PermissionSchemaDefinition from "./PermissionSchemaDefinition";
+import type { IPermission } from "./Permission.js";
+import Schema from "../schemas/Schema.js";
+import Permission from "./Permission.js";
+import PermissionSchemaDefinition from "./PermissionSchemaDefinition.js";
 
 
 /**

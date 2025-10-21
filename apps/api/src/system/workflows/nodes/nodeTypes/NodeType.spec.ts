@@ -1,22 +1,22 @@
-import ConfigurationGenerator from "../../../../../test/ConfigurationGenerator";
-import TestSetup from "../../../../../test/TestSetup";
-import BaseCollection from "../../../fields/BaseCollection";
-import { IFieldBoolean } from "../../../fields/fields/FieldBoolean";
-import { IFieldString } from "../../../fields/fields/FieldString";
-import { IFieldUnknown } from "../../../fields/fields/FieldUnknown";
-import ReferenceValue from "../../../fields/fields/ReferenceValue";
-import { ISchema } from "../../../schemas/ISchema";
-import Schema from "../../../schemas/Schema";
-import HerpId from "../../../utils/idProvider/IdProvider";
-import Job from "../../../workflowsExecution/job/Job";
-import Scope from "../../../workflowsExecution/scope/Scope";
-import { IPortsData } from "../../IWorkflow";
-import NodeConfiguration, { INodeConfiguration } from "../nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../nodeConfiguration/NodeConfigurationSchema";
-import NodeType from "./NodeType";
-import NodeTypeMeta from "./NodeTypeMeta";
-import NodeTypeMetaSchema from "./NodeTypeMetaSchema";
-import NodeTypeService from "./NodeTypeService";
+import ConfigurationGenerator from "../../../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../../../test/TestSetup.js";
+import BaseCollection from "../../../fields/BaseCollection.js";
+import { IFieldBoolean } from "../../../fields/fields/FieldBoolean.js";
+import { IFieldString } from "../../../fields/fields/FieldString.js";
+import { IFieldUnknown } from "../../../fields/fields/FieldUnknown.js";
+import ReferenceValue from "../../../fields/fields/ReferenceValue.js";
+import { ISchema } from "../../../schemas/ISchema.js";
+import Schema from "../../../schemas/Schema.js";
+import HerpId from "../../../utils/idProvider/IdProvider.js";
+import Job from "../../../workflowsExecution/job/Job.js";
+import Scope from "../../../workflowsExecution/scope/Scope.js";
+import { IPortsData } from "../../IWorkflow.js";
+import NodeConfiguration, { INodeConfiguration } from "../nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../nodeConfiguration/NodeConfigurationSchema.js";
+import NodeType from "./NodeType.js";
+import NodeTypeMeta from "./NodeTypeMeta.js";
+import NodeTypeMetaSchema from "./NodeTypeMetaSchema.js";
+import NodeTypeService from "./NodeTypeService.js";
 
 // Mock Job Class
 jest.mock('../../../workflowsExecution/job/Job', () => {

@@ -1,12 +1,12 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Bundle, { IBundle } from "./Bundle";
-import BundleService from "./BundleService";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Bundle, { IBundle } from "./Bundle.js";
+import BundleService from "./BundleService.js";
 import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import FilterService from "../filters/FilterService";
-import BundleSchema from "./BundleSchema";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import FilterService from "../filters/FilterService.js";
+import BundleSchema from "./BundleSchema.js";
 
 // @ts-ignore
 BundleService.getInstance = jest.fn().mockImplementation(() => { return new BundleService(); });

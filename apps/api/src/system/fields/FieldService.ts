@@ -1,17 +1,20 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Field  from "./Field";
-import fieldsList, { getFieldInstance, IFields } from "./fields";
-import SchemaBase from "../schemas/SchemaBase";
-import ValidationError from "../schemas/ValidationError";
-import * as _ from 'lodash';
-import { consoleError, consoleLog } from "../utils/helper";
-import { IValues } from "./BaseCollection";
-import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IFields } from "./fields/index.js";
+import type { IValues } from "./BaseCollection.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import type { IFilter } from "../filters/Filter.js";
+import { getFieldInstance } from "./fields/index.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Field  from "./Field.js";
+import fieldsList from "./fields/index.js";
+import SchemaBase from "../schemas/SchemaBase.js";
+import ValidationError from "../schemas/ValidationError.js";
+import _ from 'lodash';
+import { consoleError, consoleLog } from "../utils/helper.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import Filter, { IFilter } from "../filters/Filter";
+import Filter from "../filters/Filter.js";
 
 /**
  * Service singleton to work with content

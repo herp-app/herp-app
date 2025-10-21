@@ -1,9 +1,9 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import { IValues } from "../fields/BaseCollection";
-import { ISchema } from "../schemas/ISchema";
-import Content from "./Content";
-import ContentSchema from "./ContentSchema";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import { IValues } from "../fields/BaseCollection.js";
+import { ISchema } from "../schemas/ISchema.js";
+import Content from "./Content.js";
+import ContentSchema from "./ContentSchema.js";
 
 jest.useFakeTimers();
 

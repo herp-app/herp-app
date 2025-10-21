@@ -1,9 +1,9 @@
-import { consoleError, consoleLog } from '../../utils/helper';
-import HerpId from '../../utils/idProvider/IdProvider';
-import NodeConfiguration from '../../workflows/nodes/nodeConfiguration/NodeConfiguration';
-import Job from '../job/Job';
-import { JobStartPayload } from '../job/JobService';
-import Scope from '../scope/Scope';
+import { consoleError, consoleLog } from '../../utils/helper.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import NodeConfiguration from '../../workflows/nodes/nodeConfiguration/NodeConfiguration.js';
+import Job from '../job/Job.js';
+import type { JobStartPayload } from '../job/JobService.js';
+import Scope from '../scope/Scope.js';
 
 type RunnerOptions = {
     timeout?: number;

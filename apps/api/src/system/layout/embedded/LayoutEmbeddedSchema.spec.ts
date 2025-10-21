@@ -1,6 +1,6 @@
-import TestSetup from "../../../../test/TestSetup";
-import LayoutEmbedded, { ILayoutEmbedded } from "./LayoutEmbedded";
-import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema";
+import TestSetup from "../../../../test/TestSetup.js";
+import LayoutEmbedded, { ILayoutEmbedded } from "./LayoutEmbedded.js";
+import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";
 describe("LayoutEmbeddedSchema Tests", () => {
 
     const test = new TestSetup();

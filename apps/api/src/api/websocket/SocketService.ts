@@ -1,14 +1,13 @@
+import * as Configs from '../../serverconfig/index.js';
+import type { DefaultEventsMap } from "socket.io";
 import { Server } from "socket.io";
 import * as http from 'http';
-import { DefaultEventsMap } from "socket.io/dist/typed-events";
-import User from "../../system/user/User";
-import * as Configs from '../../serverconfig';
-import DefaultNamespace from "./namespaces/DefaultNamespace";
-import EventsNamespace from "./namespaces/EventsNamespace";
-// import ContextsNamespace from "./namespaces/ContextNamespace";
-import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
-import ContextsNamespace from "./namespaces/ContextNamespace";
-import WorkflowDesignerNamespace from "./namespaces/WorkflowDesignerNamespace";
+import User from "../../system/user/User.js";
+import DefaultNamespace from "./namespaces/DefaultNamespace.js";
+import EventsNamespace from "./namespaces/EventsNamespace.js";
+import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace.js";
+import ContextsNamespace from "./namespaces/ContextNamespace.js";
+import WorkflowDesignerNamespace from "./namespaces/WorkflowDesignerNamespace.js";
 
 declare module 'socket.io' {
     interface Socket {

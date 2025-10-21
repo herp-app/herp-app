@@ -1,15 +1,16 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import { consoleLog } from "../utils/helper";
-import Form, { IForm } from "./Form";
-import FormSchema from "./FormSchema";
-import * as _ from 'lodash';
-import SchemaService from "../schemas/SchemaService";
-import Filter from "../filters/Filter";
+import type { IForm } from "./Form.js";
+import type { IListResponse } from "../utils/query/IQuery.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import { consoleLog } from "../utils/helper.js";
+import Form from "./Form.js";
+import FormSchema from "./FormSchema.js";
+import _ from 'lodash';
+import SchemaService from "../schemas/SchemaService.js";
+import Filter from "../filters/Filter.js";
 import { Query } from "mingo";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
-import { IListResponse } from "../utils/query/IQuery";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 
 class FormService {
     private static instance: FormService;

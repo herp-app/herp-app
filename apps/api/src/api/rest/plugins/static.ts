@@ -1,6 +1,11 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import FastifyStatic from "@fastify/static";
-import * as Path from "path";
+import Path from "path";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = Path.dirname(__filename);
+
 
 
 export function pluginStatic(fastify: FastifyInstance) {

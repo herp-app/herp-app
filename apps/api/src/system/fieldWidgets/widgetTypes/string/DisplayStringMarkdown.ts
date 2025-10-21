@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const DisplayStringMarkdown: IFieldWidgetType = {
     _hid: "FieldWidgetType.61e53e157c62f97ffb5b2401",

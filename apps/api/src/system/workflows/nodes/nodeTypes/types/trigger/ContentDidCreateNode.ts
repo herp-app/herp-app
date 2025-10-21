@@ -1,21 +1,21 @@
-import { IFieldReference } from '../../../../../fields/fields/FieldReference';
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import Entity from '../../../../../entities/Entity';
-import { ISchema } from '../../../../../schemas/ISchema';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import Content, { IContent } from '../../../../../content/Content';
-import TriggerNodeType from '../../TriggerNodeType';
-import ContentService from '../../../../../content/ContentService';
-import EntityService from '../../../../../entities/EntityService';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { JobStartPayload } from '../../../../../workflowsExecution/job/JobService';
-import { IPortsData } from '../../../../IWorkflow';
-import User from '../../../../../user/User';
-import { IFieldMultiple } from '../../../../../fields/fields/FieldMultiple';
-import { IFieldDocument } from '../../../../../fields/fields/FieldDocument';
-import Schema from '../../../../../schemas/Schema';
-import { IValues } from '../../../../../fields/BaseCollection';
+import type { IFieldReference } from '../../../../../fields/fields/FieldReference.js';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { JobStartPayload } from '../../../../../workflowsExecution/job/JobService.js';
+import type { IPortsData } from '../../../../IWorkflow.js';
+import type { IFieldMultiple } from '../../../../../fields/fields/FieldMultiple.js';
+import type { IFieldDocument } from '../../../../../fields/fields/FieldDocument.js';
+import type { IValues } from '../../../../../fields/BaseCollection.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import Entity from '../../../../../entities/Entity.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import Content from '../../../../../content/Content.js';
+import TriggerNodeType from '../../TriggerNodeType.js';
+import ContentService from '../../../../../content/ContentService.js';
+import EntityService from '../../../../../entities/EntityService.js';
+import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import User from '../../../../../user/User.js';
+import Schema from '../../../../../schemas/Schema.js';
 
 /**
  * A trigger NodeType for when a Content gets updated

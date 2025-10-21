@@ -1,11 +1,13 @@
-import { isOfType } from "../utils/helper";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import Field, { IField } from "../fields/Field";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { FieldPath, IFieldWithSubFields, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
-import SchemaBase from "./SchemaBase";
-import * as _ from "lodash";
-import Schema from "./Schema";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IField } from "../fields/Field.js";
+import type { FieldPath, IFieldWithSubFields, ISchema, ISchemaValidationOptions } from "./ISchema.js";
+import { isOfType } from "../utils/helper.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import Field from "../fields/Field.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import SchemaBase from "./SchemaBase.js";
+import _ from 'lodash';
+import Schema from "./Schema.js";
 
 /**
  * Runs through each field inside a schema and puts the field as argument in a given function. Deep means through the complete hierarchical field tree.

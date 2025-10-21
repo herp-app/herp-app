@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
-import DisplayResolver from "../../../resolvers/DisplayResolver";
-import { IDisplay } from "../../../system/displays/Display";
+import type { FastifyInstance } from "fastify";
+import type { IDisplay } from "../../../system/displays/Display.js";
+import DisplayResolver from "../../../resolvers/DisplayResolver.js";
 
 export function routeDisplays(fastify: FastifyInstance) {
 
@@ -39,7 +39,11 @@ export function routeDisplays(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -81,8 +85,12 @@ export function routeDisplays(fastify: FastifyInstance) {
                 }
               ],
               params: {
-                  id: { type: "string"}
-              }
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {

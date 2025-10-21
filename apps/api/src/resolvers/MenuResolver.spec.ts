@@ -1,17 +1,17 @@
-import { IMenu } from "../system/menu/Menu";
-import ValidationError from "../system/schemas/ValidationError";
-import MenuResolver from "./MenuResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import MenuService from "../system/menu/MenuService";
-import SocketService from "../api/websocket/SocketService";
-import ViewService from "../system/views/ViewService";
-import FormService from "../system/forms/FormService";
-import { IEntity } from "../system/entities/Entity";
-import { IBundle } from "../system/bundles/Bundle";
-import { allReferenceValuesToString } from "../system/utils/helper";
-import PermissionError from "../system/permissions/PermissionError";
+import { IMenu } from "../system/menu/Menu.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import MenuResolver from "./MenuResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import MenuService from "../system/menu/MenuService.js";
+import SocketService from "../api/websocket/SocketService.js";
+import ViewService from "../system/views/ViewService.js";
+import FormService from "../system/forms/FormService.js";
+import { IEntity } from "../system/entities/Entity.js";
+import { IBundle } from "../system/bundles/Bundle.js";
+import { allReferenceValuesToString } from "../system/utils/helper.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 

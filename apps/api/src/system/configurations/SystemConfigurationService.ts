@@ -1,10 +1,11 @@
-import { IBundle } from "../bundles/Bundle";
-import { IEntity, IEntityPopulated } from "../entities/Entity";
-import { IValues } from "../fields/BaseCollection";
-import fields, { IFields } from "../fields/fields";
-import { FieldPosition } from "../schemas/ISchema";
-import { IMenu } from "../menu/Menu";
-import { ITranslation } from "herp-types";
+import type { IBundle } from "../bundles/Bundle.js";
+import type { IEntity, IEntityPopulated } from "../entities/Entity.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFields } from "../fields/fields/index.js";
+import type { IMenu } from "../menu/Menu.js";
+import type { ITranslation } from "herp-types";
+import type { FieldPosition } from "../schemas/ISchema.js";
+import fields from "../fields/fields/index.js";
 
 type SystemConfiguration = {
     configuration: IValues | IFields | IEntity | IEntityPopulated | IBundle | IMenu | ITranslation;

@@ -1,7 +1,7 @@
-import { FastifyInstance } from "fastify";
-import ViewResolver from "../../../resolvers/ViewResolver";
-import HerpId from "../../../system/utils/idProvider/IdProvider";
-import { IView } from "../../../system/views/View";
+import type { FastifyInstance } from "fastify";
+import type { IView } from "../../../system/views/View.js";
+import ViewResolver from "../../../resolvers/ViewResolver.js";
+import HerpId from "../../../system/utils/idProvider/IdProvider.js";
 
 export function routeViews(fastify: FastifyInstance) {
 
@@ -40,7 +40,11 @@ export function routeViews(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -80,10 +84,14 @@ export function routeViews(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
@@ -108,16 +116,24 @@ export function routeViews(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              },
-              body: {
-                  _hid: {type: "string"},
-                  toIndex: {type: "number"},
-                  toColumn: {type: "string"},
-                  place: {type: "string"},
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+            body: {
+                type: 'object',
+                properties: {
+                    _hid: {type: "string"},
+                    toIndex: {type: "number"},
+                    toColumn: {type: "string"},
+                    place: {type: "string"},
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {

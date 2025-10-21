@@ -1,10 +1,11 @@
-import { IValues } from "../fields/BaseCollection";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Schema from "../schemas/Schema";
-import Display, { IDisplay } from "./Display";
-import * as _ from "lodash";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldService from "../fields/FieldService";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IDisplay } from "./Display.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Schema from "../schemas/Schema.js";
+import Display from "./Display.js";
+import _ from 'lodash';
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldService from "../fields/FieldService.js";
 
 /**
  * A Schema that handles Displays

@@ -1,19 +1,19 @@
-import ConfigurationGenerator from "../../../../../../../test/ConfigurationGenerator";
-import ContentGenerator from "../../../../../../../test/ContentGenerator";
-import TestSetup from "../../../../../../../test/TestSetup";
-import FormCollaborationResolver from "../../../../../../resolvers/FormCollaborationResolver";
-import Content from "../../../../../content/Content";
-import BaseCollection from "../../../../../fields/BaseCollection";
-import ReferenceValue from "../../../../../fields/fields/ReferenceValue";
-import Schema from "../../../../../schemas/Schema";
-import FormService from "../../../../../forms/FormService";
-import User from "../../../../../user/User";
-import Job from "../../../../../workflowsExecution/job/Job";
-import Scope from "../../../../../workflowsExecution/scope/Scope";
-import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration";
-import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema";
-import NodeTypeService from "../../NodeTypeService";
-import FormCollaborationEventNode from "./FormCollaborationEventNode";
+import ConfigurationGenerator from "../../../../../../../test/ConfigurationGenerator.js";
+import ContentGenerator from "../../../../../../../test/ContentGenerator.js";
+import TestSetup from "../../../../../../../test/TestSetup.js";
+import FormCollaborationResolver from "../../../../../../resolvers/FormCollaborationResolver.js";
+import Content from "../../../../../content/Content.js";
+import BaseCollection from "../../../../../fields/BaseCollection.js";
+import ReferenceValue from "../../../../../fields/fields/ReferenceValue.js";
+import Schema from "../../../../../schemas/Schema.js";
+import FormService from "../../../../../forms/FormService.js";
+import User from "../../../../../user/User.js";
+import Job from "../../../../../workflowsExecution/job/Job.js";
+import Scope from "../../../../../workflowsExecution/scope/Scope.js";
+import NodeConfiguration, { INodeConfiguration } from "../../../nodeConfiguration/NodeConfiguration.js";
+import NodeConfigurationSchema from "../../../nodeConfiguration/NodeConfigurationSchema.js";
+import NodeTypeService from "../../NodeTypeService.js";
+import FormCollaborationEventNode from "./FormCollaborationEventNode.js";
 
 // Mock Job Class
 jest.mock('../../../../../workflowsExecution/job/Job', () => {

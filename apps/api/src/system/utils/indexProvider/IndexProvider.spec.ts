@@ -1,6 +1,6 @@
-import * as ConfigurationUtils from "./IndexProviderUtils";
-import { IIndex } from "./IIndex";
-import IndexProvider from "./index";
+import * as ConfigurationUtils from "./IndexProviderUtils.js";
+import { IIndex } from "./IIndex.js";
+import IndexProvider from "./index.js";
 
 
 describe("IndexProvider Tests", () => {

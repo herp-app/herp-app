@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const InputBlockMultipleDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6322d968b9ecb3ed40275b04",

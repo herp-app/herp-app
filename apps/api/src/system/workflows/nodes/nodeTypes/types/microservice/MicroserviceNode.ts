@@ -1,10 +1,11 @@
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import { IFieldString } from '../../../../../fields/fields/FieldString';
-import { IValues } from '../../../../../fields/BaseCollection';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
-import { IPortsData } from '../../../../IWorkflow';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldString } from '../../../../../fields/fields/FieldString.js';
+import type { IValues } from '../../../../../fields/BaseCollection.js';
+import type { IPortsData } from '../../../../IWorkflow.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
 
 /**
  * NodeType for making a simple fetch request

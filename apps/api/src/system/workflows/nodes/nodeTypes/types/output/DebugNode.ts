@@ -1,13 +1,14 @@
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { IFieldBoolean } from '../../../../../fields/fields/FieldBoolean';
-import BaseCollection from '../../../../../fields/BaseCollection';
-import { consoleLog } from '../../../../../utils/helper';
-import { IFieldString } from '../../../../../fields/fields/FieldString';
-import { ISchema } from '../../../../../schemas/ISchema';
-import Schema from '../../../../../schemas/Schema';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { IFieldBoolean } from '../../../../../fields/fields/FieldBoolean.js';
+import type { IFieldString } from '../../../../../fields/fields/FieldString.js';
+import type { ISchema } from '../../../../../schemas/ISchema.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import BaseCollection from '../../../../../fields/BaseCollection.js';
+import { consoleLog } from '../../../../../utils/helper.js';
+import Schema from '../../../../../schemas/Schema.js';
 
 /**
  * NodeType for logging to the console and easy debugging

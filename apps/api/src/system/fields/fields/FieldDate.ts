@@ -1,14 +1,14 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import Field from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import HerpId from '../../utils/idProvider/IdProvider';
-
-import { IFieldDate as IFieldDateBase } from 'herp-types';
-import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
-import ReferenceValue from './ReferenceValue';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldDate as IFieldDateBase } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import ReferenceValue from './ReferenceValue.js';
 
 export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -27,7 +27,7 @@ export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>
 export default class FieldDate extends Field {
     static fieldType: IFieldDate["fieldType"] = 'date';
     public readonly storageType = StorageTypes.Date;
-    public readonly defaultValue: IFieldDate["defaultValue"];
+    declare public readonly defaultValue: IFieldDate["defaultValue"];
 
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw

@@ -1,7 +1,7 @@
-import { FastifyInstance } from "fastify";
-import * as Configs from '../../../serverconfig';
-import User from "../../../system/user/User";
-import MicroserviceService from "../../../system/microservices/MicroserviceService";
+import type { FastifyInstance } from "fastify";
+import * as Configs from '../../../serverconfig/index.js';
+import User from "../../../system/user/User.js";
+import MicroserviceService from "../../../system/microservices/MicroserviceService.js";
 import FastifyProxy from '@fastify/http-proxy';
 
 // using declaration merging, add your plugin props to the appropriate fastify interfaces

@@ -1,10 +1,9 @@
 
-import { ISchema as ISchemaBase } from "herp-types";
-import { IFields } from "../fields/fields";
-import Schema from "./Schema";
-import SchemaCache from "./SchemaCache";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
-import { IField } from "../fields/Field";
+import type { ISchema as ISchemaBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import type { IField } from "../fields/Field.js";
+import type Schema from "./Schema.js";
+import SchemaCache from "./SchemaCache.js";
 
 export enum ValidationMode {
     update = "UPDATE",

@@ -1,11 +1,12 @@
-import { IUser as IUserBase } from "herp-types";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Content from "../content/Content";
-import ContentSchema from "../content/ContentSchema";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import Role, { IRole } from "./Role";
-import UserService from "./UserService";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import type { IUser as IUserBase } from "herp-types";
+import type { IRole } from "./Role.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Content from "../content/Content.js";
+import ContentSchema from "../content/ContentSchema.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import Role from "./Role.js";
+import UserService from "./UserService.js";
 
 export interface IUser extends OverrideKeys<IUserBase, {
     roles: Array<ReferenceValue | IRole | string>;

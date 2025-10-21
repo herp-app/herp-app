@@ -1,6 +1,6 @@
-import NamespaceSocket from "../NamespaceSocket";
+import type { DefaultEventsMap } from "socket.io";
+import NamespaceSocket from "../NamespaceSocket.js";
 import { Server} from "socket.io";
-import { DefaultEventsMap } from "socket.io/dist/typed-events";
 
 export default class DefaultNamespace extends NamespaceSocket {
 

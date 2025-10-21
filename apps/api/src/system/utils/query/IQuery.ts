@@ -1,7 +1,7 @@
-import { IListResponse, IListSort } from "herp-types";
-import { FilterQuery } from "../../../adapters/MongoAdapter";
+import type { IListResponse, IListSort } from "herp-types";
+import type { FilterQuery } from "../../../adapters/MongoAdapter.js";
 
-export { 
+export type { 
     IListResponse,
     IListSort
 };

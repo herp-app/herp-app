@@ -1,16 +1,17 @@
-import BundleSchema from "./BundleSchema";
-import Bundle, { IBundle } from "./Bundle";
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import ConfigurationService from "../configurations/ConfigurationService";
-import * as _ from 'lodash';
-import { consoleLog } from "../utils/helper";
+import type { IBundle } from "./Bundle.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import BundleSchema from "./BundleSchema.js";
+import Bundle from "./Bundle.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import _ from 'lodash';
+import { consoleLog } from "../utils/helper.js";
 import { Query } from "mingo";
-import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
-import SchemaService from "../schemas/SchemaService";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import Filter, { IFilter } from "../filters/Filter";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
+import SchemaService from "../schemas/SchemaService.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import Filter from "../filters/Filter.js";
 
 /**
  * Service singleton to work with bundles

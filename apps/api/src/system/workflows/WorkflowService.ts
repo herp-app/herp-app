@@ -1,12 +1,13 @@
-import _ = require('lodash');
+import type { IListFilter, IListResponse, IListSort } from '../utils/query/IQuery.js';
+import type { IWorkflow } from './Workflow.js';
+import _ from 'lodash';
 import { Query } from 'mingo';
-import ConfigurationDAO from '../configurations/ConfigurationDAO';
-import ConfigurationService from '../configurations/ConfigurationService';
-import { consoleLog } from '../utils/helper';
-import { IListFilter, IListResponse, IListSort } from '../utils/query/IQuery';
-import { buildQueryParameters } from '../utils/query/QueryUtils';
-import Workflow, { IWorkflow } from './Workflow';
-import WorkflowSchema from './WorkflowSchemas';
+import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
+import ConfigurationService from '../configurations/ConfigurationService.js';
+import { consoleLog } from '../utils/helper.js';
+import { buildQueryParameters } from '../utils/query/QueryUtils.js';
+import Workflow from './Workflow.js';
+import WorkflowSchema from './WorkflowSchemas.js';
 
 /**
  * Service singleton to work with workflows

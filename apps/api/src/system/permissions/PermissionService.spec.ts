@@ -1,7 +1,7 @@
 
-import TestSetup from "../../../test/TestSetup";
-import { IValues } from "../fields/BaseCollection";
-import PermissionService from "./PermissionService";
+import TestSetup from "../../../test/TestSetup.js";
+import { IValues } from "../fields/BaseCollection.js";
+import PermissionService from "./PermissionService.js";
 
 // @ts-ignore 
 PermissionService.getInstance = jest.fn().mockImplementation(() => { return new PermissionService(); });

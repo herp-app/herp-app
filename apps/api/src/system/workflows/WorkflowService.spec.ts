@@ -1,8 +1,8 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Workflow, { IWorkflow } from "./Workflow";
-import WorkflowService from "./WorkflowService";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Workflow, { IWorkflow } from "./Workflow.js";
+import WorkflowService from "./WorkflowService.js";
 import * as _ from "lodash";
 
 // @ts-ignore 

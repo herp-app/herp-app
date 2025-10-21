@@ -1,14 +1,15 @@
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import Menu, { IMenu } from "./Menu";
-import * as _ from "lodash";
-import FieldString from "../fields/fields/FieldString";
-import FieldNumber from "../fields/fields/FieldNumber";
-import FieldBoolean from "../fields/fields/FieldBoolean";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FieldBlock from "../fields/fields/FieldBlock";
-import FieldMultiple from "../fields/fields/FieldMultiple";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IMenu } from "./Menu.js";
+import Schema from "../schemas/Schema.js";
+import Menu from "./Menu.js";
+import _ from 'lodash';
+import FieldString from "../fields/fields/FieldString.js";
+import FieldNumber from "../fields/fields/FieldNumber.js";
+import FieldBoolean from "../fields/fields/FieldBoolean.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldBlock from "../fields/fields/FieldBlock.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
 
 /**
  * A Schema that handles translations

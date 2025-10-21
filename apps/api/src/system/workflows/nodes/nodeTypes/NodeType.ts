@@ -1,13 +1,15 @@
-import BaseCollection from '../../../fields/BaseCollection';
-import { ISchema } from '../../../schemas/ISchema';
-import Schema from '../../../schemas/Schema';
-import HerpId from '../../../utils/idProvider/IdProvider';
-import Job from '../../../workflowsExecution/job/Job';
-import Scope from '../../../workflowsExecution/scope/Scope';
-import { IPortsData } from '../../IWorkflow';
-import NodeConfiguration, { INodeConfiguration } from '../nodeConfiguration/NodeConfiguration';
-import NodeConfigurationSchema from '../nodeConfiguration/NodeConfigurationSchema';
-import NodeTypeMeta, { INodeTypeMeta } from './NodeTypeMeta';
+import type { ISchema } from '../../../schemas/ISchema.js';
+import type { IPortsData } from '../../IWorkflow.js';
+import type { INodeConfiguration } from '../nodeConfiguration/NodeConfiguration.js';
+import type { INodeTypeMeta } from './NodeTypeMeta.js';
+import BaseCollection from '../../../fields/BaseCollection.js';
+import Schema from '../../../schemas/Schema.js';
+import HerpId from '../../../utils/idProvider/IdProvider.js';
+import Job from '../../../workflowsExecution/job/Job.js';
+import Scope from '../../../workflowsExecution/scope/Scope.js';
+import NodeConfiguration from '../nodeConfiguration/NodeConfiguration.js';
+import NodeConfigurationSchema from '../nodeConfiguration/NodeConfigurationSchema.js';
+import NodeTypeMeta from './NodeTypeMeta.js';
 
 /**
  * The fundamental structure of every NodeType

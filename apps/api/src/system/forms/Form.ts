@@ -1,10 +1,10 @@
-import { IForm as IFormBase } from "herp-types";
-import { IEntity } from "../entities/Entity";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { LayoutField } from "../layout/Layout";
-import FormSchema from "./FormSchema";
-import { OverrideKeys } from "../utils/TypescriptHelpers";
+import type { IForm as IFormBase } from "herp-types";
+import type { IEntity } from "../entities/Entity.js";
+import type { LayoutField } from "../layout/Layout.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import FormSchema from "./FormSchema.js";
 
 
 export interface IForm extends OverrideKeys<IFormBase, {
@@ -23,8 +23,8 @@ export interface IForm extends OverrideKeys<IFormBase, {
  */
 export default class Form extends BaseCollection {
 
-    protected _schema: FormSchema;
-    protected _values: IForm;
+    declare protected _schema: FormSchema;
+    declare protected _values: IForm;
     public get values(): IForm {
         return this._values;
     }

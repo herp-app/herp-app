@@ -1,14 +1,13 @@
-import PermissionService from "../system/permissions/PermissionService";
-import { IField, IFieldPopulated } from "../system/fields/Field";
-import FieldService from "../system/fields/FieldService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { IFields } from "../system/fields/fields";
-import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import { ISchema } from "../system/schemas/ISchema";
-import { IFilter } from "../system/filters/Filter";
-import SchemaService from "../system/schemas/SchemaService";
+import type { IFields } from "../system/fields/fields/index.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import type { IField, IFieldPopulated } from "../system/fields/Field.js";
+import FieldService from "../system/fields/FieldService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Field",

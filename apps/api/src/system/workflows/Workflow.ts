@@ -1,8 +1,10 @@
-import BaseCollection, { IValues } from '../fields/BaseCollection';
-import ReferenceValue from '../fields/fields/ReferenceValue';
-import NodeConfiguration, { INodeConfiguration } from './nodes/nodeConfiguration/NodeConfiguration';
-import NodeConfigurationSchema from './nodes/nodeConfiguration/NodeConfigurationSchema';
-import WorkflowSchema from './WorkflowSchemas';
+import type { IValues } from '../fields/BaseCollection.js';
+import type { INodeConfiguration } from './nodes/nodeConfiguration/NodeConfiguration.js';
+import BaseCollection from '../fields/BaseCollection.js';
+import ReferenceValue from '../fields/fields/ReferenceValue.js';
+import NodeConfiguration from './nodes/nodeConfiguration/NodeConfiguration.js';
+import NodeConfigurationSchema from './nodes/nodeConfiguration/NodeConfigurationSchema.js';
+import WorkflowSchema from './WorkflowSchemas.js';
 
 export interface IWorkflow extends IValues {
     type: 'workflow';
@@ -23,8 +25,8 @@ export interface IWorkflow extends IValues {
  * @extends {BaseCollection}
  */
 export default class Workflow extends BaseCollection {
-    protected _schema: WorkflowSchema;
-    protected _values: IWorkflow;
+    declare protected _schema: WorkflowSchema;
+    declare protected _values: IWorkflow;
     public get values(): IWorkflow {
         return this._values;
     }

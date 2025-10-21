@@ -1,5 +1,5 @@
-import Bundle, { IBundle } from "./Bundle";
-import BundleSchema from "./BundleSchema";
+import Bundle, { IBundle } from "./Bundle.js";
+import BundleSchema from "./BundleSchema.js";
 
 jest.mock('../utils/idProvider/IdProvider', () => {
     return {

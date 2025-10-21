@@ -1,15 +1,16 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Display, { IDisplay } from "./Display";
-import DisplaySchema from "./DisplaySchema";
-import * as _ from 'lodash';
-import SchemaService from "../schemas/SchemaService";
-import { setConfiguration } from "../configurations/ConfigurationUtils";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IDisplay } from "./Display.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Display from "./Display.js";
+import DisplaySchema from "./DisplaySchema.js";
+import _ from 'lodash';
+import SchemaService from "../schemas/SchemaService.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import Filter from "../filters/Filter";
+import Filter from "../filters/Filter.js";
 
 class DisplayService {
     private static instance: DisplayService;

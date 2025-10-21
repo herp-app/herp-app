@@ -1,15 +1,15 @@
-import FieldWidget, { IFieldWidget } from "../system/fieldWidgets/FieldWidget";
-import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFieldWidgetType } from "../system/fieldWidgets/FieldWidgetType";
-import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeService";
-import { IFilter } from "../system/filters/Filter";
-import FilterService from "../system/filters/FilterService";
+import type { IFieldWidget } from "../system/fieldWidgets/FieldWidget.js";
+import type { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { IFieldWidgetType } from "../system/fieldWidgets/FieldWidgetType.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeService.js";
+import FilterService from "../system/filters/FilterService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a FieldWidget",

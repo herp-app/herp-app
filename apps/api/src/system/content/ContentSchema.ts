@@ -1,9 +1,10 @@
-import Schema from "../schemas/Schema";
-import { ISchema, ISchemaValidationOptions } from "../schemas/ISchema";
-import Content, { IContent } from "./Content";
-import ValidationError from "../schemas/ValidationError";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FieldService from "../fields/FieldService";
+import type { ISchema, ISchemaValidationOptions } from "../schemas/ISchema.js";
+import type { IContent } from "./Content.js";
+import Schema from "../schemas/Schema.js";
+import Content from "./Content.js";
+import ValidationError from "../schemas/ValidationError.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldService from "../fields/FieldService.js";
 
 
 /**

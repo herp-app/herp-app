@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
-import PersonaResolver from "../../../resolvers/PersonaResolver";
-import { IPersona } from "../../../system/personas/Persona";
+import type { FastifyInstance } from "fastify";
+import type { IPersona } from "../../../system/personas/Persona.js";
+import PersonaResolver from "../../../resolvers/PersonaResolver.js";
 
 export function routePersonas(fastify: FastifyInstance) {
 
@@ -39,7 +39,11 @@ export function routePersonas(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -79,10 +83,14 @@ export function routePersonas(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {

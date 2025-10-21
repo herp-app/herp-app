@@ -1,30 +1,31 @@
-import * as Joi from 'joi';
-import Field from '../Field';
-import Schema from '../../schemas/Schema';
-import { IFieldWithSubFields, ISchema, IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import FieldString from './FieldString';
-import FieldBoolean from './FieldBoolean';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import FieldMultiple from './FieldMultiple';
-import FieldSchema from './FieldSchema';
-import FieldDate from './FieldDate';
-import FieldEnumeration from './FieldEnumeration';
-import FieldNumber from './FieldNumber';
-import FieldPassword from './FieldPassword';
-import FieldSerial from './FieldSerial';
-import { IValues } from '../BaseCollection';
-import FieldHid from './FieldHid';
-import SchemaBase from '../../schemas/SchemaBase';
-import FieldKeyValue from './FieldKeyValue';
-import FieldService from '../FieldService';
-import FieldReference from './FieldReference';
-import FieldReferenceMultiple from './FieldReferenceMultiple';
-import ReferenceValue from './ReferenceValue';
-import { IFieldBlock as IFieldBlockBase } from 'herp-types';
-import { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers';
-import HerpId from '../../utils/idProvider/IdProvider';
+import type { IFieldWithSubFields, ISchema, IValidationOptions } from '../../schemas/ISchema.js';
+import type { IValues } from '../BaseCollection.js';
+import type { IFieldBlock as IFieldBlockBase } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import Joi from "joi";
+import Field from '../Field.js';
+import Schema from '../../schemas/Schema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import FieldString from './FieldString.js';
+import FieldBoolean from './FieldBoolean.js';
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import FieldMultiple from './FieldMultiple.js';
+import FieldSchema from './FieldSchema.js';
+import FieldDate from './FieldDate.js';
+import FieldEnumeration from './FieldEnumeration.js';
+import FieldNumber from './FieldNumber.js';
+import FieldPassword from './FieldPassword.js';
+import FieldSerial from './FieldSerial.js';
+import FieldHid from './FieldHid.js';
+import SchemaBase from '../../schemas/SchemaBase.js';
+import FieldKeyValue from './FieldKeyValue.js';
+import FieldService from '../FieldService.js';
+import FieldReference from './FieldReference.js';
+import FieldReferenceMultiple from './FieldReferenceMultiple.js';
+import ReferenceValue from './ReferenceValue.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
 
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -44,7 +45,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
     public readonly storageType = StorageTypes.Object;
 
     static fieldType: IFieldBlock["fieldType"] = 'block';
-    public readonly defaultValue: IFieldBlock["defaultValue"];
+    declare public readonly defaultValue: IFieldBlock["defaultValue"];
     public readonly _fields: Schema;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw

@@ -1,4 +1,5 @@
-import Permission, { IPermission } from "./Permission";
+import type { IPermission } from "./Permission.js";
+import Permission from "./Permission.js";
 
 export default class PermissionError extends Error {
     private _permission: IPermission;

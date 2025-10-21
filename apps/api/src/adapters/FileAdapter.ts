@@ -1,7 +1,7 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
 import * as yaml from 'js-yaml';
-import { consoleLog } from '../system/utils/helper';
+import { consoleLog } from '../system/utils/helper.js';
 
 // File formats, that his Adapter can de-/encode
 // When adding a file format, please update the _encode() and _decode() function

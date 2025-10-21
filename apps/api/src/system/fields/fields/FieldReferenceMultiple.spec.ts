@@ -1,13 +1,13 @@
-import ConfigurationGenerator from '../../../../test/ConfigurationGenerator';
-import TestSetup from '../../../../test/TestSetup';
-import Content from '../../content/Content';
-import ContentSchema from '../../content/ContentSchema';
-import ContentService from '../../content/ContentService';
-import HerpId, { generateNewId } from '../../utils/idProvider/IdProvider';
-import { IValues } from '../BaseCollection';
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldReferenceMultiple, { IFieldReferenceMultiple } from './FieldReferenceMultiple';
-import ReferenceValue from './ReferenceValue';
+import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
+import TestSetup from '../../../../test/TestSetup.js';
+import Content from '../../content/Content.js';
+import ContentSchema from '../../content/ContentSchema.js';
+import ContentService from '../../content/ContentService.js';
+import HerpId, { generateNewId } from '../../utils/idProvider/IdProvider.js';
+import { IValues } from '../BaseCollection.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldReferenceMultiple, { IFieldReferenceMultiple } from './FieldReferenceMultiple.js';
+import ReferenceValue from './ReferenceValue.js';
 
 describe('FieldReferenceMultiple Tests', () => {
     const mockId = generateNewId('Entity');

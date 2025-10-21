@@ -1,8 +1,8 @@
-import NamespaceSocket from "../NamespaceSocket";
+import type { ContextEventsClient, ContextEventsServer, EventListenerMap } from "herp-types";
+import type { IContext, IContextData } from "../../../system/contexts/Context.js";
+import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket} from "socket.io";
-import ContextResolver from "../../../resolvers/ContextResolver";
-import { IContext, IContextData } from "../../../system/contexts/Context";
-import { ContextEventsClient, ContextEventsServer, EventListenerMap } from "herp-types";
+import ContextResolver from "../../../resolvers/ContextResolver.js";
 
 
 
