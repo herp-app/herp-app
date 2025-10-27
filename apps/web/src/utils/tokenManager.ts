@@ -113,6 +113,8 @@ export async function login(data: {
     );
     
     if (authToken?.data?.token) {
+        accessToken = authToken.data.token;
+        
         for (const callback of listener.tokenRefresh) {
             callback(authToken.data.token);
         }
