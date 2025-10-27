@@ -1,4 +1,4 @@
-import { ISchema, IValues, LayoutField } from "herp-types";
+import type { ISchema, IValues, LayoutField } from "herp-types";
 import { DisplayProvider } from "./DisplayContext"
 import DisplayFieldsLayer from "./DisplayFieldsLayer"
 

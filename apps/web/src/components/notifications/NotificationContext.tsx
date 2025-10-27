@@ -1,8 +1,8 @@
+import type { INotification, INotificationInstance, INotificationState } from 'herp-types';
 import React from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import { INotification, INotificationInstance, INotificationState } from 'herp-types';
-const BellSound = require("../../assets/sounds/bell.mp3");
+// import BellSound from "../../assets/sounds/bell.mp3";
 
 
 
@@ -46,8 +46,8 @@ const reducer = (state: INotificationState , action: Actions) => {
                     modified: new Date(),
                 }
                 if (action.notification.sound !== false || action.notification.sound === undefined) {
-                    const audio = new Audio(BellSound.default);
-                    audio.play();
+                    // const audio = new Audio(BellSound.default);
+                    // audio.play();
                 }
                 draftState.notifications.push(newNotification);
                 break;

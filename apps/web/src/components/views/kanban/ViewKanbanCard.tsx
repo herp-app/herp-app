@@ -1,10 +1,10 @@
+import type { IValues } from "herp-types";
 import { Box, Card, CardContent} from "@mui/material";
 import { useEffect, useRef } from "react";
 import { useDrag, useDrop } from "react-dnd";
 import type { Identifier } from 'dnd-core'
 import { useViewDispatch, useViewState } from "../ViewContext";
 import DragBox from "../../../ui/components/DragBox";
-import { IValues } from "herp-types";
 
 
 type Props = {

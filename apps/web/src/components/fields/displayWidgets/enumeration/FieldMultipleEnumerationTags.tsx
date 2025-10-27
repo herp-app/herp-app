@@ -1,9 +1,9 @@
+import type { IFieldEnumeration, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Chip, Typography, useTheme } from '@mui/material';
 import { Box } from '@mui/system';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import { IFieldEnumeration, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldEnumerationTagsWidgetConfiguration extends IValues {
     colors: {[key: string]: string}

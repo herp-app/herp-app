@@ -1,3 +1,4 @@
+import type { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { FormControl, FormLabel, FormGroup, FormHelperText, CircularProgress, Button } from '@mui/material';
 import { Box } from '@mui/system';
 import axios from 'axios';
@@ -13,7 +14,6 @@ import Config from '../../../../../Config';
 import { useNotificationDispatch } from '../../../../notifications/NotificationContext';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
-import { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 
 

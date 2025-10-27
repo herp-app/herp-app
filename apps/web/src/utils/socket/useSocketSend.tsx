@@ -1,5 +1,5 @@
+import type { ISocketEventsClient } from "herp-types";
 import { useCallback } from "react";
-import { ISocketEventsClient } from "herp-types";
 import useSocketConnection from "./useSocketConnection";
 
 type EventMap = {

@@ -1,4 +1,4 @@
-import {  Theme } from '@mui/material';
+import type { Theme } from '@mui/material';
 import { teal, orange, cyan, yellow, blueGrey, lime, deepPurple } from '@mui/material/colors';
 import { NodeType } from '../nodes/NodeRegistry';
 

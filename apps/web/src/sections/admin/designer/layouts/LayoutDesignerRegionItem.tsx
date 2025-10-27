@@ -1,7 +1,7 @@
+import type { ILayoutDesignerElements} from "./LayoutDesignerContext";
+import type { ReactNode } from "react";
 import { useDrag } from "react-dnd";
 import { Box } from "@mui/material";
-import { ILayoutDesignerElements} from "./LayoutDesignerContext";
-import { ReactNode } from "react";
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 
 type RegionProps = {

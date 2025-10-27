@@ -1,13 +1,14 @@
+import type { IconButtonProps } from '@mui/material/IconButton';
+import type { ILayoutComponentFieldset } from 'herp-types';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Collapse from '@mui/material/Collapse';
 import { styled } from '@mui/material/styles';
-import IconButton, { IconButtonProps } from '@mui/material/IconButton';
+import IconButton from '@mui/material/IconButton';
 import { Box, Chip, Typography } from "@mui/material";
 import { useEffect,  useMemo,  useState } from "react";
 import T from "../../translation/Translation";
 import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from "../LayoutFormInfoContext";
 import { useFormState } from "../../forms/formContext/FormContext";
-import { ILayoutComponentFieldset } from 'herp-types';
 
 interface ExpandMoreProps extends IconButtonProps {
     expand: boolean;

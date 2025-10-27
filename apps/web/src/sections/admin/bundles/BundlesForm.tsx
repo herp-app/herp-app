@@ -1,3 +1,5 @@
+import type { FormActionRef } from "../../../components/forms/FormAction";
+import type { FieldPath, ISchema, IValues } from "herp-types";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
@@ -5,7 +7,6 @@ import useConfiguration from "../../../utils/useConfiguration";
 import Form from "../../../components/forms/Form";
 import { useDataContextById } from "../../../app/dataContext/DataContext";
 import { useRef, useState } from "react";
-import { FormActionRef } from "../../../components/forms/FormAction";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import { useNavigate } from "react-router-dom";
@@ -14,7 +15,6 @@ import Axios from "axios";
 import Config from "../../../Config";
 import { useNotificationDispatch } from "../../../components/notifications/NotificationContext";
 import LoadingConfiguration from "../../../ui/loadingIndicators/LoadingConfiguration";
-import { FieldPath, ISchema, IValues } from "herp-types";
 
 type Props = {
 

@@ -11,6 +11,7 @@ import InputLabel from '@mui/material/InputLabel';
 import PaperMui from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { CircularProgress} from "@mui/material";
+//@ts-ignore
 import logo from '../../assets/logo.svg';
 import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";

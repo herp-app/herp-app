@@ -1,9 +1,9 @@
+import type { IMenu } from 'herp-types';
 import { useEffect, useRef } from 'react';
 import ListMenu from './list/ListMenu';
 import { useMenuDispatch, useMenuState } from './MenuContext';
 import useConfiguration from '../../utils/useConfiguration';
 import useSystemEvents from '../../utils/socket/useSystemEvents';
-import { IMenu } from 'herp-types';
 
 type MenuProps = {
     startItemHid: string;

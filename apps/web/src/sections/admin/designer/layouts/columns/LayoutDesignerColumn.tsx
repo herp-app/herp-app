@@ -1,6 +1,8 @@
+import type { LayoutPath } from "../LayoutDesignerContext";
+import type { ILayoutColumn } from "herp-types";
 import { Box, Grid, IconButton } from "@mui/material";
 import { useState } from "react";
-import { LayoutPath, useLayoutDesignerDispatch, useLayoutDesignerState } from "../LayoutDesignerContext";
+import { useLayoutDesignerDispatch, useLayoutDesignerState } from "../LayoutDesignerContext";
 import LayoutDesignerRegion from "../LayoutDesignerRegion";
 import LayoutDesignerRows from "../LayoutDesignerRows";
 import AddIcon from '@mui/icons-material/Add';
@@ -12,7 +14,6 @@ import LayoutDesignerColumnSettings from "./LayoutDesignerColumnSettings";
 import { get } from "lodash";
 import { getUntrackedObject } from "react-tracked";
 import LayoutDesignerFieldset from "../LayoutDesignerFieldset";
-import { ILayoutColumn } from "herp-types";
 
 type ColumnProps = {
     columnsLength: number;

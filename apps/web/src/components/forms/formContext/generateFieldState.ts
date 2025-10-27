@@ -1,4 +1,4 @@
-import { FieldPath, FormFieldStates, IField, IFormFieldState, IFormState, ISchema, IValues } from "herp-types";
+import type { FieldPath, FormFieldStates, IField, IFormFieldState, IFormState, ISchema, IValues } from "herp-types";
 import { schemaRunner } from "./schemaRunner";
 import * as _ from "lodash";
 

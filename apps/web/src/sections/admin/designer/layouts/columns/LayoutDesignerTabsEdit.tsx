@@ -1,14 +1,15 @@
+import type { LayoutPath } from "../LayoutDesignerContext";
+import type { ILayoutComponentTabs, ISchema} from "herp-types";
+import type { FormActionRef } from "../../../../../components/forms/FormAction";
 import { useRef } from "react";
-import { LayoutPath, useLayoutDesignerDispatch, useLayoutDesignerState } from "../LayoutDesignerContext";
+import { useLayoutDesignerDispatch, useLayoutDesignerState } from "../LayoutDesignerContext";
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import { Button } from "@mui/material";
-import { ILayoutComponentTabs, ISchema} from "herp-types";
 import { get } from "lodash";
 import Form from "../../../../../components/forms/Form";
 import { getUntrackedObject } from "react-tracked";
 import T from "../../../../../components/translation/Translation";
-import { FormActionRef } from "../../../../../components/forms/FormAction";
 
 type Props = {
     path: LayoutPath;

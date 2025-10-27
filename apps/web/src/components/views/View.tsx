@@ -1,10 +1,10 @@
+import type { IView, IViewProps } from "herp-types";
 import { useEffect } from "react";
 import { getUntrackedObject } from "react-tracked";
 import ViewKanban from "./kanban/ViewKanban";
 import ViewTable from "./table/ViewTable";
 import ViewActions from "./ViewActions";
 import { useViewState } from "./ViewContext";
-import { IView, IViewProps } from "herp-types";
 
 type Props = {
     view: IView

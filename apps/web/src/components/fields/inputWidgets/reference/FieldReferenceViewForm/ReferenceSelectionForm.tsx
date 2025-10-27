@@ -1,16 +1,17 @@
+import type { FormActionRef } from "../../../../forms/FormAction";
+import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
+import type { FieldPath, IEntity, IForm } from "herp-types";
+import { FormValidationModes } from "herp-types";
 import { forwardRef, useRef  } from "react";
 import { useNotificationDispatch } from "../../../../notifications/NotificationContext";
 import axios from "axios";
 import Config from "../../../../../Config";
 import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
-import { FormActionRef } from "../../../../forms/FormAction";
 import T from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName, getHid } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
-import { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
-import { FieldPath, FormValidationModes, IEntity, IForm } from "herp-types";
 
 type Props = {
     formId: string;

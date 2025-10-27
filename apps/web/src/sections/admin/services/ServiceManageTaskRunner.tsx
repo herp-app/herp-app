@@ -1,5 +1,5 @@
+import type { IMicroservice, IMicroserviceTaskResponse, IServiceTask } from "herp-types";
 import { Box, Button, Card, CardContent, CardHeader, CircularProgress, Collapse, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, LinearProgress, List, ListItem, Typography } from "@mui/material";
-import { IMicroservice, IMicroserviceTaskResponse, IServiceTask } from "herp-types";
 import T from "../../../components/translation/Translation";
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";

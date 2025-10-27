@@ -1,9 +1,11 @@
 import React from 'react';
 import CssBaseline from '@mui/material/CssBaseline';
 import Drawer from '@mui/material/Drawer';
-import MuiAppBar, { AppBarProps as MuiAppBarProps } from '@mui/material/AppBar';
+import type { AppBarProps as MuiAppBarProps } from '@mui/material/AppBar';
+import MuiAppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
+//@ts-ignore
 import logo from '../assets/logo.svg';
 import { useAppDispatch, useAppState } from './AppContext';
 import DrawerResizeDragger from './DrawerResizeDragger';

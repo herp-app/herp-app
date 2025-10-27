@@ -1,4 +1,5 @@
-import { FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent } from "@mui/material";
+import type { SelectChangeEvent } from "@mui/material";
+import { FormControl, IconButton, InputLabel, MenuItem, Select } from "@mui/material";
 import T, { t } from "../../translation/Translation";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';

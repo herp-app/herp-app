@@ -1,7 +1,7 @@
+import type { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldStringDefaultDisplayWidgetConfiguration extends IValues {
     hideLabel?: boolean;

@@ -1,7 +1,7 @@
+import type { ISchema } from "herp-types";
 import { getUntrackedObject } from "react-tracked";
 import { useWorkflowDesignerDispatch, useWorkflowDesignerState } from "../WorkflowDesignerContext";
 import useConfiguration from "../../../../../utils/useConfiguration";
-import { ISchema } from "herp-types";
 import LoadingConfiguration from "../../../../../ui/loadingIndicators/LoadingConfiguration";
 import Form from "../../../../../components/forms/Form";
 import { useRef } from "react";

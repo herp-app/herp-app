@@ -1,5 +1,5 @@
-import { Edge, Node } from "reactflow";
-import { ISchema, IValues } from "herp-types";
+import type { Edge, Node } from "reactflow";
+import type { ISchema, IValues } from "herp-types";
 import { NodeType } from "./nodes/NodeRegistry";
 
 // Same as in Backend

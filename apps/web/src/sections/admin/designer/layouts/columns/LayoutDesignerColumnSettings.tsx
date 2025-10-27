@@ -1,10 +1,10 @@
+import type { LayoutPath } from "../LayoutDesignerContext";
+import type { ILayoutColumn } from "herp-types";
 import { useState } from "react";
-import { LayoutPath } from "../LayoutDesignerContext";
 import Dialog from '@mui/material/Dialog';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
-import { ILayoutColumn } from "herp-types";
 import T from "../../../../../components/translation/Translation";
 import LayoutDesignerRegionEdit from "./LayoutDesignerRegionEdit";
 import LayoutDesignerRowEdit from "./LayoutDesignerRowEdit";

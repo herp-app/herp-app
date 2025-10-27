@@ -1,8 +1,9 @@
+import type { Dictionary } from "lodash";
+import type { INodeTypeMeta } from "../workflowInterfaces";
 import React, { useMemo, useState } from "react";
 import { Box, Card, InputAdornment, List, ListItemButton, ListSubheader, TextField, Tooltip, Typography } from "@mui/material";
 import useContent from "../../../../../utils/useContent";
-import { Dictionary, groupBy } from "lodash";
-import { INodeTypeMeta } from "../workflowInterfaces";
+import { groupBy } from "lodash";
 import { NodeType, availableNodesPreview } from "../nodes/NodeRegistry";
 import { useWorkflowDesignerDispatch } from "../WorkflowDesignerContext";
 import generateTemporaryHid from "../../../../../utils/generateTemporaryHid";

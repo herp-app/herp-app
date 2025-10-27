@@ -1,9 +1,11 @@
-import { ILayout, ISchema } from "herp-types"
-import { ILayoutDesignerElements, LayoutDesignerProvider, OnPlace} from "./LayoutDesignerContext";
+import type { ILayout, ISchema } from "herp-types"
+import type { ILayoutDesignerElements, OnPlace} from "./LayoutDesignerContext";
+import type { LayoutDesignerActionRef } from "./LayoutDesignerAction";
+import { LayoutDesignerProvider } from "./LayoutDesignerContext";
 import { getNewLayout } from "./LayoutDataGenerator";
 import LayoutDesignerRows from "./LayoutDesignerRows";
 import useConfiguration from "../../../../utils/useConfiguration";
-import LayoutDesignerAction, { LayoutDesignerActionRef } from "./LayoutDesignerAction";
+import LayoutDesignerAction from "./LayoutDesignerAction";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 
 type DefaultLayoutMeta = Pick<ILayout, "bundle" | "name" | "label">;

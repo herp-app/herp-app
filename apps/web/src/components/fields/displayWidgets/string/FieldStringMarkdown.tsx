@@ -1,8 +1,9 @@
+import type { BoxProps } from '@mui/material/Box';
+import type { IFieldsDisplayWidgetProps, IFieldString } from 'herp-types';
 import ReactMarkdown from 'markdown-to-jsx';
 import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
-import Box, { BoxProps } from '@mui/material/Box';
-import { IFieldsDisplayWidgetProps, IFieldString } from 'herp-types';
+import Box from '@mui/material/Box';
 import T from '../../../translation/Translation';
 import HtmlComment from '../../../../utils/HtmlComment';
 

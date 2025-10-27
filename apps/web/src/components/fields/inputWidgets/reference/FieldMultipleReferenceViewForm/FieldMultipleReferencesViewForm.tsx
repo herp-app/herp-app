@@ -1,3 +1,5 @@
+import type { IFieldReferenceViewFormConfiguration } from '../FieldReferenceViewForm/FieldReferenceViewForm';
+import type { FieldPath, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
 import {  InputAdornment, Button, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
 import { useState } from 'react';
 import { useFormDispatch } from '../../../../forms/formContext/FormContext';
@@ -9,9 +11,7 @@ import { getOverrides } from '../../../FieldUtils';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import FieldMultipleReferenceViewFormItem from './FieldMultipleReferenceViewFormItem';
-import { IFieldReferenceViewFormConfiguration } from '../FieldReferenceViewForm/FieldReferenceViewForm';
 import ReferenceSelectionModal from '../FieldReferenceViewForm/ReferenceSelectionModal';
-import { FieldPath, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
 
 
 export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidgetProps<string[], IFieldMultiple, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {

@@ -1,3 +1,5 @@
+import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
+import type { IFormOverrides } from "../FormInterfaces";
 import React, { useCallback, useMemo, useState } from "react";
 import { useFormDispatch, useFormState } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
@@ -12,8 +14,6 @@ import DataInput from "../../fields/dataInputField/DataInput";
 import CreateIcon from '@mui/icons-material/Create';
 import { t } from "../../translation/Translation";
 import PatternParser from "../../../app/dataContext/patternParser/PatternParser";
-import { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
-import { IFormOverrides } from "../FormInterfaces";
 
 type Props = {
     fieldName: string;

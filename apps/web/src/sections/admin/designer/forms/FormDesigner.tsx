@@ -1,3 +1,7 @@
+import type { OnPlace } from "../layouts/LayoutDesignerContext";
+import type { LayoutDesignerActionRef } from "../layouts/LayoutDesignerAction";
+import type { IFormDesignerFieldConfiguration, IFormDesignerFieldType } from "./FormDesignerContext";
+import type { IEntity, IField, IForm, ILayout, IValues } from "herp-types";
 import Section from "../../../../ui/section/Section";
 import SectionHeader from "../../../../ui/section/SectionHeader";
 import SectionContent from "../../../../ui/section/SectionContent";
@@ -7,10 +11,8 @@ import useConfiguration from "../../../../utils/useConfiguration";
 import LayoutDesigner from "../layouts/LayoutDesigner";
 import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,} from "@mui/material";
 import SidebarRight from "../../../../ui/SidebarRight";
-import { OnPlace } from "../layouts/LayoutDesignerContext";
 import { useMemo, useRef, useState, } from "react";
-import { LayoutDesignerActionRef } from "../layouts/LayoutDesignerAction";
-import { FormDesignerProvider, IFormDesignerFieldConfiguration, IFormDesignerFieldType, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
+import { FormDesignerProvider, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
 import FormDesignerSidebar from "./FormDesignerSidebar";
 import FormDesignerFieldPreview from "./FormDesignerFieldPreview";
 import { FormProvider } from "../../../../components/forms/formContext/FormContext";
@@ -22,7 +24,6 @@ import Config from "../../../../Config";
 import { camelCase, cloneDeep } from "lodash";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import { getNewLayout } from "../layouts/LayoutDataGenerator";
-import { IEntity, IField, IForm, ILayout, IValues } from "herp-types";
 
 type Props = {
 

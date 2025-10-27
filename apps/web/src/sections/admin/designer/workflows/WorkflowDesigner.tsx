@@ -1,13 +1,16 @@
+import type {OnNodesChange, OnEdgesChange, OnConnect, OnConnectEnd } from 'reactflow';
+import type { IConnectionLineNewNode } from "./ui/ConnectionLine";
+import type { IWorkflowBackend, IWorkflowConfiguration } from "./workflowInterfaces";
 import { Box, Button, styled } from "@mui/material";
 import Section from "../../../../ui/section/Section";
 import SectionContent from "../../../../ui/section/SectionContent";
 import SectionHeader from "../../../../ui/section/SectionHeader";
 import T, { t } from "../../../../components/translation/Translation";
-import ReactFlow, { OnNodesChange, OnEdgesChange, OnConnect, Background, Controls, OnConnectEnd } from 'reactflow';
+import ReactFlow, { Background, Controls } from 'reactflow';
 import 'reactflow/dist/style.css';
 import './reactflow.css';
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import ConnectionLine, { IConnectionLineNewNode } from "./ui/ConnectionLine";
+import ConnectionLine from "./ui/ConnectionLine";
 import EdgeLine from "./ui/EdgeLine";
 import SidebarRight from "../../../../ui/SidebarRight";
 import WorkflowDesignerSidebar from "./WorkflowDesignerSidebar";
@@ -20,7 +23,6 @@ import { useNotificationDispatch } from "../../../../components/notifications/No
 import Axios from "axios";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";
-import { IWorkflowBackend, IWorkflowConfiguration } from "./workflowInterfaces";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 
 const DesignerBox = styled(Box)(({theme}) => ({

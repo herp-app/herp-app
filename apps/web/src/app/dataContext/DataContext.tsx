@@ -1,9 +1,9 @@
+import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
 import React, { useCallback, useEffect, useRef } from 'react';
 import { createContainer, getUntrackedObject } from 'react-tracked';
 import produce from 'immer';
 import { useUserState } from '../../components/user/UserContext';
 import { untrackDeep } from '../../utils/helper';
-import { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
 
 function generateToken(n: number = 32): string {
     var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';

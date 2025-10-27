@@ -1,4 +1,4 @@
-import { ISchema } from "herp-types";
+import type { ISchema } from "herp-types";
 import generateTemporaryHid from "../../utils/generateTemporaryHid";
 
 export function getMenuActionSchema(): ISchema {

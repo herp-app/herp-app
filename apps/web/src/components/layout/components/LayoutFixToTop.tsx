@@ -1,5 +1,5 @@
 import { Box } from "@mui/material";
-import { ILayoutComponentFixToTop } from "herp-types";
+import type { ILayoutComponentFixToTop } from "herp-types";
 import { useEffect, useRef, useState } from "react";
 
 const regex = /(auto|scroll)/;

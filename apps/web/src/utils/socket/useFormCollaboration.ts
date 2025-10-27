@@ -1,7 +1,7 @@
-import { IValues} from "herp-types";
+import type { IValues} from "herp-types";
+import type { FormFieldStates } from "herp-types";
+import type { IUser } from "herp-types";
 import { useFormDispatch, useFormOnChange } from "../../components/forms/formContext/FormContext";
-import { FormFieldStates } from "herp-types";
-import { IUser } from "herp-types";
 import { useSyncedDocument } from "../useSyncDocument";
 import { useEffect } from "react";
 

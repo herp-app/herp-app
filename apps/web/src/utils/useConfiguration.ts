@@ -1,7 +1,9 @@
+import type { QueryKey, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
+import type { ErrorResponse } from "./queryErrorNotification";
 import { useNotificationDispatch } from "../components/notifications/NotificationContext";
-import { QueryKey, useQuery, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
+import { useQuery} from "@tanstack/react-query";
 import { queryClient } from "../Initializer";
-import queryErrorNotification, { ErrorResponse } from "./queryErrorNotification";
+import queryErrorNotification from "./queryErrorNotification";
 import { useDataContext } from "../app/dataContext/DataContext";
 
 /**

@@ -1,3 +1,4 @@
+import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { TextField, InputAdornment, IconButton, Button } from '@mui/material';
 import React, { useState }  from 'react';
 import { useFormState } from '../../../forms/formContext/FormContext';
@@ -7,7 +8,6 @@ import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldPasswordDefaultConfiguration extends IValues {
 

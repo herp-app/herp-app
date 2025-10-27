@@ -43,6 +43,7 @@ export default function ActionDelete(props: Props) {
                 }})
                 dataContextClear();
             }).catch((e) => {
+                console.log("ERR", e);
                 notify({type: "NEW", notification: {
                     severity: "error",
                     title: `Could not save ${getLabel(data)}`,

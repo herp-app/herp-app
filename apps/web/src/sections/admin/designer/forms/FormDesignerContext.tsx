@@ -1,9 +1,9 @@
+import type { FieldTypes } from '../../fields/fieldsEmptyData';
+import type { IField, IFieldDocument, IForm, ILayout, ISchema } from 'herp-types';
 import React, { useCallback } from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import { FieldTypes } from '../../fields/fieldsEmptyData';
 import { getHid, isOfType, untrackDeep } from '../../../../utils/helper';
-import { IField, IFieldDocument, IForm, ILayout, ISchema } from 'herp-types';
 
 
 export interface IFormDesignerFieldType {

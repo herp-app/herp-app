@@ -1,3 +1,4 @@
+import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { InputLabel, FormHelperText, Box } from '@mui/material';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -7,7 +8,6 @@ import "react-mde/lib/styles/css/react-mde-all.css";
 import { MarkdownRenderer } from '../../displayWidgets/string/FieldStringMarkdown';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldStringMarkdownConfiguration extends IValues {
 }

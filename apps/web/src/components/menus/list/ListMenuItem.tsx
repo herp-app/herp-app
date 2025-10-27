@@ -1,3 +1,4 @@
+import type { FieldPath, IMenu } from 'herp-types';
 import React, { useState } from 'react';
 import { useMatch } from "react-router-dom";
 import { Collapse, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Tooltip } from '@mui/material';
@@ -10,7 +11,6 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import { useAppDispatch, useAppState } from '../../../app/AppContext';
 import useMenuItem from '../useMenuItem';
 import { prefetchConfiguration } from '../../../utils/useConfiguration';
-import { FieldPath, IMenu } from 'herp-types';
 
 type ItemsProps = {
     menus: Array<IMenu>;

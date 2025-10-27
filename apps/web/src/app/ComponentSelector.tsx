@@ -1,11 +1,11 @@
 
+import type { IMenuAction } from 'herp-types';
 import EntitySection from '../sections/user/EntitySection';
 import FormSection from '../sections/user/FormSection';
 import AdminRouting from '../sections/admin/AdminRouting';
 import ViewSection from '../sections/user/ViewSection';
 import { useDataContextById } from "./dataContext/DataContext";
 import HomeSection from '../sections/user/HomeSection';
-import { IMenuAction } from 'herp-types';
 
 
 export default function ComponentSelector() {

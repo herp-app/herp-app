@@ -1,11 +1,11 @@
+import type { Unit } from '../../inputWidgets/number/FieldNumberUnits';
+import type { toStringConversion } from '../toStringifiedValue';
+import type { IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import { useAppState } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T, {t} from '../../../translation/Translation';
-import { Unit } from '../../inputWidgets/number/FieldNumberUnits';
 import { evaluate } from 'mathjs';
-import { toStringConversion } from '../toStringifiedValue';
-import { IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldNumberUnitsConfiguration extends IValues {
     default: string;

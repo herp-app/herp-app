@@ -1,4 +1,4 @@
-import { HerpId, ILayoutElement, LayoutField } from 'herp-types';
+import type { HerpId, ILayoutElement, LayoutField } from 'herp-types';
 import Container from './Container';
 import { LayoutProvider } from './LayoutContext';
 

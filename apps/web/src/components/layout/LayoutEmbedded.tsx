@@ -1,9 +1,9 @@
+import type { ILayoutEmbedded } from "herp-types";
 import { ClickAwayListener, Skeleton } from "@mui/material";
 import { Box } from "@mui/system";
 import { forwardRef, useEffect, useMemo, useRef, useState} from "react";
 import useConfiguration from "../../utils/useConfiguration";
 import { useFormState } from "../forms/formContext/FormContext";
-import { ILayoutEmbedded } from "herp-types";
 
 type MessageDataChange = {type: "changeHeight", height: number, };
 

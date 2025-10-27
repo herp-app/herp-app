@@ -1,3 +1,4 @@
+import type { INotificationInstance } from "herp-types";
 import { Button } from "@mui/material";
 import { Alert, AlertTitle } from '@mui/material';
 import React from "react";
@@ -5,7 +6,6 @@ import { useNotificationDispatch } from "./NotificationContext";
 import formatRelative from 'date-fns/formatRelative'
 import T, { t } from "../translation/Translation";
 import { Box } from "@mui/system";
-import { INotificationInstance } from "herp-types";
 
 type Props = {
     

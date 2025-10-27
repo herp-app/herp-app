@@ -1,3 +1,4 @@
+import type { IField, ISchema } from "herp-types";
 import { Box, Tab, Tabs} from "@mui/material";
 import { useState } from "react";
 import DataObjectIcon from '@mui/icons-material/DataObject';
@@ -5,7 +6,6 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import PillContextDataSelect from "./PillContextDataSelect";
 import PillDateSelect from "./PillDateSelect";
-import { IField, ISchema } from "herp-types";
 
 enum TabValues {
     data = 0,

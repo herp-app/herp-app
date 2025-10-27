@@ -1,8 +1,10 @@
+import type { QueryKey, UseQueryOptions, UseQueryResult } from '@tanstack/react-query'
+import type { IListResponse, IQuery, IValues } from "herp-types";
+import type { ErrorResponse } from "./queryErrorNotification";
 import { useNotificationDispatch } from "../components/notifications/NotificationContext";
-import { QueryKey, useQuery, UseQueryOptions, UseQueryResult } from '@tanstack/react-query'
-import queryErrorNotification, { ErrorResponse } from "./queryErrorNotification";
+import { useQuery } from '@tanstack/react-query'
+import queryErrorNotification from "./queryErrorNotification";
 import { useDataContext } from "../app/dataContext/DataContext";
-import { IListResponse, IQuery, IValues } from "herp-types";
 
 /**
  * Fetches a list of content

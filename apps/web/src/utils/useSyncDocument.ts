@@ -1,9 +1,9 @@
+import type { IPatchServer, ISyncDocumentPresent } from "herp-types";
 import { useRef, useLayoutEffect, useCallback, useSyncExternalStore} from "react";
 import * as jsonPatch from "fast-json-patch";
 import useSocketConnection from "./socket/useSocketConnection";
 import SHA256 from "crypto-js/sha256";
 import encHex from "crypto-js/enc-hex";
-import { IPatchServer, ISyncDocumentPresent } from "herp-types";
 
 type UseSyncedDocumentOptions<T> = {
   namespace?: string;

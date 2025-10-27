@@ -1,4 +1,4 @@
-import { IMenuLink } from "herp-types";
+import type { IMenuLink } from "herp-types";
 import AdminSection from "./AdminSection";
 import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";

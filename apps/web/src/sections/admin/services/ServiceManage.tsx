@@ -1,4 +1,4 @@
-import { IMicroservice } from "herp-types";
+import type { IMicroservice } from "herp-types";
 import { useDataContextById } from "../../../app/dataContext/DataContext";
 import Section from "../../../ui/section/Section";
 import SectionContent from "../../../ui/section/SectionContent";

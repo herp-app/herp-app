@@ -1,14 +1,15 @@
+import type { OnPlace } from "../../layouts/LayoutDesignerContext";
+import type { IFormDesignerFieldConfiguration } from "../FormDesignerContext";
+import type { IFieldDocument, ILayout } from "herp-types";
 import { Card, CardContent, FormHelperText, Typography } from "@mui/material";
+import { useFormDesignerState, useFormDesignerDispatch } from "../FormDesignerContext";
 import { camelCase } from "lodash";
 import { useCallback, useMemo } from "react";
 import { getUntrackedObject } from "react-tracked";
 import { capitalizeFirstLetter, getHid } from "../../../../../utils/helper";
 import { getNewLayout } from "../../layouts/LayoutDataGenerator";
 import LayoutDesigner from "../../layouts/LayoutDesigner";
-import { OnPlace } from "../../layouts/LayoutDesignerContext";
-import { IFormDesignerFieldConfiguration, useFormDesignerDispatch, useFormDesignerState } from "../FormDesignerContext";
 import FormDesignerFieldPreview from "../FormDesignerFieldPreview";
-import { IFieldDocument, ILayout } from "herp-types";
 
 type Props = {
     element: IFormDesignerFieldConfiguration<IFieldDocument>;

@@ -1,9 +1,9 @@
-import {Chip, Grow } from "@mui/material";
+import type { HerpId } from "herp-types";
+import { Chip, Grow } from "@mui/material";
 import React, { memo } from "react";
 import UserAvatar from "../../user/UserAvatar";
 import useFormCollaboration from "../../../utils/socket/useFormCollaboration";
 import { useFormState } from "../formContext/FormContext";
-import { HerpId } from "herp-types";
 
 type Props = {
     collaborationId: string;

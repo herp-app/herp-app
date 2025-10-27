@@ -1,13 +1,13 @@
+import type { IFieldReferenceViewFormConfiguration, ReferenceOption } from "../FieldReferenceViewForm/FieldReferenceViewForm";
+import type { IFieldReference, IFieldWidget } from "herp-types";
 import { Box, Button, CircularProgress, styled, Tooltip, Typography } from "@mui/material";
 import { useMemo } from "react";
 import { getHid, getLabel } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
 import DisplayLoader from "../../../../displays/DisplayLoader";
 import { t } from "../../../../translation/Translation";
-import { IFieldReferenceViewFormConfiguration, ReferenceOption } from "../FieldReferenceViewForm/FieldReferenceViewForm";
 import EditIcon from '@mui/icons-material/Edit';
 import RemoveIcon from '@mui/icons-material/Remove';
-import { IFieldReference, IFieldWidget } from "herp-types";
 
 
 const EditRow = styled(Box)(({theme}) => ({

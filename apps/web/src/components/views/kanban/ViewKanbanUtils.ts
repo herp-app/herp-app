@@ -1,4 +1,4 @@
-import { IView } from "herp-types";
+import type { IView } from "herp-types";
 
 
 export function getKanbanOrderFieldName(configuration: IView): string | undefined {

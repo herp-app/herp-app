@@ -1,9 +1,9 @@
+import type { IFilter, ISchema, IView } from 'herp-types';
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
 import { ViewProvider } from '../../../components/views/ViewContext';
 import View from '../../../components/views/View';
-import { IFilter, ISchema, IView } from 'herp-types';
 import { useEffect, useState } from 'react';
 import { getTableViewConfigFromSchema } from '../../../components/views/ViewUtils';
 import useConfiguration from "../../../utils/useConfiguration";

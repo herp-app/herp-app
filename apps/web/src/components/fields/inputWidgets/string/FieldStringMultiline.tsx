@@ -1,10 +1,10 @@
+import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldStringMultilineConfiguration extends IValues {
     minRows?: number;

@@ -1,8 +1,8 @@
+import type { IMenu } from "herp-types";
 import { useMatch} from "react-router-dom";
 import { useMenuState } from "./MenuContext";
 import { getPathFromMenu } from "./MenuUtils";
 import useMenuNavigate from "./useMenuNavigate";
-import { IMenu } from "herp-types";
 
 
 export default function useMenuItem(menu: IMenu) {

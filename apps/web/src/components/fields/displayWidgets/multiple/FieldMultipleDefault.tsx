@@ -1,9 +1,9 @@
+import type { FieldDisplayVariant, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import FieldDisplay from '../../FieldDisplay';
-import { FieldDisplayVariant, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 
 interface IFieldMultipleDefaultConfiguration extends IValues {

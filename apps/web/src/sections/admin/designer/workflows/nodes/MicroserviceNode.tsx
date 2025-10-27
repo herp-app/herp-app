@@ -1,7 +1,8 @@
-import { NodeProps, Position } from 'reactflow';
+import type { NodeProps } from 'reactflow';
+import type { INodeData } from '../workflowInterfaces';
+import { Position } from 'reactflow';
 import NodeDisplay, { NodeDisplayError, NodeDisplayHandle, NodeDisplayIcon, NodeDisplayText } from '../ui/NodeDisplay';
 import { NodeType } from './NodeRegistry';
-import { INodeData } from '../workflowInterfaces';
 
 
 export default function MicroserviceNode({ data, selected }: NodeProps<INodeData>) {

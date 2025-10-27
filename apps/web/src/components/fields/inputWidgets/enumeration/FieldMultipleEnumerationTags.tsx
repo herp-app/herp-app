@@ -1,3 +1,4 @@
+import type { IFieldEnumeration, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import  { useState, useMemo } from 'react';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
@@ -7,7 +8,6 @@ import T, { t } from '../../../translation/Translation';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import { IFieldEnumeration, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 type Option = {
     key: string;

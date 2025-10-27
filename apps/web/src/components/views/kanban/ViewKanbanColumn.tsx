@@ -1,8 +1,8 @@
+import type { IValues, IViewKanban, IViewProps } from "herp-types";
 import { Box, Typography } from "@mui/material"
 import { useRef } from "react";
 import { useDrop } from "react-dnd";
 import T from "../../translation/Translation";
-import { IValues, IViewKanban, IViewProps } from "herp-types";
 import { useViewDispatch } from "../ViewContext";
 
 type ColumnProps = {

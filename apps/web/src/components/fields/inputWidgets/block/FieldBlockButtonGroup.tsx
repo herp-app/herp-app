@@ -1,9 +1,10 @@
+import type { IFieldBlock, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import type { ToggleButtonProps, TooltipProps } from '@mui/material';
 import React, { forwardRef } from 'react';
-import { FormControl,  FormHelperText, Box, ToggleButtonGroup, ToggleButton, Tooltip, ToggleButtonProps, TooltipProps } from '@mui/material';
+import { FormControl,  FormHelperText, Box, ToggleButtonGroup, ToggleButton, Tooltip } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import T, { t } from '../../../translation/Translation';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
-import { IFieldBlock, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 
 interface IFieldBlockButtonGroupConfiguration extends IValues {
 }

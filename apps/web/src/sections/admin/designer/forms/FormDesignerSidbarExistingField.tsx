@@ -1,4 +1,5 @@
-import { IFormDesignerFieldConfiguration, useFormDesignerState } from "./FormDesignerContext";
+import type { IFormDesignerFieldConfiguration } from "./FormDesignerContext";
+import { useFormDesignerState } from "./FormDesignerContext";
 import { useDrag } from "react-dnd";
 import { Box, Card, CardContent } from "@mui/material";
 import { getUntrackedObject } from "react-tracked";

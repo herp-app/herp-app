@@ -1,4 +1,4 @@
-import { FieldPath, IField, IFieldBlock, IFieldDocument, IFieldEnumeration, IFieldHid, IFieldMultiple, IFieldReference, ISchema } from "herp-types";
+import type { FieldPath, IField, IFieldBlock, IFieldDocument, IFieldEnumeration, IFieldHid, IFieldMultiple, IFieldReference, ISchema } from "herp-types";
 import { isEqual } from "lodash";
 import { isOfType } from "./helper";
 

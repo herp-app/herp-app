@@ -1,7 +1,7 @@
+import type { IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
 import React, { useMemo, useRef } from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import { IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
 import * as _ from "lodash";
 import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';

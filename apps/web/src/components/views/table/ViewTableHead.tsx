@@ -1,7 +1,7 @@
+import type { IEntity, IViewProps, IViewTable } from "herp-types";
 import { TableHead, TableRow, TableSortLabel } from "@mui/material";
 import TableCell, { tableCellClasses } from '@mui/material/TableCell';
 import T from "../../translation/Translation";
-import { IEntity, IViewProps, IViewTable } from "herp-types";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import { styled } from "@mui/material/styles"
 

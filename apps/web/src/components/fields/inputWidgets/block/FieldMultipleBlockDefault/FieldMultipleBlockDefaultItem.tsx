@@ -1,11 +1,11 @@
+import type { FieldPath, IFieldMultiple, ISchema } from "herp-types";
+import type { IFormOverrides } from "../../../../forms/FormInterfaces";
 import { Grid, IconButton } from "@mui/material";
 import { red } from "@mui/material/colors";
 import FieldsLayer from "../../../../forms/fieldsLayer/FieldsLayer";
 import { useFormDispatch, useFormState } from "../../../../forms/formContext/FormContext";
 import RemoveIcon from '@mui/icons-material/Remove';
 import { memo } from "react";
-import { FieldPath, IFieldMultiple, ISchema } from "herp-types";
-import { IFormOverrides } from "../../../../forms/FormInterfaces";
 
 type Props = {
     blockSchema : ISchema;

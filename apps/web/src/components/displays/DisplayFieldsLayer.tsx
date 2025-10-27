@@ -6,7 +6,7 @@ import React from "react";
 import Layout from "../layout/Layout";
 import FieldDisplay from "../fields/FieldDisplay";
 import { get } from "lodash";
-import { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
+import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
 
 type Props = {
     schema: ISchema;

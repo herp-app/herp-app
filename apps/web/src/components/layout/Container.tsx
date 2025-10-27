@@ -1,10 +1,10 @@
+import type { HerpId, ILayoutConfiguration, ILayoutElement, ILayoutElementWithRegion } from "herp-types";
 import React from "react";
 import { getHid } from "../../utils/helper";
 import HtmlComment from "../../utils/HtmlComment";
 import { useLayoutState } from "./LayoutContext"
 import LayoutEmbedded from "./LayoutEmbedded";
 import Row from "./Row";
-import { HerpId, ILayoutConfiguration, ILayoutElement, ILayoutElementWithRegion } from "herp-types";
 
 type Props = {
     forElement?: HerpId;

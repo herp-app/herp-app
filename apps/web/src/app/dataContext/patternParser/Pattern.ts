@@ -1,4 +1,4 @@
-import { IPattern, IPatternParameter } from "herp-types";
+import type { IPattern, IPatternParameter } from "herp-types";
 
 export default abstract class Pattern {
     static type: string;

@@ -1,5 +1,6 @@
+import type IAppState from './IApp';
+import type { IAppStateMenu } from './IApp';
 import React from 'react';
-import IAppState, { IAppStateMenu } from './IApp';
 import { createContainer } from 'react-tracked';
 import * as _ from "lodash";
 import produce from 'immer';

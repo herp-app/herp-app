@@ -1,12 +1,13 @@
+import type { IFilterFormValues } from "../../filter/FilterWidget";
+import type { IFilter } from "herp-types";
 import { Close, FilterList, Search } from "@mui/icons-material";
 import { Badge, Button, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
 import { Box } from "@mui/system";
 import { omit } from "lodash";
 import { useEffect, useRef, useState } from "react";
 import { getUntrackedObject } from "react-tracked";
-import FilterWidgetComponent, { IFilterFormValues } from "../../filter/FilterWidget";
+import FilterWidgetComponent from "../../filter/FilterWidget";
 import { useViewDispatch, useViewState } from "../ViewContext";
-import { IFilter } from "herp-types";
 
 type Props = {
     filterSchema: IFilter;

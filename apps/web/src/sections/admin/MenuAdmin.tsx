@@ -1,5 +1,5 @@
+import type {IMenu} from "herp-types";
 import { useEffect, useRef } from "react";
-import {IMenu} from "herp-types";
 import ListMenu from "../../components/menus/list/ListMenu";
 import useConfiguration from "../../utils/useConfiguration";
 import adminMenuItems from "./adminMenuItems";

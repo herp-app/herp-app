@@ -1,3 +1,4 @@
+import type { FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import { Skeleton } from '@mui/material';
 import { useMemo } from 'react';
@@ -5,7 +6,6 @@ import { getHid, getLabel } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import T from '../../../translation/Translation';
-import { FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     hideLabel?: boolean;

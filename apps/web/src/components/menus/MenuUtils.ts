@@ -1,4 +1,4 @@
-import { FieldPath, IMenu } from "herp-types";
+import type { FieldPath, IMenu } from "herp-types";
 
 
 export function getPathFromMenu(menu: IMenu, menuList: Array<IMenu>): FieldPath {

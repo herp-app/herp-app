@@ -1,4 +1,4 @@
-import { IField, IFieldMultiple, ISchema, IValues } from "herp-types";
+import type { IField, IFieldMultiple, ISchema, IValues } from "herp-types";
 import { isOfType } from "./helper";
 
 

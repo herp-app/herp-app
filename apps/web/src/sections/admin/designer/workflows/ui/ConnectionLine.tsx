@@ -1,5 +1,6 @@
+import type { ConnectionLineComponentProps, Node } from "reactflow";
 import { useRef, useState } from "react";
-import { ConnectionLineComponentProps, Node, getBezierPath } from "reactflow";
+import { getBezierPath } from "reactflow";
 import useInterval from "../../../../../utils/useInterval";
 import { useTheme } from "@mui/material";
 import { AddNodePreview } from "../nodes/AddNode";

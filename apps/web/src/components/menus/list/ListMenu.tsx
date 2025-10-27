@@ -1,8 +1,8 @@
+import type { FieldPath, IMenu } from 'herp-types';
 import { List, ListItem, ListItemIcon} from '@mui/material';
 import Skeleton from '@mui/material/Skeleton';
 import ListMenuItem from './ListMenuItem';
 import { useAppState } from "../../../app/AppContext";
-import { FieldPath, IMenu } from 'herp-types';
 
 type ListMenuProps = {
     menus: Array<IMenu>;

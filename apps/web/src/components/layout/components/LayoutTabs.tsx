@@ -1,12 +1,13 @@
+import type { ReactNode } from 'react';
+import type { ILayoutComponentTabs, ILayoutElementWithRegion, ILayoutRow } from 'herp-types';
 import { Chip, Grid, Tab,  Tabs,  Typography } from '@mui/material';
-import React, { ReactNode, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Column from "../Column";
 import { getUntrackedObject } from "react-tracked";
 import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from "../LayoutFormInfoContext";
 import { useFormState } from "../../forms/formContext/FormContext";
 import { Box } from "@mui/system";
 import { t } from "../../translation/Translation";
-import { ILayoutComponentTabs, ILayoutElementWithRegion, ILayoutRow } from 'herp-types';
 
 
 interface TabPanelProps {

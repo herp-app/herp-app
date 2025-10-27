@@ -1,8 +1,8 @@
+import type { ILayoutElementWithRegion, ILayoutRow } from 'herp-types';
 import { Grid } from '@mui/material';
 import Column from './Column';
 import LayoutTabs from './components/LayoutTabs';
 import { getSxProps } from './LayoutUtils';
-import { ILayoutElementWithRegion, ILayoutRow } from 'herp-types';
 
 type Props = {
     configuration: ILayoutRow;

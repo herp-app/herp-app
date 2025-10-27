@@ -1,4 +1,4 @@
-import { FieldPath, FormFieldStates, IFormState, ISchema, IValues } from "herp-types";
+import type { FieldPath, FormFieldStates, IFormState, ISchema, IValues } from "herp-types";
 import { generateFieldState } from "./generateFieldState";
 
 /**

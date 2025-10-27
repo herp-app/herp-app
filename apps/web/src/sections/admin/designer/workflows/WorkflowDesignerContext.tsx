@@ -1,14 +1,15 @@
+import type { Connection, Edge, EdgeChange, NodeChange } from 'reactflow';
+import type { INodeData, IWorkflowConfiguration, INodeConfiguration } from './workflowInterfaces';
+import type { IValues } from 'herp-types';
 import React, { useCallback, useEffect } from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
 import { untrackDeep } from '../../../../utils/helper';
-import { Connection, Edge, EdgeChange, NodeChange, addEdge, applyEdgeChanges, applyNodeChanges } from 'reactflow';
+import { addEdge, applyEdgeChanges, applyNodeChanges } from 'reactflow';
 import { NodeType } from './nodes/NodeRegistry';
-import { INodeData, IWorkflowConfiguration, INodeConfiguration } from './workflowInterfaces';
 import { getSchemaValidation } from "../../../../components//forms/SchemaValidator";
 import { useDataContext } from '../../../../app/dataContext/DataContext';
 import { camelCase, omit } from 'lodash';
-import { IValues } from 'herp-types';
 
 // // This type is shared with the client
 // type  WorkflowDesignerEventsClient = {

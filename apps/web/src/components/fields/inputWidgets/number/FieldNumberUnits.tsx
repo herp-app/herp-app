@@ -1,4 +1,6 @@
-import { TextField, InputAdornment, Select, MenuItem, SelectChangeEvent } from '@mui/material';
+import type { IFieldNumber, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { SelectChangeEvent } from '@mui/material';
+import { TextField, InputAdornment, Select, MenuItem } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppState } from '../../../../app/AppContext';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -6,7 +8,6 @@ import { t } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import { IFieldNumber, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 export type Unit = {
     label: string;

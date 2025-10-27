@@ -1,10 +1,10 @@
+import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import React from 'react';
 import { useAppState } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import toStringifiedValue from '../toStringifiedValue';
-import { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
     hideLabel?: boolean;

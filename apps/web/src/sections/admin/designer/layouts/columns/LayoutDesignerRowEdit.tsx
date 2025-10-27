@@ -1,4 +1,5 @@
-import { LayoutPath, useLayoutDesignerDispatch } from "../LayoutDesignerContext";
+import type { LayoutPath } from "../LayoutDesignerContext";
+import { useLayoutDesignerDispatch } from "../LayoutDesignerContext";
 import DialogActions from '@mui/material/DialogActions';
 import { Button } from "@mui/material";
 import T from "../../../../../components/translation/Translation";

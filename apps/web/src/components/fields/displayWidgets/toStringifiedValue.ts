@@ -1,7 +1,7 @@
+import type IAppState from "../../../app/IApp";
+import type { IField } from "herp-types";
 import { toStringUnits } from "./number/FieldNumberUnits";
 import { getHid } from "../../../utils/helper";
-import IAppState from "../../../app/IApp";
-import { IField } from "herp-types";
 
 export type toStringConversion = (
     value: unknown, 

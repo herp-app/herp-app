@@ -1,5 +1,5 @@
-import * as _ from "lodash";
-import { HerpId, IBundle, IValues } from "herp-types";
+import type { HerpId, IBundle, IValues } from "herp-types";
+import _ from "lodash";
 import { getUntrackedObject } from "react-tracked";
 
 /**

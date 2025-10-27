@@ -1,3 +1,4 @@
+import type { IMenuAction, IPersona } from "herp-types";
 import { useEffect } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { useMenuState } from "../components/menus/MenuContext";
@@ -6,7 +7,6 @@ import { getHid } from "../utils/helper";
 import useConfiguration from "../utils/useConfiguration";
 import { useAppDispatch, useAppState } from "./AppContext";
 import { useDataContextById, useDataContextSet } from "./dataContext/DataContext";
-import { IMenuAction, IPersona } from "herp-types";
 
 let lastAction: IMenuAction;
 let lastNavigation: string;

@@ -1,4 +1,4 @@
-import { CheckboxProps, SelectProps, TextFieldProps } from "@mui/material";
+import type { CheckboxProps, SelectProps, TextFieldProps } from "@mui/material";
 
 type MuiPropsOmitKeys = "onChange" | "onFocus" | "onBlur" |  "value" | "required" | "helperText" | "error" | "required" | "id";
 export type FormFieldPropsMixing = Omit<TextFieldProps, MuiPropsOmitKeys>

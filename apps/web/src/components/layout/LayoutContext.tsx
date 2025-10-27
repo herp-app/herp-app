@@ -1,4 +1,4 @@
-import { ILayoutState } from 'herp-types';
+import type { ILayoutState } from 'herp-types';
 import React from 'react';
 import { createContainer } from 'react-tracked';
 

@@ -2,13 +2,13 @@
  * @file Handles the rendering of one hierarchical layer of fields
  */
 
+import type { FieldPath, HerpId, ISchema } from "herp-types";
+import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
 import Layout from "../../layout/Layout";
 import { useFormState } from "../formContext/FormContext";
 import Field from "./Field";
-import { FieldPath, HerpId, ISchema } from "herp-types";
-import { IFormOverrides } from "../FormInterfaces";
 
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
 

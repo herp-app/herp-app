@@ -1,9 +1,9 @@
+import type { IFieldEnumeration, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperText } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import T, { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldEnumeration, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 export interface IFieldEnumerationDefaultConfiguration extends IValues {
 
 }

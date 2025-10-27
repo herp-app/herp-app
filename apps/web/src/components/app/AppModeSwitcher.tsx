@@ -1,8 +1,8 @@
+import type IAppState from "../../app/IApp";
 import { Box, Button, ClickAwayListener, Grow, MenuItem, MenuList, Paper, Popper, Typography } from "@mui/material";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import React from "react";
 import { useAppDispatch, useAppState } from "../../app/AppContext";
-import IAppState from "../../app/IApp";
 import T from "../translation/Translation";
 import { useNavigate } from "react-router-dom";
 import { useUserState } from "../user/UserContext";

@@ -1,4 +1,4 @@
-import { IPersona }from "herp-types";
+import type { IPersona }from "herp-types";
 
 export interface IAppStateMenu {
     _hid: string;

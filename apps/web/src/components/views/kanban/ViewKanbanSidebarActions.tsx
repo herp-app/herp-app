@@ -1,8 +1,8 @@
+import type { IMenu, IValues, IViewTable } from "herp-types";
 import { Button, ButtonGroup } from "@mui/material";
 import Icon from "../../../ui/Icon";
 import MenuAction from "../../menus/MenuAction";
 import T from "../../translation/Translation";
-import { IMenu, IValues, IViewTable } from "herp-types";
 
 type Props = {
     actions: IViewTable["rowActions"];

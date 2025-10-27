@@ -1,7 +1,7 @@
+import type { IValues, IViewKanban, IViewProps } from "herp-types";
 import { Box, Skeleton } from "@mui/material"
 import React, { useMemo, useRef } from "react";
 import Display from "../../displays/Display";
-import { IValues, IViewKanban, IViewProps } from "herp-types";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import ViewKanbanCard from "./ViewKanbanCard";
 import ViewKanbanColumn from "./ViewKanbanColumn";

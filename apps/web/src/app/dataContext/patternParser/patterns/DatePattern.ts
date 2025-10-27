@@ -1,4 +1,4 @@
-import { IPatternParameter } from "herp-types";
+import type { IPatternParameter } from "herp-types";
 import Pattern from "../Pattern";
 
 

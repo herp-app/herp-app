@@ -1,13 +1,14 @@
-import { TabContext, TabPanel, TabPanelProps } from "@mui/lab";
+import type { TabPanelProps } from "@mui/lab";
+import type { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceBackwardsViewForm";
+import type { IFieldReferenceBackwards } from "herp-types";
+import { TabContext, TabPanel } from "@mui/lab";
 import {  Dialog, DialogTitle, Tab, Tabs } from "@mui/material";
 import { Box } from "@mui/system";
 import { useState } from "react";
 import T, {t} from "../../../../translation/Translation";
-import { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceBackwardsViewForm";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceBackwardsSelectionView from "./ReferenceBackwardsSelectionView";
 import { styled } from '@mui/material/styles';
-import { IFieldReferenceBackwards } from "herp-types";
 
 type Props = {
     title: string;

@@ -2,7 +2,7 @@ import { Alert, Button, Card, CardContent, CardHeader, Typography } from "@mui/m
 import T from "../../../components/translation/Translation";
 import useConfiguration from "../../../utils/useConfiguration";
 import CodeView from "./ServiceCodeView";
-import { IServiceInstallationData, IServiceInstallationResponse } from "herp-types";
+import type { IServiceInstallationData, IServiceInstallationResponse } from "herp-types";
 import { useState } from "react";
 import { LoadingButton } from "@mui/lab";
 import axios from "axios";

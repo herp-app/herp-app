@@ -1,15 +1,15 @@
+import type { FormActionRef } from "../../../../forms/FormAction";
+import type { FieldPath, IEntity, IForm } from "herp-types";
 import { useRef  } from "react";
 import { useNotificationDispatch } from "../../../../notifications/NotificationContext";
 import axios from "axios";
 import Config from "../../../../../Config";
 import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
-import { FormActionRef } from "../../../../forms/FormAction";
 import T from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName, getHid } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
-import { FieldPath, IEntity, IForm } from "herp-types";
 
 type Props = {
     formId: string;

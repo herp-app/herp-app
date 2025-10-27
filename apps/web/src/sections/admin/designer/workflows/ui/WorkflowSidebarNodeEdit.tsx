@@ -1,12 +1,12 @@
+import type { INodeConfiguration } from "../workflowInterfaces";
+import type { FormActionRef } from "../../../../../components/forms/FormAction";
 import { getUntrackedObject } from "react-tracked";
 import Form from "../../../../../components/forms/Form";
 import { useRef } from "react";
-import { INodeConfiguration } from "../workflowInterfaces";
 import LayoutFieldset from "../../../../../components/layout/components/LayoutFieldset";
 import { useWorkflowDesignerDispatch } from "../WorkflowDesignerContext";
 import { Typography } from "@mui/material";
 import T from "../../../../../components/translation/Translation";
-import { FormActionRef } from "../../../../../components/forms/FormAction";
 
 type WorkflowSidebarNodeEditProps = {
     node: INodeConfiguration;

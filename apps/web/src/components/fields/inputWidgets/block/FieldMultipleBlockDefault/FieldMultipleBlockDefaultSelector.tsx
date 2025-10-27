@@ -1,8 +1,8 @@
+import type { IFieldBlock, IFieldMultiple } from 'herp-types';
 import { Button, Modal, Typography, MenuList, MenuItem, ListItemText, Paper } from '@mui/material';
 import React, { useCallback, useState } from 'react';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { t } from '../../../../translation/Translation';
-import { IFieldBlock, IFieldMultiple } from 'herp-types';
 
 type BlockSelectorProps = {
     open?: boolean;

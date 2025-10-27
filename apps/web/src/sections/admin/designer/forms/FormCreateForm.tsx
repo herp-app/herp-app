@@ -1,7 +1,9 @@
+import type { FormActionRef } from "../../../../components/forms/FormAction";
+import type IDataContextAdmin from "../../IDataContextAdmin";
+import type { ISchema, IValues } from "herp-types";
 import { Button } from "@mui/material";
 import { useRef } from "react";
 import Form from "../../../../components/forms/Form";
-import { FormActionRef } from "../../../../components/forms/FormAction";
 import T, { t } from "../../../../components/translation/Translation";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import Section from "../../../../ui/section/Section";
@@ -13,8 +15,6 @@ import Config from "../../../../Config";
 import useMenuItem from "../../../../components/menus/useMenuItem";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById, useDataContextSet } from "../../../../app/dataContext/DataContext";
-import IDataContextAdmin from "../../IDataContextAdmin";
-import { ISchema, IValues } from "herp-types";
 
 export default function FormCreateForm() {
     const {data: schemaLoaded } = useConfiguration<{schema: ISchema}>("/forms/schema");

@@ -1,4 +1,6 @@
-import { AvatarProps, Stack, Tooltip, styled, Badge, Box } from "@mui/material";
+import type { AvatarProps } from "@mui/material";
+import type {IPersona} from "herp-types";
+import { Stack, Tooltip, styled, Badge, Box } from "@mui/material";
 import AvatarUnstyled from "@mui/material/Avatar";
 import Icon from "../../ui/Icon";
 import useConfiguration from "../../utils/useConfiguration"
@@ -9,7 +11,6 @@ import { useMenuState } from "../menus/MenuContext";
 import useMenuNavigate from "../menus/useMenuNavigate";
 import { useNotificationDispatch } from "../notifications/NotificationContext";
 import { t } from "../translation/Translation";
-import {IPersona} from "herp-types";
 
 const colors = Colors as {[key: string]: {[key: string | number]: string}}
 

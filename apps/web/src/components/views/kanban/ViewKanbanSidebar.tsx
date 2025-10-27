@@ -1,16 +1,16 @@
+import type { FormActionRef } from "../../forms/FormAction";
+import type { FieldPath, IEntity, IForm } from "herp-types";
 import { useEffect, useRef, useState } from "react";
 import { useNotificationDispatch } from "../../notifications/NotificationContext";
 import axios from "axios";
 import Config from "../../../Config";
 import { Box, Grid, Skeleton } from "@mui/material";
 import Form from "../../forms/Form";
-import { FormActionRef } from "../../forms/FormAction";
 import { useViewState } from "../ViewContext";
 import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
 import useContentById from "../../../utils/useContentById";
 import { getBundleName } from "../../../utils/helper";
-import { FieldPath, IEntity, IForm } from "herp-types";
 
 type Props = {
     form: IForm;

@@ -1,5 +1,5 @@
-import { SerializedEditorState} from "lexical";
-import { SerializedNodes } from "./lexicalToHerpStringifier";
+import type { SerializedEditorState} from "lexical";
+import type { SerializedNodes } from "./lexicalToHerpStringifier";
 import PatternParser from "../../../../app/dataContext/patternParser/PatternParser";
 import ContextPattern from "../../../../app/dataContext/patternParser/patterns/ContextPattern";
 import DatePattern from "../../../../app/dataContext/patternParser/patterns/DatePattern";

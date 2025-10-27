@@ -1,3 +1,5 @@
+import type { DateTypes } from "../nodes/DateNode";
+import type { PillSelectorProps } from "./PillSelector";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { Box, Typography } from "@mui/material";
 import { TreeItem, TreeView } from "@mui/x-tree-view";
@@ -5,8 +7,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LabelIcon from '@mui/icons-material/Label';
 import { INSERT_DATE_COMMAND } from "../plugins/DatePlugin";
-import { DateTypes } from "../nodes/DateNode";
-import { PillSelectorProps } from "./PillSelector";
 
 export default function PillDateSelect(props: PillSelectorProps) {
 

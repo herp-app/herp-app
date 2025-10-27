@@ -1,9 +1,10 @@
+import type { FormActionRef } from "../forms/FormAction";
+import type { IFilter, ISchema, IValues } from "herp-types";
 import { memo, useEffect, useMemo, useRef } from "react";
 import { getUntrackedObject } from "react-tracked";
 import { useDataContextById } from "../../app/dataContext/DataContext";
 import Form from "../forms/Form";
-import { FormActionRef } from "../forms/FormAction";
-import { FormValidationModes, IFilter, ISchema, IValues } from "herp-types";
+import { FormValidationModes } from "herp-types";
 
 export interface IFilterFormValues extends IValues {
     filters: Array<IFilter["fields"]>

@@ -1,10 +1,10 @@
+import type { IFieldNumber, IFieldsInputWidgetProps } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldNumber, IFieldsInputWidgetProps } from 'herp-types';
 
 function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>) {
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;

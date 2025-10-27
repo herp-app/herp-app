@@ -1,10 +1,10 @@
+import type {IUser} from 'herp-types';
+import type { FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import { Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import {IUser} from 'herp-types';
-import { FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import UserAvatar from '../../../user/UserAvatar';
 import { getHid, isOfType } from '../../../../utils/helper';
 import useContentById from '../../../../utils/useContentById';

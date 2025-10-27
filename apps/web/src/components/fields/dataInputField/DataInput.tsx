@@ -1,3 +1,5 @@
+import type { EditorState } from 'lexical';
+import type { IField, ISchema } from 'herp-types';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable as ContentEditableUnstyled} from '@lexical/react/LexicalContentEditable';
@@ -6,7 +8,6 @@ import LexicalErrorBoundary from '@lexical/react/LexicalErrorBoundary';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
 import { Box, ClickAwayListener, FormControl, FormHelperText, InputLabel, Tooltip, styled } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { EditorState } from 'lexical';
 import { DataNode } from './nodes/DataNode';
 import DataPlugin from './plugins/DataPlugin';
 import NotchedOutline from "@mui/material/OutlinedInput/NotchedOutline";
@@ -16,7 +17,6 @@ import herpStringToLexical from './utils/herpStringToLexical';
 import { DateNode } from './nodes/DateNode';
 import DatePlugin from './plugins/DatePlugin';
 import { camelCase } from 'lodash';
-import { IField, ISchema } from 'herp-types';
 
 const ContentEditable = styled(ContentEditableUnstyled)(({theme}) => ({
     borderColor: "rgba(255, 255, 255, 0.23)",

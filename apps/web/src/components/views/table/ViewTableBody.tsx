@@ -1,7 +1,7 @@
+import type { IView, IViewProps, IViewTable } from "herp-types";
 import { Box, TableBody, TableCell, TableRow } from "@mui/material";
 import { Skeleton } from '@mui/material';
 import T from "../../translation/Translation";
-import { IView, IViewProps, IViewTable } from "herp-types";
 import { useViewState } from "../ViewContext";
 import ViewTableRow from "./ViewTableRow";
 

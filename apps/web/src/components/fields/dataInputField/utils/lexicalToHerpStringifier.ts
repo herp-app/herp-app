@@ -1,7 +1,7 @@
-import { EditorState, SerializedElementNode, SerializedLexicalNode, SerializedTextNode } from "lexical";
-import { SerializedDataNode } from "../nodes/DataNode";
+import type { EditorState, SerializedElementNode, SerializedLexicalNode, SerializedTextNode } from "lexical";
+import type { SerializedDataNode } from "../nodes/DataNode";
+import type { SerializedDateNode } from "../nodes/DateNode";
 import { isOfType } from "../../../../utils/helper";
-import { SerializedDateNode } from "../nodes/DateNode";
 
 export type SerializedNodes = SerializedLexicalNode | SerializedElementNode<SerializedLexicalNode | SerializedDataNode | SerializedTextNode> | SerializedDataNode | SerializedTextNode;
 

@@ -1,3 +1,4 @@
+import type { IDisplay, IEntity, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues} from 'herp-types';
 import { Skeleton } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { getHid } from '../../../../utils/helper';
@@ -7,7 +8,6 @@ import useContentById from '../../../../utils/useContentById';
 import { useDisplayState } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import T from '../../../translation/Translation';
-import { IDisplay, IEntity, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues} from 'herp-types';
 
 interface IFieldReferenceDisplayWidgetConfiguration extends IValues {
     hideLabel?: boolean;

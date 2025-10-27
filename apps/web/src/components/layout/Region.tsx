@@ -1,8 +1,8 @@
+import type { ILayoutElementWithRegion, ILayoutRegion } from 'herp-types';
 import { Grid } from '@mui/material';
 import Skeleton from '@mui/material/Skeleton';
 import { useLayoutState } from './LayoutContext';
 import { getSxProps } from './LayoutUtils';
-import { ILayoutElementWithRegion, ILayoutRegion } from 'herp-types';
 
 type Props = {
     configuration: ILayoutRegion;

@@ -1,3 +1,4 @@
+import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Typography, CircularProgress, Button, Tooltip } from '@mui/material';
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo } from 'react';
@@ -12,7 +13,6 @@ import { getHid, getLabel } from '../../../../../utils/helper';
 import useContentById from '../../../../../utils/useContentById';
 import { has } from 'lodash';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
-import { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 export interface ReferenceOption {
     name: string;

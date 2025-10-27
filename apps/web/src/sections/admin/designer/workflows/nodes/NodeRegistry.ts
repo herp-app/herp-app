@@ -1,9 +1,9 @@
-import { NodeProps } from "reactflow";
+import type { NodeProps } from 'reactflow';
+import type { INodeData } from '../workflowInterfaces';
 import ActionNode, { ActionNodePreview } from "./ActionNode";
 import AddNode, { AddNodePreview } from "./AddNode";
 import DefaultNode, { BasicNodePreview } from "./DefaultNode";
 import TriggerNode, { TriggerNodePreview } from "./TriggerNode";
-import { INodeData } from "../workflowInterfaces";
 import DataNode, { DataNodePreview } from "./DataNode";
 import MicroserviceNode, { MicroserviceNodePreview } from "./MicroserviceNode";
 import UtilityNode, { UtilityNodePreview } from "./UtilityNode";

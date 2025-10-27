@@ -1,9 +1,9 @@
+import type { IFieldBoolean, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { InputAdornment, FormControl, FormLabel, FormControlLabel, FormGroup, Checkbox, FormHelperText } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import T,  { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldBoolean, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 
 interface IFieldBooleanDefaultConfiguration extends IValues {
     hideLabel?: boolean;

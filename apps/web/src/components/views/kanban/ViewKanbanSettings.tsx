@@ -1,10 +1,10 @@
+import type { IViewKanbanSettings } from "herp-types";
 import { Button, ButtonGroup, Checkbox, FormControlLabel, FormGroup, Menu, MenuItem } from "@mui/material";
 import { useCallback, useState } from "react";
 import { isOfType } from "../../../utils/helper";
 import T from "../../translation/Translation";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import SettingsIcon from '@mui/icons-material/Settings';
-import { IViewKanbanSettings } from "herp-types";
 
 export function ViewKanbanSettings() {
     const {settings, query} = useViewState();

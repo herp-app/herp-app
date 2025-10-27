@@ -1,8 +1,8 @@
+import type { GridSizes, ILayout, ILayoutColumn, ILayoutComponentFieldset, ILayoutComponentTabs, ILayoutRegion, ISchema  } from 'herp-types';
 import React, { useCallback, useEffect } from 'react';
 import { createContainer} from 'react-tracked';
 import {produce} from "immer";
 import * as _ from "lodash";
-import { GridSizes, ILayout, ILayoutColumn, ILayoutComponentFieldset, ILayoutComponentTabs, ILayoutRegion, ISchema  } from 'herp-types';
 import { getNewColumn, getNewRow } from './LayoutDataGenerator';
 import { camelCase } from 'lodash';
 import { untrackDeep } from '../../../../utils/helper';

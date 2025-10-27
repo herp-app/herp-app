@@ -1,9 +1,11 @@
-import { IFormDesignerFieldConfiguration, useFormDesignerState } from "./FormDesignerContext";
+import type { IFormDesignerFieldConfiguration } from "./FormDesignerContext";
+import type { FieldTypes } from "../../fields/fieldsEmptyData";
+import type { IField } from "herp-types";
+import { useFormDesignerState } from "./FormDesignerContext";
 import { useDrag } from "react-dnd";
 import { Box, Card, CardContent } from "@mui/material";
 import { capitalizeFirstLetter } from "../../../../utils/helper";
-import getFieldDataEmpty, { FieldTypes } from "../../fields/fieldsEmptyData";
-import { IField } from "herp-types";
+import getFieldDataEmpty from "../../fields/fieldsEmptyData";
 
 export default function FormDesignerSidebarNewField() {
     const {fieldTypes} = useFormDesignerState();

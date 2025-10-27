@@ -1,3 +1,5 @@
+import type {IUser} from 'herp-types';
+import type { IFieldMultiple, IFieldReference, IFieldsInputWidgetProps } from 'herp-types';
 import { TextField, InputAdornment, CircularProgress, Chip } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
@@ -9,11 +11,9 @@ import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEdit
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import { t } from '../../../translation/Translation';
-import {IUser} from 'herp-types';
 import UserAvatar from '../../../user/UserAvatar';
 import { useUserState } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldMultiple, IFieldReference, IFieldsInputWidgetProps } from 'herp-types';
 
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;

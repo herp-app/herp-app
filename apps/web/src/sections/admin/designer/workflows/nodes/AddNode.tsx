@@ -1,11 +1,12 @@
+import type {  NodeProps } from 'reactflow';
+import type { INodeData } from '../workflowInterfaces';
 import { Box, ClickAwayListener } from '@mui/material';
-import {  NodeProps, NodeToolbar, Position } from 'reactflow';
+import { NodeToolbar, Position } from 'reactflow';
 import NodeSelector from '../ui/NodeSelector';
 import { t } from '../../../../../components/translation/Translation';
 import { useWorkflowDesignerDispatch } from '../WorkflowDesignerContext';
 import { NodeType } from './NodeRegistry';
 import NodeDisplay, { NodeDisplayHandle, NodeDisplayIcon, NodeDisplayText } from '../ui/NodeDisplay';
-import { INodeData } from '../workflowInterfaces';
 
 
 export default function AddNode({ data }: NodeProps<INodeData>) {

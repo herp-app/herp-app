@@ -1,3 +1,4 @@
+import type { PillSelectorProps } from "./PillSelector";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { INSERT_DATA_COMMAND } from "../plugins/DataPlugin";
 import { Box, Typography } from "@mui/material";
@@ -7,7 +8,6 @@ import { TreeItem, TreeView } from "@mui/x-tree-view";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LabelIcon from '@mui/icons-material/Label';
-import { PillSelectorProps } from "./PillSelector";
 
 
 

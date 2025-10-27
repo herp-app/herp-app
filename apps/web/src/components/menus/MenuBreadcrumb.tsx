@@ -1,5 +1,5 @@
+import type { SyntheticEvent } from "react";
 import { Breadcrumbs, Link } from "@mui/material";
-import { SyntheticEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import T from "../translation/Translation";
 import { useMenuState } from "./MenuContext";

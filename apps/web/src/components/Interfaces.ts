@@ -1,4 +1,4 @@
-import { HerpId, ISchema, IValues } from "herp-types";
+import type { HerpId, ISchema, IValues } from "herp-types";
 
 export interface IMicroservice extends IValues {
     type: "microservice";

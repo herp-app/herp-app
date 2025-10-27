@@ -1,9 +1,9 @@
+import type { IView } from "herp-types";
 import SectionHeader from "../../ui/section/SectionHeader";
 import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
 import { t } from "../../components/translation/Translation";
 import View from "../../components/views/View";
-import { IView } from "herp-types";
 import { ViewProvider } from "../../components/views/ViewContext";
 import useConfiguration from "../../utils/useConfiguration";
 import { getBundleName } from "../../utils/helper";

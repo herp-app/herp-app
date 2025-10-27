@@ -1,4 +1,5 @@
-import {  InputAdornment, Button, Grid, IconButton, FormControl, FormLabel, FormGroup, FormHelperText } from '@mui/material';
+import type { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { InputAdornment, Button, Grid, IconButton, FormControl, FormLabel, FormGroup, FormHelperText } from '@mui/material';
 import red from '@mui/material/colors/red';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
@@ -10,7 +11,6 @@ import { useMemo } from 'react';
 import { getOverrides } from '../../FieldUtils';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { Masonry } from '@mui/lab';
-import { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 
 interface IFieldMultipleDefaultConfiguration extends IValues {
     hideLabel?: boolean;

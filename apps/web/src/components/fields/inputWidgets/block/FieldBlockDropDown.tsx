@@ -1,9 +1,10 @@
-import { InputAdornment, FormControl, InputLabel, Select, MenuItem, SelectChangeEvent, FormHelperText, Grid } from '@mui/material';
+import type { SelectChangeEvent } from '@mui/material';
+import type { IFieldBlock, IFieldsInputWidgetProps, ISchema } from 'herp-types';
+import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperText, Grid } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldBlock, IFieldsInputWidgetProps, ISchema } from 'herp-types';
 
 
 type Props = IFieldsInputWidgetProps<string , IFieldBlock>;

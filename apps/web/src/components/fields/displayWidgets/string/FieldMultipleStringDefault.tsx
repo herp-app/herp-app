@@ -1,8 +1,8 @@
+import type { IFieldMultiple, IFieldsDisplayWidgetProps } from 'herp-types';
 import { Typography } from '@mui/material';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
-import { IFieldMultiple, IFieldsDisplayWidgetProps } from 'herp-types';
 
 function FieldMultipleStringDefault(props: IFieldsDisplayWidgetProps<Array<string>, IFieldMultiple>) {
     const { value, field, display } = props;

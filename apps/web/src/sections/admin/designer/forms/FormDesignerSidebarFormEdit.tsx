@@ -1,9 +1,9 @@
+import type { ISchema } from "herp-types";
 import { getUntrackedObject } from "react-tracked";
 import Form from "../../../../components/forms/Form";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import useConfiguration from "../../../../utils/useConfiguration";
 import { useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext"
-import { ISchema } from "herp-types";
 
 
 export default function FormDesignerSidebarFormEdit() {
