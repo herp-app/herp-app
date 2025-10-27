@@ -41,7 +41,11 @@ export const isOfType = <T>(
     value?: any | undefined
   ): varToBeChecked is T => {
     if (value === undefined) {
-        return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
+        if (_.has(varToBeChecked, propertyToCheckFor)) {
+            return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
+        }
+
+        return false;
     }
     return (varToBeChecked as T)[propertyToCheckFor] === value;
 };

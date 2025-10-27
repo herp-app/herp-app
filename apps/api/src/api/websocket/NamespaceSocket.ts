@@ -1,11 +1,11 @@
 import type { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
 import type { DefaultEventsMap } from "socket.io";
 import { Socket, Server, Namespace } from "socket.io";
-import * as  jwt from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import * as Configs from '../../serverconfig/index.js';
 import User from "../../system/user/User.js";
 import UserService from "../../system/user/UserService.js";
-import * as crypto from "crypto";
+import crypto from "crypto";
 
 interface EventsMap {
     [event: string]: any;
@@ -45,7 +45,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             if (socket.handshake.auth.token) {
                 const token = socket.handshake.auth.token.replace("Bearer ", "");
                 try {
-                    jwt.verify(token, Configs.getServerConfigs().jwtSecret);
+                    await jwt.verify(token, Configs.getServerConfigs().jwtSecret);
     
                     await this._loadUser(socket, token);
 
@@ -84,7 +84,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
                 // When authenticate via jwt token
                 try {
                     const token = socket.token.replace("Bearer ", "");
-                    jwt.verify(token, Configs.getServerConfigs().jwtSecret);
+                    await jwt.verify(token, Configs.getServerConfigs().jwtSecret);
                     await this._loadUser(socket, token);
 
                     if (socket.checkDisconnect) {

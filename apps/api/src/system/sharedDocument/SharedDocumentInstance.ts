@@ -6,7 +6,7 @@ import Schema from "../../system/schemas/Schema.js";
 import SchemaService from "../../system/schemas/SchemaService.js";
 import SchemaBase from "../../system/schemas/SchemaBase.js";
 import User from "../../system/user/User.js";
-import * as jsonPatch from "fast-json-patch";
+import jsonPatch from "fast-json-patch";
 import { createHash } from "crypto";
 import SharedDocumentUser from "./SharedDocumentUser.js";
 import { ValidationMode } from "../../system/schemas/ISchema.js";

@@ -7,7 +7,7 @@ import { createHash } from "crypto";
 import PermissionService from "../../system/permissions/PermissionService.js";
 import PermissionChecker from "../../system/permissions/PermissionChecker.js";
 import Role from "../../system/user/Role.js";
-import * as jsonPatch from "fast-json-patch";
+import jsonPatch from "fast-json-patch";
 
 type ChangeListenerCallback = (patch: IPatchServer) => void;
 type SyncListenerCallback = (patch: ISyncDocumentServer) => void;

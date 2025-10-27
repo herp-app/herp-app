@@ -115,16 +115,9 @@ class ContentService {
      * @memberof ContentService
      */
     async create(data: Content): Promise<Content> {
-        const schema = this._getSchema(data.bundle, data.entity);
+        await MongoAdapter.getInstance().createDocument(this._getCollectionName(data.bundle, data.entity), data);
 
-        if (schema) {
-            const content = schema.build(data.values);  // No SaveLoad here because the freshly created content has to be valid strict!
-            await MongoAdapter.getInstance().createDocument(this._getCollectionName(data.bundle, data.entity), content);
-
-            return content;
-        } else {
-            throw new Error("Schema not found");
-        }
+        return data;
     }
 
 

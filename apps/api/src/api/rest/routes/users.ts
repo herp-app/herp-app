@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import UserService from "../../../system/user/UserService.js";
-import * as Bcrypt from "bcryptjs";
+import Bcrypt from "bcryptjs";
 import * as Configs from "../../../serverconfig/index.js";
 import { addSeconds } from "date-fns";
 

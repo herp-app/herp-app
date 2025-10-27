@@ -3,7 +3,7 @@ import type { IFormCollaborationData } from "./FormCollaborationData.js";
 import SharedDocumentUser from "../sharedDocument/SharedDocumentUser.js";
 import Permission from "../permissions/Permission.js";
 import { forEachValueDeep } from "../utils/helper.js";
-import * as jsonPatch from "fast-json-patch";
+import jsonPatch from "fast-json-patch";
 import PermissionService from "../permissions/PermissionService.js";
 import PermissionChecker from "../permissions/PermissionChecker.js";
 import _ from 'lodash';

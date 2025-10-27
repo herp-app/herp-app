@@ -11,5 +11,13 @@ export function pluginCors(fastify: FastifyInstance) {
         // This is NOT recommended for production as it enables reflection exploits
         origin: corsConfig !== undefined ? corsConfig : true,
         credentials: true,
+        methods: ['GET','POST','PUT','PATCH','DELETE','OPTIONS'],
+        allowedHeaders: [
+            'Content-Type',
+            'Authorization',
+            'X-Requested-With',
+            'HerpContextId',
+        ],
+        maxAge: 86400,
     });
 }

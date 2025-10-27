@@ -6,7 +6,7 @@ import Field from '../Field.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
-import * as Bcrypt from 'bcryptjs';
+import Bcrypt from 'bcryptjs';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import ReferenceValue from './ReferenceValue.js';
 

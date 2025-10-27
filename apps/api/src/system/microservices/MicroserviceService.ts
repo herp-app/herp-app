@@ -6,7 +6,7 @@ import ConfigurationService from '../configurations/ConfigurationService.js';
 import _ from 'lodash';
 import Microservice from './Microservice.js';
 import MicroserviceSchema from './MicroserviceSchema.js';
-import * as Bcrypt from 'bcryptjs';
+import Bcrypt from 'bcryptjs';
 import * as Generator from 'generate-password';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import Axios from 'axios';

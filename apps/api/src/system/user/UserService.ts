@@ -8,10 +8,10 @@ import { ValidationMode } from '../schemas/ISchema.js';
 import FilterService from '../filters/FilterService.js';
 import Role from './Role.js';
 import User from './User.js';
-import * as  jwt from "jsonwebtoken";
+import jwt from "jsonwebtoken";
 import * as Configs from '../../serverconfig/index.js';;
 import { addSeconds } from "date-fns";
-import * as Bcrypt from "bcryptjs";
+import Bcrypt from "bcryptjs";
 import _ from 'lodash';
 
 const userCollectionName = 'system__users';
@@ -169,7 +169,7 @@ class UserService {
                                 ? Configs.getServerConfigs().jwtRefreshExpiration
                                 :8 * 60 * 60; // limit a session to 8 hours
 
-        const refreshToken = jwt.sign({id: user.id.toString()}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
+        const refreshToken = jwt.sign({id: user.id.toString(), nonsens: false}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
         const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
 
         const device = this._userDevicesSchema.build({
