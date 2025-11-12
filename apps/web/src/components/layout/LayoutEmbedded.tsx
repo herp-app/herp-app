@@ -101,7 +101,7 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
             }}
         >
             {configuration.embeddedType?.microservice?.microservice && <iframe
-                src={configuration.embeddedType.microservice.microservice.frontendURI ? configuration.embeddedType.microservice.microservice.frontendURI : `http://${configuration.embeddedType.microservice.microservice.host}:${configuration.embeddedType.microservice.microservice.port}/services/inquiry-herp-app/${configuration.embeddedType.microservice.endpoint}${query}`}
+                src={configuration.embeddedType.microservice.microservice.frontendURI ? configuration.embeddedType.microservice.microservice.frontendURI : `http://${configuration.embeddedType.microservice.microservice.host}:${configuration.embeddedType.microservice.microservice.port}${configuration.embeddedType.microservice.endpoint}${query}`}
                 title={configuration.name}
                 frameBorder={0}
                 ref={refs}
