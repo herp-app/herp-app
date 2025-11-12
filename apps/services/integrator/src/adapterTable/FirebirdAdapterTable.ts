@@ -1,18 +1,18 @@
+import type { ISyncTable } from "../interfaces/interfaces.js";
+import type { IConfiguration } from "../index.js";
+import type { IValues } from "herp-types";
 import _ from "lodash";
-import { ISyncTable } from "../interfaces/interfaces";
-import FirebirdService from "../adapter/FirebirdAdapter";
-import HashTable from "../sync/HashTable";
-import herp from "../sync/herp";
-import transform from "../transformers";
-import AdapterTable from "./AdapterTable";
+import FirebirdService from "../adapter/FirebirdAdapter.js";
+import HashTable from "../sync/HashTable.js";
+import herp from "../sync/herp.js";
+import transform from "../transformers/index.js";
+import AdapterTable from "./AdapterTable.js";
 import HerpService from "herp-service";
-import { IConfiguration } from "..";
-import { IValues } from "herp-types";
 
 
 export default class FirebirdAdapter extends AdapterTable {
 
-    protected service: FirebirdService;
+    declare protected service: FirebirdService;
     
 
     constructor(table: ISyncTable, service: FirebirdService, hashTable: HashTable, herp: HerpService<IConfiguration>) {

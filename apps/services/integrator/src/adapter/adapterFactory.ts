@@ -1,8 +1,8 @@
-import { IService } from "../interfaces/interfaces";
-import FirebirdAdapter from "./FirebirdAdapter";
-import Adapter from "./Adapter";
+import type { IService } from "../interfaces/interfaces.js";
+import FirebirdAdapter from "./FirebirdAdapter.js";
+import Adapter from "./Adapter.js";
 import HerpService from "herp-service";
-import { IConfiguration } from "..";
+import type { IConfiguration } from "../index.js";
 
 export default function adapterFactory(service: IService, herp: HerpService<IConfiguration>) {
     switch (service.adapter) {

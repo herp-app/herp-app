@@ -1,6 +1,6 @@
+import type { IConfiguration } from "../index.js";
+import type { IService } from "../interfaces/interfaces.js";
 import HerpService from "herp-service";
-import { IService } from "../interfaces/interfaces";
-import { IConfiguration } from "..";
 
 export default class Adapter {
 

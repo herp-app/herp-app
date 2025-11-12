@@ -3,7 +3,7 @@
  *  MICROSERVICE STUFF
  * * * * * * * * * * * * * * * * * * * * *  * * * * * * * * * */
 
-import { IService } from "./interfaces";
+import type { IService } from "./interfaces.js";
 
 export interface IConfiguration {
     hostname: string;

@@ -1,11 +1,11 @@
-import { ISyncTable } from "../interfaces/interfaces";
-import FirebirdAdapter from "../adapter/FirebirdAdapter";
-import Adapter from "../adapter/Adapter";
-import AdapterTable from "./AdapterTable";
-import FirebirdAdapterTable from "./FirebirdAdapterTable";
-import HashTable from "../sync/HashTable";
+import type { ISyncTable } from "../interfaces/interfaces.js";
+import type { IConfiguration } from "../index.js";
+import FirebirdAdapter from "../adapter/FirebirdAdapter.js";
+import Adapter from "../adapter/Adapter.js";
+import AdapterTable from "./AdapterTable.js";
+import FirebirdAdapterTable from "./FirebirdAdapterTable.js";
+import HashTable from "../sync/HashTable.js";
 import HerpService from "herp-service";
-import { IConfiguration } from "..";
 
 export default function adapterTableFactory(table: ISyncTable, services: Adapter[], hashTable: HashTable, herp: HerpService<IConfiguration>) {
     const service = services.find(item => item.name === table.serviceName);

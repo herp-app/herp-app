@@ -1,4 +1,4 @@
-import { ITransformerAddStrings, SyncDirection } from "../interfaces/interfaces";
+import type { ITransformerAddStrings, SyncDirection } from "../interfaces/interfaces.js";
 
 export default async function addStrings(transformer: ITransformerAddStrings, options: {direction: SyncDirection},  valueToHandle: string, valueBefore?: unknown) {
     if (!valueToHandle && !valueBefore) {

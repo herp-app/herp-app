@@ -1,5 +1,5 @@
-import { ITransformerCustomFunction, SyncDirection } from "../interfaces/interfaces";
-import { valueFnc } from "./transformerHelper";
+import type { ITransformerCustomFunction, SyncDirection } from "../interfaces/interfaces.js";
+import { valueFnc } from "./transformerHelper.js";
 
 export default async function customFunction(transformer: ITransformerCustomFunction, options: {direction: SyncDirection},  valueToHandle: unknown, row: unknown) {
     if (!valueToHandle) {

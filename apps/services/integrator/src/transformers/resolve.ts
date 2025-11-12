@@ -1,8 +1,8 @@
-import { ITransformerResolve, SyncDirection } from "../interfaces/interfaces";
-import Adapter from "../adapter/Adapter";
-import { valueFnc } from "./transformerHelper";
+import type { ITransformerResolve, SyncDirection } from "../interfaces/interfaces.js";
+import type { IConfiguration } from "../index.js";
+import Adapter from "../adapter/Adapter.js";
+import { valueFnc } from "./transformerHelper.js";
 import HerpService from "herp-service";
-import { IConfiguration } from "..";
 
 export default async function resolve(herp: HerpService<IConfiguration>, transformer: ITransformerResolve, options: {direction: SyncDirection, service: Adapter, mandatory: boolean}, valueToHandle: unknown, valueBefore?: unknown) {
     if (!valueToHandle && !options.mandatory) {

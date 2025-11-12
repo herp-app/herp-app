@@ -1,8 +1,9 @@
-import { DataTypes, Model, ModelStatic, Options, Sequelize } from 'sequelize';
-import * as Crypto from "crypto";
+import type { ModelStatic, Options } from 'sequelize';
+import type { IConfiguration } from '../index.js';
+import type { IValues } from 'herp-types';
+import { DataTypes, Model, Sequelize } from 'sequelize';
+import Crypto from "crypto";
 import HerpService from 'herp-service';
-import { IConfiguration } from '..';
-import { IValues } from 'herp-types';
 
 interface IHashTable {
     id: number;

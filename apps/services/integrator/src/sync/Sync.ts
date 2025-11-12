@@ -1,15 +1,15 @@
 import HerpService from "herp-service";
-import Adapter from "../adapter/Adapter";
-import AdapterTable from "../adapterTable/AdapterTable";
-import HashTable from "./HashTable";
-import { IConfiguration } from "..";
-import adapterFactory from "../adapter/adapterFactory";
-import * as Fs from 'fs';
-import * as Path from 'path';
-import * as yaml from 'js-yaml';
-import adapterTableFactory from "../adapterTable/adapterTableFactory";
-import { ISyncTable } from "../interfaces/interfaces";
-
+import Adapter from "../adapter/Adapter.js";
+import AdapterTable from "../adapterTable/AdapterTable.js";
+import HashTable from "./HashTable.js";
+import type { IConfiguration } from "../index.js";
+import adapterFactory from "../adapter/adapterFactory.js";
+import Fs from 'fs';
+import Path from 'path';
+import yaml from 'js-yaml';
+import adapterTableFactory from "../adapterTable/adapterTableFactory.js";
+import type { ISyncTable } from "../interfaces/interfaces.js";
+import { fileURLToPath } from "node:url";
 
 export interface ISyncTableStatus {
     name: string;
@@ -52,6 +52,8 @@ export default class Sync {
 
         
         // loading sync files
+        const __filename = fileURLToPath(import.meta.url);
+        const __dirname  = Path.dirname(__filename);
         const path = Path.dirname(this._service.options?.configurationPath ?? Path.join(__dirname, "..", "..", `configuration`));
         const fileFormats = ["yml", "yaml"];
         try {

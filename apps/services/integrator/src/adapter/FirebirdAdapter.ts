@@ -1,8 +1,9 @@
+import type { IService } from "../interfaces/interfaces.js";
+import type { ConnectionPool } from "node-firebird";
+import type { IConfiguration } from "../index.js";
 import HerpService from "herp-service";
-import { IService } from "../interfaces/interfaces";
-import Adapter from "./Adapter";
-import Fb, { ConnectionPool } from "node-firebird";
-import { IConfiguration } from "..";
+import Adapter from "./Adapter.js";
+import Fb from "node-firebird";
 
 type Update = {ID: number; FTABLE: string; FID: number; DONE: number};
 

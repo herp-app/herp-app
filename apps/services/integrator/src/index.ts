@@ -1,7 +1,10 @@
+import type { IService } from "./interfaces/interfaces.js";
+import type { ISyncTableStatus } from "./sync/Sync.js";
 import HerpService from "herp-service";
-import { IService } from "./interfaces/interfaces";
-import * as Path from 'path';
-import Sync, { ISyncTableStatus } from "./sync/Sync";
+import * as Path from "node:path";
+import { fileURLToPath } from "node:url";
+import Sync from "./sync/Sync.js";
+
 
 
 export interface IConfiguration {
@@ -59,6 +62,8 @@ const installData = {
   configurations: []
 }
 
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = Path.dirname(__filename);
 const service = new HerpService<IConfiguration>(serviceInformation, installData, {configurationPath: Path.join(__dirname, `../configuration/config${process.env.NODE_ENV ? "." + process.env.NODE_ENV : ""}.json`)});
 
 const sync = new Sync(service);

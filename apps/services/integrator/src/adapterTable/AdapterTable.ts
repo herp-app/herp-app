@@ -1,11 +1,12 @@
-import { ModelStatic } from "sequelize";
-import { ISyncTable } from "../interfaces/interfaces";
-import Adapter from "../adapter/Adapter";
-import HashTable, { HashModel } from "../sync/HashTable";
-import { ISyncTableStatus } from "../sync/Sync";
+import type { ModelStatic } from "sequelize";
+import type { ISyncTable } from "../interfaces/interfaces.js";
+import type { HashModel } from "../sync/HashTable.js";
+import type { ISyncTableStatus } from "../sync/Sync.js";
+import type { IConfiguration } from "../index.js";
+import type { IValues } from "herp-types";
+import Adapter from "../adapter/Adapter.js";
+import HashTable from "../sync/HashTable.js";
 import HerpService from "herp-service";
-import { IConfiguration } from "..";
-import { IValues } from "herp-types";
 
 export default class AdapterTable {
     public readonly name: string;

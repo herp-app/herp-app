@@ -1,4 +1,4 @@
-import { ITransformerToDataType, SyncDirection } from "../interfaces/interfaces";
+import type { ITransformerToDataType, SyncDirection } from "../interfaces/interfaces.js";
 
 export default async function toDataType(transformer: ITransformerToDataType, options: {direction: SyncDirection, mandatory: boolean},  valueToHandle: unknown, valueBefore?: unknown) {
     switch (transformer.dataType) {

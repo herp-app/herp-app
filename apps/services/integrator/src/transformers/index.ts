@@ -1,12 +1,12 @@
-import { SyncDirection, Transformers } from "../interfaces/interfaces";
-import Adapter from "../adapter/Adapter";
-import addStrings from "./addStrings";
-import customFunction from "./customFunction";
-import resolve from "./resolve";
-import resolveMultiple from "./resolveMultiple";
-import toDataType from "./toDataType";
+import type { SyncDirection, Transformers } from "../interfaces/interfaces.js";
+import type { IConfiguration } from "../index.js";
+import Adapter from "../adapter/Adapter.js";
+import addStrings from "./addStrings.js";
+import customFunction from "./customFunction.js";
+import resolve from "./resolve.js";
+import resolveMultiple from "./resolveMultiple.js";
+import toDataType from "./toDataType.js";
 import HerpService from "herp-service";
-import { IConfiguration } from "..";
 
 export default async function transform<T extends Transformers>(herp: HerpService<IConfiguration>, transformer: T, options: {direction: SyncDirection, service: Adapter, mandatory: boolean}, valueToHandle?: unknown, valueBefore?: unknown, row?: unknown) {
 

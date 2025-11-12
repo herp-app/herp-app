@@ -1,5 +1,5 @@
-import { IValues } from "herp-types";
-import { ISyncTable } from "../interfaces/interfaces";
+import type { IValues } from "herp-types";
+import type { ISyncTable } from "../interfaces/interfaces.js";
 import HerpService from "herp-service";
 
 export default {

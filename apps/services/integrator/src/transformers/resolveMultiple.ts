@@ -1,9 +1,13 @@
+import type { ITransformerResolveMultiple, SyncDirection } from "../interfaces/interfaces.js";
+import type { IConfiguration } from "../index.js";
 import Fs from "fs";
 import Path from "path";
-import { ITransformerResolveMultiple, SyncDirection } from "../interfaces/interfaces";
-import Adapter from "../adapter/Adapter";
+import Adapter from "../adapter/Adapter.js";
 import HerpService from "herp-service";
-import { IConfiguration } from "..";
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = Path.dirname(__filename);
 
 export default async function resolveMultiple(herp: HerpService<IConfiguration>, transformer: ITransformerResolveMultiple, options: {direction: SyncDirection, service: Adapter}, valueToHandle: unknown, valueBefore?: unknown) {
     if (!valueToHandle && !valueBefore) {
@@ -23,6 +27,7 @@ export default async function resolveMultiple(herp: HerpService<IConfiguration>,
             for (const singleValue of valuesFromQuery) {
                 // Resolve every single Value
                 let valueToSearch = singleValue[transformer.toHerp.columnName];
+
                 const funcPath = Path.join(__dirname, "..", "..", "configuration", "sync.js");
 
                 if (transformer.toHerp.valueFnc && Fs.statSync(funcPath)) {
