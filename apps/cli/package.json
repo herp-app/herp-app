@@ -1,6 +1,7 @@
 {
     "name": "herp-cli-tools",
     "version": "1.0.5",
+    "type": "module",
     "description": "Command line tools to work with a herp instance",
     "private": true,
     "main": "dist/index.js",
@@ -8,7 +9,7 @@
         "herp-cli": "dist/index.js"
     },
     "scripts": {
-        "start": "nodemon -e ts --watch 'src/**/*.ts' --exec 'ts-node' src/index.ts",
+        "start": "nodemon -e ts --watch 'src/**/*.ts' --exec 'node --loader ts-node/esm' src/index.ts",
         "build": "tsc"
     },
     "files": [
