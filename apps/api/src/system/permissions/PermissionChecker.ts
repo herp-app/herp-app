@@ -343,7 +343,7 @@ export default class PermissionChecker {
      * @returns 
      */
     public applyPermissionOnContent<T extends IValues, U extends BaseCollection>(content: T | U, args?: {populate: Populate}): Partial<T> {
-        const c = isOfType<BaseCollection>(content, "getValuesSave") ? content.getValuesSave() : content;
+        const c = typeof content.getValuesSave === "function" ? content.getValuesSave() : content;
 
         if (!this.hasAccessStrict(content)) {
             return {} as T;

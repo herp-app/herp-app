@@ -205,13 +205,14 @@ class UserService {
         }
 
         // check refreshToken against whitelist
+        const userFilter = FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}});
         const availableToken = await MongoAdapter
             .getInstance()
             .findDocuments(
                 this._userDevicesSchema.name.replace("Content__", ""), 
                 this._userDevicesSchema, 
                 {
-                    filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}})
+                    filter: userFilter,
                 });
 
         for (const token of availableToken) {

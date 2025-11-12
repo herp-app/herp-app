@@ -142,17 +142,18 @@ class MicroserviceService {
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            let cursor = query.find(this._microservices);
-            const count = query.find(this._microservices).count();
+            const servicesRaw = this._microservices.map(e => e.getValuesSave());  // To get filter work we need extracted raw values
+            let cursor = query.find<IMicroservice>(servicesRaw);
+            const count = query.find(servicesRaw).count();
             
             cursor.sort(queryParams.sort)
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<Microservice>;
+            const list = cursor.all();
 
             return {
-                data: list,
+                data: _.intersectionWith(this._microservices, list, (a, b) => a._hid.toString() === b._hid.toString()),  // filter from result to return real instance,
                 length: count,
             };
         }

@@ -169,8 +169,9 @@ class FormService {
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            const formsRaw = this.forms.map(f => f.getValuesSave());
-            let cursor = query.find(formsRaw);
+
+            const formsRaw = this.forms.map(f => f.getValuesSave()); // To get filter work we need extracted raw values
+            let cursor = query.find<IForm>(formsRaw);
 
             const count = query.find(formsRaw).count();
 
@@ -178,10 +179,10 @@ class FormService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<Form>;
+            const list = cursor.all();
 
             return {
-                data: _.intersectionWith(this.forms, list, (a, b) => a._hid.toString() === b._hid.toString()),
+                data: _.intersectionWith(this.forms, list, (a, b) => a._hid.toString() === b._hid.toString()), // filter from result to return real instance
                 length: count,
             };
         }

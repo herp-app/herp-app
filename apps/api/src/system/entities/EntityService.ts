@@ -211,8 +211,8 @@ class EntityService {
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            const entitiesRaw = this.entities.map(e => e.getValuesSave());
-            let cursor = query.find(entitiesRaw);
+            const entitiesRaw = this.entities.map(e => e.getValuesSave()); // To get filter work we need extracted raw values
+            let cursor = query.find<IEntity>(entitiesRaw);
 
             const count = query.find(entitiesRaw).count();
             
@@ -220,10 +220,10 @@ class EntityService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<Entity>;
+            const list = cursor.all();
             
             return {
-                data: _.intersectionWith(this.entities, list, (a, b) => a._hid.toString() === b._hid.toString()),
+                data: _.intersectionWith(this.entities, list, (a, b) => a._hid.toString() === b._hid.toString()), // filter from result to return real instance
                 length: count,
             };
         }

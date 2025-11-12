@@ -69,7 +69,7 @@ class FieldWidgetTypeService {
             });
 
             let query = new Query(queryParams.filter);
-            let cursor = query.find(this._widgetTypes);
+            let cursor = query.find<FieldWidgetType>(this._widgetTypes);
             
             const count = query.find(this._widgetTypes).count();
             
@@ -77,7 +77,7 @@ class FieldWidgetTypeService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<FieldWidgetType>;
+            const list = cursor.all();
 
             return {
                 data: list,

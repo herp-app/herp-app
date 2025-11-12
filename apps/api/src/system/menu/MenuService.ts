@@ -171,14 +171,14 @@ class MenuService {
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
                         let query = new Query(filter.fields);
-            const menusRaw = this.menus.map(m => m.getValuesSave());
-            let cursor = query.find(menusRaw);
+            const menusRaw = this.menus.map(m => m.getValuesSave()); // To get filter work we need extracted raw values
+            let cursor = query.find<IMenu>(menusRaw);
             const count = query.find(menusRaw).count();
 
-            const list = cursor.all() as Array<Menu>;
+            const list = cursor.all();
 
             return {
-                data: _.intersectionWith(this.menus, list, (a, b) => a._hid.toString() === b._hid.toString()),
+                data: _.intersectionWith(this.menus, list, (a, b) => a._hid.toString() === b._hid.toString()),  // filter from result to return real instance
                 length: count,
             };
         }

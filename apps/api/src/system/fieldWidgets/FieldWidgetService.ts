@@ -82,7 +82,7 @@ class FieldWidgetService {
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            let cursor = query.find(this._widgets);
+            let cursor = query.find<FieldWidget>(this._widgets);
 
             const count = query.find(this._widgets).count();
             
@@ -90,7 +90,7 @@ class FieldWidgetService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<FieldWidget>;
+            const list = cursor.all();
 
             return {
                 data: list,

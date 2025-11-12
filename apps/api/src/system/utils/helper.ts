@@ -41,7 +41,7 @@ export const isOfType = <T>(
     value?: any | undefined
   ): varToBeChecked is T => {
     if (value === undefined) {
-        if (_.has(varToBeChecked, propertyToCheckFor)) {
+        if (_.has(varToBeChecked, propertyToCheckFor) || typeof varToBeChecked[propertyToCheckFor] === "function") {
             return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
         }
 

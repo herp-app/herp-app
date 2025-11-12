@@ -269,7 +269,7 @@ class FieldService {
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
 
-            let cursor = query.find(this.fields);
+            let cursor = query.find<Field>(this.fields);
 
             const count = query.find(this.fields).count();
 
@@ -277,7 +277,7 @@ class FieldService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<Field>;
+            const list = cursor.all();
 
             return {
                 data: list,

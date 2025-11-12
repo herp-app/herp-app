@@ -120,18 +120,18 @@ class ContextService {
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            const contextsRaw = this._contexts.map(c => c.getValuesSave());
-            let cursor = query.find(contextsRaw);
+            const contextsRaw = this._contexts.map(c => c.getValuesSave());  // To get filter work we need extracted raw values
+            let cursor = query.find<IContext>(contextsRaw);
             const count = query.find(contextsRaw).count();
             
             cursor.sort(queryParams.sort)
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<Context>;
+            const list = cursor.all();
 
             return {
-                data: _.intersectionWith(this._contexts, list, (a, b) => a._hid.toString() === b._hid.toString()),
+                data: _.intersectionWith(this._contexts, list, (a, b) => a._hid.toString() === b._hid.toString()),  // filter from result to return real instance
                 length: count,
             };
         }

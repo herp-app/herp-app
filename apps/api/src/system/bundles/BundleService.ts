@@ -164,7 +164,7 @@ class BundleService {
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            let cursor = query.find(this.bundles);
+            let cursor = query.find<Bundle>(this.bundles);
 
             const count = query.find(this.bundles).count();
             
@@ -172,7 +172,7 @@ class BundleService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<Bundle>;
+            const list = cursor.all();
 
             return {
                 data: list,
