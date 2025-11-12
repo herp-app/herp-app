@@ -20,10 +20,10 @@ export default class HerpContent {
     }
 
     
-    public async getRaw<T extends IValues>(id: string): Promise<T> {
+    public async getRaw<T extends IValues>(id: string, querySettings?: RestApiQueryString): Promise<T> {
         const {bundle, entity} = getHidData(id);
         const path = `/content/${bundle}/${entity}/${id}`;
-        const result = await this._connector.rest.get<T>(path);
+        const result = await this._connector.rest.get<T>(path, querySettings);
         return result.data;
     }
 
@@ -62,8 +62,8 @@ export default class HerpContent {
     }
 
     
-    public async get<T extends IValues>(id: string): Promise<BaseCollection<T>> {
-        const values = await this.getRaw<T>(id);
+    public async get<T extends IValues>(id: string, querySettings?: RestApiQueryString): Promise<BaseCollection<T>> {
+        const values = await this.getRaw<T>(id, querySettings);
         const data = new BaseCollection<T>(this._connector, id, values);
         return data;
     }
