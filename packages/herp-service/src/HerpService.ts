@@ -93,6 +93,19 @@ export default class HerpService<ServiceConfiguration = {}> {
             });
             this._configuration.save();
         });
+
+        // Restart task
+        const restartTask = this.task({
+            name: "restart",
+            title: "Restart",
+            path: "/restart",
+            confirmDialogText: "Do you really want to restart the service?",
+            confirmDialogButtonText: "Restart",
+        });
+
+        restartTask.onStart(async () => {
+            process.exit(0);
+        });
     }
 
     public routes(register: (instance: FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger, FastifyTypeProvider>) => void) {
@@ -108,9 +121,9 @@ export default class HerpService<ServiceConfiguration = {}> {
         return this._service.task<Start, Status, Done, Abort>(taskConfiguration);
     }
 
-    public addon(addon: HerpServiceAddon, options?: any) {
+    public async addon(addon: HerpServiceAddon, options?: any) {
         this._addons.set(addon.constructor.name, addon);
-        addon.register(this, options);
+        await addon.register(this, options);
     }
 
 }

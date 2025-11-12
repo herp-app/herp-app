@@ -48,6 +48,7 @@ export default class HerpServiceTask<Start, Status = Start, Done = Start, Abort 
                 }
 
                 res.code(200).send(status);
+                return;
             }
 
             throw Error("No status mechanic available");

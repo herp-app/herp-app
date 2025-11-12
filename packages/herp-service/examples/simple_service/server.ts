@@ -1,6 +1,6 @@
 import HerpConnect, { ConnectionDetails } from "herp-connect";
-import { HerpServiceInstance } from "../HerpService";
-import HerpServiceConfiguration from "../HerpServiceConfiguration";
+import { HerpServiceInstance } from "../../src/HerpService";
+import HerpServiceConfiguration from "../../src/HerpServiceConfiguration";
 import * as Path from 'path';
 
 

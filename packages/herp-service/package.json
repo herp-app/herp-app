@@ -27,29 +27,36 @@
   },
   "scripts": {
     "build": "tsc",
+    "build:vite": "vite build",
     "test": "jest",
-    "example:simple": "nodemon ... --exec \"node --loader ts-node/esm\" src/examples/simple_microservice.ts"
+    "example:simple": "tsx ./examples/simple_service/server.ts",
+    "example:ui": "tsx ./examples/ui_service/server.ts"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "peerDependencies": {
-    "react": "^18",
-    "react-dom": "^18",
-    "@mui/material": "^5",
     "@emotion/react": "^11",
     "@emotion/styled": "^11",
-    "next": "^13.4.19"
+    "@mui/material": "^5",
+    "next": "^13.4.19",
+    "react": "^18",
+    "react-dom": "^18"
   },
   "dependencies": {
     "@emotion/react": "^11.10.0",
     "@emotion/styled": "^11.10.0",
     "@fastify/nextjs": "^11.0.0",
-    "@mui/material": "^5.15.17",
+    "@fastify/react": "^1.1.0",
+    "@fastify/vite": "^8.2.0",
+    "@mui/material": "^5.18.0",
     "@vitejs/plugin-react": "^5.0.1",
+    "devalue": "^5.4.2",
     "fastify": "^5.5.0",
     "herp-connect": "workspace:*",
     "herp-types": "workspace:*",
-    "nconf": "0.13.0"
+    "nconf": "0.13.0",
+    "react-router": "^7.9.5",
+    "serialize-javascript": "^7.0.0"
   }
 }

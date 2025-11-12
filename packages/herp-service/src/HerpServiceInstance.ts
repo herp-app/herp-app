@@ -78,7 +78,6 @@ export default class HerpServiceInstance {
 
         try {
             const result = await this._connector.rest.post("/services/register", registration, {authentication: false});
-            console.log("Registered service to herp.", registration, result);
         } catch (e: any) {
             if (e.response?.data?.message.match(/already exists/gi)) {
                 console.log("Service is registered");
@@ -88,14 +87,11 @@ export default class HerpServiceInstance {
         }
     }
 
-    public start() {
-        this._fastify.listen({ port: this._config.port, host: '0.0.0.0'}, async (err, address) => {
-            if (err) { throw err; }
-
-            console.log(`server listening on ${address}`);
-
-            await this.register();
-        });
+    public async start() {
+        console.log("Fastify Config ", this._config);
+        await this._fastify.listen({ port: this._config.port, host: '0.0.0.0'});
+        await this.register();
+        console.log("Server listening on port", this._config.port);
         
         this.on("installed", (data) => {
             console.log("data", data.installed)

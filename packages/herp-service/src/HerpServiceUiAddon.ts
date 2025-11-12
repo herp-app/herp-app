@@ -1,10 +1,10 @@
+// import type { PageFetcher } from './types/ui-pages.js';
 import HerpServiceAddon from './HerpServiceAddon.js';
 import HerpService from './HerpService.js';
-// Import the Next.js integration instead of the Vite integration.  This
-// plugin allows Fastify to serve a Next.js application alongside the
-// normal API routes.  See the @fastify/nextjs documentation for details.
-import FastifyNext from '@fastify/nextjs';
-import * as Path from 'path';
+import FastifyVite from '@fastify/vite';
+import { uneval } from 'devalue'
+import { renderToString } from 'react-dom/server'
+
 
 /**
  * An addon that wires up a Next.js powered React UI to a HerpService instance.  It
@@ -15,7 +15,10 @@ import * as Path from 'path';
  */
 export default class HerpServiceUiAddon extends HerpServiceAddon {
 
-    private _config?: any;
+    private _config!: any;
+    private _service: HerpService<any>;
+    private _uiBase: string;
+    private _initialHookInstalled = false;  
 
     /**
      * Register the UI addon with the given service.  During registration the
@@ -35,71 +38,86 @@ export default class HerpServiceUiAddon extends HerpServiceAddon {
      * @param options Optional settings.  Currently only `root` is supported
      *                and can be used to override the computed project root.
      */
-    public override async register(service: HerpService<any>, options: { root?: string } = {}): Promise<void> {
+    public override async register(service: HerpService<any>, options: { root?: string; uiBase?: string; } = {}): Promise<void> {
+        this._service = service;
         this._config = service.configuration.get().server;
-        // resolve the Fastify instance once so we can register the Next.js plugin
+        const cfgPath = service.options?.configurationPath;
+        this._uiBase = options?.uiBase ?? this._service.configuration.get().server.ui_base_path ?? "";
+        
         const fastify = service.service.fastify;
 
-        // derive a root folder for the Next.js project.  If a root option is
-        // provided, honour it.  Otherwise derive it from the configuration path
-        // by going up one directory from the configuration file (which typically
-        // resides in a `configuration/` folder).
-        let nextRoot = options.root;
-        if (!nextRoot) {
-            const cfgPath = service.options?.configurationPath;
-            if (cfgPath) {
-                const configDir = Path.dirname(cfgPath);
-                nextRoot = Path.resolve(configDir, '..');
-            } else {
-                nextRoot = process.cwd();
-            }
-        }
-
-        // The directory passed to the Next.js plugin should point at the
-        // Next.js app.  We assume it resides at `src/client` within the
-        // project root.  Feel free to override this by passing a custom
-        // root to the addon during registration.
-        const nextDir = nextRoot;
-
-        // Determine whether we're running in development mode.  The plugin
-        // accepts a `dev` flag which instructs Next.js to run its dev server
-        // with HMR enabled.  We mirror the behaviour of @fastify/vite by
-        // checking for the `--dev` flag on process.argv.
-        const dev = process.argv.includes('--dev');
-
-        // register the @fastify/nextjs plugin.  When it is ready, Next.js
-        // exposes a `.next()` decorator on the Fastify instance which we
-        // can use to map Fastify routes to Next.js pages.  We pass the
-        // computed `dir` and `dev` options.
-        const BASE = service.configuration.get().server.ui_base_path ?? "";
-        console.log("Config", {
-            dir: nextDir,
-            dev,
-            logLevel: "error",
-            basePath: BASE,
+        await fastify.register(FastifyVite, {
+            root: process.cwd(),
+            dev: true, //process.argv.includes('--dev'),
+            //@ts-ignore
+            renderer: this._renderer(),
         });
-        fastify.register(FastifyNext as any, {
-            dir: nextDir,
-            noServeAssets: true,
-            dev,
-        }).after(() => {
-            //@ts-ignore
-            fastify.next(`${BASE}/*`);
-            //@ts-ignore
-            fastify.next(`${BASE}/`);
-            
-            //@ts-ignore
-            fastify.next(`${BASE}/_next/*`, (app, req, reply) => {
-              // your code
-              app.getRequestHandler()(req.raw, reply.raw).then(() => {
-                reply.hijack()
-              })
-            })
-        });
+
+        this._service.service.fastify.get('/ui', (req, reply) => {
+            return reply.html()
+        })
+
+        await this._service.service.fastify.vite.ready();
     }
 
-    public pages() {
-        // pages() can later be extended to expose UI pages metadata to the service
+
+    private _renderer() {
+
+
+        const createRoute = ({ handler, errorHandler, route }, scope, config) => {
+          const service = this._service;
+          // if (route.getServerSideProps) {
+          //   console.log("======>", `/json${route.path}`);
+          //   // If getServerSideProps is provided, register JSON endpoint for it
+          //   scope.get(`/json${route.path}`, async (req, reply) => {
+          //     reply.send(
+          //       await route.getServerSideProps({
+          //         req,
+          //         fetchJSON: scope.fetchJSON,
+          //       }),
+          //     );
+          //   });
+          // }
+          scope.get(route.path, {
+            // If getServerSideProps is provided,
+            // make sure it runs before the SSR route handler
+            ...route.getServerSideProps && {
+              async preHandler (req, reply) {
+                req.serverSideProps = await route.getServerSideProps({
+                  req,
+                  service,
+                });
+              },
+            },
+            handler,
+            errorHandler,
+            ...route
+          });
+        }
+        
+        const createRenderFunction = ({ createApp }) => {
+          // createApp is exported by client/index.js
+          return ({ app: server, req, reply }) => {
+            // Server data that we want to be used for SSR
+            // and made available on the client for hydration
+            const serverSideProps = req.serverSideProps
+            // Creates main React component with all the SSR context it needs
+            const app = createApp({ serverSideProps, server, req, reply }, req.url)
+            // Perform SSR, i.e., turn app.instance into an HTML fragment
+            const element = renderToString(app)
+            return {
+              // Server-side rendered HTML fragment
+              element,
+              // The SSR context data is also passed to the template, inlined for hydration
+              hydration: `<script>window.hydration = ${uneval({ serverSideProps })}</script>`
+            }
+          }
+        }
+
+        return {
+            createRenderFunction,
+            createRoute
+        }
     }
 }
 
