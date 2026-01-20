@@ -7,6 +7,10 @@ import Translation from './Translation.js';
 import TranslationSchema from './TranslationSchema.js';
 import * as configs from '../../serverconfig/index.js';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = path.dirname(__filename);
 
 /**
  * Service singleton to work with entities
@@ -17,7 +21,7 @@ class TranslationService {
     private static instance: TranslationService;
     private _translations: {[keys: string]: Translation} = {};
     private _untranslated: {[keys: string]: Translation} = {};
-    private _configurationDir: string = path.join(import.meta.url, '/../../../', configs.getConfigurationManagement().path);
+    private _configurationDir: string = path.join(__dirname, '/../../../', configs.getConfigurationManagement().path);
 
     public static getInstance(): TranslationService {
         if (!TranslationService.instance) {
