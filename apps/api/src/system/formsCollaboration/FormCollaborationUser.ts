@@ -29,7 +29,6 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
                 }
 
             }
-
         });
         
         const userInCollaborators = newDocument.collaborators.find(u => u.user._hid === this.user._hid.toString());

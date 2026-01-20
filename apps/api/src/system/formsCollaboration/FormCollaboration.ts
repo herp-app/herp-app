@@ -4,6 +4,8 @@ import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js"
 import User from "../user/User.js";
 import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
 import FormCollaborationUser from "./FormCollaborationUser.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import type HerpId from "../utils/idProvider/IdProvider.js";
 
 
 export default class FormCollaboration extends SharedDocumentInstance<IFormCollaborationData, FormCollaborationUser> {
@@ -19,9 +21,23 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
         return this._permissionContentRead;
     }
 
+    private _bundle: ReferenceValue<"Bundle">;
+    private _entity: ReferenceValue<"Entity">;
 
-    constructor(name: string) {
+    get bundle() {
+        return this._bundle;
+    }
+    
+    get entity() {
+        return this._entity;
+    }
+
+
+    constructor(name: string, bundleId: HerpId, entityId: HerpId) {
         super(name, new FormCollaborationDataSchema(), FormCollaborationUser);
+
+        this._bundle = new ReferenceValue(bundleId);
+        this._entity = new ReferenceValue(entityId);
     }
 
 

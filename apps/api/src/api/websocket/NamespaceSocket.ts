@@ -172,7 +172,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
             this._ws.emit(name, message);
             return;
         }
-
+        socket.emit(name.toString(), message);
     }
 
     private _checkTokenValidity (socket: Socket) {
@@ -227,7 +227,7 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
           signatureParams[key] = part.substring(index + 2, part.length - 1);
         }
 
-        const signingString = `(request-target): ${socket.nsp.name}\n}`;
+        const signingString = `(request-target): ${socket.nsp.name}\n`;
 
         // get secret
         const apiKeyData = await UserService.getInstance().getApiKeyData({keyId: signatureParams.keyid});

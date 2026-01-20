@@ -29,7 +29,6 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
         FormCollaborationResolver.getInstance().getCollaboration({
             collaborationId: roomName,
             user: socket.User,
-            formId: roomName.split("__")[0],
         }).then((room) => {
             room.join(socket.User).then(userDoc => {
                 const initialDocument = userDoc.getDocument();
@@ -70,6 +69,8 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
         
                 socket.on("sync-1", (clientStateHash) => {
                     if (userDoc.getDocument()) {
+                        const doc = userDoc.getDocument();
+                        const hash = userDoc.getStateHash();
                         if (userDoc.getStateHash() !== clientStateHash) {
                             socket.emit("sync-2", {version: userDoc.version, document: userDoc.getDocument()});
                         }

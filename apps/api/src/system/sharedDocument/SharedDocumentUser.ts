@@ -146,7 +146,7 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
         this._alterPatchWithChangePermission(patch);
 
 
-        if (patch.operations.length > 0) {
+        if (patch?.operations && patch.operations.length > 0) {
             this._main.patch(patch, this._user);
         }
     }
