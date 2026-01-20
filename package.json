@@ -25,10 +25,14 @@
   },
   "homepage": "https://herp.app",
   "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.4",
     "dotenv-cli": "^10.0.0",
     "nyc": "^17.1.0",
     "ts-node": "^10.9.2",
-    "turbo": "^2.5.5"
+    "tsx": "^4.20.6",
+    "turbo": "^2.5.5",
+    "typescript": "^5.9.3",
+    "vite": "^7.1.11"
   },
   "dependencies": {
     "@changesets/cli": "^2.29.5",
