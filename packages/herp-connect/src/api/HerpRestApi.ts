@@ -1,4 +1,4 @@
-import { ConnectionDetails } from "./HerpConnect.js";
+import { ConnectionDetails } from "../HerpConnect.js";
 import axios from "axios";
 import * as Crypto from "node:crypto";
 import { RestApiQueryString } from "herp-types";

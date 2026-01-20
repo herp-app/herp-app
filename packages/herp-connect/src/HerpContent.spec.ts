@@ -1,6 +1,6 @@
-import { IListResponse, IUser, IValues } from "herp-types";
+import { IUser, IValues } from "herp-types";
 import HerpConnect from "./HerpConnect.js";
-import BaseCollection from "./BaseCollection.js";
+import BaseCollection from "./sdk/BaseCollection.js";
 
 interface ITestContent extends IValues {
     _hid: string,
