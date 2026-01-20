@@ -82,8 +82,8 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
 
     // Reload content when content:update appears
-    useSystemEvents("content:update", (updateEvent) => {
-        if (updateEvent && updateEvent.id === contentId) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (updateEvent && updateEvent.payload?.content === contentId) {
             reloadValues();
         }
     });

@@ -134,8 +134,8 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
 
 
     // LIsten to content update
-    useSystemEvents("content:update", (updateEvent) => {
-        if (updateEvent && updateEvent.id.startsWith(field.reference.type) && optionsList) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (updateEvent && updateEvent.payload?.content.startsWith(field.reference.type) && optionsList) {
             reloadReferenceList();
       }
     })

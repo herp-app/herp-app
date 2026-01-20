@@ -60,8 +60,8 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     }, [value, reloadOption, fieldValue]);
 
     // When content updates then reload new values
-    useSystemEvents("content:update", (updateEvent) => {
-        if (updateEvent && updateEvent.id !== value) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (updateEvent && updateEvent.payload?.content !== value) {
             return;
         }
         reloadOption();

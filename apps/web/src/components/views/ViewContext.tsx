@@ -247,8 +247,8 @@ export const {
     );
 
     // Fetch data on update Event
-    useSystemEvents("content:update", (updateEvent) => {
-        if (loadedIds.current?.indexOf(updateEvent.id) >= 0) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (loadedIds.current?.indexOf(updateEvent.payload?.content || "") >= 0) {
             refetch();
         }
     });

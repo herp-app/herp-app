@@ -56,8 +56,8 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     );
 
     // Reload the values when items updated to keep the list up to date
-    useSystemEvents("content:update", (updateEvent) => {
-        if (updateEvent?.id.startsWith(referenceField.reference.type)) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (updateEvent?.payload?.content.startsWith(referenceField.reference.type)) {
             reloadValues();
         }
     });

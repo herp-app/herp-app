@@ -1,8 +1,34 @@
-import type { SystemEventsServer } from "herp-types";
+import type { IEventLog } from "herp-types";
 import { useSocketListener } from "./useSocketListener";
 
-export default function useSystemEvents<N extends keyof SystemEventsServer>(eventName: N, callback: (event: SystemEventsServer[N]) => void) {    
-    useSocketListener<SystemEventsServer, N>((updateEvent) => {
-        callback(updateEvent)
-    }, eventName, "/events");
+type ServerMessages = {
+    "log": IEventLog
+}
+
+export default function useSystemEvents(source: string[], actions: string[], callback: (event: IEventLog) => void) {    
+    useSocketListener<ServerMessages, "log">((eventLog) => {
+
+
+        function isSourceMatch(rule?: string[], actual?: string[]) {
+            if (!rule || rule.length === 0) return true;            // leer => alle
+            if (!actual || actual.length < rule.length) return false;
+            // rule muss Prefix von actual sein
+            for (let i = 0; i < rule.length; i++) {
+            if (actual[i] !== rule[i]) return false;
+            }
+            return true;
+        }
+
+        function isActionMatch(rule?: string[], actual?: string) {
+            if (!rule || rule.length === 0) return true;            // leer => alle
+            return rule.includes(actual || "");
+        }
+        
+        if (isSourceMatch(source, eventLog.source) && isActionMatch(actions, eventLog.action)) {
+            callback(eventLog);
+        }
+        
+    }, "log", "/events");
+
+
 }

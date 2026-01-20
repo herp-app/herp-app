@@ -26,10 +26,10 @@ const Menu = (props: MenuProps) => {
 
 
     // Load all menus on rendering from backend
-    useSystemEvents("menus:update", (menusUpdateEvent) => {
-        if (menusUpdateEvent && menusUpdateEvent.toString() !== lastUpdateEvent.current) {
+    useSystemEvents(["menu"], ["update"], (menusUpdateEvent) => {
+        if (menusUpdateEvent.payload?.data && menusUpdateEvent.payload.data !== lastUpdateEvent.current) {
             reloadMenu();
-            lastUpdateEvent.current = menusUpdateEvent.toString();
+            lastUpdateEvent.current = menusUpdateEvent.payload.data.toString();
         }
     });
 

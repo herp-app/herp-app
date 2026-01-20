@@ -31,12 +31,13 @@ export default function MenuAdmin (props: MenuProps) {
     }, [dispatch, menusFromBackend]);
 
     // Reload menus when change event appears
-    useSystemEvents("menus:update", (menusUpdateEvent) => {
-        if (menusUpdateEvent && menusUpdateEvent.toString() !== lastUpdateEvent.current) {
+    useSystemEvents(["menu"], ["update"], (menusUpdateEvent) => {
+        if (menusUpdateEvent.payload?.data && menusUpdateEvent.payload.data !== lastUpdateEvent.current) {
             reloadMenusFromBackend();
-            lastUpdateEvent.current = menusUpdateEvent.toString();
+            lastUpdateEvent.current = menusUpdateEvent.payload.data.toString();
         }
-    })
+    });
+
     return <ListMenu
         maxDepth={maxDepth ? maxDepth + 1 : undefined}
         menus={menus}
