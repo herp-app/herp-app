@@ -11,6 +11,7 @@ import SocketService from "../api/websocket/SocketService.js";
 import { populateByLevel } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Menu",
@@ -167,7 +168,12 @@ class MenuResolver {
         const output = await this._populateAction({data: menuCreated});
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").emit("menus:update", new Date());
+        EventLogService.getInstance().emit({
+            source: ["menu", (await menuCreated.bundle.getPopulatedData()).name, menuCreated.name], 
+            action: "create", 
+            name: "menu:create", 
+            payload: {data: menuCreated._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -198,7 +204,12 @@ class MenuResolver {
 
         const output = await this._populateAction({data: menuUpdated});
 
-        SocketService.getInstance().getNamespace("events").emit("menus:update", new Date());
+        EventLogService.getInstance().emit({
+            source: ["menu", (await menuUpdated.bundle.getPopulatedData()).name, menuUpdated.name], 
+            action: "update", 
+            name: "menu:update", 
+            payload: {data: menuUpdated._hid.toString()},
+        });
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }

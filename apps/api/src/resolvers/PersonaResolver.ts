@@ -11,6 +11,7 @@ import { populateByLevel } from "../system/schemas/SchemaUtils.js";
 import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Persona",
@@ -173,7 +174,12 @@ class PersonaResolver {
         const output = await this._populatePrimaryMenu({data: personaCreated});
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").emit("personas:update", new Date());
+        EventLogService.getInstance().emit({
+            source: ["persona", (await personaCreated.bundle.getPopulatedData()).name, personaCreated.name], 
+            action: "create", 
+            name: "persona:create", 
+            payload: {data: personaCreated._hid.toString()},
+        });
 
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -200,7 +206,12 @@ class PersonaResolver {
 
         const output = await this._populatePrimaryMenu({data: personaUpdated});
 
-        SocketService.getInstance().getNamespace("events").emit("personas:update", new Date());
+        EventLogService.getInstance().emit({
+            source: ["persona", (await personaUpdated.bundle.getPopulatedData()).name, personaUpdated.name], 
+            action: "update", 
+            name: "persona:update", 
+            payload: {data: personaUpdated._hid.toString()},
+        });
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }

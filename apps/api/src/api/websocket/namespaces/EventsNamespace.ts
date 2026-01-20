@@ -1,5 +1,9 @@
-import type { SystemEventsServer, SystemEventsClient } from "herp-types";
 import NamespaceSocket from "../NamespaceSocket.js";
+import EventLogService from "../../../system/eventLogs/EventLogService.js";
+import type EventLog from "../../../system/eventLogs/EventLog.js";
+import type { IEventLog } from "../../../system/eventLogs/EventLog.js";
+import type { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
+import type { Socket, DefaultEventsMap } from "socket.io";
 
 
 /**
@@ -9,9 +13,25 @@ import NamespaceSocket from "../NamespaceSocket.js";
  * @class EventNamespace
  * @extends {NamespaceSocket}
  */
-export default class EventNamespace extends NamespaceSocket<SystemEventsClient, SystemEventsServer> {
+export default class EventNamespace extends NamespaceSocket<{log: IEventLog}, {log: IEventLog}> {
 
     constructor(ws) {
-        super(ws, "/events");
+        super(ws, /^\/events(\/.*)?$/);
     }
+
+    protected _socket(socket: Socket<EventListenerMap<{ log: IEventLog; } & ISocketEventsClient>, EventListenerMap<{ log: IEventLog; } & ISocketEventsServer>, DefaultEventsMap, any>): void {
+        const nspName = socket.nsp.name;
+        const parts = nspName.split("/").filter(Boolean);
+        const source = parts.slice(1);
+        const callback = (event: EventLog) => {
+            this.emit("log", event.getValuesSave(), socket);
+        }
+        EventLogService.getInstance().on(source, callback);
+
+        socket.on("disconnect", async () => {
+            EventLogService.getInstance().off(callback);
+        });
+    }
+
+
 }

@@ -18,6 +18,7 @@ import UserService from "../system/user/UserService.js";
 import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 /**
  * Service singleton to work with contents
@@ -331,8 +332,13 @@ class ContentResolver {
         // trigger workflows
         WorkflowTriggerService.getInstance().trigger(ContentDidCreateNode, {content: contentToReturn, user}, user);
 
-        // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").emit("content:update", {id: contentToReturn._hid.toString(), date: new Date()});
+        // Trigger events
+        EventLogService.getInstance().emit({
+            source: ["content", bundleName, entity, contentToReturn._hid.toString()], 
+            action: "create", 
+            name: "content:create", 
+            payload: {content: contentToReturn._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(contentToReturn);
     }
@@ -398,8 +404,12 @@ class ContentResolver {
         WorkflowTriggerService.getInstance().trigger(ContentDidUpdateNode, {content: updatedContent, user}, user);
 
         // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").emit("content:update", {id: updatedContent._hid.toString(), date: new Date()});
-
+        EventLogService.getInstance().emit({
+            source: ["content", bundleName, entity, updatedContent._hid.toString()], 
+            action: "update", 
+            name: "content:update", 
+            payload: {content: updatedContent._hid.toString()},
+        });
         return contentToReturnWithPermission;
     }
 
@@ -435,8 +445,12 @@ class ContentResolver {
 
 
         // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").emit("content:update", {id: updatedContent._hid.toString(), date: new Date()});
-        
+        EventLogService.getInstance().emit({
+            source: ["content", bundleName, entity, updatedContent._hid.toString()], 
+            action: "delete", 
+            name: "content:delete", 
+            payload: {content: updatedContent._hid.toString()},
+        });
         return contentToReturnWithPermission;
     }
 

@@ -14,6 +14,7 @@ import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Entity",
@@ -166,7 +167,12 @@ class EntityResolver {
         const entityToReturn = await EntityService.getInstance().createEntity(entityToCreate.values as IEntity);
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").emit("entities:update", new Date());
+        EventLogService.getInstance().emit({
+            source: ["entity", (await entityToReturn.bundle.getPopulatedData()).name, entityToReturn.name], 
+            action: "create", 
+            name: "entity:create", 
+            payload: {data: entity._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
     }
@@ -193,7 +199,12 @@ class EntityResolver {
         const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values);
         
         // Trigger events
-        SocketService.getInstance().getNamespace("events").emit("entities:update", new Date());
+        EventLogService.getInstance().emit({
+            source: ["entity", (await entityToReturn.bundle.getPopulatedData()).name, entityToReturn.name], 
+            action: "update", 
+            name: "entity:update", 
+            payload: {data: entity._hid.toString()},
+        });
         
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
     }

@@ -13,6 +13,7 @@ import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
 import { populateByLevel } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 
 
@@ -151,9 +152,12 @@ class BundleResolver {
         const bundleToReturn = await BundleService.getInstance().createBundle(bundleToCreate.values as IBundle);
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").emit("bundles:update", new Date());
-
-
+        EventLogService.getInstance().emit({
+            source: ["bundle", bundleToReturn.name], 
+            action: "create", 
+            name: "bundle:create", 
+            payload: {data: bundleToReturn._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn);
     }
@@ -182,7 +186,12 @@ class BundleResolver {
         const bundleToReturn = await BundleService.getInstance().updateBundle(id, bundleUpdateData.values);
         
         // Trigger events
-        SocketService.getInstance().getNamespace("events").emit("bundles:update", new Date());
+        EventLogService.getInstance().emit({
+            source: ["bundle", bundleToReturn.name], 
+            action: "update", 
+            name: "bundle:update", 
+            payload: {data: bundleToReturn._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn.values);
     }

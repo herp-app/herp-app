@@ -18,7 +18,6 @@ import ContentSchema from "./ContentSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
 import SchemaCache from "../schemas/SchemaCache.js";
 
-
 /**
  * Service singleton to work with content
  *

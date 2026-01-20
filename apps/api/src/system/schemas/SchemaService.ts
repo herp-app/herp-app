@@ -2,6 +2,7 @@ import BundleSchema from "../bundles/BundleSchema.js";
 import ContextSchema from "../contexts/ContextSchema.js";
 import DisplaySchema from "../displays/DisplaySchema.js";
 import EntitySchema from "../entities/EntitySchema.js";
+import EventLogSchema from "../eventLogs/EventLogSchema.js";
 import FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema.js";
 import FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
 import FormSchema from "../forms/FormSchema.js";
@@ -33,6 +34,7 @@ type SchemaRegistry = {
     display?: DisplaySchema;
     context?: ContextSchema;
     permission?: PermissionSchema;
+    eventLog?: EventLogSchema;
 };
 
 class SchemaService {
@@ -137,6 +139,9 @@ class SchemaService {
                     break;
                 case "permission":
                     this._registry.permission = new PermissionSchema();
+                    break;
+                case "eventLog":
+                    this._registry.eventLog = new EventLogSchema();
                     break;
             }
         }

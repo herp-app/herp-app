@@ -21,6 +21,7 @@ import HerpId from "../system/utils/idProvider/IdProvider.js";
 import SocketService from "../api/websocket/SocketService.js";
 import IndexProvider from "../system/utils/indexProvider/index.js";
 import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -336,7 +337,12 @@ class ViewResolver {
         const updateContent = contentSchema.build(updateObject, initialContent);
         const contentToReturn = await ContentService.getInstance().update(update._hid.toString(), updateContent);
 
-        SocketService.getInstance().getNamespace("events").emit("content:update", {id: contentToReturn._hid.toString(), date: new Date()});
+        EventLogService.getInstance().emit({
+            source: ["content", updateContent.bundle.toString(), updateContent.entity, updateContent._hid.toString()], 
+            action: "update", 
+            name: "content:update", 
+            payload: {content: updateContent._hid.toString()},
+        });
 
         return contentToReturn.getValuesSave();
     }
