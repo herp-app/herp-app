@@ -19,20 +19,6 @@ export type EventListenerMap<T> = {
 }
 
 
-// SYSTEM EVENTS
-export type  SystemEventsClient = {
-    "nothing": boolean;
-};
-
-export type  SystemEventsServer = {
-    "bundles:update": Date;
-    "menus:update": Date;
-    "entities:update": Date;
-    "personas:update": Date;
-    "content:update": {id: string, date: Date};
- };
-
-
 
 // CONTEXT
 export type  ContextEventsClient<D = IContextData> = {

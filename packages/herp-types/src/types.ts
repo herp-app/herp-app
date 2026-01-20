@@ -13,6 +13,7 @@ export * from './namespaceEvents.js';
 export * from './ISchema.js';
 export * from './IBundle.js';
 export * from './IEntity.js';
+export * from './IEventLog.js';
 export * from './IFilter.js';
 export * from './IForm.js';
 export * from './ILayout.js';
