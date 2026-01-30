@@ -13,6 +13,11 @@ import { FormValidationModes } from 'herp-types';
 
 
 // Some context actions not needed for collaboration
+type InternalAction =
+  | FormStateActions
+  | { type: "__BATCH__"; actions: FormStateActions[] };
+
+
 export type FormStateActions = {
     type: "SET_ERROR";
     error: string;
@@ -157,7 +162,11 @@ const doOnChange = (state: IFormState) => {
     }, 10);
 };
 
-const reducer = (state: IFormState , action: FormStateActions) => {
+const reducer = (state: IFormState , action: InternalAction): IFormState => {
+    if (action.type === "__BATCH__") {
+        return action.actions.reduce((s, a) => reducer(s, a as InternalAction), state);
+    }
+
     const newState = produce(state, draftState => {
 
         const presenceToCollaborator = (draftState: IFormState, editUser: string) => {
@@ -487,7 +496,6 @@ const reducer = (state: IFormState , action: FormStateActions) => {
         doOnChange(newState);
     }
 
-    console.log("New State", newState);
     return newState;
 };
 
@@ -512,12 +520,54 @@ const stateValueBuilder = (schema: ISchema, values: IValues, formConfiguration: 
 
 
 const useFormDispatch = () => {
-    const dispatch = useDispatch();
-    return useCallback((action: FormStateActions) => {
-      const untrackedAction = untrackDeep(action);
-      dispatch(untrackedAction);
-    }, [dispatch]);
-  };
+  const dispatch = useDispatch();
+
+  const queueRef = React.useRef<FormStateActions[]>([]);
+  const scheduledRef = React.useRef(false);
+  const flushingRef = React.useRef(false);
+
+  return React.useCallback((action: FormStateActions) => {
+    queueRef.current.push(untrackDeep(action));
+
+    if (scheduledRef.current) return;
+    scheduledRef.current = true;
+
+    queueMicrotask(() => {
+      scheduledRef.current = false;
+
+      if (flushingRef.current) {
+        // If we're already flushing, let the next microtask handle it.
+        if (!scheduledRef.current) {
+          scheduledRef.current = true;
+          queueMicrotask(() => {
+            scheduledRef.current = false;
+            // next flush will happen naturally
+          });
+        }
+        return;
+      }
+
+      const actions = queueRef.current;
+      queueRef.current = [];
+
+      if (actions.length === 0) return;
+
+      flushingRef.current = true;
+      try {
+        if (actions.length === 1) {
+          dispatch(actions[0] as any);
+        } else {
+          dispatch({ type: "__BATCH__", actions } as any);
+        }
+      } finally {
+        flushingRef.current = false;
+      }
+    });
+  }, [dispatch]);
+};
+
+
+
 
 const {
     Provider: FormProvider,
