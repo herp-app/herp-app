@@ -3,8 +3,8 @@ import HerpConnect from "../HerpConnect.js";
 import crypto from "crypto";
 import { IPatchServer, ISyncDocumentPresent } from "herp-types";
 import _ from "lodash";
-import { applyPatch } from "fast-json-patch/module/core.mjs";
-import { compare } from "fast-json-patch";
+import { compare, applyPatch } from "fast-json-patch/index.mjs";
+import { stableStringify } from "herp-types/utils";
 
 
 type SharedDocumentOptions = {
@@ -14,7 +14,7 @@ type SharedDocumentOptions = {
 
 export default class SharedDocument<F = unknown> {
 
-    private _socket: Socket;
+    protected _socket: Socket;
 
     protected _document: F;
     protected _presence: ISyncDocumentPresent[];
@@ -124,7 +124,7 @@ export default class SharedDocument<F = unknown> {
     }
 
     private _hashState = (document: unknown): string => {
-        const json = JSON.stringify(document);
+        const json = stableStringify(document);
         return crypto.createHash("sha256").update(json).digest("hex");
     };
 

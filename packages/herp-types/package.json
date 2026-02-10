@@ -16,6 +16,10 @@
     "./bundle": {
       "import": "./lib/bundle.js",
       "require": "./lib/bundle.js"
+    },
+    "./utils": {
+      "import": "./lib/utils/index.js",
+      "require": "./lib/utils/index.js"
     }
   },
   "devDependencies": {

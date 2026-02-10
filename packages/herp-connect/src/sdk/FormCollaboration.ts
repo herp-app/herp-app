@@ -5,8 +5,7 @@ import SharedDocument from "./SharedDocument.js";
 export default class FormCollaboration<F = unknown> extends SharedDocument {
 
     private _alterDocumentTimeout: NodeJS.Timeout | undefined = undefined;
-
-
+    
     constructor(private _collaborationId: string, _connector: HerpConnect) {
         super(`/formCollaboration/${_collaborationId}`, _connector, {presence: true});
     }
@@ -34,40 +33,9 @@ export default class FormCollaboration<F = unknown> extends SharedDocument {
                 this._alterDocumentTimeout = undefined;
             }
             this._alterDocumentTimeout = setTimeout(() => {
-                const formDocument = structuredClone(this._document);
-                this.applyValues(doc, null, formDocument);
-                this.update(formDocument);
+                this._socket.emit("set-values", doc);
             }, 200);
             
-        }
-    }
-
-    private applyValues(value: unknown, parentKey: string | null = null, formDocument: unknown) {
-        if (_.isArray(value)) {
-            value.forEach((item, index) => {
-                const arrayKey = `${parentKey}.${index}`;
-                this.applyValues(item, arrayKey, formDocument);
-            });
-            return;
-        }
-            
-        if (_.isPlainObject(value)) {
-            _.forOwn(value, (childValue, key) => {
-                const path = parentKey ? `${parentKey}.${key}` : key;
-                this.applyValues(childValue, path, formDocument);
-            });
-            return;
-        }
-
-
-        if (parentKey && formDocument["renderedFields"] && formDocument["renderedFields"][parentKey]) {
-            const field = formDocument["renderedFields"][parentKey];
-
-            if (!field.excluded) {
-                field.value = value;
-                field.changed = true;
-                field.touched = true;
-            }
         }
     }
 

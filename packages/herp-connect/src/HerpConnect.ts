@@ -11,7 +11,6 @@ export interface ConnectionDetails {
     apiSecret: string;
 }
 
-
 export default class HerpConnect {
 
     private _config: ConnectionDetails;
@@ -60,8 +59,5 @@ export default class HerpConnect {
         this._formCollaboration = new HerpFormCollaboration(this);
     }
 
-
- 
-
-
 }
+

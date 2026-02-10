@@ -9,6 +9,11 @@
       "types": "./lib/HerpConnect.d.ts",
       "import": "./lib/HerpConnect.js",
       "require": "./lib/HerpConnect.js"
+    },
+    "./sdk": {
+      "types": "./lib/sdk/index.d.ts",
+      "import": "./lib/sdk/index.js",
+      "require": "./lib/sdk/index.js"
     }
   },
   "types": "./src/HerpConnect.ts",
