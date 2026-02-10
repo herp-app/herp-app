@@ -275,7 +275,7 @@ class MongoAdapter {
             // Transform referenceBackwards from _hid format to mongo _id and append ._id to the path because of $lookup aggregation
             if (field.fieldType === "referenceBackwards") {
                 const id = new HerpId(value);
-                _.set(data, [path[0] + "._id", ...path.slice(1)], this._convertToMongoId(id.toHexString()));
+                _.set(data, [path[0], path[1] + "._id", ...path.slice(2)], this._convertToMongoId(id.toHexString()));
                 return;
             }
 
@@ -406,7 +406,7 @@ class MongoAdapter {
             // add all given pipelines from the functions argument
             ...options?.aggregationPipeline ? options.aggregationPipeline : [],
         ]);
-
+        
         return query;
     }
 
