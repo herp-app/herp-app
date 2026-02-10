@@ -3,18 +3,22 @@ import herpLightTheme from './herpThemeLight.js';
 import herpDarkTheme from './herpThemeDark.js';
 import { useEffect, useState } from "react";
 
-const HerpUi = (props: {children?: React.ReactNode}) => {
+type HerpUiProps = {
+  children: React.ReactNode;
+};
+
+const HerpUi = ({ children }: HerpUiProps) => {
     const darkMode = useThemeDetector();
 
     return <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>        
-        <CssBaseline />
-        <GlobalStyles
-          styles={{
-            body: { backgroundColor: "transparent" },
-          }}
-        />
-        {props.children}
-    </ThemeProvider>
+                <CssBaseline />
+                <GlobalStyles
+                    styles={{
+                        body: { backgroundColor: "transparent" },
+                    }}
+                />
+                {children}
+            </ThemeProvider>
 }
 
 export const useThemeDetector = () => {

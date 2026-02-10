@@ -66,18 +66,18 @@ export default class HerpServiceUiAddon extends HerpServiceAddon {
 
         const createRoute = ({ handler, errorHandler, route }, scope, config) => {
           const service = this._service;
-          // if (route.getServerSideProps) {
-          //   console.log("======>", `/json${route.path}`);
-          //   // If getServerSideProps is provided, register JSON endpoint for it
-          //   scope.get(`/json${route.path}`, async (req, reply) => {
-          //     reply.send(
-          //       await route.getServerSideProps({
-          //         req,
-          //         fetchJSON: scope.fetchJSON,
-          //       }),
-          //     );
-          //   });
-          // }
+
+          if (route.getServerSideProps) {
+            // If getServerSideProps is provided, register JSON endpoint for it
+            scope.get(`/json${route.path}`, async (req, reply) => {
+              reply.send(
+                await route.getServerSideProps({
+                  req,
+                  service,
+                }),
+              );
+            });
+          }
           scope.get(route.path, {
             // If getServerSideProps is provided,
             // make sure it runs before the SSR route handler

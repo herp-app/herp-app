@@ -4,9 +4,10 @@
   "type": "module",
   "description": "",
   "main": "./lib/HerpService.js",
+  "types": "./src/HerpService.d.ts",
   "exports": {
     ".": {
-      "types": "./lib/ui/HerpService.d.ts",
+      "types": "./lib/HerpService.d.ts",
       "import": "./lib/HerpService.js",
       "require": "./lib/HerpService.js"
     },
@@ -16,12 +17,11 @@
       "require": "./lib/ui/index.js"
     }
   },
-  "types": "./src/HerpService.ts",
   "devDependencies": {
     "@types/jest": "^30.0.0",
     "@types/nconf": "0.10.7",
     "@types/node": "^24.3.0",
-    "@types/react": "^18.0.15",
+    "@types/react": "^18.3.15",
     "jest": "^30.0.5",
     "typescript": "latest"
   },
@@ -50,7 +50,9 @@
     "@fastify/react": "^1.1.0",
     "@fastify/vite": "^8.2.0",
     "@mui/material": "^5.18.0",
+    "@tanstack/react-query": "^4.41.0",
     "@vitejs/plugin-react": "^5.0.1",
+    "axios": "^1.13.2",
     "devalue": "^5.4.2",
     "fastify": "^5.5.0",
     "herp-connect": "workspace:*",
