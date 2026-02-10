@@ -7,14 +7,16 @@ import { pluginCookie } from "./cookie.js";
 import { pluginApiKey } from "./apiKey.js";
 import { pluginAuth } from "./auth.js";
 import { pluginServiceProxy } from "./serviceProxy.js";
+import { pluginDevUiProxy } from "./devUiProxy.js";
 
 export async function registerPlugins(fastify: FastifyInstance) {
     pluginCors(fastify);
     pluginCookie(fastify);
-    pluginStatic(fastify);
     pluginJwt(fastify);
     pluginApiKey(fastify);
     pluginAuth(fastify);
     pluginServiceProxy(fastify);
     await pluginSwagger(fastify);
+    pluginStatic(fastify);
+    await pluginDevUiProxy(fastify);
 }

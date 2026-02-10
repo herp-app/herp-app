@@ -92,57 +92,57 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
    * @param obj 
    * @returns 
    */
-  export function allReferenceValuesToString(obj: IValues): IValues {
+    export function allReferenceValuesToString(obj: IValues): IValues {
 
-    function runner(obj2: IValues): IValues { // the inner function which will be called recursively
-      return _.transform(obj2, function(result, value, key) { // transform to a new object
-        if (value instanceof ReferenceValue) {
-            result[key] = value.toString();
-            return;
-        }
-
-        if (_.isArray(value)) {
-            result[key] = value.map(val => {
-                if (_.isObject(val) && val.constructor === Object) {
-                    return runner(val as IValues);
-                }
-                return val;
-            });
-            return;
-        }
-  
-        if (_.isObject(value) && value.constructor === Object) {
-            result[key] = runner(value as IValues);
-            return;
-        }
-        
-        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
-      });
-    }
-    
-    return runner(obj); // return the inner function result
-  }
-
-
-  export function forEachValueDeep<T extends IValues>(obj: T, callback: (value: unknown, path: FieldPath) => void): T {
-    const runner = (value: unknown, path: FieldPath): unknown => {
-        if (Array.isArray(value)) {
-            return value.forEach((val, i) => runner(val, [...path, i.toString()]));
-        } 
-        
-        if (typeof value === "object" && value) {
-            
-            for (const [key, item] of Object.entries(value)) {
-                runner(item, [...path, key]);
+        function runner(obj2: IValues): IValues { // the inner function which will be called recursively
+        return _.transform(obj2, function(result, value, key) { // transform to a new object
+            if (value instanceof ReferenceValue) {
+                result[key] = value.toString();
+                return;
             }
-            return;
+
+            if (_.isArray(value)) {
+                result[key] = value.map(val => {
+                    if (_.isObject(val) && val.constructor === Object) {
+                        return runner(val as IValues);
+                    }
+                    return val;
+                });
+                return;
+            }
+    
+            if (_.isObject(value) && value.constructor === Object) {
+                result[key] = runner(value as IValues);
+                return;
+            }
+            
+            result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+        });
         }
         
-        return callback(value, path);
+        return runner(obj); // return the inner function result
     }
 
-    return runner(obj, []) as T;
-}
+
+    export function forEachValueDeep<T extends IValues>(obj: T, callback: (value: unknown, path: FieldPath) => void): T {
+        const runner = (value: unknown, path: FieldPath): unknown => {
+            if (Array.isArray(value)) {
+                return value.forEach((val, i) => runner(val, [...path, i.toString()]));
+            } 
+            
+            if (typeof value === "object" && value) {
+                
+                for (const [key, item] of Object.entries(value)) {
+                    runner(item, [...path, key]);
+                }
+                return;
+            }
+            
+            return callback(value, path);
+        }
+
+        return runner(obj, []) as T;
+    }
 
 
 

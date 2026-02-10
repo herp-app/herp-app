@@ -16,24 +16,48 @@ export function pluginServiceProxy(fastify: FastifyInstance) {
     const microservices = MicroserviceService.getInstance().getMicroservices();
 
     for (const service of microservices.data) {
-      const path = `/services/${service.name.replace(/\./g, "-")}`;
+      const safeName = service.name.replace(/\./g, "-");
+
+      // Public paths (all go through herp API / same origin)
+      const uiPath = `/services/${safeName}/ui`;
+      const apiPath = `/services/${safeName}/api`;
+
+      console.log("Service available under", service.name, "UI:", uiPath, "API:", apiPath);
 
 
-      console.log("Service available under ", service.name, path);
-
+      // UI proxy: maps /services/<service>/ui/*  ->  http://<service>:<port>/*
       fastify.register(FastifyProxy, {
-          upstream: `http://${service.host}:${service.port}${path}`,
-          prefix: path, // optional
-          http2: false, // optional
-          replyOptions: {
-            rewriteRequestHeaders: (req, headers) => ({
-              ...headers,
-              'x-forwarded-host': req.headers.host ?? '',
-              'x-forwarded-proto': req.protocol ?? 'http',
-              'x-forwarded-prefix': '/services/inquiry-herp-app', // optional, hilfreich für Logs
-              host: req.headers.host ?? headers.host,             // Host durchreichen
-            }),
-          },
+        upstream: `http://${service.host}:${service.port}`,
+        prefix: uiPath,
+        rewritePrefix: "/",
+        websocket: true,
+        http2: false,
+        replyOptions: {
+          rewriteRequestHeaders: (req, headers) => ({
+            ...headers,
+            "x-forwarded-host": req.headers.host ?? "",
+            "x-forwarded-proto": req.protocol ?? "http",
+            "x-forwarded-prefix": uiPath,
+            host: req.headers.host ?? headers.host,
+          }),
+        },
+      });
+
+      // API proxy: maps /services/<service>/api/*  ->  http://<service>:<port>/api/*
+      fastify.register(FastifyProxy, {
+        upstream: `http://${service.host}:${service.port}`,
+        prefix: apiPath,
+        rewritePrefix: "/api",
+        http2: false,
+        replyOptions: {
+          rewriteRequestHeaders: (req, headers) => ({
+            ...headers,
+            "x-forwarded-host": req.headers.host ?? "",
+            "x-forwarded-proto": req.protocol ?? "http",
+            "x-forwarded-prefix": apiPath,
+            host: req.headers.host ?? headers.host,
+          }),
+        },
       });
 
     }
