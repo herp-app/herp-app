@@ -4,6 +4,7 @@ import HerpService from './HerpService.js';
 import FastifyVite from '@fastify/vite';
 import { uneval } from 'devalue'
 import { renderToString } from 'react-dom/server'
+import * as Path from "path";
 
 
 /**
@@ -43,12 +44,17 @@ export default class HerpServiceUiAddon extends HerpServiceAddon {
         this._config = service.configuration.get().server;
         const cfgPath = service.options?.configurationPath;
         this._uiBase = options?.uiBase ?? this._service.configuration.get().server.ui_base_path ?? "";
+        const resolvedRoot = options.root
+            ? options.root
+            : cfgPath
+                ? Path.resolve(cfgPath, "..", "..")
+                : process.cwd();
         
         const fastify = service.service.fastify;
 
         await fastify.register(FastifyVite, {
-            root: process.cwd(),
-            dev: true, //process.argv.includes('--dev'),
+            root: resolvedRoot,
+            dev: process.env.NODE_ENV !== "production",
             //@ts-ignore
             renderer: this._renderer(),
         });
@@ -120,4 +126,3 @@ export default class HerpServiceUiAddon extends HerpServiceAddon {
         }
     }
 }
-

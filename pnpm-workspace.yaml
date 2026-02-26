@@ -4,5 +4,7 @@ packages:
   - apps/*
   - apps/**
 
+ignoreScripts: false
+
 ignoredBuiltDependencies:
   - sqlite3

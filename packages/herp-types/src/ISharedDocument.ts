@@ -22,5 +22,4 @@ export interface ISyncDocumentServer {
 
 export interface ISyncDocumentPresent {
     user: IUser;
-    lastSeen: Date;
 }

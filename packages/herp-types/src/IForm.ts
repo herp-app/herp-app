@@ -2,7 +2,6 @@ import { FieldPath, HerpId, IValues } from "./general.js";
 import { IUser } from "./IUser.js";
 import { LayoutField } from "./ILayout.js";
 import { ISchema } from "./ISchema.js";
-import { IField } from "./IFields.js";
 import { IEntity } from "./IEntity.js";
 
 
@@ -81,7 +80,6 @@ export interface IFormFieldState {
     path: FieldPath; // the field path inside the data tree
     schemaPath: FieldPath; // the field path inside the schema (schema has no arrays)
     excluded: boolean; // flags the 
-    field: IField;
 }
 
 export type FormFieldStates = {[key: string]: IFormFieldState}

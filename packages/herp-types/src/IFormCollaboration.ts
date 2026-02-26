@@ -1,11 +1,11 @@
 import { IPatchClient, IPatchServer } from "./ISharedDocument.js";
-import { IUser } from "./IUser.js";
+import { ISyncDocumentPresent } from "./ISharedDocument.js";
 
 export type  FormCollaborationEventsClient = {
     "document-default": { document: any };
     "sync-1": string;
     "document-patch": IPatchClient;
-    "presence-update": {user: IUser, lastSeen: Date}[];
+    "presence-update": ISyncDocumentPresent[];
 };
 
 export type  FormCollaborationEventsServer = {
