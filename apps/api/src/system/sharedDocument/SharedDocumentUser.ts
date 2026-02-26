@@ -1,6 +1,6 @@
 import type { IValues } from "../../system/fields/BaseCollection.js";
 import type {ISyncDocumentPresent, ISyncDocumentServer } from "./SharedDocumentInstance.js";
-import type { IPatchClient, IPatchServer} from "herp-types";
+import type { IPatchClient, IPatchServer, PatchResult} from "herp-types";
 import User from "../../system/user/User.js";
 import SharedDocumentInstance from "./SharedDocumentInstance.js";
 import { createHash } from "crypto";
@@ -115,7 +115,7 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
      * @param patch 
      * @returns 
      */
-    public patch(patch: IPatchClient) {
+    public patch(patch: IPatchClient): PatchResult {
         // Check sync with main
         if (this._version !== this._main.version) {
             this.syncDocument();
@@ -124,22 +124,19 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
 
         if (this._permissionCheckerToChange) {
             if (!this._permissionCheckerToChange.hasAccess()) {
-                return;
+                return "rejected";
             }
 
             let documentToCheck =  this._main.document;
             try {
                 jsonPatch.applyPatch(documentToCheck, patch.operations);
                 const fieldPaths = this._permissionCheckerToChange.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
-    
-                for (const [index, operation] of patch.operations.entries()){
-                    if (fieldPaths.includes(operation.path)) {
-                        patch.operations.splice(index);
-                    }
-                }
+
+                patch.operations = patch.operations.filter(operation => !fieldPaths.includes(operation.path));
 
             } catch (e) {
                 this.syncDocument();
+                return "synced";
             }
         }
 
@@ -147,8 +144,10 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
 
 
         if (patch?.operations && patch.operations.length > 0) {
-            this._main.patch(patch, this._user);
+            return this._main.patch(patch, this._user);
         }
+
+        return "rejected";
     }
 
 
@@ -157,27 +156,46 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
      */
     public applyLatestPatches() {
 
+        // If user is behind main version but no matching patches exist in history,
+        // the history has overflowed and we need a full sync
+        if (this._version < this._main.version) {
+            const patchHistory = this._main.patchHistory;
+            const oldestInHistory = patchHistory.length > 0 ? patchHistory[0].fromVersion : this._main.version;
+
+            if (this._version < oldestInHistory) {
+                this.syncDocument();
+                return;
+            }
+        }
+
         const patchesToApply = this._main.patchHistory.filter(p => p.fromVersion >= this._version);
 
         for (const patch of patchesToApply) {
+            const filteredOperations = this._patchOperationsWithReadPermission(patch);
             const newPatch = {
-                operations: this._patchOperationsWithReadPermission(patch),
+                operations: filteredOperations,
                 fromVersion: this._version,
                 toVersion: this._version + 1,
                 integrityCheck: "",
             };
 
-            if (patch.operations && patch.operations.length > 0) {
-                jsonPatch.applyPatch(this._document, patch.operations);
+            if (filteredOperations && filteredOperations.length > 0) {
+                try {
+                    jsonPatch.applyPatch(this._document, filteredOperations);
+                } catch (e) {
+                    // Patch application failed - document may be inconsistent, trigger full sync
+                    this.syncDocument();
+                    return;
+                }
             }
 
             newPatch.integrityCheck = this.getStateHash();
 
-            
+
             this._patchHistory.push(newPatch);
             this._version++;
 
-           
+
             if (this._patchHistory.length > this._main.maxHistory) {
                 this._patchHistory.shift();
             }
@@ -196,28 +214,27 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
      * @returns 
      */
     private _patchOperationsWithReadPermission(patch: IPatchServer): IPatchServer["operations"] {
+        let filteredOperations = [...patch.operations];
+
         if (this._permissionCheckerToRead) {
             let documentToCheck =  this._main.document;
-            
+
             try {
                 jsonPatch.applyPatch(documentToCheck, patch.operations);
-                
+
                 const fieldPaths = this._permissionCheckerToRead.getNotPermittedFieldPaths(documentToCheck).map(p => "/" + p.join("/"));
-    
-                for (const [index, operation] of patch.operations.entries()){
-                    if (fieldPaths.includes(operation.path)) {
-                        patch.operations.splice(index);
-                    }
-                }
+
+                filteredOperations = filteredOperations.filter(operation => !fieldPaths.includes(operation.path));
             } catch (e) {
-                
+
                 console.log("Error in ", e, patch, documentToCheck);
             }
         }
 
-        this._alterPatchWithReadPermission(patch);
+        const filteredPatch = { ...patch, operations: filteredOperations };
+        this._alterPatchWithReadPermission(filteredPatch);
 
-        return patch.operations;
+        return filteredPatch.operations;
     }
 
     /**

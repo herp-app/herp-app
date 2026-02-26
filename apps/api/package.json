@@ -21,7 +21,7 @@
     "build:compile": "tsc",
     "build": "npm run build:lint && npm run build:compile && npm run build:configs",
     "setup": "npm install",
-    "test": "jest",
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
     "test:coverage": "jest --coverage",
     "docs": "typedoc",
     "profile": "node --loader ts-node/esm --inspect src/index.ts"

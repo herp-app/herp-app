@@ -23,3 +23,5 @@ export interface ISyncDocumentServer {
 export interface ISyncDocumentPresent {
     user: IUser;
 }
+
+export type PatchResult = "applied" | "rejected" | "synced";

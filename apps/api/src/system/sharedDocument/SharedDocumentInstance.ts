@@ -1,6 +1,6 @@
 import type { IUser } from "../../system/user/User.js";
 import type { IValues } from "../../system/fields/BaseCollection.js";
-import type { IPatchClient, IPatchServer, ISyncDocumentPresent as ISyncDocumentPresentBase, ISyncDocumentServer as ISyncDocumentServerBase } from "herp-types";
+import type { IPatchClient, IPatchServer, ISyncDocumentPresent as ISyncDocumentPresentBase, ISyncDocumentServer as ISyncDocumentServerBase, PatchResult } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import Schema from "../../system/schemas/Schema.js";
 import SchemaService from "../../system/schemas/SchemaService.js";
@@ -156,23 +156,29 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
 
 
-    public patch(patch: IPatchClient, user: User) {
-        
+    public patch(patch: IPatchClient, user: User): PatchResult {
+
         if (patch.fromVersion === this._version) {
-            // check if patch already applied. If yes skip any further processing
-            if (this._patchHistory.findIndex((p => p === patch)) >= 0) {
-                return;
+            // check if patch already applied by matching version range
+            if (this._patchHistory.some(p => p.fromVersion === patch.fromVersion && p.toVersion === patch.toVersion)) {
+                return "rejected";
             }
 
-            let documentToCheck =  this.document;
-            jsonPatch.applyPatch(documentToCheck, patch.operations);
+            // Filter out operations targeting _hid (immutable identifier)
+            patch.operations = patch.operations.filter(op => op.path !== "/_hid");
 
-            // validate
+            if (patch.operations.length === 0) {
+                return "rejected";
+            }
+
             try {
-                const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});                
-            
+                let documentToCheck = this.document;
+                jsonPatch.applyPatch(documentToCheck, patch.operations);
+
+                const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
+
                 const diff = jsonPatch.compare(this._document, doc.getValuesSave());
-                
+
                 this._document = doc.getValuesSave();
 
                 this._patchHistory.push({
@@ -182,7 +188,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
                     integrityCheck: this._getStateHash(),
                 });
                 this._version++;
-        
+
                 if (this._patchHistory.length > this._maxHistory) {
                     this._patchHistory.shift();
                 }
@@ -191,11 +197,15 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
                     userDoc.applyLatestPatches();
                 }
 
+                return "applied";
+
             } catch (e) {
-                // validation errors just leave by
+                // patch application or validation errors reject the patch
+                return "rejected";
             }
         } else {
             this._users.get(user._hid.toString())?.syncDocument();
+            return "synced";
         }
     }
 
@@ -244,11 +254,11 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
     private _cleanPresence() {
         const newPresence = this._presence.filter(p => (Date.now() - p.lastSeen.getTime() <= 10 * 1000));
 
-        if (newPresence !== this._presence) {
+        if (newPresence.length !== this._presence.length) {
+            this._presence = newPresence;
             for (const [, users] of this._users) {
                 users.setPresentUsers(this._presence);
             }
-            this._presence = newPresence;
         }
     }
 

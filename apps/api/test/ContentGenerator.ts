@@ -16,7 +16,7 @@ const ContentGenerator = {
         return {
             _hid: new HerpId("Content__system__users").toString(),
             realName: Faker.person.firstName() + " " + Faker.person.lastName(),
-            username: Faker.internet.userName(),
+            username: Faker.internet.username(),
             email: Faker.internet.email(),
             password: "$2a$08$VvBZAsxInbLN48fWVIvBh.Of0CGtqKaGTHcgICj.LAp01xpbN7NkO",
             language: "en",

@@ -1,3 +1,4 @@
+const { jest } = import.meta;
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
 import ConfigurationService from "../src/system/configurations/ConfigurationService";
 import BundleService from "../src/system/bundles/BundleService";
