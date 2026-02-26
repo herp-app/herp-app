@@ -29,6 +29,6 @@
         "lodash": "^4.17.21",
         "node-firebird": "^1.1.9",
         "sequelize": "^6.37.7",
-        "sqlite3": "^5.1.7"
+        "sqlite3": "5.1.7"
     }
 }
