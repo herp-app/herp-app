@@ -2,8 +2,12 @@ import * as Fs from 'fs';
 import * as Configs from "../../../serverconfig/index.js";
 import * as Yaml from 'js-yaml';
 import * as Path from "path";
+import { fileURLToPath } from 'url';
 
-const configurationDir: string = Path.join(import.meta.url, "/../../../../", Configs.getConfigurationManagement().path);
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = Path.dirname(__filename);
+
+const configurationDir: string = Path.join(__dirname, "/../../../../", Configs.getConfigurationManagement().path);
 
 /* Loads a configuration file and converts from yaml to js object.
 * @param file filename to load inside configurationDir
@@ -12,7 +16,8 @@ const configurationDir: string = Path.join(import.meta.url, "/../../../../", Con
 export function  readYamlFile(file: string): any {
     const path = configurationDir + "/" + file;
     if (Fs.existsSync(path)) {
-        return Yaml.loadAll(Fs.readFileSync(path, 'utf8'));
+        const ymlContent = Yaml.loadAll(Fs.readFileSync(path, 'utf8'));
+        return ymlContent;
     }
    return null;
 }

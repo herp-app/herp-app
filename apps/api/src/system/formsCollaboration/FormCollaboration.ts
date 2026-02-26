@@ -8,6 +8,7 @@ import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import type HerpId from "../utils/idProvider/IdProvider.js";
 
 
+
 export default class FormCollaboration extends SharedDocumentInstance<IFormCollaborationData, FormCollaborationUser> {
 
     private _permissionContentChange?: Permission;
@@ -74,7 +75,6 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
         userDoc.syncDocument();
         return userDoc;
     }
-
 
 
 }

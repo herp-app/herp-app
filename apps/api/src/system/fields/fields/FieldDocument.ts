@@ -247,7 +247,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
                 });
             }
 
-            const schemaName = (this._hid + "__fields2").replace(/__/g, "_").replace(".", "_");
+            const schemaName = (this._hid + "__fields").replace(/__/g, "_").replace(".", "_");
             
             if (schemaCache) {
                 let schema = schemaCache.getSchema(schemaName);

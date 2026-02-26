@@ -24,7 +24,8 @@ export default class EventNamespace extends NamespaceSocket<{log: IEventLog}, {l
         const parts = nspName.split("/").filter(Boolean);
         const source = parts.slice(1);
         const callback = (event: EventLog) => {
-            this.emit("log", event.getValuesSave(), socket);
+            const e = event.getValuesSave();
+            this.emit("log", e, socket);
         }
         EventLogService.getInstance().on(source, callback);
 

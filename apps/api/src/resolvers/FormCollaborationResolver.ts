@@ -45,6 +45,27 @@ class FormCollaborationResolver {
         permissionService.register(this.permissionChange);
     }
 
+    private _parseContentScopeFromCollaborationId(collaborationId: string): {bundleName?: string; entityName?: string} {
+        const segments = collaborationId.split("__");
+        if (segments.length < 4) {
+            return {};
+        }
+
+        if (segments[1] !== "Content") {
+            return {};
+        }
+
+        const bundleName = segments[2];
+        const entityWithId = segments[3];
+        const entityName = entityWithId?.split(".")[0];
+
+        if (!bundleName || !entityName) {
+            return {};
+        }
+
+        return { bundleName, entityName };
+    }
+
     public static getInstance(): FormCollaborationResolver {
         if (!FormCollaborationResolver.instance) {
             FormCollaborationResolver.instance = new FormCollaborationResolver();
@@ -68,12 +89,13 @@ class FormCollaborationResolver {
 
         let collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
         
-        const formEntity = await collaboration.entity.getPopulatedData();
-        const formBundle = await collaboration.bundle.getPopulatedData();
-    
         
         let isNew = false;
         if (!collaboration) {
+            const [formId] = collaborationId.split("__");
+            const form = FormService.getInstance().getFormById(formId);
+            const formBundle = await form.bundle.getPopulatedData();
+            const formEntity = await form.entity.getPopulatedData();
             collaboration = FormCollaborationService.getInstance().createCollaboration(collaborationId, formBundle._hid, formEntity._hid);
             isNew = true;
         }
@@ -87,7 +109,8 @@ class FormCollaborationResolver {
         }
 
         // get permissions for content of collaboration
-        
+        const formEntity = await collaboration.entity.getPopulatedData();
+        const formBundle = await collaboration.bundle.getPopulatedData();
 
         if (!collaboration.permissionContentRead) {
             const contentReadPermission  = PermissionService.getInstance().createPermission({
@@ -112,8 +135,12 @@ class FormCollaborationResolver {
 
         // Trigger Collaboration Events:
         if (isNew) {
+            const parsedScope = this._parseContentScopeFromCollaborationId(collaborationId);
+            const eventBundleName = parsedScope.bundleName ?? formBundle.name;
+            const eventEntityName = parsedScope.entityName ?? formEntity.name;
+
             EventLogService.getInstance().emit({
-                source: ["formCollaboration", formBundle.name, formEntity.name, collaborationId], 
+                source: ["formCollaboration", eventBundleName, eventEntityName, collaborationId], 
                 action: "create", 
                 name: "formCollaboration:create", 
                 payload: {data: collaborationId},
@@ -121,7 +148,7 @@ class FormCollaborationResolver {
 
             collaboration.onDelete(() => {
                 EventLogService.getInstance().emit({
-                    source: ["formCollaboration", formBundle.name, formEntity.name, collaborationId], 
+                    source: ["formCollaboration", eventBundleName, eventEntityName, collaborationId], 
                     action: "delete", 
                     name: "formCollaboration:delete", 
                     payload: {data: collaborationId},
@@ -142,8 +169,18 @@ class FormCollaborationResolver {
         const entity = await EntityService.getInstance().getEntities().data.find(e => e.name === entityName);
 
         const result = await FormCollaborationService.getInstance().getCollaborations();
+        const expectedPrefix = `__Content__${bundleName}__${entityName}.`;
 
-        return result.filter(c => c.entity.toString() === entity._hid.toString() && c.bundle.toString() === bundle._hid.toString()).map(c => c.name);
+        return result
+            .filter(c => {
+                if (c.entity.toString() === entity._hid.toString() && c.bundle.toString() === bundle._hid.toString()) {
+                    return true;
+                }
+
+                // Backward-compatible fallback: derive scope from collaboration id itself.
+                return c.name.includes(expectedPrefix);
+            })
+            .map(c => c.name);
     }
 
 }
