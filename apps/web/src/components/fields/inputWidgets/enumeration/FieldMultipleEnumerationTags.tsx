@@ -43,7 +43,6 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
                  schemaPath: schemaPath,
                  fieldPath: [...path],
                  value,
-                 source: "local",
             });
             return elementsCount + 1
         });
@@ -59,7 +58,6 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
                 type: "REMOVE_VALUE_FROM_MULTIPLE",
                  schemaPath: schemaPath,
                  fieldPath: [...path, index.toString()],
-                 source: "local",
             });
             return elementsCount - 1
         });

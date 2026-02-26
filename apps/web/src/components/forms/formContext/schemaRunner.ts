@@ -3,6 +3,7 @@ import { generateFieldState } from "./generateFieldState";
 
 /**
  * Runs through every field of an ISchema to create the formState for each field.
+ * This is quite different but must be in sync with the same schemaRunner in file:///./../../../../../api/system//
  *
  * @param {{schema: ISchema, values: IValues, path: FieldPath, renderedFieldsStates: FormFieldStates, schemaPath?: FieldPath}} props
  */

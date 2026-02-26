@@ -14,6 +14,8 @@ import DataInput from "../../fields/dataInputField/DataInput";
 import CreateIcon from '@mui/icons-material/Create';
 import { t } from "../../translation/Translation";
 import PatternParser from "../../../app/dataContext/patternParser/PatternParser";
+import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
+import { getUntrackedObject } from "react-tracked";
 
 type Props = {
     fieldName: string;
@@ -31,13 +33,16 @@ type Props = {
 function Field (props: Props) {
     const { renderedFields, debug, formConfiguration } = useFormState();
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
+    const fieldPath = path.join(".");
+    const currentFieldState = renderedFields[fieldPath];
+    const fieldStateSnapshot = currentFieldState ? ((getUntrackedObject(currentFieldState as object) ?? currentFieldState) as IFormFieldState) : undefined;
 
     // only if everything is available the FieldRenderer will be called. A field can be disappear by removing a multiple document.
     // this can than be lead into data loss of renderedFields and causes errors. Thats why we have to check the data availability here.
-    if (renderedFields[path.join(".")]) {
+    if (fieldStateSnapshot) {
         return <FieldRenderer 
             {...props} 
-            fieldState={renderedFields[path.join(".")]}
+            fieldState={fieldStateSnapshot}
             debug={debug}
             formConfiguration={formConfiguration}
         />
@@ -58,11 +63,20 @@ type PropsRenderer = {
  * @returns 
  */
  const FieldRenderer = React.memo(function (props: PropsRenderer) {
-    const { field, fieldState, debug, formConfiguration, overrides, widget  } = props;
+    const { fieldState, debug, formConfiguration, overrides, widget  } = props;
+    const { schema } = useFormState();
+    const field = useMemo(
+        () => {
+            const resolved = getFieldSettingsBySchemaPath(schema, fieldState.schemaPath) ?? props.field;
+            return (getUntrackedObject(resolved as object) ?? resolved) as IField;
+        },
+        [fieldState.schemaPath, props.field, schema],
+    );
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const dispatch = useFormDispatch();
     const layoutFormInfoDispatch = useLayoutFormInfoDispatch();
     const [dataInputMode, setDataInputMode] = useState(formConfiguration.allowDataInput ? new PatternParser().hasPattern(String(fieldState.value)) ? true : false : false);
+    const effectiveWidget = widget ?? field.defaultInputWidget;
 
     // Send Value Change to Context
     const onChange = useCallback((value: unknown, pathOverwrite?: FieldPath) => {
@@ -70,7 +84,6 @@ type PropsRenderer = {
             const selectedKey = value && typeof value === "string" ? value : undefined;
             dispatch({
                 type: "SET_BLOCK",
-                source: "local",
                 fieldPath: pathOverwrite ? pathOverwrite : path,
                 selectedKey,
             });
@@ -81,7 +94,6 @@ type PropsRenderer = {
                 dispatch({
                     type: "SET_VALUE",
                     fieldPath: [...pathOverwrite ? pathOverwrite : path, selectedKey],
-                    source: "local",
                     value: defaultBlockValues.default,
                 })
             }
@@ -90,7 +102,6 @@ type PropsRenderer = {
         
         dispatch({
             type: "SET_VALUE", 
-            source: "local",
             fieldPath: pathOverwrite ? pathOverwrite : path, 
             value
         });
@@ -98,11 +109,11 @@ type PropsRenderer = {
 
     const onBlur = useCallback((value: unknown) => {
         dispatch({type: "TOUCHED", fieldPath: path});
-        dispatch({type: "SET_FOCUS", fieldPath: [], source: "local"});
+        dispatch({type: "SET_FOCUS", fieldPath: []});
     }, [path, dispatch]);
 
     const onFocus = useCallback(() => {
-        dispatch({type: "SET_FOCUS", fieldPath: path, source: "local"});
+        dispatch({type: "SET_FOCUS", fieldPath: path});
     }, [dispatch, path]);
 
 
@@ -128,8 +139,8 @@ type PropsRenderer = {
         }
     }
     
-    if (widget && widget.widgetType) {
-        const widgetComponent = getInputWidgetById(getHid(widget.widgetType));
+    if (effectiveWidget && effectiveWidget.widgetType) {
+        const widgetComponent = getInputWidgetById(getHid(effectiveWidget.widgetType));
         if (widgetComponent) {
             InputWidgetComponent = widgetComponent;
         }
@@ -179,7 +190,7 @@ type PropsRenderer = {
                 onFocus={onFocus}
                 focusingUsers={fieldState.focus}
                 editedUsers={fieldState.edits}
-                widget={widget}
+                widget={effectiveWidget}
                 formConfiguration={formConfiguration}
                 overrides={overrides}
             />}

@@ -49,7 +49,7 @@ export default function Form(props: Props) {
 
     return <FormProvider
         name={name}
-        hid={hid}
+        _hid={hid}
         layouts={layouts}
         schema={schema}
         values={initialValues}

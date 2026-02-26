@@ -59,7 +59,6 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
                 type: "ADD_VALUE_TO_MULTIPLE",
                  schemaPath: schemaPath,
                  fieldPath: [...path],
-                 source: "local",
             });
     }, [schemaPath, path, setForm]);
 
@@ -68,7 +67,6 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
                 type: "REMOVE_VALUE_FROM_MULTIPLE",
                  schemaPath: schemaPath,
                  fieldPath: path,
-                 source: "local",
             });
     }
 

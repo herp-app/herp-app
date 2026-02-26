@@ -1,9 +1,9 @@
 import type { ILayoutEmbedded } from "herp-types";
 import { ClickAwayListener, Skeleton } from "@mui/material";
 import { Box } from "@mui/system";
-import { forwardRef, useEffect, useMemo, useRef, useState} from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import useConfiguration from "../../utils/useConfiguration";
-import { useFormState } from "../forms/formContext/FormContext";
+import { useFormOnChange, useFormState } from "../forms/formContext/FormContext";
 
 type MessageDataChange = {type: "changeHeight", height: number, };
 
@@ -57,6 +57,16 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
         return "";
     }, [collaborationId, contentId]);
 
+
+    const handleFormChange = useCallback((state: Parameters<Parameters<typeof useFormOnChange>[0]>[0]) => {
+        if (innerRef.current !== null) {
+            console.log("Send post Message");
+            innerRef.current?.contentWindow?.postMessage({event: "formChange", type: "event", id: configurationId, payload: {formState: state}}, "*");
+        }
+    }, [configurationId]);
+
+    useFormOnChange(handleFormChange);
+
     // Receive Messages
     useEffect(() => {
         const messageListener = ( message: MessageEvent<MessageDataChange>) => {
@@ -101,7 +111,7 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
             }}
         >
             {configuration.embeddedType?.microservice?.microservice && <iframe
-                src={configuration.embeddedType.microservice.microservice.frontendURI ? configuration.embeddedType.microservice.microservice.frontendURI : `http://${configuration.embeddedType.microservice.microservice.host}:${configuration.embeddedType.microservice.microservice.port}${configuration.embeddedType.microservice.endpoint}${query}`}
+                src={`/services/${configuration.embeddedType.microservice.microservice.name.replace(/\./g, "-")}/ui${configuration.embeddedType.microservice.endpoint}${query}`}
                 title={configuration.name}
                 frameBorder={0}
                 ref={refs}

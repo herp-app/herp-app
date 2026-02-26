@@ -6,6 +6,7 @@ import type { FieldPath, HerpId, ISchema } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
+import { getUntrackedObject } from "react-tracked";
 import Layout from "../../layout/Layout";
 import { useFormState } from "../formContext/FormContext";
 import Field from "./Field";
@@ -32,13 +33,13 @@ export default function FieldsLayer (props: Props) {
     const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
 
     Object.entries(schema).forEach(([fieldName, field]) => {
+        const fieldUntracked = (getUntrackedObject(field as object) ?? field) as typeof field;
         const fieldElement = <Field 
             path={[...path, fieldName]} 
             key={[...path, fieldName].join(".")} 
             fieldName={fieldName} 
-            field={field} 
+            field={fieldUntracked} 
             overrides={overrides}
-            widget={field.defaultInputWidget}
         />;
         let component = fieldElement;
 
@@ -47,7 +48,7 @@ export default function FieldsLayer (props: Props) {
         }
 
         fields.push({
-            hid: field._hid,
+            hid: fieldUntracked._hid,
             key: [...path, fieldName].join("."),
             component,
         });

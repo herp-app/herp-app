@@ -49,11 +49,10 @@ const generateFieldState = (props: Props) => {
                     initialValue: {},
                     value: value ? value : field.defaultValue ? field.defaultValue : value,
                     touched: false,
-                    hid: field._hid,
+                    _hid: field._hid,
                     path: fieldPath,
                     schemaPath: schemaPath,
                     excluded: true,
-                    field,
                 }
                 renderedFieldsStates[fieldPath.join(".")] = fieldValue;
 
@@ -81,11 +80,10 @@ const generateFieldState = (props: Props) => {
                    initialValue: {},
                    value: selectedBlock,
                    touched: false,
-                   hid: field._hid,
+                   _hid: field._hid,
                    path: fieldPath,
                    schemaPath: schemaPath,
                    excluded: excluded ? excluded : false,
-                   field,
                }
                renderedFieldsStates[fieldPath.join(".")] = fieldValue;
                
@@ -127,11 +125,10 @@ const generateFieldState = (props: Props) => {
                    initialValue: value ? value : [],
                    value: value ? value : field.defaultValue ? field.defaultValue : [],
                    touched: false,
-                   hid: field._hid,
+                   _hid: field._hid,
                    path: fieldPath,
                    schemaPath,
                    excluded: excluded ? excluded : false,
-                   field,
                }
                renderedFieldsStates[fieldPath.join(".")] = fieldValue;
 
@@ -165,11 +162,10 @@ const generateFieldState = (props: Props) => {
                initialValue: value,
                value: value !== undefined && value !== null ? value : field.defaultValue !== undefined ? getDefaultValue(field) : value,
                touched: false,
-               hid: field._hid,
+               _hid: field._hid,
                path: fieldPath,
                schemaPath,
                excluded: excluded ? excluded : false,
-               field,
            }
            renderedFieldsStates[fieldPath.join(".")] = fieldValue;
    }

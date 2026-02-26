@@ -34,7 +34,6 @@ function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>
                  schemaPath: schemaPath,
                  fieldPath: [...path],
                  value,
-                 source: "local",
             });
             return elementsCount + 1
         });
@@ -46,7 +45,6 @@ function FieldMultipleStringDefault(props: IFieldsInputWidgetProps<Array<string>
                 type: "REMOVE_VALUE_FROM_MULTIPLE",
                  schemaPath: schemaPath,
                  fieldPath: [...path, index.toString()],
-                 source: "local",
             });
             return elementsCount - 1
         });

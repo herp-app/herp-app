@@ -1,7 +1,7 @@
 import type { IUser } from 'herp-types';
 import type { FieldPath, FormFieldStates, IFormFieldState, IFormState, ISchema, IValues } from 'herp-types';
 import React, { useCallback, useEffect } from 'react';
-import { createContainer } from 'react-tracked';
+import { createContainer, getUntrackedObject } from 'react-tracked';
 import * as _ from "lodash";
 import {produce} from "immer";
 import { schemaRunner } from './schemaRunner';
@@ -10,6 +10,7 @@ import { ValidationError } from 'yup';
 import { untrackDeep } from '../../../utils/helper';
 import { getFieldValidation } from '../SchemaValidator';
 import { FormValidationModes } from 'herp-types';
+import { getFieldSettingsBySchemaPath } from './getFieldSettings';
 
 
 // Some context actions not needed for collaboration
@@ -59,7 +60,6 @@ export type FormStateActions = {
     userId?: string;
     meta?: {[key: string]: unknown};
     excluded?: boolean;
-    source: "local" | "server";
 } | {
     type: "ADD_VALUE_TO_MULTIPLE";
     schemaPath: FieldPath;
@@ -69,7 +69,6 @@ export type FormStateActions = {
     userId?: string;
     meta?: {[key: string]: unknown};
     excluded?: boolean;
-    source: "local" | "server";
 } | {
     type: "REMOVE_VALUE_FROM_MULTIPLE";
     schemaPath: FieldPath;
@@ -79,7 +78,6 @@ export type FormStateActions = {
     userId?: string;
     meta?: {[key: string]: unknown};
     excluded?: boolean;
-    source: "local" | "server";
 } | {
     type: "SET_FOCUS";
     silent?: boolean;
@@ -87,7 +85,6 @@ export type FormStateActions = {
     userId?: string;
     meta?: {[key: string]: unknown};
     excluded?: boolean;
-    source: "local" | "server";
 } | {
     type: "SET_BLOCK";
     selectedKey?: string;
@@ -96,15 +93,17 @@ export type FormStateActions = {
     userId?: string;
     meta?: {[key: string]: unknown};
     excluded?: boolean;
-    source: "local" | "server";
 };
 
 const regExpEscape = (expression: string) => {
     return expression.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&');
 }
 
-const validateField = (fieldState: IFormFieldState, value: unknown, formConfiguration: IFormState["formConfiguration"], renderedFields: IFormState["renderedFields"]): boolean => {
-    const field = fieldState.field;
+const validateField = (fieldState: IFormFieldState, value: unknown, formConfiguration: IFormState["formConfiguration"], renderedFields: IFormState["renderedFields"], schema: ISchema): boolean => {
+    const field = getFieldSettingsBySchemaPath(schema, fieldState.schemaPath);
+    if (!field) {
+        return true;
+    }
     const validate = 
         field.fieldType === "block" ?  getFieldValidation({...field, fieldType: "string"}, {mode: formConfiguration.mode})
         : getFieldValidation(field, {mode: formConfiguration.mode});
@@ -132,42 +131,56 @@ const validateField = (fieldState: IFormFieldState, value: unknown, formConfigur
 
 // Add custom onChange hook feature
 type ListenerFunction = (state: IFormState) => void;
-let onChangeListener: Map<string, ListenerFunction[]> = new Map();
-const useFormOnChange = (callback: (state: IFormState) => void) => {
-    const {hid} = useFormState();
-    let listener: ListenerFunction[] = onChangeListener.get(hid.toString()) ?? [];
 
-    useEffect(() => {
-        
-        if (!listener.find(func => func === callback)) {
-            listener.push(callback);
-            onChangeListener.set(hid.toString(), listener);
-        }
+const onChangeListener = new Map<string, Set<ListenerFunction>>();
+const useFormOnChange = (callback: ListenerFunction) => {
+  const { _hid } = useFormState();
 
-        return () => {
-            const index = listener.findIndex(func => func === callback);
-            if (index >= 0) {
-                listener.splice(index);
-                onChangeListener.set(hid.toString(), listener);
-            }
-        }
-    });
-}
+  useEffect(() => {
+    const key = _hid.toString();
+    const set = onChangeListener.get(key) ?? new Set<ListenerFunction>();
+    set.add(callback);
+    onChangeListener.set(key, set);
 
-const doOnChange = (state: IFormState) => {
-    setTimeout(() => {
-        for (const func of onChangeListener.get(state.hid.toString()) ?? []) {
-            func(state);
-        }
-    }, 10);
+    return () => {
+      const current = onChangeListener.get(key);
+      if (!current) return;
+      current.delete(callback);
+      if (current.size === 0) onChangeListener.delete(key);
+    };
+  }, [_hid, callback]);
 };
+
+const useNotifyOnChange = (state: IFormState) => {
+  useEffect(() => {
+    const set = onChangeListener.get(state._hid.toString());
+    if (!set) return;
+    for (const fn of set) fn(state);
+  }, [state._hid, state]);
+};
+
 
 const reducer = (state: IFormState , action: InternalAction): IFormState => {
     if (action.type === "__BATCH__") {
-        return action.actions.reduce((s, a) => reducer(s, a as InternalAction), state);
+        // Keep the last full remote snapshot update and apply all other actions in order.
+        // Dropping SET_RENDERED_FIELDS entirely causes remote sync updates to be lost.
+        const actions = action.actions;
+        const lastRenderedFieldsActionIndex = actions
+            .map((a, index) => ({ a, index }))
+            .filter(({ a }) => a.type === "SET_RENDERED_FIELDS")
+            .map(({ index }) => index)
+            .pop();
+
+        return actions.reduce((s, a, index) => {
+            if (a.type === "SET_RENDERED_FIELDS" && index !== lastRenderedFieldsActionIndex) {
+                return s;
+            }
+            return reducer(s, a as InternalAction);
+        }, state);
     }
 
     const newState = produce(state, draftState => {
+
 
         const presenceToCollaborator = (draftState: IFormState, editUser: string) => {
             if (draftState.collaborators.find(editor => editor.user._hid === editUser) === undefined) {
@@ -231,7 +244,8 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
 
                     const pathToInclude = [setBlockPath, action.selectedKey].join(".");
                     if (fieldPath.startsWith(pathToInclude)) {
-                        if (draftState.renderedFields[fieldPath].field.fieldType === "block") {
+                        const blockField = getFieldSettingsBySchemaPath(draftState.schema, draftState.renderedFields[fieldPath].schemaPath);
+                        if (blockField?.fieldType === "block") {
                             pathBlockList.push(fieldPath);
                         }
                         draftState.renderedFields[fieldPath].excluded = false;
@@ -284,7 +298,7 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
 
                 // validate new value
                 const editUser = action.userId ? action.userId : draftState.user._hid;
-                validateField(draftState.renderedFields[setValuePath], action.value, draftState.formConfiguration, draftState.renderedFields);
+                validateField(draftState.renderedFields[setValuePath], action.value, draftState.formConfiguration, draftState.renderedFields, draftState.schema);
 
                 // loop through path and check if the set value is inside multiple fields
                 action.fieldPath.forEach((element, key) => {
@@ -319,26 +333,45 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
                 break;
 
             case "SET_EDITORS":
-                const setEditorsPath = action.fieldPath.join(".");
-                        draftState.renderedFields[setEditorsPath].edits = [
-                            ...action.users.map(userId => ({ userId})),
-                        ];
+                const path = action.fieldPath.join(".");
+                const current = draftState.renderedFields[path]?.edits ?? [];
+
+                const next = action.users.map(userId => ({ userId }));
+
+                const same =
+                    current.length === next.length &&
+                    current.every((e, i) => e.userId === next[i].userId);
+
+                if (same) break;
+
+                draftState.renderedFields[path].edits = next;
                 break;
 
             case "SET_FOCUS":
-                const userToChange = action.userId ? action.userId : draftState.user._hid;
-                // remove all focuses on each field
-                for (const fieldPath of Object.keys(draftState.renderedFields)) {
-                    const foundIndex = draftState.renderedFields[fieldPath].focus.findIndex(({userId}) => userId.toString() === userToChange);
-                    if (foundIndex >= 0) {
-                        draftState.renderedFields[fieldPath].focus.splice(foundIndex, 1);
+                  const userId = action.userId ? action.userId : draftState.user._hid;
+                const nextPath = action.fieldPath ? action.fieldPath.join(".") : "";
+
+                // Find current focused field for this user
+                let currentPath: string | null = null;
+                for (const fp of Object.keys(draftState.renderedFields)) {
+                    if (draftState.renderedFields[fp].focus.some(f => f.userId === userId)) {
+                    currentPath = fp;
+                    break;
                     }
                 }
 
-                // If a path is given then set the new path as focus
-                const setFocusPath = action.fieldPath ? action.fieldPath.join(".") : "";
-                if (draftState.renderedFields[setFocusPath]) {
-                    draftState.renderedFields[setFocusPath].focus.push({userId: userToChange});
+                // No-op if already focused on same field
+                if (currentPath === nextPath) break;
+
+                // Remove focus from old
+                if (currentPath) {
+                    const idx = draftState.renderedFields[currentPath].focus.findIndex(f => f.userId === userId);
+                    if (idx >= 0) draftState.renderedFields[currentPath].focus.splice(idx, 1);
+                }
+
+                // Add focus to new
+                if (draftState.renderedFields[nextPath]) {
+                    draftState.renderedFields[nextPath].focus.push({ userId });
                 }
                 break;
 
@@ -346,7 +379,7 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
                 const touchedPath = action.fieldPath.join(".");
                 draftState.renderedFields[touchedPath].touched = true;
                 draftState.renderedFields[touchedPath].errorShow = true;
-                validateField(draftState.renderedFields[touchedPath], draftState.renderedFields[touchedPath].value, draftState.formConfiguration, draftState.renderedFields);
+                validateField(draftState.renderedFields[touchedPath], draftState.renderedFields[touchedPath].value, draftState.formConfiguration, draftState.renderedFields, draftState.schema);
                 break;
 
             case "SHOW_ERROR":
@@ -362,7 +395,10 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
                 const arrayEntries = Object.keys(draftState.renderedFields).filter(fieldPath => fieldPath.match(filterSearch)); // All existing entries on that path level
 
                 // get the field from the schema to generate a new value entry
-                const field = _.get(draftState.schema, action.schemaPath);
+                const field = getFieldSettingsBySchemaPath(draftState.schema, action.schemaPath);
+                if (!field || field.fieldType !== "multiple" || !field.items) {
+                    break;
+                }
                 generateFieldState({
                     field: field.items,
                     value: action.value ? action.value : "", 
@@ -457,12 +493,35 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
                 case "VALIDATE_ALL":
                     for (const key of Object.keys(draftState.renderedFields)) {
                         draftState.renderedFields[key].errorShow = true;
-                        validateField(draftState.renderedFields[key], draftState.renderedFields[key].value, draftState.formConfiguration, draftState.renderedFields);
+                        validateField(draftState.renderedFields[key], draftState.renderedFields[key].value, draftState.formConfiguration, draftState.renderedFields, draftState.schema);
                     }
                     break;
                 
                 case "SET_PRESENCE":
-                    draftState.presence = action.users;
+                    {
+                        const currentPresence = draftState.presence ?? [];
+                        const nextPresence = action.users ?? [];
+
+                        const sameLength = currentPresence.length === nextPresence.length;
+                        let sameUsers = sameLength;
+
+                        if (sameUsers) {
+                            const currentIds = new Set(
+                                currentPresence.map((entry) => entry.user?._hid?.toString())
+                            );
+                            for (const entry of nextPresence) {
+                                const nextId = entry.user?._hid?.toString();
+                                if (!currentIds.has(nextId)) {
+                                    sameUsers = false;
+                                    break;
+                                }
+                            }
+                        }
+
+                        if (!sameUsers) {
+                            draftState.presence = nextPresence;
+                        }
+                    }
                     break;
 
                 case "SET_RENDERED_FIELDS":
@@ -484,6 +543,7 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
                     if (action.collaborators && !_.isEqual(draftState.collaborators, action.collaborators)) {
                         draftState.collaborators = action.collaborators ? action.collaborators : [];
                     }
+
                     break;
                 
                 case "SET_COLLABORATORS":
@@ -491,11 +551,6 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
                     break;
         }
     });
-
-    if ( !["SET_RENDERED_FIELDS", "SET_PRESENCE"].includes(action.type)) {
-        doOnChange(newState);
-    }
-
     return newState;
 };
 
@@ -509,7 +564,7 @@ const stateValueBuilder = (schema: ISchema, values: IValues, formConfiguration: 
     if (formConfiguration.validateOnLoad) {
         for (const key of Object.keys(renderedFieldsStates)) {
             renderedFieldsStates[key].errorShow = true;
-            validateField(renderedFieldsStates[key], renderedFieldsStates[key].value, formConfiguration, renderedFieldsStates);
+            validateField(renderedFieldsStates[key], renderedFieldsStates[key].value, formConfiguration, renderedFieldsStates, schema);
         }
     }
 
@@ -555,9 +610,9 @@ const useFormDispatch = () => {
       flushingRef.current = true;
       try {
         if (actions.length === 1) {
-          dispatch(actions[0] as any);
+            dispatch(actions[0] as any);
         } else {
-          dispatch({ type: "__BATCH__", actions } as any);
+            dispatch({ type: "__BATCH__", actions } as any);
         }
       } finally {
         flushingRef.current = false;
@@ -567,15 +622,13 @@ const useFormDispatch = () => {
 };
 
 
-
-
 const {
     Provider: FormProvider,
     useTrackedState: useFormState,
     useUpdate: useDispatch,
 } = createContainer<IFormState, (action: FormStateActions) => any, { 
     name: IFormState["name"];
-    hid: IFormState["hid"];
+    _hid: IFormState["_hid"];
     layouts?: IFormState["layouts"];
     values: IValues;
     schema: ISchema;
@@ -583,7 +636,7 @@ const {
     collaborationId?: string;
     formConfiguration?: Partial<IFormState["formConfiguration"]>;
 }>((props) => {
-    const { layouts, hid, name, values, schema, user, collaborationId} = props;
+    const { layouts, _hid, name, values, schema, user, collaborationId} = props;
 
     // Generate Form Schema with only fields appearing in the form
     let formSchema: ISchema = {};
@@ -616,7 +669,7 @@ const {
     
     const state: IFormState = {
         layouts, 
-        hid, 
+        _hid, 
         name, 
         liveChanges: [],
         presence: [],
@@ -632,7 +685,7 @@ const {
     }
     
     const [formState, formDispatch] = React.useReducer(reducer, state);
-
+    useNotifyOnChange(formState);
     return [formState, formDispatch];
 });
 
