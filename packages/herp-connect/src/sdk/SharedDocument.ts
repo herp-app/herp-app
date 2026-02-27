@@ -9,6 +9,7 @@ import { stableStringify } from "herp-types/utils";
 
 type SharedDocumentOptions = {
     presence: boolean;
+    presencePing: boolean;
     leaveWhenAlone: boolean;
 }
 
@@ -17,11 +18,13 @@ export default class SharedDocument<F = unknown> {
     protected _socket: Socket;
 
     protected _document: F;
-    protected _presence: ISyncDocumentPresent[];
-    private _version: number;
+    protected _presence: ISyncDocumentPresent[] = [];
+    private _version: number = 0;
     private _presencePing: NodeJS.Timeout;
+    private _isLeft: boolean = false;
     protected _options: SharedDocumentOptions = {
         presence: true,
+        presencePing: true,
         leaveWhenAlone: true,
     };
 
@@ -39,6 +42,26 @@ export default class SharedDocument<F = unknown> {
         onPresenceChange: [],
     }
 
+    // Socket event handler references for cleanup
+    private _socketHandlers: Record<string, (...args: any[]) => void> = {};
+
+
+    get document(): F {
+        return structuredClone(this._document);
+    }
+
+    get version(): number {
+        return this._version;
+    }
+
+    get presence(): ISyncDocumentPresent[] {
+        return this._presence;
+    }
+
+    get isLeft(): boolean {
+        return this._isLeft;
+    }
+
 
     constructor(private _namespace: string, private _connector: HerpConnect, options?: Partial<SharedDocumentOptions>) {
         this._socket = this._connector.websocket.connect(this._namespace);
@@ -47,44 +70,49 @@ export default class SharedDocument<F = unknown> {
             ...options,
         }
 
-        this._socket.on("document-init", ({version, document}: {version: number, document: F}) => {
+        this._socketHandlers["document-init"] = ({version, document}: {version: number, document: F}) => {
+            if (this._isLeft) return;
             this._document = document;
             this._version = version;
 
             for (const cb of this._callbacks.onChange) {
                 cb(this._document);
             }
-        });
-        
-        this._socket.on("sync-2", ({version, document}: {version: number, document: F}) => {
+        };
+
+        this._socketHandlers["sync-2"] = ({version, document}: {version: number, document: F}) => {
+            if (this._isLeft) return;
             this._document = document;
             this._version = version;
 
             for (const cb of this._callbacks.onChange) {
                 cb(this._document);
             }
-        });
+        };
 
-        this._socket.on("document-patch", (patch: IPatchServer) => {
-            
-            if (patch.fromVersion === this._version) {        
-                const updatedDocument = applyPatch(
-                    structuredClone(this._document),
-                    patch.operations,
-                ).newDocument;
-                
-                // check integrity:
-                if (this._hashState(updatedDocument) === patch.integrityCheck) {
-                    this._document = updatedDocument;
-                    this._version = patch.toVersion;
-                    // Notify document change
-                    
-                    for (const cb of this._callbacks.onChange) {
-                        cb(this._document);
+        this._socketHandlers["document-patch"] = (patch: IPatchServer) => {
+            if (this._isLeft) return;
+
+            if (patch.fromVersion === this._version) {
+                try {
+                    const updatedDocument = applyPatch(
+                        structuredClone(this._document),
+                        patch.operations,
+                    ).newDocument;
+
+                    // check integrity:
+                    if (this._hashState(updatedDocument) === patch.integrityCheck) {
+                        this._document = updatedDocument;
+                        this._version = patch.toVersion;
+
+                        for (const cb of this._callbacks.onChange) {
+                            cb(this._document);
+                        }
+                        return;
                     }
-                    return;
+                } catch (e) {
+                    // Patch application failed, fall through to sync
                 }
-
             }
 
             // Patch already applied:
@@ -94,9 +122,10 @@ export default class SharedDocument<F = unknown> {
 
             // request sync
             this._socket.emit("sync-1", this._hashState(this._document));
-        });
+        };
 
-        this._socket.on("presence-update", (present: ISyncDocumentPresent[]) => {
+        this._socketHandlers["presence-update"] = (present: ISyncDocumentPresent[]) => {
+            if (this._isLeft) return;
             this._presence = present;
             for (const cb of this._callbacks.onPresenceChange) {
                 cb(this._presence);
@@ -104,19 +133,25 @@ export default class SharedDocument<F = unknown> {
 
             // leaveWhenAlone functionality
             if (this._options.leaveWhenAlone) {
-                if (SharedDocument._waitAloneUpdateCalls >= this._aloneUpdateCalls) {
-                    if (present.length <= 1) {
-                        this._aloneUpdateCalls++;
+                if (present.length > 1) {
+                    // Reset counter when other users are present
+                    this._aloneUpdateCalls = 0;
+                } else {
+                    this._aloneUpdateCalls++;
+                    if (this._aloneUpdateCalls > SharedDocument._waitAloneUpdateCalls) {
+                        this.leave();
                     }
                 }
-                if (SharedDocument._waitAloneUpdateCalls < this._aloneUpdateCalls) {
-                    this.leave();
-                }
             }
-            
-        });
 
-        if (this._options.presence) {
+        };
+
+        // Register all handlers
+        for (const [event, handler] of Object.entries(this._socketHandlers)) {
+            this._socket.on(event, handler as any);
+        }
+
+        if (this._options.presencePing) {
             this._presencePing = setInterval(() => {
                 this._socket.emit("presence-ping");
             }, 5000);
@@ -129,18 +164,35 @@ export default class SharedDocument<F = unknown> {
     };
 
     public leave() {
+        if (this._isLeft) return;
+        this._isLeft = true;
+
+        // Fire onLeave callbacks before cleanup
+        for (const cb of this._callbacks.onLeave) {
+            cb(this._document);
+        }
+
+        // Remove socket event listeners
+        for (const [event, handler] of Object.entries(this._socketHandlers)) {
+            this._socket.off(event, handler as any);
+        }
+
         this._socket.disconnect();
 
         if (this._presencePing) {
             clearInterval(this._presencePing);
         }
+
+        this._presence = [];
     }
-    
+
     public update(document: F) {
+        if (this._isLeft || !this._document) return;
+
         const patches = compare(this._document, document);
-        
+
         if (patches.length > 0) {
-            this._document = document;
+            this._document = structuredClone(document);
             this._version++
 
             this._socket.emit("document-patch", {
@@ -162,6 +214,10 @@ export default class SharedDocument<F = unknown> {
         this._callbacks.onChange.push(callback);
     }
 
+    public offChange(callback: (document: F) => void) {
+        this._callbacks.onChange = this._callbacks.onChange.filter(cb => cb !== callback);
+    }
+
     public onLeave(callback: (document: F) => void) {
         const index = this._callbacks.onLeave.findIndex(cb => cb === callback);
         if (index >= 0) {
@@ -172,6 +228,10 @@ export default class SharedDocument<F = unknown> {
         this._callbacks.onLeave.push(callback);
     }
 
+    public offLeave(callback: (document: F) => void) {
+        this._callbacks.onLeave = this._callbacks.onLeave.filter(cb => cb !== callback);
+    }
+
     public onPresenceChange(callback: (document: ISyncDocumentPresent[]) => void) {
         const index = this._callbacks.onPresenceChange.findIndex(cb => cb === callback);
         if (index >= 0) {
@@ -180,6 +240,10 @@ export default class SharedDocument<F = unknown> {
         }
 
         this._callbacks.onPresenceChange.push(callback);
+    }
+
+    public offPresenceChange(callback: (document: ISyncDocumentPresent[]) => void) {
+        this._callbacks.onPresenceChange = this._callbacks.onPresenceChange.filter(cb => cb !== callback);
     }
 
 }

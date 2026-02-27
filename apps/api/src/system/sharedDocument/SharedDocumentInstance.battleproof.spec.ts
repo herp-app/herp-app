@@ -1757,4 +1757,215 @@ describe("SharedDocument Battle Proof Tests", () => {
             expect(sharedDocument.document.quantity).toBe(42);
         });
     });
+
+
+    // ===============================================================
+    // 15. PRESENCE JOIN BUG - Race Condition Prevention
+    // ===============================================================
+    // WARUM: Wenn ein User einem Raum beitritt, muss er sofort
+    // die aktuelle Presence-Liste erhalten (inkl. sich selbst).
+    // Durch eine Race-Condition im Namespace konnte das verloren gehen.
+    // Diese Tests sichern die Server-Seite ab:
+    // - pingPresent() muss bei neuen Usern IMMER broadcasten
+    // - presence getter muss die aktuelle Liste zurückgeben
+    // - Alle bereits ge-jointen User müssen das Update bekommen
+    // ===============================================================
+
+    describe("Presence Join - Race Condition Prevention", () => {
+
+        it("first user joining and pinging should trigger onPresentChange with self", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            const user1Doc = await sharedDocument.join(user1);
+
+            const presenceCb = jest.fn();
+            user1Doc.onPresentChange(presenceCb);
+
+            // Simuliert was der Namespace nach join() macht
+            user1Doc.pingPresent();
+
+            expect(presenceCb).toHaveBeenCalledTimes(1);
+            const presenceList = presenceCb.mock.calls[0][0];
+            expect(presenceList).toHaveLength(1);
+            expect(presenceList[0].user._hid).toBe(user1.getValuesSave()._hid);
+        });
+
+
+        it("second user joining should trigger onPresentChange for BOTH users", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            const user2 = test.createUser(ContentGenerator.users.user());
+
+            const user1Doc = await sharedDocument.join(user1);
+            const user2Doc = await sharedDocument.join(user2);
+
+            const presenceCb1 = jest.fn();
+            const presenceCb2 = jest.fn();
+            user1Doc.onPresentChange(presenceCb1);
+            user2Doc.onPresentChange(presenceCb2);
+
+            // User1 pingPresent zuerst
+            user1Doc.pingPresent();
+
+            // User2 pingPresent -> broadcasts zu BEIDEN
+            user2Doc.pingPresent();
+
+            // User1 callback: 1x für eigenen ping + 1x für user2's ping = 2
+            expect(presenceCb1).toHaveBeenCalledTimes(2);
+
+            // User2 callback: 1x für user1's ping (user2 war schon in _users) + 1x für eigenen ping = 2
+            expect(presenceCb2).toHaveBeenCalledTimes(2);
+
+            // Letzte Presence-Liste für beide sollte 2 User enthalten
+            const lastPresence1 = presenceCb1.mock.calls[presenceCb1.mock.calls.length - 1][0];
+            const lastPresence2 = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0];
+            expect(lastPresence1).toHaveLength(2);
+            expect(lastPresence2).toHaveLength(2);
+        });
+
+
+        it("presence getter should return current presence list", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            const user2 = test.createUser(ContentGenerator.users.user());
+
+            await sharedDocument.join(user1);
+            await sharedDocument.join(user2);
+
+            // Vor pingPresent: leere Liste
+            expect(sharedDocument.presence).toHaveLength(0);
+
+            // Nach user1 pingPresent
+            sharedDocument.setPresence(user1);
+            expect(sharedDocument.presence).toHaveLength(1);
+
+            // Nach user2 pingPresent
+            sharedDocument.setPresence(user2);
+            expect(sharedDocument.presence).toHaveLength(2);
+
+            // Presence enthält die richtigen User-Daten
+            const hids = sharedDocument.presence.map(p => p.user._hid);
+            expect(hids).toContain(user1.getValuesSave()._hid);
+            expect(hids).toContain(user2.getValuesSave()._hid);
+        });
+
+
+        it("presence getter should be usable for explicit emit after pingPresent", async () => {
+            /**
+             * Dieser Test simuliert den Fix im Namespace:
+             * Nach pingPresent() wird room.presence explizit an den joinenden Socket gesendet.
+             * Das stellt sicher, dass der User die Presence-Daten bekommt, selbst wenn
+             * das broadcast-Event durch eine Race-Condition verloren geht.
+             */
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            const user1Doc = await sharedDocument.join(user1);
+
+            // pingPresent fügt user1 zur Presence hinzu
+            user1Doc.pingPresent();
+
+            // Der Namespace kann jetzt room.presence nutzen um die aktuelle Liste zu senden
+            const currentPresence = sharedDocument.presence;
+            expect(currentPresence).toHaveLength(1);
+            expect(currentPresence[0].user._hid).toBe(user1.getValuesSave()._hid);
+            expect(currentPresence[0].lastSeen).toBeInstanceOf(Date);
+        });
+
+
+        it("FIXED: subsequent pingPresent without sendUpdate should NOT broadcast", async () => {
+            /**
+             * Sichert ab: Wenn der Client alle 5s presence-ping sendet und der User
+             * bereits present ist, darf setPresence(user, false) NICHT broadcasten.
+             * Nur der initiale ping (neuer User) broadcastet.
+             */
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            const user1Doc = await sharedDocument.join(user1);
+
+            const presenceCb = jest.fn();
+            user1Doc.onPresentChange(presenceCb);
+
+            // Erster ping -> neuer User -> broadcast
+            user1Doc.pingPresent();
+            expect(presenceCb).toHaveBeenCalledTimes(1);
+
+            // Weitere pings -> User existiert schon -> KEIN broadcast (sendUpdate=false)
+            user1Doc.pingPresent();
+            user1Doc.pingPresent();
+            user1Doc.pingPresent();
+
+            // Immer noch nur 1x
+            expect(presenceCb).toHaveBeenCalledTimes(1);
+        });
+
+
+        it("third user joining should get presence of all three users", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            const user2 = test.createUser(ContentGenerator.users.user());
+            const user3 = test.createUser(ContentGenerator.users.user());
+
+            const user1Doc = await sharedDocument.join(user1);
+            const user2Doc = await sharedDocument.join(user2);
+            const user3Doc = await sharedDocument.join(user3);
+
+            // Alle pingen in der Reihenfolge wie sie joinen
+            user1Doc.pingPresent();
+            user2Doc.pingPresent();
+
+            const presenceCb3 = jest.fn();
+            user3Doc.onPresentChange(presenceCb3);
+
+            // User3 pingt -> neuer User -> broadcast an alle
+            user3Doc.pingPresent();
+
+            expect(presenceCb3).toHaveBeenCalledTimes(1);
+            const presenceList = presenceCb3.mock.calls[0][0];
+            expect(presenceList).toHaveLength(3);
+        });
+
+
+        it("FIXED: user leaving should remove from presence and update remaining users", async () => {
+            const sharedDocument = new SharedDocumentInstance("test", documentSchema);
+            sharedDocument.setInitialDocument(initialValues);
+
+            const user1 = test.createUser(ContentGenerator.users.user());
+            const user2 = test.createUser(ContentGenerator.users.user());
+
+            const user1Doc = await sharedDocument.join(user1);
+            const user2Doc = await sharedDocument.join(user2);
+
+            user1Doc.pingPresent();
+            user2Doc.pingPresent();
+
+            expect(sharedDocument.presence).toHaveLength(2);
+
+            const presenceCb2 = jest.fn();
+            user2Doc.onPresentChange(presenceCb2);
+
+            // User1 verlässt
+            sharedDocument.leave(user1);
+
+            // User2 bekommt Update: nur noch 1 User
+            expect(presenceCb2).toHaveBeenCalled();
+            const lastCall = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0];
+            expect(lastCall).toHaveLength(1);
+            expect(lastCall[0].user._hid).toBe(user2.getValuesSave()._hid);
+
+            // Presence getter auch aktuell
+            expect(sharedDocument.presence).toHaveLength(1);
+        });
+    });
 });

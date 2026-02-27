@@ -8,6 +8,7 @@ import SchemaBase from "../../system/schemas/SchemaBase.js";
 import User from "../../system/user/User.js";
 import jsonPatch from "fast-json-patch";
 import { createHash } from "crypto";
+import { stableStringify } from "herp-types/utils";
 import SharedDocumentUser from "./SharedDocumentUser.js";
 import { ValidationMode } from "../../system/schemas/ISchema.js";
 import Permission from "../../system/permissions/Permission.js";
@@ -58,6 +59,10 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
     get maxHistory() {
         return this._maxHistory;
+    }
+
+    get presence() {
+        return this._presence;
     }
 
     get permissionToChange() {
@@ -211,7 +216,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
 
     private _getStateHash(): string {
-        return createHash("sha256").update(JSON.stringify(this._document)).digest("hex").toString();
+        return createHash("sha256").update(stableStringify(this._document)).digest("hex").toString();
     }
 
 

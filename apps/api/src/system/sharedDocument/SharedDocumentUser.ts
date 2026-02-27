@@ -4,6 +4,7 @@ import type { IPatchClient, IPatchServer, PatchResult} from "herp-types";
 import User from "../../system/user/User.js";
 import SharedDocumentInstance from "./SharedDocumentInstance.js";
 import { createHash } from "crypto";
+import { stableStringify } from "herp-types/utils";
 import PermissionService from "../../system/permissions/PermissionService.js";
 import PermissionChecker from "../../system/permissions/PermissionChecker.js";
 import Role from "../../system/user/Role.js";
@@ -71,7 +72,8 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
             return;
         }
 
-        console.log("======== Sync Document ==========")
+        console.log("======== Sync Document ==========");
+        console.log(this._main.document);
 
         this._document = this._main.document;
         if (this._permissionCheckerToChange) {
@@ -306,7 +308,7 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
     }
 
     public getStateHash(): string {
-        return createHash("sha256").update(JSON.stringify(this._document)).digest("hex").toString();
+        return createHash("sha256").update(stableStringify(this._document)).digest("hex").toString();
     }
 
     public async loadPermissions() {

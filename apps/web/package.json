@@ -57,7 +57,8 @@
   "scripts": {
     "dev": "vite --open",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test": "vitest run"
   },
   "eslintConfig": {
     "extends": "react-app"
@@ -71,6 +72,7 @@
   "devDependencies": {
     "@testing-library/jest-dom": "^5.16.4",
     "@testing-library/react": "^13.3.0",
+    "@testing-library/react-hooks": "^8.0.1",
     "@types/classnames": "^2.3.1",
     "@types/crypto-js": "^4.2.2",
     "@types/jest": "28.1.6",
@@ -84,7 +86,9 @@
     "@types/react-select": "^5.0.0",
     "@types/react-test-renderer": "^18.0.0",
     "@types/yup": "^0.29.14",
+    "jsdom": "^28.1.0",
     "react-test-renderer": "^18.2.0",
-    "ts-loader": "^9.3.1"
+    "ts-loader": "^9.3.1",
+    "vitest": "^4.0.18"
   }
 }
