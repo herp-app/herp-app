@@ -1,24 +1,37 @@
 import { ConnectionDetails } from "../HerpConnect.js";
-import axios from "axios";
+import axios, { type AxiosResponse } from "axios";
 import * as Crypto from "node:crypto";
 import { RestApiQueryString } from "herp-types";
+import NodeCache from "node-cache";
 
 type RestOptions = {
     authentication?: boolean;
+}
+
+export interface RestCacheOptions {
+    /** Enable or disable the GET request cache. Default: true */
+    enabled?: boolean;
+    /** Time-to-live in seconds. Default: 1 */
+    ttl?: number;
 }
 
 export default class HerpRestApi {
 
     private _config: ConnectionDetails;
     private _uri: string;
+    private _cache: NodeCache;
+    private _cacheEnabled: boolean;
 
     /**
-     * 
-     * @param connectionDetails 
+     *
+     * @param connectionDetails
      */
-    constructor(connectionDetails: ConnectionDetails) {
+    constructor(connectionDetails: ConnectionDetails, cacheOptions?: RestCacheOptions) {
         this._config = connectionDetails;
-        this._uri = `${connectionDetails.host}:${connectionDetails.port}${connectionDetails.routePrefix ? connectionDetails.routePrefix : ""}`
+        this._uri = `${connectionDetails.host}:${connectionDetails.port}${connectionDetails.routePrefix ? connectionDetails.routePrefix : ""}`;
+        this._cacheEnabled = cacheOptions?.enabled ?? true;
+        const ttl = cacheOptions?.ttl ?? 1;
+        this._cache = new NodeCache({ stdTTL: ttl, checkperiod: ttl * 2, useClones: false });
     }
 
 
@@ -76,15 +89,30 @@ export default class HerpRestApi {
      */
     public async get<T>(path: string, params?: RestApiQueryString) {
         const queryString = this._toQueryString(params ?? {});
+        const cacheKey = path + queryString;
+
+        if (this._cacheEnabled) {
+            const cached = this._cache.get<AxiosResponse<T>>(cacheKey);
+            if (cached !== undefined) {
+                return cached;
+            }
+        }
+
         const result = await axios.get<T>(this._uri + path + queryString, {
             headers: {
                 Authorization: this._apiSignature("get", this._config.routePrefix + path + this._encodeUri(queryString)),
             },
         });
+
+        if (this._cacheEnabled) {
+            this._cache.set(cacheKey, result);
+        }
+
         return result;
     }
 
     public async post<T>(path: string, content: any, options?: RestOptions) {
+        this._cache.flushAll();
         const result = await axios.post<T>(this._uri + path, content, {
             headers: {
                 Authorization: options?.authentication ? "" : this._apiSignature("post", this._config.routePrefix + path),
@@ -95,6 +123,7 @@ export default class HerpRestApi {
     }
 
     public async put<T>(path: string, content: any) {
+        this._cache.flushAll();
         const result = await axios.put<T>(this._uri + path, content, {
             headers: {
                 Authorization: this._apiSignature("put", this._config.routePrefix + path),
@@ -105,6 +134,7 @@ export default class HerpRestApi {
     }
 
     public async delete<T>(path: string) {
+        this._cache.flushAll();
         const result = await axios.delete<T>(this._uri + path, {
             headers: {
                 Authorization: this._apiSignature("delete", this._config.routePrefix + path),
@@ -112,5 +142,9 @@ export default class HerpRestApi {
         });
 
         return result;
+    }
+
+    public clearCache(): void {
+        this._cache.flushAll();
     }
 }

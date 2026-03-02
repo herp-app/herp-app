@@ -26,7 +26,13 @@ export interface IServiceConfiguration<C = {}> {
 }
 
 export interface IHerpServiceOptions {
-    configurationPath?: string  
+    configurationPath?: string;
+    cache?: {
+        /** Enable or disable the GET request cache. Default: true */
+        enabled?: boolean;
+        /** Time-to-live in seconds. Default: 1 */
+        ttl?: number;
+    };
 }
 
 export default class HerpService<ServiceConfiguration = {}> {
@@ -74,7 +80,9 @@ export default class HerpService<ServiceConfiguration = {}> {
             }
         });
 
-        this._connector = new HerpConnect(this._configuration.get().connection);
+        this._connector = new HerpConnect(this._configuration.get().connection, {
+            cache: options?.cache,
+        });
 
         this._service = new HerpServiceInstance(this._connector, 
             //@ts-ignore
@@ -106,6 +114,21 @@ export default class HerpService<ServiceConfiguration = {}> {
         restartTask.onStart(async () => {
             process.exit(0);
         });
+
+        // Clear Cache task (only when cache is enabled)
+        const cacheEnabled = options?.cache?.enabled ?? true;
+        if (cacheEnabled) {
+            const clearCacheTask = this.task({
+                name: "clear-cache",
+                title: "Clear Cache",
+                path: "/clear-cache",
+            });
+
+            clearCacheTask.onStart(async () => {
+                this._connector.clearCache();
+                return { data: null, done: true };
+            });
+        }
     }
 
     public routes(register: (instance: FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger, FastifyTypeProvider>) => void) {
