@@ -995,16 +995,18 @@ describe("SharedDocument Client Battle Proof Tests", () => {
             expect(doc.version).toBe(1);
         });
 
-        it("client update followed by different server version should sync", () => {
+        it("client update followed by different server version should correct via pre-optimistic fallback", () => {
             const { socket, doc } = createSetup();
+            const onChange = jest.fn();
             const initial = { name: "test", count: 0 };
             initDocument(socket, initial);
+            doc.onChange(onChange);
             socket.clearEmitted();
 
             // Client updates optimistically
             doc.update({ name: "clientUpdate", count: 0 });
 
-            // Server sends back a DIFFERENT document (schema validation modified it)
+            // Server sends back DIFFERENT operations (schema validation modified it)
             const serverDoc = { name: "server-modified", count: 0 };
             socket.trigger("document-patch", {
                 fromVersion: 0,
@@ -1013,9 +1015,64 @@ describe("SharedDocument Client Battle Proof Tests", () => {
                 integrityCheck: hashDocument(serverDoc),
             });
 
-            // Hash mismatch → should request sync
+            // Should NOT request sync — pre-optimistic fallback resolves it
             const syncRequests = socket.getEmitted("sync-1");
-            expect(syncRequests.length).toBe(1);
+            expect(syncRequests.length).toBe(0);
+            // Document should be corrected to server's authoritative version
+            expect(doc.document).toEqual(serverDoc);
+            // onChange should fire exactly once (for the correction)
+            expect(onChange).toHaveBeenCalledTimes(1);
+        });
+
+        it("echo with server-added fields should correct document without sync", () => {
+            const { socket, doc } = createSetup();
+            const initial = { name: "test", count: 0 };
+            initDocument(socket, initial);
+            socket.clearEmitted();
+
+            // Client updates name
+            doc.update({ name: "updated", count: 0 });
+
+            // Server's schema added a default field during validation
+            const serverDoc = { name: "updated", count: 0, extra: "default" };
+            socket.trigger("document-patch", {
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [
+                    { op: "replace", path: "/name", value: "updated" },
+                    { op: "add", path: "/extra", value: "default" },
+                ],
+                integrityCheck: hashDocument(serverDoc),
+            });
+
+            expect(socket.getEmitted("sync-1").length).toBe(0);
+            expect(doc.document).toEqual(serverDoc);
+        });
+
+        it("subsequent patches after echo correction should apply normally", () => {
+            const { socket, doc } = createSetup();
+            const initial = { name: "test", count: 0 };
+            initDocument(socket, initial);
+
+            // Client updates optimistically
+            doc.update({ name: "clientVersion", count: 0 });
+
+            // Server echo with modified operations
+            const serverDocV1 = { name: "server-modified", count: 0 };
+            socket.trigger("document-patch", {
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ op: "replace", path: "/name", value: "server-modified" }],
+                integrityCheck: hashDocument(serverDocV1),
+            });
+            socket.clearEmitted();
+
+            // Another client sends a patch at version 1 → should apply normally
+            const serverDocV2 = { name: "server-modified", count: 42 };
+            sendPatch(socket, 1, 2, serverDocV1, serverDocV2);
+
+            expect(socket.getEmitted("sync-1").length).toBe(0);
+            expect(doc.document).toEqual(serverDocV2);
         });
 
         it("multiple rapid updates should each emit a patch", () => {

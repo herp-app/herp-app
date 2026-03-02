@@ -18,6 +18,7 @@ export default class SharedDocument<F = unknown> {
     protected _socket: Socket;
 
     protected _document: F;
+    private _preOptimisticDocument: F | null = null;
     protected _presence: ISyncDocumentPresent[] = [];
     private _version: number = 0;
     private _presencePing: NodeJS.Timeout;
@@ -115,9 +116,37 @@ export default class SharedDocument<F = unknown> {
                 }
             }
 
-            // Patch already applied:
-            if (patch.toVersion === this._version && this._hashState(this._document) === patch.integrityCheck) {
-                return;
+            // Patch already applied (optimistic update echo):
+            if (patch.toVersion === this._version) {
+                if (this._hashState(this._document) === patch.integrityCheck) {
+                    this._preOptimisticDocument = null;
+                    return;
+                }
+
+                // Hash mismatch — server schema validation modified the document.
+                // Apply server's authoritative operations to the pre-optimistic document.
+                if (this._preOptimisticDocument) {
+                    try {
+                        const serverDocument = applyPatch(
+                            structuredClone(this._preOptimisticDocument),
+                            patch.operations,
+                        ).newDocument;
+
+                        if (this._hashState(serverDocument) === patch.integrityCheck) {
+                            this._document = serverDocument;
+                            this._preOptimisticDocument = null;
+
+                            for (const cb of this._callbacks.onChange) {
+                                cb(this._document);
+                            }
+                            return;
+                        }
+                    } catch (e) {
+                        // Fall through to sync
+                    }
+                }
+
+                this._preOptimisticDocument = null;
             }
 
             // request sync
@@ -188,6 +217,8 @@ export default class SharedDocument<F = unknown> {
 
     public update(document: F) {
         if (this._isLeft || !this._document) return;
+
+        this._preOptimisticDocument = structuredClone(this._document);
 
         const patches = compare(this._document, document);
 

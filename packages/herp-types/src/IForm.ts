@@ -51,7 +51,7 @@ export interface IFormState {
     }>;
     user: IUser;
     name: string;
-    hid: HerpId;
+    _hid: HerpId;
     layouts?: LayoutField;
     renderedFields: FormFieldStates;
     initialValues: IValues;

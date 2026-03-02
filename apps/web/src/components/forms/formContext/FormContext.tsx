@@ -1,5 +1,5 @@
 import type { IUser } from 'herp-types';
-import type { FieldPath, FormFieldStates, IFormFieldState, IFormState, ISchema, IValues } from 'herp-types';
+import type { FieldPath, FormFieldStates, IFormFieldState, IFormState, ISchema, IValues, IFieldMultiple } from 'herp-types';
 import React, { useCallback, useEffect } from 'react';
 import { createContainer, getUntrackedObject } from 'react-tracked';
 import * as _ from "lodash";
@@ -400,8 +400,8 @@ const reducer = (state: IFormState , action: InternalAction): IFormState => {
                     break;
                 }
                 generateFieldState({
-                    field: field.items,
-                    value: action.value ? action.value : "", 
+                    field: (field as IFieldMultiple).items,
+                    value: action.value ? action.value : "",
                     path: [...action.fieldPath, arrayEntries.length.toString()],
                     renderedFieldsStates: draftState.renderedFields,
                     schemaPath: [...action.schemaPath, "items"],

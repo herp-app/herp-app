@@ -17,8 +17,8 @@ export default class FormCollaboration<F = unknown> extends SharedDocument {
     public getDocument(): F {
         let output = {};
         if (this._document && this._document["renderedFields"]) {
-            for (const [fieldName, fieldData] of Object.entries(this._document["renderedFields"])) {
-                if (!fieldData["excluded"] && fieldData["value"]) {
+            for (const [fieldName, fieldData] of Object.entries(this._document["renderedFields"] as Record<string, any>)) {
+                if (!fieldData["excluded"] && "value" in fieldData) {
                     _.set(output, fieldName, fieldData["value"]);
                 }
             }
@@ -27,15 +27,17 @@ export default class FormCollaboration<F = unknown> extends SharedDocument {
     }
 
     public alterDocument(doc: Partial<F>) {
+        if (this.isLeft) return;
         if (this._document && this._document["renderedFields"]) {
             if (this._alterDocumentTimeout) {
                 clearTimeout(this._alterDocumentTimeout);
                 this._alterDocumentTimeout = undefined;
             }
             this._alterDocumentTimeout = setTimeout(() => {
-                this._socket.emit("set-values", doc);
+                if (!this.isLeft) {
+                    this._socket.emit("set-values", doc);
+                }
             }, 200);
-            
         }
     }
 

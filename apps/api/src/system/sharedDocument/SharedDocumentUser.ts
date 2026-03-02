@@ -72,9 +72,6 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
             return;
         }
 
-        console.log("======== Sync Document ==========");
-        console.log(this._main.document);
-
         this._document = this._main.document;
         if (this._permissionCheckerToChange) {
             this._document = this._permissionCheckerToRead.applyPermissionOnContent(this._main.document);
