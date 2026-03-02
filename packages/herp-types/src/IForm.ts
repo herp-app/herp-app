@@ -68,7 +68,7 @@ export interface IFormState {
 }
 
 export interface IFormFieldState {
-    hid: HerpId; // id of the field
+    _hid: HerpId; // id of the field
     initialValue: unknown; // initial loaded value
     value: unknown; // actual value of the field
     touched: boolean; // holds information if the user focused the field

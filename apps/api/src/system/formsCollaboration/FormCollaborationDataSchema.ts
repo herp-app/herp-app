@@ -1,6 +1,7 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
 import type { IFormFieldState } from "herp-types";
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import _ from 'lodash';
 import Schema from "../schemas/Schema.js";
 import FieldUnknown from "../fields/fields/FieldUnknown.js";
@@ -97,13 +98,6 @@ export default class FormCollaborationDataSchema extends Schema {
                 }
             },
         },
-        hid: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "string",
-            name: "hid",
-            label: "Herp ID",
-        },
         path: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
@@ -146,7 +140,8 @@ export default class FormCollaborationDataSchema extends Schema {
             fieldType: "unknown",
             name: "field",
             label: "Field",
-        },   
+            optional: true,
+        },
         initialValue: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
@@ -168,12 +163,12 @@ export default class FormCollaborationDataSchema extends Schema {
     constructor() {
         super("FormCollaborationData");
 
-        this.setField("initialValues", new FieldUnknown({
+        this.setField("initialContent", new FieldUnknown({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "unknown",
-            name: "initialValues",
-            label: "Initial Values",
+            name: "initialContent",
+            label: "Initial Content",
             optional: true,
         }));
 
@@ -212,9 +207,9 @@ export default class FormCollaborationDataSchema extends Schema {
      * @return {*}  {Form}
      * @memberof FormSchema
      */
-    build(data: IValues, dataBeforeUpdate?: IValues): FormCollaborationData {
+    build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): FormCollaborationData {
         let initialData: IFormCollaborationData = {
-            initialValues: {},
+            initialContent: {},
             collaborators: [],
             renderedFields: {},
         }
@@ -227,13 +222,13 @@ export default class FormCollaborationDataSchema extends Schema {
         }
 
 
-        let fieldsValues = super.build(data, dataBeforeUpdate ?? initialData).values as IFormCollaborationData;
+        let fieldsValues = super.build(data, dataBeforeUpdate ?? initialData, options).values as IFormCollaborationData;
 
         if (data.renderedFields && typeof data.renderedFields === "object") {
             fieldsValues.renderedFields = {};
             for (const [path, value] of Object.entries(data.renderedFields)) {
                 try {
-                    const fieldState = this._renderedFieldsSchema.build(value, undefined, {keepEmptyValues: true});
+                    const fieldState = this._renderedFieldsSchema.build(value, undefined, {keepEmptyValues: true, validationMode: options?.validationMode});
                     fieldsValues.renderedFields[path] = fieldState.getValuesSave() as unknown as IFormFieldState;
                 } catch (e) {
                     console.log("Validation error", e);
@@ -242,7 +237,7 @@ export default class FormCollaborationDataSchema extends Schema {
         }
 
 
-        
+
         return new FormCollaborationData(fieldsValues, this);
     }
 }

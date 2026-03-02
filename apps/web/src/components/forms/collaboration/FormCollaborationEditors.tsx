@@ -14,17 +14,13 @@ export default memo(function FormCollaborationEditors (props: Props) {
     const { collaborationId, formId } = props;
 
     const {renderedFields, initialValues} = useFormState();
-    const [, presence] = useFormCollaboration({
-        formId: formId.toString(), 
-        collaborationId, 
+    const { presence } = useFormCollaboration({
+        formId: formId.toString(),
+        collaborationId,
         initialContent: JSON.parse(JSON.stringify({
-            initialValues,
+            initialContent: initialValues,
             renderedFields,
             collaborators: [],
-            meta: {
-                formId: formId.toString(),
-                collaborationId,
-            }
         })),
     });
 

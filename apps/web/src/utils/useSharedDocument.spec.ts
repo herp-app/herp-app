@@ -637,7 +637,7 @@ describe("useSharedDocument Battle Proof Tests", () => {
             expect(result.current.document).toEqual(serverDoc);
         });
 
-        it("server modification of optimistic update should trigger sync", () => {
+        it("server modification of optimistic update should correct document via pre-optimistic fallback", () => {
             const { result } = renderHook(() =>
                 useSharedDocument<TestDoc>({ namespace: "/test" })
             );
@@ -655,7 +655,7 @@ describe("useSharedDocument Battle Proof Tests", () => {
             });
             mockEmit.mockClear();
 
-            // Server sends back a DIFFERENT document (schema validation modified it)
+            // Server sends back DIFFERENT operations (schema validation modified the document)
             const serverDoc = { name: "server-modified", count: 0 };
             act(() => {
                 mockSocket.trigger("document-patch", {
@@ -666,8 +666,84 @@ describe("useSharedDocument Battle Proof Tests", () => {
                 });
             });
 
-            // Hash mismatch → should request sync
-            expect(mockEmit).toHaveBeenCalledWith("sync-1", expect.any(String));
+            // Should NOT request sync — pre-optimistic fallback resolves the mismatch
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.any(String));
+            // Document should be corrected to the server's authoritative version
+            expect(result.current.document).toEqual(serverDoc);
+        });
+
+        it("echo with server-added fields should correct document without sync", () => {
+            interface ExtendedDoc { name: string; count: number; extra?: string }
+            const { result } = renderHook(() =>
+                useSharedDocument<ExtendedDoc>({ namespace: "/test" })
+            );
+
+            const initial: ExtendedDoc = { name: "test", count: 0 };
+            act(() => {
+                mockSocket.trigger("document-init", { version: 0, document: initial });
+            });
+
+            // Client updates name
+            act(() => {
+                result.current.updateDocument((doc) => {
+                    doc.name = "updated";
+                });
+            });
+            mockEmit.mockClear();
+
+            // Server's schema added a default "extra" field during validation
+            const serverDoc: ExtendedDoc = { name: "updated", count: 0, extra: "default" };
+            act(() => {
+                mockSocket.trigger("document-patch", {
+                    fromVersion: 0,
+                    toVersion: 1,
+                    operations: [
+                        { op: "replace", path: "/name", value: "updated" },
+                        { op: "add", path: "/extra", value: "default" },
+                    ],
+                    integrityCheck: hashDocument(serverDoc),
+                });
+            });
+
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.any(String));
+            expect(result.current.document).toEqual(serverDoc);
+        });
+
+        it("subsequent patches after echo correction should apply normally", () => {
+            const { result } = renderHook(() =>
+                useSharedDocument<TestDoc>({ namespace: "/test" })
+            );
+
+            const initial = { name: "test", count: 0 };
+            act(() => {
+                mockSocket.trigger("document-init", { version: 0, document: initial });
+            });
+
+            // Client optimistically updates
+            act(() => {
+                result.current.updateDocument((doc) => {
+                    doc.name = "clientVersion";
+                });
+            });
+
+            // Server echo with modified operations
+            const serverDocV1 = { name: "server-modified", count: 0 };
+            act(() => {
+                mockSocket.trigger("document-patch", {
+                    fromVersion: 0,
+                    toVersion: 1,
+                    operations: [{ op: "replace", path: "/name", value: "server-modified" }],
+                    integrityCheck: hashDocument(serverDocV1),
+                });
+            });
+            mockEmit.mockClear();
+
+            // Another client sends a patch at version 1 → should apply normally
+            const serverDocV2 = { name: "server-modified", count: 42 };
+            act(() => sendPatch(1, 2, serverDocV1, serverDocV2));
+
+            expect(mockEmit).not.toHaveBeenCalledWith("sync-1", expect.any(String));
+            expect(result.current.document).toEqual(serverDocV2);
         });
     });
 

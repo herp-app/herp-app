@@ -1,4 +1,5 @@
 import type { IValues } from "../system/fields/BaseCollection.js";
+import type { ISchema } from "herp-types";
 import FormCollaboration from "../system/formsCollaboration/FormCollaboration.js";
 import FormCollaborationService from "../system/formsCollaboration/FormCollaborationService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
@@ -8,6 +9,7 @@ import FormService from "../system/forms/FormService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import EntityService from "../system/entities/EntityService.js";
+import ContentService from "../system/content/ContentService.js";
 
 export interface IFormEditor {
     userId: HerpId;
@@ -131,6 +133,16 @@ class FormCollaborationResolver {
                 actions: ["update"]
             });
             collaboration.setPermissionContentChange(contentUpdatePermission);
+        }
+
+        if (!collaboration.contentFieldSchema) {
+            try {
+                const contentSchema = ContentService.getInstance()
+                    .getContentSchemaByName(formBundle.name, formEntity.name);
+                collaboration.setContentFieldSchema(contentSchema.getDefinition() as unknown as ISchema);
+            } catch (e) {
+                // Content schema not available — setValues will fall back to forEachValueDeep
+            }
         }
 
         // Trigger Collaboration Events:

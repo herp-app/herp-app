@@ -48,7 +48,12 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                 });
         
                 userDoc.pingPresent();
-                
+
+                // Explicitly emit current presence to the joining socket.
+                // The broadcast from pingPresent() may be lost due to a race condition:
+                // the client's presence-update listener might not be registered yet.
+                socket.emit("presence-update", room.presence);
+
                 // first Room opener can send default document state. Server will use this as the starting point of single source of truth
                 // you can still set document before on server side and then document-default will be ignored.
                 socket.on("document-default", (document) => {
@@ -69,8 +74,6 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
         
                 socket.on("sync-1", (clientStateHash) => {
                     if (userDoc.getDocument()) {
-                        const doc = userDoc.getDocument();
-                        const hash = userDoc.getStateHash();
                         if (userDoc.getStateHash() !== clientStateHash) {
                             socket.emit("sync-2", {version: userDoc.version, document: userDoc.getDocument()});
                         }
@@ -81,8 +84,8 @@ export default class FormCollaborationNamespace extends NamespaceSocket<FormColl
                     userDoc.pingPresent();
                 });
     
-                socket.on("set-values", () => {
-                    userDoc.setValues({_hid: ""});
+                socket.on("set-values", (values) => {
+                    userDoc.setValues(values);
                 });
         
                 // Disconnecting

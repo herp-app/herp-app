@@ -1,4 +1,5 @@
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
+import type { ISchema } from "herp-types";
 import Permission from "../permissions/Permission.js";
 import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
 import User from "../user/User.js";
@@ -11,9 +12,18 @@ import type HerpId from "../utils/idProvider/IdProvider.js";
 
 export default class FormCollaboration extends SharedDocumentInstance<IFormCollaborationData, FormCollaborationUser> {
 
+    private _contentFieldSchema?: ISchema;
     private _permissionContentChange?: Permission;
     private _permissionContentRead?: Permission;
     
+    get contentFieldSchema() {
+        return this._contentFieldSchema;
+    }
+
+    public setContentFieldSchema(schema: ISchema) {
+        this._contentFieldSchema = schema;
+    }
+
     get permissionContentChange() {
         return this._permissionContentChange;
     }

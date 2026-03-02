@@ -1,8 +1,11 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
+import type { FormFieldStates, IValues as IValuesBase } from "herp-types";
+import type FormCollaboration from "./FormCollaboration.js";
 import SharedDocumentUser from "../sharedDocument/SharedDocumentUser.js";
 import Permission from "../permissions/Permission.js";
 import { forEachValueDeep } from "../utils/helper.js";
+import { schemaRunner } from "herp-types/utils";
 import jsonPatch from "fast-json-patch";
 import PermissionService from "../permissions/PermissionService.js";
 import PermissionChecker from "../permissions/PermissionChecker.js";
@@ -14,23 +17,80 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
     private _permissionCheckerContentRead: PermissionChecker;
 
 
+    private get _collaboration(): FormCollaboration {
+        return this._main as unknown as FormCollaboration;
+    }
+
     public setValues(values: IValues) {
         let newDocument = this.getDocument() as IFormCollaborationData;
 
-        forEachValueDeep(values, (value, path) => {
+        if (!newDocument.renderedFields) {
+            newDocument.renderedFields = {};
+        }
 
-            if (newDocument.renderedFields && newDocument.renderedFields[path.join(".")]) {
-                newDocument.renderedFields[path.join(".")].value = value;
-                const userInEditors = newDocument.renderedFields[path.join(".")].edits.find(u => u.userId === this.user._hid.toString());
+        const contentSchema = this._collaboration?.contentFieldSchema;
+
+        if (contentSchema) {
+            // Generate proper field states using schema (handles document, multiple, block types)
+            const generatedFields: FormFieldStates = {};
+            schemaRunner({
+                schema: contentSchema,
+                values: values as IValuesBase,
+                path: [],
+                renderedFieldsStates: generatedFields,
+            });
+
+            for (const [fieldPath, generatedState] of Object.entries(generatedFields)) {
+                if (newDocument.renderedFields[fieldPath]) {
+                    // Existing field: update value only, preserve metadata (edits, focus, touched, etc.)
+                    newDocument.renderedFields[fieldPath].value = generatedState.value;
+                } else {
+                    // New field: use schema-generated state
+                    newDocument.renderedFields[fieldPath] = generatedState;
+                }
+
+                // Add user to edits for non-excluded fields
+                if (!generatedState.excluded) {
+                    const userInEditors = newDocument.renderedFields[fieldPath].edits.find(u => u.userId === this.user._hid.toString());
+                    if (!userInEditors) {
+                        newDocument.renderedFields[fieldPath].edits.push({
+                            userId: this.user._hid.toString()
+                        });
+                    }
+                }
+            }
+        } else {
+            // Fallback: flat field state generation when no schema is available
+            forEachValueDeep(values, (value, path) => {
+                const fieldPath = path.join(".");
+
+                if (newDocument.renderedFields[fieldPath]) {
+                    newDocument.renderedFields[fieldPath].value = value;
+                } else {
+                    newDocument.renderedFields[fieldPath] = {
+                        changed: false,
+                        edits: [],
+                        error: "",
+                        errorShow: false,
+                        excluded: false,
+                        focus: [],
+                        path: path,
+                        schemaPath: path,
+                        touched: false,
+                        initialValue: value,
+                        value: value,
+                    } as any;
+                }
+
+                const userInEditors = newDocument.renderedFields[fieldPath].edits.find(u => u.userId === this.user._hid.toString());
                 if (!userInEditors) {
-                    newDocument.renderedFields[path.join(".")].edits.push({
+                    newDocument.renderedFields[fieldPath].edits.push({
                         userId: this.user._hid.toString()
                     });
                 }
+            });
+        }
 
-            }
-        });
-        
         const userInCollaborators = newDocument.collaborators.find(u => u.user._hid === this.user._hid.toString());
         if (!userInCollaborators) {
             newDocument.collaborators.push({
@@ -40,7 +100,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         }
 
         var operations = jsonPatch.compare(this.getDocument(), newDocument);
-        
+
         this.patch({
             fromVersion: this.version,
             toVersion: this.version + 1,

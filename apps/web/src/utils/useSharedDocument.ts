@@ -23,6 +23,7 @@ export function useSharedDocument<T extends object>(
 
   // Refs to store and manage document state outside React
   const documentRef = useRef<T>(defaultDocument as T);
+  const preOptimisticDocRef = useRef<T | null>(null);
   const presenceRef = useRef<ISyncDocumentPresent[]>([]);
   const patchVersionRef = useRef(0);
   const observerRef = useRef<jsonPatch.Observer<T> | null>(
@@ -100,8 +101,34 @@ export function useSharedDocument<T extends object>(
       }
 
       // Patch already applied (optimistic update echo):
-      if (patch.toVersion === patchVersionRef.current && hashState(documentRef.current) === patch.integrityCheck) {
-        return;
+      if (patch.toVersion === patchVersionRef.current) {
+        if (hashState(documentRef.current) === patch.integrityCheck) {
+          preOptimisticDocRef.current = null;
+          return;
+        }
+
+        // Hash mismatch — server schema validation modified the document.
+        // Apply server's authoritative operations to the pre-optimistic document.
+        if (preOptimisticDocRef.current) {
+          try {
+            const serverDocument = jsonPatch.applyPatch(
+              structuredClone(preOptimisticDocRef.current),
+              patch.operations,
+            ).newDocument;
+
+            if (hashState(serverDocument) === patch.integrityCheck) {
+              documentRef.current = serverDocument as T;
+              observerRef.current = jsonPatch.observe(documentRef.current);
+              preOptimisticDocRef.current = null;
+              notifySubscribers();
+              return;
+            }
+          } catch (e) {
+            // Fall through to sync
+          }
+        }
+
+        preOptimisticDocRef.current = null;
       }
 
       // request sync
@@ -160,6 +187,8 @@ export function useSharedDocument<T extends object>(
   // Function to mutate the document
   const updateDocument = useCallback((updater: (doc: T) => void) => {
     if (!documentRef.current || !observerRef.current) return;
+
+    preOptimisticDocRef.current = structuredClone(documentRef.current);
 
     const copy = structuredClone((documentRef.current));
     updater(copy);

@@ -1,44 +1,47 @@
-import type { IValues} from "herp-types";
-import type { FormFieldStates } from "herp-types";
+import type { IValues, FormFieldStates, ISyncDocumentPresent } from "herp-types";
 import type { IUser } from "herp-types";
 import { useFormDispatch, useFormOnChange } from "../../components/forms/formContext/FormContext";
-import { useSyncedDocument } from "../useSyncDocument";
-import { useEffect } from "react";
+import { useSharedDocument } from "../useSharedDocument";
+import { useCallback, useEffect } from "react";
+import useSocketConnection from "./useSocketConnection";
 
-export interface IFormStateShared {
-    [member: string]: {};
-    meta: {        
-        collaborationId?: string;
-        formId: string;
-    }
+
+/**
+ * Matches the backend IFormCollaborationData shape.
+ */
+export interface IFormCollaborationDocument {
+    _hid?: string;
     renderedFields: FormFieldStates;
     collaborators: Array<{
         user: IUser;
+        lastSeen?: Date;
     }>;
-    initialValues: IValues;
+    initialContent?: IValues;
 }
+
 
 export default function useFormCollaboration(
     params: {
-        formId: string, 
-        collaborationId: string, 
-        initialContent?: IFormStateShared
+        formId: string,
+        collaborationId: string,
+        initialContent?: IFormCollaborationDocument
     }
-): [
-    IFormStateShared, 
-    {user: IUser}[],
-] {
+): {
+    document: IFormCollaborationDocument;
+    presence: ISyncDocumentPresent[];
+    setValues: (values: IValues) => void;
+} {
     const {collaborationId, initialContent} = params;
     const dispatchForm = useFormDispatch();
+    const [, emit] = useSocketConnection("/formCollaboration/" + collaborationId);
 
-    const { document, updateDocument, presence } = useSyncedDocument<IFormStateShared>({
-        namespace: "/formCollaboration/" + collaborationId, // optional
+    const { document, updateDocument, presence } = useSharedDocument<IFormCollaborationDocument>({
+        namespace: "/formCollaboration/" + collaborationId,
         defaultDocument: initialContent,
         presence: true,
     });
 
     useEffect(() => {
-
         if (document && document.renderedFields && document.collaborators) {
             dispatchForm({
                 type: "SET_RENDERED_FIELDS",
@@ -49,7 +52,7 @@ export default function useFormCollaboration(
     }, [document, dispatchForm]);
 
     useFormOnChange((formState) => {
-        updateDocument((doc)=> {
+        updateDocument((doc) => {
             doc.renderedFields = formState.renderedFields;
             doc.collaborators = formState.collaborators;
         });
@@ -59,8 +62,12 @@ export default function useFormCollaboration(
         dispatchForm({
             type: "SET_PRESENCE",
             users: presence,
-        })
+        });
     }, [presence, dispatchForm]);
-    
-    return [document, presence];
+
+    const setValues = useCallback((values: IValues) => {
+        emit("set-values", values);
+    }, [emit]);
+
+    return { document, presence, setValues };
 }

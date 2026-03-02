@@ -1,5 +1,6 @@
-import { omit } from "lodash";
+import _ from "lodash";
 import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
+import { ValidationMode } from "../schemas/ISchema.js";
 import { deepOmit } from "../utils/helper.js";
 
 describe("FormCollaborationDataSchema", () => {
@@ -8,9 +9,9 @@ describe("FormCollaborationDataSchema", () => {
         const schema = new FormCollaborationDataSchema();
         const values = schema.build({});
 
-        expect(omit(values.getValuesSave(), "_hid")).toEqual({
+        expect(_.omit(values.getValuesSave(), "_hid")).toEqual({
             collaborators: [],
-            initialValues: {},
+            initialContent: {},
             renderedFields: {},
         });
         expect(values.getValuesSave()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
@@ -28,7 +29,6 @@ describe("FormCollaborationDataSchema", () => {
                 errorShow: true,
                 excluded: false,
                 focus: [],
-                hid: "Field__string.6278e9e7577d524aeb1675f8",
                 initialValue: "Joe Doe",
                 path: ["title"],
                 schemaPath: ["title"],
@@ -47,9 +47,92 @@ describe("FormCollaborationDataSchema", () => {
 
         expect(deepOmit(values.getValuesSave(), ["_hid"])).toEqual({
             collaborators: [],
-            initialValues: {},
+            initialContent: {},
             renderedFields,
         });
         expect(values.getValuesSave()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
+    });
+
+    it("should validate renderedFields without field property", () => {
+        const schema = new FormCollaborationDataSchema();
+        const renderedFields = {
+            title: {
+                changed: true,
+                edits: [],
+                errorShow: false,
+                excluded: false,
+                focus: [],
+                initialValue: "Joe Doe",
+                path: ["title"],
+                schemaPath: ["title"],
+                touched: true,
+                value: "Jane Doe",
+            }
+        };
+
+        const values = schema.build({
+            renderedFields,
+        });
+
+        expect(deepOmit(values.getValuesSave(), ["_hid"])).toEqual({
+            collaborators: [],
+            initialContent: {},
+            renderedFields,
+        });
+    });
+
+    it("should forward validationMode to renderedFields schema", () => {
+        const schema = new FormCollaborationDataSchema();
+        const renderedFields = {
+            title: {
+                changed: true,
+                path: ["title"],
+                schemaPath: ["title"],
+                touched: false,
+                errorShow: false,
+            }
+        };
+
+        // In update mode, missing non-optional fields should not cause errors
+        const values = schema.build(
+            { renderedFields },
+            undefined,
+            { validationMode: ValidationMode.update }
+        );
+
+        const result = values.getValuesSave().renderedFields as Record<string, any>;
+        expect(result).toHaveProperty("title");
+        expect(result.title.changed).toBe(true);
+    });
+
+    it("should reject invalid renderedFields type", () => {
+        const schema = new FormCollaborationDataSchema();
+
+        expect(() => schema.build({
+            renderedFields: "invalid",
+        })).toThrow("renderedFields not an object");
+    });
+
+    it("should handle collaborators", () => {
+        const schema = new FormCollaborationDataSchema();
+        const collaborators = [
+            { user: { _hid: "User.123", email: "test@example.com" }, lastSeen: new Date() }
+        ];
+
+        const values = schema.build({ collaborators });
+
+        const result = values.getValuesSave().collaborators as any[];
+        expect(result).toHaveLength(1);
+        expect(result[0].user).toEqual(collaborators[0].user);
+        expect(result[0].lastSeen).toBeDefined();
+    });
+
+    it("should handle initialContent", () => {
+        const schema = new FormCollaborationDataSchema();
+        const initialContent = { title: "Test" };
+
+        const values = schema.build({ initialContent });
+
+        expect(values.getValuesSave().initialContent).toEqual(initialContent);
     });
 });
