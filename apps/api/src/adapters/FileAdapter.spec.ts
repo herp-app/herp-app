@@ -229,6 +229,47 @@ value: 5`;
         expect(writtenDataWithoutSpace).toBe(expectedWithoutSpace);
     });
 
+    describe('findFile', () => {
+
+        it('should find a file by matching identifiers', async () => {
+            const result = await FileAdapter.getInstance().findFile(path, { type: 'entity', name: 'todo' });
+
+            expect(result).not.toBeNull();
+            expect(result!.data).toStrictEqual(fileContentObject);
+        });
+
+
+        it('should find a specific document in a multi-document file', async () => {
+            const result = await FileAdapter.getInstance().findFile(path, { type: 'bundle', value: 5 });
+
+            expect(result).not.toBeNull();
+            expect(result!.data).toStrictEqual({ type: 'bundle', value: 5 });
+        });
+
+
+        it('should return null when no match is found', async () => {
+            const result = await FileAdapter.getInstance().findFile(path, { type: 'nonexistent' });
+
+            expect(result).toBeNull();
+        });
+
+
+        it('should return null for non-existent directory', async () => {
+            const result = await FileAdapter.getInstance().findFile('non/existing/dir/', { type: 'entity' });
+
+            expect(result).toBeNull();
+        });
+
+
+        it('should find files in subdirectories (recursive)', async () => {
+            const result = await FileAdapter.getInstance().findFile(path, { type: 'entity', bundle: 'tasks' });
+
+            expect(result).not.toBeNull();
+            expect(result!.data).toStrictEqual(fileContentObject);
+        });
+    });
+
+
     describe('Error handling', () => {
         it('test read file with wrong extension', async () => {
             const filename = 'incorrect.file';

@@ -1,0 +1,573 @@
+import * as Fs from 'fs';
+import * as Path from 'path';
+import * as os from 'os';
+import * as yaml from 'js-yaml';
+import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
+
+
+const TEST_BUNDLE_HID = 'Bundle.aaaaaaaaaaaaaaaaaaaaaaaa';
+const TEST_ENTITY_HID = 'Entity.bbbbbbbbbbbbbbbbbbbbbbbb';
+const TEST_FIELD_HID = 'Field__string.cccccccccccccccccccccccc';
+
+
+async function writeYaml(filePath: string, data: unknown) {
+    await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
+    await Fs.promises.writeFile(filePath, yaml.dump(data));
+}
+
+function readYaml<T>(filePath: string): T {
+    return yaml.load(Fs.readFileSync(filePath, 'utf-8')) as T;
+}
+
+async function createBundle(tmpDir: string, name: string, hid: string = TEST_BUNDLE_HID) {
+    await writeYaml(Path.join(tmpDir, name, `${name}.bundle.yml`), {
+        _hid: hid,
+        type: 'bundle',
+        name,
+        label: name,
+    });
+}
+
+async function createEntity(
+    tmpDir: string,
+    bundleName: string,
+    entityName: string,
+    bundleHid: string = TEST_BUNDLE_HID,
+    fields: Record<string, string> = {},
+    entityHid: string = TEST_ENTITY_HID,
+) {
+    await writeYaml(Path.join(tmpDir, bundleName, `${entityName}.entity.yml`), {
+        _hid: entityHid,
+        type: 'entity',
+        bundle: bundleHid,
+        name: entityName,
+        label: entityName,
+        fields,
+    });
+}
+
+async function createField(
+    tmpDir: string,
+    bundleName: string,
+    fieldName: string,
+    fieldType: string = 'string',
+    bundleHid: string = TEST_BUNDLE_HID,
+    fieldHid: string = TEST_FIELD_HID,
+) {
+    await writeYaml(Path.join(tmpDir, bundleName, `${fieldName}.field.yml`), {
+        _hid: fieldHid,
+        type: 'field',
+        fieldType,
+        bundle: bundleHid,
+        name: fieldName,
+        label: fieldName,
+    });
+}
+
+
+describe('ConfigMigrationAdapter', () => {
+    let tmpDir: string;
+    let adapter: ConfigMigrationAdapter;
+
+    beforeEach(async () => {
+        tmpDir = await Fs.promises.mkdtemp(Path.join(os.tmpdir(), 'herp-config-adapter-'));
+        adapter = new ConfigMigrationAdapter(tmpDir);
+    });
+
+    afterEach(async () => {
+        await Fs.promises.rm(tmpDir, { recursive: true, force: true });
+    });
+
+
+    describe('supports', () => {
+
+        it('should support entity and field actions', () => {
+            expect(adapter.supports('ensureEntity')).toBe(true);
+            expect(adapter.supports('createEntity')).toBe(true);
+            expect(adapter.supports('removeEntity')).toBe(true);
+            expect(adapter.supports('renameEntity')).toBe(true);
+            expect(adapter.supports('ensureField')).toBe(true);
+            expect(adapter.supports('addField')).toBe(true);
+            expect(adapter.supports('removeField')).toBe(true);
+            expect(adapter.supports('renameField')).toBe(true);
+            expect(adapter.supports('changeFieldType')).toBe(true);
+            expect(adapter.supports('setDefault')).toBe(true);
+        });
+
+        it('should NOT support script', () => {
+            expect(adapter.supports('script')).toBe(false);
+        });
+    });
+
+
+    describe('ensureEntity', () => {
+
+        it('should create bundle and entity when neither exists', async () => {
+            await adapter.ensureEntity({ name: 'article', bundle: 'shop', label: 'Article' });
+
+            // Bundle should be created
+            const bundlePath = Path.join(tmpDir, 'shop', 'shop.bundle.yml');
+            expect(Fs.existsSync(bundlePath)).toBe(true);
+            const bundle = readYaml<any>(bundlePath);
+            expect(bundle.type).toBe('bundle');
+            expect(bundle.name).toBe('shop');
+            expect(bundle._hid).toMatch(/^Bundle\.[a-f0-9]{24}$/);
+
+            // Entity should be created
+            const entityPath = Path.join(tmpDir, 'shop', 'article.entity.yml');
+            expect(Fs.existsSync(entityPath)).toBe(true);
+            const entity = readYaml<any>(entityPath);
+            expect(entity.type).toBe('entity');
+            expect(entity.name).toBe('article');
+            expect(entity.label).toBe('Article');
+            expect(entity.bundle).toBe(bundle._hid);
+            expect(entity._hid).toMatch(/^Entity\.[a-f0-9]{24}$/);
+            expect(entity.fields).toEqual({});
+        });
+
+
+        it('should create entity when bundle already exists', async () => {
+            await createBundle(tmpDir, 'masterdata');
+
+            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', label: 'Product' });
+
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.name).toBe('product');
+            expect(entity.bundle).toBe(TEST_BUNDLE_HID);
+        });
+
+
+        it('should skip if entity already exists (idempotent)', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            // Should not throw
+            await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', label: 'Changed Label' });
+
+            // Original entity should be unchanged
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.label).toBe('product'); // original label, NOT 'Changed Label'
+        });
+
+
+        it('should include description when provided', async () => {
+            await createBundle(tmpDir, 'masterdata');
+
+            await adapter.ensureEntity({
+                name: 'article',
+                bundle: 'masterdata',
+                label: 'Article',
+                description: 'Products in the shop',
+            });
+
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'article.entity.yml'));
+            expect(entity.description).toBe('Products in the shop');
+        });
+    });
+
+
+    describe('createEntity', () => {
+
+        it('should create entity when it does not exist', async () => {
+            await createBundle(tmpDir, 'masterdata');
+
+            await adapter.createEntity({ name: 'customer', bundle: 'masterdata', label: 'Customer' });
+
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'customer.entity.yml'));
+            expect(entity.name).toBe('customer');
+            expect(entity.type).toBe('entity');
+        });
+
+
+        it('should throw if entity already exists', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'customer');
+
+            await expect(
+                adapter.createEntity({ name: 'customer', bundle: 'masterdata', label: 'Customer' }),
+            ).rejects.toThrow(/already exists/);
+        });
+
+
+        it('should auto-ensure bundle', async () => {
+            await adapter.createEntity({ name: 'article', bundle: 'newbundle', label: 'Article' });
+
+            expect(Fs.existsSync(Path.join(tmpDir, 'newbundle', 'newbundle.bundle.yml'))).toBe(true);
+            expect(Fs.existsSync(Path.join(tmpDir, 'newbundle', 'article.entity.yml'))).toBe(true);
+        });
+    });
+
+
+    describe('removeEntity', () => {
+
+        it('should remove entity file', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            const entityPath = Path.join(tmpDir, 'masterdata', 'product.entity.yml');
+            expect(Fs.existsSync(entityPath)).toBe(true);
+
+            await adapter.removeEntity({ name: 'product', bundle: 'masterdata' });
+
+            expect(Fs.existsSync(entityPath)).toBe(false);
+        });
+
+
+        it('should throw if entity does not exist', async () => {
+            await createBundle(tmpDir, 'masterdata');
+
+            await expect(
+                adapter.removeEntity({ name: 'nonexistent', bundle: 'masterdata' }),
+            ).rejects.toThrow(/not found/);
+        });
+    });
+
+
+    describe('renameEntity', () => {
+
+        it('should update entity name in YAML', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await adapter.renameEntity({ from: 'product', to: 'article', bundle: 'masterdata' });
+
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.name).toBe('article');
+        });
+
+
+        it('should update label if provided', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await adapter.renameEntity({
+                from: 'product',
+                to: 'article',
+                bundle: 'masterdata',
+                label: 'New Label',
+            });
+
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.label).toBe('New Label');
+        });
+
+
+        it('should throw if entity does not exist', async () => {
+            await createBundle(tmpDir, 'masterdata');
+
+            await expect(
+                adapter.renameEntity({ from: 'nonexistent', to: 'x', bundle: 'masterdata' }),
+            ).rejects.toThrow(/not found/);
+        });
+    });
+
+
+    describe('ensureField', () => {
+
+        it('should create field when it does not exist', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await adapter.ensureField({
+                entity: 'product',
+                name: 'title',
+                bundle: 'masterdata',
+                fieldType: 'string',
+                label: 'Title',
+            });
+
+            // Field file should be created
+            const fieldPath = Path.join(tmpDir, 'masterdata', 'title.field.yml');
+            expect(Fs.existsSync(fieldPath)).toBe(true);
+            const field = readYaml<any>(fieldPath);
+            expect(field.name).toBe('title');
+            expect(field.fieldType).toBe('string');
+            expect(field._hid).toMatch(/^Field__string\.[a-f0-9]{24}$/);
+
+            // Entity should reference the field
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.title).toBe(field._hid);
+        });
+
+
+        it('should skip if field already exists (idempotent)', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'title', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                title: TEST_FIELD_HID,
+            });
+
+            // Should not throw
+            await adapter.ensureField({
+                entity: 'product',
+                name: 'title',
+                bundle: 'masterdata',
+                fieldType: 'string',
+                label: 'Title',
+            });
+
+            // Entity should still have original field reference
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.title).toBe(TEST_FIELD_HID);
+        });
+    });
+
+
+    describe('addField', () => {
+
+        it('should create field YAML and update entity', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await adapter.addField({
+                entity: 'product',
+                name: 'price',
+                bundle: 'masterdata',
+                fieldType: 'number',
+                label: 'Price',
+            });
+
+            // Field file
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
+            expect(field.type).toBe('field');
+            expect(field.fieldType).toBe('number');
+            expect(field.name).toBe('price');
+            expect(field.label).toBe('Price');
+            expect(field.bundle).toBe(TEST_BUNDLE_HID);
+            expect(field._hid).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+
+            // Entity updated
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.price).toBe(field._hid);
+        });
+
+
+        it('should throw if field already exists on entity', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'title', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                title: TEST_FIELD_HID,
+            });
+
+            await expect(
+                adapter.addField({
+                    entity: 'product',
+                    name: 'title',
+                    bundle: 'masterdata',
+                    fieldType: 'string',
+                    label: 'Title',
+                }),
+            ).rejects.toThrow(/already exists/);
+        });
+
+
+        it('should handle optional and default params', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await adapter.addField({
+                entity: 'product',
+                name: 'active',
+                bundle: 'masterdata',
+                fieldType: 'boolean',
+                label: 'Active',
+                optional: true,
+                default: true,
+            });
+
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'active.field.yml'));
+            expect(field.optional).toBe(true);
+            expect(field.defaultValue).toBe(true);
+        });
+    });
+
+
+    describe('removeField', () => {
+
+        it('should remove field file and update entity', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'title', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                title: TEST_FIELD_HID,
+            });
+
+            await adapter.removeField({
+                entity: 'product',
+                name: 'title',
+                bundle: 'masterdata',
+            });
+
+            // Field file should be deleted
+            expect(Fs.existsSync(Path.join(tmpDir, 'masterdata', 'title.field.yml'))).toBe(false);
+
+            // Entity should no longer reference the field
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.title).toBeUndefined();
+        });
+
+
+        it('should throw if field does not exist on entity', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await expect(
+                adapter.removeField({
+                    entity: 'product',
+                    name: 'nonexistent',
+                    bundle: 'masterdata',
+                }),
+            ).rejects.toThrow(/not found/);
+        });
+    });
+
+
+    describe('renameField', () => {
+
+        it('should rename field in YAML and update entity', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'title', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                title: TEST_FIELD_HID,
+            });
+
+            await adapter.renameField({
+                entity: 'product',
+                from: 'title',
+                to: 'headline',
+                bundle: 'masterdata',
+                label: 'Headline',
+            });
+
+            // Field YAML should be updated
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'title.field.yml'));
+            expect(field.name).toBe('headline');
+            expect(field.label).toBe('Headline');
+
+            // Entity should reference with new key
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.title).toBeUndefined();
+            expect(entity.fields.headline).toBe(TEST_FIELD_HID);
+        });
+
+
+        it('should throw if source field does not exist', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await expect(
+                adapter.renameField({
+                    entity: 'product',
+                    from: 'nonexistent',
+                    to: 'x',
+                    bundle: 'masterdata',
+                }),
+            ).rejects.toThrow(/not found/);
+        });
+
+
+        it('should throw if target field already exists', async () => {
+            const fieldHid2 = 'Field__string.dddddddddddddddddddddddd';
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'title', 'string');
+            await createField(tmpDir, 'masterdata', 'headline', 'string', TEST_BUNDLE_HID, fieldHid2);
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                title: TEST_FIELD_HID,
+                headline: fieldHid2,
+            });
+
+            await expect(
+                adapter.renameField({
+                    entity: 'product',
+                    from: 'title',
+                    to: 'headline',
+                    bundle: 'masterdata',
+                }),
+            ).rejects.toThrow(/already exists/);
+        });
+    });
+
+
+    describe('changeFieldType', () => {
+
+        it('should update fieldType and _hid', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'price', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                price: TEST_FIELD_HID,
+            });
+
+            await adapter.changeFieldType({
+                entity: 'product',
+                name: 'price',
+                bundle: 'masterdata',
+                from: 'string',
+                to: 'number',
+            });
+
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
+            expect(field.fieldType).toBe('number');
+            expect(field._hid).toMatch(/^Field__number\.[a-f0-9]{24}$/);
+            expect(field._hid).not.toBe(TEST_FIELD_HID);
+
+            // Entity should reference new HID
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            expect(entity.fields.price).toBe(field._hid);
+        });
+
+
+        it('should throw if current type does not match from', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'price', 'string');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                price: TEST_FIELD_HID,
+            });
+
+            await expect(
+                adapter.changeFieldType({
+                    entity: 'product',
+                    name: 'price',
+                    bundle: 'masterdata',
+                    from: 'number',
+                    to: 'boolean',
+                }),
+            ).rejects.toThrow(/Expected field "price" to have type "number" but found "string"/);
+        });
+    });
+
+
+    describe('setDefault', () => {
+
+        it('should set defaultValue on field', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createField(tmpDir, 'masterdata', 'active', 'boolean');
+            await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                active: TEST_FIELD_HID,
+            });
+
+            await adapter.setDefault({
+                entity: 'product',
+                name: 'active',
+                bundle: 'masterdata',
+                default: false,
+            });
+
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'active.field.yml'));
+            expect(field.defaultValue).toBe(false);
+        });
+
+
+        it('should throw if field does not exist on entity', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createEntity(tmpDir, 'masterdata', 'product');
+
+            await expect(
+                adapter.setDefault({
+                    entity: 'product',
+                    name: 'nonexistent',
+                    bundle: 'masterdata',
+                    default: 'x',
+                }),
+            ).rejects.toThrow(/not found/);
+        });
+    });
+});

@@ -1,0 +1,98 @@
+import type { IMigration } from 'herp-types';
+import type MigrationAdapter from './MigrationAdapter.js';
+import MigrationTracker from './MigrationTracker.js';
+import { consoleLog, consoleError } from '../utils/helper.js';
+
+/**
+ * Executes migrations by running each operation through all registered adapters.
+ * Coordinates the order: for each operation, ConfigAdapter runs first, then DB adapters.
+ */
+class MigrationExecutor {
+
+    private _adapters: MigrationAdapter[] = [];
+    private _tracker: MigrationTracker;
+
+    constructor(tracker: MigrationTracker) {
+        this._tracker = tracker;
+    }
+
+    /**
+     * Registers an adapter. Adapters are called in registration order.
+     * Register ConfigAdapter first, then DB adapters.
+     */
+    public registerAdapter(adapter: MigrationAdapter): void {
+        this._adapters.push(adapter);
+        consoleLog(`Migration adapter registered: ${adapter.name}`);
+    }
+
+
+    /**
+     * Returns all registered adapters.
+     */
+    public getAdapters(): MigrationAdapter[] {
+        return [...this._adapters];
+    }
+
+
+    /**
+     * Executes a list of migrations in order.
+     * Each migration's operations are run through all adapters.
+     * On failure, the migration is marked as failed and execution stops.
+     *
+     * @returns The number of migrations successfully applied
+     */
+    public async execute(migrations: IMigration[]): Promise<number> {
+        let appliedCount = 0;
+
+        for (const migration of migrations) {
+            try {
+                await this._executeMigration(migration);
+                await this._tracker.markApplied(migration);
+                appliedCount++;
+            } catch (error) {
+                const errorMessage = error instanceof Error ? error.message : String(error);
+                consoleError(`Migration failed: ${migration._mid} - ${errorMessage}`);
+                await this._tracker.markFailed(migration, errorMessage);
+                throw new Error(
+                    `Migration ${migration._mid} (${migration.label}) failed: ${errorMessage}`,
+                );
+            }
+        }
+
+        return appliedCount;
+    }
+
+
+    /**
+     * Executes a single migration through all adapters.
+     */
+    private async _executeMigration(migration: IMigration): Promise<void> {
+        consoleLog(`Executing migration: ${migration._mid} (${migration.label})`);
+
+        for (const operation of migration.operations) {
+            const { action, params } = operation;
+
+            for (const adapter of this._adapters) {
+                if (!adapter.supports(action)) continue;
+
+                const handler = adapter[action];
+                if (typeof handler !== 'function') {
+                    throw new Error(
+                        `Adapter "${adapter.name}" claims to support "${action}" but has no implementation`,
+                    );
+                }
+
+                try {
+                    await handler.call(adapter, params);
+                } catch (error) {
+                    const msg = error instanceof Error ? error.message : String(error);
+                    throw new Error(
+                        `Adapter "${adapter.name}" failed on action "${action}": ${msg}`,
+                    );
+                }
+            }
+        }
+    }
+}
+
+export default MigrationExecutor;

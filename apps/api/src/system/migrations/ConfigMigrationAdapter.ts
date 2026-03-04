@@ -1,0 +1,485 @@
+import * as Path from 'path';
+import * as Fs from 'fs';
+import * as yaml from 'js-yaml';
+import { fileURLToPath } from 'node:url';
+import type MigrationAdapter from './MigrationAdapter.js';
+import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
+import { generateNewId } from '../utils/idProvider/IdProvider.js';
+import { consoleLog } from '../utils/helper.js';
+import FileAdapter, { FileData } from '../../adapters/FileAdapter.js';
+import * as configs from '../../serverconfig/index.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = Path.dirname(__filename);
+
+
+interface EntityConfig {
+    _hid: string;
+    type: 'entity';
+    bundle: string;
+    name: string;
+    label: string;
+    description?: string;
+    fields: Record<string, string>;
+}
+
+interface FieldConfig {
+    _hid: string;
+    type: 'field';
+    fieldType: string;
+    bundle: string;
+    name: string;
+    label: string;
+    optional?: boolean;
+    defaultValue?: unknown;
+    [key: string]: unknown;
+}
+
+interface BundleConfig {
+    _hid: string;
+    type: 'bundle';
+    name: string;
+    label: string;
+}
+
+
+/**
+ * Migration adapter that modifies YAML configuration files (entities and fields).
+ * Runs before ConfigurationService loads, so it works directly with the filesystem.
+ */
+class ConfigMigrationAdapter implements MigrationAdapter {
+
+    public readonly name = 'config';
+    private _configurationsPath: string;
+    private _fileAdapter = FileAdapter.getInstance();
+
+    private static readonly SUPPORTED_ACTIONS: Set<MigrationAction> = new Set([
+        'ensureEntity', 'createEntity', 'removeEntity', 'renameEntity',
+        'ensureField', 'addField', 'removeField', 'renameField',
+        'changeFieldType', 'setDefault',
+    ]);
+
+    constructor(configurationsPath?: string) {
+        this._configurationsPath = configurationsPath
+            ?? Path.join(__dirname, '/../../../', configs.getConfigurationManagement().path);
+    }
+
+
+    public supports(action: MigrationAction): boolean {
+        return ConfigMigrationAdapter.SUPPORTED_ACTIONS.has(action);
+    }
+
+
+    // ── Entity Operations ──────────────────────────────────────────────
+
+
+    public async ensureEntity(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label, description } = params;
+        const bundleHid = await this._ensureBundle(bundle);
+
+        const existing = await this._findEntity(name, bundleHid);
+        if (existing) {
+            consoleLog(`Entity "${name}" already exists in bundle "${bundle}", skipping`);
+            return;
+        }
+
+        await this._createEntityFile(name, bundle, bundleHid, label || name, description, params._hid as string);
+    }
+
+
+    public async createEntity(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label, description } = params;
+        const bundleHid = await this._ensureBundle(bundle);
+
+        const existing = await this._findEntity(name, bundleHid);
+        if (existing) {
+            throw new Error(`Entity "${name}" already exists in bundle "${bundle}"`);
+        }
+
+        await this._createEntityFile(name, bundle, bundleHid, label || name, description, params._hid as string);
+    }
+
+
+    public async removeEntity(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle } = params;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(name, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${name}" not found in bundle "${bundle}"`);
+        }
+
+        await Fs.promises.unlink(entityFile.fullPath);
+        consoleLog(`Removed entity "${name}" from bundle "${bundle}"`);
+    }
+
+
+    public async renameEntity(params: IMigrationOperationParams): Promise<void> {
+        const { from, to, bundle, label } = params;
+        const entityName = from || params.name;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(entityName, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${entityName}" not found in bundle "${bundle}"`);
+        }
+
+        const entity = entityFile.data as EntityConfig;
+        entity.name = to;
+        if (label) entity.label = label;
+
+        await this._writeYaml(entityFile.fullPath, entity);
+        consoleLog(`Renamed entity "${entityName}" to "${to}" in bundle "${bundle}"`);
+    }
+
+
+    // ── Field Operations ───────────────────────────────────────────────
+
+
+    public async ensureField(params: IMigrationOperationParams): Promise<void> {
+        const { entity, name, bundle, fieldType, label } = params;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(entity, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        }
+
+        const entityData = entityFile.data as EntityConfig;
+        if (entityData.fields?.[name]) {
+            consoleLog(`Field "${name}" already exists on entity "${entity}", skipping`);
+            return;
+        }
+
+        await this._addFieldToEntity(entityFile, name, fieldType, bundle, bundleHid, label || name, params);
+    }
+
+
+    public async addField(params: IMigrationOperationParams): Promise<void> {
+        const { entity, name, bundle, fieldType, label } = params;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(entity, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        }
+
+        const entityData = entityFile.data as EntityConfig;
+        if (entityData.fields?.[name]) {
+            throw new Error(`Field "${name}" already exists on entity "${entity}"`);
+        }
+
+        await this._addFieldToEntity(entityFile, name, fieldType, bundle, bundleHid, label || name, params);
+    }
+
+
+    public async removeField(params: IMigrationOperationParams): Promise<void> {
+        const { entity, name, bundle } = params;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(entity, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        }
+
+        const entityData = entityFile.data as EntityConfig;
+        const fieldHid = entityData.fields?.[name];
+        if (!fieldHid) {
+            throw new Error(`Field "${name}" not found on entity "${entity}"`);
+        }
+
+        // Remove from entity
+        delete entityData.fields[name];
+        await this._writeEntityBack(entityFile);
+
+        // Delete field file
+        const fieldFile = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'field', _hid: fieldHid },
+        );
+        if (fieldFile) {
+            await Fs.promises.unlink(fieldFile.fullPath);
+            consoleLog(`Removed field file for "${name}"`);
+        }
+
+        consoleLog(`Removed field "${name}" from entity "${entity}"`);
+    }
+
+
+    public async renameField(params: IMigrationOperationParams): Promise<void> {
+        const { entity, from, to, bundle, label } = params;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(entity, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        }
+
+        const entityData = entityFile.data as EntityConfig;
+        const fieldHid = entityData.fields?.[from];
+        if (!fieldHid) {
+            throw new Error(`Field "${from}" not found on entity "${entity}"`);
+        }
+        if (entityData.fields[to]) {
+            throw new Error(`Field "${to}" already exists on entity "${entity}"`);
+        }
+
+        // Update field YAML
+        const fieldFile = await this._fileAdapter.findFile<FieldConfig>(
+            this._configurationsPath,
+            { type: 'field', _hid: fieldHid },
+        );
+        if (fieldFile) {
+            fieldFile.data.name = to;
+            if (label) fieldFile.data.label = label;
+            await this._writeYaml(fieldFile.fullPath, fieldFile.data);
+        }
+
+        // Update entity fields map
+        delete entityData.fields[from];
+        entityData.fields[to] = fieldHid;
+        await this._writeEntityBack(entityFile);
+
+        consoleLog(`Renamed field "${from}" to "${to}" on entity "${entity}"`);
+    }
+
+
+    public async changeFieldType(params: IMigrationOperationParams): Promise<void> {
+        const { entity, name, bundle, to, from } = params;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(entity, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        }
+
+        const entityData = entityFile.data as EntityConfig;
+        const fieldHid = entityData.fields?.[name];
+        if (!fieldHid) {
+            throw new Error(`Field "${name}" not found on entity "${entity}"`);
+        }
+
+        // Find and update field
+        const fieldFile = await this._fileAdapter.findFile<FieldConfig>(
+            this._configurationsPath,
+            { type: 'field', _hid: fieldHid },
+        );
+        if (!fieldFile) {
+            throw new Error(`Field file not found for "${name}" (_hid: ${fieldHid})`);
+        }
+
+        if (from && fieldFile.data.fieldType !== from) {
+            throw new Error(
+                `Expected field "${name}" to have type "${from}" but found "${fieldFile.data.fieldType}"`,
+            );
+        }
+
+        // Generate new HID with new type prefix
+        const newHid = generateNewId(`Field__${to}`).toString();
+        fieldFile.data.fieldType = to;
+        fieldFile.data._hid = newHid;
+        await this._writeYaml(fieldFile.fullPath, fieldFile.data);
+
+        // Update entity reference
+        entityData.fields[name] = newHid;
+        await this._writeEntityBack(entityFile);
+
+        consoleLog(`Changed field "${name}" type from "${from || fieldFile.data.fieldType}" to "${to}"`);
+    }
+
+
+    public async setDefault(params: IMigrationOperationParams): Promise<void> {
+        const { entity, name, bundle } = params;
+        const defaultValue = params.default;
+        const bundleHid = await this._findBundleHid(bundle);
+        const entityFile = await this._findEntity(entity, bundleHid);
+        if (!entityFile) {
+            throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+        }
+
+        const entityData = entityFile.data as EntityConfig;
+        const fieldHid = entityData.fields?.[name];
+        if (!fieldHid) {
+            throw new Error(`Field "${name}" not found on entity "${entity}"`);
+        }
+
+        const fieldFile = await this._fileAdapter.findFile<FieldConfig>(
+            this._configurationsPath,
+            { type: 'field', _hid: fieldHid },
+        );
+        if (!fieldFile) {
+            throw new Error(`Field file not found for "${name}" (_hid: ${fieldHid})`);
+        }
+
+        fieldFile.data.defaultValue = defaultValue;
+        await this._writeYaml(fieldFile.fullPath, fieldFile.data);
+
+        consoleLog(`Set default value for field "${name}" on entity "${entity}"`);
+    }
+
+
+    // ── Private Helpers ────────────────────────────────────────────────
+
+
+    /**
+     * Ensures a bundle exists. Returns its _hid.
+     * Creates the bundle YAML if it doesn't exist.
+     */
+    private async _ensureBundle(bundleName: string, bundleHid?: string): Promise<string> {
+        const bundleFile = await this._fileAdapter.findFile<BundleConfig>(
+            this._configurationsPath,
+            { type: 'bundle', name: bundleName },
+        );
+
+        if (bundleFile) return bundleFile.data._hid;
+
+        // Create bundle
+        const hid = bundleHid || generateNewId('Bundle').toString();
+        const bundleData: BundleConfig = {
+            _hid: hid,
+            type: 'bundle',
+            name: bundleName,
+            label: bundleName,
+        };
+
+        const bundleDirPath = Path.join(this._configurationsPath, bundleName);
+        await Fs.promises.mkdir(bundleDirPath, { recursive: true });
+
+        const filePath = Path.join(bundleDirPath, `${bundleName}.bundle.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(bundleData));
+        consoleLog(`Created bundle "${bundleName}"`);
+
+        return hid;
+    }
+
+
+    /**
+     * Finds an existing bundle's _hid. Throws if bundle doesn't exist.
+     */
+    private async _findBundleHid(bundleName: string): Promise<string> {
+        const bundleFile = await this._fileAdapter.findFile<BundleConfig>(
+            this._configurationsPath,
+            { type: 'bundle', name: bundleName },
+        );
+        if (!bundleFile) {
+            throw new Error(`Bundle "${bundleName}" not found`);
+        }
+        return bundleFile.data._hid;
+    }
+
+
+    /**
+     * Finds an entity by name and bundle _hid.
+     */
+    private async _findEntity(entityName: string, bundleHid: string): Promise<FileData<EntityConfig> | null> {
+        return this._fileAdapter.findFile<EntityConfig>(
+            this._configurationsPath,
+            { type: 'entity', name: entityName, bundle: bundleHid },
+        );
+    }
+
+
+    /**
+     * Creates a new entity YAML file.
+     */
+    private async _createEntityFile(
+        name: string,
+        bundleName: string,
+        bundleHid: string,
+        label: string,
+        description?: string,
+        entityHid?: string,
+    ): Promise<void> {
+        const hid = entityHid || generateNewId('Entity').toString();
+        const entityData: EntityConfig = {
+            _hid: hid,
+            type: 'entity',
+            bundle: bundleHid,
+            name,
+            label,
+            fields: {},
+        };
+        if (description) entityData.description = description;
+
+        const dirPath = Path.join(this._configurationsPath, bundleName);
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.entity.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(entityData));
+        consoleLog(`Created entity "${name}" in bundle "${bundleName}"`);
+    }
+
+
+    /**
+     * Creates a field YAML file and adds the reference to the entity.
+     */
+    private async _addFieldToEntity(
+        entityFile: FileData<EntityConfig>,
+        fieldName: string,
+        fieldType: string,
+        bundleName: string,
+        bundleHid: string,
+        label: string,
+        params: IMigrationOperationParams,
+    ): Promise<void> {
+        // Check if field YAML already exists (e.g. created by FieldService via ConfigurationDAO)
+        const existingField = await this._fileAdapter.findFile<FieldConfig>(
+            this._configurationsPath,
+            { type: 'field', name: fieldName, bundle: bundleHid },
+        );
+
+        let fieldHid: string;
+
+        if (existingField) {
+            // Field file already exists - just use its _hid
+            fieldHid = existingField.data._hid;
+        } else {
+            // Create new field YAML
+            fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
+
+            const fieldData: FieldConfig = {
+                _hid: fieldHid,
+                type: 'field',
+                fieldType,
+                bundle: bundleHid,
+                name: fieldName,
+                label,
+            };
+            if (params.optional !== undefined) fieldData.optional = params.optional;
+            if (params.default !== undefined) fieldData.defaultValue = params.default;
+
+            const fieldDir = Path.join(this._configurationsPath, bundleName);
+            await Fs.promises.mkdir(fieldDir, { recursive: true });
+
+            const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
+            await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
+        }
+
+        // Update entity reference
+        const entityData = entityFile.data;
+        if (!entityData.fields) entityData.fields = {};
+        entityData.fields[fieldName] = fieldHid;
+        await this._writeEntityBack(entityFile);
+
+        consoleLog(`Added field "${fieldName}" (${fieldType}) to entity "${entityData.name}"`);
+    }
+
+
+    /**
+     * Writes an entity config back to disk using FileAdapter.writeFile()
+     * to correctly handle multi-document YAML files.
+     */
+    private async _writeEntityBack(entityFile: FileData<EntityConfig>): Promise<void> {
+        await this._fileAdapter.writeFile(
+            entityFile.data,
+            entityFile.path,
+            entityFile.filename,
+            entityFile.fileFormat,
+            ['bundle', 'name', 'type'],
+        );
+    }
+
+
+    /**
+     * Writes data to a YAML file (simple single-document write).
+     */
+    private async _writeYaml(filePath: string, data: unknown): Promise<void> {
+        await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
+        await Fs.promises.writeFile(filePath, yaml.dump(data));
+    }
+}
+
+export default ConfigMigrationAdapter;

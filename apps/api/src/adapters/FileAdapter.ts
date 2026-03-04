@@ -375,6 +375,37 @@ class FileAdapter {
             throw new Error(`Something gone wrong when writing/appending to ${fullPath}: ${error}`);
         }
     }
+
+
+    /**
+     * Searches recursively for a configuration matching all given identifiers.
+     * Handles multi-document YAML files (each document is checked independently).
+     *
+     * @template T
+     * @param {string} rootPath directory to search in
+     * @param {Record<string, unknown>} identifiers key-value pairs that must all match on the data
+     * @param {Array<FileFormat>} [fileFormats=['yml']]
+     * @return {Promise<FileData<T> | null>} the matching FileData or null
+     */
+    public async findFile<T>(
+        rootPath: string,
+        identifiers: Record<string, unknown>,
+        fileFormats: Array<FileFormat> = ['yml'],
+    ): Promise<FileData<T> | null> {
+        let allFiles: FileData<T>[];
+        try {
+            allFiles = await this.readFilesInDirectory<T>(rootPath, fileFormats, true);
+        } catch {
+            return null;
+        }
+
+        return allFiles.find((file) => {
+            if (!file.data || typeof file.data !== 'object') return false;
+            return Object.entries(identifiers).every(([key, value]) => {
+                return (file.data as Record<string, unknown>)[key] === value;
+            });
+        }) ?? null;
+    }
 }
 
 export default FileAdapter;
