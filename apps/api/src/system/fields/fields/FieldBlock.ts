@@ -21,7 +21,7 @@ import FieldSerial from './FieldSerial.js';
 import FieldHid from './FieldHid.js';
 import SchemaBase from '../../schemas/SchemaBase.js';
 import FieldKeyValue from './FieldKeyValue.js';
-import FieldService from '../FieldService.js';
+import { getFieldServiceInstance } from '../fieldServiceAccessor.js';
 import FieldReference from './FieldReference.js';
 import FieldReferenceMultiple from './FieldReferenceMultiple.js';
 import ReferenceValue from './ReferenceValue.js';
@@ -48,43 +48,55 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
     declare public readonly defaultValue: IFieldBlock["defaultValue"];
     public readonly _fields: Schema;
 
-    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
-        .keys({
-            _hid: Joi.string().default(() => new HerpId("Field__block").toString()),
-            fieldType: Joi.string().valid('block').required(),
-            defaultValue: Joi.object().optional(),
-            fields: Joi.object()
-                .required()
-                .keys()
-                .pattern(
-                    /./,
-                    Joi.alternatives(
-                        FieldBoolean.schemaRaw,
-                        FieldDate.schemaRaw,
-                        FieldEnumeration.schemaRaw,
-                        FieldMultiple.schemaRaw,
-                        FieldNumber.schemaRaw,
-                        FieldPassword.schemaRaw,
-                        FieldSchema.schemaRaw,
-                        FieldSerial.schemaRaw,
-                        FieldString.schemaRaw,
-                        FieldHid.schemaRaw,
-                        FieldKeyValue.schemaRaw,
-                        FieldReference.schemaRaw,
-                        FieldReferenceMultiple.schemaRaw,
-                        Joi.string(),
-                        Joi.object().unknown(),
-                        Joi.link('#FieldDocument'),
-                        Joi.link('#FieldBlock'),
-                    ),
-                )
-                .min(1)
-                .required(),
-            unique: Joi.forbidden(),
-        })
-        .id('FieldBlock');
+    private static _schemaRaw: Joi.ObjectSchema | null = null;
+    static get schemaRaw(): Joi.ObjectSchema {
+        if (!FieldBlock._schemaRaw) {
+            FieldBlock._schemaRaw = Field.schemaRaw
+                .keys({
+                    _hid: Joi.string().default(() => new HerpId("Field__block").toString()),
+                    fieldType: Joi.string().valid('block').required(),
+                    defaultValue: Joi.object().optional(),
+                    fields: Joi.object()
+                        .required()
+                        .keys()
+                        .pattern(
+                            /./,
+                            Joi.alternatives(
+                                FieldBoolean.schemaRaw,
+                                FieldDate.schemaRaw,
+                                FieldEnumeration.schemaRaw,
+                                FieldMultiple.schemaRaw,
+                                FieldNumber.schemaRaw,
+                                FieldPassword.schemaRaw,
+                                FieldSchema.schemaRaw,
+                                FieldSerial.schemaRaw,
+                                FieldString.schemaRaw,
+                                FieldHid.schemaRaw,
+                                FieldKeyValue.schemaRaw,
+                                FieldReference.schemaRaw,
+                                FieldReferenceMultiple.schemaRaw,
+                                Joi.string(),
+                                Joi.object().unknown(),
+                                Joi.link('#FieldDocument'),
+                                Joi.link('#FieldBlock'),
+                            ),
+                        )
+                        .min(1)
+                        .required(),
+                    unique: Joi.forbidden(),
+                })
+                .id('FieldBlock');
+        }
+        return FieldBlock._schemaRaw;
+    }
 
-    static schema: SchemaBase = new SchemaStarter("Field__" + FieldBlock.fieldType, FieldBlock.schemaRaw);
+    private static _schema: SchemaBase | null = null;
+    static get schema(): SchemaBase {
+        if (!FieldBlock._schema) {
+            FieldBlock._schema = new SchemaStarter("Field__" + FieldBlock.fieldType, FieldBlock.schemaRaw);
+        }
+        return FieldBlock._schema;
+    }
 
     /**
      * Creates an instance of FieldBlock.
@@ -106,7 +118,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                     continue;
                 }
 
-                const fieldInstance = FieldService.getInstance().getFieldById(field.fields[fieldName].toString());
+                const fieldInstance = getFieldServiceInstance().getFieldById(field.fields[fieldName].toString());
                 if (!fieldInstance) {
                     throw Error(`The field ${fieldName} with reference to ${field.fields[fieldName].toString()} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }

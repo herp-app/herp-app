@@ -2,6 +2,7 @@ import type { IFields } from "./fields/index.js";
 import type { IValues } from "./BaseCollection.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { IFilter } from "../filters/Filter.js";
+import type { IMigrationOperation } from "herp-types";
 import { getFieldInstance } from "./fields/index.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -15,6 +16,9 @@ import { consoleError, consoleLog } from "../utils/helper.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
+import { registerFieldService } from "./fieldServiceAccessor.js";
 
 /**
  * Service singleton to work with content
@@ -29,6 +33,7 @@ class FieldService {
     public static getInstance(): FieldService {
         if (!FieldService.instance) {
             FieldService.instance = new FieldService();
+            registerFieldService(FieldService.instance);
         }
 
         return FieldService.instance;
@@ -223,15 +228,44 @@ class FieldService {
      * @memberof EntityService
      */
     public async updateField(id: string, fieldConfiguration: IFields): Promise<Field> {
-        const existingFieldArrayIndex = this.fields.findIndex(field => field._hid.toString() === id); // name property has to be unique
-        if (existingFieldArrayIndex >= 0) {
-            const updatedValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values) as Field;
-            this.fields[existingFieldArrayIndex] = getFieldInstance(updatedValues.values);
-            await ConfigurationDAO.getInstance().set(this.fields[existingFieldArrayIndex].values);
-            return this.fields[existingFieldArrayIndex];
-        } else {
+        const existingFieldArrayIndex = this.fields.findIndex(field => field._hid.toString() === id);
+        if (existingFieldArrayIndex < 0) {
             throw new Error(`The Field ${fieldConfiguration.name} with the id ${id} does not exist.`);
-        } 
+        }
+
+        const oldField = this.fields[existingFieldArrayIndex];
+        const bundleName = BundleService.getInstance().getBundleById(oldField.bundle.toString()).name;
+
+        // Lazy import to avoid circular dependency: FieldService ↔ EntityService
+        const { default: EntityService } = await import("../entities/EntityService.js");
+
+        // Find entity that uses this field
+        const entity = EntityService.getInstance().getEntities().data
+            .find(e => Object.values(e.fields || {}).some(ref => ref.toString() === id));
+
+        const operations: IMigrationOperation[] = [];
+
+        // Detect field type change
+        if (entity && oldField.values.fieldType !== fieldConfiguration.fieldType) {
+            operations.push({ action: 'changeFieldType', params: {
+                entity: entity.name, bundle: bundleName,
+                name: oldField.name,
+                from: oldField.values.fieldType, to: fieldConfiguration.fieldType,
+            }});
+        }
+
+        if (operations.length > 0 && entity) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, 'form-designer', `Update field ${oldField.name}`,
+                operations,
+            );
+        }
+
+        // In-memory update
+        const updatedValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values) as Field;
+        this.fields[existingFieldArrayIndex] = getFieldInstance(updatedValues.values);
+        await ConfigurationDAO.getInstance().set(this.fields[existingFieldArrayIndex].values);
+        return this.fields[existingFieldArrayIndex];
     }
 
 

@@ -20,7 +20,7 @@ import FieldPassword from "./FieldPassword.js";
 import FieldSerial from "./FieldSerial.js";
 import FieldHid from "./FieldHid.js";
 import FieldKeyValue from "./FieldKeyValue.js";
-import FieldService from "../FieldService.js";
+import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 import FieldReference from "./FieldReference.js";
 import FieldReferenceMultiple from "./FieldReferenceMultiple.js";
 import ReferenceValue from "./ReferenceValue.js";
@@ -49,33 +49,45 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
     private _fields: Schema;
     declare public readonly defaultValue: IFieldDocument["defaultValue"];
     
-    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
-        _hid: Joi.string().default(() => new HerpId("Field__document").toString()),
-        fieldType: Joi.string().valid('document').required(),
-        fields: Joi.object().required().keys().pattern(/./, 
-            Joi.alternatives(
-                FieldBoolean.schemaRaw,
-                FieldDate.schemaRaw,
-                FieldEnumeration.schemaRaw,
-                FieldMultiple.schemaRaw,
-                FieldNumber.schemaRaw,
-                FieldPassword.schemaRaw,
-                FieldSchema.schemaRaw,
-                FieldSerial.schemaRaw,
-                FieldString.schemaRaw,
-                FieldHid.schemaRaw,
-                FieldKeyValue.schemaRaw,
-                FieldReference.schemaRaw,
-                FieldReferenceMultiple.schemaRaw,
-                Joi.string(),
-                Joi.object().unknown(),
-                Joi.link("#FieldBlock"),
-                Joi.link("#FieldDocument"),
-            ),
-        ).min(1).required(),
-    }).id('FieldDocument');
+    private static _schemaRaw: Joi.ObjectSchema | null = null;
+    static get schemaRaw(): Joi.ObjectSchema {
+        if (!FieldDocument._schemaRaw) {
+            FieldDocument._schemaRaw = Field.schemaRaw.keys({
+                _hid: Joi.string().default(() => new HerpId("Field__document").toString()),
+                fieldType: Joi.string().valid('document').required(),
+                fields: Joi.object().required().keys().pattern(/./,
+                    Joi.alternatives(
+                        FieldBoolean.schemaRaw,
+                        FieldDate.schemaRaw,
+                        FieldEnumeration.schemaRaw,
+                        FieldMultiple.schemaRaw,
+                        FieldNumber.schemaRaw,
+                        FieldPassword.schemaRaw,
+                        FieldSchema.schemaRaw,
+                        FieldSerial.schemaRaw,
+                        FieldString.schemaRaw,
+                        FieldHid.schemaRaw,
+                        FieldKeyValue.schemaRaw,
+                        FieldReference.schemaRaw,
+                        FieldReferenceMultiple.schemaRaw,
+                        Joi.string(),
+                        Joi.object().unknown(),
+                        Joi.link("#FieldBlock"),
+                        Joi.link("#FieldDocument"),
+                    ),
+                ).min(1).required(),
+            }).id('FieldDocument');
+        }
+        return FieldDocument._schemaRaw;
+    }
 
-    static schema = new SchemaStarter("Field__" + FieldDocument.fieldType, FieldDocument.schemaRaw);
+    private static _schema: SchemaStarter | null = null;
+    static get schema(): SchemaStarter {
+        if (!FieldDocument._schema) {
+            FieldDocument._schema = new SchemaStarter("Field__" + FieldDocument.fieldType, FieldDocument.schemaRaw);
+        }
+        return FieldDocument._schema;
+    }
     
 
     /**
@@ -97,7 +109,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
                     continue;
                 }
                 
-                const fieldInstance = FieldService.getInstance().getFieldById(field.fields[fieldName].toString());
+                const fieldInstance = getFieldServiceInstance().getFieldById(field.fields[fieldName].toString());
                 if (!fieldInstance) {
                     throw Error(`The field ${fieldName} with reference to ${field.fields[fieldName].toString()} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }

@@ -15,7 +15,7 @@
     "nodejs"
   ],
   "scripts": {
-    "dev": "nodemon -e ts --watch ./configurations --watch 'src/**/*.ts' --exec \"node --import ./tools/register-ts-node.mjs\" src/index.ts",
+    "dev": "tsx watch src/index.ts",
     "build:lint": "tslint -c tslint.json 'src/**/*.ts'",
     "build:configs": "cp src/serverconfig/*.json build/serverconfig",
     "build:compile": "tsc",
