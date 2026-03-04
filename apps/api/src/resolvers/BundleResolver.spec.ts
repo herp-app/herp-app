@@ -1,12 +1,14 @@
+import { jest } from '@jest/globals';
 import ContentGenerator from "../../test/ContentGenerator.js";
 import SocketService from "../api/websocket/SocketService.js";
-import { IBundle } from "../system/bundles/Bundle.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
 import BundleService from "../system/bundles/BundleService.js";
 import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
 import ConfigurationService from "../system/configurations/ConfigurationService.js";
 import SystemConfigurationService from "../system/configurations/SystemConfigurationService.js";
 import ContentSchema from "../system/content/ContentSchema.js";
 import ContentService from "../system/content/ContentService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ValidationError from "../system/schemas/ValidationError.js";
@@ -15,9 +17,12 @@ import User from "../system/user/User.js";
 import BundleResolver from "./BundleResolver.js";
 
 // @ts-ignore
-SocketService.getInstance = jest.fn().mockImplementation(() => { 
-    return {getNamespace: () => ({emit: () => {}})}; 
+SocketService.getInstance = jest.fn().mockImplementation(() => {
+    return {getNamespace: () => ({emit: () => {}})};
 });
+
+// Mock EventLogService to avoid EventLogSchema needing FieldService bootstrapped
+jest.spyOn(EventLogService.getInstance(), "emit").mockImplementation(() => {});
 
 
 describe("Test BundleResolver", () => {

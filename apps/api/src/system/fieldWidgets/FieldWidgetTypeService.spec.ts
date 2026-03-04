@@ -1,4 +1,4 @@
-import * as _ from 'lodash';
+import _ from 'lodash';
 import TestSetup from '../../../test/TestSetup.js';
 import FieldService from '../fields/FieldService.js';
 import FieldWidgetType from './FieldWidgetType.js';

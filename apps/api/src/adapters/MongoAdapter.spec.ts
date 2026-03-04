@@ -1,6 +1,6 @@
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import Schema from '../system/schemas/Schema.js';
-import * as Mongoose from 'mongoose';
+import mongoose from 'mongoose';
 import BaseCollection from '../system/fields/BaseCollection.js';
 import MongoAdapter from './MongoAdapter.js';
 
@@ -64,15 +64,17 @@ describe('Mongo Adapter Tests', () => {
         const connectionString = await mongoServer.getUri();
         const mongoAdapter = MongoAdapter.getInstance();
         await mongoAdapter.init({ main: connectionString });
-        await Mongoose.connect(connectionString);
     });
 
     afterEach(async () => {
-        await Mongoose.connection.dropDatabase();
+        const collections = await mongoose.connection.db.collections();
+        for (const collection of collections) {
+            await collection.deleteMany({});
+        }
     });
 
     afterAll(async () => {
-        await Mongoose.disconnect();
+        await mongoose.disconnect();
         await mongoServer.stop();
     });
 
@@ -81,11 +83,11 @@ describe('Mongo Adapter Tests', () => {
     });
 
     it('create new Schema with all storage types', async () => {
-        await expect(MongoAdapter.getInstance().createSchema(collectionNameComplex, complexSchema)).resolves.not.toThrowError();
+        await expect(MongoAdapter.getInstance().createSchema(collectionNameComplex, complexSchema)).resolves.not.toThrow();
     });
 
     it('create test Schema', async () => {
-        await expect(MongoAdapter.getInstance().createSchema(collectionName, simpleSchema)).resolves.not.toThrowError();
+        await expect(MongoAdapter.getInstance().createSchema(collectionName, simpleSchema)).resolves.not.toThrow();
     });
 
     it('create new Document', async () => {

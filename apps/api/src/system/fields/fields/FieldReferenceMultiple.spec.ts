@@ -1,12 +1,13 @@
+import { jest } from '@jest/globals';
 import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import TestSetup from '../../../../test/TestSetup.js';
 import Content from '../../content/Content.js';
 import ContentSchema from '../../content/ContentSchema.js';
 import ContentService from '../../content/ContentService.js';
 import HerpId, { generateNewId } from '../../utils/idProvider/IdProvider.js';
-import { IValues } from '../BaseCollection.js';
+import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
-import FieldReferenceMultiple, { IFieldReferenceMultiple } from './FieldReferenceMultiple.js';
+import FieldReferenceMultiple, { type IFieldReferenceMultiple } from './FieldReferenceMultiple.js';
 import ReferenceValue from './ReferenceValue.js';
 
 describe('FieldReferenceMultiple Tests', () => {
@@ -77,7 +78,7 @@ describe('FieldReferenceMultiple Tests', () => {
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, "Content__custom__custom." + mockId.toHexString());
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should validate optional data', async () => {
@@ -115,7 +116,7 @@ describe('FieldReferenceMultiple Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error on empty data', async () => {
@@ -123,7 +124,7 @@ describe('FieldReferenceMultiple Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should protect the fields value on update', async () => {

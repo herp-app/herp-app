@@ -1,4 +1,5 @@
-import { IPersona } from "../system/personas/Persona.js";
+import { jest } from '@jest/globals';
+import type { IPersona } from "../system/personas/Persona.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import PersonaResolver from "./PersonaResolver.js";
 import TestSetup from "../../test/TestSetup.js";
@@ -9,12 +10,13 @@ import SocketService from "../api/websocket/SocketService.js";
 import ViewService from "../system/views/ViewService.js";
 import FormService from "../system/forms/FormService.js";
 import MenuService from "../system/menu/MenuService.js";
-import { IBundle } from "../system/bundles/Bundle.js";
-import { IEntity } from "../system/entities/Entity.js";
-import { IMenu } from "../system/menu/Menu.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IMenu } from "../system/menu/Menu.js";
 import { allReferenceValuesToString } from "../system/utils/helper.js";
 import PermissionError from "../system/permissions/PermissionError.js";
-import { omit } from "lodash";
+import _ from "lodash";
+const { omit } = _;
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 

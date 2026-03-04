@@ -31,7 +31,7 @@ describe("Testing FilterFormSchema", () => {
                     bol: {$eq: true},
                 }
             });
-        }).not.toThrowError();
+        }).not.toThrow();
 
     });
 });

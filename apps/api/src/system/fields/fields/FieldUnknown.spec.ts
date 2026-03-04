@@ -1,5 +1,5 @@
 import { ValidationMode } from '../../schemas/ISchema.js';
-import FieldUnknown, { IFieldUnknown } from './FieldUnknown.js';
+import FieldUnknown, { type IFieldUnknown } from './FieldUnknown.js';
 
 describe('FieldUnknown Tests', () => {
     const fieldConfiguration: IFieldUnknown = {
@@ -88,7 +88,7 @@ describe('FieldUnknown Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should protect the fields value on update', async () => {

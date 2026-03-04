@@ -1,15 +1,16 @@
-import { ILayout } from "../system/layout/Layout.js";
+import type { ILayout } from "../system/layout/Layout.js";
 import LayoutService from "../system/layout/LayoutService.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import LayoutResolver from "./LayoutResolver.js";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
-import { IBundle } from "../system/bundles/Bundle.js";
-import { ILayoutEmbedded } from "../system/layout/embedded/LayoutEmbedded.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
+import type { ILayoutEmbedded } from "../system/layout/embedded/LayoutEmbedded.js";
 import { allReferenceValuesToString } from "../system/utils/helper.js";
 import PermissionError from "../system/permissions/PermissionError.js";
-import { omit } from "lodash";
+import _ from "lodash";
+const { omit } = _;
 
 
 describe("Test LayoutResolver", () => {

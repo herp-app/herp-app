@@ -1,9 +1,9 @@
-import FieldIndex from ".";
-import HerpId from "../../utils/idProvider/IdProvider.js";
+import { jest } from '@jest/globals';
 import { ValidationMode } from "../../schemas/ISchema.js";
-import FieldMultiple, { IFieldMultiple } from "./FieldMultiple.js";
+import type { IFieldMultiple } from "./FieldMultiple.js";
 
-jest.mock('../../utils/idProvider/IdProvider', () => {
+// Register mock BEFORE importing dependent modules
+jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
     return {
         default:  jest.fn().mockImplementation(() => {
             return {
@@ -15,23 +15,28 @@ jest.mock('../../utils/idProvider/IdProvider', () => {
     };
 });
 
+// Dynamic imports of modules that depend on IdProvider
+const FieldIndex = await import("./index.js");
+const { default: HerpId } = await import("../../utils/idProvider/IdProvider.js");
+const { default: FieldMultiple } = await import("./FieldMultiple.js");
+
 describe("FieldMultiple Tests", () => {
 
     FieldIndex; // Needs FieldIndex to preload all fields because FieldMultiple is special and needs all other fields.
 
     const fieldConfiguration: () => IFieldMultiple = () => ({
         _hid: new HerpId("Field__multiple").toString(),
-        type: "field", 
+        type: "field",
         name: "test",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         fieldType: "multiple",
         label: "Tags",
         description: "tagging this document",
         optional: false,
         items: {
-            type: "field", 
+            type: "field",
             name: "test",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "string",
             label: "Tag",
         }
@@ -40,7 +45,7 @@ describe("FieldMultiple Tests", () => {
     it("should validate data", async () => {
         const field = new FieldMultiple(fieldConfiguration());
         const valid = field.validate({validationMode: ValidationMode.create}, ["hello", "world"]);
-        
+
         expect(valid).toStrictEqual(["hello", "world"]);
     });
 
@@ -53,16 +58,16 @@ describe("FieldMultiple Tests", () => {
                     wrong: "string",
                 }
             });
-        }).toThrowError();
+        }).toThrow();
     });
-    
+
     it("should validate optional empty data", async () => {
         const field = new FieldMultiple({
             ...fieldConfiguration(),
             optional: true,
         });
         const valid = field.validate({validationMode: ValidationMode.create});
-        
+
         expect(valid).toBeUndefined();
     });
 
@@ -81,10 +86,10 @@ describe("FieldMultiple Tests", () => {
             defaultValue: ["hello", "world"]
         });
         const valid = field.validate({validationMode: ValidationMode.create});
-        
+
         expect(valid).toStrictEqual(["hello", "world"]);
     });
-    
+
     it("should throw error on invalid data", async () => {
         const field = new FieldMultiple(fieldConfiguration());
 
@@ -92,7 +97,7 @@ describe("FieldMultiple Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should throw error on invalid data inside an array", async () => {
@@ -102,15 +107,15 @@ describe("FieldMultiple Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
-    
+
     it("should throw error on empty value", async () => {
         const field = new FieldMultiple(fieldConfiguration());
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should protect the complete field", async () => {
@@ -181,30 +186,30 @@ describe("FieldMultiple Tests", () => {
         const field = new FieldMultiple({
             ...fieldConfiguration(),
             items: {
-                type: "field", 
+                type: "field",
                 name: "test",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 fieldType: "document",
                 label: "Tag",
                 fields: {
                     label: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "string",
                         label: "Label",
                     },
                     highlighted: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Highlighted",
                     },
                     featured: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Featured",
                     },
@@ -217,7 +222,7 @@ describe("FieldMultiple Tests", () => {
         .protect("2.label")
         .protect("2.highlighted");
 
-        const value = field.validate({validationMode: ValidationMode.update}, 
+        const value = field.validate({validationMode: ValidationMode.update},
         [
             {label: "homie", highlighted: true, featured: false},
             {label: "garden", highlighted: true, featured: true},
@@ -245,7 +250,7 @@ describe("FieldMultiple Tests", () => {
     });
 
 
-    
+
     it("should validate forbidden field as undefined", async () => {
         const field = new FieldMultiple({
             ...fieldConfiguration(),
@@ -254,7 +259,7 @@ describe("FieldMultiple Tests", () => {
         field.forbid();
 
         const valid = field.validate({validationMode: ValidationMode.create}, ["label1", "tag2"]);
-        
+
         expect(valid).toBeUndefined();
     });
 
@@ -267,35 +272,35 @@ describe("FieldMultiple Tests", () => {
         expect(valid).toEqual(["label", "tag"]);
     });
 
-    
+
     it("should validate forbidden subfield as undefined", async () => {
         const field = new FieldMultiple({
             ...fieldConfiguration(),
             items: {
-                type: "field", 
+                type: "field",
                 name: "test",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 fieldType: "document",
                 label: "Tag",
                 fields: {
                     label: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "string",
                         label: "Label",
                     },
                     highlighted: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Highlighted",
                     },
                     featured: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Featured",
                     },
@@ -308,7 +313,7 @@ describe("FieldMultiple Tests", () => {
             {label: "homie", highlighted: true, featured: false},
             {label: "homie2", highlighted: false, featured: false},
         ]);
-        
+
         expect(valid).toEqual([
             {_hid: "Document.60225da27a5b7d4bff0bf776", highlighted: true, featured: false},
             {_hid: "Document.60225da27a5b7d4bff0bf776", highlighted: false, featured: false},
@@ -329,11 +334,11 @@ describe("FieldMultiple Tests", () => {
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, ["one"]);
-        }).toThrowError();
-        
+        }).toThrow();
+
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, ["one", "two", "three", "four", "five", "six"]);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

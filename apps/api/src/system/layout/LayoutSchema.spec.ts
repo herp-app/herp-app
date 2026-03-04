@@ -1,5 +1,5 @@
 import TestSetup from "../../../test/TestSetup.js";
-import Layout, { ILayout } from "./Layout.js";
+import Layout, { type ILayout } from "./Layout.js";
 import LayoutSchema from "./LayoutSchema.js";
 describe("LayoutSchema Tests", () => {
 
@@ -149,7 +149,7 @@ describe("LayoutSchema Tests", () => {
         const values: ILayout = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should build nested complex layout", async () => {

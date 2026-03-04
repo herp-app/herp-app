@@ -1,7 +1,7 @@
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
-import { IValues } from "../fields/BaseCollection.js";
+import type { IValues } from "../fields/BaseCollection.js";
 import PermissionChecker from "./PermissionChecker.js";
 import PermissionService from "./PermissionService.js";
 import SchemaService from "../schemas/SchemaService.js";

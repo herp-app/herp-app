@@ -1,5 +1,5 @@
 import { ValidationMode } from "../../schemas/ISchema.js";
-import FieldString, { IFieldString } from "./FieldString.js";
+import FieldString, { type IFieldString } from "./FieldString.js";
 
 describe("FieldString Tests", () => {
 
@@ -67,7 +67,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
 
@@ -76,7 +76,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
 

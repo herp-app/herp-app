@@ -1,9 +1,10 @@
+import { jest } from '@jest/globals';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import Persona, { IPersona } from "./Persona.js";
+import Persona, { type IPersona } from "./Persona.js";
 import PersonaService from "./PersonaService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
 
 // @ts-ignore 

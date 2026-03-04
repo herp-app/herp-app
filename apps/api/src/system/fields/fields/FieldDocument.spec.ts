@@ -1,9 +1,9 @@
-import FieldIndex from ".";
+import FieldIndex from "./index.js";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../../test/TestSetup.js";
-import { IValues } from "../BaseCollection.js";
+import type { IValues } from "../BaseCollection.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
-import FieldDocument, { IFieldDocument } from "./FieldDocument.js";
+import FieldDocument, { type IFieldDocument } from "./FieldDocument.js";
 
 describe("FieldDocument Tests", () => {
 
@@ -50,7 +50,7 @@ describe("FieldDocument Tests", () => {
                     wrong: { type: "string"},
                 }
             });
-        }).toThrowError();
+        }).toThrow();
     });
     
 
@@ -107,7 +107,7 @@ describe("FieldDocument Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should throw error when value is empty", async () => {
@@ -115,7 +115,7 @@ describe("FieldDocument Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
 

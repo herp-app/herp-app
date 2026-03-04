@@ -1,9 +1,10 @@
+import { jest } from '@jest/globals';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import Translation, { ITranslation } from "./Translation.js";
+import Translation, { type ITranslation } from "./Translation.js";
 import TranslationService from "./TranslationService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import { when } from "jest-when";
 import FileAdapter from "../../adapters/FileAdapter.js";
 

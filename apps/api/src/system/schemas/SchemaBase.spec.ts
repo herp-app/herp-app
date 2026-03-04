@@ -1,4 +1,5 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection.js";
+import { jest } from '@jest/globals';
+import BaseCollection, { type IValues } from "../fields/BaseCollection.js";
 import FieldString from "../fields/fields/FieldString.js";
 import SchemaBase from "./SchemaBase.js";
 
@@ -20,7 +21,7 @@ describe("Schema Base Tests", () => {
         const values: IValues = {text2: "Test Text"};
         expect(() => {
             const data = schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should export the schemas definition", () => {
@@ -35,7 +36,7 @@ describe("Schema Base Tests", () => {
         schema.protectField("text");
 
         expect(fieldSpy).toHaveBeenCalled();
-        expect(fieldSpy).toBeCalledWith("");
+        expect(fieldSpy).toHaveBeenCalledWith("");
 
         fieldSpy.mockClear();
     });
@@ -45,7 +46,7 @@ describe("Schema Base Tests", () => {
         schema.protectField("text.free");
 
         expect(fieldSpy).toHaveBeenCalled();
-        expect(fieldSpy).toBeCalledWith("free");
+        expect(fieldSpy).toHaveBeenCalledWith("free");
 
         fieldSpy.mockClear();
     });

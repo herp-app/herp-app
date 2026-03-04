@@ -171,7 +171,7 @@ class EntityResolver {
             source: ["entity", (await entityToReturn.bundle.getPopulatedData()).name, entityToReturn.name], 
             action: "create", 
             name: "entity:create", 
-            payload: {data: entity._hid.toString()},
+            payload: {data: entityToReturn._hid.toString()},
         });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
@@ -201,11 +201,11 @@ class EntityResolver {
         // Trigger events
         EventLogService.getInstance().emit({
             source: ["entity", (await entityToReturn.bundle.getPopulatedData()).name, entityToReturn.name], 
-            action: "update", 
-            name: "entity:update", 
-            payload: {data: entity._hid.toString()},
+            action: "update",
+            name: "entity:update",
+            payload: {data: id},
         });
-        
+
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
     }
 

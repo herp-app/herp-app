@@ -1,9 +1,9 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection.js";
-import FieldBoolean, { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
-import FieldString from "../fields/fields/FieldString.js";
-import Schema from "./Schema.js";
+import { jest } from '@jest/globals';
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
 
-jest.mock('../utils/idProvider/IdProvider', () => {
+// Register mock BEFORE importing dependent modules
+jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
     return {
         default:  jest.fn().mockImplementation(() => {
             return {
@@ -14,6 +14,12 @@ jest.mock('../utils/idProvider/IdProvider', () => {
         }),
     };
 });
+
+// Dynamic imports of modules that depend on IdProvider
+const { default: BaseCollection } = await import("../fields/BaseCollection.js");
+const { default: FieldBoolean } = await import("../fields/fields/FieldBoolean.js");
+const { default: FieldString } = await import("../fields/fields/FieldString.js");
+const { default: Schema } = await import("./Schema.js");
 
 
 describe("Schema Tests", () => {
@@ -46,7 +52,7 @@ describe("Schema Tests", () => {
         const schema = new Schema("BaseCollection")
             .setField("text", new FieldString({type: "field", name: "text", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Text"}))
             .setField("checked", new FieldBoolean({type: "field", name: "text", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "boolean", label: "Checked?"}));
-            
+
         const data = schema.build(values);
         expect(data).toBeInstanceOf(BaseCollection);
         expect(data.values).toEqual({
@@ -60,7 +66,7 @@ describe("Schema Tests", () => {
         const schema = new Schema("BaseCollection")
             .setField("text", new FieldString({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "string", label: "Text"}))
             .setField("checked", new FieldBoolean({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "boolean", label: "Checked?"}));
-            
+
         const values: IValues = {text2: "Test Text"};
         expect(() => {
             const data = schema.build(values);
@@ -71,7 +77,7 @@ describe("Schema Tests", () => {
         const schema = new Schema("BaseCollection")
             .setField("text", new FieldString({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "string", label: "Text"}))
             .setField("checked", new FieldBoolean({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "boolean", label: "Checked?"}));
-            
+
         const values: IValues = {text: "ok", checked: true, text23: "Test Text"};
         expect(() => {
             const data = schema.build(values);
@@ -82,7 +88,7 @@ describe("Schema Tests", () => {
         const schema = new Schema("BaseCollection")
             .setField("text", new FieldString({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "string", label: "Text"}))
             .setField("checked", new FieldBoolean({type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", name: "text", fieldType: "boolean", label: "Checked?"}));
-            
+
         const values: IValues = {text: "ok", checked: true, text23: "Test Text"};
         expect(() => {
             const data = schema.build(values, undefined, {strict: true});

@@ -1,4 +1,5 @@
-import { IMenu } from "../system/menu/Menu.js";
+import { jest } from '@jest/globals';
+import type { IMenu } from "../system/menu/Menu.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import MenuResolver from "./MenuResolver.js";
 import TestSetup from "../../test/TestSetup.js";
@@ -8,8 +9,8 @@ import MenuService from "../system/menu/MenuService.js";
 import SocketService from "../api/websocket/SocketService.js";
 import ViewService from "../system/views/ViewService.js";
 import FormService from "../system/forms/FormService.js";
-import { IEntity } from "../system/entities/Entity.js";
-import { IBundle } from "../system/bundles/Bundle.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
 import { allReferenceValuesToString } from "../system/utils/helper.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 

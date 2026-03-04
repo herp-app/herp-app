@@ -1,7 +1,24 @@
-import FileAdapter from './FileAdapter.js';
+import { jest } from '@jest/globals';
 import * as Fs from 'fs';
-import * as fsMock from 'mock-fs';
-import * as consoleLogger from '../system/utils/helper.js';
+import fsMock from 'mock-fs';
+
+const consoleLogMock = jest.fn<any>();
+
+jest.unstable_mockModule('../system/utils/helper.js', () => {
+    return {
+        consoleLog: consoleLogMock,
+        consoleError: jest.fn(),
+        consoleWarn: jest.fn(),
+        isOfType: jest.fn(),
+        deepOmit: jest.fn(),
+        allReferenceValuesToString: jest.fn(),
+        forEachValueDeep: jest.fn(),
+        alterValueByKeyName: jest.fn(),
+        generateChecksum: jest.fn(),
+    };
+});
+
+const { default: FileAdapter } = await import('./FileAdapter.js');
 
 describe('Tests for the FileAdapter', () => {
     const path = 'path/to/fake/dir/';
@@ -11,7 +28,7 @@ name: todo
 bundle: tasks
 label: ToDo
 fields:
-    - fieldType: string    
+    - fieldType: string
     - name: done
 `;
 
@@ -40,9 +57,6 @@ value: 5`;
             value: 5,
         },
     ];
-
-    const consoleLogMock = jest.spyOn(consoleLogger, 'consoleLog');
-    consoleLogMock.mockImplementation((message: string) => {});
 
     beforeEach(() => {
         fsMock({
@@ -221,7 +235,7 @@ value: 5`;
             const fileFormat = 'extension';
 
             // @ts-expect-error
-            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrowError(
+            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrow(
                 /^File format for decoding not supported:/,
             );
         });
@@ -229,10 +243,10 @@ value: 5`;
         it('read non existing file', async () => {
             const filename = 'non-existing-file';
             const fileFormat = 'yml';
-            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrowError(/^File does not exist:/);
+            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrow(/^File does not exist:/);
         });
         it('read non existing directory', async () => {
-            await expect(FileAdapter.getInstance().readFilesInDirectory('non/existing/directory/', ['yml', 'yaml'])).rejects.toThrowError(
+            await expect(FileAdapter.getInstance().readFilesInDirectory('non/existing/directory/', ['yml', 'yaml'])).rejects.toThrow(
                 /^Directory does not exist:/,
             );
         });
@@ -241,12 +255,12 @@ value: 5`;
             const fileFormat = 'yml';
             await expect(
                 FileAdapter.getInstance().writeFile(fileContentObject, path, filename, fileFormat, ['types'], false),
-            ).rejects.toThrowError(/^File does not exist:/);
+            ).rejects.toThrow(/^File does not exist:/);
         });
         it('permission error on read', async () => {
             const filename = 'file-no-Access';
             const fileFormat = 'yml';
-            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrowError(
+            await expect(FileAdapter.getInstance().readFile(path, filename, fileFormat)).rejects.toThrow(
                 /^Permission error: Can not read/,
             );
         });
@@ -255,12 +269,12 @@ value: 5`;
             const fileFormat = 'yml';
             await expect(
                 FileAdapter.getInstance().writeFile(fileContentObject, path, filename, fileFormat, ['types']),
-            ).rejects.toThrowError(/^Permission error: Can not write to/);
+            ).rejects.toThrow(/^Permission error: Can not write to/);
         });
         it('permission error on append', async () => {
             const filename = 'file-no-Access';
             const fileFormat = 'yml';
-            await expect(FileAdapter.getInstance().appendFile(fileContentObject, path, filename, fileFormat)).rejects.toThrowError(
+            await expect(FileAdapter.getInstance().appendFile(fileContentObject, path, filename, fileFormat)).rejects.toThrow(
                 /^Permission error: Can not append to/,
             );
         });

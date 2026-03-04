@@ -1,5 +1,6 @@
+import { jest } from '@jest/globals';
 import FieldWidgetService from "./FieldWidgetService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import FieldService from "../fields/FieldService.js";

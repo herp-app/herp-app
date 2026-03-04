@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import MicroserviceResolver from './MicroserviceResolver.js';
 import TestSetup from '../../test/TestSetup.js';
 import ContentGenerator from '../../test/ContentGenerator.js';
@@ -78,22 +79,20 @@ describe('Test MicroserviceResolver', () => {
                     type: 'microservice',
                     bundle: 'test',
                     host: 'http://127.0.0.1:5000/',
+                    port: 5000,
                     name: 'testService',
                     label: 'Test Service',
                     version: '1',
                     installationChecksum: '',
                     installed: false,
                     endpoints: [
-                        {
-                            path: "/home",
-                        }
                     ]
                 },
                 user,
             );
 
             // Assert
-            expect(registerMicroserviceMock).toBeCalledTimes(1);
+            expect(registerMicroserviceMock).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -143,7 +142,7 @@ describe('Test MicroserviceResolver', () => {
             await MicroserviceResolver.getInstance().installMicroservice('id.12345', user);
 
             // Assert
-            expect(installMicroserviceMock).toBeCalledTimes(1);
+            expect(installMicroserviceMock).toHaveBeenCalledTimes(1);
         });
 
         it('should not install a microservice without permissions', async () => {

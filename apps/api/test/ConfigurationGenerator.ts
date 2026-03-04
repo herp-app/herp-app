@@ -206,12 +206,9 @@ const ConfigurationGenerator = {
         type: 'microservice',
         bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
         host: 'http://127.0.0.1:9001',
+        port: 9001,
         version: Faker.number.float(5) + "." + Faker.number.float(15) + "." + Faker.number.float(15),
-        endpoints: [
-            {
-                path: "/home",
-            }
-        ]
+        endpoints: [],
       })
   },
   layouts: {
@@ -352,9 +349,14 @@ const ConfigurationGenerator = {
         
         const node1: INodeConfiguration = {
             _hid:  node1Id,
-            nodeReference: new ReferenceValue("nodeTypeMeta.60bd8989fbb09614608860b6"),
-            configuration: {
-                entity: options?.entity ? options.entity : "Entity.60225caf44a0b4492923d4f3",
+            id: node1Id,
+            positionAbsolute: { x: 0, y: 0 },
+            type: "trigger",
+            data: {
+                nodeReference: new ReferenceValue("nodeTypeMeta.60bd8989fbb09614608860b6"),
+                configurationData: {
+                    entity: options?.entity ? options.entity : "Entity.60225caf44a0b4492923d4f3",
+                },
             },
             from: [],
             to: [
@@ -369,9 +371,14 @@ const ConfigurationGenerator = {
 
         const node2: INodeConfiguration = {
             _hid:  node2Id,
-            nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
-            configuration: {
-                verbose: false,
+            id: node2Id,
+            positionAbsolute: { x: 0, y: 0 },
+            type: "output",
+            data: {
+                nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                configurationData: {
+                    verbose: false,
+                },
             },
             from: [
                 {

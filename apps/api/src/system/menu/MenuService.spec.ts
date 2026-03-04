@@ -1,9 +1,10 @@
+import { jest } from '@jest/globals';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import Menu, { IMenu } from "./Menu.js";
+import Menu, { type IMenu } from "./Menu.js";
 import MenuService from "./MenuService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
 
 // @ts-ignore 

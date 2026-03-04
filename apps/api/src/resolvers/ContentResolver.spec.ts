@@ -1,8 +1,9 @@
+import { jest } from '@jest/globals';
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
 import TestSetup from "../../test/TestSetup.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import ContentResolver from "./ContentResolver.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import MongoAdapter from "../adapters/MongoAdapter.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
@@ -11,7 +12,7 @@ import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
 import UserService from "../system/user/UserService.js";
-import { IContent } from "../system/content/Content.js";
+import type { IContent } from "../system/content/Content.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 

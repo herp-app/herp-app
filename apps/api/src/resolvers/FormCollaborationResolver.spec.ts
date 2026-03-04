@@ -1,4 +1,4 @@
-const { jest } = import.meta;
+import { jest } from '@jest/globals';
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";

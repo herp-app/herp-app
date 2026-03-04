@@ -1,5 +1,6 @@
+import { jest } from '@jest/globals';
 import { ValidationMode } from "../../schemas/ISchema.js";
-import FieldHid, { IFieldHid } from "./FieldHid.js";
+import FieldHid, { type IFieldHid } from "./FieldHid.js";
 
 describe("FieldHid Tests", () => {
     Date.now = jest.fn(() => Date.parse('2020-02-14T08:00:00.000'));
@@ -37,7 +38,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
 

@@ -1,5 +1,6 @@
+import { jest } from '@jest/globals';
 import SchemaService from "./SchemaService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import BundleSchema from "../bundles/BundleSchema.js";
 import TestSetup from "../../../test/TestSetup.js";
 

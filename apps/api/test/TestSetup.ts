@@ -1,4 +1,4 @@
-const { jest } = import.meta;
+import { jest } from '@jest/globals';
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
 import ConfigurationService from "../src/system/configurations/ConfigurationService";
 import BundleService from "../src/system/bundles/BundleService";

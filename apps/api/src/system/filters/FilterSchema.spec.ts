@@ -24,7 +24,7 @@ describe("Testing FilterSchema", () => {
                 enum: {$in: ["one"]},
                 bol: {$eq: true},
             }});
-        }).not.toThrowError();
+        }).not.toThrow();
     });
 
     it("get a filter schema out of a schema with $not", async () => {
@@ -50,7 +50,7 @@ describe("Testing FilterSchema", () => {
 
         expect(() => {
             filterSchema.build(filterToBuild);
-        }).not.toThrowError();
+        }).not.toThrow();
         expect(filterSchema.build(filterToBuild).getValuesSave()).toEqual(filterToBuild);
     });
 

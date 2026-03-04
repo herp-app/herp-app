@@ -1,9 +1,11 @@
+import { jest } from '@jest/globals';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import Bundle, { IBundle } from "./Bundle.js";
+import Bundle from "./Bundle.js";
+import type { IBundle } from "./Bundle.js";
 import BundleService from "./BundleService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import FilterService from "../filters/FilterService.js";
 import BundleSchema from "./BundleSchema.js";

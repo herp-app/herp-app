@@ -1,5 +1,6 @@
+import { jest } from '@jest/globals';
 import { ValidationMode } from '../../schemas/ISchema.js';
-import FieldSerial, { IFieldSerial } from './FieldSerial.js';
+import FieldSerial, { type IFieldSerial } from './FieldSerial.js';
 import IndexProvider from '../../utils/indexProvider.js';
 
 describe('FieldSerial Tests', () => {
@@ -62,7 +63,7 @@ describe('FieldSerial Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should not throw error on empty data', async () => {
@@ -70,7 +71,7 @@ describe('FieldSerial Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).not.toThrowError();
+        }).not.toThrow();
     });
 
     it('should protect the fields value on update', async () => {

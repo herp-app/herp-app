@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 import ContextResolver from "./ContextResolver.js";
 import TestSetup from "../../test/TestSetup.js";
 import ContentGenerator from "../../test/ContentGenerator.js";

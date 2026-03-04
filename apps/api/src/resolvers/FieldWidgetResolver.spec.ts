@@ -1,4 +1,4 @@
-import { IFieldWidget } from "../system/fieldWidgets/FieldWidget.js";
+import type { IFieldWidget } from "../system/fieldWidgets/FieldWidget.js";
 import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import FieldWidgetResolver from "./FieldWidgetResolver.js";

@@ -1,6 +1,6 @@
-import FieldIndex from ".";
+import FieldIndex from "./index.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
-import FieldSchema, { IFieldSchema } from "./FieldSchema.js";
+import FieldSchema, { type IFieldSchema } from "./FieldSchema.js";
 
 describe("FieldSchema Tests", () => {
 
@@ -100,7 +100,7 @@ describe("FieldSchema Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should throw error on empty data", async () => {
@@ -108,7 +108,7 @@ describe("FieldSchema Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should protect the field", async () => {

@@ -1,4 +1,4 @@
-import { IView } from "../system/views/View.js";
+import type { IView } from "../system/views/View.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import ViewResolver from "./ViewResolver.js";
 import TestSetup from "../../test/TestSetup.js";
@@ -8,8 +8,8 @@ import ViewService from "../system/views/ViewService.js";
 import LayoutService from "../system/layout/LayoutService.js";
 import MenuService from "../system/menu/MenuService.js";
 import FormService from "../system/forms/FormService.js";
-import { IEntity } from "../system/entities/Entity.js";
-import { IBundle } from "../system/bundles/Bundle.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
 import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
 
 

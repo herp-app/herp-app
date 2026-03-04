@@ -1,11 +1,10 @@
-
+import { jest } from '@jest/globals';
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import ContentService from "../content/ContentService.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
-import { IRole } from "./Role.js";
-import { IUser } from "./User.js";
+import type { IRole } from "./Role.js";
+import type { IUser } from "./User.js";
 import UserService from "./UserService.js";
 
 describe("User Service Tests", () => {

@@ -1,7 +1,8 @@
-import Bundle, { IBundle } from "./Bundle.js";
-import BundleSchema from "./BundleSchema.js";
+import { jest } from '@jest/globals';
+import type { IBundle } from "./Bundle.js";
 
-jest.mock('../utils/idProvider/IdProvider', () => {
+// Register mock BEFORE importing dependent modules
+jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
     return {
         default:  jest.fn().mockImplementation(() => {
             return {
@@ -13,6 +14,10 @@ jest.mock('../utils/idProvider/IdProvider', () => {
     };
 });
 
+// Dynamic imports of modules that depend on IdProvider
+const { default: Bundle } = await import("./Bundle.js");
+const { default: BundleSchema } = await import("./BundleSchema.js");
+
 
 describe("BundleSchema Tests", () => {
 
@@ -22,7 +27,7 @@ describe("BundleSchema Tests", () => {
         const values: IBundle = {
            name: "test",
            label: "Test bundle",
-           type: "bundle", 
+           type: "bundle",
         };
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Bundle);
@@ -38,7 +43,7 @@ describe("BundleSchema Tests", () => {
         const values: IBundle = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

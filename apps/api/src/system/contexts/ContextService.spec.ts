@@ -1,14 +1,11 @@
-import Context, { IContext } from "./Context.js";
+import { jest } from '@jest/globals';
+import Context from "./Context.js";
+import type { IContext } from "./Context.js";
 import ContextService from "./ContextService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import FilterService from "../filters/FilterService.js";
-import ContextSchema from "./ContextSchema.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
-import { createContext } from "vm";
 
 // @ts-ignore 
 const contextServiceInstance = ContextService.getInstance = jest.fn().mockImplementation(() => { return new ContextService(); });

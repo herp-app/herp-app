@@ -1,6 +1,7 @@
-import Form, { IForm } from "./Form.js";
+import { jest } from '@jest/globals';
+import Form, { type IForm } from "./Form.js";
 import FormService from "./FormService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import ReferenceValue from "../fields/fields/ReferenceValue.js";

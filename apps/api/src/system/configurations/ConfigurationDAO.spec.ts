@@ -1,6 +1,23 @@
-import ConfigurationDAO from './ConfigurationDAO.js';
+import { jest } from '@jest/globals';
 import FileAdapter, { FileData } from '../../adapters/FileAdapter.js';
-import * as consoleLogger from '../utils/helper.js';
+
+const consoleWarnMock = jest.fn<any>();
+
+jest.unstable_mockModule('../utils/helper.js', () => {
+    return {
+        consoleLog: jest.fn(),
+        consoleWarn: consoleWarnMock,
+        consoleError: jest.fn(),
+        isOfType: jest.fn(),
+        deepOmit: jest.fn(),
+        allReferenceValuesToString: jest.fn(),
+        forEachValueDeep: jest.fn(),
+        alterValueByKeyName: jest.fn(),
+        generateChecksum: jest.fn(),
+    };
+});
+
+const { default: ConfigurationDAO } = await import('./ConfigurationDAO.js');
 
 describe('Tests for ConfigurationDAO', () => {
     const filesMock = [
@@ -10,7 +27,6 @@ describe('Tests for ConfigurationDAO', () => {
         new FileData('/', 'productConf', 'yml', { type: 'entity', bundle: 'product' , name: 'product' }),
     ];
 
-    const consoleWarnMock = jest.spyOn(consoleLogger, 'consoleWarn');
     const readFilesInDirectoryMock = jest.spyOn(FileAdapter.getInstance(), 'readFilesInDirectory');
     readFilesInDirectoryMock.mockImplementation(async () => {
         return filesMock;
@@ -36,7 +52,7 @@ describe('Tests for ConfigurationDAO', () => {
 
     it('should load the configurations', async () => {
         await configurationDAO.loadConfigurations();
-        expect(readFilesInDirectoryMock).toBeCalledTimes(1);
+        expect(readFilesInDirectoryMock).toHaveBeenCalledTimes(1);
     });
 
     it('should get all configurations', async () => {
@@ -81,7 +97,7 @@ describe('Tests for ConfigurationDAO', () => {
     });
 
     it('should throw an error because of missing identifiers', async () => {
-        await expect(configurationDAO.set({ label: 'new' })).rejects.toThrowError(
+        await expect(configurationDAO.set({ label: 'new' })).rejects.toThrow(
             /^Data which should be saved as a configuration does not have the required identifier/,
         );
     });

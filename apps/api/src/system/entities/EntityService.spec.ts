@@ -1,6 +1,8 @@
-import Entity, { IEntity } from "./Entity.js";
+import { jest } from '@jest/globals';
+import Entity from "./Entity.js";
+import type { IEntity } from "./Entity.js";
 import EntityService from "./EntityService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
 import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";

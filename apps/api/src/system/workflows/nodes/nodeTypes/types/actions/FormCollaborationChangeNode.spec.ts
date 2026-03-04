@@ -1,3 +1,4 @@
+import { jest } from '@jest/globals';
 it("", () => {
     expect(true).toBeTruthy();
 });
@@ -109,7 +110,7 @@ it("", () => {
 
 //         expect(processSpy).toHaveBeenCalled();
 //         setTimeout(() => {
-//             expect(test.mocks.FormCollaborationResolver.setValue).toBeCalledWith("customCollaborationId", content.getValuesSave(), "Pumuckl", false);
+//             expect(test.mocks.FormCollaborationResolver.setValue).toHaveBeenCalledWith("customCollaborationId", content.getValuesSave(), "Pumuckl", false);
 //             done();
 //         }, 100);
 //     });

@@ -1,6 +1,8 @@
-import Display, { IDisplay } from "./Display.js";
+import { jest } from '@jest/globals';
+import Display from "./Display.js";
+import type { IDisplay } from "./Display.js";
 import DisplayService from "./DisplayService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import ReferenceValue from "../fields/fields/ReferenceValue.js";

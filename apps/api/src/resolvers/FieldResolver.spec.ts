@@ -1,4 +1,5 @@
-import { IField } from "../system/fields/Field.js";
+import { jest } from '@jest/globals';
+import type { IField } from "../system/fields/Field.js";
 import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import FieldResolver from "./FieldResolver.js";

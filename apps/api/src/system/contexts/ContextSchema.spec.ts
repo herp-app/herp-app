@@ -2,7 +2,8 @@ import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
-import Context, { IContext } from "./Context.js";
+import Context from "./Context.js";
+import type { IContext } from "./Context.js";
 import ContextSchema from "./ContextSchema.js";
 
 
@@ -55,7 +56,7 @@ describe("ContextSchema Tests", () => {
         const values: IContext = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

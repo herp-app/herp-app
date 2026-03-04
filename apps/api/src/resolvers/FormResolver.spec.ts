@@ -1,4 +1,5 @@
-import { IForm } from "../system/forms/Form.js";
+import { jest } from '@jest/globals';
+import type { IForm } from "../system/forms/Form.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import FormResolver from "./FormResolver.js";
 import TestSetup from "../../test/TestSetup.js";

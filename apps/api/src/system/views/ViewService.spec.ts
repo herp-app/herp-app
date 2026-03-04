@@ -1,6 +1,7 @@
-import View, { IView } from "./View.js";
+import { jest } from '@jest/globals';
+import View, { type IView } from "./View.js";
 import ViewService from "./ViewService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import ReferenceValue from "../fields/fields/ReferenceValue.js";

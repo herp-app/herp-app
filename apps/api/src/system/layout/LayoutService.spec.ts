@@ -1,10 +1,11 @@
-import Layout, { ILayout } from "./Layout.js";
+import { jest } from '@jest/globals';
+import Layout, { type ILayout } from "./Layout.js";
 import LayoutService from "./LayoutService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
-import { ILayoutEmbedded } from "./embedded/LayoutEmbedded.js";
+import type { ILayoutEmbedded } from "./embedded/LayoutEmbedded.js";
 import FieldService from "../fields/FieldService.js";
 import FieldWidgetService from "../fieldWidgets/FieldWidgetService.js";
 import BundleService from "../bundles/BundleService.js";

@@ -1,8 +1,9 @@
 import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
 import TestSetup from '../../../../test/TestSetup.js';
-import { IValues } from '../BaseCollection.js';
+import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
-import FieldBlock, { IFieldBlock } from './FieldBlock.js';
+import FieldBlock from './FieldBlock.js';
+import type { IFieldBlock } from './FieldBlock.js';
 
 describe('FieldBlock Tests', () => {
     const fieldConfiguration: IFieldBlock = {
@@ -84,7 +85,7 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error on empty data', async () => {
@@ -92,7 +93,7 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error if user data of a block is invalid', async () => {
@@ -100,7 +101,7 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, { headline: 2 });
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error when more then one block is selected', async () => {
@@ -108,7 +109,7 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, { headline: 'hello', text: 'i should only be able to select one D:' });
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should protect the fields value on update', async () => {

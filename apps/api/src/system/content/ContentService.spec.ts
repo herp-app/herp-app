@@ -1,8 +1,8 @@
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
-import { IBundle } from "../bundles/Bundle.js";
-import { IValues } from "../fields/BaseCollection.js";
-import { ISchema } from "../schemas/ISchema.js";
+import type { IBundle } from "../bundles/Bundle.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { ISchema } from "../schemas/ISchema.js";
 import ContentSchema from "./ContentSchema.js";
 import ContentService from "./ContentService.js";
 

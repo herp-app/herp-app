@@ -1,4 +1,4 @@
-import { IDisplay } from "../system/displays/Display.js";
+import type { IDisplay } from "../system/displays/Display.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import DisplayResolver from "./DisplayResolver.js";
 import TestSetup from "../../test/TestSetup.js";
@@ -10,7 +10,8 @@ import DisplayService from "../system/displays/DisplayService.js";
 import LayoutService from "../system/layout/LayoutService.js";
 import { populateByLevel } from "../system/schemas/SchemaUtils.js";
 import { allReferenceValuesToString } from "../system/utils/helper.js";
-import { omit } from "lodash";
+import _ from "lodash";
+const { omit } = _;
 
 
 describe("Test DisplayResolver", () => {

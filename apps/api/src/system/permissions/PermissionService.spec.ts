@@ -1,6 +1,7 @@
+import { jest } from '@jest/globals';
 
 import TestSetup from "../../../test/TestSetup.js";
-import { IValues } from "../fields/BaseCollection.js";
+import type { IValues } from "../fields/BaseCollection.js";
 import PermissionService from "./PermissionService.js";
 
 // @ts-ignore 

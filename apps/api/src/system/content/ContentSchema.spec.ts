@@ -1,7 +1,7 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import { jest } from '@jest/globals';
 import TestSetup from "../../../test/TestSetup.js";
-import { IValues } from "../fields/BaseCollection.js";
-import { ISchema } from "../schemas/ISchema.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { ISchema } from "../schemas/ISchema.js";
 import Content from "./Content.js";
 import ContentSchema from "./ContentSchema.js";
 
@@ -59,7 +59,7 @@ describe("ContentSchema Tests", () => {
         const values: IValues = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

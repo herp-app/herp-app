@@ -1,9 +1,10 @@
+import { jest } from '@jest/globals';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import Field, { IField } from "./Field.js";
+import Field, { type IField } from "./Field.js";
 import FieldService from "./FieldService.js";
-import * as _ from 'lodash';
+import _ from 'lodash';
 
 // @ts-ignore 
 FieldService.getInstance = jest.fn().mockImplementation(() => { return new FieldService(); });

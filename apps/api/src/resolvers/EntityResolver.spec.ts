@@ -1,4 +1,5 @@
-import { IEntity } from "../system/entities/Entity.js";
+import { jest } from '@jest/globals';
+import type { IEntity } from "../system/entities/Entity.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import EntityResolver from "./EntityResolver.js";
 import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
@@ -25,6 +26,7 @@ describe("Test EntityResolver", () => {
             numberOfFields: 0,
             bundle: bundle._hid.toString(),
         });
+        test.addConfiguration(bundle);
         test.addConfiguration(entity);
 
         test.spy(SocketService.getInstance(), "getNamespace").mockImplementation(() => ({

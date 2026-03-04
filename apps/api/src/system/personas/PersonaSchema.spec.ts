@@ -1,5 +1,5 @@
 import TestSetup from "../../../test/TestSetup.js";
-import Persona, { IPersona } from "./Persona.js";
+import Persona, { type IPersona } from "./Persona.js";
 import PersonaSchema from "./PersonaSchema.js";
 
 
@@ -52,7 +52,7 @@ describe("PersonaSchema Tests", () => {
         const values: IPersona = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });
