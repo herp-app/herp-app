@@ -1,5 +1,8 @@
 import * as Configs from "./serverconfig/index.js";
 import { consoleLog, consoleError } from "./system/utils/helper.js";
+import MigrationService from "./system/migrations/MigrationService.js";
+import ConfigMigrationAdapter from "./system/migrations/ConfigMigrationAdapter.js";
+import MongoMigrationAdapter from "./system/migrations/MongoMigrationAdapter.js";
 import SystemConfigurationService from "./system/configurations/SystemConfigurationService.js";
 import ConfigurationService from "./system/configurations/ConfigurationService.js";
 import BundleService from "./system/bundles/BundleService.js";
@@ -66,6 +69,9 @@ const start = async ({config, db}) => {
     personaSystemConfiguration();
 
     SystemConfigurationService.getInstance().init();
+    MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());
+    MigrationService.getInstance().registerAdapter(new MongoMigrationAdapter());
+    await MigrationService.getInstance().init();
     await ConfigurationService.getInstance().loadConfigurations();
     await FieldService.getInstance().init();
     await FieldWidgetTypeService.getInstance().init();
