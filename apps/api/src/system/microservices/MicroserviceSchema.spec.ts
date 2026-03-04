@@ -37,7 +37,6 @@ describe("MicroserviceSchema Tests", () => {
             host: 'http://127.0.0.1:9000/',
             port: 3000,
             version: '1.0',
-            endpoints: [],
         };
 
         const data = schema.build(values);

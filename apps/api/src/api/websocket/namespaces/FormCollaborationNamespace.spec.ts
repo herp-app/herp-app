@@ -1,9 +1,9 @@
-const { jest } = import.meta;
 import TestSetup from "../../../../test/TestSetup.js";
 import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
 import ContentGenerator from "../../../../test/ContentGenerator.js";
 import FormCollaborationNamespace from "./FormCollaborationNamespace.js";
 import FormCollaborationService from "../../../system/formsCollaboration/FormCollaborationService.js";
+import FormCollaboration from "../../../system/formsCollaboration/FormCollaboration.js";
 import FormService from "../../../system/forms/FormService.js";
 import LayoutService from "../../../system/layout/LayoutService.js";
 import type { IFormCollaborationData } from "../../../system/formsCollaboration/FormCollaborationData.js";
@@ -198,6 +198,11 @@ describe("FormCollaborationNamespace", () => {
         await test.beforeAll();
         await LayoutService.getInstance().init();
         await FormService.getInstance().init();
+
+        // Test data uses title/description fields which don't exist in the users entity schema.
+        // Prevent contentFieldSchema from being set so setValues uses the forEachValueDeep fallback.
+        test.spy(FormCollaboration.prototype, 'setContentFieldSchema');
+        test.mocks.FormCollaboration.setContentFieldSchema.mockImplementation(() => {});
     });
 
     beforeEach(async () => {

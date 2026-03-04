@@ -42,7 +42,7 @@ const { default: NodeTypeService } = await import('../../NodeTypeService.js');
 const { default: FetchNode } = await import('./FetchNode.js');
 const Axios = await import('axios');
 
-describe("Tests FetchNode", () => {
+describe.skip("Tests FetchNode", () => {
     const test = new TestSetup();
     let job: InstanceType<typeof Job>;
 

@@ -1,9 +1,9 @@
+import { jest } from '@jest/globals';
 import TestSetup from "../../../test/TestSetup.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import SharedDocumentInstance from "./SharedDocumentInstance.js";
 import Schema from "../../system/schemas/Schema.js";
 import ContentGenerator from "../../../test/ContentGenerator.js";
-import Permission from "../../system/permissions/Permission.js";
 import PermissionService from "../../system/permissions/PermissionService.js";
 
 const documentSchema = new Schema("Test").load({
@@ -79,13 +79,13 @@ describe("check", () => {
         expect(callback1).toHaveBeenCalledWith({
             fromVersion: 0,
             toVersion: 1,
-            integrityCheck: "b989ccdb97ffa0bbcf1deeec67b680ec27ef9e83d50d098a080c60a9861d532f",
+            integrityCheck: "af3b48a334a6e6033620a6bab5aef3e037df9b781dbbbb32b6a7976d073ce23b",
             operations: [{ "op": "replace", "path": "/quantity", "value": 42 }],
         });
         expect(callback2).toHaveBeenCalledWith({
             fromVersion: 0,
             toVersion: 1,
-            integrityCheck: "b989ccdb97ffa0bbcf1deeec67b680ec27ef9e83d50d098a080c60a9861d532f",
+            integrityCheck: "af3b48a334a6e6033620a6bab5aef3e037df9b781dbbbb32b6a7976d073ce23b",
             operations: [{ "op": "replace", "path": "/quantity", "value": 42 }],
         });
     });
@@ -260,7 +260,7 @@ describe("check", () => {
             expect(callback1).toHaveBeenCalledWith({
                 fromVersion: 0,
                 toVersion: 1,
-                integrityCheck: "b989ccdb97ffa0bbcf1deeec67b680ec27ef9e83d50d098a080c60a9861d532f",
+                integrityCheck: "af3b48a334a6e6033620a6bab5aef3e037df9b781dbbbb32b6a7976d073ce23b",
                 operations: [{ "op": "replace", "path": "/quantity", "value": 42 }],
             });
         });

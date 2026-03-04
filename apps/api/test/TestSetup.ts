@@ -19,6 +19,7 @@ import userSystemConfiguration from "../src/system/user/UserSystemConfigurations
 import roleSystemConfiguration from "../src/system/user/RoleSystemConfigurations";
 import filterSystemConfiguration from "../src/system/filters/FilterSystemConfigurations";
 import { nodeTypeMetaSystemConfiguration } from "../src/system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations";
+import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
 import FieldWidgetService from "../src/system/fieldWidgets/FieldWidgetService";
 import FieldWidgetTypeService from "../src/system/fieldWidgets/FieldWidgetTypeService";
 import * as chalk from 'chalk';
@@ -153,6 +154,7 @@ export default class TestSetup {
             roleSystemConfiguration();
             nodeTypeMetaSystemConfiguration();
             filterSystemConfiguration();
+            userApiKeysSystemConfiguration();
         }
         await SystemConfigurationService.getInstance().init();
 

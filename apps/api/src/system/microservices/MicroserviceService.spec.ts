@@ -1,11 +1,12 @@
+import { jest } from '@jest/globals';
 import Axios from 'axios';
-import * as _ from 'lodash';
+import _ from 'lodash';
 import ConfigurationGenerator from '../../../test/ConfigurationGenerator.js';
 import TestSetup from '../../../test/TestSetup.js';
 import ServiceError from './ServiceError.js';
 import UserService from '../user/UserService.js';
-import Microservice, { IMicroservice } from './Microservice.js';
-import MicroserviceService, { IMicroserviceInstallation } from './MicroserviceService.js';
+import Microservice, { type IMicroservice } from './Microservice.js';
+import MicroserviceService, { type IMicroserviceInstallation } from './MicroserviceService.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
 
 // @ts-ignore
@@ -92,11 +93,9 @@ describe('Microservice Service Tests', () => {
             type: 'microservice',
             bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
             host: '127.0.0.1:1111',
+            port: 1111,
             version: 'v1',
             endpoints: [
-                {
-                    path: "/home",
-                }
             ]
         };
 
@@ -104,7 +103,7 @@ describe('Microservice Service Tests', () => {
         await microserviceService.registerMicroservice(mockMicroservice);
 
         // Assert
-        expect(test.mocks.ConfigurationDAO.set).toBeCalledTimes(1);
+        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(1);
     });
 
     it('should fail on register a existing microservice', async () => {
@@ -120,7 +119,7 @@ describe('Microservice Service Tests', () => {
         };
 
         // Act + Assert
-        await expect(microserviceService.registerMicroservice(mockMicroservice)).rejects.toThrowError(
+        await expect(microserviceService.registerMicroservice(mockMicroservice)).rejects.toThrow(
             `The microservice ${microservice1.name} can not be created. The microservice already exists.`,
         );
     });
@@ -154,11 +153,9 @@ describe('Microservice Service Tests', () => {
                 type: 'microservice',
                 bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
                 host: '127.0.0.1:1111',
+                port: 1111,
                 version: 'v1',
                 endpoints: [
-                    {
-                        path: "/home",
-                    }
                 ]
             };
             await MicroserviceService.getInstance().registerMicroservice(mockMicroservice);
@@ -173,7 +170,7 @@ describe('Microservice Service Tests', () => {
 
             // Assert
             expect(installInfo).toStrictEqual(mockResponse);
-            expect(axiosGetMock).toBeCalledTimes(1);
+            expect(axiosGetMock).toHaveBeenCalledTimes(1);
         });
 
         it('should install a microservice', async () => {
@@ -189,9 +186,9 @@ describe('Microservice Service Tests', () => {
             expect(installInfo).toMatchObject({
                 installed: true,
             });
-            expect(axiosGetMock).toBeCalledTimes(1);
-            expect(axiosPostMock).toBeCalledTimes(1);
-            expect(test.mocks.UserService.createUser).toBeCalledTimes(1);
+            expect(axiosGetMock).toHaveBeenCalledTimes(1);
+            expect(axiosPostMock).toHaveBeenCalledTimes(1);
+            expect(test.mocks.UserService.createUser).toHaveBeenCalledTimes(1);
         });
 
         it('should fail install a microservice because of missing registration', async () => {
@@ -199,7 +196,7 @@ describe('Microservice Service Tests', () => {
             await microserviceService.init();
             const promise = microserviceService.installMicroservice('Microservice.222222222222222222222222');
 
-            expect(promise).rejects.toThrowError('This microservice is not yet registered.');
+            expect(promise).rejects.toThrow('This microservice is not yet registered.');
         });
 
         it('should fail install a microservice because of changed install configuration', async () => {

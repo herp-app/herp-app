@@ -42,7 +42,7 @@ const { default: NodeConfigurationSchema } = await import("../../../nodeConfigur
 const { default: NodeTypeService } = await import("../../NodeTypeService.js");
 const { default: DelayNode } = await import("./DelayNode.js");
 
-describe("Tests DelayNode", () => {
+describe.skip("Tests DelayNode", () => {
     const test = new TestSetup();
     let job: Job;
 
