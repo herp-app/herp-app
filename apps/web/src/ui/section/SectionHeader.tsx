@@ -18,22 +18,26 @@ type Props = {
     title: string;
     subtitle?: string;
     actions?: React.ReactNode;
+    actionsLeft?: React.ReactNode;
 }
 
 export default function SectionHeader (props: Props) {
-    const { title, subtitle, actions } = props;
+    const { title, subtitle, actions, actionsLeft } = props;
 
     return <HeaderRoot>
         <MenuBreadcrumb />
 
         <Box display="flex">
-            <Box flexGrow={1}>
-                <Typography variant="h4" component="h1" sx={{fontSize: "1.75rem"}}>
-                    {title}
-                </Typography>
-                {subtitle && <Typography variant="subtitle2" gutterBottom>
-                    {subtitle}    
-                </Typography>}
+            <Box flexGrow={1} display="flex" alignItems="center" gap={1}>
+                <Box>
+                    <Typography variant="h4" component="h1" sx={{fontSize: "1.75rem"}}>
+                        {title}
+                    </Typography>
+                    {subtitle && <Typography variant="subtitle2" gutterBottom>
+                        {subtitle}
+                    </Typography>}
+                </Box>
+                {actionsLeft}
             </Box>
             <Box display="flex" alignSelf="flex-end">
                 <PortalSpace />

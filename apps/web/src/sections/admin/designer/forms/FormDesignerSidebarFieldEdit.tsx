@@ -1,17 +1,21 @@
-import type { IField } from "herp-types";
-import { Box } from "@mui/material";
+import type { IField, IValues } from "herp-types";
+import type { FormActionRef } from "../../../../components/forms/FormAction";
+import { Box, IconButton, Typography } from "@mui/material";
+import CloseIcon from '@mui/icons-material/Close';
 import { camelCase } from "lodash";
+import { useRef } from "react";
 import { getUntrackedObject } from "react-tracked";
 import Form from "../../../../components/forms/Form";
 import { useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
 
 type Props = {
-    
+
 }
 
 export default function FormDesignerSidebarFieldEdit(props: Props) {
     const {editFieldById, elements, fieldTypes} = useFormDesignerState();
     const dispatch = useFormDesignerDispatch();
+    const actionRef = useRef<FormActionRef>(null);
 
     const fieldToEdit = elements.find(element => element.id === editFieldById);
     if (!fieldToEdit) {
@@ -45,31 +49,36 @@ export default function FormDesignerSidebarFieldEdit(props: Props) {
         delete schemaForForm.fields;
     }
 
+    const handleChange = (changedValues: IValues) => {
+        const config = changedValues as IField;
+        dispatch({
+            type: "ELEMENT_CONFIGURATION_UPDATE",
+            id: fieldToEdit.id,
+            configuration: {
+                ...config,
+                name: camelCase(config.label),
+                fieldType: values.fieldType,
+                bundle: values.bundle,
+                type: "field",
+            },
+        });
+    };
+
     return <Box>
+        <Box display="flex" justifyContent="space-between" alignItems="center" sx={{mb: 1}}>
+            <Typography variant="subtitle1">{fieldToEdit.configuration.label}</Typography>
+            <IconButton size="small" onClick={() => dispatch({ type: "CLOSE_EDIT_FIELD" })}>
+                <CloseIcon />
+            </IconButton>
+        </Box>
         <Form
             hid={"fieldEdit"}
             values={values}
-            key={fieldToEdit.configuration.name}
+            key={fieldToEdit.id}
             name="fieldEdit"
             schema={schemaForForm}
-            onSubmit={async (fieldConfiguration ) => {
-                const config = fieldConfiguration as IField;
-                dispatch({
-                    type: "ELEMENT_CONFIGURATION_UPDATE",
-                    id: fieldToEdit.id,
-                    configuration: {
-                        ...config,
-                        name: camelCase(config.label),
-                        fieldType: values.fieldType,
-                        bundle: values.bundle,
-                        type: "field",
-                    },
-                });
-
-                dispatch({
-                    type: "CLOSE_EDIT_FIELD",
-                });
-            }}
+            actionRef={actionRef}
+            onChange={handleChange}
         />
     </Box>
 }

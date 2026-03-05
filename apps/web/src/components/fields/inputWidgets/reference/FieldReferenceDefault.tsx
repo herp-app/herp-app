@@ -79,7 +79,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         let visibleOptions = 0;
         // map options list to ReferenceOption type
         let options: Array<ReferenceOption> = [];
-        if (optionsList) {
+        if (optionsList?.data) {
             options = optionsList.data.map((item) => {
                 let name: string = getLabel(item, widget?.configuration.labelField);
 

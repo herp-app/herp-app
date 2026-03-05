@@ -1,5 +1,5 @@
 import type { IFormDesignerFieldConfiguration } from "./FormDesignerContext";
-import type { IFieldDocument, IFieldMultiple, IFieldReference } from "herp-types";
+import type { IFieldBlock, IFieldDocument, IFieldMultiple, IFieldReference } from "herp-types";
 import { Box, IconButton } from "@mui/material"
 import { useState } from "react";
 import fieldInputWidgets, { getInputWidgetById } from "../../../../components/fields/inputWidgets";
@@ -7,8 +7,9 @@ import FieldReferenceUser from "../../../../components/fields/inputWidgets/refer
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../../utils/helper";
 import { useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
 import DeleteIcon from '@mui/icons-material/Delete';
-import EditIcon from '@mui/icons-material/Edit';
+import { SYSTEM_FIELD_NAMES } from "./FormDesignerSidbarExistingField";
 import FieldDocumentDesignerWidget from "./fieldDesignerWidgets/FieldDocumentDesignerWidget";
+import FieldBlockDesignerWidget from "./fieldDesignerWidgets/FieldBlockDesignerWidget";
 
 type Props = {
     element: IFormDesignerFieldConfiguration;
@@ -17,36 +18,51 @@ type Props = {
 export default function FormDesignerFieldPreview(props: Props) {
     const {element} = props;
     const dispatch = useFormDesignerDispatch();
-    const {editFieldById } = useFormDesignerState();
+    const {editFieldById, designerMode} = useFormDesignerState();
     
     const field = element.configuration;
     if (!field) {
         return null;
     }
 
-    const onEdit = editFieldById === element.id;
+    const isSelected = editFieldById === element.id;
 
-    const selectToEdit = (e: React.MouseEvent<HTMLButtonElement>) => {
+    const isSystemField = SYSTEM_FIELD_NAMES.includes(field.name);
+
+    const selectField = (e: React.MouseEvent) => {
+        e.stopPropagation();
+        if (designerMode !== "fields") return;
+        if (isSystemField) return;
+
+        dispatch({
+            type: "EDIT_FIELD",
+            id: element.id,
+        });
+    }
+
+    const selectToDelete = (e: React.MouseEvent<HTMLButtonElement>) => {
         e.preventDefault();
         e.stopPropagation();
 
         dispatch({
-            type: "EDIT_FIELD",
+            type: "ELEMENT_DELETE",
             id: element.id,
         })
     }
 
     return  <Box
+            onClick={selectField}
             sx={{
                 borderRadius: "3px",
-                background: onEdit ? "rgba(0,0,0,0.2)" : "none",
+                background: isSelected ? "rgba(0,0,0,0.2)" : "none",
                 position: "relative",
+                cursor: designerMode === "fields" ? "pointer" : "default",
                 ":hover > .actionBox": {
                     opacity: 1,
                 }
             }}
         >
-            <Box
+            {designerMode === "fields" && <Box
                 sx={{
                     position: "absolute",
                     zIndex: 999,
@@ -59,20 +75,20 @@ export default function FormDesignerFieldPreview(props: Props) {
                 }}
                 className={"actionBox"}
             >
-                    <IconButton size="small" onClick={selectToEdit}>
-                        <EditIcon />
-                    </IconButton >
-                    <IconButton size="small" >
+                    <IconButton size="small" onClick={selectToDelete}>
                         <DeleteIcon />
                     </IconButton >
-                </Box>
+                </Box>}
 
             {isOfType<IFormDesignerFieldConfiguration<IFieldDocument>>(props.element, (elem) => elem.configuration.fieldType === "document") && <>
                 <FieldDocumentDesignerWidget {...props} element={props.element} />
             </>}
 
+            {isOfType<IFormDesignerFieldConfiguration<IFieldBlock>>(props.element, (elem) => elem.configuration.fieldType === "block") && <>
+                <FieldBlockDesignerWidget {...props} element={props.element} />
+            </>}
 
-            {!["document"].includes(field.fieldType) && <WidgetSelector {...props} />}
+            {!["document", "block"].includes(field.fieldType) && <WidgetSelector {...props} />}
         </Box>
 }
 

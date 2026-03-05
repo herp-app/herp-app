@@ -28,7 +28,7 @@ export default function LayoutDesignerColumn (props: ColumnProps) {
     const {index, path, columnsLength, disableSizeControls, disableAddControls, disableDelete, disableEdit} = props;
     const dispatch = useLayoutDesignerDispatch();
     const [open, setOpen] = useState(false);
-    const {layout} = useLayoutDesignerState();
+    const {layout, hideLayoutControls} = useLayoutDesignerState();
     const col = get(layout, [...path, "columns", index.toString()]) as ILayoutColumn;
 
 
@@ -109,10 +109,10 @@ export default function LayoutDesignerColumn (props: ColumnProps) {
                     }}
                     className={"actionBox"}
                 >
-                    {!disableAddControls && <IconButton size="small"  onClick={() => addColumnBefore(index)}>
+                    {!disableAddControls && !hideLayoutControls && <IconButton size="small"  onClick={() => addColumnBefore(index)}>
                         <AddIcon />
                     </IconButton >}
-                    {index !== 0 && !disableSizeControls && <IconButton size="small"  onClick={() => resizeColumnLeft(index)}>
+                    {index !== 0 && !disableSizeControls && !hideLayoutControls && <IconButton size="small"  onClick={() => resizeColumnLeft(index)}>
                         <ChevronLeftIcon />
                     </IconButton >}
                 </Box>
@@ -163,10 +163,10 @@ export default function LayoutDesignerColumn (props: ColumnProps) {
                     }}
                     className={"actionBox"}
                 >
-                    {!disableEdit && <IconButton onClick={() => setOpen(true)}>
+                    {!disableEdit && !hideLayoutControls && <IconButton onClick={() => setOpen(true)}>
                         <EditIcon />
                     </IconButton>}
-                    {!disableDelete && <IconButton onClick={() => deleteColumn(index)}>
+                    {!disableDelete && !hideLayoutControls && <IconButton onClick={() => deleteColumn(index)}>
                         <DeleteIcon />
                     </IconButton>}
                 </Box>
@@ -188,10 +188,10 @@ export default function LayoutDesignerColumn (props: ColumnProps) {
                     }}
                     className={"actionBox"}
                 >
-                    {!disableAddControls && <IconButton size="small"  onClick={() => addColumnAfter(index)}>
+                    {!disableAddControls && !hideLayoutControls && <IconButton size="small"  onClick={() => addColumnAfter(index)}>
                         <AddIcon />
                     </IconButton>}
-                    {index < columnsLength - 1 && !disableSizeControls && <IconButton size="small"  onClick={() => resizeColumnRight(index)}>
+                    {index < columnsLength - 1 && !disableSizeControls && !hideLayoutControls && <IconButton size="small"  onClick={() => resizeColumnRight(index)}>
                         <ChevronRightIcon />
                     </IconButton >}
                 </Box>

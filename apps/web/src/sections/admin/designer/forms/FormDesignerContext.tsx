@@ -1,15 +1,8 @@
-import type { FieldTypes } from '../../fields/fieldsEmptyData';
-import type { IField, IFieldDocument, IForm, ILayout, ISchema } from 'herp-types';
+import type { IField, IFieldDocument, IFieldTypeInformation, IForm, ILayout } from 'herp-types';
 import React, { useCallback } from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
 import { getHid, isOfType, untrackDeep } from '../../../../utils/helper';
-
-
-export interface IFormDesignerFieldType {
-    fieldType: FieldTypes; 
-    schema: ISchema;
-}
 
 export interface IFormDesignerFieldConfiguration<F extends IField = IField> {
     configuration: F;
@@ -28,8 +21,10 @@ interface IFormDesignerState {
     elements: IFormDesignerFieldConfiguration[],
     layouts: IFormDesignerLayout[],
     editFieldById?: string;
-    fieldTypes: IFormDesignerFieldType[];
+    fieldTypes: IFieldTypeInformation[];
     formConfiguration: IForm;
+    deletedFieldNames: string[];
+    designerMode: "fields" | "layout";
 }
 
 // Some context actions not needed for collaboration
@@ -55,10 +50,21 @@ export type FormDesignerActions = {
     type: "LAYOUT_SET";
     layout: IFormDesignerLayout;
 } | {
+    type: "ELEMENT_DELETE";
+    id: string;
+} | {
+    type: "ELEMENT_REORDER";
+    id: string;
+    targetId: string;
+    position: "before" | "after";
+} | {
     type: "EDIT_FIELD";
     id: string;
 } | {
     type: "CLOSE_EDIT_FIELD";
+} | {
+    type: "SET_DESIGNER_MODE";
+    mode: "fields" | "layout";
 };
 
 
@@ -85,9 +91,10 @@ const reducer = (state: IFormDesignerState , action: FormDesignerActions) => {
 
         switch (action.type) {
             case "FORM_CONFIGURATION_SET":
+                const { entity: _ignoredEntity, layouts: _ignoredLayouts, ...safeFormConfig } = action.formConfiguration as any;
                 draftState.formConfiguration = {
                     ...draftState.formConfiguration,
-                    ...action.formConfiguration,
+                    ...safeFormConfig,
                 }
                 break;
             case "ELEMENT_SET":
@@ -101,7 +108,7 @@ const reducer = (state: IFormDesignerState , action: FormDesignerActions) => {
                 break;
             case "ELEMENT_UPDATE":
                 const elementUpdateIndex = draftState.elements.findIndex(item => item.id === action.id);
-                if (elementUpdateIndex) {
+                if (elementUpdateIndex >= 0) {
                     draftState.elements[elementUpdateIndex] = {
                         ...draftState.elements[elementUpdateIndex],
                         ...action.element,
@@ -131,11 +138,43 @@ const reducer = (state: IFormDesignerState , action: FormDesignerActions) => {
                     resolveElementWithParent(draftState.elements);
                 }
                 break;
+            case "ELEMENT_DELETE":
+                const deleteIndex = draftState.elements.findIndex(item => item.id === action.id);
+                if (deleteIndex >= 0) {
+                    const elementToDelete = draftState.elements[deleteIndex];
+                    // Track deleted field name for entity update (only non-new root-level fields)
+                    if (!elementToDelete.isNew) {
+                        draftState.deletedFieldNames.push(elementToDelete.configuration.name);
+                    }
+                    // Remove element and its children (for document/block fields)
+                    draftState.elements = draftState.elements.filter(
+                        elem => elem.id !== action.id && elem.parent !== elementToDelete.id
+                    );
+                    resolveElementWithParent(draftState.elements);
+                }
+                // Close edit sidebar if the deleted field was being edited
+                if (draftState.editFieldById === action.id) {
+                    delete draftState.editFieldById;
+                }
+                break;
             case "EDIT_FIELD":
                 draftState.editFieldById = action.id;
                 break;
             case "CLOSE_EDIT_FIELD":
-                delete draftState.editFieldById;
+                draftState.editFieldById = undefined;
+                break;
+            case "ELEMENT_REORDER":
+                const dragIdx = draftState.elements.findIndex(e => e.id === action.id);
+                const targetIdx = draftState.elements.findIndex(e => e.id === action.targetId);
+                if (dragIdx >= 0 && targetIdx >= 0) {
+                    const [moved] = draftState.elements.splice(dragIdx, 1);
+                    const insertIdx = draftState.elements.findIndex(e => e.id === action.targetId);
+                    draftState.elements.splice(
+                        action.position === "before" ? insertIdx : insertIdx + 1,
+                        0,
+                        moved
+                    );
+                }
                 break;
             case "LAYOUT_SET":
                 const existingLayoutIndex = draftState.layouts.findIndex(layout => layout._hid === action.layout._hid);
@@ -145,6 +184,9 @@ const reducer = (state: IFormDesignerState , action: FormDesignerActions) => {
                 if (existingLayoutIndex < 0) {
                     draftState.layouts.push(action.layout);
                 }
+                break;
+            case "SET_DESIGNER_MODE":
+                draftState.designerMode = action.mode;
                 break;
 
         }
@@ -161,21 +203,23 @@ const {
     useUpdate: useDispatch,
 } = createContainer<IFormDesignerState, (action: FormDesignerActions) => any, { 
     elements?: IFormDesignerFieldConfiguration[];
-    fieldTypes: IFormDesignerFieldType[];
+    fieldTypes: IFieldTypeInformation[];
     formConfiguration: IForm;
 }>((props) => {
     const { elements, fieldTypes, formConfiguration } = props;
     
     const initialState: IFormDesignerState = {
         elements: elements ? elements : [],
-        layouts: formConfiguration.layouts 
+        layouts: formConfiguration.layouts
             ? formConfiguration.layouts.map(layout => ({
-                ...layout.layout, 
+                ...layout.layout,
                 for: layout.for ? getHid(layout.for).toString() : undefined,
-            })) 
+            }))
             : [],
         fieldTypes,
         formConfiguration,
+        deletedFieldNames: [],
+        designerMode: "fields",
     }
 
     return React.useReducer(reducer, initialState);
@@ -193,4 +237,5 @@ export {
     FormDesignerProvider,
     useFormDesignerState,
     useFormDesignerDispatch,
+    reducer as formDesignerReducer,
 }

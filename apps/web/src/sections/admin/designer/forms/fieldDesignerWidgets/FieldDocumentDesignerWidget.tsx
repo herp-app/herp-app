@@ -4,7 +4,7 @@ import type { IFieldDocument, ILayout } from "herp-types";
 import { Card, CardContent, FormHelperText, Typography } from "@mui/material";
 import { useFormDesignerState, useFormDesignerDispatch } from "../FormDesignerContext";
 import { camelCase } from "lodash";
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import { getUntrackedObject } from "react-tracked";
 import { capitalizeFirstLetter, getHid } from "../../../../../utils/helper";
 import { getNewLayout } from "../../layouts/LayoutDataGenerator";
@@ -15,22 +15,21 @@ type Props = {
     element: IFormDesignerFieldConfiguration<IFieldDocument>;
 }
 
-let generatedLayout: ILayout;
-
 export default function FieldDocumentDesignerWidget(props: Props) {
     const {element} = props;
     const field = element.configuration;
-    const {formConfiguration, elements, layouts} = useFormDesignerState();
+    const {formConfiguration, elements, layouts, designerMode} = useFormDesignerState();
     const dispatch = useFormDesignerDispatch();
+
+    const generatedLayoutRef = useRef<ILayout>(
+        getNewLayout({bundle: field.bundle, name: camelCase(`layout${capitalizeFirstLetter(field.name)}`), label: `Layout for ${field.label}`})
+    );
 
     const layoutOfDocument = formConfiguration.layouts?.find(layout => layout.for && getHid(layout.for).toString() === element.configuration._hid);
     const layoutOfDocumentEdited = layouts.find(layout => layout.for === element.configuration._hid);
-    if (!generatedLayout) {
-        generatedLayout = getNewLayout({bundle: field.bundle, name: camelCase(`layout${capitalizeFirstLetter(field.name)}`), label: `Layout for ${field.label}`});
-    }
-    const layoutTracked = useMemo(() => layoutOfDocumentEdited ? layoutOfDocumentEdited 
-                                                        : layoutOfDocument ? layoutOfDocument.layout 
-                                                        : generatedLayout
+    const layoutTracked = useMemo(() => layoutOfDocumentEdited ? layoutOfDocumentEdited
+                                                        : layoutOfDocument ? layoutOfDocument.layout
+                                                        : generatedLayoutRef.current
     , [layoutOfDocument, layoutOfDocumentEdited]);
     const layoutUntracked = getUntrackedObject(layoutTracked);
     const layout = layoutUntracked ? layoutUntracked : layoutTracked;
@@ -89,7 +88,7 @@ export default function FieldDocumentDesignerWidget(props: Props) {
 
     return <Card>
         <CardContent>
-            {!widget?.configuration.hideLabel && <Typography>{field.label}</Typography>}
+            {!widget?.configuration?.hideLabel && <Typography>{field.label}</Typography>}
             {field.description && <FormHelperText sx={{ml: 0}}>{field.description}</FormHelperText>}
 
             <LayoutDesigner
@@ -102,6 +101,8 @@ export default function FieldDocumentDesignerWidget(props: Props) {
                 }}
                 onPlace={onPlace}
                 onChange={layoutChange}
+                hideLayoutControls={designerMode === "fields"}
+                disableDrag={designerMode === "layout"}
             />
         </CardContent>
     </Card>

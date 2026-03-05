@@ -16,6 +16,7 @@ export interface ILayoutDesignerElements {
 // Listener functions
 export type OnPlace = (obj: {region: string; item: unknown}) => void;
 export type OnRegionChange = (region: {current: ILayoutRegion; before?: ILayoutRegion;}, modification: "updated" | "deleted" | "created") => void;
+export type OnReorder = (dragId: string, targetId: string, position: "before" | "after") => void;
 
 interface ILayoutDesignerState {
     layout: ILayout;
@@ -23,6 +24,9 @@ interface ILayoutDesignerState {
     elements: ILayoutDesignerElements[];
     onPlace: OnPlace;
     onRegionChange?: OnRegionChange;
+    onReorder?: OnReorder;
+    disableDrag?: boolean;
+    hideLayoutControls?: boolean;
     schema: ISchema;
     changed?: boolean;
 }
@@ -62,6 +66,10 @@ export type LayoutDesignerActions = {
     path: LayoutPath;
     index: number;
     direction: "left" | "right";
+} | {
+    type: "SET_CONFIG";
+    disableDrag?: boolean;
+    hideLayoutControls?: boolean;
 };
 
 // Moves columns in their sizes to fill or gain space partitioned to each column
@@ -139,6 +147,10 @@ const reducer = (state: ILayoutDesignerState , action: LayoutDesignerActions) =>
             case "SET_ELEMENTS":
                 console.log("Reset elements in layout context");
                 draftState.elements = action.elements;
+                break;
+            case "SET_CONFIG":
+                draftState.disableDrag = action.disableDrag;
+                draftState.hideLayoutControls = action.hideLayoutControls;
                 break;
             case "ADD_ROW":
                 let rows = [..._.get(draftState.layout, action.path)];
@@ -309,14 +321,17 @@ const {
     Provider: LayoutDesignerProvider,
     useTrackedState: useLayoutDesignerState,
     useUpdate: useDispatch,
-} = createContainer<ILayoutDesignerState, (action: LayoutDesignerActions) => any, { 
+} = createContainer<ILayoutDesignerState, (action: LayoutDesignerActions) => any, {
     layout: ILayoutDesignerState["layout"];
     elements?: ILayoutDesignerElements[];
     schema: ISchema;
     onPlace?: OnPlace;
     onRegionChange?: OnRegionChange;
+    onReorder?: OnReorder;
+    disableDrag?: boolean;
+    hideLayoutControls?: boolean;
 }>((props) => {
-    const { layout, onPlace, schema } = props;
+    const { layout, onPlace, schema, onReorder, disableDrag, hideLayoutControls } = props;
     const elements = props.elements;
     const initialState: ILayoutDesignerState = {
         layout,
@@ -324,6 +339,9 @@ const {
         elements: elements ? elements : [],
         schema,
         onPlace: onPlace ? onPlace : () => {},
+        onReorder,
+        disableDrag,
+        hideLayoutControls,
         changed: false,
     }
 
@@ -334,6 +352,10 @@ const {
             dispatch({type: "SET_ELEMENTS", elements});
         }
     }, [elements]);
+
+    useEffect(() => {
+        dispatch({type: "SET_CONFIG", disableDrag, hideLayoutControls});
+    }, [disableDrag, hideLayoutControls]);
 
     return [state, dispatch];
 });
@@ -350,4 +372,7 @@ const useLayoutDesignerDispatch = () => {
     LayoutDesignerProvider,
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
+    reducer as layoutDesignerReducer,
+    moveSpaceInColumns,
+    regionFinder,
 }

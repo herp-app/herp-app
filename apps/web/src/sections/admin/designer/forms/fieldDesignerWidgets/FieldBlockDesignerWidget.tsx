@@ -1,0 +1,108 @@
+import type { OnPlace } from "../../layouts/LayoutDesignerContext";
+import type { IFormDesignerFieldConfiguration } from "../FormDesignerContext";
+import type { IFieldBlock, ILayout } from "herp-types";
+import { Card, CardContent, FormHelperText, Typography } from "@mui/material";
+import { useFormDesignerState, useFormDesignerDispatch } from "../FormDesignerContext";
+import { camelCase } from "lodash";
+import { useCallback, useMemo, useRef } from "react";
+import { getUntrackedObject } from "react-tracked";
+import { capitalizeFirstLetter, getHid } from "../../../../../utils/helper";
+import { getNewLayout } from "../../layouts/LayoutDataGenerator";
+import LayoutDesigner from "../../layouts/LayoutDesigner";
+import FormDesignerFieldPreview from "../FormDesignerFieldPreview";
+
+type Props = {
+    element: IFormDesignerFieldConfiguration<IFieldBlock>;
+}
+
+export default function FieldBlockDesignerWidget(props: Props) {
+    const {element} = props;
+    const field = element.configuration;
+    const {formConfiguration, elements, layouts, designerMode} = useFormDesignerState();
+    const dispatch = useFormDesignerDispatch();
+
+    const generatedLayoutRef = useRef<ILayout>(
+        getNewLayout({bundle: field.bundle, name: camelCase(`layout${capitalizeFirstLetter(field.name)}`), label: `Layout for ${field.label}`})
+    );
+
+    const layoutOfBlock = formConfiguration.layouts?.find(layout => layout.for && getHid(layout.for).toString() === element.configuration._hid);
+    const layoutOfBlockEdited = layouts.find(layout => layout.for === element.configuration._hid);
+    const layoutTracked = useMemo(() => layoutOfBlockEdited ? layoutOfBlockEdited
+                                                        : layoutOfBlock ? layoutOfBlock.layout
+                                                        : generatedLayoutRef.current
+    , [layoutOfBlock, layoutOfBlockEdited]);
+    const layoutUntracked = getUntrackedObject(layoutTracked);
+    const layout = layoutUntracked ? layoutUntracked : layoutTracked;
+
+    const elementsForThisBlock = elements.map(elem => {
+        const untrackedElement = getUntrackedObject(elem);
+        return {
+            component: <FormDesignerFieldPreview element={untrackedElement ? untrackedElement : elem} />,
+            ...untrackedElement ? untrackedElement : elem,
+        }
+    });
+
+    const layoutChange: (layout: ILayout) => void = (layout) => {
+        dispatch({
+            type: "LAYOUT_SET",
+            layout: {
+                ...layout,
+                for: element.configuration._hid.toString(),
+                name: camelCase("layout" + capitalizeFirstLetter(field.name)),
+                label: "Layout for " + field.label,
+            }
+        });
+    };
+
+    const onPlace: OnPlace = useCallback(({region, item}) => {
+        const data = item as IFormDesignerFieldConfiguration;
+        dispatch({
+            type: "ELEMENT_SET",
+            element: {
+                region: region,
+                id: data.id,
+                configuration: data.configuration,
+                isNew: data.isNew,
+                layoutHid: layout._hid.toString(),
+                parent: element.configuration._hid.toString(),
+            }
+        });
+
+        dispatch({
+            type: "LAYOUT_SET",
+            layout: {
+                ...layout,
+                name: camelCase("formLayout" + capitalizeFirstLetter(data.configuration.name)),
+                label: "Layout for " + data.configuration.label,
+            }
+        });
+
+    }, [dispatch, element, layout]);
+
+    if (!field) {
+        return null;
+    }
+
+    const widget = field.defaultInputWidget;
+
+    return <Card>
+        <CardContent>
+            {!widget?.configuration?.hideLabel && <Typography>{field.label}</Typography>}
+            {field.description && <FormHelperText sx={{ml: 0}}>{field.description}</FormHelperText>}
+
+            <LayoutDesigner
+                elements={elementsForThisBlock.filter(elem => elem.layoutHid === layout._hid.toString())}
+                layout={layout}
+                defaultMeta={{
+                    bundle: field.bundle,
+                    label: `Block Layout for ${field.label}`,
+                    name: camelCase(`formLayout ${field.name}`),
+                }}
+                onPlace={onPlace}
+                onChange={layoutChange}
+                hideLayoutControls={designerMode === "fields"}
+                disableDrag={designerMode === "layout"}
+            />
+        </CardContent>
+    </Card>
+}

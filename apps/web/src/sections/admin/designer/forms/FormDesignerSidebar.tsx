@@ -4,47 +4,41 @@ import FormDesignerSidebarFieldEdit from "./FormDesignerSidebarFieldEdit";
 import FormDesignerSidebarNewField from "./FormDesignerSidbarNewField";
 import { useState } from "react";
 import T from "../../../../components/translation/Translation";
-import FormDesignerSidebarFormEdit from "./FormDesignerSidebarFormEdit";
 import FormDesignerSidebarExistingField from "./FormDesignerSidbarExistingField";
 
 enum TabValues {
-    formSettings = 0,
+    existingFields = 0,
     newFields = 1,
-    existingFields = 2,
 }
 
 export default function FormDesignerSidebar() {
-    const {editFieldById} = useFormDesignerState();
-    const [activeTab, setActiveTab] = useState<TabValues>(TabValues.formSettings);
+    const {editFieldById, designerMode} = useFormDesignerState();
+    const [activeTab, setActiveTab] = useState<TabValues>(TabValues.existingFields);
 
     const handleChange = (event: React.SyntheticEvent, newValue: TabValues) => {
         setActiveTab(newValue);
     };
+
+    if (designerMode === "layout") {
+        return null;
+    }
 
     if (editFieldById) {
         return <FormDesignerSidebarFieldEdit />
     }
 
     return <Box>
-        
+
         <Tabs value={activeTab} onChange={handleChange} aria-label={"Form edit"}>
             <Tab
-                label={<T>Form Settings</T>} 
-                value={TabValues.formSettings} 
+                label={<T>Existing Fields</T>}
+                value={TabValues.existingFields}
             />
             <Tab
-                label={<T>Existing Fields</T>} 
-                value={TabValues.existingFields} 
-            />
-            <Tab
-                label={<T>New Fields</T>} 
-                value={TabValues.newFields} 
+                label={<T>New Fields</T>}
+                value={TabValues.newFields}
             />
         </Tabs>
-
-        <TabPanel index={TabValues.formSettings} value={activeTab}>
-            <FormDesignerSidebarFormEdit />
-        </TabPanel>
 
         <TabPanel index={TabValues.existingFields} value={activeTab}>
             <FormDesignerSidebarExistingField />
