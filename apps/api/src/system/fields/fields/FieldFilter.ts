@@ -28,7 +28,8 @@ import HerpId from "../../utils/idProvider/IdProvider.js";
 export default class FieldFilter extends Field {
 
     static fieldType: IFieldFilter["fieldType"] = "filter";
-    
+    static fieldInformation = { label: "Filter", description: "A query filter field" };
+
     public readonly storageType = StorageTypes.String;
     declare public readonly defaultValue: string;
     public readonly filterSchema: string;

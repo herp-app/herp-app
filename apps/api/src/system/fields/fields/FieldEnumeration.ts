@@ -27,6 +27,8 @@ export default class FieldEnumeration extends Field {
     public readonly storageType = StorageTypes.String;
 
     static fieldType: IFieldEnumeration["fieldType"] = 'enumeration';
+    static fieldInformation = { label: "Enumeration", description: "A selection from predefined key-value pairs" };
+
     declare public readonly defaultValue: string;
     public readonly items: { [key: string]: string };
 

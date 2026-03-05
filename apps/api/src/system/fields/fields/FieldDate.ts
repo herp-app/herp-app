@@ -26,6 +26,8 @@ export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>
  */
 export default class FieldDate extends Field {
     static fieldType: IFieldDate["fieldType"] = 'date';
+    static fieldInformation = { label: "Date", description: "A date and time field" };
+
     public readonly storageType = StorageTypes.Date;
     declare public readonly defaultValue: IFieldDate["defaultValue"];
 

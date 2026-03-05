@@ -32,7 +32,8 @@ export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBa
  */
 export default class FieldReferenceBackwards extends Field {
     static fieldType: IFieldReferenceBackwards["fieldType"] = 'referenceBackwards';
-    
+    static fieldInformation = { label: "Reference Backwards", description: "A virtual reverse relationship" };
+
     public readonly storageType = StorageTypes.Virtual;
     
     private _type: string;

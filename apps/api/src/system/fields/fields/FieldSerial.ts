@@ -30,6 +30,8 @@ export default class FieldSerial extends Field {
     public readonly storageType = StorageTypes.String;
 
     static fieldType: IFieldSerial["fieldType"] = 'serial';
+    static fieldInformation = { label: "Serial", description: "An auto-generated serial number field" };
+
     private _format: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw

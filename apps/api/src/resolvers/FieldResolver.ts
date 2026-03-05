@@ -168,19 +168,21 @@ class FieldResolver {
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldToReturn); 
     }
 
-    public async getFieldTypes(user: User): Promise<Array<{fieldType: string, schema: ISchema}>> {
+    public async getFieldTypes(user: User): Promise<Array<{fieldType: string, label: string, description: string, schema: ISchema}>> {
         const roles = await user.getRoles();
 
         PermissionService.getInstance().checkPermission(permissionRead, roles);
-        
+
         const fieldTypes = FieldService.getInstance().getFieldTypes();
 
         // Some fields are for system use only. pick them out here
         const fieldsAllowedToUse = fieldTypes.filter(field => !["keyValue", "schema", "unknown", "hid"].includes(field.fieldType));
 
         return fieldsAllowedToUse.map(field => ({
-            schema: field.schema.getDefinition(),
             fieldType: field.fieldType,
+            label: field.fieldInformation.label,
+            description: field.fieldInformation.description,
+            schema: field.schema.getDefinition(),
         }));
     }
 

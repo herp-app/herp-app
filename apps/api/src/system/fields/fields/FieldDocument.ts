@@ -45,6 +45,8 @@ export interface IFieldDocument extends OverrideKeys<IFieldDocumentBase, {
 export default class FieldDocument extends Field implements IFieldWithSubFields {
 
     static fieldType: IFieldDocument["fieldType"] = "document";
+    static fieldInformation = { label: "Document", description: "A nested object with sub-fields" };
+
     public readonly storageType = StorageTypes.Object;
     private _fields: Schema;
     declare public readonly defaultValue: IFieldDocument["defaultValue"];

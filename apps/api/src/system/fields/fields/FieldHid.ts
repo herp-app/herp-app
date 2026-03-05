@@ -28,7 +28,8 @@ export interface IFieldHid extends OverrideKeys<MakeHidOptional<IFieldHidBase>, 
 export default class FieldHid extends Field {
 
     static fieldType: IFieldHid["fieldType"] = "hid";
-    
+    static fieldInformation = { label: "ID", description: "An identifier field" };
+
     public readonly storageType = StorageTypes.String;
     declare public readonly defaultValue: string;
     public readonly idType: string;

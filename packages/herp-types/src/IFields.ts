@@ -1,3 +1,4 @@
+import type { ISchema } from "./ISchema.js";
 import { IFieldMultiple } from "./fields/IFieldMultiple.js";
 import { IFormFieldState, IFormState } from "./IForm.js";
 import { FieldPath, HerpId, IValues } from "./general.js";
@@ -71,3 +72,10 @@ export interface IFieldsDisplayWidgetProps<Value, Field extends IField = IField,
 }
 
 export type FieldDisplayVariant = "default" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "body1" | "subtitle1" | "subtitle2" | "caption" | "overline";
+
+export interface IFieldTypeInformation {
+    fieldType: string;
+    label: string;
+    description: string;
+    schema: ISchema;
+}

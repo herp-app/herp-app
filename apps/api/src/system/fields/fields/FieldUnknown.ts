@@ -20,6 +20,8 @@ export interface IFieldUnknown extends IField {}
  */
 export default class FieldUnknown extends Field {
     static fieldType = 'unknown';
+    static fieldInformation = { label: "Unknown", description: "A fallback field type" };
+
     public readonly storageType = StorageTypes.Boolean;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw

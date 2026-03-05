@@ -34,6 +34,8 @@ export interface IFieldKeyValue extends OverrideKeys<MakeHidOptional<IFieldKeyVa
 export default class FieldKeyValue extends Field implements IFieldWithSubFields {
     
     static fieldType: IFieldKeyValue["fieldType"] = "keyValue";
+    static fieldInformation = { label: "Key Value", description: "A key-value map" };
+
     public readonly storageType = StorageTypes.Object;
     declare public readonly defaultValue: KeyValue;
     declare public readonly options: IFieldKeyValue["options"];

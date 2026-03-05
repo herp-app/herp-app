@@ -30,6 +30,7 @@ export interface IFieldPopulated<Options = IFieldOptions> extends OverrideKeys<M
 export default abstract class Field extends BaseCollection {
     declare public readonly _hid: HerpId;
     static fieldType: string;
+    static fieldInformation: { label: string; description: string };
     public abstract readonly storageType: StorageTypes;
     public readonly bundle: ReferenceValue<"Bundle">;
     public readonly name: string;

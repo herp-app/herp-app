@@ -38,6 +38,8 @@ export interface IFieldMultiple extends OverrideKeys<IFieldMultipleBase, {
 export default class FieldMultiple extends Field implements IFieldWithSubFields {
     
     static fieldType: IFieldMultiple["fieldType"] = "multiple";
+    static fieldInformation = { label: "Multiple", description: "An array of repeated items" };
+
     public readonly storageType = StorageTypes.Array;
     declare public readonly defaultValue: Array<unknown>;
     declare public readonly options: IFieldMultiple["options"];

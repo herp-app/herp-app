@@ -29,7 +29,8 @@ import HerpId from "../../utils/idProvider/IdProvider.js";
 export default class FieldString extends Field {
 
     static fieldType: IFieldString["fieldType"] = "string";
-    
+    static fieldInformation = { label: "Text", description: "A single-line text field" };
+
     public readonly storageType = StorageTypes.String;
     declare public readonly defaultValue: string;
 

@@ -29,6 +29,7 @@ export default class FieldPassword extends Field {
     public readonly storageType = StorageTypes.String;
 
     static fieldType: IFieldPassword["fieldType"] = 'password';
+    static fieldInformation = { label: "Password", description: "A hashed password field" };
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({

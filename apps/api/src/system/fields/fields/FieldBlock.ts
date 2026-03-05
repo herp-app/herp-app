@@ -45,6 +45,8 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
     public readonly storageType = StorageTypes.Object;
 
     static fieldType: IFieldBlock["fieldType"] = 'block';
+    static fieldInformation = { label: "Block", description: "A selection box for predefined field sets" };
+
     declare public readonly defaultValue: IFieldBlock["defaultValue"];
     public readonly _fields: Schema;
 

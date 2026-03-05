@@ -28,6 +28,8 @@ export interface IFieldBoolean extends OverrideKeys<MakeHidOptional<IFieldBoolea
 export default class FieldBoolean extends Field {
 
     static fieldType: IFieldBoolean["fieldType"] = "boolean";
+    static fieldInformation = { label: "Boolean", description: "A true/false toggle field" };
+
     public readonly storageType = StorageTypes.Boolean;
     declare public readonly defaultValue: boolean;
 

@@ -27,7 +27,8 @@ export interface IFieldReferenceMultiple extends IField {
  */
 export default class FieldReferenceMultiple extends Field {
     static fieldType = 'referenceMultiple';
-    
+    static fieldInformation = { label: "Reference Multiple", description: "References to multiple content types" };
+
     public readonly storageType = StorageTypes.Reference;
     declare public readonly defaultValue: string;
 

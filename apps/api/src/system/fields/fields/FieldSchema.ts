@@ -25,6 +25,8 @@ export interface IFieldSchema extends IField {
 export default class FieldSchema extends Field {
 
     static fieldType = "schema";
+    static fieldInformation = { label: "Schema", description: "A schema reference" };
+
     public readonly storageType = StorageTypes.Object;
 
     static schemaRaw = Field.schemaRaw.keys({

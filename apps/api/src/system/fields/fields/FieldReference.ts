@@ -32,7 +32,8 @@ export interface IFieldReference extends OverrideKeys<IFieldReferenceBase, {
  */
 export default class FieldReference extends Field {
     static fieldType: IFieldReference["fieldType"] = 'reference';
-    
+    static fieldInformation = { label: "Reference", description: "A reference to another content type" };
+
     public readonly storageType = StorageTypes.Reference;
     declare public readonly defaultValue: string;
 

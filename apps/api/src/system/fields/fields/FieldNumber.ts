@@ -24,6 +24,8 @@ export interface IFieldNumber extends OverrideKeys<IFieldNumberBase, IField<IFie
  */
 export default class FieldNumber extends Field {
     static fieldType = 'number';
+    static fieldInformation = { label: "Number", description: "A numeric field with optional min/max constraints" };
+
     public readonly storageType = StorageTypes.Number;
     declare public readonly defaultValue: number | string;
     declare public readonly options: IFieldNumber["options"];
