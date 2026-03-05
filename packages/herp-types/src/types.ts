@@ -48,3 +48,4 @@ export * from './IFormCollaboration.js';
 export * from './ISharedDocument.js';
 export * from './IWorkflow.js';
 export * from "./api.js";
+export * from './IMigration.js';

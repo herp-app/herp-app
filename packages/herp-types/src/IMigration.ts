@@ -1,0 +1,112 @@
+
+/**
+ * Supported migration actions.
+ *
+ * "ensure" actions are idempotent (safe for first-time installs, cross-service usage).
+ * Other actions are mutative (the source knows the previous state).
+ */
+export type MigrationAction =
+    // Entity operations
+    | 'ensureEntity'
+    | 'createEntity'
+    | 'removeEntity'
+    | 'renameEntity'
+    // Field operations
+    | 'ensureField'
+    | 'addField'
+    | 'removeField'
+    | 'renameField'
+    | 'changeFieldType'
+    | 'setDefault'
+    // Free-form
+    | 'script';
+
+
+/**
+ * A single operation within a migration.
+ */
+export interface IMigrationOperation {
+    action: MigrationAction;
+    params: IMigrationOperationParams;
+}
+
+
+/**
+ * Parameters for migration operations.
+ * Not all fields are required for every action - each action uses the subset it needs.
+ */
+export interface IMigrationOperationParams {
+    /** Target entity name */
+    entity?: string;
+    /** Target bundle name */
+    bundle?: string;
+    /** Entity or field label */
+    label?: string;
+    /** Entity description */
+    description?: string;
+    /** Field name */
+    name?: string;
+    /** Field type (string, number, boolean, etc.) */
+    fieldType?: string;
+    /** Whether the field is optional */
+    optional?: boolean;
+    /** Default value for the field */
+    default?: unknown;
+    /** Source field name (for rename/changeType) */
+    from?: string;
+    /** Target field name (for rename) or target type (for changeType) */
+    to?: string;
+    /** Data transformation strategy (for changeFieldType) */
+    transform?: string;
+    /** Adapter-specific script (e.g. MongoDB aggregation pipeline) */
+    pipeline?: unknown[];
+    /** Target collection name (for script operations) */
+    collection?: string;
+    /** Additional adapter-specific options */
+    [key: string]: unknown;
+}
+
+
+/**
+ * A complete migration file definition.
+ */
+export interface IMigration {
+    /** Unique migration ID: Migration.{bundle}.{sequence} */
+    _mid: string;
+    /** Who created this migration (herp-core | service-name | user) */
+    source: string;
+    /** Sequential order within the bundle */
+    sequence: number;
+    /** Bundle this migration belongs to */
+    bundle: string;
+    /** Human-readable description */
+    label: string;
+    /** Dependencies: { [bundle]: minSequence } */
+    requires?: Record<string, number>;
+    /** Ordered list of operations to execute */
+    operations: IMigrationOperation[];
+}
+
+
+/**
+ * Tracking entry stored in _herp_migrations collection.
+ */
+export interface IMigrationStatus {
+    _mid: string;
+    source: string;
+    sequence: number;
+    bundle: string;
+    status: 'applied' | 'failed';
+    appliedAt: Date;
+    error?: string;
+}
+
+
+/**
+ * Version manifest (version.yml / _herp_meta in DB).
+ */
+export interface IVersionManifest {
+    herp: string;
+    bundles?: Record<string, string>;
+    services?: Record<string, string>;
+}
