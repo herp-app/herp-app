@@ -56,7 +56,7 @@ export default abstract class Field extends BaseCollection {
         prefix: Joi.string().optional().label("Prefix"),
         suffix: Joi.string().optional().label("Suffix"),
         disabled: Joi.boolean().optional().label("Disabled"),
-    }).optional();
+    }).optional().label("Options");
 
 
     static schemaRaw: Joi.ObjectSchema = Joi.object().keys({

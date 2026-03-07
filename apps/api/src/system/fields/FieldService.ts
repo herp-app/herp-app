@@ -300,21 +300,23 @@ class FieldService {
                 filter: args?.filter,
             });
 
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-            let query = new Query(filter.fields);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : queryParams.filter;
+            const filterFields = filter?.fields ?? {};
+            let query = new Query(filterFields);
+            const fieldsRaw = this.fields.map(f => f.getValuesSave()); // raw values so mingo can compare plain strings
 
-            let cursor = query.find<Field>(this.fields);
+            let cursor = query.find<IValues>(fieldsRaw);
 
-            const count = query.find(this.fields).count();
+            const count = query.find(fieldsRaw).count();
 
             cursor.sort(queryParams.sort)
             .skip(queryParams.skip)
             .limit(queryParams.limit);
-            
+
             const list = cursor.all();
 
             return {
-                data: list,
+                data: _.intersectionWith(this.fields, list, (a, b) => a._hid.toString() === b._hid.toString()),
                 length: count,
             };
         }
