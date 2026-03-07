@@ -142,10 +142,41 @@ type Outputs = {
 
 export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> extends String {
 
+    private static _invalidationVersions: Map<string, number> = new Map();
+    private static _listenerRegistered = false;
 
     private _schema: Outputs[T]["schema"];
     private _populatedData: Outputs[T]["value"];
     private _populatedDataRaw: Outputs[T]["obj"];
+    private _cachedVersion: number = -1;
+
+    /**
+     * Registers a single static event listener that invalidates cached data
+     * when update/create/delete events fire for a matching ID.
+     */
+    private static async _ensureListener() {
+        if (ReferenceValue._listenerRegistered) return;
+        ReferenceValue._listenerRegistered = true;
+
+        const EventLogServiceModule = await import('../../eventLogs/EventLogService.js');
+        EventLogServiceModule.default.getInstance().on([], ["update", "create", "delete"], (event) => {
+            const payload = event.payload as Record<string, unknown> | undefined;
+            const id = (payload?.data ?? payload?.content) as string | undefined;
+            if (typeof id === "string") {
+                const current = ReferenceValue._invalidationVersions.get(id) || 0;
+                ReferenceValue._invalidationVersions.set(id, current + 1);
+            }
+        });
+    }
+
+    /**
+     * Invalidates the cache for a specific ID. Can be called externally
+     * to force re-resolution on next populate.
+     */
+    public static invalidate(id: string) {
+        const current = ReferenceValue._invalidationVersions.get(id) || 0;
+        ReferenceValue._invalidationVersions.set(id, current + 1);
+    }
 
     /**
      * returns the schema of the referenced data
@@ -251,146 +282,158 @@ export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> 
      * @memberof ReferenceValue
      */
     private async _populate() {
-        if (!this._populatedData) {
-            if (this._populatedDataRaw && this._schema) {
-                const schema = this._schema as SchemaBase;
-                const build = schema.build(this._populatedDataRaw, undefined, {validationMode: ValidationMode.saveLoad});
-                this._populatedData = build;
-                return;
-            }
+        await ReferenceValue._ensureListener();
 
-            let loadedData: Outputs[T]["value"];
-            // If this reference is not populated so resolve the populated data
-            const baseCollectionType = this.toString().split('.')[0];
-            if (baseCollectionType.startsWith("Content")) {
-                // handles all content types
-                const [type, bundle, entity] = baseCollectionType.split("__");
-                
-                const ContentService = await import( '../../content/ContentService.js');
-                loadedData = await (await ContentService.default.getInstance().getByNameAndId({bundle, entity, id: this.toString()}));
-            } else {
-                // All others in a switch
-                switch (baseCollectionType.toLowerCase()) {
-                    case 'entity':
-                        const EntityService = await import( '../../entities/EntityService.js');
-                        const entity = EntityService.default.getInstance().getEntityById(this.toString());
-                        if (!entity) {
-                            throw new Error(`The entity ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = entity;
-                        break;
-                    case 'bundle':
-                        const BundleService = await import('../../bundles/BundleService.js');
-                        const bundle = BundleService.default.getInstance().getBundleById(this.toString());
-                        if (!bundle) {
-                            throw new Error(`The bundle ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = bundle;
-                        break;
-                    case 'nodetypemeta':
-                        const NodeTypeMetaService = await import('../../workflows/nodes/nodeTypes/NodeTypeService.js');
-                        const nodeType = NodeTypeMetaService.default.getInstance().getNodeTypeMetaById(this.toString());
-                        if (!nodeType) {
-                            throw new Error(`The nodeTypeMeta ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = nodeType;
-                        break;
-                    case 'layout':
-                        const LayoutService = await import('../../layout/LayoutService.js');
-                        const layout = LayoutService.default.getInstance().getLayoutById(this.toString());
-                        if (!layout) {
-                            throw new Error(`The layout ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = layout;
-                        break;
-                    case 'layoutembedded':
-                        const LayoutEmbeddedService = await import('../../layout/LayoutService.js');
-                        const layoutEmbedded = LayoutEmbeddedService.default.getInstance().getLayoutEmbeddedById(this.toString());
-                        if (!layoutEmbedded) {
-                            throw new Error(`The embedded layout ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = layoutEmbedded;
-                        break;
-                    case 'form':
-                        const FormService = await import('../../forms/FormService.js');
-                        const form = FormService.default.getInstance().getFormById(this.toString());
-                        if (!form) {
-                            throw new Error(`The form ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = form;
-                        break;
-                    case 'menu':
-                        const MenuService = await import('../../menu/MenuService.js');
-                        const menu = MenuService.default.getInstance().getMenuById(this.toString());
-                        if (!menu) {
-                            throw new Error(`The menu ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = menu;
-                        break;
-                    case 'view':
-                        const ViewService = await import('../../views/ViewService.js');
-                        const view = ViewService.default.getInstance().getViewById(this.toString());
-                        if (!view) {
-                            throw new Error(`The view ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = view;
-                        break;
-                    case 'workflow':
-                        const WorkflowService = await import('../../workflows/WorkflowService.js');
-                        const workflow = WorkflowService.default.getInstance().getWorkflow(this.toString());
-                        if (!workflow) {
-                            throw new Error(`The Workflow ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = workflow;
-                        break;
-                    case 'microservice':
-                        const MicroserviceService = await import('../../microservices/MicroserviceService.js');
-                        const microservice = MicroserviceService.default.getInstance().getMicroserviceById(this.toString());
-                        if (!microservice) {
-                            throw new Error(`The Microservice ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = microservice;
-                        break;
-                    case 'fieldwidgettype':
-                        const FieldWidgetTypeService = await import('../../fieldWidgets/FieldWidgetTypeService.js');
-                        const fieldWidgetType = FieldWidgetTypeService.default.getInstance().getFieldWidgetTypeById(this.toString());
-                        if (!fieldWidgetType) {
-                            throw new Error(`The FieldWidgetType ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = fieldWidgetType;
-                        break;
-                    case 'fieldwidget':
-                        const FieldWidgetService = await import('../../fieldWidgets/FieldWidgetService.js');
-                        const fieldWidget = FieldWidgetService.default.getInstance().getFieldWidgetById(this.toString());
-                        if (!fieldWidget) {
-                            throw new Error(`The FieldWidget ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = fieldWidget;
-                        break;
-                    case 'display':
-                        const DisplayService = await import('../../displays/DisplayService.js');
-                        const display = DisplayService.default.getInstance().getDisplayById(this.toString());
-                        if (!display) {
-                            throw new Error(`The Display ${this.toString()} could not be resolved. This reference does not exist`);
-                        } 
-                        loadedData = display;
-                        break;
-        
-                    default:
-                        if (baseCollectionType.startsWith("Field__")) {
-                            const FieldService = await import('../FieldService.js');
-                            const field = FieldService.default.getInstance().getFieldById(this.toString());
-                            
-                            if (!field) {
-                                throw new Error(`The field ${this.toString()} could not be resolved. This reference does not exist`);
-                            } 
-                            loadedData = field;
-                            break;
-                        }
-                        throw new Error(`Reference error: this type ${baseCollectionType} is invalid`);
+        const id = this.toString();
+        const currentVersion = ReferenceValue._invalidationVersions.get(id) || 0;
+
+        // Cache is valid if we have populated data and version hasn't changed
+        if (this._populatedData && this._cachedVersion === currentVersion) {
+            return;
+        }
+
+        const baseCollectionType = id.split('.')[0];
+
+        // Try _populatedDataRaw if available and no event-based invalidation happened
+        if (this._populatedDataRaw && this._schema && this._cachedVersion === -1) {
+            const schema = this._schema as SchemaBase;
+            const build = schema.build(this._populatedDataRaw, undefined, {validationMode: ValidationMode.saveLoad});
+            this._populatedData = build;
+            this._cachedVersion = currentVersion;
+            return;
+        }
+
+        let loadedData: Outputs[T]["value"];
+        if (baseCollectionType.startsWith("Content")) {
+            const [type, bundle, entity] = baseCollectionType.split("__");
+            const ContentService = await import( '../../content/ContentService.js');
+            loadedData = await (await ContentService.default.getInstance().getByNameAndId({bundle, entity, id}));
+        } else {
+            // For configuration types, try to resolve from the in-memory service.
+            // If the service can't find the reference (e.g. in test context where
+            // setPopulatedDataRaw was used), fall back to raw data.
+            try {
+                loadedData = await this._resolveFromService(baseCollectionType);
+            } catch (e) {
+                if (this._populatedDataRaw && this._schema) {
+                    const schema = this._schema as SchemaBase;
+                    const build = schema.build(this._populatedDataRaw, undefined, {validationMode: ValidationMode.saveLoad});
+                    this._populatedData = build;
+                    this._cachedVersion = currentVersion;
+                    return;
                 }
+                throw e;
             }
-            this._populatedData = loadedData;
+        }
+        this._populatedData = loadedData;
+        this._cachedVersion = currentVersion;
+    }
+
+    private async _resolveFromService(baseCollectionType: string): Promise<Outputs[T]["value"]> {
+        switch (baseCollectionType.toLowerCase()) {
+            case 'entity':
+                const EntityService = await import( '../../entities/EntityService.js');
+                const entity = EntityService.default.getInstance().getEntityById(this.toString());
+                if (!entity) {
+                    throw new Error(`The entity ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return entity;
+            case 'bundle':
+                const BundleService = await import('../../bundles/BundleService.js');
+                const bundle = BundleService.default.getInstance().getBundleById(this.toString());
+                if (!bundle) {
+                    throw new Error(`The bundle ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return bundle;
+            case 'nodetypemeta':
+                const NodeTypeMetaService = await import('../../workflows/nodes/nodeTypes/NodeTypeService.js');
+                const nodeType = NodeTypeMetaService.default.getInstance().getNodeTypeMetaById(this.toString());
+                if (!nodeType) {
+                    throw new Error(`The nodeTypeMeta ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return nodeType;
+            case 'layout':
+                const LayoutService = await import('../../layout/LayoutService.js');
+                const layout = LayoutService.default.getInstance().getLayoutById(this.toString());
+                if (!layout) {
+                    throw new Error(`The layout ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return layout;
+            case 'layoutembedded':
+                const LayoutEmbeddedService = await import('../../layout/LayoutService.js');
+                const layoutEmbedded = LayoutEmbeddedService.default.getInstance().getLayoutEmbeddedById(this.toString());
+                if (!layoutEmbedded) {
+                    throw new Error(`The embedded layout ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return layoutEmbedded;
+            case 'form':
+                const FormService = await import('../../forms/FormService.js');
+                const form = FormService.default.getInstance().getFormById(this.toString());
+                if (!form) {
+                    throw new Error(`The form ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return form;
+            case 'menu':
+                const MenuService = await import('../../menu/MenuService.js');
+                const menu = MenuService.default.getInstance().getMenuById(this.toString());
+                if (!menu) {
+                    throw new Error(`The menu ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return menu;
+            case 'view':
+                const ViewService = await import('../../views/ViewService.js');
+                const view = ViewService.default.getInstance().getViewById(this.toString());
+                if (!view) {
+                    throw new Error(`The view ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return view;
+            case 'workflow':
+                const WorkflowService = await import('../../workflows/WorkflowService.js');
+                const workflow = WorkflowService.default.getInstance().getWorkflow(this.toString());
+                if (!workflow) {
+                    throw new Error(`The Workflow ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return workflow;
+            case 'microservice':
+                const MicroserviceService = await import('../../microservices/MicroserviceService.js');
+                const microservice = MicroserviceService.default.getInstance().getMicroserviceById(this.toString());
+                if (!microservice) {
+                    throw new Error(`The Microservice ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return microservice;
+            case 'fieldwidgettype':
+                const FieldWidgetTypeService = await import('../../fieldWidgets/FieldWidgetTypeService.js');
+                const fieldWidgetType = FieldWidgetTypeService.default.getInstance().getFieldWidgetTypeById(this.toString());
+                if (!fieldWidgetType) {
+                    throw new Error(`The FieldWidgetType ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return fieldWidgetType;
+            case 'fieldwidget':
+                const FieldWidgetService = await import('../../fieldWidgets/FieldWidgetService.js');
+                const fieldWidget = FieldWidgetService.default.getInstance().getFieldWidgetById(this.toString());
+                if (!fieldWidget) {
+                    throw new Error(`The FieldWidget ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return fieldWidget;
+            case 'display':
+                const DisplayService = await import('../../displays/DisplayService.js');
+                const display = DisplayService.default.getInstance().getDisplayById(this.toString());
+                if (!display) {
+                    throw new Error(`The Display ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return display;
+
+            default:
+                if (baseCollectionType.startsWith("Field__")) {
+                    const FieldService = await import('../FieldService.js');
+                    const field = FieldService.default.getInstance().getFieldById(this.toString());
+
+                    if (!field) {
+                        throw new Error(`The field ${this.toString()} could not be resolved. This reference does not exist`);
+                    }
+                    return field;
+                }
+                throw new Error(`Reference error: this type ${baseCollectionType} is invalid`);
         }
     }
 

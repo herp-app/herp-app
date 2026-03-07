@@ -11,6 +11,7 @@ import { populateByLevel } from "../system/schemas/SchemaUtils.js";
 import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -146,6 +147,14 @@ class LayoutResolver {
             _hid: undefined,
         });
         const layoutCreated = await LayoutService.getInstance().createLayout(layoutToCreate.values as ILayout);
+
+        EventLogService.getInstance().emit({
+            source: ["layout", layoutCreated.name],
+            action: "create",
+            name: "layout:create",
+            payload: {data: layoutCreated._hid.toString()},
+        });
+
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutCreated);
     }
 
@@ -169,7 +178,15 @@ class LayoutResolver {
         const layoutUpdateData = schemaUpdate.build(toUpdateWithPermission as ILayout, loadedLayout.values);
 
         const layoutUpdated = await LayoutService.getInstance().updateLayout(id, layoutUpdateData.values);
-        return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutUpdated);
+
+        EventLogService.getInstance().emit({
+            source: ["layout", layoutUpdated.name],
+            action: "update",
+            name: "layout:update",
+            payload: {data: id},
+        });
+
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutUpdated);
     }
 
 
