@@ -52,7 +52,7 @@ const testSchema: ISchema = {
 
 describe("FormDesignerSidebarFieldEdit", () => {
 
-    it("should show field label and close button", () => {
+    it("should show field type label and close button", () => {
         const element = createTestElement("field1");
 
         renderWithFormDesigner(
@@ -66,7 +66,7 @@ describe("FormDesignerSidebarFieldEdit", () => {
             }
         );
 
-        expect(screen.getByText("Label field1")).toBeDefined();
+        expect(screen.getByText("Text")).toBeDefined();
         // Close button exists
         const closeButton = screen.getByRole("button");
         expect(closeButton).toBeDefined();

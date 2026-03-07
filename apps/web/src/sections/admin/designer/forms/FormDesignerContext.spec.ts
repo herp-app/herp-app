@@ -478,6 +478,355 @@ describe("FormDesignerContext reducer", () => {
     });
 
 
+    describe("resolveElementWithParent", () => {
+        it("should preserve document fields when no children are in the elements array", () => {
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {
+                        existingSub: {
+                            _hid: "Field__string.bbbbbbbbbbbbbbbbbbbbbbbb",
+                            name: "existingSub",
+                            label: "Existing Sub",
+                            fieldType: "string",
+                            type: "field",
+                            bundle: "Bundle.1",
+                        },
+                    },
+                } as IFieldDocument,
+            });
+
+            // No children referencing "doc" as parent — only an unrelated element
+            const state = createState({ elements: [docElement, createElement("other")] });
+
+            // Adding a new unrelated element triggers resolveElementWithParent
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_SET",
+                element: createElement("anotherField"),
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields).toHaveProperty("existingSub");
+            expect(docConfig.fields.existingSub.name).toBe("existingSub");
+        });
+
+        it("should update document fields from child elements matched by id", () => {
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {},
+                } as IFieldDocument,
+            });
+
+            const child1 = createElement("child1", { parent: "doc" });
+            const state = createState({ elements: [docElement, child1] });
+
+            const child2 = createElement("child2", { parent: "doc" });
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_SET",
+                element: child2,
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields).toHaveProperty("child1");
+            expect(docConfig.fields).toHaveProperty("child2");
+        });
+
+        it("should match children by parent HID (not only by id)", () => {
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {},
+                } as IFieldDocument,
+            });
+
+            // Child references parent by HID string, not by element id
+            const child = createElement("sub1", {
+                parent: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+            });
+            const state = createState({ elements: [docElement, child] });
+
+            // Trigger resolveElementWithParent via any action
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_SET",
+                element: createElement("trigger"),
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields).toHaveProperty("sub1");
+        });
+
+        it("should not overwrite existing document fields when adding an unrelated element", () => {
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {
+                        preExisting: {
+                            _hid: "Field__string.cccccccccccccccccccccccc",
+                            name: "preExisting",
+                            label: "Pre-existing",
+                            fieldType: "string",
+                            type: "field",
+                            bundle: "Bundle.1",
+                        },
+                    },
+                } as IFieldDocument,
+            });
+
+            // Root-level element, not a child of doc
+            const rootElem = createElement("rootField", { parent: "Entity.1" });
+            const state = createState({ elements: [docElement, rootElem] });
+
+            // Update the root element — should not touch doc's fields
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_UPDATE",
+                id: "rootField",
+                element: { region: "right" },
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields).toHaveProperty("preExisting");
+        });
+    });
+
+
+    describe("resolveElementWithParent (replace behavior)", () => {
+        it("should replace fields from children elements, dropping stale entries", () => {
+            // When children exist in the elements array, fields is rebuilt from scratch.
+            // This prevents keystroke-by-keystroke name changes from accumulating stale entries.
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {
+                        oldName: {
+                            _hid: "Field__string.bbbbbbbbbbbbbbbbbbbbbbbb",
+                            name: "oldName",
+                            label: "Old Name",
+                            fieldType: "string",
+                            type: "field",
+                            bundle: "Bundle.1",
+                        },
+                    },
+                } as IFieldDocument,
+            });
+
+            // Child has been renamed (new name) — old name should NOT persist
+            const child = createElement("newName", {
+                parent: "doc",
+                configuration: {
+                    _hid: "Field__string.bbbbbbbbbbbbbbbbbbbbbbbb",
+                    name: "newName",
+                    label: "New Name",
+                    fieldType: "string",
+                    type: "field",
+                    bundle: "Bundle.1",
+                } as IField,
+            });
+            const state = createState({ elements: [docElement, child] });
+
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_SET",
+                element: createElement("trigger"),
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields).toHaveProperty("newName");
+            expect(docConfig.fields).not.toHaveProperty("oldName");
+        });
+
+        it("should use child element configuration when names match", () => {
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {},
+                } as IFieldDocument,
+            });
+
+            const child = createElement("subField", {
+                parent: "doc",
+                configuration: {
+                    _hid: "Field__string.new",
+                    name: "subField",
+                    label: "Updated Version",
+                    fieldType: "string",
+                    type: "field",
+                    bundle: "Bundle.1",
+                } as IField,
+            });
+            const state = createState({ elements: [docElement, child] });
+
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_SET",
+                element: createElement("trigger"),
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields.subField.label).toBe("Updated Version");
+        });
+    });
+
+
+    describe("ELEMENT_DELETE (document sub-field removal)", () => {
+        it("should remove a deleted sub-field from its parent document's fields", () => {
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {
+                        child1: {
+                            _hid: "Field__string.c1",
+                            name: "child1",
+                            label: "Child 1",
+                            fieldType: "string",
+                            type: "field",
+                            bundle: "Bundle.1",
+                        },
+                        child2: {
+                            _hid: "Field__string.c2",
+                            name: "child2",
+                            label: "Child 2",
+                            fieldType: "string",
+                            type: "field",
+                            bundle: "Bundle.1",
+                        },
+                    },
+                } as IFieldDocument,
+            });
+
+            const child1 = createElement("child1", { parent: "doc" });
+            const child2 = createElement("child2", { parent: "doc" });
+            const state = createState({ elements: [docElement, child1, child2] });
+
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_DELETE",
+                id: "child1",
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields).not.toHaveProperty("child1");
+            expect(docConfig.fields).toHaveProperty("child2");
+        });
+
+        it("should remove a deleted sub-field matched by parent HID", () => {
+            const docElement = createElement("doc", {
+                configuration: {
+                    _hid: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+                    name: "doc",
+                    label: "Document",
+                    fieldType: "document",
+                    type: "field",
+                    bundle: "Bundle.1",
+                    fields: {
+                        subField: {
+                            _hid: "Field__string.sub",
+                            name: "subField",
+                            label: "Sub Field",
+                            fieldType: "string",
+                            type: "field",
+                            bundle: "Bundle.1",
+                        },
+                    },
+                } as IFieldDocument,
+            });
+
+            // Child references parent by HID, not element id
+            const child = createElement("subField", {
+                parent: "Field__document.aaaaaaaaaaaaaaaaaaaaaaaa",
+            });
+            const state = createState({ elements: [docElement, child] });
+
+            const result = formDesignerReducer(state, {
+                type: "ELEMENT_DELETE",
+                id: "subField",
+            });
+
+            const docConfig = result.elements.find(e => e.id === "doc")?.configuration as IFieldDocument;
+            expect(docConfig.fields).not.toHaveProperty("subField");
+        });
+    });
+
+
+    describe("FORM_CONFIGURATION_SET (safety)", () => {
+        it("should not overwrite entity even if provided in action", () => {
+            const state = createState({
+                formConfiguration: {
+                    _hid: "Form.1",
+                    name: "testForm",
+                    label: "Test",
+                    entity: { _hid: "Entity.original" } as any,
+                } as IForm,
+            });
+
+            const result = formDesignerReducer(state, {
+                type: "FORM_CONFIGURATION_SET",
+                formConfiguration: {
+                    label: "Updated",
+                    entity: { _hid: "Entity.hacked" } as any,
+                },
+            });
+
+            expect(result.formConfiguration.label).toBe("Updated");
+            expect((result.formConfiguration.entity as any)?._hid).toBe("Entity.original");
+        });
+
+        it("should not overwrite layouts even if provided in action", () => {
+            const state = createState({
+                formConfiguration: {
+                    _hid: "Form.1",
+                    name: "testForm",
+                    label: "Test",
+                    layouts: [{ layout: { _hid: "Layout.original" } }] as any,
+                } as IForm,
+            });
+
+            const result = formDesignerReducer(state, {
+                type: "FORM_CONFIGURATION_SET",
+                formConfiguration: {
+                    label: "Updated",
+                    layouts: [{ layout: { _hid: "Layout.hacked" } }] as any,
+                },
+            });
+
+            expect(result.formConfiguration.label).toBe("Updated");
+            expect((result.formConfiguration.layouts as any)?.[0]?.layout?._hid).toBe("Layout.original");
+        });
+    });
+
+
     describe("immutability", () => {
         it("should not mutate the original state", () => {
             const state = createState({

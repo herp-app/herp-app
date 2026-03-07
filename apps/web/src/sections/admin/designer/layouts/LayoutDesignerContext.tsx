@@ -145,7 +145,6 @@ const reducer = (state: ILayoutDesignerState , action: LayoutDesignerActions) =>
         
         switch (action.type) {
             case "SET_ELEMENTS":
-                console.log("Reset elements in layout context");
                 draftState.elements = action.elements;
                 break;
             case "SET_CONFIG":

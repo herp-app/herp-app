@@ -72,12 +72,20 @@ export default function FieldBlockDesignerWidget(props: Props) {
             type: "LAYOUT_SET",
             layout: {
                 ...layout,
+                for: element.configuration._hid.toString(),
                 name: camelCase("formLayout" + capitalizeFirstLetter(data.configuration.name)),
                 label: "Layout for " + data.configuration.label,
             }
         });
 
+        if (data.isNew) {
+            dispatch({ type: "EDIT_FIELD", id: data.id });
+        }
     }, [dispatch, element, layout]);
+
+    const onReorder = useCallback((dragId: string, targetId: string, position: "before" | "after") => {
+        dispatch({ type: "ELEMENT_REORDER", id: dragId, targetId, position });
+    }, [dispatch]);
 
     if (!field) {
         return null;
@@ -100,6 +108,7 @@ export default function FieldBlockDesignerWidget(props: Props) {
                 }}
                 onPlace={onPlace}
                 onChange={layoutChange}
+                onReorder={onReorder}
                 hideLayoutControls={designerMode === "fields"}
                 disableDrag={designerMode === "layout"}
             />

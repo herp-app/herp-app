@@ -17,6 +17,11 @@ vi.mock("../../../../components/forms/Form", () => ({
     default: ({ values }: any) => <div data-testid="form">Form for {values.label}</div>,
 }));
 
+// Mock useConfiguration used by FormDesignerSidebarExistingField for bundle fields
+vi.mock("../../../../utils/useConfiguration", () => ({
+    default: () => ({ data: undefined, isLoading: false }),
+}));
+
 // Helper component that dispatches an action inside the provider
 function DispatchHelper({ action }: { action: FormDesignerActions }) {
     const dispatch = useFormDesignerDispatch();
@@ -82,8 +87,8 @@ describe("FormDesignerSidebar", () => {
             }
         );
 
-        // Should show the field label instead of tabs
+        // Should show the field type label instead of tabs
         expect(screen.queryByText("Existing Fields")).toBeNull();
-        expect(screen.getByText("Label field1")).toBeDefined();
+        expect(screen.getByText("Text")).toBeDefined();
     });
 });

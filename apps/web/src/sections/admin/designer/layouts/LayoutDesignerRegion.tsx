@@ -26,13 +26,10 @@ function RegionDropZone({ regionName, targetItem, position }: {
             if (monitor.didDrop()) return;
             if (dragItem.id === targetItem.id) return;
 
-            const isExisting = elements.some(e => e.id === dragItem.id);
-            if (!isExisting && onPlace) {
+            if (onPlace) {
                 onPlace({ region: regionName, item: dragItem });
-                onReorder?.(dragItem.id, targetItem.id, position);
-            } else if (onReorder) {
-                onReorder(dragItem.id, targetItem.id, position);
             }
+            onReorder?.(dragItem.id, targetItem.id, position);
         },
         canDrop: (dragItem: any) => !disableDrag && dragItem.id !== targetItem.id,
     }), [targetItem, position, regionName, onReorder, onPlace, elements, disableDrag]);

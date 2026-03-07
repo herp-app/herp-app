@@ -66,7 +66,7 @@ export default function FormDesignerSidebarFieldEdit(props: Props) {
 
     return <Box>
         <Box display="flex" justifyContent="space-between" alignItems="center" sx={{mb: 1}}>
-            <Typography variant="subtitle1">{fieldToEdit.configuration.label}</Typography>
+            <Typography variant="subtitle1">{schemaLoaded.label}</Typography>
             <IconButton size="small" onClick={() => dispatch({ type: "CLOSE_EDIT_FIELD" })}>
                 <CloseIcon />
             </IconButton>

@@ -1,7 +1,7 @@
 import type { OnPlace } from "../layouts/LayoutDesignerContext";
 import type { LayoutDesignerActionRef } from "../layouts/LayoutDesignerAction";
 import type { IFormDesignerFieldConfiguration } from "./FormDesignerContext";
-import type { IEntity, IField, IFieldTypeInformation, IForm, ILayout, IValues } from "herp-types";
+import type { IEntity, IField, IFieldDocument, IFieldTypeInformation, IForm, ILayout, IValues } from "herp-types";
 import Section from "../../../../ui/section/Section";
 import SectionHeader from "../../../../ui/section/SectionHeader";
 import SectionContent from "../../../../ui/section/SectionContent";
@@ -12,7 +12,7 @@ import LayoutDesigner from "../layouts/LayoutDesigner";
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, ToggleButton, ToggleButtonGroup} from "@mui/material";
 import EditIcon from '@mui/icons-material/Edit';
 import SidebarRight from "../../../../ui/SidebarRight";
-import { useMemo, useRef, useState, } from "react";
+import { useCallback, useMemo, useRef, useState, } from "react";
 import { FormDesignerProvider, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
 import FormDesignerSidebar from "./FormDesignerSidebar";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
@@ -27,6 +27,7 @@ import Config from "../../../../Config";
 import { camelCase, cloneDeep } from "lodash";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import { getNewLayout } from "../layouts/LayoutDataGenerator";
+import { queryClient } from "../../../../Initializer";
 
 type Props = {
 
@@ -45,39 +46,173 @@ export default function FormDesigner(props: Props) {
 
 function FormDesignerDataLoader(props: Props & {contentId: string}) {
     const {contentId} = props;
+    const [reloadKey, setReloadKey] = useState(0);
 
     const {data: form} = useConfiguration<IForm>(`/forms/${contentId}`);
     const {data: fieldTypes} = useConfiguration<Array<IFieldTypeInformation>>("/fields/types");
+
+    const handleSaveComplete = useCallback(() => {
+        // Wait for the refetch to complete before remounting the Provider,
+        // otherwise it reinitializes with stale cached data
+        queryClient.invalidateQueries({ queryKey: [`/forms/${contentId}`] }).then(() => {
+            setReloadKey(k => k + 1);
+        });
+    }, [contentId]);
 
     if (!form || !fieldTypes) {
         return <LoadingConfiguration />
     }
 
-    const loadedElements: IFormDesignerFieldConfiguration[] = [];
+    let loadedElements: IFormDesignerFieldConfiguration[] = [];
     form.layouts?.forEach(layout => {
-        layout.elements.forEach(layoutElement => {
+        layout.elements?.forEach(layoutElement => {
             if (isOfType<IField>(layoutElement.element, "name")) {
                 loadedElements.push({
                     region: layoutElement.region,
                     id: layoutElement.element.name,
                     configuration: layoutElement.element,
                     layoutHid: layout.layout._hid.toString(),
-                    parent: layout.for ? layout.for.toString() : form.entity._hid.toString(),
+                    parent: layout.for ? getHid(layout.for).toString() : getHid(form.entity).toString(),
                 });
             }
         });
     });
 
+    // Filter loaded elements against entity fields (matching Form behavior from FormContext).
+    // Only include elements whose field actually exists in the entity schema.
+    // This prevents showing stale/ghost fields that are in the layout but not in the entity.
+    const entityFieldsForFilter = form.entity?.fields;
+    if (entityFieldsForFilter && typeof entityFieldsForFilter === "object") {
+        const knownFieldHids = new Set<string>();
+        for (const fieldDef of Object.values(entityFieldsForFilter as Record<string, IField>)) {
+            if (!fieldDef || typeof fieldDef !== "object") continue;
+            knownFieldHids.add(fieldDef._hid.toString());
+            if (fieldDef.fieldType === "document") {
+                const docFields = (fieldDef as IFieldDocument).fields;
+                if (docFields && typeof docFields === "object") {
+                    for (const subField of Object.values(docFields)) {
+                        if (subField && typeof subField === "object" && "_hid" in subField) {
+                            knownFieldHids.add((subField as IField)._hid.toString());
+                        } else if (typeof subField === "string") {
+                            knownFieldHids.add(subField);
+                        }
+                    }
+                }
+            }
+        }
+        loadedElements = loadedElements.filter(elem =>
+            knownFieldHids.has(elem.configuration._hid.toString())
+        );
+    }
+
+    // Infer missing "for" on sub-layouts for document fields.
+    // Old forms may not have "for" set on sub-layouts. We use two strategies:
+    // 1. Match layout elements against document sub-fields using the entity's fully populated fields
+    // 2. Fallback: match by exclusion from entity root-level fields
+    const layoutPatches = new Map<string, string>(); // layout._hid -> docFieldHid
+
+    // Strategy 1: Match by document sub-fields from entity (fully populated, no depth limit)
+    const entityFields = form.entity?.fields;
+    if (entityFields && typeof entityFields === "object") {
+        for (const [, fieldDef] of Object.entries(entityFields as Record<string, IField>)) {
+            if (!fieldDef || typeof fieldDef !== "object" || fieldDef.fieldType !== "document") continue;
+
+            const docHid = fieldDef._hid.toString();
+            const docFields = (fieldDef as IFieldDocument).fields;
+            if (!docFields || typeof docFields !== "object") continue;
+
+            const subFieldHids = new Set(
+                Object.values(docFields)
+                    .filter(f => f != null)
+                    .map(f => typeof f === "object" && "_hid" in f ? (f as IField)._hid.toString() : String(f))
+            );
+            if (subFieldHids.size === 0) continue;
+
+            form.layouts?.forEach(layout => {
+                if (layout.for) return;
+                const layoutHid = layout.layout._hid.toString();
+                if (layoutPatches.has(layoutHid)) return;
+
+                const layoutElementHids = (layout.elements ?? [])
+                    .filter(el => isOfType<IField>(el.element, "name"))
+                    .map(el => (el.element as IField)._hid.toString());
+
+                if (layoutElementHids.length > 0 && layoutElementHids.every(hid => subFieldHids.has(hid))) {
+                    layoutPatches.set(layoutHid, docHid);
+                }
+            });
+        }
+    }
+
+    // Strategy 2: Fallback - match by exclusion from entity fields.
+    // If a layout's elements are NOT root-level entity fields, they must be sub-fields
+    // of a document. Try to match to a specific document by partial sub-field overlap.
+    const documentElements = loadedElements.filter(
+        elem => elem.configuration.fieldType === "document"
+    );
+    if (documentElements.length > 0 && entityFields && typeof entityFields === "object") {
+        const entityFieldHids = new Set(
+            Object.values(entityFields as Record<string, IField>)
+                .filter((f): f is IField => f != null && typeof f === "object" && "_hid" in f)
+                .map(f => f._hid.toString())
+        );
+
+        form.layouts?.forEach(layout => {
+            if (layout.for) return;
+            const layoutHid = layout.layout._hid.toString();
+            if (layoutPatches.has(layoutHid)) return;
+
+            const layoutElementHids = (layout.elements ?? [])
+                .filter(el => isOfType<IField>(el.element, "name"))
+                .map(el => (el.element as IField)._hid.toString());
+
+            // If ALL elements are NOT root-level entity fields, this is a sub-layout
+            if (layoutElementHids.length > 0 && layoutElementHids.every(hid => !entityFieldHids.has(hid))) {
+                // Try to find the document field that owns these sub-fields
+                const unmatchedDocHids = documentElements
+                    .map(d => d.configuration._hid.toString())
+                    .filter(hid => !Array.from(layoutPatches.values()).includes(hid));
+
+                if (unmatchedDocHids.length === 1) {
+                    layoutPatches.set(layoutHid, unmatchedDocHids[0]);
+                }
+            }
+        });
+    }
+
+    let formToProvide = form;
+    if (layoutPatches.size > 0) {
+        // Fix parent on loaded elements whose layout belongs to a document
+        for (const elem of loadedElements) {
+            const docHid = layoutPatches.get(elem.layoutHid);
+            if (docHid) {
+                elem.parent = docHid;
+            }
+        }
+        // Create patched form with "for" set on inferred sub-layouts
+        formToProvide = {
+            ...form,
+            layouts: form.layouts?.map(layout => {
+                const docHid = layoutPatches.get(layout.layout._hid.toString());
+                if (docHid) {
+                    return { ...layout, for: docHid as any };
+                }
+                return layout;
+            }),
+        };
+    }
+
     return <FormDesignerProvider
+        key={reloadKey}
         elements={loadedElements}
         fieldTypes={fieldTypes}
-        formConfiguration={form}
+        formConfiguration={formToProvide}
     >
-        <FormDesignerUi {...props}/>
+        <FormDesignerUi {...props} onSaveComplete={handleSaveComplete}/>
     </FormDesignerProvider>
 }
 
-function FormDesignerUi(props: Props & {contentId: string}) {
+function FormDesignerUi(props: Props & {contentId: string; onSaveComplete: () => void}) {
     const {elements, formConfiguration: form, layouts, deletedFieldNames, designerMode} = useFormDesignerState();
     const defaultLayout = getUntrackedObject(form.layouts?.find(layout => layout.for === undefined));
     const generatedLayout = useRef<ILayout>(getNewLayout({
@@ -149,6 +284,28 @@ function FormDesignerUi(props: Props & {contentId: string}) {
                 return typeof value === "string" ? hidLookup(value) : value
             });
 
+            // For document fields, convert sub-field objects to HID references.
+            // Sub-fields are saved as separate field entities; the document only stores HID links.
+            if (fieldToSave.fieldType === "document" && fieldToSave.fields && typeof fieldToSave.fields === "object") {
+                const fieldsAsHids: Record<string, string> = {};
+                for (const [name, subField] of Object.entries(fieldToSave.fields as Record<string, any>)) {
+                    if (typeof subField === "object" && subField?._hid) {
+                        fieldsAsHids[name] = hidLookup(subField._hid.toString());
+                    } else if (typeof subField === "string") {
+                        fieldsAsHids[name] = hidLookup(subField);
+                    }
+                }
+                fieldToSave.fields = fieldsAsHids;
+            }
+
+            // Reused bundle fields: skip create/update, just register for entity update
+            if (field.isReused) {
+                if (field.parent === formSnapshot.entity._hid.toString()) {
+                    newFieldsOnRootLevelForEntity[camelCase(fieldToSave.name)] = fieldToSave._hid.toString();
+                }
+                continue;
+            }
+
             if (field.isNew) {
                 let valuesToSend = {...fieldToSave} as Omit<IValues, "_hid">;
                 delete valuesToSend._hid;
@@ -168,6 +325,7 @@ function FormDesignerUi(props: Props & {contentId: string}) {
                     console.error(msg, e);
                     errors.push(msg);
                     hasFieldError = true;
+                    break;
                 }
             }
 
@@ -179,6 +337,8 @@ function FormDesignerUi(props: Props & {contentId: string}) {
                     const msg = `Error updating field "${fieldToSave.label}"`;
                     console.error(msg, e);
                     errors.push(msg);
+                    hasFieldError = true;
+                    break;
                 }
             }
         }
@@ -222,7 +382,9 @@ function FormDesignerUi(props: Props & {contentId: string}) {
                 if (layout.bundle !== "system") {
                     setSaveDialogText(t("Saving layouts"));
 
-                    const layoutToSave = eachValueDeep(layout, (value) => {
+                    // Strip "for" before saving - it's a form-level property, not a Layout property
+                    const {for: _forProp, ...layoutWithoutFor} = layout;
+                    const layoutToSave = eachValueDeep(layoutWithoutFor, (value) => {
                         return typeof value === "string" ? hidLookup(value) : value
                     });
 
@@ -303,6 +465,7 @@ function FormDesignerUi(props: Props & {contentId: string}) {
         } else {
             setSaveDialogStatus("success");
             setSaveDialogText(t("Saved your changes successfully"));
+            props.onSaveComplete();
         }
     }
 

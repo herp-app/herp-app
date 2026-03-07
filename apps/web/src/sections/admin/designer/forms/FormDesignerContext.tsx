@@ -10,6 +10,7 @@ export interface IFormDesignerFieldConfiguration<F extends IField = IField> {
     layoutHid: string;
     id: string;
     isNew?: boolean;
+    isReused?: boolean;
     parent: string;
 }
 
@@ -75,12 +76,17 @@ export type FormDesignerActions = {
     // go to each field and prove consistency
     for (let element of elements) {
         if (isOfType<IFieldDocument>(element.configuration, "fieldType", "document")) {
-            const allChildrenFields = elements.filter(elem => elem.parent === element.id);
-            let fields: IFieldDocument["fields"] = {};
-            for (const subField of allChildrenFields) {
-                fields[subField.configuration.name] = subField.configuration;
+            const elementHid = element.configuration._hid.toString();
+            const allChildrenFields = elements.filter(elem => elem.parent === element.id || elem.parent === elementHid);
+            // Only update fields if children were found, to avoid wiping existing fields
+            // when parent references haven't been resolved yet
+            if (allChildrenFields.length > 0) {
+                let fields: IFieldDocument["fields"] = {};
+                for (const subField of allChildrenFields) {
+                    fields[subField.configuration.name] = subField.configuration;
+                }
+                element.configuration.fields = fields;
             }
-            element.configuration.fields = fields;
         }
     }
 }
@@ -146,6 +152,16 @@ const reducer = (state: IFormDesignerState , action: FormDesignerActions) => {
                     if (!elementToDelete.isNew) {
                         draftState.deletedFieldNames.push(elementToDelete.configuration.name);
                     }
+                    // Remove deleted sub-field from parent document's fields
+                    if (elementToDelete.parent) {
+                        const parentElement = draftState.elements.find(
+                            elem => elem.id === elementToDelete.parent || elem.configuration._hid.toString() === elementToDelete.parent
+                        );
+                        if (parentElement && isOfType<IFieldDocument>(parentElement.configuration, "fieldType", "document")) {
+                            const { [elementToDelete.configuration.name]: _, ...remainingFields } = parentElement.configuration.fields || {};
+                            parentElement.configuration.fields = remainingFields;
+                        }
+                    }
                     // Remove element and its children (for document/block fields)
                     draftState.elements = draftState.elements.filter(
                         elem => elem.id !== action.id && elem.parent !== elementToDelete.id
@@ -191,7 +207,7 @@ const reducer = (state: IFormDesignerState , action: FormDesignerActions) => {
 
         }
     });
-    console.log("New State", newState);
+    
     return newState;
 };
 
