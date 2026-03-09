@@ -127,6 +127,33 @@ export function routeBundles(fastify: FastifyInstance) {
     });
 
 
+    fastify.route<{Params: { id: string; }}>({
+        method: 'DELETE',
+        url: '/api/bundles/:id',
+        schema: {
+            description: 'Delete a bundle',
+            tags: ['bundles'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            await BundleResolver.getInstance().deleteBundle(request.params.id, request.User);
+            reply.status(200).send({ success: true });
+        }
+    });
+
+
     fastify.route({
         method: 'GET',
         url: '/api/bundles/schema',

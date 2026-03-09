@@ -13,6 +13,11 @@ export default interface MigrationAdapter {
     /** Returns true if this adapter can handle the given action */
     supports(action: MigrationAction): boolean;
 
+    // --- Bundle operations ---
+
+    ensureBundle?(params: IMigrationOperationParams): Promise<void>;
+    removeBundle?(params: IMigrationOperationParams): Promise<void>;
+
     // --- Entity operations ---
 
     ensureEntity?(params: IMigrationOperationParams): Promise<void>;

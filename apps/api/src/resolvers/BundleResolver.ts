@@ -38,6 +38,13 @@ const permissionCreate = PermissionService.getInstance().createPermission({
     actions: ["create"],
 });
 
+const permissionDelete = PermissionService.getInstance().createPermission({
+    label: "Delete a Bundle",
+    type: "allow",
+    schema: "Bundle",
+    actions: ["delete"],
+});
+
 
 /**
  * Service singleton to work with bundles
@@ -55,6 +62,7 @@ class BundleResolver {
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionCreate);
         permissionService.register(permissionUpdate);
+        permissionService.register(permissionDelete);
         permissionService.register(permissionRead);
     }
 
@@ -194,6 +202,30 @@ class BundleResolver {
         });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn.values);
+    }
+
+
+    /**
+     * Delete a Bundle with user context
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof BundleResolver
+     */
+    public async deleteBundle(id: string, user: User): Promise<void> {
+        const roles = await user.getRoles();
+
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, {});
+
+        await BundleService.getInstance().deleteBundle(id);
+
+        // Trigger events
+        EventLogService.getInstance().emit({
+            source: ["bundle", id],
+            action: "delete",
+            name: "bundle:delete",
+            payload: { data: id },
+        });
     }
 
 

@@ -5,6 +5,7 @@ import Bundle from "./Bundle.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
+import MigrationService from "../migrations/MigrationService.js";
 import _ from 'lodash';
 import { consoleLog } from "../utils/helper.js";
 import { Query } from "mingo";
@@ -116,15 +117,30 @@ class BundleService {
         const schema = SchemaService.getInstance().getSchema("bundle");
         const newBundle = schema.build(bundleConfiguration);
 
-        const existingBundleArrayIndex = this.bundles.findIndex(bundle => bundle.name === bundleConfiguration.name); // name property has to be unique
+        const existingBundleArrayIndex = this.bundles.findIndex(bundle => bundle.name === bundleConfiguration.name);
 
-        if (existingBundleArrayIndex < 0) {
-            this.bundles.push(newBundle);
-            await ConfigurationDAO.getInstance().set(newBundle.values);
-            return newBundle;
-        } else {
+        if (existingBundleArrayIndex >= 0) {
             throw new Error(`The Bundle ${newBundle.name} can not be created. The bundle already exists.`);
         }
+
+        await MigrationService.getInstance().createAndApplyMigration(
+            newBundle.name,
+            'api',
+            `Create bundle ${newBundle.name}`,
+            [{
+                action: 'ensureBundle',
+                params: {
+                    name: newBundle.name,
+                    label: newBundle.label,
+                    description: newBundle.description,
+                    icon: newBundle.values.icon,
+                    _hid: newBundle._hid.toString(),
+                }
+            }],
+        );
+
+        this.bundles.push(newBundle);
+        return newBundle;
     }
 
     /**
@@ -135,15 +151,70 @@ class BundleService {
      * @memberof BundleService
      */
     public async updateBundle(id: string, bundleConfiguration: IBundle): Promise<Bundle> {
-        const existingBundleArrayIndex = this.bundles.findIndex(bundle => bundle._hid.toString() === id); // name property has to be unique
+        const existingBundleArrayIndex = this.bundles.findIndex(bundle => bundle._hid.toString() === id);
 
-        if (existingBundleArrayIndex >= 0) {
-            this.bundles[existingBundleArrayIndex] = this.bundles[existingBundleArrayIndex].schema.build(bundleConfiguration, this.bundles[existingBundleArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.bundles[existingBundleArrayIndex].values);
-            return this.bundles[existingBundleArrayIndex];
-        } else {
+        if (existingBundleArrayIndex < 0) {
             throw new Error(`The Bundle ${bundleConfiguration.name} with the id ${id} does not exist.`);
         }
+
+        this.bundles[existingBundleArrayIndex] = this.bundles[existingBundleArrayIndex].schema.build(bundleConfiguration, this.bundles[existingBundleArrayIndex].values);
+        const updatedBundle = this.bundles[existingBundleArrayIndex];
+
+        await MigrationService.getInstance().createAndApplyMigration(
+            updatedBundle.name,
+            'api',
+            `Update bundle ${updatedBundle.name}`,
+            [{
+                action: 'ensureBundle',
+                params: {
+                    name: updatedBundle.name,
+                    label: updatedBundle.label,
+                    description: updatedBundle.description,
+                    icon: updatedBundle.values.icon,
+                    _hid: updatedBundle._hid.toString(),
+                }
+            }],
+        );
+
+        return updatedBundle;
+    }
+
+    /**
+     * Deletes a bundle
+     *
+     * @param {string} id
+     * @return {*}  {Promise<void>}
+     * @memberof BundleService
+     */
+    public async deleteBundle(id: string): Promise<void> {
+        const existingBundleArrayIndex = this.bundles.findIndex(bundle => bundle._hid.toString() === id);
+
+        if (existingBundleArrayIndex < 0) {
+            throw new Error(`The Bundle with the id ${id} does not exist.`);
+        }
+
+        const bundle = this.bundles[existingBundleArrayIndex];
+
+        // Prevent deleting system bundle
+        const systemBundles = SystemConfigurationService.getInstance().getConfigurationsByType("bundle");
+        const isSystem = systemBundles.some(sb => (sb.configuration as IBundle).name === bundle.name);
+        if (isSystem) {
+            throw new Error(`The system bundle "${bundle.name}" cannot be deleted.`);
+        }
+
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundle.name,
+            'api',
+            `Delete bundle ${bundle.name}`,
+            [{
+                action: 'removeBundle',
+                params: {
+                    name: bundle.name,
+                }
+            }],
+        );
+
+        this.bundles.splice(existingBundleArrayIndex, 1);
     }
 
 

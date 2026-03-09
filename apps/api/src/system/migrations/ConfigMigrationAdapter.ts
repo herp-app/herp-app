@@ -40,6 +40,9 @@ interface BundleConfig {
     type: 'bundle';
     name: string;
     label: string;
+    description?: string;
+    icon?: string;
+    color?: string;
 }
 
 
@@ -54,6 +57,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     private _fileAdapter = FileAdapter.getInstance();
 
     private static readonly SUPPORTED_ACTIONS: Set<MigrationAction> = new Set([
+        'ensureBundle', 'removeBundle',
         'ensureEntity', 'createEntity', 'removeEntity', 'renameEntity',
         'ensureField', 'addField', 'removeField', 'renameField',
         'changeFieldType', 'setDefault',
@@ -67,6 +71,67 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     public supports(action: MigrationAction): boolean {
         return ConfigMigrationAdapter.SUPPORTED_ACTIONS.has(action);
+    }
+
+
+    // ── Bundle Operations ──────────────────────────────────────────────
+
+
+    public async ensureBundle(params: IMigrationOperationParams): Promise<void> {
+        const { name, label, description, _hid } = params;
+
+        const bundleFile = await this._fileAdapter.findFile<BundleConfig>(
+            this._configurationsPath,
+            { type: 'bundle', name },
+        );
+
+        if (bundleFile) {
+            // Update existing bundle
+            const data = bundleFile.data;
+            if (label !== undefined) data.label = label as string;
+            if (description !== undefined) data.description = description;
+            if (params.icon !== undefined) data.icon = params.icon as string;
+            if (params.color !== undefined) data.color = params.color as string;
+            await this._writeYaml(bundleFile.fullPath, data);
+            consoleLog(`Updated bundle "${name}"`);
+            return;
+        }
+
+        // Create new bundle
+        const hid = (_hid as string) || generateNewId('Bundle').toString();
+        const bundleData: BundleConfig = {
+            _hid: hid,
+            type: 'bundle',
+            name: name as string,
+            label: (label || name) as string,
+        };
+        if (description) bundleData.description = description;
+        if (params.icon) bundleData.icon = params.icon as string;
+        if (params.color) bundleData.color = params.color as string;
+
+        const bundleDirPath = Path.join(this._configurationsPath, name as string);
+        await Fs.promises.mkdir(bundleDirPath, { recursive: true });
+
+        const filePath = Path.join(bundleDirPath, `${name}.bundle.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(bundleData));
+        consoleLog(`Created bundle "${name}"`);
+    }
+
+
+    public async removeBundle(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const bundleFile = await this._fileAdapter.findFile<BundleConfig>(
+            this._configurationsPath,
+            { type: 'bundle', name },
+        );
+
+        if (!bundleFile) {
+            throw new Error(`Bundle "${name}" not found`);
+        }
+
+        await Fs.promises.unlink(bundleFile.fullPath);
+        consoleLog(`Removed bundle "${name}"`);
     }
 
 
