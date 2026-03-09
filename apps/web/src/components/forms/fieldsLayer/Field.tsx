@@ -162,6 +162,18 @@ type PropsRenderer = {
         }
     }
 
+    // Custom component override by field path
+    if (overrides?.componentByPath) {
+        const pathStr = path.join(".");
+        for (let i = overrides.componentByPath.length - 1; i >= 0; i--) {
+            const [pattern, Component] = overrides.componentByPath[i];
+            if (pattern.test(pathStr)) {
+                InputWidgetComponent = Component;
+                break;
+            }
+        }
+    }
+
     const debugging = debug
     ? <div>
         <span>Path: {path?.join(".")}  | </span>

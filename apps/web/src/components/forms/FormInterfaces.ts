@@ -1,4 +1,5 @@
 import type { CheckboxProps, SelectProps, TextFieldProps } from "@mui/material";
+import type { IFieldsInputWidgetProps } from "herp-types";
 
 type MuiPropsOmitKeys = "onChange" | "onFocus" | "onBlur" |  "value" | "required" | "helperText" | "error" | "required" | "id";
 export type FormFieldPropsMixing = Omit<TextFieldProps, MuiPropsOmitKeys>
@@ -13,8 +14,14 @@ export interface IFormOverrides {
     };
     propsByPath?: Array<
         [
-            RegExp, 
+            RegExp,
             FormFieldPropsMixing,
+        ]
+    >;
+    componentByPath?: Array<
+        [
+            RegExp,
+            React.ComponentType<IFieldsInputWidgetProps<any>>,
         ]
     >;
 }

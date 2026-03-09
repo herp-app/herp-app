@@ -4,6 +4,7 @@ import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";
 import FormCreateForm from "./designer/forms/FormCreateForm";
 import FormDesigner from "./designer/forms/FormDesigner";
+import MenuDesigner from "./designer/menus/MenuDesigner";
 import WorkflowDesigner from "./designer/workflows/WorkflowDesigner";
 import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
@@ -38,6 +39,9 @@ export default function AdminRouting (props: Props) {
 
         case "formDesigner":
             return <FormDesigner />
+
+        case "menuDesigner":
+            return <MenuDesigner />
         case "formCreate":
             return <FormCreateForm />
 

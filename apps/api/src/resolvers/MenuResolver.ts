@@ -2,13 +2,14 @@ import type { IMenu } from "../system/menu/Menu.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IDisplay } from "../system/displays/Display.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
 import Menu from "../system/menu/Menu.js";
+import MenuSchema from "../system/menu/MenuSchema.js";
 import MenuService from "../system/menu/MenuService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
-import SocketService from "../api/websocket/SocketService.js";
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
@@ -66,7 +67,7 @@ class MenuResolver {
     private async _populateAction (props: {data: Menu}): Promise<IMenu> {
         const {data} = props;
 
-        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parents"]]}) as IMenu;
+        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"]]}) as IMenu;
         return output;
     }
 
@@ -212,6 +213,37 @@ class MenuResolver {
         });
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
+    }
+
+
+    public async deleteMenu(id: string, user: User): Promise<void> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, {});
+
+        const menu = MenuService.getInstance().getMenuById(id);
+        if (!menu) {
+            throw new Error(`Menu with id ${id} does not exist.`);
+        }
+
+        await MenuService.getInstance().deleteMenu(id);
+
+        EventLogService.getInstance().emit({
+            source: ["menu", menu.name],
+            action: "delete",
+            name: "menu:delete",
+            payload: {data: id},
+        });
+    }
+
+
+    public async getMenuSchema(user: User): Promise<{schema: ISchema}> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = new MenuSchema();
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+        };
     }
 
 }

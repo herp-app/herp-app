@@ -16,7 +16,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Integration",
         name: "integration",
-        parents: ["Menu.611b822edddd2e37591acf25"],
+        parent: "Menu.611b822edddd2e37591acf25",
         action: {
             _hid: "Field__block__fields.63be89227e82c579471c29f8",
             link: {
@@ -35,7 +35,7 @@ const adminMenuItems: Array<IMenu> = [
         label: "Bundles",
         name: "bundles",
         icon: "group_work",
-        parents: ["Menu.639830ae97358f8ef3d26835"],
+        parent: "Menu.639830ae97358f8ef3d26835",
         action: {
             _hid: "Field__block__fields.63be892b6c717ff689f47a35",
             link: {
@@ -52,7 +52,7 @@ const adminMenuItems: Array<IMenu> = [
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Add",
             name: "bundleAdd",
-            parents: ["Menu.6130bb9bf88181cba45f984a"],
+            parent: "Menu.6130bb9bf88181cba45f984a",
             hiddenInLeftSidebar: true,
             icon: "add",
             action: {
@@ -71,7 +71,7 @@ const adminMenuItems: Array<IMenu> = [
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Edit",
             name: "bundleEdit",
-            parents: ["Menu.6130bb9bf88181cba45f984a"],
+            parent: "Menu.6130bb9bf88181cba45f984a",
             hiddenInLeftSidebar: true,
             icon: "edit",
             action: {
@@ -93,7 +93,7 @@ const adminMenuItems: Array<IMenu> = [
         label: "Entities",
         name: "entities",
         icon: "square",
-        parents: ["Menu.639830ae97358f8ef3d26835"],
+        parent: "Menu.639830ae97358f8ef3d26835",
         action: {
             _hid: "Field__block__fields.63be88f79caa04650b4a7b1c",
             link: {
@@ -110,7 +110,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Add",
         name: "entityAdd",
-        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        parent: "Menu.6130bbae3db212cbbdf113c7",
         hiddenInLeftSidebar: true,
         icon: "add",
         action: {
@@ -129,7 +129,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Edit",
         name: "entityEdit",
-        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        parent: "Menu.6130bbae3db212cbbdf113c7",
         hiddenInLeftSidebar: true,
         icon: "edit",
         action: {
@@ -148,7 +148,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Manage",
         name: "entityManage",
-        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        parent: "Menu.6130bbae3db212cbbdf113c7",
         hiddenInLeftSidebar: true,
         icon: "arrow_forward",
         action: {
@@ -169,7 +169,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Form Designer",
         name: "formDesigner",
-        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        parent: "Menu.6130bbae3db212cbbdf113c7",
         hiddenInLeftSidebar: true,
         action: {
             _hid: "Field__block__fields.63bfe394f47ebb3f0a9fed57",
@@ -187,7 +187,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Form Create",
         name: "formCreate",
-        parents: ["Menu.6130bbae3db212cbbdf113c7"],
+        parent: "Menu.6130bbae3db212cbbdf113c7",
         hiddenInLeftSidebar: true,
         action: {
             _hid: "Field__block__fields.63f4e6a998a15cd274e5c440",
@@ -202,6 +202,26 @@ const adminMenuItems: Array<IMenu> = [
 
 
 
+    // MENU DESIGNER
+    {
+        _hid: "Menu.68cb0a1f3e7d4b2a1c5f9e01",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Menu Designer",
+        name: "menuDesigner",
+        icon: "menu",
+        parent: "Menu.639830ae97358f8ef3d26835",
+        action: {
+            _hid: "Field__block__fields.68cb0a2f3e7d4b2a1c5f9e02",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "menuDesigner",
+            },
+        }
+    },
+
     // MICROSERVICES
     {
         _hid: "Menu.61361807e9326b85feae18e2",
@@ -210,7 +230,7 @@ const adminMenuItems: Array<IMenu> = [
         label: "Services",
         name: "services",
         icon: "dns",
-        parents: ["Menu.639830ae97358f8ef3d26835"],
+        parent: "Menu.639830ae97358f8ef3d26835",
         action: {
             _hid: "Field__block__fields.63be89331a7c73eb3c3cd7e5",
             link: {
@@ -227,7 +247,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Manage",
         name: "serviceManage",
-        parents: ["Menu.61361807e9326b85feae18e2"],
+        parent: "Menu.61361807e9326b85feae18e2",
         hiddenInLeftSidebar: true,
         icon: "arrow_forward",
         action: {
@@ -249,7 +269,7 @@ const adminMenuItems: Array<IMenu> = [
         label: "Workflows",
         name: "workflows",
         icon: "alt_route",
-        parents: ["Menu.639830ae97358f8ef3d26835"],
+        parent: "Menu.639830ae97358f8ef3d26835",
         action: {
             _hid: "Field__block__fields.63be8941c9a145e62991e10b",
             link: {
@@ -266,7 +286,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Edit",
         name: "workflowEdit",
-        parents: ["Menu.61361db26c193604aec008c6"],
+        parent: "Menu.61361db26c193604aec008c6",
         hiddenInLeftSidebar: true,
         icon: "edit",
         action: {
@@ -285,7 +305,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Add",
         name: "workflowAdd",
-        parents: ["Menu.61361db26c193604aec008c6"],
+        parent: "Menu.61361db26c193604aec008c6",
         hiddenInLeftSidebar: true,
         icon: "plus",
         action: {

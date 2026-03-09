@@ -9,7 +9,7 @@ import FieldBoolean from "../fields/fields/FieldBoolean.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldBlock from "../fields/fields/FieldBlock.js";
-import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import FieldReference from "../fields/fields/FieldReference.js";
 
 /**
  * A Schema that handles translations
@@ -50,23 +50,15 @@ export default class MenuSchema extends Schema {
             optional: true,
         }));
 
-        this.setField("parents", new FieldMultiple({
+        this.setField("parent", new FieldReference({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "multiple",
-            name: "parents",
-            label: "Parents menu item",
+            fieldType: "reference",
+            name: "parent",
+            label: "Parent menu item",
             optional: true,
-            items: {
-                type: "field",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                fieldType: "reference",
-                name: "parent",
-                label: "Parent menu item",
-                optional: true,
-                reference: {
-                    type: "Menu",
-                }
+            reference: {
+                type: "Menu",
             }
         }));
 
@@ -117,7 +109,8 @@ export default class MenuSchema extends Schema {
                     fieldType: "referenceMultiple",
                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                     name: "delete",
-                    label: "Delete something context based.",
+                    label: "Delete",
+                    description: "Selected Entity can be deleted.",
                     references: [
                         { type: "Entity", },
                     ]

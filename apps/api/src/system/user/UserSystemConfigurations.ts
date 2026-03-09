@@ -220,7 +220,7 @@ export default function userSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "User & Roles",
             name: "usersAndRoles",
-            parents: ["Menu.611b822edddd2e37591acf25"],
+            parent: "Menu.611b822edddd2e37591acf25",
             action: {
                 link: "View.6135e1880260d46b3aa0f7da",
             },
@@ -242,7 +242,7 @@ export default function userSystemConfiguration() {
             label: "Users",
             name: "users",
             icon: "group",
-            parents: ["Menu.6398278ede9e82464566f75f"],
+            parent: "Menu.6398278ede9e82464566f75f",
             action: {
                 link: "View.6135e1880260d46b3aa0f7da",
             },
@@ -320,7 +320,7 @@ export default function userSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Users Add",
             name: "usersAdd",
-            parents: ["Menu.611bbe7081f74a458fd2deaa"],
+            parent: "Menu.611bbe7081f74a458fd2deaa",
             hiddenInLeftSidebar: true,
             action: {
                 link: "Form.6135e6083239bb6ee38142c8",
@@ -343,7 +343,7 @@ export default function userSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Users Edit",
             name: "usersEdit",
-            parents: ["Menu.611bbe7081f74a458fd2deaa"],
+            parent: "Menu.611bbe7081f74a458fd2deaa",
             hiddenInLeftSidebar: true,
             action: {
                 edit: "Form.6135e6083239bb6ee38142c8",

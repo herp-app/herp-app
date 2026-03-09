@@ -48,7 +48,7 @@ const MenuItemList = (props: ItemsProps) => {
         });
     }
 
-    const childrenExist: boolean = menus.filter(menu => menu.hiddenInLeftSidebar !== true).find(items => items.parents && items.parents.includes(menuItem._hid)) && (maxDepth ? path.length < maxDepth : true) ? true : false;
+    const childrenExist: boolean = menus.filter(menu => menu.hiddenInLeftSidebar !== true).find(items => items.parent === menuItem._hid) && (maxDepth ? path.length < maxDepth : true) ? true : false;
 
     let ControlElement =  <Tooltip 
         open={tooltipOpen} 

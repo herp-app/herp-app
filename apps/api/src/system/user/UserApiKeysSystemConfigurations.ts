@@ -94,7 +94,7 @@ export default function userApiKeysSystemConfiguration() {
             label: "API Keys",
             name: "userApiKeysMenu",
             icon: "key",
-            parents: ["Menu.6398278ede9e82464566f75f"],
+            parent: "Menu.6398278ede9e82464566f75f",
             action: {
                 link: "View.660d1a877c56865b35107d31",
             },
@@ -116,7 +116,7 @@ export default function userApiKeysSystemConfiguration() {
             label: "Add API Key",
             name: "userApiKeysAddMenu",
             icon: "add",
-            parents: ["Menu.660d1b7da94b0da4be19d2d2"],
+            parent: "Menu.660d1b7da94b0da4be19d2d2",
             hiddenInLeftSidebar: true,
             action: {
                 link: "Form.660d1cbf3119c2661aa86056",
@@ -138,7 +138,7 @@ export default function userApiKeysSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Logout",
             name: "userApiKeysRemove",
-            parents: ["Menu.660d1b7da94b0da4be19d2d2"],
+            parent: "Menu.660d1b7da94b0da4be19d2d2",
             hiddenInLeftSidebar: true,
             action: {
                 delete: sysConf.getHid("entity", "system", "userApiKeys"),

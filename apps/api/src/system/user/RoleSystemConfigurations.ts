@@ -146,7 +146,7 @@ export default function roleSystemConfiguration() {
             label: "Roles",
             name: "roles",
             icon: "groups3",
-            parents: ["Menu.6398278ede9e82464566f75f"],
+            parent: "Menu.6398278ede9e82464566f75f",
             action: {
                 link: "View.61360111e89a107a3038b3bc",
             }
@@ -206,7 +206,7 @@ export default function roleSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Role Add",
             name: "roleAdd",
-            parents: ["Menu.613609d66619c67d94d1e623"],
+            parent: "Menu.613609d66619c67d94d1e623",
             hiddenInLeftSidebar: true,
             action: {
                 link: "Form.613609587a680f7d55961f4a",
@@ -229,7 +229,7 @@ export default function roleSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Role Edit",
             name: "roleEdit",
-            parents: ["Menu.613609d66619c67d94d1e623"],
+            parent: "Menu.613609d66619c67d94d1e623",
             hiddenInLeftSidebar: true,
             action: {
                 edit: "Form.613609587a680f7d55961f4a",

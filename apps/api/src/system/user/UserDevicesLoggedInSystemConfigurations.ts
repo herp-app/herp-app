@@ -121,7 +121,7 @@ export default function userDevicesLoggedInSystemConfiguration() {
             label: "Devices",
             name: "userDevicesLoggedInMenu",
             icon: "devices",
-            parents: ["Menu.6398278ede9e82464566f75f"],
+            parent: "Menu.6398278ede9e82464566f75f",
             action: {
                 link: "View.65e97ffd78cbe13ac7bb55a3",
             },
@@ -143,7 +143,7 @@ export default function userDevicesLoggedInSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Logout",
             name: "usersDeviceLogout",
-            parents: ["Menu.65e980b1ecfdb40869cf582c"],
+            parent: "Menu.65e980b1ecfdb40869cf582c",
             hiddenInLeftSidebar: true,
             action: {
                 delete: sysConf.getHid("entity", "system", "userDevicesLoggedIn"),

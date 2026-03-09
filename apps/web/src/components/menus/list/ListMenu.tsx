@@ -38,7 +38,7 @@ const ListMenu = (props: ListMenuProps) => {
     }
 
     // Filter menu items for this id and render them
-    const menuItems = menus.filter(menuItem => menuItem.parents && menuItem.parents.includes(hid)).filter(menu => menu.hiddenInLeftSidebar !== true);
+    const menuItems = menus.filter(menuItem => menuItem.parent === hid).filter(menu => menu.hiddenInLeftSidebar !== true);
 
     const displayedPath = path.length === 0 ? [parentMenu.name] : path;
 

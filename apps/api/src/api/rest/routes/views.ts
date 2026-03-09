@@ -22,7 +22,7 @@ export function routeViews(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const views = await ViewResolver.getInstance().getViews({user: request.User});
-            reply.status(200).send(views.data);
+            reply.status(200).send(views);
         }
     });
 

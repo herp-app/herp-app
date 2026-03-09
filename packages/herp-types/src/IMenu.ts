@@ -23,7 +23,7 @@ export interface IMenu {
     label: string;
     tooltip?: string;
     icon?: string;
-    parents?: string[];
+    parent?: string;
     weight?: number;
     action: IMenuAction;
     hiddenInLeftSidebar?: boolean;

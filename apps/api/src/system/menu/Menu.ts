@@ -12,7 +12,7 @@ type ReferencedPopulated = IEntity | IView | IForm;
 
 export interface IMenu extends OverrideKeys<IMenuBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    parents?: Array<string | ReferenceValue<"Menu"> | IMenu>;
+    parent?: string | ReferenceValue<"Menu"> | IMenu;
     action: {
         link?: string | ReferenceValue | ReferencedPopulated;
         edit?: string | ReferenceValue<"Form"> | IForm;
@@ -45,7 +45,7 @@ export default class Menu extends BaseCollection {
     public readonly tooltip?: string;
     public readonly icon?: string;
     public readonly weight: number = 0;
-    public readonly parents?: Array<ReferenceValue<"Menu">>;
+    public readonly parent?: ReferenceValue<"Menu">;
     public readonly action: {
         link?: ReferenceValue;
         edit?: ReferenceValue<"Form">;
@@ -63,7 +63,7 @@ export default class Menu extends BaseCollection {
         this.tooltip = this.values.tooltip;
         this.icon = this.values.tooltip;
         this.weight = this.values.weight ? this.values.weight : 0;
-        this.parents = this.values.parents ? this.values.parents.map(parent =>  parent instanceof ReferenceValue ? parent : new ReferenceValue(parent)) : [];
+        this.parent = this.values.parent ? (this.values.parent instanceof ReferenceValue ? this.values.parent : new ReferenceValue(this.values.parent)) : undefined;
         this.action = {
             link: this.values.action?.link ? this.values.action.link instanceof ReferenceValue ? this.values.action.link : new ReferenceValue(this.values.action.link) : undefined,
             edit: this.values.action?.edit ? this.values.action.edit instanceof ReferenceValue ? this.values.action.edit : new ReferenceValue<"Form">(this.values.action.edit) : undefined,
