@@ -6,6 +6,7 @@ import { t } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import { isOfType } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import HtmlComment from '../../../../utils/HtmlComment';
 
 export interface IFieldStringDefaultConfiguration extends IValues {
     hideLabel?: boolean;
@@ -29,8 +30,9 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
     }
 
     const maxLength: number = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration.maxLength ? widget.configuration.maxLength : -1;
-
+    
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
+        <HtmlComment text="Input Widget: FieldStringDefault" />
         <TextField
             id={field._hid.toString()}
             label={isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration.hideLabel ? null : t(field.label)}

@@ -46,14 +46,22 @@ import DisplayStringMarkdown from "./string/DisplayStringMarkdown.js";
 import InputStringDefault from "./string/InputStringDefault.js";
 import InputStringMarkdown from "./string/InputStringMarkdown.js";
 import InputStringTextarea from "./string/InputStringTextarea.js";
+import InputStringIcon from "./string/InputStringIcon.js";
+import DisplayStringIcon from "./string/DisplayStringIcon.js";
+import InputStringColor from "./string/InputStringColor.js";
+import DisplayStringColor from "./string/DisplayStringColor.js";
 
 const widgetList: Array<IFieldWidgetType> = [
     // string
     DisplayStringDefault,
     DisplayStringMarkdown,
+    DisplayStringIcon,
+    DisplayStringColor,
     InputStringDefault,
     InputStringTextarea,
     InputStringMarkdown,
+    InputStringIcon,
+    InputStringColor,
 
     // serial
     DisplaySerialDefault,

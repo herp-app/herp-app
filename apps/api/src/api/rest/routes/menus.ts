@@ -100,5 +100,52 @@ export function routeMenus(fastify: FastifyInstance) {
         }
     });
 
-    
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'DELETE',
+        url: '/api/menus/:id',
+        schema: {
+            description: 'Delete a menu',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            await MenuResolver.getInstance().deleteMenu(request.params.id, request.User);
+            reply.status(200).send({success: true});
+        }
+    });
+
+
+    fastify.route({
+        method: 'GET',
+        url: '/api/menus/schema',
+        schema: {
+            description: 'Get menu schema',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+        },
+        handler: async function (request, reply) {
+            const menuSchema = await MenuResolver.getInstance().getMenuSchema(request.User);
+            reply.status(200).send(menuSchema);
+        }
+    });
+
+
 }

@@ -47,15 +47,7 @@ export default class Bundle extends BaseCollection {
             fieldType: "string",
             label: "Description",
             optional: true,
-        },
-        icon: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "icon",
-            fieldType: "string",
-            label: "Icon",
-            optional: true,
-        },
+        }
     };
 
     public readonly name: string;

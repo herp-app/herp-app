@@ -37,6 +37,7 @@ export * from './fields/IFieldMultiple.js';
 export * from './fields/IFieldNumber.js';
 export * from './fields/IFieldPassword.js';
 export * from './fields/IFieldReference.js';
+export * from './fields/IFieldReferenceMultiple.js';
 export * from './fields/IFieldReferenceBackwards.js';
 export * from './fields/IFieldSerial.js';
 export * from './fields/IFieldString.js';

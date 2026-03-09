@@ -154,6 +154,26 @@ class PersonaService {
     }
 
 
+    /**
+     * Deletes a persona by id
+     *
+     * @param {string} id
+     * @return {*}  {Promise<void>}
+     * @memberof PersonaService
+     */
+    public async deletePersona(id: string): Promise<void> {
+        const existingPersonaArrayIndex = this.personas.findIndex(persona => persona._hid.toString() === id);
+
+        if (existingPersonaArrayIndex >= 0) {
+            const personaToDelete = {...this.personas[existingPersonaArrayIndex].values, deleted: true} as IPersona;
+            this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaToDelete, this.personas[existingPersonaArrayIndex].values);
+            await ConfigurationDAO.getInstance().set(this.personas[existingPersonaArrayIndex].values);
+        } else {
+            throw new Error(`The Persona with the id ${id} does not exist.`);
+        }
+    }
+
+
 
     /**
      * Returns all available personas

@@ -15,6 +15,8 @@ import FieldBlockContent from "./block/FieldBlockContent";
 import FieldDocumentContent from "./document/FieldDocumentContent";
 import FieldReferenceContent from "./reference/FieldReferenceContent";
 import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceBackwardsDefault";
+import FieldStringIcon from "./string/FieldStringIcon";
+import FieldStringColor from "./string/FieldStringColor";
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -35,6 +37,8 @@ const WidgetsById: {[key: string]: any} = {
     // String
     "FieldWidgetType.6278f377f8755779ff3fbb85": FieldStringDefault,
     "FieldWidgetType.61e53e157c62f97ffb5b2401": FieldStringMarkdown,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e002": FieldStringIcon,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e004": FieldStringColor,
 
     // Number
     "FieldWidgetType.6283919b4b435487213731d6": FieldNumberDefault,

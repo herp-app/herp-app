@@ -154,6 +154,26 @@ class MenuService {
     }
 
 
+    /**
+     * Deletes a menu by id
+     *
+     * @param {string} id
+     * @return {*}  {Promise<void>}
+     * @memberof MenuService
+     */
+    public async deleteMenu(id: string): Promise<void> {
+        const existingMenuArrayIndex = this.menus.findIndex(menu => menu._hid.toString() === id);
+
+        if (existingMenuArrayIndex >= 0) {
+            const menuToDelete = {...this.menus[existingMenuArrayIndex].values, deleted: true} as IMenu;
+            this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuToDelete, this.menus[existingMenuArrayIndex].values);
+            await ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
+        } else {
+            throw new Error(`The Menu with the id ${id} does not exist.`);
+        }
+    }
+
+
 
     /**
      * Returns all available menus

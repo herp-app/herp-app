@@ -1,13 +1,14 @@
 import type { IPersona } from "../system/personas/Persona.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
 import Persona from "../system/personas/Persona.js";
+import PersonaSchema from "../system/personas/PersonaSchema.js";
 import PersonaService from "../system/personas/PersonaService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
-import SocketService from "../api/websocket/SocketService.js";
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
@@ -214,6 +215,37 @@ class PersonaResolver {
         });
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
+    }
+
+
+    public async deletePersona(id: string, user: User): Promise<void> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, {});
+
+        const persona = PersonaService.getInstance().getPersonaById(id);
+        if (!persona) {
+            throw new Error(`Persona with id ${id} does not exist.`);
+        }
+
+        await PersonaService.getInstance().deletePersona(id);
+
+        EventLogService.getInstance().emit({
+            source: ["persona", persona.name],
+            action: "delete",
+            name: "persona:delete",
+            payload: {data: id},
+        });
+    }
+
+
+    public async getPersonaSchema(user: User): Promise<{schema: ISchema}> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = new PersonaSchema();
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+        };
     }
 
 }

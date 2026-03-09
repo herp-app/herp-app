@@ -195,8 +195,117 @@ class SystemConfigurationService {
         };
         this._systemConfigurations.push(multiLineFieldWidget);
 
-        
-        
+        // icon
+        const iconField = {
+            configuration: {
+                _hid: "Field__string.67ce1a01b3f4e7a1c0d5e010",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "icon",
+                label: "Icon",
+                optional: true,
+                defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e020",
+                defaultDisplayWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e021",
+            },
+            protectedFields: [],
+        };
+        this._systemConfigurations.push(iconField);
+
+        const iconInputWidget = {
+            configuration: {
+                _hid: "FieldWidget.67ce1a01b3f4e7a1c0d5e020",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "iconInputWidget",
+                label: "Icon Input Widget",
+                forField: "Field__string.67ce1a01b3f4e7a1c0d5e010",
+                widgetType: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e001",
+                configuration: {},
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(iconInputWidget);
+
+        const iconDisplayWidget = {
+            configuration: {
+                _hid: "FieldWidget.67ce1a01b3f4e7a1c0d5e021",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "iconDisplayWidget",
+                label: "Icon Display Widget",
+                forField: "Field__string.67ce1a01b3f4e7a1c0d5e010",
+                widgetType: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e002",
+                configuration: {},
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(iconDisplayWidget);
+
+        // color field
+        const colorField = {
+            configuration: {
+                _hid: "Field__string.67ce1a01b3f4e7a1c0d5e030",
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "color",
+                label: "Color",
+                optional: true,
+                defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e040",
+                defaultDisplayWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e041",
+            },
+            protectedFields: [],
+        };
+        this._systemConfigurations.push(colorField);
+
+        const colorInputWidget = {
+            configuration: {
+                _hid: "FieldWidget.67ce1a01b3f4e7a1c0d5e040",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "colorInputWidget",
+                label: "Color Input Widget",
+                forField: "Field__string.67ce1a01b3f4e7a1c0d5e030",
+                widgetType: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003",
+                configuration: {},
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(colorInputWidget);
+
+        const colorDisplayWidget = {
+            configuration: {
+                _hid: "FieldWidget.67ce1a01b3f4e7a1c0d5e041",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "colorDisplayWidget",
+                label: "Color Display Widget",
+                forField: "Field__string.67ce1a01b3f4e7a1c0d5e030",
+                widgetType: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e004",
+                configuration: {},
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(colorDisplayWidget);
+
+
         // Primary Menu
         this._systemConfigurations.push({
             configuration: {

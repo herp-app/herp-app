@@ -8,6 +8,7 @@ import { IFieldMultiple } from "./IFieldMultiple.js";
 import { IFieldNumber } from "./IFieldNumber.js";
 import { IFieldPassword } from "./IFieldPassword.js";
 import { IFieldReference } from "./IFieldReference.js";
+import { IFieldReferenceMultiple } from "./IFieldReferenceMultiple.js";
 import { IFieldReferenceBackwards } from "./IFieldReferenceBackwards.js";
 import { IFieldSerial } from "./IFieldSerial.js";
 import { IFieldString } from "./IFieldString.js";
@@ -21,6 +22,7 @@ export type Fields =
                                     | IFieldMultiple
                                     | IFieldNumber
                                     | IFieldReference
+                                    | IFieldReferenceMultiple
                                     | IFieldReferenceBackwards
                                     | IFieldSerial
                                     | IFieldPassword

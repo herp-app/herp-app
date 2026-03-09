@@ -246,6 +246,33 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
 
 
 /**
+ * Populates defaultInputWidget and defaultDisplayWidget references in a plain ISchema definition.
+ * Use this when returning schema definitions from resolvers that don't go through populateByLevel.
+ */
+export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
+    for (const [fieldName, field] of Object.entries(schema)) {
+        if (field.defaultInputWidget && typeof field.defaultInputWidget === "string") {
+            const widget = await new ReferenceValue<"FieldWidget">(field.defaultInputWidget).getPopulatedData();
+            const widgetValues = widget.getValuesSave();
+            const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
+            if (!widgetValues.forField && field._hid.toString().startsWith(forFieldsOf) || widgetValues.forField === field._hid.toString()) {
+                (schema[fieldName] as any).defaultInputWidget = widgetValues;
+            }
+        }
+        if (field.defaultDisplayWidget && typeof field.defaultDisplayWidget === "string") {
+            const widget = await new ReferenceValue<"FieldWidget">(field.defaultDisplayWidget).getPopulatedData();
+            const widgetValues = widget.getValuesSave();
+            const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
+            if (!widgetValues.forField && field._hid.toString().startsWith(forFieldsOf) || widgetValues.forField === field._hid.toString()) {
+                (schema[fieldName] as any).defaultDisplayWidget = widgetValues;
+            }
+        }
+    }
+    return schema;
+}
+
+
+/**
  * extracts a field definition
  * @param schema A schema where a field should be extracted
  * @param path Array of path elements of the position of the field in the given schema

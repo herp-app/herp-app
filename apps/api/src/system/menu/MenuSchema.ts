@@ -38,14 +38,7 @@ export default class MenuSchema extends Schema {
             optional: true,
         }));
 
-        this.setField("icon", new FieldString({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "string",
-            name: "icon",
-            label: "Icon",
-            optional: true,
-        }));
+        this.setField("icon", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "icon")));
 
         this.setField("weight", new FieldNumber({
             type: "field",

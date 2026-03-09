@@ -23,6 +23,9 @@ import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceB
 import FieldDocumentEmbedded from "./document/FieldDocumentEmbedded";
 import FieldBlockButtonGroup from "./block/FieldBlockButtonGroup";
 import FieldMultipleReferencesViewForm from "./reference/FieldMultipleReferenceViewForm/FieldMultipleReferencesViewForm";
+import FieldReferenceMultipleDefault from "./referenceMultiple/FieldReferenceMultipleDefault";
+import FieldStringIcon from "./string/FieldStringIcon";
+import FieldStringColor from "./string/FieldStringColor";
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -42,6 +45,7 @@ const Widgets: {[key: string]: any} = {
     FieldMultipleBlockDefault,
     FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
     FieldMultipleReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
+    FieldReferenceMultipleDefault: FieldReferenceMultipleDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -49,6 +53,8 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.6278e30659d65733ff7a1588": FieldStringDefault,
     "FieldWidgetType.61b9e2a62bc24cb4aa9440e7": FieldStringMultiline,
     "FieldWidgetType.61e53d8783cb2a7fa58547c1": FieldStringMarkdown,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e001": FieldStringIcon,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003": FieldStringColor,
 
     // Field__boolean
     "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,
@@ -71,6 +77,9 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.627bab1f64878d105933d282": FieldReferenceUser,
 
     "FieldWidgetType.63f32c2196873b87f976b832": FieldMultipleReferencesViewForm,
+
+    //Field__referenceMultiple
+    "FieldWidgetType.6283aff62eafe453b57be8a1": FieldReferenceMultipleDefault,
 
     //Field__referenceBackwards
     "FieldWidgetType.62bab7138aa7ae27d6c61e85": FieldReferenceBackwardsDefault,

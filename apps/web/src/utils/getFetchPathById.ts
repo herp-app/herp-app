@@ -6,6 +6,12 @@ export default function getFetchPathById(id: string): string {
     if (id.startsWith("Bundle")) {
         return `/bundles`;
     }
+    if (id.startsWith("View")) {
+        return `/views`;
+    }
+    if (id.startsWith("Form")) {
+        return `/forms`;
+    }
 
     if (id.startsWith("Content__")) {
         const referenceType = id.split("__");

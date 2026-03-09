@@ -9,4 +9,5 @@ export interface IPersona extends IValues {
     icon: string;
     color: string;
     primaryMenu: string;
+    weight?: number;
 }

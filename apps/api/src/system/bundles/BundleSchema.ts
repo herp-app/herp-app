@@ -2,6 +2,8 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { IBundle } from "./Bundle.js";
 import Schema from "../schemas/Schema.js";
 import Bundle from "./Bundle.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 
 /**
@@ -18,6 +20,8 @@ export default class BundleSchema extends Schema {
 
         // loading a configuration like a yml to build schema
         this._fields = this.load(Bundle.schemaDefinition).fields;
+        this.setField("icon", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "icon")));
+
     }
 
 
