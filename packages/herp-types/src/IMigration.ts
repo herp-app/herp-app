@@ -6,6 +6,9 @@
  * Other actions are mutative (the source knows the previous state).
  */
 export type MigrationAction =
+    // Bundle operations
+    | 'ensureBundle'
+    | 'removeBundle'
     // Entity operations
     | 'ensureEntity'
     | 'createEntity'
