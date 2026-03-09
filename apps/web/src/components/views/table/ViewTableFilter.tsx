@@ -24,11 +24,11 @@ export default function ViewTableFilter(props: Props) {
     const changeTimeout = useRef<NodeJS.Timeout>();
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {_hid: "", fields: {}});
-    const loadedFilters: Omit<IFilter, "fields.$text"> = filterDefault && filterDefault.fields ? omit(filterDefault.fields, ["$text"]) : {_hid: "", fields: {}};
+    const loadedFilters: Omit<IFilter, "fields.$text"> = filterDefault && filterDefault.fields ? omit(filterDefault, ["fields.$text"]) : {_hid: "", fields: {}};
     const loadedFiltersInArrays: IFilterFormValues["filters"] = loadedFilters.fields && Object.keys(loadedFilters.fields).length > 0 
         ? Object.entries(loadedFilters.fields).map(([fieldName, field]) => ({[fieldName]: field})) 
         : [{}]; // this value is to display the first row in the filters to select an field
-
+    
     const setSearchDelayed = (value: string, filter: IFilter) => {
         let filterToSet: IFilter = filter ? structuredClone(filter) : {_hid: "", fields: {}};
         
