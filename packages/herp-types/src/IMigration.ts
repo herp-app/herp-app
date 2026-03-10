@@ -21,6 +21,12 @@ export type MigrationAction =
     | 'renameField'
     | 'changeFieldType'
     | 'setDefault'
+    // Menu operations
+    | 'ensureMenu'
+    | 'removeMenu'
+    // Persona operations
+    | 'ensurePersona'
+    | 'removePersona'
     // Free-form
     | 'script';
 
