@@ -50,6 +50,7 @@ import InputStringIcon from "./string/InputStringIcon.js";
 import DisplayStringIcon from "./string/DisplayStringIcon.js";
 import InputStringColor from "./string/InputStringColor.js";
 import DisplayStringColor from "./string/DisplayStringColor.js";
+import InputStringMachineName from "./string/InputStringMachineName.js";
 
 const widgetList: Array<IFieldWidgetType> = [
     // string
@@ -62,6 +63,7 @@ const widgetList: Array<IFieldWidgetType> = [
     InputStringMarkdown,
     InputStringIcon,
     InputStringColor,
+    InputStringMachineName,
 
     // serial
     DisplaySerialDefault,

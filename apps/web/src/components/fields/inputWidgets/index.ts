@@ -26,6 +26,7 @@ import FieldMultipleReferencesViewForm from "./reference/FieldMultipleReferenceV
 import FieldReferenceMultipleDefault from "./referenceMultiple/FieldReferenceMultipleDefault";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
+import FieldStringMachineName from "./string/FieldStringMachineName";
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -55,6 +56,7 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.61e53d8783cb2a7fa58547c1": FieldStringMarkdown,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e001": FieldStringIcon,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003": FieldStringColor,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005": FieldStringMachineName,
 
     // Field__boolean
     "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,

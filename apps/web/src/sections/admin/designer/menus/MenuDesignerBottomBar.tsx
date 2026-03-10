@@ -40,17 +40,25 @@ export default function MenuDesignerBottomBar() {
     const dispatch = useMenuDesignerDispatch();
     const { selectedPersonaId, selectedMenuId, personas, menus } = useMenuDesignerState();
 
+    const nextNumber = (baseLabel: string, items: Array<{ label?: string }>) => {
+        let n = 1;
+        const existing = new Set(items.map(i => i.label));
+        while (existing.has(`${baseLabel} ${n}`)) n++;
+        return n;
+    };
+
     const addNewMenu = () => {
         const selectedPersona = personas.find(p => p._hid === selectedPersonaId);
         if (!selectedPersona) return;
 
         const timestamp = Date.now().toString(36);
+        const n = nextNumber("New Menu Item", menus);
         const newMenu: IMenu = {
             _hid: `Menu.new-${timestamp}`,
             type: "menu",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: `newMenu${timestamp}`,
-            label: "New Menu Item",
+            name: `menuNewMenuItem${n}`,
+            label: `New Menu Item ${n}`,
             icon: "article",
             parent: selectedPersona.primaryMenu.toString(),
             weight: 999,
@@ -70,12 +78,13 @@ export default function MenuDesignerBottomBar() {
         if (!actionParent) return;
 
         const timestamp = Date.now().toString(36);
+        const n = nextNumber("New Action", menus);
         const newAction: IMenu = {
             _hid: `Menu.new-${timestamp}`,
             type: "menu",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: `newAction${timestamp}`,
-            label: "New Action",
+            name: `menuNewAction${n}`,
+            label: `New Action ${n}`,
             icon: "bolt",
             parent: actionParent,
             weight: 999,
@@ -89,19 +98,31 @@ export default function MenuDesignerBottomBar() {
 
     const addNewPersona = () => {
         const timestamp = Date.now().toString(36);
+        const n = nextNumber("New Persona", personas);
         const primaryMenuId = `Menu.root-new-${timestamp}`;
         const newPersona: IPersona = {
             _hid: `Persona.new-${timestamp}`,
             type: "persona",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: `newPersona${timestamp}`,
-            label: "New Persona",
+            name: `personaNewPersona${n}`,
+            label: `New Persona ${n}`,
             icon: "person",
             color: "#1976d2",
             primaryMenu: primaryMenuId,
             weight: personas.length,
         } as IPersona;
 
+        const rootMenu: IMenu = {
+            _hid: primaryMenuId,
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: `${newPersona.name}`,
+            label: newPersona.label,
+            weight: 0,
+            action: {} as IMenuAction,
+        };
+
+        dispatch({ type: "MENU_ADD", menu: rootMenu });
         dispatch({ type: "PERSONA_ADD", persona: newPersona });
         dispatch({ type: "SELECT_PERSONA", id: newPersona._hid.toString() });
     };
@@ -123,6 +144,14 @@ export default function MenuDesignerBottomBar() {
 
             <Box sx={{ display: 'flex', gap: 1 }}>
                 <Chip
+                    icon={<PersonIcon />}
+                    label={<T>Add Persona</T>}
+                    onClick={addNewPersona}
+                    variant="outlined"
+                    clickable
+                    sx={{ '& .MuiChip-icon': { ml: 0.5 } }}
+                />
+                <Chip
                     icon={<MenuIcon />}
                     label={<T>Add Menu Item</T>}
                     onClick={addNewMenu}
@@ -136,14 +165,6 @@ export default function MenuDesignerBottomBar() {
                     label={<T>Add Action</T>}
                     onClick={addNewAction}
                     disabled={!selectedMenuId}
-                    variant="outlined"
-                    clickable
-                    sx={{ '& .MuiChip-icon': { ml: 0.5 } }}
-                />
-                <Chip
-                    icon={<PersonIcon />}
-                    label={<T>Add Persona</T>}
-                    onClick={addNewPersona}
                     variant="outlined"
                     clickable
                     sx={{ '& .MuiChip-icon': { ml: 0.5 } }}

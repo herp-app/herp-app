@@ -11,6 +11,7 @@ import Layout from "./Layout.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import { getFieldInstance } from "../fields/fields/index.js";
 
 interface ILayoutCssStyle {
     marginTop: IFieldString;
@@ -265,7 +266,8 @@ export default class LayoutSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
-        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "layout" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
     }

@@ -7,7 +7,7 @@ import LayoutService from "../system/layout/LayoutService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
@@ -268,7 +268,7 @@ class LayoutResolver {
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

@@ -4,6 +4,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import Schema from "../schemas/Schema.js";
 import Entity from "./Entity.js";
+import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
  * A Schema that handles entity data structure
@@ -19,7 +20,8 @@ export default class EntitySchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
-        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "entity" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
         this.setField("fields", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));

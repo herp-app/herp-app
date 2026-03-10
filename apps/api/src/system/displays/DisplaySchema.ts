@@ -6,6 +6,7 @@ import Display from "./Display.js";
 import _ from 'lodash';
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldService from "../fields/FieldService.js";
+import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
  * A Schema that handles Displays
@@ -21,7 +22,8 @@ export default class DisplaySchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
-        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "display" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
         

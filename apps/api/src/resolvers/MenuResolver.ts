@@ -111,7 +111,7 @@ class MenuResolver {
             data.push(populated);
         }
         
-        const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data).filter(menu => Object.keys(menu.action).filter(k => !k.startsWith("_")).length > 0);
+        const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data);
         return {
             data: menusWithPermission,
             length: menusWithPermission.length,
@@ -138,10 +138,7 @@ class MenuResolver {
             return undefined;
         }
         const populated = await this._populateAction({data: menu});
-        const populatedWithPermission = permissionReadChecker.applyPermissionOnContent(populated);
-        if (Object.keys(populatedWithPermission.action).filter(k => !k.startsWith("_")).length > 0) {
-            return populatedWithPermission;
-        }
+        return permissionReadChecker.applyPermissionOnContent(populated);
     }
 
 

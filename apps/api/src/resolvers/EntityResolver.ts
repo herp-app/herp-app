@@ -7,7 +7,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import EntitySchema from "../system/entities/EntitySchema.js";
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
@@ -218,7 +218,7 @@ class EntityResolver {
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

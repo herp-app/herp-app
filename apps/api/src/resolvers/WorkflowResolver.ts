@@ -3,7 +3,7 @@ import type { IListFilter, IListResponse, IListSort } from "../system/utils/quer
 import type { IWorkflow } from "../system/workflows/Workflow.js";
 import FieldService from "../system/fields/FieldService.js";
 import Schema from "../system/schemas/Schema.js";
-import { populateByLevel, populateByPath } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import FilterService from "../system/filters/FilterService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
@@ -132,7 +132,7 @@ class WorkflowResolver {
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

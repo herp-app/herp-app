@@ -25,14 +25,6 @@ export default class Bundle extends BaseCollection {
             protected: true,
             defaultValue: "bundle",
         },
-        name: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "name",
-            fieldType: "string",
-            label: "Name",
-            protected: true,
-        },
         label: {
             type: "field",
             name: "label",

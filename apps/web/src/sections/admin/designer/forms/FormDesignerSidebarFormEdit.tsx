@@ -27,7 +27,6 @@ export default function FormDesignerSidebarFormEdit(props: Props) {
     delete schema.layouts;
     delete schema.entity;
     delete schema.bundle;
-    delete schema.name;
 
     return <>
         <Form

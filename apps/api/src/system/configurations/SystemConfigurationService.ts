@@ -114,7 +114,7 @@ class SystemConfigurationService {
             protectedFields: [],
         });
         
-        // name
+        // name (machine-readable identifier, auto-generated from label)
         this._systemConfigurations.push({
             configuration: {
                 _hid: "Field__string.611cd68ff5e47a6879d9070e",
@@ -124,10 +124,31 @@ class SystemConfigurationService {
                 name: "name",
                 label: "Name",
                 protected: true,
+                maxLength: 32,
+                defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e060",
             },
             protectedFields: [],
         });
-        
+
+        const machineNameInputWidget = {
+            configuration: {
+                _hid: "FieldWidget.67ce1a01b3f4e7a1c0d5e060",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "machineNameInputWidget",
+                label: "Machine Name Input Widget",
+                forField: "Field__string.611cd68ff5e47a6879d9070e",
+                widgetType: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005",
+                configuration: {},
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(machineNameInputWidget);
+
         // type
         this._systemConfigurations.push({
             configuration: {

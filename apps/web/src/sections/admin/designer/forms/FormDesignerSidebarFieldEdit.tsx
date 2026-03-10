@@ -2,7 +2,6 @@ import type { IField, IValues } from "herp-types";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import { Box, IconButton, Typography } from "@mui/material";
 import CloseIcon from '@mui/icons-material/Close';
-import { camelCase } from "lodash";
 import { useRef } from "react";
 import { getUntrackedObject } from "react-tracked";
 import Form from "../../../../components/forms/Form";
@@ -41,7 +40,6 @@ export default function FormDesignerSidebarFieldEdit(props: Props) {
     let schemaForForm = {...schema};
     delete schemaForForm._hid;
     delete schemaForForm.type;
-    delete schemaForForm.name;
     delete schemaForForm.bundle;
     delete schemaForForm.fieldType;
 
@@ -56,7 +54,6 @@ export default function FormDesignerSidebarFieldEdit(props: Props) {
             id: fieldToEdit.id,
             configuration: {
                 ...config,
-                name: camelCase(config.label),
                 fieldType: values.fieldType,
                 bundle: values.bundle,
                 type: "field",

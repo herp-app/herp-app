@@ -10,7 +10,7 @@ import MicroserviceService from '../system/microservices/MicroserviceService.js'
 import FilterService from '../system/filters/FilterService.js';
 import Schema from '../system/schemas/Schema.js';
 import FieldService from '../system/fields/FieldService.js';
-import { populateByLevel } from '../system/schemas/SchemaUtils.js';
+import { populateByLevel, populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -206,7 +206,7 @@ class MicroserviceResolver {
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

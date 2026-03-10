@@ -22,7 +22,6 @@ export default function MenuDesignerSidebarMenuEdit() {
     const schemaForForm: ISchema = { ...schema };
     delete schemaForForm._hid;
     delete schemaForForm.type;
-    delete schemaForForm.name;
     delete schemaForForm.parent;
     delete schemaForForm.weight;
     delete schemaForForm.hiddenInLeftSidebar;
