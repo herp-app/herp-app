@@ -6,6 +6,8 @@ import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import _ from 'lodash';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import { consoleLog } from "../utils/helper.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -105,6 +107,16 @@ class PersonaService {
      * @return {*}  {Promise<Persona>}
      * @memberof PersonaService
      */
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
     public async createPersona(personaConfiguration: IPersona): Promise<Persona> {
         const schema = new PersonaSchema();
         const newPersona = schema.build(personaConfiguration);
@@ -113,7 +125,24 @@ class PersonaService {
 
         if (existingPersonaArrayIndex < 0) {
             this.personas.push(newPersona);
-            await ConfigurationDAO.getInstance().set(newPersona.values);
+            const values = newPersona.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Create persona ${values.name}`,
+                [{ action: 'ensurePersona', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    icon: values.icon,
+                    color: values.color,
+                    primaryMenu: values.primaryMenu?.toString(),
+                    weight: values.weight,
+                }}],
+            );
             return newPersona;
         } else {
             throw new Error(`The Persona ${newPersona.name} can not be created. The persona already exists.`);
@@ -134,7 +163,24 @@ class PersonaService {
 
         if (existingPersonaArrayIndex >= 0) {
             this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaConfiguration, this.personas[existingPersonaArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.personas[existingPersonaArrayIndex].values);
+            const values = this.personas[existingPersonaArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Update persona ${values.name}`,
+                [{ action: 'ensurePersona', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    icon: values.icon,
+                    color: values.color,
+                    primaryMenu: values.primaryMenu?.toString(),
+                    weight: values.weight,
+                }}],
+            );
             return this.personas[existingPersonaArrayIndex];
         } else {
             throw new Error(`The Persona ${personaConfiguration.name} with the id ${id} does not exist.`);
@@ -167,7 +213,14 @@ class PersonaService {
         if (existingPersonaArrayIndex >= 0) {
             const personaToDelete = {...this.personas[existingPersonaArrayIndex].values, deleted: true} as IPersona;
             this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaToDelete, this.personas[existingPersonaArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.personas[existingPersonaArrayIndex].values);
+            const values = this.personas[existingPersonaArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Delete persona ${values.name}`,
+                [{ action: 'removePersona', params: { name: values.name, bundle: bundleName } }],
+            );
         } else {
             throw new Error(`The Persona with the id ${id} does not exist.`);
         }

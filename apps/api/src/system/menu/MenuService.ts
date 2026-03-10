@@ -6,6 +6,8 @@ import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import _ from 'lodash';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import { consoleLog } from "../utils/helper.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -99,6 +101,16 @@ class MenuService {
 
 
     /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
+    /**
      * Creates a new menu
      *
      * @param {IMenu} menuConfiguration
@@ -113,7 +125,26 @@ class MenuService {
 
         if (existingMenuArrayIndex < 0) {
             this.menus.push(newMenu);
-            await ConfigurationDAO.getInstance().set(newMenu.values);
+            const values = newMenu.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Create menu ${values.name}`,
+                [{ action: 'ensureMenu', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    icon: values.icon,
+                    parent: values.parent?.toString(),
+                    weight: values.weight,
+                    action: values.action,
+                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
+                    tooltip: values.tooltip,
+                }}],
+            );
             return newMenu;
         } else {
             throw new Error(`The Menu ${newMenu.name} can not be created. The menu already exists.`);
@@ -134,7 +165,26 @@ class MenuService {
 
         if (existingMenuArrayIndex >= 0) {
             this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
+            const values = this.menus[existingMenuArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Update menu ${values.name}`,
+                [{ action: 'ensureMenu', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    icon: values.icon,
+                    parent: values.parent?.toString(),
+                    weight: values.weight,
+                    action: values.action,
+                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
+                    tooltip: values.tooltip,
+                }}],
+            );
             return this.menus[existingMenuArrayIndex];
         } else {
             throw new Error(`The Menu ${menuConfiguration.name} with the id ${id} does not exist.`);
@@ -167,7 +217,14 @@ class MenuService {
         if (existingMenuArrayIndex >= 0) {
             const menuToDelete = {...this.menus[existingMenuArrayIndex].values, deleted: true} as IMenu;
             this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuToDelete, this.menus[existingMenuArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
+            const values = this.menus[existingMenuArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Delete menu ${values.name}`,
+                [{ action: 'removeMenu', params: { name: values.name, bundle: bundleName } }],
+            );
         } else {
             throw new Error(`The Menu with the id ${id} does not exist.`);
         }

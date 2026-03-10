@@ -61,6 +61,8 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureEntity', 'createEntity', 'removeEntity', 'renameEntity',
         'ensureField', 'addField', 'removeField', 'renameField',
         'changeFieldType', 'setDefault',
+        'ensureMenu', 'removeMenu',
+        'ensurePersona', 'removePersona',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -373,6 +375,150 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         await this._writeYaml(fieldFile.fullPath, fieldFile.data);
 
         consoleLog(`Set default value for field "${name}" on entity "${entity}"`);
+    }
+
+
+    // ── Menu Operations ─────────────────────────────────────────────────
+
+
+    public async ensureMenu(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label } = params;
+
+        const existing = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'menu', name },
+        );
+
+        if (existing) {
+            // Update existing menu
+            const data = existing.data as Record<string, unknown>;
+            if (label !== undefined) data.label = label;
+            if (params.icon !== undefined) data.icon = params.icon;
+            if (params.parent !== undefined) data.parent = params.parent;
+            if (params.weight !== undefined) data.weight = params.weight;
+            if (params.action !== undefined) data.action = params.action;
+            if (params.hiddenInLeftSidebar !== undefined) data.hiddenInLeftSidebar = params.hiddenInLeftSidebar;
+            if (params.tooltip !== undefined) data.tooltip = params.tooltip;
+            if (params.deleted !== undefined) data.deleted = params.deleted;
+            await this._writeYaml(existing.fullPath, data);
+            consoleLog(`Updated menu "${name}"`);
+            return;
+        }
+
+        // Create new menu — use bundleHid from params if provided, otherwise look up
+        const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
+        const hid = (params._hid as string) || generateNewId('Menu').toString();
+        const menuData: Record<string, unknown> = {
+            _hid: hid,
+            type: 'menu',
+            bundle: bundleHid,
+            name: name as string,
+            label: (label || name) as string,
+            weight: params.weight ?? 0,
+            action: params.action ?? {},
+        };
+        if (params.icon) menuData.icon = params.icon;
+        if (params.parent) menuData.parent = params.parent;
+        if (params.hiddenInLeftSidebar) menuData.hiddenInLeftSidebar = params.hiddenInLeftSidebar;
+        if (params.tooltip) menuData.tooltip = params.tooltip;
+
+        // bundle param is the directory name
+        const dirPath = Path.join(this._configurationsPath, bundle as string);
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.menu.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(menuData));
+        consoleLog(`Created menu "${name}" in bundle "${bundle}"`);
+    }
+
+
+    public async removeMenu(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const menuFile = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'menu', name },
+        );
+
+        if (!menuFile) {
+            throw new Error(`Menu "${name}" not found`);
+        }
+
+        // Soft-delete: set deleted flag
+        const data = menuFile.data as Record<string, unknown>;
+        data.deleted = true;
+        await this._writeYaml(menuFile.fullPath, data);
+        consoleLog(`Deleted menu "${name}"`);
+    }
+
+
+    // ── Persona Operations ────────────────────────────────────────────
+
+
+    public async ensurePersona(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label } = params;
+
+        const existing = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'persona', name },
+        );
+
+        if (existing) {
+            // Update existing persona
+            const data = existing.data as Record<string, unknown>;
+            if (label !== undefined) data.label = label;
+            if (params.icon !== undefined) data.icon = params.icon;
+            if (params.color !== undefined) data.color = params.color;
+            if (params.primaryMenu !== undefined) data.primaryMenu = params.primaryMenu;
+            if (params.weight !== undefined) data.weight = params.weight;
+            if (params.deleted !== undefined) data.deleted = params.deleted;
+            await this._writeYaml(existing.fullPath, data);
+            consoleLog(`Updated persona "${name}"`);
+            return;
+        }
+
+        // Create new persona — use bundleHid from params if provided, otherwise look up
+        const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
+        const hid = (params._hid as string) || generateNewId('Persona').toString();
+        const personaData: Record<string, unknown> = {
+            _hid: hid,
+            type: 'persona',
+            bundle: bundleHid,
+            name: name as string,
+            label: (label || name) as string,
+            weight: params.weight ?? 0,
+        };
+        if (params.icon) personaData.icon = params.icon;
+        if (params.color) personaData.color = params.color;
+        if (params.primaryMenu) personaData.primaryMenu = params.primaryMenu;
+
+        // bundle param is the directory name
+        const dirPath = Path.join(this._configurationsPath, bundle as string);
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.persona.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(personaData));
+        consoleLog(`Created persona "${name}" in bundle "${bundle}"`);
+    }
+
+
+    public async removePersona(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const personaFile = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'persona', name },
+        );
+
+        if (!personaFile) {
+            throw new Error(`Persona "${name}" not found`);
+        }
+
+        // Soft-delete: set deleted flag
+        const data = personaFile.data as Record<string, unknown>;
+        data.deleted = true;
+        await this._writeYaml(personaFile.fullPath, data);
+        consoleLog(`Deleted persona "${name}"`);
     }
 
 
