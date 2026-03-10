@@ -9,7 +9,7 @@ interface SocketConnectionOptions {
     disconnectOnUnmount?: boolean; // This option is off by default cause some multiple renderings cause lot of disconnection. But is needed in FormCollaboration to track leaving collaborators.
 }
 
-const manager = new Manager(Config.wss_uri, {
+export const manager: Manager = new Manager(Config.wss_uri, {
     reconnectionDelayMax: 10000,
 });
   

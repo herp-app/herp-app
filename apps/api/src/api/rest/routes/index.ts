@@ -20,8 +20,10 @@ import { routeDisplays } from "./displays.js";
 import { routeContexts } from "./contexts.js";
 import { routePersonas } from "./personas.js";
 import { routeCollaboration } from "./collaboration.js";
+import { routeHealth } from "./health.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
+    routeHealth(fastify);
     routeUsers(fastify);
     routeInstall(fastify);
     routeBundles(fastify);

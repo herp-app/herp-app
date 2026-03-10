@@ -14,11 +14,15 @@ import { MenuProvider } from "./components/menus/MenuContext";
 import { NotificationProvider } from './components/notifications/NotificationContext';
 import NotificationBar from './components/notifications/NotificationBar';
 import RouteActionMapper from './app/RouteActionMapper';
+import { ServerAvailabilityProvider } from './components/serverAvailability/ServerAvailabilityContext';
+import ServerAvailabilityBar from './components/serverAvailability/ServerAvailabilityBar';
 
 function App() {
 
     return (
-      <Initializer>   
+      <Initializer>
+            <ServerAvailabilityProvider>
+            <ServerAvailabilityBar />
             <Login>
 
                 {/* APP RELEVANT GLOBAL CONTEXTS */}
@@ -33,6 +37,7 @@ function App() {
                 </MenuProvider>
 
             </Login>
+            </ServerAvailabilityProvider>
       </Initializer>
               
     );

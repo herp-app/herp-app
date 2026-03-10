@@ -12,6 +12,7 @@ import DrawerResizeDragger from './DrawerResizeDragger';
 import { Box, GlobalStyles, Link } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
+import { useServerAvailability, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
 
 const toolbarHeight = 60;
 
@@ -20,7 +21,6 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
     drawerWidth: number;
   }>(({ theme, open, drawerWidth }) => ({
     flexGrow: 1,
-    marginTop: toolbarHeight ,
     marginLeft: `-${drawerWidth}px`,
     ...(open && {
       transition: theme.transitions.create('margin', {
@@ -28,7 +28,6 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
         duration: theme.transitions.duration.enteringScreen,
       }),
       marginLeft: 0,
-      height: `calc(100vh - ${toolbarHeight}px)`,
     }),
   }));
 
@@ -59,6 +58,8 @@ type AppLayoutProps = {
 export default function AppLayout(props: AppLayoutProps) {
     const appState = useAppState();
     const appDispatch = useAppDispatch();
+    const { available } = useServerAvailability();
+    const barOffset = available ? 0 : SERVER_BAR_HEIGHT;
     const menuWidth = appState.ui.menuWidth ? appState.ui.menuWidth : 300;
     const open = true;
     const { content, menuPrimary, barRight, barLeft } = props;
@@ -95,9 +96,10 @@ export default function AppLayout(props: AppLayoutProps) {
                 }
              })} />
 
-            <AppBar 
-                position="fixed" 
+            <AppBar
+                position="fixed"
                 open={open}
+                sx={{ top: barOffset }}
             >
                 <Toolbar
                     sx={{
@@ -152,7 +154,7 @@ export default function AppLayout(props: AppLayoutProps) {
                         overflowY: appState.ui.menuMode === "icon" ? "visible" : "auto"
                     },
                     '& .MuiPaper-root': {
-                        mt: toolbarHeight + "px",
+                        mt: (toolbarHeight + barOffset) + "px",
                     },
                     position: "relative",
                 }}
@@ -168,7 +170,7 @@ export default function AppLayout(props: AppLayoutProps) {
                 {menuPrimary}
             </Drawer>
 
-            <Main open drawerWidth={500}>
+            <Main open drawerWidth={500} sx={{ marginTop: `${toolbarHeight + barOffset}px`, height: `calc(100vh - ${toolbarHeight + barOffset}px)` }}>
                 {content}
             </Main>
         </Box>

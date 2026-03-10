@@ -82,9 +82,13 @@ export async function refreshToken(): Promise<string | undefined> {
 
             return accessToken;
         }
-    } catch (e) {
-        for (const callback of listener.tokenInvalid) {
-            callback();
+    } catch (e: any) {
+        // Only invalidate token if the server actually responded (e.g. 401).
+        // Network errors mean the server is unreachable, not that the token is invalid.
+        if (e?.response) {
+            for (const callback of listener.tokenInvalid) {
+                callback();
+            }
         }
     }
 }
