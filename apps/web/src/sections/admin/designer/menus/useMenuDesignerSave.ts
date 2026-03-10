@@ -51,7 +51,7 @@ export default function useMenuDesignerSave(
         const newPersonas = personas.filter(p => !originalPersonaMap.has(p._hid));
 
         // 1. Create root menus for new personas
-        //    New personas reference a temporary primaryMenu ID (e.g. "Menu.root-new-xxx")
+        //    New personas reference a temporary primaryMenu ID (e.g. "Menu.new-xxx")
         //    that doesn't exist as a real menu entry. Create it first.
         for (const persona of newPersonas) {
             const primaryMenu = persona.primaryMenu?.toString();
@@ -61,7 +61,7 @@ export default function useMenuDesignerSave(
                     const rootMenuData = {
                         type: "menu",
                         bundle: persona.bundle,
-                        name: `root-${persona.name}`,
+                        name: `${persona.name}`,
                         label: persona.label,
                         weight: 0,
                         action: { _hid: "" },

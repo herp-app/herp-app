@@ -97,7 +97,7 @@ function MenuDesignerUi({
     originalMenus: IMenu[];
     onSaveComplete: () => void;
 }) {
-    const { selectedPersonaId, personas, menus } = useMenuDesignerState();
+    const { selectedPersonaId, personas, menus, menuErrors } = useMenuDesignerState();
     const dispatch = useMenuDesignerDispatch();
     const selectedPersona = personas.find(p => p._hid === selectedPersonaId);
     const [activeId, setActiveId] = useState<string | null>(null);
@@ -288,7 +288,7 @@ function MenuDesignerUi({
             <SectionHeader
                 title="Menu Designer"
                 actions={
-                    <Button onClick={save}>
+                    <Button onClick={save} disabled={Object.keys(menuErrors).length > 0}>
                         <T>Save</T>
                     </Button>
                 }

@@ -57,7 +57,7 @@ export default function MenuDesignerBottomBar() {
             _hid: `Menu.new-${timestamp}`,
             type: "menu",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: `menuNewMenuItem${n}`,
+            name: `newMenuItem${n}`,
             label: `New Menu Item ${n}`,
             icon: "article",
             parent: selectedPersona.primaryMenu.toString(),
@@ -83,7 +83,7 @@ export default function MenuDesignerBottomBar() {
             _hid: `Menu.new-${timestamp}`,
             type: "menu",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: `menuNewAction${n}`,
+            name: `newAction${n}`,
             label: `New Action ${n}`,
             icon: "bolt",
             parent: actionParent,
@@ -99,7 +99,7 @@ export default function MenuDesignerBottomBar() {
     const addNewPersona = () => {
         const timestamp = Date.now().toString(36);
         const n = nextNumber("New Persona", personas);
-        const primaryMenuId = `Menu.root-new-${timestamp}`;
+        const primaryMenuId = `Menu.new-${timestamp}`;
         const newPersona: IPersona = {
             _hid: `Persona.new-${timestamp}`,
             type: "persona",
@@ -115,7 +115,7 @@ export default function MenuDesignerBottomBar() {
         const rootMenu: IMenu = {
             _hid: primaryMenuId,
             type: "menu",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            bundle: newPersona.bundle,
             name: `${newPersona.name}`,
             label: newPersona.label,
             weight: 0,

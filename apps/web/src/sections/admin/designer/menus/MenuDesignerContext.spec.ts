@@ -11,6 +11,8 @@ function createState(overrides: Partial<IMenuDesignerState> = {}): IMenuDesigner
         menus: [],
         deletedPersonaIds: [],
         deletedMenuIds: [],
+        menuErrors: {},
+        newMenuIds: [],
         ...overrides,
     };
 }
@@ -24,7 +26,7 @@ function createPersona(id: string, overrides: Partial<IPersona> = {}): IPersona 
         label: `Persona ${id}`,
         icon: "person",
         color: "#000",
-        primaryMenu: `Menu.root-${id}`,
+        primaryMenu: `Menu.${id}`,
         weight: 0,
         ...overrides,
     } as IPersona;

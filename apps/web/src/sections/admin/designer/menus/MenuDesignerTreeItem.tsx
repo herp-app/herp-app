@@ -1,10 +1,12 @@
 import type { IMenu } from 'herp-types';
-import { IconButton, ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
+import { IconButton, ListItemButton, ListItemIcon, ListItemText, Tooltip } from '@mui/material';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ErrorOutlineIcon from '@mui/icons-material/ErrorOutline';
 import { useSortable } from '@dnd-kit/sortable';
 import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
+import T from '../../../../components/translation/Translation';
 
 type Props = {
     menu: IMenu;
@@ -15,7 +17,8 @@ type Props = {
 };
 
 export default function MenuDesignerTreeItem({ menu, depth, hasChildren, isExpanded, onToggleExpand }: Props) {
-    const { menus, selectedMenuId } = useMenuDesignerState();
+    const { menus, selectedMenuId, menuErrors } = useMenuDesignerState();
+    const errors = menuErrors[menu._hid.toString()];
     const dispatch = useMenuDesignerDispatch();
     const hid = menu._hid.toString();
 
@@ -76,6 +79,11 @@ export default function MenuDesignerTreeItem({ menu, depth, hasChildren, isExpan
                 primary={menu.label}
                 primaryTypographyProps={{ variant: 'body2', noWrap: true }}
             />
+            {errors?.length > 0 && (
+                <Tooltip title={<T>Not completely configured yet</T>}>
+                    <ErrorOutlineIcon fontSize="small" color="error" />
+                </Tooltip>
+            )}
         </ListItemButton>
     );
 }

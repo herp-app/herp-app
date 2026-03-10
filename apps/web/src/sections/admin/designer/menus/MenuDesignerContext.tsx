@@ -1,4 +1,5 @@
 import type { IMenu, IPersona, ISchema } from 'herp-types';
+import type { FormError } from '../../../../components/forms/FormAction';
 import React, { useCallback, useEffect } from 'react';
 import { createContainer } from 'react-tracked';
 import { produce } from "immer";
@@ -16,6 +17,8 @@ export interface IMenuDesignerState {
     deletedMenuIds: string[];
     menuSchema?: ISchema;
     personaSchema?: ISchema;
+    menuErrors: Record<string, FormError[]>;
+    newMenuIds: string[];
 }
 
 // ── History wrapper for undo/redo ──────────────────────────────────────────
@@ -39,6 +42,8 @@ export type MenuDesignerAction =
     | { type: "MENU_UPDATE"; id: string; menu: Partial<IMenu> }
     | { type: "MENU_DELETE"; id: string }
     | { type: "MENU_MOVE"; menuId: string; newParent: string; newIndex: number }
+    | { type: "MENU_SET_ERRORS"; id: string; errors: FormError[] }
+    | { type: "MENU_MARK_SEEN"; id: string }
     // UI (no history)
     | { type: "SELECT_PERSONA"; id: string }
     | { type: "SELECT_MENU"; id: string }
@@ -58,6 +63,8 @@ const NON_HISTORY_ACTIONS = new Set<MenuDesignerAction["type"]>([
     "DESELECT",
     "SET_MENU_SCHEMA",
     "SET_PERSONA_SCHEMA",
+    "MENU_SET_ERRORS",
+    "MENU_MARK_SEEN",
     "UNDO",
     "REDO",
 ]);
@@ -76,6 +83,17 @@ export const innerReducer = (state: IMenuDesignerState, action: MenuDesignerActi
                 const idx = draft.personas.findIndex(p => p._hid === action.id);
                 if (idx >= 0) {
                     draft.personas[idx] = { ...draft.personas[idx], ...action.persona };
+
+                    // Sync root menu name/label/bundle with persona
+                    const primaryMenuId = draft.personas[idx].primaryMenu?.toString();
+                    if (primaryMenuId && (action.persona.name || action.persona.label || action.persona.bundle)) {
+                        const menuIdx = draft.menus.findIndex(m => m._hid === primaryMenuId);
+                        if (menuIdx >= 0) {
+                            if (action.persona.name) draft.menus[menuIdx].name = action.persona.name;
+                            if (action.persona.label) draft.menus[menuIdx].label = action.persona.label;
+                            if (action.persona.bundle) draft.menus[menuIdx].bundle = action.persona.bundle;
+                        }
+                    }
                 }
                 break;
             }
@@ -117,6 +135,7 @@ export const innerReducer = (state: IMenuDesignerState, action: MenuDesignerActi
             // ── Menu ───────────────────────────────────────────────────
             case "MENU_ADD": {
                 draft.menus.push(action.menu);
+                draft.newMenuIds.push(action.menu._hid.toString());
                 break;
             }
             case "MENU_UPDATE": {
@@ -134,6 +153,7 @@ export const innerReducer = (state: IMenuDesignerState, action: MenuDesignerActi
                     const idsToDelete = [action.id, ...descendantIds];
                     for (const id of idsToDelete) {
                         draft.deletedMenuIds.push(id);
+                        delete draft.menuErrors[id];
                     }
                     draft.menus = draft.menus.filter(m => !idsToDelete.includes(m._hid));
 
@@ -142,6 +162,18 @@ export const innerReducer = (state: IMenuDesignerState, action: MenuDesignerActi
                         delete draft.selectedMenuId;
                     }
                 }
+                break;
+            }
+            case "MENU_SET_ERRORS": {
+                if (action.errors.length > 0) {
+                    draft.menuErrors[action.id] = action.errors;
+                } else {
+                    delete draft.menuErrors[action.id];
+                }
+                break;
+            }
+            case "MENU_MARK_SEEN": {
+                draft.newMenuIds = draft.newMenuIds.filter(id => id !== action.id);
                 break;
             }
             case "MENU_MOVE": {
@@ -227,6 +259,7 @@ const historyReducer = (
                     selectedMenuId: historyState.present.selectedMenuId,
                     menuSchema: historyState.present.menuSchema,
                     personaSchema: historyState.present.personaSchema,
+                    menuErrors: historyState.present.menuErrors,
                 },
                 future: [historyState.present, ...historyState.future],
             };
@@ -243,6 +276,7 @@ const historyReducer = (
                     selectedMenuId: historyState.present.selectedMenuId,
                     menuSchema: historyState.present.menuSchema,
                     personaSchema: historyState.present.personaSchema,
+                    menuErrors: historyState.present.menuErrors,
                 },
                 future: historyState.future.slice(1),
             };
@@ -295,6 +329,8 @@ const {
         deletedMenuIds: [],
         menuSchema: props.menuSchema,
         personaSchema: props.personaSchema,
+        menuErrors: {},
+        newMenuIds: [],
     };
 
     const initialHistory: IHistoryState<IMenuDesignerState> = {
