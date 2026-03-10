@@ -42,18 +42,15 @@ export default function RouteActionMapper() {
                 }
             }
 
-            // Set Action of last element (only if menu has a valid action)
+            // Set Action of last element
             if (menuOfPath && menuOfPath.length > 0) {
-                const lastMenu = menuOfPath[menuOfPath.length - 1];
-                if (lastMenu.action?._hid) {
-                    const actionToSet = lastMenu.action;
-                    lastAction = actionToSet;
-                    setAction(actionToSet);
+                const actionToSet = menuOfPath[menuOfPath.length - 1].action;
+                lastAction = actionToSet;
+                setAction(actionToSet);
 
-                    // Check if contentId is given
-                    if (getPathFromMenu(lastMenu, menus).length === path.length - 1 ) {
-                        setContentId({contentId: path[path.length - 1]});
-                    }
+                // Check if contentId is given
+                if (getPathFromMenu(menuOfPath[menuOfPath.length - 1], menus).length === path.length - 1 ) {
+                    setContentId({contentId: path[path.length - 1]});
                 }
             }
         }
@@ -61,7 +58,7 @@ export default function RouteActionMapper() {
 
     // Action changed => update Path
     useEffect(() => {
-        if (action && action._hid && action !== lastAction) {
+        if (action && action !== lastAction) {
             lastAction = action;
             const menuWithAction = menus.find(menu => menu.action._hid === action._hid);
             if (!menuWithAction) return;
