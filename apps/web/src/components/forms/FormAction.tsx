@@ -4,6 +4,7 @@ import { useFormDispatch, useFormState } from "./formContext/FormContext";
 import * as _ from "lodash";
 import { getUntrackedObject } from 'react-tracked';
 import { getSchemaValidation } from "./SchemaValidator";
+import { ValidationError } from "yup";
 import { forwardRef, useEffect, useImperativeHandle, useRef } from "react";
 import { isOfType } from "../../utils/helper";
 import { isEqual } from "lodash";
@@ -30,26 +31,30 @@ export const emptyValue = (field: IField) => {
 
 export type FormActionSubmit = (values: IValues, dispatch: (action: FormStateActions) => void) => Promise<void>;
 export type FormActionChange = (values: IValues) => void;
+export type FormError = { fieldPath: string; error: string };
 
 type Props = {
     onSubmit?: FormActionSubmit;
     onChange?: FormActionChange;
+    onErrors?: (errors: FormError[]) => void;
     contextKey?: string;
 }
 
 export type FormActionRef = {
     saved: (callback?: (success: boolean) => void) => void;
     validate: () => void;
+    validateSync: () => FormError[];
 }
 
 const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
-    const { onSubmit, onChange, contextKey } = props;
+    const { onSubmit, onChange, onErrors, contextKey } = props;
     const {renderedFields, schema, formConfiguration} = useFormState();
     const dispatch = useFormDispatch();
     const lastChangedValues = useRef<IValues>();
     const formTouched = useRef(false);
     const [, setContext] = useDataContextSet(contextKey ? contextKey : "formValues");
     const savingForm = useRef(false);
+    const lastErrorsRef = useRef<string>('');
 
     useEffect(() => {
         if (savingForm.current) return;
@@ -95,7 +100,25 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
         }
     }, [renderedFields, onChange, setContext]);
 
+    // Report field errors to parent
+    useEffect(() => {
+        if (!onErrors) return;
+        const fields = getUntrackedObject(renderedFields);
+        if (!fields) return;
+
+        const errors: FormError[] = Object.entries(fields)
+            .filter(([, f]) => f.error && !f.excluded)
+            .map(([path, f]) => ({ fieldPath: path, error: f.error as string }));
+
+        const key = errors.map(e => `${e.fieldPath}:${e.error}`).join('|');
+        if (key !== lastErrorsRef.current) {
+            lastErrorsRef.current = key;
+            onErrors(errors);
+        }
+    }); // no deps — run every render; lastErrorsRef guards against redundant calls
+
     const validate = () => {
+        console.log("FORM Trigger validate all");
         dispatch({type: "VALIDATE_ALL"});
     }
 
@@ -144,9 +167,32 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
         savingForm.current = false;
     }
 
+    const validateSync = (): FormError[] => {
+        const fields = getUntrackedObject(renderedFields);
+        const schemaDefinition = getUntrackedObject(schema);
+        if (!fields || !schemaDefinition) return [];
+
+        let toValidate: IValues = { _hid: "" };
+        for (const [fieldPath, field] of Object.entries(fields)) {
+            if (field.value === null || field.value === undefined || field.excluded) continue;
+            _.set(toValidate, _.toPath(fieldPath), _.cloneDeep(field.value));
+        }
+
+        try {
+            getSchemaValidation(schemaDefinition).validateSync(toValidate, { abortEarly: false });
+            return [];
+        } catch (err) {
+            if (err instanceof ValidationError) {
+                return err.inner.map(e => ({ fieldPath: e.path ?? '', error: e.message }));
+            }
+            return [];
+        }
+    };
+
     useImperativeHandle(ref, () => ({
         saved,
         validate,
+        validateSync,
     }));
 
     if (ref) {

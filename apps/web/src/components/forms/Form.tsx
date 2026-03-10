@@ -1,4 +1,4 @@
-import type { FormActionChange, FormActionRef, FormActionSubmit } from "./FormAction"
+import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
 import type { HerpId, IFormState, ISchema, IValues, LayoutField } from "herp-types"
 import type { IFormOverrides } from "./FormInterfaces"
@@ -27,6 +27,7 @@ type Props = {
     formCollaborationEditorsWrapper?: (props: {children: React.ReactElement}) => React.ReactElement;
     configuration?: Partial<IFormState["formConfiguration"]>;
     overrides?: IFormOverrides;
+    onErrors?: (errors: FormError[]) => void;
     contextKey?: string;
     allowDataInput?: boolean;
 }
@@ -34,7 +35,7 @@ type Props = {
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
     const {user} = useUserState();
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -62,6 +63,6 @@ export default function Form(props: Props) {
             <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
         </FormCollaborationEditorsWrapper>}
         <FieldsLayer schema={schema} overrides={overrides} />
-        <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} contextKey={contextKey} />
+        <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} />
     </FormProvider>
 }
