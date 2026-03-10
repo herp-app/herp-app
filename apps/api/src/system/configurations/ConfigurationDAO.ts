@@ -8,6 +8,15 @@ import { fileURLToPath } from "node:url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
 
+/**
+ * File patterns that are valid non-configuration YAML files.
+ * These are silently skipped during loadConfigurations.
+ */
+const NON_CONFIG_PATTERNS: RegExp[] = [
+    /\.migration\.yml$/,
+    /\/indexes\.yml$/,
+];
+
 class ConfigurationDAO {
     private static _instance: ConfigurationDAO;
     private _configurationDir: string = path.join(__dirname, '/../../../', configs.getConfigurationManagement().path);
@@ -34,12 +43,15 @@ class ConfigurationDAO {
         consoleLog(`Loading configurations from ${this._configurationDir}`);
         const files = await this._fileAdapter.readFilesInDirectory<IValues>(this._configurationDir, ['yml', 'yaml'], true);
         this._configurationFiles = files.filter((file) => {
-            if (file.data?.type === undefined) {
-                consoleWarn('Invalid configuration: ' + file.fullPath);
-                return false;
-            } else {
+            if (file.data?.type !== undefined) {
                 return true;
             }
+            // Silently skip known non-configuration files
+            if (NON_CONFIG_PATTERNS.some(pattern => pattern.test(file.fullPath))) {
+                return false;
+            }
+            consoleWarn('Invalid configuration: ' + file.fullPath);
+            return false;
         });
     }
 
