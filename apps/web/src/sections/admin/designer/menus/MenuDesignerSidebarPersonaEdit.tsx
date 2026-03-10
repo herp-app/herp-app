@@ -1,6 +1,6 @@
-import type { ISchema, IValues } from 'herp-types';
+import type { IMenu, ISchema, IValues } from 'herp-types';
 import { useRef } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Divider, Typography } from '@mui/material';
 import { getUntrackedObject } from 'react-tracked';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
@@ -8,9 +8,10 @@ import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerCon
 import T from '../../../../components/translation/Translation';
 
 export default function MenuDesignerSidebarPersonaEdit() {
-    const { personas, selectedPersonaId, personaSchema } = useMenuDesignerState();
+    const { personas, menus, selectedPersonaId, personaSchema, menuSchema } = useMenuDesignerState();
     const dispatch = useMenuDesignerDispatch();
     const actionRef = useRef<FormActionRef>(null);
+    const rootActionRef = useRef<FormActionRef>(null);
 
     const persona = personas.find(p => p._hid === selectedPersonaId);
     if (!persona || !personaSchema) return null;
@@ -37,6 +38,25 @@ export default function MenuDesignerSidebarPersonaEdit() {
         });
     };
 
+    // Root menu action form
+    const rootMenu = menus.find(m => m._hid === persona.primaryMenu?.toString());
+    const untrackedMenuSchema = menuSchema ? getUntrackedObject(menuSchema) ?? menuSchema : null;
+    const actionSchema: ISchema | null = untrackedMenuSchema?.action
+        ? { action: untrackedMenuSchema.action }
+        : null;
+
+    const untrackedRootMenu = rootMenu ? getUntrackedObject(rootMenu) ?? rootMenu : null;
+
+    const handleRootMenuChange = (changedValues: IValues) => {
+        if (!rootMenu) return;
+        const { _hid, ...updates } = changedValues;
+        dispatch({
+            type: "MENU_UPDATE",
+            id: rootMenu._hid.toString(),
+            menu: updates as Partial<IMenu>,
+        });
+    };
+
     return (
         <Box>
             <Typography variant="subtitle2" sx={{ mb: 1 }}>
@@ -51,6 +71,24 @@ export default function MenuDesignerSidebarPersonaEdit() {
                 onChange={handleChange}
                 actionRef={actionRef}
             />
+
+            {rootMenu && actionSchema && (
+                <>
+                    <Divider sx={{ my: 2 }} />
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                        <T>Default Action</T>
+                    </Typography>
+                    <Form
+                        key={rootMenu._hid.toString()}
+                        schema={actionSchema}
+                        name="rootMenuAction"
+                        hid={rootMenu._hid}
+                        values={untrackedRootMenu as unknown as IValues}
+                        onChange={handleRootMenuChange}
+                        actionRef={rootActionRef}
+                    />
+                </>
+            )}
         </Box>
     );
 }

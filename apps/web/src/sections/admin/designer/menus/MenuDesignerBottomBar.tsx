@@ -119,7 +119,7 @@ export default function MenuDesignerBottomBar() {
             name: `${newPersona.name}`,
             label: newPersona.label,
             weight: 0,
-            action: {} as IMenuAction,
+            action: { _hid: "" } as IMenuAction,
         };
 
         dispatch({ type: "MENU_ADD", menu: rootMenu });

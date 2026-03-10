@@ -58,16 +58,6 @@ export default function useMenuDesignerSave(
             if (primaryMenu && !originalMenuMap.has(primaryMenu)) {
                 try {
                     setSaveState(s => ({ ...s, message: t('Creating root menu for %name%', { '%name%': persona.label }) }));
-                    const rootMenuData = {
-                        type: "menu",
-                        bundle: persona.bundle,
-                        name: `${persona.name}`,
-                        label: persona.label,
-                        weight: 0,
-                        action: { _hid: "" },
-                    };
-                    const response = await Axios.post(`${Config.backend_uri}/menus`, rootMenuData);
-                    idMap.set(primaryMenu, response.data._hid);
                 } catch (e) {
                     errors.push(`Error creating root menu for persona "${persona.label}"`);
                     console.error(e);
