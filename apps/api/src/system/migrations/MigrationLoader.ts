@@ -182,6 +182,16 @@ class MigrationLoader {
         const remaining = new Set(migrations.map((m) => m._mid));
         const migrationMap = new Map(migrations.map((m) => [m._mid, m]));
 
+        // Build a set of loaded sequences per bundle so we can handle gaps
+        // (e.g. earlier migrations were cleaned up after a version bump).
+        const loadedSequences = new Map<string, Set<number>>();
+        for (const m of migrations) {
+            if (!loadedSequences.has(m.bundle)) {
+                loadedSequences.set(m.bundle, new Set());
+            }
+            loadedSequences.get(m.bundle)!.add(m.sequence);
+        }
+
         // Track what's been "resolved" - bundle → highest resolved sequence
         const resolved: Record<string, number> = {};
 
@@ -191,7 +201,7 @@ class MigrationLoader {
 
             for (const mid of remaining) {
                 const migration = migrationMap.get(mid)!;
-                if (this._dependenciesMet(migration, resolved)) {
+                if (this._dependenciesMet(migration, resolved, loadedSequences)) {
                     result.push(migration);
                     remaining.delete(mid);
 
@@ -222,12 +232,21 @@ class MigrationLoader {
     /**
      * Checks if all dependencies of a migration are met.
      */
-    private _dependenciesMet(migration: IMigration, resolved: Record<string, number>): boolean {
-        // Must respect sequence within the same bundle
+    private _dependenciesMet(
+        migration: IMigration,
+        resolved: Record<string, number>,
+        loadedSequences: Map<string, Set<number>>,
+    ): boolean {
+        // Must respect sequence within the same bundle.
+        // Only require the previous sequence if it actually exists on disk.
+        // This handles gaps where earlier migrations were cleaned up (e.g. version bumps).
         if (migration.sequence > 1) {
-            const bundleMax = resolved[migration.bundle] ?? 0;
-            if (bundleMax < migration.sequence - 1) {
-                return false;
+            const bundleSeqs = loadedSequences.get(migration.bundle);
+            if (bundleSeqs?.has(migration.sequence - 1)) {
+                const bundleMax = resolved[migration.bundle] ?? 0;
+                if (bundleMax < migration.sequence - 1) {
+                    return false;
+                }
             }
         }
 
