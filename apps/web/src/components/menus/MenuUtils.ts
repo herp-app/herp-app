@@ -65,7 +65,9 @@ export function getMenusFromPath(menus: Array<IMenu>, path: FieldPath, options?:
             }
             return;
         }
-        const menu = menus.find(item => item.name === p && item.parent === matchedElements[index - 1]._hid);
+        const prevMatch = matchedElements[index - 1];
+        if (!prevMatch) return;
+        const menu = menus.find(item => item.name === p && item.parent === prevMatch._hid);
         if (menu) {
             matchedElements[index] = menu;
         }
