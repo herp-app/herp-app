@@ -1,6 +1,8 @@
+import { colors } from "@mui/material";
 import type { HerpId, IBundle, IValues } from "herp-types";
 import _ from "lodash";
 import { getUntrackedObject } from "react-tracked";
+import * as Colors from '@mui/material/colors';
 
 /**
  * Checks if a object is of an typescript type via an unique key
@@ -196,4 +198,18 @@ export async function generateChecksum(object: any) {
     const hashHex = hashArray.map(byte => byte.toString(16).padStart(2, '0')).join('');
 
     return hashHex;
+}
+
+const muiColors = Colors as { [key: string]: { [key: string | number]: string } };
+
+
+export function resolvePersonaColor(color: string | undefined, mode: 'light' | 'dark', palette: { primary: { main: string }; secondary: { main: string } }): string {
+    if (!color) return colors.grey[400]!;
+    if (color.startsWith('#')) return color;
+    const level = mode === 'dark' ? 700 : 300;
+    switch (color) {
+        case 'primary': return palette.primary.main;
+        case 'secondary': return palette.secondary.main;
+        default: return muiColors[color]?.[level] ?? Colors.grey[level]!;
+    }
 }

@@ -11,6 +11,7 @@ import { useMenuState } from "../menus/MenuContext";
 import useMenuNavigate from "../menus/useMenuNavigate";
 import { useNotificationDispatch } from "../notifications/NotificationContext";
 import { t } from "../translation/Translation";
+import { resolvePersonaColor } from "../../utils/helper";
 
 const colors = Colors as {[key: string]: {[key: string | number]: string}}
 
@@ -21,25 +22,10 @@ interface AvatarP extends AvatarProps {
   const Avatar = styled(AvatarUnstyled, {
     shouldForwardProp: (prop) => prop !== 'color' 
 })<AvatarP>(({ theme, color }) => {
-    const level = theme.palette.mode === "dark" ? 700 : 300;
-    let bgcolor: string = grey[level];
-
-    switch (color) {
-        case "primary":
-            bgcolor = theme.palette.primary.main;
-            break;
-        case "secondary":
-            bgcolor = theme.palette.secondary.main;
-            break;
-
-        default: 
-            if (colors[color]) {
-                bgcolor = colors[color][level];
-            }
-    }
+    const resolvedColor = resolvePersonaColor(color, theme.palette.mode, theme.palette);
 
     return {
-        backgroundColor: bgcolor,
+        backgroundColor: resolvedColor,
         color: theme.palette.mode === "dark" ? grey[100] : grey[100],
         cursor: "pointer",
     };
@@ -123,7 +109,8 @@ export default function PersonaSwitcher() {
     }
 
     return <Stack direction="row" spacing={1}>
-         {personas?.map(persona => {
+         {[...(personas ?? [])].sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0)).map(persona => {
+            
             return <Tooltip title={t(persona.label)} key={persona.name}>
                 <Box>
                     {persona.name === activePersona?.name && <StyledBadge

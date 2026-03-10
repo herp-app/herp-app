@@ -8,23 +8,10 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useTheme } from '@mui/material/styles';
-import * as Colors from '@mui/material/colors';
 import Icon from '../../../../ui/Icon';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
 import T from '../../../../components/translation/Translation';
-
-const muiColors = Colors as { [key: string]: { [key: string | number]: string } };
-
-function resolvePersonaColor(color: string | undefined, mode: 'light' | 'dark', palette: { primary: { main: string }; secondary: { main: string } }): string {
-    if (!color) return Colors.grey[400]!;
-    if (color.startsWith('#')) return color;
-    const level = mode === 'dark' ? 700 : 300;
-    switch (color) {
-        case 'primary': return palette.primary.main;
-        case 'secondary': return palette.secondary.main;
-        default: return muiColors[color]?.[level] ?? Colors.grey[level]!;
-    }
-}
+import { resolvePersonaColor } from '../../../../utils/helper';
 
 function SortablePersonaItem({ persona }: { persona: IPersona }) {
     const { selectedPersonaId, personas } = useMenuDesignerState();
