@@ -215,9 +215,8 @@ class MenuService {
         const existingMenuArrayIndex = this.menus.findIndex(menu => menu._hid.toString() === id);
 
         if (existingMenuArrayIndex >= 0) {
-            const menuToDelete = {...this.menus[existingMenuArrayIndex].values, deleted: true} as IMenu;
-            this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuToDelete, this.menus[existingMenuArrayIndex].values);
-            const values = this.menus[existingMenuArrayIndex].values;
+            const menu = this.menus[existingMenuArrayIndex];
+            const values = menu.values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
@@ -225,6 +224,7 @@ class MenuService {
                 `Delete menu ${values.name}`,
                 [{ action: 'removeMenu', params: { name: values.name, bundle: bundleName } }],
             );
+            this.menus.splice(existingMenuArrayIndex, 1);
         } else {
             throw new Error(`The Menu with the id ${id} does not exist.`);
         }

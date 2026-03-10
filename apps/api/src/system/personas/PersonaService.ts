@@ -211,9 +211,8 @@ class PersonaService {
         const existingPersonaArrayIndex = this.personas.findIndex(persona => persona._hid.toString() === id);
 
         if (existingPersonaArrayIndex >= 0) {
-            const personaToDelete = {...this.personas[existingPersonaArrayIndex].values, deleted: true} as IPersona;
-            this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaToDelete, this.personas[existingPersonaArrayIndex].values);
-            const values = this.personas[existingPersonaArrayIndex].values;
+            const persona = this.personas[existingPersonaArrayIndex];
+            const values = persona.values;
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
@@ -221,6 +220,7 @@ class PersonaService {
                 `Delete persona ${values.name}`,
                 [{ action: 'removePersona', params: { name: values.name, bundle: bundleName } }],
             );
+            this.personas.splice(existingPersonaArrayIndex, 1);
         } else {
             throw new Error(`The Persona with the id ${id} does not exist.`);
         }

@@ -43,6 +43,10 @@ class ConfigurationDAO {
         consoleLog(`Loading configurations from ${this._configurationDir}`);
         const files = await this._fileAdapter.readFilesInDirectory<IValues>(this._configurationDir, ['yml', 'yaml'], true);
         this._configurationFiles = files.filter((file) => {
+            // Skip soft-deleted configurations
+            if (file.data?.deleted === true) {
+                return false;
+            }
             if (file.data?.type !== undefined) {
                 return true;
             }
