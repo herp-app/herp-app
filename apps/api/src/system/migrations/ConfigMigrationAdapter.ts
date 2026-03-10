@@ -400,7 +400,13 @@ class ConfigMigrationAdapter implements MigrationAdapter {
             if (params.hiddenInLeftSidebar !== undefined) data.hiddenInLeftSidebar = params.hiddenInLeftSidebar;
             if (params.tooltip !== undefined) data.tooltip = params.tooltip;
             if (params.deleted !== undefined) data.deleted = params.deleted;
-            await this._writeYaml(existing.fullPath, data);
+            await this._fileAdapter.writeFile(
+                data,
+                existing.path,
+                existing.filename,
+                existing.fileFormat,
+                ['name', 'type'],
+            );
             consoleLog(`Updated menu "${name}"`);
             return;
         }
@@ -447,7 +453,13 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         // Soft-delete: set deleted flag
         const data = menuFile.data as Record<string, unknown>;
         data.deleted = true;
-        await this._writeYaml(menuFile.fullPath, data);
+        await this._fileAdapter.writeFile(
+            data,
+            menuFile.path,
+            menuFile.filename,
+            menuFile.fileFormat,
+            ['name', 'type'],
+        );
         consoleLog(`Deleted menu "${name}"`);
     }
 
@@ -472,7 +484,13 @@ class ConfigMigrationAdapter implements MigrationAdapter {
             if (params.primaryMenu !== undefined) data.primaryMenu = params.primaryMenu;
             if (params.weight !== undefined) data.weight = params.weight;
             if (params.deleted !== undefined) data.deleted = params.deleted;
-            await this._writeYaml(existing.fullPath, data);
+            await this._fileAdapter.writeFile(
+                data,
+                existing.path,
+                existing.filename,
+                existing.fileFormat,
+                ['name', 'type'],
+            );
             consoleLog(`Updated persona "${name}"`);
             return;
         }
@@ -517,7 +535,13 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         // Soft-delete: set deleted flag
         const data = personaFile.data as Record<string, unknown>;
         data.deleted = true;
-        await this._writeYaml(personaFile.fullPath, data);
+        await this._fileAdapter.writeFile(
+            data,
+            personaFile.path,
+            personaFile.filename,
+            personaFile.fileFormat,
+            ['name', 'type'],
+        );
         consoleLog(`Deleted persona "${name}"`);
     }
 

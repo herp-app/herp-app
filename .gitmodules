@@ -4,3 +4,4 @@
 [submodule "apps/api/configurations"]
 	path = apps/api/configurations
 	url = git@github.com:herp-app/herp-configurations.git
+	branch = his
