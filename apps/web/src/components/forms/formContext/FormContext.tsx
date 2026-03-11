@@ -577,47 +577,8 @@ const stateValueBuilder = (schema: ISchema, values: IValues, formConfiguration: 
 const useFormDispatch = () => {
   const dispatch = useDispatch();
 
-  const queueRef = React.useRef<FormStateActions[]>([]);
-  const scheduledRef = React.useRef(false);
-  const flushingRef = React.useRef(false);
-
   return React.useCallback((action: FormStateActions) => {
-    queueRef.current.push(untrackDeep(action));
-
-    if (scheduledRef.current) return;
-    scheduledRef.current = true;
-
-    queueMicrotask(() => {
-      scheduledRef.current = false;
-
-      if (flushingRef.current) {
-        // If we're already flushing, let the next microtask handle it.
-        if (!scheduledRef.current) {
-          scheduledRef.current = true;
-          queueMicrotask(() => {
-            scheduledRef.current = false;
-            // next flush will happen naturally
-          });
-        }
-        return;
-      }
-
-      const actions = queueRef.current;
-      queueRef.current = [];
-
-      if (actions.length === 0) return;
-
-      flushingRef.current = true;
-      try {
-        if (actions.length === 1) {
-            dispatch(actions[0] as any);
-        } else {
-            dispatch({ type: "__BATCH__", actions } as any);
-        }
-      } finally {
-        flushingRef.current = false;
-      }
-    });
+    dispatch(untrackDeep(action) as any);
   }, [dispatch]);
 };
 
