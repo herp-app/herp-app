@@ -2,7 +2,7 @@ import type { IFormDesignerFieldConfiguration } from "./FormDesignerContext";
 import type { FieldTypes } from "../../fields/fieldsEmptyData";
 import type { IField, IFieldTypeInformation } from "herp-types";
 import { useFormDesignerState } from "./FormDesignerContext";
-import { useDrag } from "react-dnd";
+import { useDraggable } from "@dnd-kit/core";
 import { Box, Card, CardContent, Typography } from "@mui/material";
 import getFieldDataEmpty from "../../fields/fieldsEmptyData";
 
@@ -41,18 +41,12 @@ function NewFieldDraggable({fieldTypeInfo}: {fieldTypeInfo: IFieldTypeInformatio
         isNew: true,
     }
 
-    const [, drag] = useDrag(
-        () => ({
-          type: "field",
-          item,
-          collect: (monitor) => ({
-            opacity: !!monitor.isDragging() ? 0.2 : 1,
-            dragging: !!monitor.isDragging(),
-          })
-        })
-    );
+    const {setNodeRef, attributes, listeners, isDragging} = useDraggable({
+        id: `new-field-${fieldTypeInfo.fieldType}`,
+        data: { type: "field", item },
+    });
 
-    return <Card ref={drag} sx={{mb: 1}}>
+    return <Card ref={setNodeRef} {...listeners} {...attributes} sx={{mb: 1, opacity: isDragging ? 0.2 : 1}}>
         <CardContent>
             <Typography variant="subtitle2">{fieldTypeInfo.label}</Typography>
             <Typography variant="body2" color="text.secondary">{fieldTypeInfo.description}</Typography>

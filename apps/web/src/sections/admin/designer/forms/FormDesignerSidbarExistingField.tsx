@@ -1,7 +1,7 @@
 import type { IFormDesignerFieldConfiguration } from "./FormDesignerContext";
 import type { IField } from "herp-types";
 import { useFormDesignerState } from "./FormDesignerContext";
-import { useDrag } from "react-dnd";
+import { useDraggable } from "@dnd-kit/core";
 import { Box, Card, CardContent, Typography } from "@mui/material";
 import { getUntrackedObject } from "react-tracked";
 import T from "../../../../components/translation/Translation";
@@ -72,18 +72,12 @@ type FieldDraggableProps = {
 function FieldDraggable(props: FieldDraggableProps) {
     const {field} = props;
 
-    const [, drag] = useDrag(
-        () => ({
-          type: "field",
-          item: {...field},
-          collect: (monitor) => ({
-            opacity: !!monitor.isDragging() ? 0.2 : 1,
-            dragging: !!monitor.isDragging(),
-          })
-        })
-    );
+    const {setNodeRef, attributes, listeners, isDragging} = useDraggable({
+        id: `existing-field-${field.id}`,
+        data: { type: "field", item: {...field} },
+    });
 
-    return <Card ref={drag} sx={{mb: 1}}>
+    return <Card ref={setNodeRef} {...listeners} {...attributes} sx={{mb: 1, opacity: isDragging ? 0.2 : 1}}>
         <CardContent>
             <Typography variant="subtitle2">{field.configuration.label}</Typography>
             <Typography variant="body2" color="text.secondary">{field.configuration.fieldType}</Typography>

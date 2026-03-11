@@ -2,11 +2,10 @@ import React from "react";
 import { LayoutDesignerProvider } from "./LayoutDesignerContext";
 import type { ILayoutDesignerElements } from "./LayoutDesignerContext";
 import type { ILayout, ISchema } from "herp-types";
-import { DndProvider } from "react-dnd";
-import { HTML5Backend } from "react-dnd-html5-backend";
 import { render } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import herpLightTheme from "../../../../ui/themes/herpLight";
+import DesignerDndContext from "../DesignerDndContext";
 import { getNewLayout } from "./LayoutDataGenerator";
 import { vi } from "vitest";
 
@@ -27,7 +26,7 @@ function renderWithLayoutDesigner(
 
     return render(
         <ThemeProvider theme={herpLightTheme}>
-            <DndProvider backend={HTML5Backend}>
+            <DesignerDndContext>
                 <LayoutDesignerProvider
                     layout={layout}
                     elements={options?.elements ?? []}
@@ -39,7 +38,7 @@ function renderWithLayoutDesigner(
                 >
                     {ui}
                 </LayoutDesignerProvider>
-            </DndProvider>
+            </DesignerDndContext>
         </ThemeProvider>
     );
 }

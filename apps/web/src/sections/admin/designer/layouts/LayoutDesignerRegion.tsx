@@ -1,6 +1,6 @@
 import type { ILayoutDesignerElements } from "./LayoutDesignerContext";
 import { Fragment } from "react";
-import { useDrop } from "react-dnd";
+import { useDroppable } from "@dnd-kit/core";
 import { Box } from "@mui/material";
 import { useLayoutDesignerState } from "./LayoutDesignerContext";
 import LayoutDesignerRegionItem from "./LayoutDesignerRegionItem";
@@ -15,26 +15,20 @@ function RegionDropZone({ regionName, targetItem, position }: {
     targetItem: ILayoutDesignerElements;
     position: "before" | "after";
 }) {
-    const { onReorder, onPlace, elements, disableDrag } = useLayoutDesignerState();
+    const { disableDrag } = useLayoutDesignerState();
 
-    const [{ isOver }, drop] = useDrop(() => ({
-        accept: "field",
-        collect: monitor => ({
-            isOver: !!monitor.isOver({ shallow: true }),
-        }),
-        drop: (dragItem: any, monitor) => {
-            if (monitor.didDrop()) return;
-            if (dragItem.id === targetItem.id) return;
-
-            if (onPlace) {
-                onPlace({ region: regionName, item: dragItem });
-            }
-            onReorder?.(dragItem.id, targetItem.id, position);
+    const { setNodeRef, isOver } = useDroppable({
+        id: `dropzone-${regionName}-${targetItem.id}-${position}`,
+        data: {
+            type: "reorder-zone",
+            regionName,
+            targetItemId: targetItem.id,
+            position,
         },
-        canDrop: (dragItem: any) => !disableDrag && dragItem.id !== targetItem.id,
-    }), [targetItem, position, regionName, onReorder, onPlace, elements, disableDrag]);
+        disabled: disableDrag,
+    });
 
-    return <Box ref={drop} sx={{ py: 0.5 }}>
+    return <Box ref={setNodeRef} sx={{ py: 0.5 }}>
         <Box sx={{
             height: 2,
             background: isOver ? "#90caf9" : "transparent",
@@ -46,25 +40,21 @@ function RegionDropZone({ regionName, targetItem, position }: {
 
 export default function LayoutDesignerRegion(props: RegionProps) {
     const {name} = props;
-    const {elements, onPlace} = useLayoutDesignerState();
-    const [{ isOver }, drop] = useDrop(() => ({
-        accept: "field",
-        collect: monitor => ({
-            isOver: !!monitor.isOver({ shallow: true }),
-        }),
-        drop: (item: unknown, monitor) => {
-            if (monitor.didDrop()) {
-                return
-            }
-            onPlace({region: name, item});
+    const {elements} = useLayoutDesignerState();
+
+    const { setNodeRef, isOver } = useDroppable({
+        id: `region-${name}`,
+        data: {
+            type: "region",
+            regionName: name,
         },
-    }));
+    });
 
     const untrackedElements = getUntrackedObject(elements);
     const filteredElements = (untrackedElements ? untrackedElements : elements).filter(elem => elem.region === name);
 
     return <Box
-        ref={drop}
+        ref={setNodeRef}
         sx={{
             background: isOver ? "SlateGrey" : "DarkSlateGrey",
             width: "100%",

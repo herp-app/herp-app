@@ -6,6 +6,7 @@ import { useViewDispatch, useViewState } from "../ViewContext";
 import ViewKanbanCard from "./ViewKanbanCard";
 import ViewKanbanColumn from "./ViewKanbanColumn";
 import ViewKanbanItemActions from "./ViewKanbanItemActions";
+import KanbanDndContext from "./KanbanDndContext";
 import Axios from "axios";
 import Config from "../../../Config";
 
@@ -17,8 +18,9 @@ type Props = {
 
 export default function ViewKanbanBoard(props: Props) {
     const { kanban, disableActions, scrollColumnsSeparately, orderFieldKey } = props;
-    const {data, configuration, dataFetching } = useViewState();
+    const {data, configuration, dataFetching, query } = useViewState();
     const dispatchViewState = useViewDispatch();
+    const customOrderMode = !!(query.sort && query.sort[orderFieldKey]);
     const columns: Array<{name: string; label: string}> = Object.entries(kanban.columns.items).map(([name, label]) => ({name, label}));
     const movingDirection = useRef<{index: number, direction: "up" | "down", column: string}>();
     const columnWidth = 300;
@@ -63,7 +65,14 @@ export default function ViewKanbanBoard(props: Props) {
 
 
     
-    return <Box
+    return <KanbanDndContext
+        moveCard={moveCard}
+        onMakeSpace={onMakeSpace}
+        orderFieldKey={orderFieldKey}
+        columnFieldKey={columnFieldKey}
+        customOrderMode={customOrderMode}
+    >
+    <Box
         sx={{
             overflow: "auto",
             position: "absolute",
@@ -88,13 +97,12 @@ export default function ViewKanbanBoard(props: Props) {
                 }}
             >
                 {columns.map(column => {
-                    return <ViewKanbanColumn 
+                    return <ViewKanbanColumn
                         {...props}
                         key={column.name}
                         value={column.name}
                         label={column.label}
                         columnWidth={columnWidth}
-                        moveCard={moveCard}
                         scrollColumnsSeparately={scrollColumnsSeparately}
                     >
                         {dataFetching && <Box
@@ -115,11 +123,9 @@ export default function ViewKanbanBoard(props: Props) {
 
                             return <React.Fragment key={item._hid.toString()}>
                                 
-                                <ViewKanbanCard     
-                                    item={item} 
-                                    orderFieldKey={orderFieldKey}
-                                    columnKey={columnFieldKey}
-                                    onMakeSpace={onMakeSpace}
+                                <ViewKanbanCard
+                                    item={item}
+                                    column={column.name}
                                 >
                                             <Display schema={configuration.entity.fields} values={item} layouts={kanban.cardDisplay.layouts} />
                                             {kanban.itemActions && kanban.itemActions.length > 0 && !disableActions && <Box
@@ -143,5 +149,6 @@ export default function ViewKanbanBoard(props: Props) {
             </Box>
         </Box>
     </Box>
+    </KanbanDndContext>
 }
 

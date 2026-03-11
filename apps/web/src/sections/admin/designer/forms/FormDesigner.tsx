@@ -14,6 +14,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import SidebarRight from "../../../../ui/SidebarRight";
 import { useCallback, useMemo, useRef, useState, } from "react";
 import { FormDesignerProvider, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
+import DesignerDndContext from "../DesignerDndContext";
 import FormDesignerSidebar from "./FormDesignerSidebar";
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import FormDesignerSidebarFormEdit from "./FormDesignerSidebarFormEdit";
@@ -485,6 +486,27 @@ function FormDesignerUi(props: Props & {contentId: string; onSaveComplete: () =>
         dispatch({ type: "ELEMENT_REORDER", id: dragId, targetId, position });
     };
 
+    const handleDrop = useCallback((activeData: Record<string, unknown>, _overId: string, overData: Record<string, unknown>) => {
+        const dragItem = activeData.item as Record<string, unknown>;
+        if (!dragItem) return;
+
+        if (overData.type === "reorder-zone") {
+            // Dropped on a between-item zone: place + reorder
+            const targetItemId = overData.targetItemId as string;
+            const position = overData.position as "before" | "after";
+            const regionName = overData.regionName as string;
+
+            if (dragItem.id === targetItemId) return;
+
+            onPlace({ region: regionName, item: dragItem });
+            onReorder(dragItem.id as string, targetItemId, position);
+        } else if (overData.type === "region") {
+            // Dropped on a region directly (empty area)
+            const regionName = overData.regionName as string;
+            onPlace({ region: regionName, item: dragItem });
+        }
+    }, [onPlace, onReorder]);
+
     const closeFieldEdit = () => {
         dispatch({
             type: "CLOSE_EDIT_FIELD",
@@ -493,7 +515,8 @@ function FormDesignerUi(props: Props & {contentId: string; onSaveComplete: () =>
 
 
 
-    return <Box onMouseDown={closeFieldEdit} sx={{height: "100%"}}>
+    return <DesignerDndContext onDrop={handleDrop}>
+    <Box onMouseDown={closeFieldEdit} sx={{height: "100%"}}>
         <Section>
             <SectionHeader
                 title={form.label}
@@ -594,5 +617,6 @@ function FormDesignerUi(props: Props & {contentId: string; onSaveComplete: () =>
                 </DialogActions>}
             </Dialog>
         </Section>
-    </Box>;
+    </Box>
+    </DesignerDndContext>;
 }

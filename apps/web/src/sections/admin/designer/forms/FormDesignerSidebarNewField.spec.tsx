@@ -1,18 +1,9 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect } from "vitest";
 import { screen } from "@testing-library/react";
 import React from "react";
 import FormDesignerSidebarNewField from "./FormDesignerSidbarNewField";
 import { renderWithFormDesigner } from "./test-utils";
 import type { IFieldTypeInformation } from "herp-types";
-
-// Mock react-dnd useDrag to render without actual DnD backend issues
-vi.mock("react-dnd", async () => {
-    const actual = await vi.importActual("react-dnd");
-    return {
-        ...actual,
-        useDrag: () => [null, vi.fn()],
-    };
-});
 
 function createFieldTypeInfo(fieldType: string, label: string, description: string): IFieldTypeInformation {
     return {

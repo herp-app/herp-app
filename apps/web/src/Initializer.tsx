@@ -12,8 +12,6 @@ import { DataContextProvider } from './app/dataContext/DataContext';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
 import { FormLayoutFormInfoProvider } from './components/layout/LayoutFormInfoContext';
-import { DndProvider } from 'react-dnd';
-import { HTML5Backend } from 'react-dnd-html5-backend'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import Axios from "axios";
 import Config from './Config';
@@ -81,7 +79,6 @@ function Initializer(props: { children: React.ReactNode}) {
 
     return (
         <QueryClientProvider client={queryClient}>
-            <DndProvider backend={HTML5Backend}>
                 <SystemLogMessagesProvider>
                 <AppProvider>
                     <UsersProvider>
@@ -99,7 +96,6 @@ function Initializer(props: { children: React.ReactNode}) {
                     </UsersProvider>
                 </AppProvider>
                 </SystemLogMessagesProvider>
-            </DndProvider>
         </QueryClientProvider>
     );
 }

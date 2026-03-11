@@ -2,11 +2,10 @@ import React from "react";
 import { FormDesignerProvider } from "./FormDesignerContext";
 import type { IFormDesignerFieldConfiguration } from "./FormDesignerContext";
 import type { IFieldTypeInformation, IForm } from "herp-types";
-import { DndProvider } from "react-dnd";
-import { HTML5Backend } from "react-dnd-html5-backend";
 import { render } from "@testing-library/react";
 import { ThemeProvider } from "@mui/material/styles";
 import herpLightTheme from "../../../../ui/themes/herpLight";
+import DesignerDndContext from "../DesignerDndContext";
 
 interface RenderOptions {
     elements?: IFormDesignerFieldConfiguration[];
@@ -28,7 +27,7 @@ function renderWithFormDesigner(
 
     return render(
         <ThemeProvider theme={herpLightTheme}>
-            <DndProvider backend={HTML5Backend}>
+            <DesignerDndContext>
                 <FormDesignerProvider
                     elements={options?.elements}
                     fieldTypes={options?.fieldTypes ?? []}
@@ -36,7 +35,7 @@ function renderWithFormDesigner(
                 >
                     {ui}
                 </FormDesignerProvider>
-            </DndProvider>
+            </DesignerDndContext>
         </ThemeProvider>
     );
 }
