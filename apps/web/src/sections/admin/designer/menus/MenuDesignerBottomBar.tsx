@@ -35,7 +35,6 @@ function DeleteDropZone() {
     );
 }
 
-
 export default function MenuDesignerBottomBar() {
     const dispatch = useMenuDesignerDispatch();
     const { selectedPersonaId, selectedMenuId, personas, menus } = useMenuDesignerState();
@@ -56,7 +55,7 @@ export default function MenuDesignerBottomBar() {
         const newMenu: IMenu = {
             _hid: `Menu.new-${timestamp}`,
             type: "menu",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            bundle: "",
             name: `newMenuItem${n}`,
             label: `New Menu Item ${n}`,
             icon: "article",
@@ -82,7 +81,7 @@ export default function MenuDesignerBottomBar() {
         const newAction: IMenu = {
             _hid: `Menu.new-${timestamp}`,
             type: "menu",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            bundle: "",
             name: `newAction${n}`,
             label: `New Action ${n}`,
             icon: "bolt",
@@ -103,7 +102,7 @@ export default function MenuDesignerBottomBar() {
         const newPersona: IPersona = {
             _hid: `Persona.new-${timestamp}`,
             type: "persona",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            bundle: "",
             name: `personaNewPersona${n}`,
             label: `New Persona ${n}`,
             icon: "person",

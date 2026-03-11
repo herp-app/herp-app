@@ -34,6 +34,7 @@ import InputReferenceDefault from "./reference/InputReferenceDefault.js";
 import InputReferenceMultipleViewForm from "./reference/InputReferencesViewForm.js";
 import InputReferenceUser from "./reference/InputReferenceUser.js";
 import InputReferenceUsers from "./reference/InputReferenceUsers.js";
+import InputReferenceValueSticky from "./reference/InputReferenceValueSticky.js";
 import InputReferenceViewForm from "./reference/InputReferenceViewForm.js";
 import DisplayReferenceBackwardsDefault from "./referenceBackwards/DisplayReferenceBackwardsDefault.js";
 import InputReferenceBackwardsDefault from "./referenceBackwards/InputReferenceBackwardsDefault.js";
@@ -108,6 +109,7 @@ const widgetList: Array<IFieldWidgetType> = [
     DisplayReferenceDefault,
     
     InputReferenceDefault,
+    InputReferenceValueSticky,
     InputReferenceUser,
     InputReferenceUsers,
     InputReferenceViewForm,

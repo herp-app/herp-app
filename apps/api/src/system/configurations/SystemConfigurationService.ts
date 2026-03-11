@@ -109,10 +109,32 @@ class SystemConfigurationService {
                 protected: true,
                 reference: {
                     type: "Bundle",
-                }
+                },
+                defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5f010",
             },
             protectedFields: [],
         });
+
+        const bundleStickyInputWidget = {
+            configuration: {
+                _hid: "FieldWidget.67ce1a01b3f4e7a1c0d5f010",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "bundleStickyInputWidget",
+                label: "Bundle Sticky Input Widget",
+                forField: "Field__reference.611cd68087bf126856c05a5d",
+                widgetType: "FieldWidgetType.67ce1a01b3f4e7a1c0d5f001",
+                configuration: {
+                    storageKey: "bundle",
+                },
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(bundleStickyInputWidget);
         
         // name (machine-readable identifier, auto-generated from label)
         this._systemConfigurations.push({
