@@ -121,11 +121,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
             }});
 
         } catch (e: any) {
-            notify({type: "NEW", notification: {
-                severity: "error",
-                title: `Could not save reference`,
-                message: e.message,
-            }});
+            // Error handled by global interceptor
         }
     }
     

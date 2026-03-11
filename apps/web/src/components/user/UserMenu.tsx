@@ -24,6 +24,11 @@ const UserMenu = () => {
         setAnchorEl(null);
     }
 
+    function openLogs() {
+        navigate("/logs");
+        setAnchorEl(null);
+    }
+
     function handleProfileMenuOpen(event: any) {
         setAnchorEl(event.currentTarget);
     }
@@ -38,6 +43,7 @@ const UserMenu = () => {
           onClose={handleMenuClose}
         >
           <MenuItem onClick={openProfile}><T>My account</T> ({user.realName}) </MenuItem>
+          <MenuItem onClick={openLogs}><T>Logs</T></MenuItem>
           <Logout />
         </Menu>
       );

@@ -98,12 +98,6 @@ export default function ReferenceSelectionForm (props: Props) {
                                     throw e;
                                 }
 
-                                notify({type: "NEW", notification: {
-                                    severity: "error",
-                                    title: `Could not save ${entity.label}`,
-                                    message: e.message,
-                                }})
-
                                 throw e;
                             }
 

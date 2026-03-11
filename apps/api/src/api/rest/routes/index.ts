@@ -21,6 +21,7 @@ import { routeContexts } from "./contexts.js";
 import { routePersonas } from "./personas.js";
 import { routeCollaboration } from "./collaboration.js";
 import { routeHealth } from "./health.js";
+import { routeSystemLogMessages } from "./systemLogMessages.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
     routeHealth(fastify);
@@ -45,4 +46,5 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeWorkflows(fastify);
     routeContexts(fastify);
     routeCollaboration(fastify);
+    routeSystemLogMessages(fastify);
 }

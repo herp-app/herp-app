@@ -45,6 +45,7 @@ export interface IServerConfigurations {
   routePrefix: string;
   consoleLogging: boolean;
   version?: number;
+  logDir?: string;
 }
 
 export interface IAppConfigurations {

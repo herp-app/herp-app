@@ -171,12 +171,6 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     throw e;
                                 }
 
-                                notify({type: "NEW", notification: {
-                                    severity: "error",
-                                    title: `Could not save ${configuration.entity.label}`,
-                                    message: e.message,
-                                }})
-
                                 throw e;
                             }
 

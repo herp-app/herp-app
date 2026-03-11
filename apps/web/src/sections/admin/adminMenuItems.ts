@@ -261,6 +261,26 @@ const adminMenuItems: Array<IMenu> = [
         }
     },
 
+    // SYSTEM LOG MESSAGES
+    {
+        _hid: "Menu.67d0a1b2c3e4f5a6b7c8d901",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "System Logs",
+        name: "systemLogMessages",
+        icon: "terminal",
+        parent: "Menu.639830ae97358f8ef3d26835",
+        action: {
+            _hid: "Field__block__fields.67d0a1b2c3e4f5a6b7c8d902",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "systemLogMessages",
+            },
+        }
+    },
+
     // WORKFLOWS
     {
         _hid: "Menu.61361db26c193604aec008c6",

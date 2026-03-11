@@ -115,12 +115,6 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
                                 throw e;
                             }
 
-                            notify({type: "NEW", notification: {
-                                severity: "error",
-                                title: `Could not save Entity`,
-                                message: e.message,
-                            }})
-
                             throw e;
                         }
                     }}

@@ -57,11 +57,6 @@ export default function WorkflowDesigner() {
                 clearWorkflowConfiguration();
             }
         } catch (e: any) {
-            notify({type: "NEW", notification: {
-                severity: "error",
-                title: `Could not save Entity`,
-                message: e.message,
-            }});
             throw e;
         }
     }

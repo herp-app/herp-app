@@ -19,6 +19,7 @@ import Axios from "axios";
 import Config from './Config';
 import generateTemporaryHid from './utils/generateTemporaryHid';
 import { getMenuActionSchema } from './components/menus/getMenuActionSchema';
+import { SystemLogMessagesProvider } from './components/systemLogMessages/SystemLogMessagesContext';
 
 
 Axios.defaults.withCredentials = true;
@@ -81,6 +82,7 @@ function Initializer(props: { children: React.ReactNode}) {
     return (
         <QueryClientProvider client={queryClient}>
             <DndProvider backend={HTML5Backend}>
+                <SystemLogMessagesProvider>
                 <AppProvider>
                     <UsersProvider>
                         <DataContextProvider root={true} initialData={initialRootContextData}>
@@ -96,6 +98,7 @@ function Initializer(props: { children: React.ReactNode}) {
                         </DataContextProvider>
                     </UsersProvider>
                 </AppProvider>
+                </SystemLogMessagesProvider>
             </DndProvider>
         </QueryClientProvider>
     );

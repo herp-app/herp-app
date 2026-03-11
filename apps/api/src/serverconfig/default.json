@@ -11,7 +11,8 @@
         "routePrefix": "",
         "plugins": ["logger", "jwt-auth", "swagger"],
         "consoleLogging": true,
-        "version": 2
+        "version": 2,
+        "logDir": "logs"
     },
     "configurationManagement": {
         "path": "configurations"

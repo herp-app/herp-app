@@ -1,7 +1,7 @@
 import type { FormActionRef } from "../../forms/FormAction";
 import type { FieldPath, IEntity, IForm } from "herp-types";
 import { useEffect, useRef, useState } from "react";
-import { useNotificationDispatch } from "../../notifications/NotificationContext";
+
 import axios from "axios";
 import Config from "../../../Config";
 import { Box, Grid, Skeleton } from "@mui/material";
@@ -21,7 +21,6 @@ type Props = {
 
 export default function ViewKanbanSidebar (props: Props) {
     const { form: configuration , contentId, entity} = props;
-    const notify = useNotificationDispatch();
     const actionRef = useRef<FormActionRef>(null);
     const [saveStatus, setSaveStatus] = useState<"unsaved" | "saving" | "saved">("saved");
     const changeTimeout = useRef<NodeJS.Timeout>();
@@ -104,12 +103,6 @@ export default function ViewKanbanSidebar (props: Props) {
                                     });
                                     throw e;
                                 }
-
-                                notify({type: "NEW", notification: {
-                                    severity: "error",
-                                    title: `Could not save ${entity.label}`,
-                                    message: e.message,
-                                }})
 
                                 throw e;
                             }

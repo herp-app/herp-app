@@ -35,6 +35,7 @@ import filterSystemConfiguration from "./system/filters/FilterSystemConfiguratio
 import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
 import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations.js";
+import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 
 
 // Load server configurations
@@ -55,6 +56,9 @@ process.on("unhandledRejection", (reason: any) => {
 
 
 const start = async ({config, db}) => {
+    // Init SystemLogMessageService early so all errors get logged
+    SystemLogMessageService.getInstance().init(serverConfigs.logDir ?? "logs");
+
     await MongoAdapter.getInstance().init();
 
     // Load all SystemConfigurations

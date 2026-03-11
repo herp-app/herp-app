@@ -12,6 +12,7 @@ import EntityManage from "./entities/EntityManage";
 import ServicesTableView from "./services/ServicesTableView";
 import WorkflowsSection from "./WorkflowsSection";
 import ServiceManage from "./services/ServiceManage";
+import LogViewer from "./systemLogMessages/LogViewer";
 
 type Props = {
     link: IMenuLink;
@@ -56,7 +57,10 @@ export default function AdminRouting (props: Props) {
             return <WorkflowDesigner />
         case "workflowAdd":
             return <WorkflowDesigner />
-        
+
+        case "systemLogMessages":
+            return <LogViewer />
+
         default:
             return <AdminSection />
     }

@@ -1,4 +1,5 @@
 import type { FieldPath } from "./ISchema.js";
+import SystemLogMessageError from "../systemLogMessages/SystemLogMessageError.js";
 
 export enum ValidationErrorType {
     required = "REQUIRED",
@@ -12,9 +13,10 @@ type ErrorProps = {
     type?: ValidationErrorType,
     value?: unknown,
     schemaName?: string,
+    readableOnUi?: boolean,
 };
 
-export default class ValidationError extends Error {
+export default class ValidationError extends SystemLogMessageError {
 
     private _path: FieldPath = [];
     private _type: ValidationErrorType;
@@ -23,7 +25,11 @@ export default class ValidationError extends Error {
     private _errorText: string;
 
     constructor(error: ErrorProps) {
-        super(error.message);
+        super({
+            message: error.message,
+            category: "validation",
+            readableOnUi: error.readableOnUi ?? true,
+        });
         const {path, schemaName, type, value} = error;
 
         this._path = path;

@@ -103,12 +103,6 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                                     throw e;
                                 }
 
-                                notify({type: "NEW", notification: {
-                                    severity: "error",
-                                    title: `Could not save ${entity.label}`,
-                                    message: e.message,
-                                }})
-
                                 throw e;
                             }
 

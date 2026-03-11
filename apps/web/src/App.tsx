@@ -7,6 +7,8 @@ import { useAppState } from './app/AppContext';
 import { useQueryClient } from '@tanstack/react-query';
 import PersonaSwitcher from './components/app/PersonaSwitcher';
 import useSystemEvents from './utils/socket/useSystemEvents';
+import SystemLogMessagesBar from './components/systemLogMessages/SystemLogMessagesBar';
+import SystemLogMessagesInterceptor from './components/systemLogMessages/SystemLogMessagesInterceptor';
 
 const App = () => {
     const {persona} = useAppState();
@@ -27,18 +29,21 @@ const App = () => {
         queryClient.refetchQueries({ queryKey, exact: false });
     });
 
-  return (
+  return (<>
+    <SystemLogMessagesInterceptor />
     <AppLayout
         barRight={<UserMenu />}
         barLeft={<PersonaSwitcher />}
         menuPrimary={
-            persona && persona.name === "administration" 
+            persona && persona.name === "administration"
                 ? <MenuAdmin startItemHid={persona.primaryMenu} />
                 : persona ? <Menu startItemHid={persona?.primaryMenu} maxDepth={4} />
                 : <></>
         }
         content={<Routing /> }
-    />)
+    />
+    <SystemLogMessagesBar />
+  </>)
 }
 
 export default App;

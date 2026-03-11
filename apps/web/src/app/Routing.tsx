@@ -5,6 +5,7 @@ import ComponentSelector from './ComponentSelector';
 import AdminSection from "../sections/admin/AdminSection";
 import { useMenuState } from "../components/menus/MenuContext";
 import TestSection from "../sections/user/TestSection";
+import SystemLogMessagesPage from "../components/systemLogMessages/SystemLogMessagesPage";
 
 const Routing = () => {
     const {menus} = useMenuState();
@@ -17,6 +18,7 @@ const Routing = () => {
     return <Routes>
         <Route path="/" element={<HomeSection />} />
         <Route path="/test" element={<TestSection />} />
+        <Route path="/logs" element={<SystemLogMessagesPage />} />
         <Route path="/admin" element={<AdminSection />} />
         <Route path="/*" element={<><ComponentSelector /></>} />
     </Routes>;
