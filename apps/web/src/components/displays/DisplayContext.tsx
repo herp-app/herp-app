@@ -1,7 +1,7 @@
 import React from 'react';
 import { createContainer } from 'react-tracked';
 import {produce} from "immer";
-import type { IDisplayState, ISchema, IValues, LayoutField } from 'herp-types';
+import type { IDisplayState, ISchema, IValues, Layout2Field } from 'herp-types';
 
 export type DisplayStateActions = {
     type: "SET_LAYOUT";
@@ -23,18 +23,18 @@ export const {
     Provider: DisplayProvider,
     useTrackedState: useDisplayState,
     useUpdate: useDisplayDispatch,
-} = createContainer<IDisplayState, (action: DisplayStateActions) => any, { 
+} = createContainer<IDisplayState, (action: DisplayStateActions) => any, {
     schema: ISchema;
     values: IValues;
-    layouts?: LayoutField;
+    layouts2?: Layout2Field;
 }>((props) => {
-    const { schema, values, layouts } = props;
+    const { schema, values, layouts2 } = props;
 
     const state: IDisplayState = {
         schema,
         values,
-        layouts,
+        layouts2,
     }
-    
+
     return React.useReducer(reducer, state);
 });

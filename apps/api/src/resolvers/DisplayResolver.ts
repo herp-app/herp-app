@@ -1,4 +1,5 @@
 import type { IDisplay } from "../system/displays/Display.js";
+import type { IEntity } from "../system/entities/Entity.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import Display from "../system/displays/Display.js";
@@ -9,6 +10,7 @@ import _ from 'lodash';
 import { populateByLevel } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
+import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -64,7 +66,21 @@ class DisplayResolver {
     private async _populate (props: {data: Display}): Promise<IDisplay> {
         const {data} = props;
 
-        return await populateByLevel({maxLevel: 5, data, exclude: [["bundle"], ["layouts", "layout", "parent"], ["entity", "bundle"]]}) as IDisplay;
+        let output: IDisplay = await populateByLevel({maxLevel: 5, data, exclude: [["bundle"], ["entity", "bundle"]]}) as IDisplay;
+
+        // Populate entity
+        const entity = await data.entity.getPopulatedData();
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntity;
+        output.entity = completePopulatedEntity;
+
+        // Populate Layouts2
+        for (const [index, layout] of data.layouts2.entries()) {
+            const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout2">(layout.layout);
+            const link = await ref.getPopulatedData();
+            output.layouts2[index].layout = link.getValuesSave();
+        }
+
+        return output;
     }
 
     /**
