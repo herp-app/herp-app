@@ -4,8 +4,9 @@ import Layout2Schema from "./Layout2Schema.js";
 import Layout2 from "./Layout2.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
@@ -58,6 +59,12 @@ class Layout2Service {
         }
     }
 
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
     /**
      * Creates a new layout2
      */
@@ -74,7 +81,23 @@ class Layout2Service {
         }
 
         this._layouts.push(newLayout);
-        await ConfigurationDAO.getInstance().set(newLayout.values);
+
+        const values = newLayout.values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName,
+            'layout2-designer',
+            `Create layout2 ${values.name}`,
+            [{ action: 'ensureLayout2', params: {
+                _hid: values._hid.toString(),
+                name: values.name,
+                bundle: bundleName,
+                bundleHid: values.bundle.toString(),
+                label: values.label,
+                root: values.root,
+            }}],
+        );
+
         return newLayout;
     }
 
@@ -89,8 +112,25 @@ class Layout2Service {
         }
 
         this._layouts[existingIndex] = this._layouts[existingIndex].schema.build(layoutConfiguration, this._layouts[existingIndex].values);
-        await ConfigurationDAO.getInstance().set(this._layouts[existingIndex].values);
-        return this._layouts[existingIndex];
+        const updatedLayout = this._layouts[existingIndex];
+
+        const values = updatedLayout.values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName,
+            'layout2-designer',
+            `Update layout2 ${values.name}`,
+            [{ action: 'ensureLayout2', params: {
+                _hid: values._hid.toString(),
+                name: values.name,
+                bundle: bundleName,
+                bundleHid: values.bundle.toString(),
+                label: values.label,
+                root: values.root,
+            }}],
+        );
+
+        return updatedLayout;
     }
 
     /**

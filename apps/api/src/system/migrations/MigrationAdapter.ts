@@ -34,6 +34,11 @@ export default interface MigrationAdapter {
     changeFieldType?(params: IMigrationOperationParams): Promise<void>;
     setDefault?(params: IMigrationOperationParams): Promise<void>;
 
+    // --- Layout2 operations ---
+
+    ensureLayout2?(params: IMigrationOperationParams): Promise<void>;
+    removeLayout2?(params: IMigrationOperationParams): Promise<void>;
+
     // --- Free-form ---
 
     script?(params: IMigrationOperationParams): Promise<void>;

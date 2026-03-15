@@ -63,6 +63,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'changeFieldType', 'setDefault',
         'ensureMenu', 'removeMenu',
         'ensurePersona', 'removePersona',
+        'ensureLayout2', 'removeLayout2',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -543,6 +544,71 @@ class ConfigMigrationAdapter implements MigrationAdapter {
             ['name', 'type'],
         );
         consoleLog(`Deleted persona "${name}"`);
+    }
+
+
+    // ── Layout2 Operations ─────────────────────────────────────────────
+
+
+    public async ensureLayout2(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle } = params;
+
+        const existing = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'layout2', name },
+        );
+
+        if (existing) {
+            // Update existing layout2
+            const data = existing.data as Record<string, unknown>;
+            if (params.label !== undefined) data.label = params.label;
+            if (params.root !== undefined) data.root = params.root;
+            await this._fileAdapter.writeFile(
+                data,
+                existing.path,
+                existing.filename,
+                existing.fileFormat,
+                ['name', 'type'],
+            );
+            consoleLog(`Updated layout2 "${name}"`);
+            return;
+        }
+
+        // Create new layout2
+        const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
+        const hid = (params._hid as string) || generateNewId('Layout2').toString();
+        const layout2Data: Record<string, unknown> = {
+            _hid: hid,
+            type: 'layout2',
+            bundle: bundleHid,
+            name: name as string,
+            label: (params.label || name) as string,
+        };
+        if (params.root) layout2Data.root = params.root;
+
+        const dirPath = Path.join(this._configurationsPath, bundle as string);
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.layout2.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(layout2Data));
+        consoleLog(`Created layout2 "${name}" in bundle "${bundle}"`);
+    }
+
+
+    public async removeLayout2(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const layout2File = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'layout2', name },
+        );
+
+        if (!layout2File) {
+            throw new Error(`Layout2 "${name}" not found`);
+        }
+
+        await Fs.promises.unlink(layout2File.fullPath);
+        consoleLog(`Removed layout2 "${name}"`);
     }
 
 

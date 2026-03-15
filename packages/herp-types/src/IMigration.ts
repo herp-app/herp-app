@@ -27,6 +27,9 @@ export type MigrationAction =
     // Persona operations
     | 'ensurePersona'
     | 'removePersona'
+    // Layout2 operations
+    | 'ensureLayout2'
+    | 'removeLayout2'
     // Free-form
     | 'script';
 
