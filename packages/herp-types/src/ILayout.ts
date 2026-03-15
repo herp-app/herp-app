@@ -57,6 +57,7 @@ export interface ILayout extends IValues {
     bundle: string;
     name: string;
     label: string;
+    template?: boolean;
     rows: Array<ILayoutRow>;
 }
 

@@ -551,7 +551,7 @@ function FormDesignerUi(props: Props & {contentId: string; onSaveComplete: () =>
                         <FormProvider
                             name="formEdit"
                             _hid={"formEdit"}
-                            layouts={[]}
+                            layouts2={[]}
                             schema={{}}
                             values={{_hid: ""}}
                             user={user}

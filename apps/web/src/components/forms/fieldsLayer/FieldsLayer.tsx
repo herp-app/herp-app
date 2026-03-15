@@ -7,7 +7,7 @@ import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
 import { getUntrackedObject } from "react-tracked";
-import Layout from "../../layout/Layout";
+import Layout2 from "../../layout2/Layout2";
 import { useFormState } from "../formContext/FormContext";
 import Field from "./Field";
 
@@ -26,7 +26,7 @@ type Props = {
 export default function FieldsLayer (props: Props) {
     const {schema, layoutElementId, fieldWrapper, listWrapper, overrides} = props;
     const path = props.path ? props.path : [];
-    const {layouts} = useFormState();
+    const {layouts2} = useFormState();
 
     const Wrapper: WrapperComponent = useMemo(() => listWrapper ? listWrapper : (props: {children: React.ReactElement}) => <Box sx={{width: "100%"}}>{props.children}</Box>, [listWrapper]);
 
@@ -56,8 +56,8 @@ export default function FieldsLayer (props: Props) {
     
     return <Wrapper>
             <>
-                {layouts && <Layout configuration={layouts} elements={fields} forElement={layoutElementId} />}
-                {!layouts && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
+                {layouts2 && <Layout2 configuration={layouts2} elements={fields} forElement={layoutElementId} />}
+                {!layouts2 && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
             </>
         </Wrapper>
 

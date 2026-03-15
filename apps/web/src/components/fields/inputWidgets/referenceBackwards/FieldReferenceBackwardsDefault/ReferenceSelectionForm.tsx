@@ -50,7 +50,7 @@ export default function ReferenceSelectionForm (props: Props) {
                         hid={configuration._hid}
                         name={configuration.name}
                         schema={entity.fields}
-                        layouts={configuration.layouts}
+                        layouts2={configuration.layouts2}
                         actionRef={actionRef}
                         values={loadedValues}
                         onSubmit={async (values, dispatch) => {

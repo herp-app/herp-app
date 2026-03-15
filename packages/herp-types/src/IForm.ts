@@ -1,6 +1,6 @@
 import { FieldPath, HerpId, IValues } from "./general.js";
 import { IUser } from "./IUser.js";
-import { LayoutField } from "./ILayout.js";
+import { Layout2Field } from "./ILayout2.js";
 import { ISchema } from "./ISchema.js";
 import { IEntity } from "./IEntity.js";
 
@@ -19,7 +19,7 @@ export interface IForm extends IValues {
     label: string;
     description?: string;
     entity: IEntity;
-    layouts?: LayoutField;
+    layouts2?: Layout2Field;
 }
 
 export enum FormValidationModes {
@@ -52,7 +52,7 @@ export interface IFormState {
     user: IUser;
     name: string;
     _hid: HerpId;
-    layouts?: LayoutField;
+    layouts2?: Layout2Field;
     renderedFields: FormFieldStates;
     initialValues: IValues;
     schema: ISchema;

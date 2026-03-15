@@ -1,0 +1,188 @@
+import TestSetup from "../../../test/TestSetup.js";
+import Layout2, { type ILayout2 } from "./Layout2.js";
+import Layout2Schema from "./Layout2Schema.js";
+
+describe("Layout2Schema Tests", () => {
+
+    const test = new TestSetup();
+
+    let schema: Layout2Schema;
+
+    const smallLayout: ILayout2 = {
+        _hid: "Layout2.5e464570b8bb5fe826741c97",
+        label: "Test",
+        name: "test",
+        type: "layout2",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                { slot: { id: "slot-main" } },
+            ],
+        },
+    };
+
+    const bigLayout: ILayout2 = {
+        _hid: "Layout2.5e464570b8bb5fe826741c97",
+        label: "Test",
+        name: "test",
+        type: "layout2",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                {
+                    heading: {
+                        id: "heading-main",
+                        props: { text: "Kundenstammdaten", level: 1 },
+                    },
+                },
+                {
+                    region: {
+                        id: "region-name",
+                        layout: "grid",
+                        columns: [{ span: 6 }, { span: 6 }],
+                        gap: "sm",
+                        elements: [
+                            { slot: { id: "slot-firstname" } },
+                            { slot: { id: "slot-lastname" } },
+                        ],
+                    },
+                },
+                {
+                    tabs: {
+                        id: "tabs-main",
+                        props: {
+                            defaultTab: "tab-contact",
+                            tabs: [
+                                {
+                                    id: "tab-contact",
+                                    label: "Kontakt",
+                                    region: {
+                                        id: "region-contact",
+                                        layout: "grid",
+                                        columns: [{ span: 8 }, { span: 4 }],
+                                        gap: "sm",
+                                        elements: [
+                                            { slot: { id: "slot-email" } },
+                                            { slot: { id: "slot-phone" } },
+                                        ],
+                                    },
+                                },
+                                {
+                                    id: "tab-address",
+                                    label: "Adresse",
+                                    region: {
+                                        id: "region-address",
+                                        layout: "stack",
+                                        gap: "sm",
+                                        elements: [
+                                            {
+                                                region: {
+                                                    id: "region-street",
+                                                    layout: "grid",
+                                                    columns: [{ span: 9 }, { span: 3 }],
+                                                    gap: "sm",
+                                                    elements: [
+                                                        { slot: { id: "slot-street" } },
+                                                        { slot: { id: "slot-streetnr" } },
+                                                    ],
+                                                },
+                                            },
+                                            { slot: { id: "slot-country" } },
+                                        ],
+                                    },
+                                },
+                                {
+                                    id: "tab-advanced",
+                                    label: "Erweitert",
+                                    region: {
+                                        id: "region-advanced",
+                                        layout: "stack",
+                                        gap: "md",
+                                        elements: [
+                                            {
+                                                collapse: {
+                                                    id: "collapse-notes",
+                                                    props: {
+                                                        title: "Interne Notizen",
+                                                        defaultOpen: false,
+                                                        region: {
+                                                            id: "region-notes",
+                                                            layout: "stack",
+                                                            gap: "sm",
+                                                            elements: [
+                                                                { slot: { id: "slot-notes" } },
+                                                            ],
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                            { slot: { id: "slot-custom-widget" } },
+                                        ],
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            ],
+        },
+    };
+
+    beforeAll(async () => {
+        await test.beforeAll();
+
+        schema = new Layout2Schema();
+    });
+
+    it("should build valid data", async () => {
+        const data = schema.build(smallLayout);
+        expect(data).toBeInstanceOf(Layout2);
+        expect(data.getValuesSave()).toMatchObject({
+            ...smallLayout,
+            _hid: "Layout2.5e464570b8bb5fe826741c97",
+        });
+    });
+
+    it("should not build invalid data", async () => {
+        // @ts-expect-error
+        const values: ILayout2 = { text2: "Test Text" };
+        expect(() => {
+            schema.build(values);
+        }).toThrow();
+    });
+
+    it("should build nested complex layout", async () => {
+        const data = schema.build(bigLayout);
+        expect(data).toBeInstanceOf(Layout2);
+        expect(data.getValuesSave()).toMatchObject({
+            ...bigLayout,
+            _hid: "Layout2.5e464570b8bb5fe826741c97",
+        });
+    });
+
+    it("should update a layout correctly", async () => {
+        const data = schema.build(bigLayout, smallLayout);
+        expect(data).toBeInstanceOf(Layout2);
+        expect(data.getValuesSave()).toMatchObject({
+            ...bigLayout,
+            _hid: "Layout2.5e464570b8bb5fe826741c97",
+        });
+    });
+
+    it("should update an existing schema", async () => {
+        const data = schema.build(smallLayout);
+        const data2 = data.schema.build(bigLayout);
+        expect(data2).toBeInstanceOf(Layout2);
+        expect(data2.getValuesSave()).toMatchObject({
+            ...bigLayout,
+            _hid: "Layout2.5e464570b8bb5fe826741c97",
+        });
+    });
+
+});

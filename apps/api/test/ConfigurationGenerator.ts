@@ -13,6 +13,7 @@ import { IMicroservice } from "../src/system/microservices/Microservice";
 import { IForm } from "../src/system/forms/Form";
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
 import { ILayout } from "../src/system/layout/Layout";
+import { ILayout2 } from "../src/system/layout2/Layout2";
 import { IView } from "../src/system/views/View";
 import { IWorkflow } from "../src/system/workflows/Workflow";
 import { INodeConfiguration } from "../src/system/workflows/nodes/nodeConfiguration/NodeConfiguration";
@@ -292,6 +293,118 @@ const ConfigurationGenerator = {
                 }
             }
         }),
+  },
+  layouts2: {
+      oneColumn: (): ILayout2 => ({
+        _hid: new HerpId("Layout2").toString(),
+        label: "Layout2 One Column",
+        name: "one_column",
+        type: "layout2",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                { slot: { id: "slot-main" } },
+            ],
+        },
+      }),
+      twoColumns: (): ILayout2 => ({
+        _hid: new HerpId("Layout2").toString(),
+        label: "Layout2 Two Columns",
+        name: "two_columns",
+        type: "layout2",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "grid",
+            columns: [{ span: 6 }, { span: 6 }],
+            gap: "sm",
+            elements: [
+                { slot: { id: "slot-left" } },
+                { slot: { id: "slot-right" } },
+            ],
+        },
+      }),
+      nested: (): ILayout2 => ({
+        _hid: new HerpId("Layout2").toString(),
+        label: "Layout2 Nested",
+        name: "nested",
+        type: "layout2",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                { slot: { id: "slot-top" } },
+                {
+                    region: {
+                        id: "region-columns",
+                        layout: "grid",
+                        columns: [{ span: 6 }, { span: 6 }],
+                        gap: "sm",
+                        elements: [
+                            { slot: { id: "slot-left" } },
+                            { slot: { id: "slot-right" } },
+                        ],
+                    },
+                },
+                {
+                    tabs: {
+                        id: "tabs-main",
+                        props: {
+                            defaultTab: "tab-contact",
+                            tabs: [
+                                {
+                                    id: "tab-contact",
+                                    label: "Kontakt",
+                                    region: {
+                                        id: "region-contact",
+                                        layout: "stack",
+                                        gap: "sm",
+                                        elements: [
+                                            { slot: { id: "slot-email" } },
+                                            { slot: { id: "slot-phone" } },
+                                        ],
+                                    },
+                                },
+                                {
+                                    id: "tab-address",
+                                    label: "Adresse",
+                                    region: {
+                                        id: "region-address",
+                                        layout: "stack",
+                                        gap: "sm",
+                                        elements: [
+                                            {
+                                                collapse: {
+                                                    id: "collapse-notes",
+                                                    props: {
+                                                        title: "Notizen",
+                                                        defaultOpen: false,
+                                                        region: {
+                                                            id: "region-notes",
+                                                            layout: "stack",
+                                                            gap: "sm",
+                                                            elements: [
+                                                                { slot: { id: "slot-notes" } },
+                                                            ],
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            ],
+        },
+      }),
   },
   forms: {
       user: (): IForm => ({

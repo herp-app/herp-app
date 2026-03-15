@@ -1,0 +1,406 @@
+import type { ILayout2Region, ISchema } from 'herp-types';
+import { useCallback, useRef, useState } from 'react';
+import {
+    DndContext,
+    PointerSensor,
+    KeyboardSensor,
+    useSensor,
+    useSensors,
+    pointerWithin,
+    DragOverlay,
+    type DragEndEvent,
+    type DragStartEvent,
+    type CollisionDetection,
+} from '@dnd-kit/core';
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Alert } from '@mui/material';
+import Section from '../../../../ui/section/Section';
+import SectionHeader from '../../../../ui/section/SectionHeader';
+import SectionContent from '../../../../ui/section/SectionContent';
+import SidebarRight from '../../../../ui/SidebarRight';
+import useConfiguration from '../../../../utils/useConfiguration';
+import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
+import { useDataContextById } from '../../../../app/dataContext/DataContext';
+import { queryClient } from '../../../../Initializer';
+import T from '../../../../components/translation/Translation';
+import {
+    LayoutDesigner2Provider,
+    useLayoutDesigner2Dispatch,
+    useLayoutDesigner2KeyboardShortcuts,
+    createDefaultElement,
+    type ElementPath,
+    type Layout2ElementType,
+    ELEMENT_TYPE_LABELS,
+} from './LayoutDesigner2Context';
+import LayoutDesigner2Canvas from './LayoutDesigner2Canvas';
+import LayoutDesigner2Sidebar, { LayoutDesigner2PaletteSidebar } from './LayoutDesigner2Sidebar';
+import LayoutDesigner2BottomBar from './LayoutDesigner2BottomBar';
+import useLayoutDesigner2Save from './useLayoutDesigner2Save';
+
+// ── Default empty layout for new templates ───────────────────────────
+
+const EMPTY_ROOT: ILayout2Region = {
+    id: 'root',
+    layout: 'stack',
+    gap: 'md',
+    elements: [],
+};
+
+// ── Data Loader ──────────────────────────────────────────────────────
+
+export default function LayoutDesigner2({ createTemplate }: { createTemplate?: boolean } = {}) {
+    const context = useDataContextById('contentId') as { contentId?: string } | undefined;
+    const contentId = context?.contentId;
+    const isCreateTemplate = createTemplate;
+
+    const { data: layoutData } = useConfiguration<{
+        _hid: string;
+        name: string;
+        label: string;
+        bundle: string;
+        template?: boolean;
+        root: ILayout2Region;
+    }>(contentId ? `/layouts2/${contentId}` : undefined);
+
+    const { data: schemaResponse } = useConfiguration<{ schema: ISchema }>('/layouts2/schema');
+
+    const [reloadKey, setReloadKey] = useState(0);
+    const [createdHid, setCreatedHid] = useState<string | undefined>();
+
+    const effectiveContentId = createdHid ?? contentId;
+
+    const handleSaveComplete = useCallback(() => {
+        if (effectiveContentId) {
+            queryClient.invalidateQueries({ queryKey: [`/layouts2/${effectiveContentId}`] }).then(() => {
+                setReloadKey(k => k + 1);
+            });
+        }
+        queryClient.invalidateQueries({ queryKey: ['/layouts2'] });
+    }, [effectiveContentId]);
+
+    const handleCreated = useCallback((hid: string) => {
+        setCreatedHid(hid);
+    }, []);
+
+    // Creating a new template — no need to wait for layout data
+    if (isCreateTemplate && !contentId) {
+        if (!schemaResponse?.schema) {
+            return <LoadingConfiguration />;
+        }
+        return (
+            <LayoutDesigner2Provider
+                key={`new-${reloadKey}`}
+                root={EMPTY_ROOT}
+                name=""
+                label=""
+                bundle=""
+                template={true}
+                layoutSchema={schemaResponse.schema}
+            >
+                <LayoutDesigner2Ui
+                    onSaveComplete={handleSaveComplete}
+                    onCreated={handleCreated}
+                />
+            </LayoutDesigner2Provider>
+        );
+    }
+
+    if (!layoutData || !schemaResponse?.schema) {
+        return <LoadingConfiguration />;
+    }
+
+    return (
+        <LayoutDesigner2Provider
+            key={reloadKey}
+            root={layoutData.root}
+            name={layoutData.name}
+            label={layoutData.label}
+            bundle={layoutData.bundle}
+            template={layoutData.template}
+            _hid={layoutData._hid}
+            layoutSchema={schemaResponse.schema}
+        >
+            <LayoutDesigner2Ui
+                contentId={contentId!}
+                onSaveComplete={handleSaveComplete}
+                onCreated={handleCreated}
+            />
+        </LayoutDesigner2Provider>
+    );
+}
+
+// ── Main UI ──────────────────────────────────────────────────────────
+
+function LayoutDesigner2Ui({ contentId, onSaveComplete, onCreated }: {
+    contentId?: string;
+    onSaveComplete: () => void;
+    onCreated?: (hid: string) => void;
+}) {
+    const dispatch = useLayoutDesigner2Dispatch();
+    const [activeDragData, setActiveDragData] = useState<Record<string, unknown> | null>(null);
+    const canvasRef = useRef<HTMLDivElement>(null);
+
+    // Keyboard shortcuts
+    useLayoutDesigner2KeyboardShortcuts();
+
+    // Save
+    const { save, saveState, resetSave } = useLayoutDesigner2Save(onSaveComplete, onCreated);
+
+    // DnD sensors
+    const sensors = useSensors(
+        useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+        useSensor(KeyboardSensor),
+    );
+
+    // Only allow drops on canvas regions and the delete zone;
+    // ignore collisions when pointer is over the left palette sidebar
+    const collisionDetection: CollisionDetection = useCallback((args) => {
+        // Check if pointer is inside the canvas area
+        if (canvasRef.current && args.pointerCoordinates) {
+            const rect = canvasRef.current.getBoundingClientRect();
+            const { x, y } = args.pointerCoordinates;
+            const isOverCanvas = x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom;
+            if (!isOverCanvas) {
+                // Still allow delete zone (bottom bar is outside canvas)
+                const pointerCollisions = pointerWithin(args);
+                const deleteZone = pointerCollisions.find(c => c.id === 'delete-zone');
+                return deleteZone ? [deleteZone] : [];
+            }
+        }
+
+        const pointerCollisions = pointerWithin(args);
+        const deleteZone = pointerCollisions.find(c => c.id === 'delete-zone');
+        if (deleteZone) return [deleteZone];
+
+        // Find closest droppable to the pointer (not the dragged element center)
+        const pointer = args.pointerCoordinates;
+        if (!pointer) return [];
+
+        const isInRect = (r: { left: number; top: number; width: number; height: number }) =>
+            pointer.x >= r.left && pointer.x <= r.left + r.width &&
+            pointer.y >= r.top && pointer.y <= r.top + r.height;
+
+        const containers = args.droppableContainers.filter(c => {
+            const id = String(c.id);
+            return id.startsWith('drop:') || id.startsWith('gap:');
+        });
+
+        // Find the innermost region the pointer is inside (prefer deeper/smaller regions)
+        let innermostRegion: { id: string | number; data: any; area: number } | null = null;
+        for (const container of containers) {
+            const id = String(container.id);
+            if (!id.startsWith('drop:')) continue;
+            const rect = container.rect.current;
+            if (!rect || !isInRect(rect)) continue;
+            const area = rect.width * rect.height;
+            if (!innermostRegion || area < innermostRegion.area) {
+                innermostRegion = { id: container.id, data: container.data, area };
+            }
+        }
+
+        // Among gaps, find the closest one to the pointer
+        let closestGap: { id: string | number; data: any } | null = null;
+        let closestGapDist = Infinity;
+        for (const container of containers) {
+            const id = String(container.id);
+            if (!id.startsWith('gap:')) continue;
+            const rect = container.rect.current;
+            if (!rect) continue;
+            const cx = rect.left + rect.width / 2;
+            const cy = rect.top + rect.height / 2;
+            const dist = Math.sqrt((pointer.x - cx) ** 2 + (pointer.y - cy) ** 2);
+            if (dist < closestGapDist) {
+                closestGapDist = dist;
+                closestGap = { id: container.id, data: container.data };
+            }
+        }
+
+        // Prefer gap if it's close (within 60px), otherwise use the region the pointer is inside
+        if (closestGap && closestGapDist < 60) {
+            return [{ id: closestGap.id, data: { droppableContainer: closestGap } }];
+        }
+        if (innermostRegion) {
+            return [{ id: innermostRegion.id, data: { droppableContainer: innermostRegion } }];
+        }
+        // Fallback to closest gap at any distance
+        if (closestGap) {
+            return [{ id: closestGap.id, data: { droppableContainer: closestGap } }];
+        }
+        return [];
+    }, []);
+
+    const handleDragStart = useCallback((event: DragStartEvent) => {
+        setActiveDragData((event.active.data.current as Record<string, unknown>) ?? null);
+    }, []);
+
+    const handleDragEnd = useCallback((event: DragEndEvent) => {
+        setActiveDragData(null);
+        const { active, over } = event;
+        if (!over || !active.data.current) return;
+
+        const activeData = active.data.current as Record<string, unknown>;
+        const overId = String(over.id);
+        const overData = (over.data.current ?? {}) as Record<string, unknown>;
+
+        // Drop on delete zone
+        if (overId === 'delete-zone') {
+            if (activeData.type === 'canvas-element') {
+                dispatch({ type: 'ELEMENT_REMOVE', path: activeData.path as ElementPath });
+            }
+            return;
+        }
+
+        // Drop on a gap indicator → insert at specific index
+        if (overData.type === 'gap') {
+            const regionPath = overData.regionPath as ElementPath;
+            const toIndex = overData.index as number;
+
+            if (activeData.type === 'palette') {
+                const elementType = activeData.elementType as Layout2ElementType;
+                const element = createDefaultElement(elementType, {
+                    regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
+                });
+                dispatch({
+                    type: 'ELEMENT_ADD',
+                    parentPath: regionPath,
+                    element,
+                    index: toIndex,
+                });
+            } else if (activeData.type === 'canvas-element') {
+                dispatch({
+                    type: 'ELEMENT_MOVE',
+                    fromPath: activeData.path as ElementPath,
+                    toParentPath: regionPath,
+                    toIndex,
+                });
+            }
+            return;
+        }
+
+        // Drop from palette → create new element (fallback: append to region)
+        if (activeData.type === 'palette' && overData.type === 'region') {
+            const elementType = activeData.elementType as Layout2ElementType;
+            const element = createDefaultElement(elementType, {
+                regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
+            });
+            dispatch({
+                type: 'ELEMENT_ADD',
+                parentPath: overData.path as ElementPath,
+                element,
+            });
+            return;
+        }
+
+        // Move existing canvas element to a region (fallback: append)
+        if (activeData.type === 'canvas-element' && overData.type === 'region') {
+            dispatch({
+                type: 'ELEMENT_MOVE',
+                fromPath: activeData.path as ElementPath,
+                toParentPath: overData.path as ElementPath,
+                toIndex: 999,
+            });
+            return;
+        }
+    }, [dispatch]);
+
+    return (
+        <Section>
+            <SectionHeader
+                title="Layout Designer"
+                actions={
+                    <Button onClick={save}>
+                        <T>Save</T>
+                    </Button>
+                }
+            />
+            <SectionContent>
+                <DndContext
+                    sensors={sensors}
+                    collisionDetection={collisionDetection}
+                    onDragStart={handleDragStart}
+                    onDragEnd={handleDragEnd}
+                    onDragCancel={() => setActiveDragData(null)}
+                >
+                    <SidebarRight
+                        id="layoutDesigner2Settings"
+                        open={true}
+                        sidebar={
+                            <Box onMouseDown={e => e.stopPropagation()}>
+                                <LayoutDesigner2Sidebar />
+                            </Box>
+                        }
+                    >
+                        <Box sx={{ display: 'flex', height: '100%' }}>
+                            {/* Left sidebar: palette */}
+                            <Box sx={{
+                                width: 260,
+                                minWidth: 260,
+                                borderRight: 1,
+                                borderColor: 'divider',
+                                overflow: 'auto',
+                                bgcolor: 'background.paper',
+                            }}
+                                onMouseDown={e => e.stopPropagation()}
+                            >
+                                <LayoutDesigner2PaletteSidebar />
+                            </Box>
+                            {/* Center: canvas + bottom bar */}
+                            <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
+                                <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                                    <LayoutDesigner2Canvas />
+                                </Box>
+                                <LayoutDesigner2BottomBar />
+                            </Box>
+                        </Box>
+                    </SidebarRight>
+                    <DragOverlay>
+                        {activeDragData && (
+                            <Box sx={{
+                                px: 2,
+                                py: 0.5,
+                                bgcolor: 'background.paper',
+                                boxShadow: 3,
+                                borderRadius: 1,
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 1,
+                            }}>
+                                <Chip
+                                    label={
+                                        activeDragData.type === 'palette'
+                                            ? ELEMENT_TYPE_LABELS[activeDragData.elementType as Layout2ElementType]
+                                            : activeDragData.elementKey
+                                                ? ELEMENT_TYPE_LABELS[activeDragData.elementKey as Layout2ElementType]
+                                                : 'Element'
+                                    }
+                                    size="small"
+                                    color="primary"
+                                />
+                            </Box>
+                        )}
+                    </DragOverlay>
+                </DndContext>
+            </SectionContent>
+
+            <Dialog open={saveState.status !== 'idle'} sx={{ '& .MuiDialogContent-root': { minWidth: 400 } }}>
+                <DialogTitle>
+                    <T>Saving Layout</T>
+                </DialogTitle>
+                <DialogContent>
+                    {saveState.message}
+                    {saveState.errors.length > 0 && (
+                        <Alert severity="error" sx={{ mt: 2 }}>
+                            {saveState.errors.map((err, i) => <div key={i}>{err}</div>)}
+                        </Alert>
+                    )}
+                </DialogContent>
+                {(saveState.status === 'success' || saveState.status === 'error') && (
+                    <DialogActions>
+                        <Button onClick={resetSave}>
+                            <T>Continue Editing</T>
+                        </Button>
+                    </DialogActions>
+                )}
+            </Dialog>
+        </Section>
+    );
+}

@@ -8,6 +8,7 @@ import FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
 import FormSchema from "../forms/FormSchema.js";
 import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
 import LayoutSchema from "../layout/LayoutSchema.js";
+import Layout2Schema from "../layout2/Layout2Schema.js";
 import MenuSchema from "../menu/MenuSchema.js";
 import MicroserviceSchema from "../microservices/MicroserviceSchema.js";
 import PermissionSchema from "../permissions/PermissionSchema.js";
@@ -26,6 +27,7 @@ type SchemaRegistry = {
     view?: ViewSchema;
     nodeTypeMeta?: NodeTypeMetaSchema;
     layout?: LayoutSchema;
+    layout2?: Layout2Schema;
     layoutEmbedded?: LayoutEmbeddedSchema;
     menu?: MenuSchema;
     persona?: PersonaSchema;
@@ -115,6 +117,9 @@ class SchemaService {
                     break;
                 case "layout":
                     this._registry.layout = new LayoutSchema();
+                    break;
+                case "layout2":
+                    this._registry.layout2 = new Layout2Schema();
                     break;
                 case "layoutEmbedded":
                     this._registry.layoutEmbedded = new LayoutEmbeddedSchema();

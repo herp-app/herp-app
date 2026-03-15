@@ -153,6 +153,7 @@ const useFormOnChange = (callback: ListenerFunction) => {
 
 const useNotifyOnChange = (state: IFormState) => {
   useEffect(() => {
+    if (!state._hid) return;
     const set = onChangeListener.get(state._hid.toString());
     if (!set) return;
     for (const fn of set) fn(state);
@@ -587,29 +588,29 @@ const {
     Provider: FormProvider,
     useTrackedState: useFormState,
     useUpdate: useDispatch,
-} = createContainer<IFormState, (action: FormStateActions) => any, { 
+} = createContainer<IFormState, (action: FormStateActions) => any, {
     name: IFormState["name"];
     _hid: IFormState["_hid"];
-    layouts?: IFormState["layouts"];
+    layouts2?: IFormState["layouts2"];
     values: IValues;
     schema: ISchema;
     user: IUser;
     collaborationId?: string;
     formConfiguration?: Partial<IFormState["formConfiguration"]>;
 }>((props) => {
-    const { layouts, _hid, name, values, schema, user, collaborationId} = props;
+    const { layouts2, _hid, name, values, schema, user, collaborationId} = props;
 
     // Generate Form Schema with only fields appearing in the form
     let formSchema: ISchema = {};
     // Create only state for fields inside a form
-    const mainLayout = layouts?.find(layout => layout.for === undefined);
+    const mainLayout = layouts2?.find(layout => layout.for === undefined);
     if (mainLayout) {
-        for (const element of mainLayout.elements) {
-            if (!element.element) continue;
-            
+        for (const slot of mainLayout.slots) {
+            if (!slot.element) continue;
+
             // look in schema if element is available
             for (const [fieldName, field] of Object.entries(schema)) {
-                const elementHid = typeof element.element === "object" ? element.element._hid.toString() : element.element.toString();
+                const elementHid = typeof slot.element === "object" ? slot.element._hid.toString() : slot.element.toString();
                 if (field._hid === elementHid) {
                     formSchema[fieldName] = field;
                 }
@@ -629,7 +630,7 @@ const {
     }
     
     const state: IFormState = {
-        layouts, 
+        layouts2,
         _hid, 
         name, 
         liveChanges: [],

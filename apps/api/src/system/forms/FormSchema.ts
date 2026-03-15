@@ -40,7 +40,7 @@ export default class FormSchema extends Schema {
         }));
 
         // loading a configuration like a yml to build schema
-        this.setField("layouts", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "layouts")));
+        this.setField("layouts2", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "layouts2")));
     }
 
     /**

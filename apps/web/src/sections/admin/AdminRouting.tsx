@@ -5,6 +5,8 @@ import BundlesTableView from "./bundles/BundlesTableView";
 import FormCreateForm from "./designer/forms/FormCreateForm";
 import FormDesigner from "./designer/forms/FormDesigner";
 import MenuDesigner from "./designer/menus/MenuDesigner";
+import LayoutsListView from "./designer/layouts2/LayoutsListView";
+import LayoutDesigner2 from "./designer/layouts2/LayoutDesigner2";
 import WorkflowDesigner from "./designer/workflows/WorkflowDesigner";
 import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
@@ -40,11 +42,11 @@ export default function AdminRouting (props: Props) {
 
         case "formDesigner":
             return <FormDesigner />
+        case "formCreate":
+            return <FormCreateForm />
 
         case "menuDesigner":
             return <MenuDesigner />
-        case "formCreate":
-            return <FormCreateForm />
 
         case "services":
             return <ServicesTableView />
@@ -60,6 +62,13 @@ export default function AdminRouting (props: Props) {
 
         case "systemLogMessages":
             return <LogViewer />
+
+        case "layouts2":
+            return <LayoutsListView />
+        case "layoutDesigner2":
+            return <LayoutDesigner2 />
+        case "layout2AddTemplate":
+            return <LayoutDesigner2 createTemplate />
 
         default:
             return <AdminSection />
