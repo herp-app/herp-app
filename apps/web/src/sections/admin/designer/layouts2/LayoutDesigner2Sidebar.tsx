@@ -34,7 +34,7 @@ interface IPaletteItem {
     regionLayout?: 'stack' | 'grid';
 }
 
-const PALETTE_ITEMS: IPaletteItem[] = [
+export const PALETTE_ITEMS: IPaletteItem[] = [
     { type: 'region', icon: <TableRowsIcon />, label: 'Region (Stack)', description: 'A vertical stack region', regionLayout: 'stack' },
     { type: 'region', icon: <ViewColumnIcon />, label: 'Region (Grid)', description: 'A grid region with columns', regionLayout: 'grid' },
     { type: 'slot', icon: <CheckBoxOutlineBlankIcon />, label: 'Slot', description: 'A placeholder for external components' },
@@ -45,7 +45,9 @@ const PALETTE_ITEMS: IPaletteItem[] = [
     { type: 'fixToTop', icon: <VerticalAlignTopIcon />, label: 'Fix to Top', description: 'Pins a region to the top on scroll' },
 ];
 
-function PaletteItem({ item }: { item: IPaletteItem }) {
+export { type IPaletteItem };
+
+export function PaletteItem({ item }: { item: IPaletteItem }) {
     const paletteId = item.regionLayout ? `palette:${item.type}:${item.regionLayout}` : `palette:${item.type}`;
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
         id: paletteId,

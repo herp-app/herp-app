@@ -1,5 +1,5 @@
 import type { ILayout2Region, ILayout2Element, Layout2GridSpan } from 'herp-types';
-import { useCallback, useRef } from 'react';
+import React, { createContext, useCallback, useContext, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { getGap } from '../../../../components/layout2/layout2Utils';
@@ -23,6 +23,12 @@ import { LayoutFieldsetRaw } from '../../../../components/layout/components/Layo
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
 import _ from 'lodash';
+
+// ── Slot Render Context (pluggable by consumers) ─────────────────────
+
+/** When provided, slot elements delegate rendering to this callback */
+export type CanvasSlotRenderer = (slotData: { id: string; [key: string]: any }, path: ElementPath) => React.ReactNode;
+export const CanvasSlotContext = createContext<CanvasSlotRenderer | null>(null);
 
 // ── Icons for element types ───────────────────────────────────────────
 
@@ -320,6 +326,7 @@ function CanvasElement({ element, path, index }: {
     const data = getElementData(element);
     const dispatch = useLayoutDesigner2Dispatch();
     const { selectedPath, advancedMode } = useLayoutDesigner2State();
+    const slotRenderer = useContext(CanvasSlotContext);
     const isSelected = selectedPath && _.isEqual(selectedPath, path);
 
     const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
@@ -395,6 +402,9 @@ function CanvasElement({ element, path, index }: {
                     </Typography>
                 );
             case 'slot':
+                if (slotRenderer) {
+                    return slotRenderer(data, path);
+                }
                 return (
                     <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
                         {data.id}

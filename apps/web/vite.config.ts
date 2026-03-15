@@ -6,6 +6,9 @@ const API_PORT = Number(process.env.API_PORT ?? 5050);
 
 export default defineConfig({
   plugins: [react()],
+  optimizeDeps: {
+    include: ['use-context-selector'],
+  },
   server: {
     host: "127.0.0.1",
     port: 3000,

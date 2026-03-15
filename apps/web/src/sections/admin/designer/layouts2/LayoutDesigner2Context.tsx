@@ -1,6 +1,7 @@
 import type { ILayout2Region, ILayout2Element, ISchema, Layout2GridSpan } from 'herp-types';
-import React, { useCallback, useEffect } from 'react';
-import { createContainer } from 'react-tracked';
+import React, { useCallback, useContext, useEffect } from 'react';
+import { createContext as createSelectorContext, useContextSelector } from 'use-context-selector';
+import { createTrackedSelector } from 'react-tracked';
 import { produce } from 'immer';
 import { untrackDeep } from '../../../../utils/helper';
 import _ from 'lodash';
@@ -46,35 +47,35 @@ export type LayoutDesigner2Action =
     | { type: 'UNDO' }
     | { type: 'REDO' };
 
-const NON_HISTORY_ACTIONS = new Set<LayoutDesigner2Action['type']>([
+export const NON_HISTORY_ACTIONS = new Set<LayoutDesigner2Action['type']>([
     'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
 ]);
 
-// ── Helpers ───────────────────────────────────────────────────────────
+// ── Tree Helpers (exported for consumer composition) ─────────────────
 
 /** Get nested value from root using a path */
-function getByPath(root: any, path: ElementPath): any {
+export function getByPath(root: any, path: ElementPath): any {
     return _.get(root, path);
 }
 
 /** Set nested value using immer draft */
-function setByPath(draft: any, path: ElementPath, value: any) {
+export function setByPath(draft: any, path: ElementPath, value: any) {
     _.set(draft, path, value);
 }
 
 /** Get the elements array path from an element path (strip last index) */
-function parentElementsPath(elementPath: ElementPath): ElementPath {
+export function parentElementsPath(elementPath: ElementPath): ElementPath {
     // e.g. ["root", "elements", 2] → ["root", "elements"]
     return elementPath.slice(0, -1);
 }
 
 /** Get the element index from path */
-function elementIndex(elementPath: ElementPath): number {
+export function elementIndex(elementPath: ElementPath): number {
     return elementPath[elementPath.length - 1] as number;
 }
 
 /** Redistribute grid columns evenly for a given element count, totaling 12 */
-function redistributeColumns(count: number): Array<{ span: Layout2GridSpan }> {
+export function redistributeColumns(count: number): Array<{ span: Layout2GridSpan }> {
     if (count <= 0) return [];
     const base = Math.floor(12 / count) as Layout2GridSpan;
     const remainder = 12 - base * count;
@@ -84,7 +85,7 @@ function redistributeColumns(count: number): Array<{ span: Layout2GridSpan }> {
 }
 
 /** If the region at `path` is a grid, adjust its columns to match its element count */
-function adjustGridColumns(draft: any, regionPath: ElementPath) {
+export function adjustGridColumns(draft: any, regionPath: ElementPath) {
     const region = getByPath(draft, regionPath) as ILayout2Region | undefined;
     if (!region || region.layout !== 'grid' || !region.columns) return;
     const count = region.elements.length;
@@ -192,15 +193,15 @@ export const innerReducer = (state: ILayoutDesigner2State, action: LayoutDesigne
 
 // ── History ───────────────────────────────────────────────────────────
 
-interface IHistoryState<S> {
+export interface IHistoryState<S> {
     past: S[];
     present: S;
     future: S[];
 }
 
-const MAX_HISTORY = 50;
+export const MAX_HISTORY = 50;
 
-const historyReducer = (
+export const historyReducer = (
     historyState: IHistoryState<ILayoutDesigner2State>,
     action: LayoutDesigner2Action,
 ): IHistoryState<ILayoutDesigner2State> => {
@@ -245,18 +246,53 @@ const historyReducer = (
     }
 };
 
-// ── Container ─────────────────────────────────────────────────────────
+// ── Contexts (embeddable API) ────────────────────────────────────────
+//
+// Uses use-context-selector's createContext for state (enables fine-grained
+// proxy tracking via createTrackedSelector — identical to what createContainer
+// does internally). Dispatch uses plain React.createContext (stable ref).
+//
+// Consumers can provide these contexts from their own unified state to embed
+// layout2 components without any prop drilling or component changes.
 
 export interface ILayoutDesigner2ContextState extends ILayoutDesigner2State {
     canUndo: boolean;
     canRedo: boolean;
 }
 
-const {
-    Provider: LayoutDesigner2Provider,
-    useTrackedState: useTracked,
-    useUpdate: useDispatchRaw,
-} = createContainer<ILayoutDesigner2ContextState, (action: LayoutDesigner2Action) => any, {
+const defaultState: ILayoutDesigner2ContextState = {
+    root: { id: 'root', layout: 'stack', elements: [] },
+    name: '',
+    label: '',
+    bundle: '',
+    canUndo: false,
+    canRedo: false,
+};
+
+export const Layout2StateContext = createSelectorContext<ILayoutDesigner2ContextState>(defaultState);
+export const Layout2DispatchContext = React.createContext<(action: LayoutDesigner2Action) => void>(() => {});
+
+// Tracked state hook — proxy-based, only re-renders when accessed properties change
+const useLayout2Selector = <S,>(selector: (state: ILayoutDesigner2ContextState) => S): S =>
+    useContextSelector(Layout2StateContext, selector);
+
+const useLayoutDesigner2State = createTrackedSelector(useLayout2Selector);
+
+const useLayoutDesigner2Dispatch = () => {
+    const dispatch = useContext(Layout2DispatchContext);
+    return useCallback((action: LayoutDesigner2Action) => {
+        dispatch(untrackDeep(action));
+    }, [dispatch]);
+};
+
+// ── Standalone Provider ──────────────────────────────────────────────
+//
+// For the standalone layout2 designer. Manages its own useReducer + history.
+// Consumers (form designer, view designer) provide their own state via
+// Layout2StateContext.Provider + Layout2DispatchContext.Provider instead.
+
+function LayoutDesigner2Provider({ children, ...props }: {
+    children: React.ReactNode;
     root: ILayout2Region;
     name: string;
     label: string;
@@ -264,7 +300,7 @@ const {
     template?: boolean;
     _hid?: string;
     layoutSchema?: ISchema;
-}>((props) => {
+}) {
     const initialInner: ILayoutDesigner2State = {
         root: props.root,
         name: props.name,
@@ -289,17 +325,14 @@ const {
         canRedo: historyState.future.length > 0,
     };
 
-    return [exposedState, historyDispatch];
-});
-
-const useLayoutDesigner2State = () => useTracked();
-
-const useLayoutDesigner2Dispatch = () => {
-    const dispatch = useDispatchRaw();
-    return useCallback((action: LayoutDesigner2Action) => {
-        dispatch(untrackDeep(action));
-    }, [dispatch]);
-};
+    return (
+        <Layout2StateContext.Provider value={exposedState}>
+            <Layout2DispatchContext.Provider value={historyDispatch}>
+                {children}
+            </Layout2DispatchContext.Provider>
+        </Layout2StateContext.Provider>
+    );
+}
 
 // Keyboard shortcuts
 export const useLayoutDesigner2KeyboardShortcuts = () => {

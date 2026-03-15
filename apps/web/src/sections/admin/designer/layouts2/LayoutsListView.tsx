@@ -26,7 +26,7 @@ interface ILayout2Summary {
 
 // ── Mini Preview ─────────────────────────────────────────────────────
 
-function MiniRegion({ region, depth = 0 }: { region: ILayout2Region; depth?: number }) {
+export function MiniRegion({ region, depth = 0 }: { region: ILayout2Region; depth?: number }) {
     if (depth > 3) return null;
 
     const isGrid = region.layout === 'grid' && region.columns && region.columns.length > 0;

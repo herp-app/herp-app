@@ -3,7 +3,7 @@ import AdminSection from "./AdminSection";
 import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";
 import FormCreateForm from "./designer/forms/FormCreateForm";
-import FormDesigner from "./designer/forms/FormDesigner";
+import FormDesigner2 from "./designer/forms/FormDesigner2";
 import MenuDesigner from "./designer/menus/MenuDesigner";
 import LayoutsListView from "./designer/layouts2/LayoutsListView";
 import LayoutDesigner2 from "./designer/layouts2/LayoutDesigner2";
@@ -41,7 +41,7 @@ export default function AdminRouting (props: Props) {
             return <EntityManage />
 
         case "formDesigner":
-            return <FormDesigner />
+            return <FormDesigner2 />
         case "formCreate":
             return <FormCreateForm />
 
