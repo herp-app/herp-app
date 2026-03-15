@@ -127,7 +127,7 @@ export default function ViewKanbanBoard(props: Props) {
                                     item={item}
                                     column={column.name}
                                 >
-                                            <Display schema={configuration.entity.fields} values={item} layouts={kanban.cardDisplay.layouts} />
+                                            <Display schema={configuration.entity.fields} values={item} layouts2={kanban.cardDisplay.layouts2} />
                                             {kanban.itemActions && kanban.itemActions.length > 0 && !disableActions && <Box
                                                 sx={{
                                                     position: "absolute",

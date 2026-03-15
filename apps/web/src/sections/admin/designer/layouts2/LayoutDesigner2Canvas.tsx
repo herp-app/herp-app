@@ -1,6 +1,6 @@
 import type { ILayout2Region, ILayout2Element, Layout2GridSpan } from 'herp-types';
 import { useCallback, useRef } from 'react';
-import { Box, Chip, Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { getGap } from '../../../../components/layout2/layout2Utils';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
@@ -19,6 +19,9 @@ import {
     ELEMENT_TYPE_LABELS,
     type ElementPath,
 } from './LayoutDesigner2Context';
+import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
+import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
+import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
 import _ from 'lodash';
 
 // ── Icons for element types ───────────────────────────────────────────
@@ -217,17 +220,22 @@ function DroppableRegion({ region, path }: {
     const gap = getGap(region.gap);
     const direction = isGrid ? 'horizontal' as const : 'vertical' as const;
     const lastIdx = region.elements.length - 1;
+    const isEmpty = region.elements.length === 0;
 
     return (
         <Box
             ref={setNodeRef}
             sx={{
-                border: '1px dashed',
-                borderColor: isOver ? 'primary.main' : 'divider',
-                borderRadius: 1,
+                ...(isEmpty ? {
+                    border: '1px dashed',
+                    borderColor: isOver ? 'primary.main' : 'divider',
+                    borderRadius: 1,
+                    p: 1,
+                    minHeight: 48,
+                } : {
+                    minHeight: 0,
+                }),
                 bgcolor: isOver ? 'action.hover' : 'transparent',
-                p: 1,
-                minHeight: 48,
                 transition: 'all 0.15s ease',
             }}
         >
@@ -311,7 +319,7 @@ function CanvasElement({ element, path, index }: {
     const key = getElementKey(element);
     const data = getElementData(element);
     const dispatch = useLayoutDesigner2Dispatch();
-    const { selectedPath } = useLayoutDesigner2State();
+    const { selectedPath, advancedMode } = useLayoutDesigner2State();
     const isSelected = selectedPath && _.isEqual(selectedPath, path);
 
     const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
@@ -332,48 +340,52 @@ function CanvasElement({ element, path, index }: {
             case 'tabs':
                 return (
                     <Box sx={{ mt: 0.5 }}>
-                        {data.props.tabs.map((tab: any, tabIdx: number) => (
-                            <Box key={tab.id} sx={{ mb: 0.5 }}>
-                                <Chip label={tab.label} size="small" variant="outlined" sx={{ mb: 0.5 }} />
-                                <DroppableRegion
-                                    region={tab.region}
-                                    path={[...path, key, 'props', 'tabs', tabIdx, 'region']}
-                                />
-                            </Box>
-                        ))}
+                        <LayoutTabsRaw
+                            label="designer-tabs"
+                            tabButtons={data.props.tabs.map((tab: any) => ({ label: tab.label, errors: 0 }))}
+                            tabPanels={data.props.tabs.map((tab: any, tabIdx: number) => ({
+                                label: tab.label,
+                                children: (
+                                    <DroppableRegion
+                                        region={tab.region}
+                                        path={[...path, key, 'props', 'tabs', tabIdx, 'region']}
+                                    />
+                                ),
+                            }))}
+                        />
                     </Box>
                 );
             case 'collapse':
                 return (
                     <Box sx={{ mt: 0.5 }}>
-                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                            {data.props.title} {data.props.defaultOpen ? '(open)' : '(closed)'}
-                        </Typography>
-                        <DroppableRegion
-                            region={data.props.region}
-                            path={[...path, key, 'props', 'region']}
-                        />
+                        <LayoutFieldsetRaw _hid="" label={data.props.title} collapsed={!data.props.defaultOpen}>
+                            <DroppableRegion
+                                region={data.props.region}
+                                path={[...path, key, 'props', 'region']}
+                            />
+                        </LayoutFieldsetRaw>
                     </Box>
                 );
             case 'fieldset':
                 return (
                     <Box sx={{ mt: 0.5 }}>
-                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                            {data.props.label}
-                        </Typography>
-                        <DroppableRegion
-                            region={data.props.region}
-                            path={[...path, key, 'props', 'region']}
-                        />
+                        <LayoutFieldsetRaw _hid="" label={data.props.label}>
+                            <DroppableRegion
+                                region={data.props.region}
+                                path={[...path, key, 'props', 'region']}
+                            />
+                        </LayoutFieldsetRaw>
                     </Box>
                 );
             case 'fixToTop':
                 return (
                     <Box sx={{ mt: 0.5 }}>
-                        <DroppableRegion
-                            region={data.props.region}
-                            path={[...path, key, 'props', 'region']}
-                        />
+                        <LayoutFixToTop enable={true}>
+                            <DroppableRegion
+                                region={data.props.region}
+                                path={[...path, key, 'props', 'region']}
+                            />
+                        </LayoutFixToTop>
                     </Box>
                 );
             case 'heading':
@@ -402,33 +414,35 @@ function CanvasElement({ element, path, index }: {
             onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path }); }}
             sx={{
                 border: '1px solid',
-                borderColor: isSelected ? 'primary.main' : 'divider',
+                borderColor: isSelected ? 'primary.main' : advancedMode ? 'divider' : 'transparent',
                 borderRadius: 1,
                 bgcolor: isDragging ? 'action.disabledBackground' : 'background.paper',
                 opacity: isDragging ? 0.4 : 1,
-                p: 1,
+                p: advancedMode ? 1 : 0.5,
                 cursor: 'grab',
                 '&:hover:not(:has(.canvas-element:hover))': {
-                    borderColor: 'grey.400',
+                    borderColor: isSelected ? 'primary.main' : 'grey.400',
                     bgcolor: 'action.hover',
                 },
                 transition: 'all 0.15s ease',
             }}
         >
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
-                {key === 'region'
-                    ? (data.layout === 'grid' ? <ViewColumnIcon fontSize="small" /> : <TableRowsIcon fontSize="small" />)
-                    : ELEMENT_ICONS[key]
-                }
-                <Typography variant="caption" sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                    {ELEMENT_TYPE_LABELS[key]}
-                </Typography>
-                {key === 'region' && (
-                    <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                        {data.id} ({data.layout}{data.layout === 'grid' && data.columns ? ` ${data.columns.map((c: any) => c.span).join('-')}` : ''})
+            {advancedMode && (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    {key === 'region'
+                        ? (data.layout === 'grid' ? <ViewColumnIcon fontSize="small" /> : <TableRowsIcon fontSize="small" />)
+                        : ELEMENT_ICONS[key]
+                    }
+                    <Typography variant="caption" sx={{ fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                        {ELEMENT_TYPE_LABELS[key]}
                     </Typography>
-                )}
-            </Box>
+                    {key === 'region' && (
+                        <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                            {data.id} ({data.layout}{data.layout === 'grid' && data.columns ? ` ${data.columns.map((c: any) => c.span).join('-')}` : ''})
+                        </Typography>
+                    )}
+                </Box>
+            )}
             {renderInner()}
         </Box>
     );
@@ -437,7 +451,7 @@ function CanvasElement({ element, path, index }: {
 // ── Main Canvas Export ────────────────────────────────────────────────
 
 export default function LayoutDesigner2Canvas() {
-    const { root } = useLayoutDesigner2State();
+    const { root, selectedPath } = useLayoutDesigner2State();
     const dispatch = useLayoutDesigner2Dispatch();
 
     return (
@@ -445,14 +459,18 @@ export default function LayoutDesigner2Canvas() {
             onClick={() => dispatch({ type: 'DESELECT' })}
             sx={{ p: 2, height: '100%', overflow: 'auto' }}
         >
-            <Box sx={{
-                border: '2px solid',
-                borderColor: 'divider',
-                borderRadius: 2,
-                p: 2,
-                bgcolor: 'background.default',
-                minHeight: 200,
-            }}>
+            <Box
+                onClick={(e) => { e.stopPropagation(); dispatch({ type: 'SELECT', path: ['root'] }); }}
+                sx={{
+                    border: '2px solid',
+                    borderColor: selectedPath?.length === 1 && selectedPath[0] === 'root' ? 'primary.main' : 'divider',
+                    borderRadius: 2,
+                    p: 2,
+                    bgcolor: 'background.default',
+                    minHeight: 200,
+                    cursor: 'pointer',
+                }}
+            >
                 <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
                     Root ({root.layout}{root.gap ? `, gap: ${root.gap}` : ''})
                 </Typography>

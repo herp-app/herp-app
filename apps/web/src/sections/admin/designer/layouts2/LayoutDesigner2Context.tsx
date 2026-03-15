@@ -21,6 +21,7 @@ export interface ILayoutDesigner2State {
     _hid?: string;
     selectedPath?: ElementPath;
     layoutSchema?: ISchema;
+    advancedMode?: boolean;
 }
 
 // ── Actions ───────────────────────────────────────────────────────────
@@ -40,12 +41,13 @@ export type LayoutDesigner2Action =
     | { type: 'SELECT'; path: ElementPath }
     | { type: 'DESELECT' }
     | { type: 'SET_SCHEMA'; schema: ISchema }
+    | { type: 'TOGGLE_ADVANCED' }
     // History
     | { type: 'UNDO' }
     | { type: 'REDO' };
 
 const NON_HISTORY_ACTIONS = new Set<LayoutDesigner2Action['type']>([
-    'SELECT', 'DESELECT', 'SET_SCHEMA', 'UNDO', 'REDO',
+    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
 ]);
 
 // ── Helpers ───────────────────────────────────────────────────────────
@@ -178,6 +180,10 @@ export const innerReducer = (state: ILayoutDesigner2State, action: LayoutDesigne
             }
             case 'SET_SCHEMA': {
                 draft.layoutSchema = action.schema;
+                break;
+            }
+            case 'TOGGLE_ADVANCED': {
+                draft.advancedMode = !draft.advancedMode;
                 break;
             }
         }

@@ -11,7 +11,7 @@ interface IFieldDocumentContentWidgetConfiguration extends IValues {
 
 function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentContentWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const { layouts } = useDisplayState();
+    const { layouts2 } = useDisplayState();
 
     if (typeof value !== "object") {
         return null;
@@ -22,7 +22,7 @@ function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
         {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <Typography variant="h6" component="h2">
             <T>{field.label}</T>
         </Typography>}
-        <DisplayFieldsLayer schema={field.fields} values={value} layouts={layouts} layoutElementId={field._hid} />
+        <DisplayFieldsLayer schema={field.fields} values={value} layouts2={layouts2} layoutElementId={field._hid} />
     </div>;
 }
 

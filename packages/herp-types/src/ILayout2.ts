@@ -2,7 +2,7 @@ import { HerpId, IValues } from "./general.js";
 
 // ── Grid ──────────────────────────────────────────────────────────────
 export type Layout2GridSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
-export type Layout2GapSize = "xs" | "sm" | "md" | "lg" | "xl";
+export type Layout2GapSize = "none" | "xs" | "sm" | "md" | "lg" | "xl";
 export type Layout2LayoutMode = "stack" | "grid";
 
 // ── Region ────────────────────────────────────────────────────────────

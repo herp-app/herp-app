@@ -5,6 +5,7 @@ import { useDraggable } from '@dnd-kit/core';
 import { getUntrackedObject } from 'react-tracked';
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
+import TuneIcon from '@mui/icons-material/Tune';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';
@@ -88,7 +89,7 @@ function PaletteItem({ item }: { item: IPaletteItem }) {
 // ── Left Sidebar: Palette + Undo/Redo ────────────────────────────────
 
 export function LayoutDesigner2PaletteSidebar() {
-    const { canUndo, canRedo } = useLayoutDesigner2State();
+    const { canUndo, canRedo, advancedMode } = useLayoutDesigner2State();
     const dispatch = useLayoutDesigner2Dispatch();
 
     return (
@@ -96,6 +97,15 @@ export function LayoutDesigner2PaletteSidebar() {
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Typography variant="subtitle2"><T>Layout Elements</T></Typography>
                 <Box>
+                    <Tooltip title="Advanced mode">
+                        <IconButton
+                            size="small"
+                            onClick={() => dispatch({ type: 'TOGGLE_ADVANCED' })}
+                            color={advancedMode ? 'primary' : 'default'}
+                        >
+                            <TuneIcon fontSize="small" />
+                        </IconButton>
+                    </Tooltip>
                     <Tooltip title="Undo (Ctrl+Z)">
                         <span>
                             <IconButton size="small" disabled={!canUndo} onClick={() => dispatch({ type: 'UNDO' })}>

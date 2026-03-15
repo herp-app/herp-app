@@ -29,7 +29,7 @@ const layoutModeField = {
 
 const gapField = {
     type: "field" as const, fieldType: "enumeration" as const, bundle: B, name: "gap", label: "Gap", optional: true,
-    items: { xs: "XS", sm: "SM", md: "MD", lg: "LG", xl: "XL" },
+    items: { none: "None", xs: "XS", sm: "SM", md: "MD", lg: "LG", xl: "XL" },
 };
 
 const columnsField: IFieldMultiple = {

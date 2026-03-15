@@ -15,7 +15,7 @@ import {
 } from './LayoutDesigner2Context';
 import _ from 'lodash';
 
-const GAP_OPTIONS: Layout2GapSize[] = ['xs', 'sm', 'md', 'lg', 'xl'];
+const GAP_OPTIONS: Layout2GapSize[] = ['none', 'xs', 'sm', 'md', 'lg', 'xl'];
 const LAYOUT_OPTIONS: Layout2LayoutMode[] = ['stack', 'grid'];
 
 // ── Region Settings ───────────────────────────────────────────────────

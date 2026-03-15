@@ -69,11 +69,9 @@ export default function Layout2({ elements, configuration, forElement }: Props) 
     }
     const root = config.layout.root;
     const slotMap = buildSlotMap(elements, config);
-    
-    console.log("")
 
     return <>
-        <HtmlComment text='Layout2' />
+        <HtmlComment text={`Layout2 -- ${config.layout.label}`} />
         <Layout2Region region={root} slotMap={slotMap} />
     </>
 }
