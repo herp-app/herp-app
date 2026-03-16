@@ -44,6 +44,8 @@ export interface IFormDesigner2State {
     subLayouts: Record<string, {
         root: ILayout2Region;
         meta: { name: string; label: string; _hid?: string };
+        templateLayoutHid?: string;
+        templateLayoutLabel?: string;
     }>;
 
     // Fields
@@ -92,6 +94,12 @@ export type FormDesigner2Action =
     // Template
     | { type: 'SET_LAYOUT_TEMPLATE'; templateLayoutHid: string; root: ILayout2Region; label?: string }
     | { type: 'CLEAR_LAYOUT_TEMPLATE' }
+    // Sub-layout template
+    | { type: 'SET_SUB_LAYOUT_TEMPLATE'; fieldHid: string; templateLayoutHid: string; root: ILayout2Region; label?: string }
+    | { type: 'CLEAR_SUB_LAYOUT_TEMPLATE'; fieldHid: string }
+    // Sub-layout selection (non-history)
+    | { type: 'SUB_LAYOUT_SELECT'; fieldHid: string; path: ElementPath }
+    | { type: 'SUB_LAYOUT_DESELECT' }
     // UI (non-history)
     | { type: 'EDIT_FIELD'; id: string }
     | { type: 'CLOSE_EDIT_FIELD' }
@@ -101,6 +109,7 @@ export type FormDesigner2Action =
 const NON_HISTORY_FORM_ACTIONS = new Set<string>([
     'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
     'EDIT_FIELD', 'CLOSE_EDIT_FIELD', 'SET_ACTIVE_SUB_LAYOUT',
+    'SUB_LAYOUT_SELECT', 'SUB_LAYOUT_DESELECT',
 ]);
 
 // Layout2 action types that should be delegated to innerReducer
@@ -172,8 +181,10 @@ export const formDesigner2InnerReducer = (
             layoutSchema: newLayout2State.layoutSchema,
             selectedPath: newLayout2State.selectedPath,
             advancedMode: newLayout2State.advancedMode,
-            // SELECT clears editFieldById for mutual exclusivity
-            ...(action.type === 'SELECT' ? { editFieldById: undefined } : {}),
+            // SELECT clears editFieldById + activeSubLayout for mutual exclusivity
+            ...(action.type === 'SELECT' ? { editFieldById: undefined, activeSubLayout: undefined } : {}),
+            // DESELECT clears activeSubLayout
+            ...(action.type === 'DESELECT' ? { activeSubLayout: undefined } : {}),
         };
     }
 
@@ -314,6 +325,8 @@ export const formDesigner2InnerReducer = (
             case 'SUB_LAYOUT_UPDATE': {
                 const sub = draft.subLayouts[action.fieldHid];
                 if (sub) {
+                    // Block mutations when sub-layout uses a template
+                    if (sub.templateLayoutHid) break;
                     const subLayout2State: ILayoutDesigner2State = {
                         root: sub.root,
                         name: sub.meta.name,
@@ -369,6 +382,16 @@ export const formDesigner2InnerReducer = (
                 draft.activeSubLayout = action.fieldHid;
                 break;
             }
+            case 'SUB_LAYOUT_SELECT': {
+                draft.activeSubLayout = action.fieldHid;
+                draft.selectedPath = action.path;
+                delete draft.editFieldById;
+                break;
+            }
+            case 'SUB_LAYOUT_DESELECT': {
+                delete draft.selectedPath;
+                break;
+            }
 
             // ── Template ──────────────────────────────────────────────
             case 'SET_LAYOUT_TEMPLATE': {
@@ -387,6 +410,31 @@ export const formDesigner2InnerReducer = (
                 draft.slotAssignments = {};
                 delete draft.selectedPath;
                 delete draft.editFieldById;
+                break;
+            }
+
+            // ── Sub-layout template ──────────────────────────────────
+            case 'SET_SUB_LAYOUT_TEMPLATE': {
+                const sub = draft.subLayouts[action.fieldHid];
+                if (sub) {
+                    sub.templateLayoutHid = action.templateLayoutHid;
+                    sub.templateLayoutLabel = action.label;
+                    sub.root = action.root;
+                }
+                // Clear sub-slot assignments for this sub-layout
+                draft.subSlotAssignments[action.fieldHid] = {};
+                delete draft.selectedPath;
+                break;
+            }
+            case 'CLEAR_SUB_LAYOUT_TEMPLATE': {
+                const sub = draft.subLayouts[action.fieldHid];
+                if (sub) {
+                    delete sub.templateLayoutHid;
+                    delete sub.templateLayoutLabel;
+                    sub.root = { id: 'root', layout: 'stack', gap: 'sm', elements: [] };
+                }
+                draft.subSlotAssignments[action.fieldHid] = {};
+                delete draft.selectedPath;
                 break;
             }
         }
@@ -495,7 +543,8 @@ function extractLayout2View(state: IFormDesigner2ContextState): ILayoutDesigner2
         template: state.layoutMeta.template,
         _hid: state.layoutMeta._hid,
         layoutSchema: state.layoutSchema,
-        selectedPath: state.selectedPath,
+        // Only show selectedPath in main canvas when no sub-layout is active
+        selectedPath: state.activeSubLayout ? undefined : state.selectedPath,
         advancedMode: state.advancedMode,
         canUndo: state.canUndo,
         canRedo: state.canRedo,
@@ -508,7 +557,7 @@ function FormDesigner2Provider({ children, ...props }: {
     children: React.ReactNode;
     root: ILayout2Region;
     layoutMeta: { name: string; label: string; bundle: string; _hid?: string; template?: boolean };
-    subLayouts?: Record<string, { root: ILayout2Region; meta: { name: string; label: string; _hid?: string } }>;
+    subLayouts?: Record<string, { root: ILayout2Region; meta: { name: string; label: string; _hid?: string }; templateLayoutHid?: string; templateLayoutLabel?: string }>;
     elements: IFormDesignerFieldConfiguration[];
     slotAssignments: Record<string, string[]>;
     subSlotAssignments?: Record<string, Record<string, string[]>>;

@@ -13,8 +13,7 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import type { ILayout2, ILayout2Region } from 'herp-types';
-import { Box, Button, Card, CardActionArea, CardContent, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Alert, Typography } from '@mui/material';
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Alert } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import Section from '../../../../ui/section/Section';
@@ -24,8 +23,6 @@ import SidebarRight from '../../../../ui/SidebarRight';
 import T from '../../../../components/translation/Translation';
 import { FormProvider } from '../../../../components/forms/formContext/FormContext';
 import { useUserState } from '../../../../components/user/UserContext';
-import { getHid } from '../../../../utils/helper';
-import useConfiguration from '../../../../utils/useConfiguration';
 import {
     useLayoutDesigner2KeyboardShortcuts,
     createDefaultElement,
@@ -33,14 +30,13 @@ import {
     type ElementPath,
     type Layout2ElementType,
 } from '../layouts2/LayoutDesigner2Context';
-import LayoutDesigner2BottomBar from '../layouts2/LayoutDesigner2BottomBar';
-import { MiniRegion } from '../layouts2/LayoutsListView';
 import { useFormDesigner2State, useFormDesigner2Dispatch } from './FormDesigner2Context';
 import FormDesigner2Canvas from './FormDesigner2Canvas';
 import FormDesigner2LeftSidebar from './FormDesigner2LeftSidebar';
 import FormDesigner2RightSidebar from './FormDesigner2RightSidebar';
 import FormDesigner2SidebarFormEdit from './FormDesigner2SidebarFormEdit';
 import useFormDesigner2Save from './useFormDesigner2Save';
+import LayoutChooserModal from './LayoutChooserModal';
 
 export default function FormDesigner2Ui({ onSaveComplete }: {
     onSaveComplete: () => void;
@@ -136,19 +132,23 @@ export default function FormDesigner2Ui({ onSaveComplete }: {
         }
 
         // Layout element drags: same logic as LayoutDesigner2
+        // Also match sub-layout prefixed IDs (sub:X:drop:..., sub:X:gap:...)
+        const isLayoutDropId = (id: string) => id.startsWith('drop:') || /^sub:[^:]+:drop:/.test(id);
+        const isLayoutGapId = (id: string) => id.startsWith('gap:') || /^sub:[^:]+:gap:/.test(id);
+
         const isInRect = (r: { left: number; top: number; width: number; height: number }) =>
             pointer.x >= r.left && pointer.x <= r.left + r.width &&
             pointer.y >= r.top && pointer.y <= r.top + r.height;
 
         const containers = args.droppableContainers.filter(c => {
             const id = String(c.id);
-            return id.startsWith('drop:') || id.startsWith('gap:');
+            return isLayoutDropId(id) || isLayoutGapId(id);
         });
 
         let innermostRegion: { id: string | number; data: any; area: number } | null = null;
         for (const container of containers) {
             const id = String(container.id);
-            if (!id.startsWith('drop:')) continue;
+            if (!isLayoutDropId(id)) continue;
             const rect = container.rect.current;
             if (!rect || !isInRect(rect)) continue;
             const area = rect.width * rect.height;
@@ -161,7 +161,7 @@ export default function FormDesigner2Ui({ onSaveComplete }: {
         let closestGapDist = Infinity;
         for (const container of containers) {
             const id = String(container.id);
-            if (!id.startsWith('gap:')) continue;
+            if (!isLayoutGapId(id)) continue;
             const rect = container.rect.current;
             if (!rect) continue;
             const cx = rect.left + rect.width / 2;
@@ -195,13 +195,25 @@ export default function FormDesigner2Ui({ onSaveComplete }: {
         if (!over || !active.data.current) return;
 
         const activeData = active.data.current as Record<string, unknown>;
+        const activeId = String(active.id);
         const overId = String(over.id);
         const overData = (over.data.current ?? {}) as Record<string, unknown>;
+
+        // Helper: parse sub-layout prefix from DnD ID
+        const parseSubPrefix = (id: string) => {
+            const m = id.match(/^sub:([^:]+):(.+)$/);
+            return m ? { fieldHid: m[1], innerId: m[2] } : { fieldHid: undefined, innerId: id };
+        };
 
         // Drop on delete zone
         if (overId === 'delete-zone') {
             if (activeData.type === 'canvas-element') {
-                dispatch({ type: 'ELEMENT_REMOVE', path: activeData.path as ElementPath });
+                const { fieldHid } = parseSubPrefix(activeId);
+                if (fieldHid) {
+                    dispatch({ type: 'SUB_LAYOUT_UPDATE', fieldHid, action: { type: 'ELEMENT_REMOVE', path: activeData.path as ElementPath } });
+                } else {
+                    dispatch({ type: 'ELEMENT_REMOVE', path: activeData.path as ElementPath });
+                }
             }
             if (activeData.type === 'slot-field') {
                 dispatch({
@@ -445,6 +457,7 @@ export default function FormDesigner2Ui({ onSaveComplete }: {
 
         // Layout palette element → gap indicator
         if (overData.type === 'gap') {
+            const { fieldHid: overFieldHid } = parseSubPrefix(overId);
             const regionPath = overData.regionPath as ElementPath;
             const toIndex = overData.index as number;
 
@@ -453,36 +466,52 @@ export default function FormDesigner2Ui({ onSaveComplete }: {
                 const element = createDefaultElement(elementType, {
                     regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
                 });
-                dispatch({ type: 'ELEMENT_ADD', parentPath: regionPath, element, index: toIndex });
+                if (overFieldHid) {
+                    dispatch({ type: 'SUB_LAYOUT_UPDATE', fieldHid: overFieldHid, action: { type: 'ELEMENT_ADD', parentPath: regionPath, element, index: toIndex } });
+                } else {
+                    dispatch({ type: 'ELEMENT_ADD', parentPath: regionPath, element, index: toIndex });
+                }
             } else if (activeData.type === 'canvas-element') {
-                dispatch({
-                    type: 'ELEMENT_MOVE',
-                    fromPath: activeData.path as ElementPath,
-                    toParentPath: regionPath,
-                    toIndex,
-                });
+                const { fieldHid: activeFieldHid } = parseSubPrefix(activeId);
+                // Only allow moves within same context
+                if (activeFieldHid === overFieldHid) {
+                    if (overFieldHid) {
+                        dispatch({ type: 'SUB_LAYOUT_UPDATE', fieldHid: overFieldHid, action: { type: 'ELEMENT_MOVE', fromPath: activeData.path as ElementPath, toParentPath: regionPath, toIndex } });
+                    } else {
+                        dispatch({ type: 'ELEMENT_MOVE', fromPath: activeData.path as ElementPath, toParentPath: regionPath, toIndex });
+                    }
+                }
             }
             return;
         }
 
         // Layout palette → region (fallback: append)
         if (activeData.type === 'palette' && overData.type === 'region') {
+            const { fieldHid: overFieldHid } = parseSubPrefix(overId);
             const elementType = activeData.elementType as Layout2ElementType;
             const element = createDefaultElement(elementType, {
                 regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
             });
-            dispatch({ type: 'ELEMENT_ADD', parentPath: overData.path as ElementPath, element });
+            if (overFieldHid) {
+                dispatch({ type: 'SUB_LAYOUT_UPDATE', fieldHid: overFieldHid, action: { type: 'ELEMENT_ADD', parentPath: overData.path as ElementPath, element } });
+            } else {
+                dispatch({ type: 'ELEMENT_ADD', parentPath: overData.path as ElementPath, element });
+            }
             return;
         }
 
         // Move canvas element to region (fallback: append)
         if (activeData.type === 'canvas-element' && overData.type === 'region') {
-            dispatch({
-                type: 'ELEMENT_MOVE',
-                fromPath: activeData.path as ElementPath,
-                toParentPath: overData.path as ElementPath,
-                toIndex: 999,
-            });
+            const { fieldHid: overFieldHid } = parseSubPrefix(overId);
+            const { fieldHid: activeFieldHid } = parseSubPrefix(activeId);
+            // Only allow moves within same context
+            if (activeFieldHid === overFieldHid) {
+                if (overFieldHid) {
+                    dispatch({ type: 'SUB_LAYOUT_UPDATE', fieldHid: overFieldHid, action: { type: 'ELEMENT_MOVE', fromPath: activeData.path as ElementPath, toParentPath: overData.path as ElementPath, toIndex: 999 } });
+                } else {
+                    dispatch({ type: 'ELEMENT_MOVE', fromPath: activeData.path as ElementPath, toParentPath: overData.path as ElementPath, toIndex: 999 });
+                }
+            }
             return;
         }
     }, [dispatch, formConfiguration]);
@@ -564,7 +593,6 @@ export default function FormDesigner2Ui({ onSaveComplete }: {
                                         <FormDesigner2Canvas />
                                     </Box>
                                 </FormProvider>
-                                {!isTemplateMode && <LayoutDesigner2BottomBar />}
                             </Box>
                         </Box>
                     </SidebarRight>
@@ -638,112 +666,18 @@ export default function FormDesigner2Ui({ onSaveComplete }: {
                 open={layoutChooserOpen}
                 onClose={() => setLayoutChooserOpen(false)}
                 currentTemplateHid={templateLayoutHid}
+                onSelectTemplate={(template) => {
+                    dispatch({
+                        type: 'SET_LAYOUT_TEMPLATE',
+                        templateLayoutHid: template._hid.toString(),
+                        root: template.root,
+                        label: template.label,
+                    });
+                }}
+                onSelectCustom={() => {
+                    dispatch({ type: 'CLEAR_LAYOUT_TEMPLATE' });
+                }}
             />
         </Section>
-    );
-}
-
-// ── Layout Chooser Modal ─────────────────────────────────────────────
-
-function LayoutChooserModal({ open, onClose, currentTemplateHid }: {
-    open: boolean;
-    onClose: () => void;
-    currentTemplateHid?: string;
-}) {
-    const dispatch = useFormDesigner2Dispatch();
-    const { data: layouts } = useConfiguration<ILayout2[]>('/layouts2');
-    const templates = (layouts ?? []).filter(l => l.template);
-
-    const handleSelectTemplate = (template: ILayout2) => {
-        dispatch({
-            type: 'SET_LAYOUT_TEMPLATE',
-            templateLayoutHid: template._hid.toString(),
-            root: template.root,
-            label: template.label,
-        });
-        onClose();
-    };
-
-    const handleSelectCustom = () => {
-        dispatch({ type: 'CLEAR_LAYOUT_TEMPLATE' });
-        onClose();
-    };
-
-    return (
-        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-            <DialogTitle><T>Configure your Layout</T></DialogTitle>
-            <DialogContent>
-                <Box sx={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
-                    gap: 2,
-                    pt: 1,
-                }}>
-                    {templates.map(template => (
-                        <Card
-                            key={template._hid.toString()}
-                            variant="outlined"
-                            sx={{
-                                cursor: 'pointer',
-                                borderColor: currentTemplateHid === template._hid.toString() ? 'primary.main' : 'divider',
-                                borderWidth: currentTemplateHid === template._hid.toString() ? 2 : 1,
-                                '&:hover': { borderColor: 'primary.main', boxShadow: 2 },
-                                transition: 'all 0.15s ease',
-                            }}
-                        >
-                            <CardActionArea onClick={() => handleSelectTemplate(template)}>
-                                <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                                    <Box sx={{ p: 1, border: '1px solid', borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', mb: 1.5 }}>
-                                        <MiniRegion region={template.root} />
-                                    </Box>
-                                    <Typography variant="subtitle2" noWrap>
-                                        {template.label}
-                                    </Typography>
-                                </CardContent>
-                            </CardActionArea>
-                        </Card>
-                    ))}
-
-                    {/* Custom layout option */}
-                    <Card
-                        variant="outlined"
-                        sx={{
-                            cursor: 'pointer',
-                            borderColor: !currentTemplateHid ? 'primary.main' : 'divider',
-                            borderWidth: !currentTemplateHid ? 2 : 1,
-                            '&:hover': { borderColor: 'primary.main', boxShadow: 2 },
-                            transition: 'all 0.15s ease',
-                        }}
-                    >
-                        <CardActionArea onClick={handleSelectCustom}>
-                            <CardContent sx={{ p: 2, '&:last-child': { pb: 2 } }}>
-                                <Box sx={{
-                                    p: 1,
-                                    border: '1px solid',
-                                    borderColor: 'divider',
-                                    borderRadius: 1,
-                                    bgcolor: 'background.default',
-                                    mb: 1.5,
-                                    minHeight: 40,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                }}>
-                                    <Typography variant="caption" sx={{ color: 'text.disabled' }}>
-                                        <T>use Form Designer</T>
-                                    </Typography>
-                                </Box>
-                                <Typography variant="subtitle2" noWrap>
-                                    <T>Custom Layout</T>
-                                </Typography>
-                            </CardContent>
-                        </CardActionArea>
-                    </Card>
-                </Box>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}><T>Cancel</T></Button>
-            </DialogActions>
-        </Dialog>
     );
 }

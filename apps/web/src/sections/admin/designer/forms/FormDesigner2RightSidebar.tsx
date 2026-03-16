@@ -8,9 +8,10 @@ import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import { useFormDesigner2State, useFormDesigner2Dispatch } from './FormDesigner2Context';
 import LayoutDesigner2ElementSettings from '../layouts2/LayoutDesigner2ElementSettings';
+import SubLayoutContextBridge from './fieldDesignerWidgets/SubLayoutContextBridge';
 
 export default function FormDesigner2RightSidebar() {
-    const { selectedPath, editFieldById } = useFormDesigner2State();
+    const { selectedPath, editFieldById, activeSubLayout } = useFormDesigner2State();
 
     // Field edit takes priority
     if (editFieldById) {
@@ -19,7 +20,7 @@ export default function FormDesigner2RightSidebar() {
 
     // Layout element selected
     if (selectedPath) {
-        return (
+        const settings = (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase' }}>
                     <T>Element Settings</T>
@@ -27,6 +28,17 @@ export default function FormDesigner2RightSidebar() {
                 <LayoutDesigner2ElementSettings />
             </Box>
         );
+
+        // Wrap in sub-layout context bridge when editing a sub-layout element
+        if (activeSubLayout) {
+            return (
+                <SubLayoutContextBridge fieldHid={activeSubLayout}>
+                    {settings}
+                </SubLayoutContextBridge>
+            );
+        }
+
+        return settings;
     }
 
     // Nothing selected

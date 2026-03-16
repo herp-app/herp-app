@@ -13,6 +13,7 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import getFieldDataEmpty from '../../fields/fieldsEmptyData';
 import { useFormDesigner2State, useFormDesigner2Dispatch } from './FormDesigner2Context';
 import { PALETTE_ITEMS, PaletteItem } from '../layouts2/LayoutDesigner2Sidebar';
+import { DeleteDropZone } from '../layouts2/LayoutDesigner2BottomBar';
 import { SYSTEM_FIELD_NAMES } from './FormDesignerSidbarExistingField';
 
 // ── Tabs ──────────────────────────────────────────────────────────────
@@ -77,6 +78,10 @@ export default function FormDesigner2LeftSidebar({ onOpenLayoutChooser }: { onOp
             <Box sx={{ flexGrow: 1, overflow: 'auto', p: 1 }}>
                 {activeTab === SidebarTab.Fields && <FieldsPanel />}
                 {activeTab === SidebarTab.Layout && <LayoutPanel onOpenLayoutChooser={onOpenLayoutChooser} />}
+            </Box>
+
+            <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
+                <DeleteDropZone />
             </Box>
         </Box>
     );

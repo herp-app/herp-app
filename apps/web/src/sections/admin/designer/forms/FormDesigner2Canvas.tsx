@@ -1,10 +1,10 @@
 import type { IFormDesignerFieldConfiguration } from './FormDesigner2Context';
 import type { ElementPath } from '../layouts2/LayoutDesigner2Context';
-import { useCallback } from 'react';
+import { useCallback, useContext } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
-import { CanvasSlotContext, type CanvasSlotRenderer } from '../layouts2/LayoutDesigner2Canvas';
+import { CanvasSlotContext, CanvasIdPrefixContext, type CanvasSlotRenderer } from '../layouts2/LayoutDesigner2Canvas';
 import LayoutDesigner2Canvas from '../layouts2/LayoutDesigner2Canvas';
 import { useFormDesigner2State } from './FormDesigner2Context';
 import FormDesignerFieldPreview2 from './FormDesignerFieldPreview2';
@@ -12,8 +12,9 @@ import FormDesignerFieldPreview2 from './FormDesignerFieldPreview2';
 // ── Empty slot drop target ────────────────────────────────────────────
 
 function SlotDropTarget({ slotId }: { slotId: string }) {
+    const prefix = useContext(CanvasIdPrefixContext);
     const { isOver, setNodeRef } = useDroppable({
-        id: `slot:${slotId}`,
+        id: `${prefix}slot:${slotId}`,
         data: { type: 'slot', slotId },
     });
 
@@ -43,8 +44,9 @@ function SlotDropTarget({ slotId }: { slotId: string }) {
 // ── Gap indicator between fields ──────────────────────────────────────
 
 function SlotGapIndicator({ slotId, index }: { slotId: string; index: number }) {
+    const prefix = useContext(CanvasIdPrefixContext);
     const { isOver, setNodeRef } = useDroppable({
-        id: `slot-gap:${slotId}:${index}`,
+        id: `${prefix}slot-gap:${slotId}:${index}`,
         data: { type: 'slot-gap', slotId, index },
     });
 
@@ -68,8 +70,9 @@ function SlotWithFields({ fields, slotId }: {
     fields: IFormDesignerFieldConfiguration[];
     slotId: string;
 }) {
+    const prefix = useContext(CanvasIdPrefixContext);
     const { isOver, setNodeRef } = useDroppable({
-        id: `slot:${slotId}`,
+        id: `${prefix}slot:${slotId}`,
         data: { type: 'slot', slotId },
     });
 
@@ -106,9 +109,15 @@ function DraggableFieldInSlot({ field, slotId, index }: {
     slotId: string;
     index: number;
 }) {
+    const prefix = useContext(CanvasIdPrefixContext);
+    // Extract fieldHid from prefix (e.g. "sub:123:" → "123")
+    const subMatch = prefix.match(/^sub:([^:]+):$/);
+    const fieldHid = subMatch?.[1];
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
-        id: `slot-field:${slotId}:${field.id}`,
-        data: { type: 'slot-field', fieldId: field.id, slotId, index },
+        id: `${prefix}slot-field:${slotId}:${field.id}`,
+        data: fieldHid
+            ? { type: 'sub-slot-field', fieldId: field.id, fieldHid, slotId, index }
+            : { type: 'slot-field', fieldId: field.id, slotId, index },
     });
 
     return (
@@ -149,12 +158,13 @@ function DraggableFieldInSlot({ field, slotId, index }: {
     );
 }
 
-// ── Canvas wrapper that provides slot rendering ───────────────────────
+// ── Slot renderer hook (reusable for main + sub-layouts) ─────────────
 
-export default function FormDesigner2Canvas() {
-    const { slotAssignments, elements } = useFormDesigner2State();
-
-    const renderSlot: CanvasSlotRenderer = useCallback((slotData, _path) => {
+export function useSlotRenderer(
+    slotAssignments: Record<string, string[]>,
+    elements: IFormDesignerFieldConfiguration[],
+): CanvasSlotRenderer {
+    return useCallback((slotData, _path) => {
         const fieldIds = slotAssignments[slotData.id];
         if (!fieldIds || fieldIds.length === 0) {
             return <SlotDropTarget slotId={slotData.id} />;
@@ -170,6 +180,13 @@ export default function FormDesigner2Canvas() {
 
         return <SlotWithFields fields={fields} slotId={slotData.id} />;
     }, [slotAssignments, elements]);
+}
+
+// ── Canvas wrapper that provides slot rendering ───────────────────────
+
+export default function FormDesigner2Canvas() {
+    const { slotAssignments, elements } = useFormDesigner2State();
+    const renderSlot = useSlotRenderer(slotAssignments, elements);
 
     return (
         <CanvasSlotContext.Provider value={renderSlot}>

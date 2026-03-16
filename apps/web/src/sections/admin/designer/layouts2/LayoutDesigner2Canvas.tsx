@@ -30,6 +30,9 @@ import _ from 'lodash';
 export type CanvasSlotRenderer = (slotData: { id: string; [key: string]: any }, path: ElementPath) => React.ReactNode;
 export const CanvasSlotContext = createContext<CanvasSlotRenderer | null>(null);
 
+/** Prefix for all DnD IDs — used by sub-layouts to namespace their IDs */
+export const CanvasIdPrefixContext = createContext<string>('');
+
 // ── Icons for element types ───────────────────────────────────────────
 
 const ELEMENT_ICONS: Record<string, React.ReactElement> = {
@@ -50,8 +53,9 @@ function DropIndicator({ regionPath, index, direction, position }: {
     direction: 'horizontal' | 'vertical';
     position: 'before' | 'after';
 }) {
+    const prefix = useContext(CanvasIdPrefixContext);
     const { isOver, setNodeRef } = useDroppable({
-        id: `gap:${regionPath.join('.')}.elements:${index}`,
+        id: `${prefix}gap:${regionPath.join('.')}.elements:${index}`,
         data: { type: 'gap', regionPath, index },
     });
 
@@ -217,8 +221,9 @@ function DroppableRegion({ region, path }: {
     region: ILayout2Region;
     path: ElementPath;
 }) {
+    const prefix = useContext(CanvasIdPrefixContext);
     const { isOver, setNodeRef } = useDroppable({
-        id: `drop:${path.join('.')}`,
+        id: `${prefix}drop:${path.join('.')}`,
         data: { type: 'region', path },
     });
 
@@ -327,10 +332,11 @@ function CanvasElement({ element, path, index }: {
     const dispatch = useLayoutDesigner2Dispatch();
     const { selectedPath, advancedMode } = useLayoutDesigner2State();
     const slotRenderer = useContext(CanvasSlotContext);
+    const prefix = useContext(CanvasIdPrefixContext);
     const isSelected = selectedPath && _.isEqual(selectedPath, path);
 
     const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
-        id: `canvas:${path.join('.')}`,
+        id: `${prefix}canvas:${path.join('.')}`,
         data: { type: 'canvas-element', path, elementKey: key },
     });
 

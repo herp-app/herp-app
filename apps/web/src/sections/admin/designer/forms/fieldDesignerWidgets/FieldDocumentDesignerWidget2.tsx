@@ -1,11 +1,16 @@
 import type { IFormDesignerFieldConfiguration } from '../FormDesigner2Context';
-import type { IFieldDocument, ILayout2Region } from 'herp-types';
-import { Card, CardContent, FormHelperText, Typography } from '@mui/material';
+import type { IFieldDocument, ILayout2, ILayout2Region } from 'herp-types';
+import { useState, useEffect } from 'react';
+import { Box, Card, CardContent, Chip, FormHelperText, Typography } from '@mui/material';
+import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import { camelCase } from 'lodash';
-import { useCallback, useMemo } from 'react';
 import { capitalizeFirstLetter } from '../../../../../utils/helper';
 import { useFormDesigner2State, useFormDesigner2Dispatch } from '../FormDesigner2Context';
-import SubLayoutCanvas from './SubLayoutCanvas';
+import { CanvasSlotContext } from '../../layouts2/LayoutDesigner2Canvas';
+import LayoutDesigner2Canvas from '../../layouts2/LayoutDesigner2Canvas';
+import { useSlotRenderer } from '../FormDesigner2Canvas';
+import SubLayoutContextBridge from './SubLayoutContextBridge';
+import LayoutChooserModal from '../LayoutChooserModal';
 
 type Props = {
     element: IFormDesignerFieldConfiguration<IFieldDocument>;
@@ -23,13 +28,12 @@ export default function FieldDocumentDesignerWidget2({ element }: Props) {
     const fieldHid = field._hid.toString();
     const { subLayouts, subSlotAssignments, elements } = useFormDesigner2State();
     const dispatch = useFormDesigner2Dispatch();
+    const [layoutChooserOpen, setLayoutChooserOpen] = useState(false);
 
-    // Get or create sub-layout for this document field
     const subLayout = subLayouts[fieldHid];
-    const subRoot = subLayout?.root ?? EMPTY_SUB_ROOT;
 
-    // Ensure sub-layout exists on first render
-    useMemo(() => {
+    // Ensure sub-layout exists
+    useEffect(() => {
         if (!subLayout) {
             dispatch({
                 type: 'SUB_LAYOUT_SET',
@@ -45,21 +49,64 @@ export default function FieldDocumentDesignerWidget2({ element }: Props) {
 
     const subSlots = subSlotAssignments[fieldHid] ?? {};
     const subElements = elements.filter(e => e.parent === fieldHid);
+    const isTemplateMode = !!subLayout?.templateLayoutHid;
 
     const widget = field.defaultInputWidget;
+
+    const handleSelectTemplate = (template: ILayout2) => {
+        dispatch({
+            type: 'SET_SUB_LAYOUT_TEMPLATE',
+            fieldHid,
+            templateLayoutHid: template._hid.toString(),
+            root: template.root,
+            label: template.label,
+        });
+    };
+
+    const handleSelectCustom = () => {
+        dispatch({ type: 'CLEAR_SUB_LAYOUT_TEMPLATE', fieldHid });
+    };
 
     return (
         <Card>
             <CardContent>
                 {!widget?.configuration?.hideLabel && <Typography>{field.label}</Typography>}
                 {field.description && <FormHelperText sx={{ ml: 0 }}>{field.description}</FormHelperText>}
-                <SubLayoutCanvas
-                    fieldHid={fieldHid}
-                    root={subRoot}
-                    slotAssignments={subSlots}
-                    elements={subElements}
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', my: 0.5 }}>
+                    <Chip
+                        icon={<ViewQuiltIcon />}
+                        label={isTemplateMode ? (subLayout?.templateLayoutLabel || 'Template') : 'Custom Layout'}
+                        size="small"
+                        color={isTemplateMode ? 'primary' : 'default'}
+                        variant="outlined"
+                        onClick={() => setLayoutChooserOpen(true)}
+                        sx={{ cursor: 'pointer' }}
+                    />
+                </Box>
+                <SubLayoutContextBridge fieldHid={fieldHid}>
+                    <SubLayoutCanvasWithSlots subSlots={subSlots} subElements={subElements} />
+                </SubLayoutContextBridge>
+                <LayoutChooserModal
+                    open={layoutChooserOpen}
+                    onClose={() => setLayoutChooserOpen(false)}
+                    currentTemplateHid={subLayout?.templateLayoutHid}
+                    onSelectTemplate={handleSelectTemplate}
+                    onSelectCustom={handleSelectCustom}
                 />
             </CardContent>
         </Card>
+    );
+}
+
+function SubLayoutCanvasWithSlots({ subSlots, subElements }: {
+    subSlots: Record<string, string[]>;
+    subElements: IFormDesignerFieldConfiguration[];
+}) {
+    const renderSlot = useSlotRenderer(subSlots, subElements);
+
+    return (
+        <CanvasSlotContext.Provider value={renderSlot}>
+            <LayoutDesigner2Canvas />
+        </CanvasSlotContext.Provider>
     );
 }
