@@ -68,7 +68,7 @@ export default abstract class Field extends BaseCollection {
             }
             return value.toString(); 
         }).required().label("Bundle"),
-        name: Joi.string().required().label("Name"),
+        name: Joi.string().required().label("Name").meta({defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e060"}),
         fieldType: Joi.string().required().label("Field Type"),
         label: Joi.string().required().label("Label"),
         description: Joi.string().optional().label("Description"),

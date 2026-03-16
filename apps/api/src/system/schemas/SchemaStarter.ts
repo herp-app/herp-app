@@ -192,7 +192,19 @@ export default class SchemaStarter extends SchemaBase {
                 field.description = joiField.flags["description"];
             }
 
-            field._hid = new HerpId("Field").toString();
+            // carry over widget references from metas
+            if (joiField.metas) {
+                for (const meta of joiField.metas) {
+                    if (meta.defaultInputWidget) {
+                        field.defaultInputWidget = meta.defaultInputWidget;
+                    }
+                    if (meta.defaultDisplayWidget) {
+                        field.defaultDisplayWidget = meta.defaultDisplayWidget;
+                    }
+                }
+            }
+
+            field._hid = new HerpId("Field__" + field.fieldType).toString();
             return field;
         };
 

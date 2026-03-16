@@ -7,7 +7,7 @@ import type { IField, IFieldPopulated } from "../system/fields/Field.js";
 import FieldService from "../system/fields/FieldService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -193,12 +193,12 @@ class FieldResolver {
         // Some fields are for system use only. pick them out here
         const fieldsAllowedToUse = fieldTypes.filter(field => !["keyValue", "schema", "unknown", "hid"].includes(field.fieldType));
 
-        return fieldsAllowedToUse.map(field => ({
+        return Promise.all(fieldsAllowedToUse.map(async field => ({
             fieldType: field.fieldType,
             label: field.fieldInformation.label,
             description: field.fieldInformation.description,
-            schema: field.schema.getDefinition(),
-        }));
+            schema: await populateSchemaWidgets(field.schema.getDefinition()),
+        })));
     }
 
 

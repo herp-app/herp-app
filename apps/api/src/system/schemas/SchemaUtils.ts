@@ -253,19 +253,11 @@ export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
     for (const [fieldName, field] of Object.entries(schema)) {
         if (field.defaultInputWidget && typeof field.defaultInputWidget === "string") {
             const widget = await new ReferenceValue<"FieldWidget">(field.defaultInputWidget).getPopulatedData();
-            const widgetValues = widget.getValuesSave();
-            const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
-            if (!widgetValues.forField && field._hid.toString().startsWith(forFieldsOf) || widgetValues.forField === field._hid.toString()) {
-                (schema[fieldName] as any).defaultInputWidget = widgetValues;
-            }
+            (schema[fieldName] as any).defaultInputWidget = widget.getValuesSave();
         }
         if (field.defaultDisplayWidget && typeof field.defaultDisplayWidget === "string") {
             const widget = await new ReferenceValue<"FieldWidget">(field.defaultDisplayWidget).getPopulatedData();
-            const widgetValues = widget.getValuesSave();
-            const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
-            if (!widgetValues.forField && field._hid.toString().startsWith(forFieldsOf) || widgetValues.forField === field._hid.toString()) {
-                (schema[fieldName] as any).defaultDisplayWidget = widgetValues;
-            }
+            (schema[fieldName] as any).defaultDisplayWidget = widget.getValuesSave();
         }
     }
     return schema;
