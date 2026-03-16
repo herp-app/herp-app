@@ -19,9 +19,6 @@ import type NodeTypeMetaSchema from '../../workflows/nodes/nodeTypes/NodeTypeMet
 import type Layout from '../../layout/Layout.js';
 import type { ILayout } from '../../layout/Layout.js';
 import type LayoutSchema from '../../layout/LayoutSchema.js';
-import type Layout2 from '../../layout2/Layout2.js';
-import type { ILayout2 } from '../../layout2/Layout2.js';
-import type Layout2Schema from '../../layout2/Layout2Schema.js';
 import type Workflow from '../../workflows/Workflow.js';
 import type { IWorkflow } from '../../workflows/Workflow.js';
 import type WorkflowSchema from '../../workflows/WorkflowSchemas.js';
@@ -90,11 +87,6 @@ type Outputs = {
         value: Layout,
         schema: LayoutSchema,
         obj: ILayout,
-    },
-    "Layout2": {
-        value: Layout2,
-        schema: Layout2Schema,
-        obj: ILayout2,
     },
     "LayoutEmbedded": {
         value: LayoutEmbedded,
@@ -239,9 +231,6 @@ export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> 
                     case 'layout':
                         this._schema = SchemaLoader.default.getInstance().getSchema("layout");
                         break;
-                    case 'layout2':
-                        this._schema = SchemaLoader.default.getInstance().getSchema("layout2");
-                        break;
                     case 'layoutembedded':
                         this._schema = SchemaLoader.default.getInstance().getSchema("layoutEmbedded");
                         break;
@@ -370,13 +359,6 @@ export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> 
                     throw new Error(`The layout ${this.toString()} could not be resolved. This reference does not exist`);
                 }
                 return layout;
-            case 'layout2':
-                const Layout2Service = await import('../../layout2/Layout2Service.js');
-                const layout2 = Layout2Service.default.getInstance().getLayoutById(this.toString());
-                if (!layout2) {
-                    throw new Error(`The layout2 ${this.toString()} could not be resolved. This reference does not exist`);
-                }
-                return layout2;
             case 'layoutembedded':
                 const LayoutEmbeddedService = await import('../../layout/LayoutService.js');
                 const layoutEmbedded = LayoutEmbeddedService.default.getInstance().getLayoutEmbeddedById(this.toString());

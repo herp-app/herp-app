@@ -3,10 +3,10 @@ import AdminSection from "./AdminSection";
 import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";
 import FormCreateForm from "./designer/forms/FormCreateForm";
-import FormDesigner2 from "./designer/forms/FormDesigner2";
+import FormDesigner from "./designer/forms/FormDesigner";
 import MenuDesigner from "./designer/menus/MenuDesigner";
-import LayoutsListView from "./designer/layouts2/LayoutsListView";
-import LayoutDesigner2 from "./designer/layouts2/LayoutDesigner2";
+import LayoutsListView from "./designer/layouts/LayoutsListView";
+import LayoutDesigner from "./designer/layouts/LayoutDesigner";
 import WorkflowDesigner from "./designer/workflows/WorkflowDesigner";
 import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
@@ -41,7 +41,7 @@ export default function AdminRouting (props: Props) {
             return <EntityManage />
 
         case "formDesigner":
-            return <FormDesigner2 />
+            return <FormDesigner />
         case "formCreate":
             return <FormCreateForm />
 
@@ -63,15 +63,15 @@ export default function AdminRouting (props: Props) {
         case "systemLogMessages":
             return <LogViewer />
 
-        case "layouts2":
+        case "layouts":
             return <LayoutsListView />
-        case "layoutDesigner2":
-            return <LayoutDesigner2 />
-        case "layout2AddTemplate":
-            return <LayoutDesigner2 createTemplate />
+        case "layoutDesigner":
+            return <LayoutDesigner />
+        case "layoutAddTemplate":
+            return <LayoutDesigner createTemplate />
 
         default:
             return <AdminSection />
     }
-    
+
 }

@@ -40,7 +40,7 @@ export default class DisplaySchema extends Schema {
         }));
 
         // loading a configuration like a yml to build schema
-        this.setField("layouts2", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "layouts2")));
+        this.setField("layouts", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "layouts")));
     }
 
     /**

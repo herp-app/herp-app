@@ -1,377 +1,464 @@
-import type { GridSizes, ILayout, ILayoutColumn, ILayoutComponentFieldset, ILayoutComponentTabs, ILayoutRegion, ISchema  } from 'herp-types';
-import React, { useCallback, useEffect } from 'react';
-import { createContainer} from 'react-tracked';
-import {produce} from "immer";
-import * as _ from "lodash";
-import { getNewColumn, getNewRow } from './LayoutDataGenerator';
-import { camelCase } from 'lodash';
+import type { ILayoutRegion, ILayoutElement, ISchema, LayoutGridSpan } from 'herp-types';
+import React, { useCallback, useContext, useEffect } from 'react';
+import { createContext as createSelectorContext, useContextSelector } from 'use-context-selector';
+import { createTrackedSelector } from 'react-tracked';
+import { produce } from 'immer';
 import { untrackDeep } from '../../../../utils/helper';
+import _ from 'lodash';
 
-export interface ILayoutDesignerElements {
-    region: string;
-    id: string;
-    component: React.ReactNode;
+// ── Types ─────────────────────────────────────────────────────────────
+
+export type LayoutElementType = 'slot' | 'heading' | 'region' | 'tabs' | 'collapse' | 'fieldset' | 'fixToTop';
+
+/** Path to navigate the layout tree. e.g. ["root", "elements", 0, "region", "elements", 1] */
+export type ElementPath = (string | number)[];
+
+export interface ILayoutDesignerState {
+    root: ILayoutRegion;
+    name: string;
+    label: string;
+    bundle: string;
+    template?: boolean;
+    _hid?: string;
+    selectedPath?: ElementPath;
+    layoutSchema?: ISchema;
+    advancedMode?: boolean;
 }
 
-// Listener functions
-export type OnPlace = (obj: {region: string; item: unknown}) => void;
-export type OnRegionChange = (region: {current: ILayoutRegion; before?: ILayoutRegion;}, modification: "updated" | "deleted" | "created") => void;
-export type OnReorder = (dragId: string, targetId: string, position: "before" | "after") => void;
+// ── Actions ───────────────────────────────────────────────────────────
 
-interface ILayoutDesignerState {
-    layout: ILayout;
-    regionIndex: number;
-    elements: ILayoutDesignerElements[];
-    onPlace: OnPlace;
-    onRegionChange?: OnRegionChange;
-    onReorder?: OnReorder;
-    disableDrag?: boolean;
-    hideLayoutControls?: boolean;
-    schema: ISchema;
-    changed?: boolean;
+export type LayoutDesignerAction =
+    // Element operations (push to history)
+    | { type: 'ELEMENT_ADD'; parentPath: ElementPath; element: ILayoutElement; index?: number }
+    | { type: 'ELEMENT_REMOVE'; path: ElementPath }
+    | { type: 'ELEMENT_MOVE'; fromPath: ElementPath; toParentPath: ElementPath; toIndex: number }
+    | { type: 'ELEMENT_UPDATE'; path: ElementPath; element: ILayoutElement }
+    // Region operations
+    | { type: 'REGION_UPDATE'; path: ElementPath; region: Partial<ILayoutRegion> }
+    // Root operations
+    | { type: 'ROOT_UPDATE'; root: Partial<ILayoutRegion> }
+    | { type: 'META_UPDATE'; name?: string; label?: string; bundle?: string; template?: boolean }
+    // UI (no history)
+    | { type: 'SELECT'; path: ElementPath }
+    | { type: 'DESELECT' }
+    | { type: 'SET_SCHEMA'; schema: ISchema }
+    | { type: 'TOGGLE_ADVANCED' }
+    // History
+    | { type: 'UNDO' }
+    | { type: 'REDO' };
+
+export const NON_HISTORY_ACTIONS = new Set<LayoutDesignerAction['type']>([
+    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
+]);
+
+// ── Tree Helpers (exported for consumer composition) ─────────────────
+
+/** Get nested value from root using a path */
+export function getByPath(root: any, path: ElementPath): any {
+    return _.get(root, path);
 }
 
-export type LayoutPath = Array<string>;
-
-export interface ILayoutComponentSetting {
-    region?: ILayoutRegion;
-    rows?: boolean;
-    fieldset?: ILayoutComponentFieldset;
-    tabs?: ILayoutComponentTabs;
+/** Set nested value using immer draft */
+export function setByPath(draft: any, path: ElementPath, value: any) {
+    _.set(draft, path, value);
 }
 
-// Some context actions not needed for collaboration
-export type LayoutDesignerActions = {
-    type: "ADD_ROW";
-    path: LayoutPath;
-    afterIndex: number;
-} | {
-    type: "ADD_COLUMN";
-    path: LayoutPath;
-    index: number;
-    position: "before" | "after";
-} | {
-    type: "DELETE_COLUMN";
-    path: LayoutPath;
-    index: number;
-} | {
-    type: "CHANGE_COLUMN_COMPONENT";
-    path: LayoutPath;
-    component: ILayoutComponentSetting;
-} | {
-    type: "SET_ELEMENTS";
-    elements: ILayoutDesignerState["elements"];
-} | {
-    type: "RESIZE_COLUMN";
-    path: LayoutPath;
-    index: number;
-    direction: "left" | "right";
-} | {
-    type: "SET_CONFIG";
-    disableDrag?: boolean;
-    hideLayoutControls?: boolean;
-};
+/** Get the elements array path from an element path (strip last index) */
+export function parentElementsPath(elementPath: ElementPath): ElementPath {
+    // e.g. ["root", "elements", 2] → ["root", "elements"]
+    return elementPath.slice(0, -1);
+}
 
-// Moves columns in their sizes to fill or gain space partitioned to each column
-const moveSpaceInColumns = (columns: ILayoutColumn[], size: GridSizes, operation: "gain" | "fill") => {
-    const length = columns.length;
-    let spacesToMoveArray = Array(length).fill(0); // this helper array stores the values to move for each index in columns
-    
-    // this function handles the rest of the division to set each size to the helper array.
-    // eg. gain 6 space on 4 elements => reduce each element by 1 and two of the columns by another 1 to get the given 6.
-    const calculateSpace = (s: number) => {
-        const spacePerItem = Math.floor(s / length);
-        const rest = s % length;
-    
-        if (spacePerItem >= 1) {
-            for (let i = 0; i < spacesToMoveArray.length; i++) {
-                spacesToMoveArray[i] += spacePerItem;
-            }
-    
-            if (rest > 0) {
-                calculateSpace(rest);
-            }
-        }
-    
-        if (spacePerItem < 1) {
-            for (let i = 0; i < rest; i++) {
-                spacesToMoveArray[i] += 1;
-            }
-        }
+/** Get the element index from path */
+export function elementIndex(elementPath: ElementPath): number {
+    return elementPath[elementPath.length - 1] as number;
+}
+
+/** Redistribute grid columns evenly for a given element count, totaling 12 */
+export function redistributeColumns(count: number): Array<{ span: LayoutGridSpan }> {
+    if (count <= 0) return [];
+    const base = Math.floor(12 / count) as LayoutGridSpan;
+    const remainder = 12 - base * count;
+    return Array.from({ length: count }, (_, i) => ({
+        span: (i < remainder ? base + 1 : base) as LayoutGridSpan,
+    }));
+}
+
+/** If the region at `path` is a grid, adjust its columns to match its element count */
+export function adjustGridColumns(draft: any, regionPath: ElementPath) {
+    const region = getByPath(draft, regionPath) as ILayoutRegion | undefined;
+    if (!region || region.layout !== 'grid' || !region.columns) return;
+    const count = region.elements.length;
+    if (count !== region.columns.length) {
+        region.columns = redistributeColumns(count);
     }
-
-    calculateSpace(size);
-
-    // Apply spacesToMoveArray to columns
-    let columnsBySize = operation === "gain" // order elements by size
-        ? columns.map((col, i) => ({col, i})).sort((a, b) => ((b.col.size ? b.col.size : 12) - (a.col.size ? a.col.size : 12))) // gain: sort from biggest to smallest to remove more space from the bigger ones
-        : columns.map((col, i) => ({col, i})).sort((a, b) => ((a.col.size ? a.col.size : 12) - (b.col.size ? b.col.size : 12))); // fill: sort from the smallest to the biggest to add space to the smaller ones
-    for (let i = 0; i < columnsBySize.length; i++) {
-        let col = columns[columnsBySize[i].i];
-        if (col.size && operation === "gain") {
-            col.size -= spacesToMoveArray[i];
-        }
-        if (col.size && operation === "fill") {
-            col.size += spacesToMoveArray[i];
-        }
-    }
-
-    return columns;
 }
 
+// ── Inner Reducer ─────────────────────────────────────────────────────
 
-
-// helper function to get the number of existing regions
-const regionFinder = (rows: ILayout['rows'], index: number = 0) => {
-    for (const row of rows) {
-        for (const col of row.columns) {
-            if (col.content.region) {
-                index++;
-            }
-
-            if (col.content.rows) {
-                index += regionFinder(col.content.rows, index);
-            }
-        }
-    }
-
-    return index;
-}
-
-
-const reducer = (state: ILayoutDesignerState , action: LayoutDesignerActions) => {
-    const newState = produce<ILayoutDesignerState>(state, draftState => {
-        draftState.changed = true;
-        
+export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesignerAction): ILayoutDesignerState => {
+    return produce(state, draft => {
         switch (action.type) {
-            case "SET_ELEMENTS":
-                draftState.elements = action.elements;
+            case 'ELEMENT_ADD': {
+                const elements = getByPath(draft, [...action.parentPath, 'elements']) as ILayoutElement[];
+                if (elements) {
+                    const idx = action.index ?? elements.length;
+                    elements.splice(idx, 0, action.element);
+                    adjustGridColumns(draft, action.parentPath);
+                }
                 break;
-            case "SET_CONFIG":
-                draftState.disableDrag = action.disableDrag;
-                draftState.hideLayoutControls = action.hideLayoutControls;
+            }
+            case 'ELEMENT_REMOVE': {
+                const arrPath = parentElementsPath(action.path);
+                const idx = elementIndex(action.path);
+                const elements = getByPath(draft, arrPath) as ILayoutElement[];
+                if (elements && idx >= 0 && idx < elements.length) {
+                    elements.splice(idx, 1);
+                    // arrPath is e.g. ["root", "elements"] → region is ["root"]
+                    const regionPath = arrPath.slice(0, -1);
+                    adjustGridColumns(draft, regionPath);
+                }
+                // Clear selection if removed element was selected
+                if (draft.selectedPath && _.isEqual(draft.selectedPath, action.path)) {
+                    delete draft.selectedPath;
+                }
                 break;
-            case "ADD_ROW":
-                let rows = [..._.get(draftState.layout, action.path)];
+            }
+            case 'ELEMENT_MOVE': {
+                const fromArr = getByPath(draft, parentElementsPath(action.fromPath)) as ILayoutElement[];
+                const fromIdx = elementIndex(action.fromPath);
+                if (!fromArr || fromIdx < 0) break;
 
-                const newColumn = getNewColumn(12, "region" + ++draftState.regionIndex);
-                rows.splice(action.afterIndex + 1, 0, getNewRow([newColumn]));
-                // Trigger event listener
-                if (state.onRegionChange && newColumn.content.region) state.onRegionChange({current: newColumn.content.region}, "created");
+                const toArr = getByPath(draft, [...action.toParentPath, 'elements']) as ILayoutElement[];
+                if (!toArr) break;
 
-                _.set(draftState.layout, action.path, rows);
+                // Adjust target index when moving within the same array
+                let toIdx = action.toIndex;
+                if (fromArr === toArr) {
+                    if (fromIdx < toIdx) toIdx--;
+                    // No-op if position unchanged
+                    if (fromIdx === toIdx) break;
+                }
+
+                const [moved] = fromArr.splice(fromIdx, 1);
+                toArr.splice(toIdx, 0, moved);
+
+                // Adjust grid columns for source and target regions
+                const fromRegionPath = parentElementsPath(action.fromPath).slice(0, -1);
+                adjustGridColumns(draft, fromRegionPath);
+                adjustGridColumns(draft, action.toParentPath);
                 break;
-            case "CHANGE_COLUMN_COMPONENT":
-                let columnComponent = _.get(draftState.layout, action.path) as ILayoutColumn;
-
-                // change to region
-                if (action.component.region) {
-                    delete columnComponent.content.rows;
-                    delete columnComponent.component;
-                    columnComponent.content.region = {
-                        ...action.component.region,
-                        name: action.component.region.name === null ? "region" + ++draftState.regionIndex : camelCase(action.component.region.name),
-                    };
-                }
-
-                // change to rows
-                if (action.component.rows) {
-                    delete columnComponent.component;
-
-                    const newColumn = getNewColumn(12, columnComponent.content.region ? camelCase(columnComponent.content.region.name) : "region" + ++draftState.regionIndex);
-                    // Trigger event listener
-                    if (state.onRegionChange && newColumn.content.region) state.onRegionChange({current: newColumn.content.region, before: columnComponent.content.region}, "updated");
-                    columnComponent.content.rows = [getNewRow([newColumn])];
-                    columnComponent.content.rows[0].columns[0].content.region = columnComponent.content.region;
-                    delete columnComponent.content.region;
-                }
-
-                // change to fieldset
-                if (action.component.fieldset) {
-                    delete columnComponent.component;
-                    // add component fieldset
-                    columnComponent.component = {
-                        fieldset: {
-                            ...action.component.fieldset,
-                            _hid: new Date().toISOString(),
-                        }
-                    };
-
-                    // switch to rows in general
-                    if (!columnComponent.content.rows) {
-                        const newColumn = getNewColumn(12, columnComponent.content.region ? camelCase(columnComponent.content.region.name) : "region" + ++draftState.regionIndex);
-                        // Trigger event listener
-                    if (state.onRegionChange && newColumn.content.region) state.onRegionChange({current: newColumn.content.region, before: columnComponent.content.region}, "updated");
-                        columnComponent.content.rows = [getNewRow([newColumn])];
-                        delete columnComponent.content.region;
-                    }
-                }
-
-                // change to tabs
-                if (action.component.tabs) {
-                    delete columnComponent.component;
-
-                    // switch to rows in general
-                    if (!columnComponent.content.rows) {
-                        const newColumn = getNewColumn(12, columnComponent.content.region ? columnComponent.content.region.name : "region" + ++draftState.regionIndex);
-                        // Trigger event listener
-                        if (state.onRegionChange && newColumn.content.region) state.onRegionChange({current: newColumn.content.region, before: columnComponent.content.region}, "updated");
-                        columnComponent.content.rows = [getNewRow([newColumn])];
-                        delete columnComponent.content.region;
-                    }
-
-                    columnComponent.content.rows[0].component = {
-                        tabs: action.component.tabs,
-                    };
-
-                    // create columns based on tabs
-                    const tabItems = action.component.tabs.tabItems
-                    let columns: ILayoutColumn[] = []
-                    for (let i = 0; i < tabItems.length; i++) {
-                        if (columnComponent.content.rows[0].columns[i]) {
-                            columns.push(columnComponent.content.rows[0].columns[i]);
-                            continue;
-                        }
-                        const newColumn = getNewColumn(12, tabItems[i]);
-                        if (state.onRegionChange && newColumn.content.region) state.onRegionChange({current: newColumn.content.region}, "created");
-                        columns.push(newColumn);
-                    }
-                    columnComponent.content.rows[0].columns = columns;
-                }
-                _.set(draftState, action.path, columnComponent);
-                
+            }
+            case 'ELEMENT_UPDATE': {
+                setByPath(draft, action.path, action.element);
                 break;
-            case "DELETE_COLUMN":
-                let deleteColumns = [..._.get(draftState.layout, action.path) as ILayoutColumn[]];
-                const sizeToGrow = deleteColumns[action.index].size;
-                const deletedColumn = deleteColumns.splice(action.index, 1);
-                if (state.onRegionChange && deletedColumn[0].content.region) state.onRegionChange({current: deletedColumn[0].content.region}, "deleted");
-
-                // Last element also deletes the parent rows
-                if (deleteColumns.length === 0) {
-                    const rowIndex = action.path[action.path.length - 2];
-                    const rowPath = action.path.slice(0, action.path.length - 2);
-                    let rows = [..._.get(draftState.layout, rowPath)];
-                    rows.splice(Number(rowIndex), 1);
-                    _.set(draftState.layout, rowPath, rows);
-                    break;
+            }
+            case 'REGION_UPDATE': {
+                const region = getByPath(draft, action.path);
+                if (region) {
+                    Object.assign(region, action.region);
                 }
-
-                if (sizeToGrow) {
-                    deleteColumns = moveSpaceInColumns(deleteColumns, sizeToGrow, "fill");
-                }
-
-                
-                _.set(draftState.layout, action.path, deleteColumns);
                 break;
-            case "ADD_COLUMN":
-                let columns = [..._.get(draftState.layout, action.path) as ILayoutColumn[]];
-
-                if (columns.length === 12) {
-                    break;
-                }
-
-                // recalculate the sizes of the existing columns to make space for the new added column
-                let sizeToSet: ILayoutColumn["size"] = 12;
-                let actualSize: number = 0;
-                for (const col of columns) {
-                    actualSize += col.size ? col.size : 12;
-                }
-
-                if (actualSize <= 12 && columns.length > 0) {
-                    const newSize = Math.floor(12 / (columns.length + 1)); // Size of new column based on already existing columns
-                    columns = moveSpaceInColumns(columns, newSize as GridSizes, "gain");
-                    sizeToSet = newSize as ILayoutColumn["size"];
-                }
-
-                const indexPosition = action.position === "after" ? 1 : 0;
-                const createdColumn = getNewColumn(sizeToSet, "region" + ++draftState.regionIndex);
-                if (state.onRegionChange && createdColumn.content.region) state.onRegionChange({current: createdColumn.content.region}, "created");
-                columns.splice(action.index + indexPosition, 0, createdColumn);
-
-                _.set(draftState.layout, action.path, columns);
+            }
+            case 'ROOT_UPDATE': {
+                Object.assign(draft.root, action.root);
                 break;
-
-            case "RESIZE_COLUMN":
-                const index = action.index;
-                const neighbor = action.direction === "left" ? action.index -1 : action.index + 1;
-                let columnsToResize = [..._.get(draftState.layout, action.path) as ILayoutColumn[]];
-
-                if (neighbor < 0 || neighbor >= columnsToResize.length) {
-                    break;
-                }
-                
-                let colGrow = columnsToResize[index];
-                let colShrink = columnsToResize[neighbor];
-                if (colGrow.size && colShrink.size && colShrink.size - 1 > 0) {
-                    colGrow.size += 1;
-                    colShrink.size -= 1;
-                }
-
+            }
+            case 'META_UPDATE': {
+                if (action.name !== undefined) draft.name = action.name;
+                if (action.label !== undefined) draft.label = action.label;
+                if (action.bundle !== undefined) draft.bundle = action.bundle;
+                if (action.template !== undefined) draft.template = action.template;
                 break;
+            }
+            case 'SELECT': {
+                draft.selectedPath = action.path;
+                break;
+            }
+            case 'DESELECT': {
+                delete draft.selectedPath;
+                break;
+            }
+            case 'SET_SCHEMA': {
+                draft.layoutSchema = action.schema;
+                break;
+            }
+            case 'TOGGLE_ADVANCED': {
+                draft.advancedMode = !draft.advancedMode;
+                break;
+            }
         }
     });
-    
-    return newState;
 };
 
+// ── History ───────────────────────────────────────────────────────────
 
-const {
-    Provider: LayoutDesignerProvider,
-    useTrackedState: useLayoutDesignerState,
-    useUpdate: useDispatch,
-} = createContainer<ILayoutDesignerState, (action: LayoutDesignerActions) => any, {
-    layout: ILayoutDesignerState["layout"];
-    elements?: ILayoutDesignerElements[];
-    schema: ISchema;
-    onPlace?: OnPlace;
-    onRegionChange?: OnRegionChange;
-    onReorder?: OnReorder;
-    disableDrag?: boolean;
-    hideLayoutControls?: boolean;
-}>((props) => {
-    const { layout, onPlace, schema, onReorder, disableDrag, hideLayoutControls } = props;
-    const elements = props.elements;
-    const initialState: ILayoutDesignerState = {
-        layout,
-        regionIndex: regionFinder(layout.rows),
-        elements: elements ? elements : [],
-        schema,
-        onPlace: onPlace ? onPlace : () => {},
-        onReorder,
-        disableDrag,
-        hideLayoutControls,
-        changed: false,
-    }
+export interface IHistoryState<S> {
+    past: S[];
+    present: S;
+    future: S[];
+}
 
-    const [state, dispatch] = React.useReducer(reducer, initialState);
+export const MAX_HISTORY = 50;
 
-    useEffect(() => {
-        if (elements) {
-            dispatch({type: "SET_ELEMENTS", elements});
+export const historyReducer = (
+    historyState: IHistoryState<ILayoutDesignerState>,
+    action: LayoutDesignerAction,
+): IHistoryState<ILayoutDesignerState> => {
+    switch (action.type) {
+        case 'UNDO': {
+            if (historyState.past.length === 0) return historyState;
+            const previous = historyState.past[historyState.past.length - 1];
+            return {
+                past: historyState.past.slice(0, -1),
+                present: {
+                    ...previous,
+                    selectedPath: historyState.present.selectedPath,
+                    layoutSchema: historyState.present.layoutSchema,
+                },
+                future: [historyState.present, ...historyState.future],
+            };
         }
-    }, [elements]);
+        case 'REDO': {
+            if (historyState.future.length === 0) return historyState;
+            const next = historyState.future[0];
+            return {
+                past: [...historyState.past, historyState.present],
+                present: {
+                    ...next,
+                    selectedPath: historyState.present.selectedPath,
+                    layoutSchema: historyState.present.layoutSchema,
+                },
+                future: historyState.future.slice(1),
+            };
+        }
+        default: {
+            const newPresent = innerReducer(historyState.present, action);
+            if (newPresent === historyState.present) return historyState;
 
-    useEffect(() => {
-        dispatch({type: "SET_CONFIG", disableDrag, hideLayoutControls});
-    }, [disableDrag, hideLayoutControls]);
+            if (NON_HISTORY_ACTIONS.has(action.type)) {
+                return { ...historyState, present: newPresent };
+            }
 
-    return [state, dispatch];
-});
+            const newPast = [...historyState.past, historyState.present].slice(-MAX_HISTORY);
+            return { past: newPast, present: newPresent, future: [] };
+        }
+    }
+};
+
+// ── Contexts (embeddable API) ────────────────────────────────────────
+//
+// Uses use-context-selector's createContext for state (enables fine-grained
+// proxy tracking via createTrackedSelector — identical to what createContainer
+// does internally). Dispatch uses plain React.createContext (stable ref).
+//
+// Consumers can provide these contexts from their own unified state to embed
+// layout components without any prop drilling or component changes.
+
+export interface ILayoutDesignerContextState extends ILayoutDesignerState {
+    canUndo: boolean;
+    canRedo: boolean;
+}
+
+const defaultState: ILayoutDesignerContextState = {
+    root: { id: 'root', layout: 'stack', elements: [] },
+    name: '',
+    label: '',
+    bundle: '',
+    canUndo: false,
+    canRedo: false,
+};
+
+export const LayoutStateContext = createSelectorContext<ILayoutDesignerContextState>(defaultState);
+export const LayoutDispatchContext = React.createContext<(action: LayoutDesignerAction) => void>(() => {});
+
+// Tracked state hook — proxy-based, only re-renders when accessed properties change
+const useLayoutSelector = <S,>(selector: (state: ILayoutDesignerContextState) => S): S =>
+    useContextSelector(LayoutStateContext, selector);
+
+const useLayoutDesignerState = createTrackedSelector(useLayoutSelector);
 
 const useLayoutDesignerDispatch = () => {
-    const dispatch = useDispatch();
-    return useCallback((action: LayoutDesignerActions) => {
-      const untrackedAction = untrackDeep(action);
-      dispatch(untrackedAction);
+    const dispatch = useContext(LayoutDispatchContext);
+    return useCallback((action: LayoutDesignerAction) => {
+        dispatch(untrackDeep(action));
     }, [dispatch]);
-  };
+};
 
-  export {
+// ── Standalone Provider ──────────────────────────────────────────────
+//
+// For the standalone layout designer. Manages its own useReducer + history.
+// Consumers (form designer, view designer) provide their own state via
+// LayoutStateContext.Provider + LayoutDispatchContext.Provider instead.
+
+function LayoutDesignerProvider({ children, ...props }: {
+    children: React.ReactNode;
+    root: ILayoutRegion;
+    name: string;
+    label: string;
+    bundle: string;
+    template?: boolean;
+    _hid?: string;
+    layoutSchema?: ISchema;
+}) {
+    const initialInner: ILayoutDesignerState = {
+        root: props.root,
+        name: props.name,
+        label: props.label,
+        bundle: props.bundle,
+        template: props.template,
+        _hid: props._hid,
+        layoutSchema: props.layoutSchema,
+    };
+
+    const initialHistory: IHistoryState<ILayoutDesignerState> = {
+        past: [],
+        present: initialInner,
+        future: [],
+    };
+
+    const [historyState, historyDispatch] = React.useReducer(historyReducer, initialHistory);
+
+    const exposedState: ILayoutDesignerContextState = {
+        ...historyState.present,
+        canUndo: historyState.past.length > 0,
+        canRedo: historyState.future.length > 0,
+    };
+
+    return (
+        <LayoutStateContext.Provider value={exposedState}>
+            <LayoutDispatchContext.Provider value={historyDispatch}>
+                {children}
+            </LayoutDispatchContext.Provider>
+        </LayoutStateContext.Provider>
+    );
+}
+
+// Keyboard shortcuts
+export const useLayoutDesignerKeyboardShortcuts = () => {
+    const dispatch = useLayoutDesignerDispatch();
+
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => {
+            const isMod = e.metaKey || e.ctrlKey;
+            if (isMod && e.key === 'z' && !e.shiftKey) {
+                e.preventDefault();
+                dispatch({ type: 'UNDO' });
+            }
+            if (isMod && e.key === 'z' && e.shiftKey) {
+                e.preventDefault();
+                dispatch({ type: 'REDO' });
+            }
+        };
+        window.addEventListener('keydown', handler);
+        return () => window.removeEventListener('keydown', handler);
+    }, [dispatch]);
+};
+
+// ── Utilities ─────────────────────────────────────────────────────────
+
+/** Get the block key from an element: { slot: {...} } → "slot" */
+export function getElementKey(element: ILayoutElement): LayoutElementType {
+    return Object.keys(element).find(k => k !== '_hid') as LayoutElementType;
+}
+
+/** Get the inner data of an element */
+export function getElementData(element: ILayoutElement): any {
+    const key = getElementKey(element);
+    return (element as any)[key];
+}
+
+/** Rising ID counter per prefix */
+const idCounters: Record<string, number> = {};
+
+export function nextId(prefix: string): string {
+    idCounters[prefix] = (idCounters[prefix] ?? 0) + 1;
+    return `${prefix}-${idCounters[prefix]}`;
+}
+
+/** Create a new element of the given type with defaults */
+export function createDefaultElement(type: LayoutElementType, options?: { regionLayout?: 'stack' | 'grid' }): ILayoutElement {
+    switch (type) {
+        case 'slot':
+            return { slot: { id: nextId('slot') } };
+        case 'heading':
+            return { heading: { id: nextId('heading'), props: { text: 'New Heading', level: 2 } } };
+        case 'region': {
+            const regionLayout = options?.regionLayout ?? 'stack';
+            return {
+                region: {
+                    id: nextId('region'),
+                    layout: regionLayout,
+                    ...(regionLayout === 'grid' ? { columns: [{ span: 6 }, { span: 6 }] } : {}),
+                    gap: 'sm',
+                    elements: [],
+                },
+            };
+        }
+        case 'tabs': {
+            const tabId = nextId('tab');
+            return {
+                tabs: {
+                    id: nextId('tabs'),
+                    props: {
+                        defaultTab: tabId,
+                        tabs: [
+                            {
+                                id: tabId,
+                                label: 'Tab 1',
+                                region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                            },
+                        ],
+                    },
+                },
+            };
+        }
+        case 'collapse':
+            return {
+                collapse: {
+                    id: nextId('collapse'),
+                    props: {
+                        title: 'Collapse',
+                        defaultOpen: false,
+                        region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                    },
+                },
+            };
+        case 'fieldset':
+            return {
+                fieldset: {
+                    id: nextId('fieldset'),
+                    props: {
+                        label: 'Fieldset',
+                        region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                    },
+                },
+            };
+        case 'fixToTop':
+            return {
+                fixToTop: {
+                    id: nextId('fixToTop'),
+                    props: {
+                        region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                    },
+                },
+            };
+    }
+}
+
+/** Human-readable label for element types */
+export const ELEMENT_TYPE_LABELS: Record<LayoutElementType, string> = {
+    slot: 'Slot',
+    heading: 'Heading',
+    region: 'Region',
+    tabs: 'Tabs',
+    collapse: 'Collapse',
+    fieldset: 'Fieldset',
+    fixToTop: 'Fix to Top',
+};
+
+export {
     LayoutDesignerProvider,
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
-    reducer as layoutDesignerReducer,
-    moveSpaceInColumns,
-    regionFinder,
-}
+};

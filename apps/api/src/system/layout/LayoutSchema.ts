@@ -1,257 +1,266 @@
+import type { ILayout } from "./Layout.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
+import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
-import type { ILayout } from "./Layout.js";
-import type { FieldPath } from "../schemas/ISchema.js";
-import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
-import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
-import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
+import type { ILayoutRegion, ILayoutElement } from "herp-types";
 import Schema from "../schemas/Schema.js";
-import _ from 'lodash';
+import SchemaCache from "../schemas/SchemaCache.js";
 import Layout from "./Layout.js";
-import HerpId from "../utils/idProvider/IdProvider.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
+import _ from 'lodash';
+import HerpId from "../utils/idProvider/IdProvider.js";
 
-interface ILayoutCssStyle {
-    marginTop: IFieldString;
-    marginBottom: IFieldString;
+const B = "Bundle.60225c7f7b6d3248e45a5f00";
+
+// ── Atomic field definitions ──────────────────────────────────────────
+
+const idField: IFieldString = {
+    type: "field", fieldType: "string", bundle: B, name: "id", label: "ID",
+};
+
+const layoutModeField = {
+    type: "field" as const, fieldType: "enumeration" as const, bundle: B, name: "layout", label: "Layout Mode",
+    items: { stack: "Stack", grid: "Grid" },
+};
+
+const gapField = {
+    type: "field" as const, fieldType: "enumeration" as const, bundle: B, name: "gap", label: "Gap", optional: true,
+    items: { none: "None", xs: "XS", sm: "SM", md: "MD", lg: "LG", xl: "XL" },
+};
+
+const columnsField: IFieldMultiple = {
+    _hid: new HerpId("Field__Multiple").toString(),
+    type: "field", fieldType: "multiple", bundle: B, name: "columns", label: "Columns", optional: true,
+    items: {
+        type: "field", fieldType: "document", bundle: B, name: "column", label: "Column",
+        fields: {
+            span: {
+                type: "field", fieldType: "number", bundle: B, name: "span", label: "Span",
+                options: { min: 1, max: 12 },
+            } as IFieldNumber,
+        },
+    } as IFieldDocument,
+};
+
+// ── Region base fields ────────────────────────────────────────────────
+
+function regionSchemaFields(): Record<string, any> {
+    return {
+        id: idField,
+        layout: layoutModeField,
+        columns: _.cloneDeep(columnsField),
+        gap: gapField,
+    };
 }
 
-// also add the fields to layoutCss const below
-const layoutCssBase: {
-    margin: IFieldString;
-    justifyContent: IFieldEnumeration;
-    flexBasis: IFieldString;
-    flexGrow: IFieldNumber;
-} = {
-    margin: {
-        type: "field",
-        fieldType: "string",
-        bundle: "layout",
-        name: "margin",
-        label: "Margin",
-        optional: true,
-    },
-    justifyContent: {
-        type: "field",
-        fieldType: "enumeration",
-        bundle: "layout",
-        name: "justifyContent",
-        label: "justifyContent",
-        optional: true,
+// ── Elements field (leaf — no child regions) ─────────────────────────
+
+function leafElementsField(): IFieldMultiple {
+    return {
+        _hid: new HerpId("Field__Multiple").toString(),
+        type: "field", fieldType: "multiple", bundle: B, name: "elements", label: "Elements",
         items: {
-            "flex-start": "Flex Start",
-            "flex-end": "Flex End",
-            "center": "center",
-            "space-between": "Space Between",
-        }
-    },
-    flexBasis: {
-        type: "field",
-        fieldType: "string",
-        bundle: "layout",
-        name: "flexBasis",
-        label: "Flex Basis",
-        optional: true,
-    },
-    flexGrow: {
-        type: "field",
-        fieldType: "number",
-        bundle: "layout",
-        name: "flexGrow",
-        label: "Flex Grow",
-        optional: true,
-    },
-};
-
-const layoutCss = {
-    type: "field",
-    fieldType: "document",
-    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-    name: "sx",
-    label: "Styles",
-    optional: true,
-    fields: {
-        marginTop: layoutCssBase.margin,
-        marginBottom: layoutCssBase.margin,
-        justifyContent: layoutCssBase.justifyContent,
-        flexBasis: layoutCssBase.flexBasis,
-        flexGrow: layoutCssBase.flexGrow,
-    },
-};
-
-const rowsDefinition: () => IFieldMultiple = () => ({
-    _hid: new HerpId("Field__Multiple").toString(),
-    type: "field",
-    fieldType: "multiple",
-    name: "rows",
-    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-    label: "Rows",
-    items: {
-        type: "field",
-        fieldType: "document",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        name: "row",
-        label: "Row",
-        fields: {
-            style: layoutCss,
-            component: {
-                type: "field",
-                fieldType: "block",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                name: "rowComponent",
-                label: "Row Component",
-                optional: true,
-                fields: {
-                    tabs: {
-                        type: "field",
-                        fieldType: "document",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "componentTab",
-                        label: "Tab Component",
-                        optional: true,
-                        fields: {
-                            label: {
-                                type: "field",
-                                fieldType: "string",
-                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: "tabsLabel",
-                                label: "The content of the tabs described in this label",
-                            },
-                            tabItems: {
-                                type: "field",
-                                fieldType: "multiple",
-                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: "tabItems",
-                                label: "Available Tabs",
-                                items: {
-                                    type: "field",
-                                    fieldType: "string",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "tabLabel",
-                                    label: "The label of the tab",
-                                }
-                            },
-                        },
-                    }
-                }
-            } as IFieldBlock,
-            columns: {
-                type: "field",
-                fieldType: "multiple",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                name: "columns",
-                label: "Columns",
-                items: {
-                    type: "field",
-                    fieldType: "document",
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: "column",
-                    label: "Column",
+            type: "field", fieldType: "block", bundle: B, name: "element", label: "Element",
+            fields: {
+                slot: {
+                    type: "field", fieldType: "document", bundle: B, name: "slotElement", label: "Slot Element", optional: true,
                     fields: {
-                        style: layoutCss,
-                        size: {
-                            type: "field",
-                            fieldType: "number",
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: "size",
-                            label: "Size",
-                            optional: true,
-                            options: {
-                                min: 1,
-                                max: 12,
-                            }
-                        } as IFieldNumber,
-                        component: {
-                            type: "field",
-                            fieldType: "block",
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: "component",
-                            label: "Component",
-                            optional: true,
+                        id: idField,
+                        layout: { ...layoutModeField, optional: true },
+                        columns: _.cloneDeep(columnsField),
+                        gap: { ...gapField },
+                    },
+                } as IFieldDocument,
+                heading: {
+                    type: "field", fieldType: "document", bundle: B, name: "headingElement", label: "Heading Element", optional: true,
+                    fields: {
+                        id: idField,
+                        props: {
+                            type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
                             fields: {
-                                fieldset: {
-                                    type: "field",
-                                    fieldType: "document",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "componentFieldset",
-                                    label: "Fieldset Component",
-                                    optional: true,
-                                    fields: {
-                                        label: {
-                                            type: "field",
-                                            fieldType: "string",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "fieldsetLabel",
-                                            label: "Label of the Fieldset",
-                                        },
-                                        collapsed: {
-                                            type: "field",
-                                            fieldType: "boolean",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "fieldsetCollapsed",
-                                            label: "Fieldset collapsed by default",
-                                            optional: true,
-                                        }
-                                    },
-                                },
-                                fixToTop: {
-                                    type: "field",
-                                    fieldType: "document",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "componentFixToTop",
-                                    label: "Fix To Top Component",
-                                    optional: true,
-                                    fields: {
-                                        enable: {
-                                            type: "field",
-                                            fieldType: "boolean",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "fixToTopEnable",
-                                            label: "Enable FixToTop",
-                                        },
-                                    },
-                                },
-                            }
-                        } as IFieldBlock,
-                        content: {
-                            type: "field",
-                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            name: "column",
-                            fieldType: "block",
-                            label: "Column",
+                                text: { type: "field", fieldType: "string", bundle: B, name: "text", label: "Text" } as IFieldString,
+                                level: { type: "field", fieldType: "number", bundle: B, name: "level", label: "Level" } as IFieldNumber,
+                            },
+                        } as IFieldDocument,
+                    },
+                } as IFieldDocument,
+            },
+        } as IFieldBlock,
+    };
+}
+
+function rootRegionField(): IFieldDocument {
+    return {
+        type: "field", fieldType: "document", bundle: B, name: "region", label: "Region",
+        fields: {
+            ...regionSchemaFields(),
+            elements: leafElementsField(),
+        },
+    };
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────
+
+function getElementKey(element: ILayoutElement): string | undefined {
+    return Object.keys(element).find(k => k !== '_hid');
+}
+
+function getElementValue(element: ILayoutElement): any {
+    const key = getElementKey(element);
+    return key ? (element as any)[key] : undefined;
+}
+
+// ── Block type schema factories ──────────────────────────────────────
+
+function tabsBlockSchema(): IFieldDocument {
+    return {
+        type: "field", fieldType: "document", bundle: B, name: "tabsElement", label: "Tabs Element", optional: true,
+        fields: {
+            id: idField,
+            props: {
+                type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
+                fields: {
+                    defaultTab: { type: "field", fieldType: "string", bundle: B, name: "defaultTab", label: "Default Tab", optional: true } as IFieldString,
+                    tabs: {
+                        _hid: new HerpId("Field__Multiple").toString(),
+                        type: "field", fieldType: "multiple", bundle: B, name: "tabs", label: "Tabs",
+                        items: {
+                            type: "field", fieldType: "document", bundle: B, name: "tab", label: "Tab",
                             fields: {
-                                region: {
-                                    type: "field",
-                                    fieldType: "document",
-                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                    name: "region",
-                                    label: "Region",
-                                    fields: {
-                                        style: layoutCss,
-                                        name: {
-                                            type: "field",
-                                            fieldType: "string",
-                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                            name: "name",
-                                            label: "Region Name",
-                                        }
-                                    }
-                                    // rows: virtual field here. Will be set on each data build by LayoutSchema depending on the data rows depth.
-                                },
-                            }
-                        }
-                    }
-                }
+                                id: idField,
+                                label: { type: "field", fieldType: "string", bundle: B, name: "label", label: "Label" } as IFieldString,
+                                region: _.cloneDeep(rootRegionField()),
+                            },
+                        } as IFieldDocument,
+                    } as IFieldMultiple,
+                },
+            } as IFieldDocument,
+        },
+    } as IFieldDocument;
+}
+
+function collapseBlockSchema(): IFieldDocument {
+    return {
+        type: "field", fieldType: "document", bundle: B, name: "collapseElement", label: "Collapse Element", optional: true,
+        fields: {
+            id: idField,
+            props: {
+                type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
+                fields: {
+                    title: { type: "field", fieldType: "string", bundle: B, name: "title", label: "Title" } as IFieldString,
+                    defaultOpen: { type: "field", fieldType: "boolean", bundle: B, name: "defaultOpen", label: "Default Open", optional: true },
+                    region: _.cloneDeep(rootRegionField()),
+                },
+            } as IFieldDocument,
+        },
+    } as IFieldDocument;
+}
+
+function fieldsetBlockSchema(): IFieldDocument {
+    return {
+        type: "field", fieldType: "document", bundle: B, name: "fieldsetElement", label: "Fieldset Element", optional: true,
+        fields: {
+            id: idField,
+            props: {
+                type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
+                fields: {
+                    label: { type: "field", fieldType: "string", bundle: B, name: "label", label: "Label" } as IFieldString,
+                    region: _.cloneDeep(rootRegionField()),
+                },
+            } as IFieldDocument,
+        },
+    } as IFieldDocument;
+}
+
+function fixToTopBlockSchema(): IFieldDocument {
+    return {
+        type: "field", fieldType: "document", bundle: B, name: "fixToTopElement", label: "FixToTop Element", optional: true,
+        fields: {
+            id: idField,
+            props: {
+                type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
+                fields: {
+                    region: _.cloneDeep(rootRegionField()),
+                },
+            } as IFieldDocument,
+        },
+    } as IFieldDocument;
+}
+
+// ── Schema extension by data ─────────────────────────────────────────
+
+/** Region path suffixes for each block type that contains a child region */
+const BLOCK_REGION_PATHS: Record<string, string[]> = {
+    region: [],
+    tabs: ["fields", "props", "fields", "tabs", "items", "fields", "region"],
+    collapse: ["fields", "props", "fields", "region"],
+    fieldset: ["fields", "props", "fields", "region"],
+    fixToTop: ["fields", "props", "fields", "region"],
+};
+
+const BLOCK_FACTORIES: Record<string, () => IFieldDocument> = {
+    region: () => _.cloneDeep(rootRegionField()),
+    tabs: tabsBlockSchema,
+    collapse: collapseBlockSchema,
+    fieldset: fieldsetBlockSchema,
+    fixToTop: fixToTopBlockSchema,
+};
+
+function getChildRegions(key: string, value: any): ILayoutRegion[] {
+    if (key === "region") return [value as ILayoutRegion];
+    if (key === "tabs" && value?.props?.tabs) return value.props.tabs.map((t: any) => t.region).filter(Boolean);
+    if ((key === "collapse" || key === "fieldset" || key === "fixToTop") && value?.props?.region) return [value.props.region];
+    return [];
+}
+
+/**
+ * Walk the data tree and extend the schema definition at every path where
+ * the data contains nested regions. Returns true if any new paths were added.
+ */
+function extendSchemaByData(
+    rootSchema: IFieldDocument,
+    schemaPath: string[],
+    region: ILayoutRegion | undefined,
+): boolean {
+    if (!region?.elements) return false;
+
+    let expanded = false;
+
+    for (const element of region.elements) {
+        const key = getElementKey(element);
+        if (!key || !BLOCK_FACTORIES[key]) continue;
+        const value = getElementValue(element);
+        if (!value) continue;
+
+        const blockPath = [...schemaPath, "fields", "elements", "items", "fields"];
+
+        if (!_.has(rootSchema, [...blockPath, key])) {
+            _.set(rootSchema, [...blockPath, key], BLOCK_FACTORIES[key]());
+            expanded = true;
+        }
+
+        const regionSuffix = BLOCK_REGION_PATHS[key];
+        const childRegionPath = regionSuffix.length > 0
+            ? [...blockPath, key, ...regionSuffix]
+            : [...blockPath, key];
+
+        for (const childRegion of getChildRegions(key, value)) {
+            if (extendSchemaByData(rootSchema, childRegionPath, childRegion)) {
+                expanded = true;
             }
         }
-    }  
-});
+    }
+
+    return expanded;
+}
 
 
 /**
- * A Schema that handles translations
+ * Schema for the layout tree structure (Region → Element → Region)
  *
  * @export
  * @class LayoutSchema
@@ -259,7 +268,10 @@ const rowsDefinition: () => IFieldMultiple = () => ({
  */
 export default class LayoutSchema extends Schema {
 
-    private _rowDeepness = 0;
+    /** Cached root schema definition — grows additively as new data shapes are seen */
+    private _cachedRootSchema: IFieldDocument | null = null;
+    /** Reusable schema cache — avoids re-creating nested field schemas on every build */
+    private _schemaCache = new SchemaCache();
 
     constructor() {
         super("Layout");
@@ -269,70 +281,37 @@ export default class LayoutSchema extends Schema {
         const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "layout" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
-        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+        this.setField("template", getFieldInstance({
+            type: "field", fieldType: "boolean", bundle: B, name: "template", label: "Template", optional: true,
+        }));
     }
 
     /**
-     * Finds columns containing rows to extend the schema to the same deepness as the data layer.
-     *
-     * @private
-     * @param {IFieldMultiple} newRowSchema
-     * @param {FieldPath} path
-     * @param {ILayout["rows"]} rows
-     * @memberof LayoutSchema
-     */
-    private _extendSchemaByRow(newRowSchema: IFieldMultiple, path: FieldPath, rows: ILayout["rows"], deepness: number = 0) {
-        deepness++;
-        if (!rows) {
-            return;
-        }
-        
-        for (const row of rows) {
-            for (const column of row.columns) {
-                if (column.content.rows) {
-                    if (!_.has(newRowSchema, [...path, "fields", "columns", "items", "fields", "content", "fields", "rows"])) {
-                        _.set(newRowSchema, [...path, "fields", "columns", "items", "fields", "content", "fields", "rows"], _.cloneDeep(rowsDefinition()));
-                    }
-                   deepness = this._extendSchemaByRow(newRowSchema, [...path, "fields", "columns", "items", "fields", "content", "fields", "rows", "items"], column.content.rows, deepness);
-                   
-                }
-            }
-        }
-        return deepness;
-    }
-
-    /**
-     *  Builds an Layout instance containing this schema and the given data
-     *
-     * @param {IValues} data
-     * @return {*}  {Layout}
-     * @memberof LayoutSchema
+     * Builds a Layout instance. Uses a cached root schema definition that
+     * grows additively as new data shapes are seen. Only re-loads field
+     * instances when the schema actually expanded — same caching pattern
+     * as the old LayoutSchema._rowDeepness.
      */
     build(data: ILayout, dataBeforeUpdate?: ILayout): Layout {
-        // If rows field does not exist it has to be generated here. This happens based on the nested layout here to fit the deepness and to validate correctly.
-        const newRowSchema = _.cloneDeep(rowsDefinition());
-            
-        let deepnessData = this._extendSchemaByRow(newRowSchema, ["items"], data.rows);
-        let deepnessDataBefore = 0;
-        if (dataBeforeUpdate) {
-            deepnessDataBefore = this._extendSchemaByRow(newRowSchema, ["items"], dataBeforeUpdate.rows);
+        if (!this._cachedRootSchema) {
+            this._cachedRootSchema = _.cloneDeep(rootRegionField());
         }
 
-        let deepness = _.max([deepnessData, deepnessDataBefore]);
-        if (deepness > this._rowDeepness || !this._fields.rows) {
-            this._rowDeepness = deepness;
-
-            const newSchema = this.clone();
-            
-            newSchema.load({
-                rows: newRowSchema,
-            });
-
-            return  newSchema.build(data, dataBeforeUpdate);
+        let expanded = extendSchemaByData(this._cachedRootSchema, [], data.root);
+        if (dataBeforeUpdate?.root) {
+            if (extendSchemaByData(this._cachedRootSchema, [], dataBeforeUpdate.root)) {
+                expanded = true;
+            }
         }
 
-        // Field .rows does exist so build the data regular. (This part called via newSchema.build())
-        const fieldsValues = super.build(data, dataBeforeUpdate);
-        return new Layout(fieldsValues.values as ILayout, this);
+        if (expanded || !this._fields.root) {
+            // Schema shape changed — reload the root field and reset cache
+            this.load({ root: _.cloneDeep(this._cachedRootSchema) });
+            this._schemaCache = new SchemaCache();
+        }
+
+        // Build with schema cache so nested field schemas are reused across layouts
+        const fieldsValues = super.build(data, dataBeforeUpdate, { schemaCache: this._schemaCache });
+        return new Layout((fieldsValues.values as unknown) as ILayout, this);
     }
 }

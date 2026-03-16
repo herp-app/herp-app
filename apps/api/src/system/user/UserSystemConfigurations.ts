@@ -269,36 +269,36 @@ export default function userSystemConfiguration() {
             layouts: [
                 {
                     layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
-                    elements: [
+                    slots: [
                         // real name field
                         {
                             element: "Field__string.613731682a4f572e33758d22",
-                            region: "middle"
+                            slotId: "middle"
                         },
                         // username field
                         {
                             element: "Field__string.61372d863a3ab42bcec801a5",
-                            region: "middle"
+                            slotId: "middle"
                         },
                         // email field
                         {
                             element: "Field__string.607440215a461512f98b1a3c",
-                            region: "middle"
+                            slotId: "middle"
                         },
                         // email password
                         {
                             element: "Field__password.60744519c1ee1614c73199e6",
-                            region: "middle"
+                            slotId: "middle"
                         },
                         // language
                         {
                             element: "Field__enumeration.60744674d910fa1620a17eb7",
-                            region: "middle"
+                            slotId: "middle"
                         },
                         // roles
                         {
                             element: "Field__multiple.607445fcb2cf1a15b3ca6daa",
-                            region: "middle"
+                            slotId: "middle"
                         },
                     ]
                 }

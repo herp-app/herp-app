@@ -1,5 +1,5 @@
 import { HerpId, IEntity, ISchema, IValues } from "./types.js";
-import { Layout2Field } from "./ILayout2.js";
+import { LayoutField } from "./ILayout.js";
 
 export interface IDisplay extends IValues {
     _hid: HerpId;
@@ -9,11 +9,11 @@ export interface IDisplay extends IValues {
     label: string;
     description?: string;
     entity: IEntity;
-    layouts2?: Layout2Field;
+    layouts?: LayoutField;
 }
 
 export interface IDisplayState {
-    layouts2?: Layout2Field;
+    layouts?: LayoutField;
     schema: ISchema;
     values: IValues;
 }

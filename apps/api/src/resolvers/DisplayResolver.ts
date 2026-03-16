@@ -74,10 +74,10 @@ class DisplayResolver {
         output.entity = completePopulatedEntity;
 
         // Populate Layouts2
-        for (const [index, layout] of data.layouts2.entries()) {
-            const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout2">(layout.layout);
+        for (const [index, layout] of data.layouts.entries()) {
+            const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
             const link = await ref.getPopulatedData();
-            output.layouts2[index].layout = link.getValuesSave();
+            output.layouts[index].layout = link.getValuesSave();
         }
 
         return output;

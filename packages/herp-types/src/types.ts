@@ -17,7 +17,6 @@ export * from './IEventLog.js';
 export * from './IFilter.js';
 export * from './IForm.js';
 export * from './ILayout.js';
-export * from './ILayout2.js';
 export * from './IView.js';
 export * from './IMenu.js';
 export * from './INotifications.js';

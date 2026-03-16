@@ -13,7 +13,6 @@ import { IMicroservice } from "../src/system/microservices/Microservice";
 import { IForm } from "../src/system/forms/Form";
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
 import { ILayout } from "../src/system/layout/Layout";
-import { ILayout2 } from "../src/system/layout2/Layout2";
 import { IView } from "../src/system/views/View";
 import { IWorkflow } from "../src/system/workflows/Workflow";
 import { INodeConfiguration } from "../src/system/workflows/nodes/nodeConfiguration/NodeConfiguration";
@@ -213,74 +212,6 @@ const ConfigurationGenerator = {
       })
   },
   layouts: {
-      oneColumn: (): ILayout => ({
-        _hid: new HerpId("Layout").toString(),
-        label: "Layout One Column",
-        name: "one_column",
-        type: "layout",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "region" }}},
-                ]
-            }
-        ]
-      }),
-      threeColumns: (): ILayout => ({
-        _hid: new HerpId("Layout").toString(),
-        label: "Layout three Columns",
-        name: "three_columns",
-        type: "layout",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    { size: 4, content: { region: {name: "column1" }}},
-                    { size: 4, content: { region: {name: "column2" }}},
-                    { size: 4, content: { region: {name: "column3" }}},
-                ]
-            }
-        ]
-      }),
-      bricked: (): ILayout => ({
-        _hid: new HerpId("Layout").toString(),
-        label: "Layout Bricked",
-        name: "bricked",
-        type: "layout",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "top" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 4, content: { region: {name: "column1" }}},
-                    { size: 4, content: { region: {name: "column2" }}},
-                    { size: 4, content: { region: {name: "column3" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "middle" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 4, content: { region: {name: "column1" }}},
-                    { size: 4, content: { region: {name: "column2" }}},
-                    { size: 4, content: { region: {name: "column3" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "bottom" }}},
-                ]
-            },
-        ]
-      }),
       embedded: (): ILayoutEmbedded => ({
             _hid: new HerpId("Layout").toString(),
             label: Faker.lorem.word(),
@@ -293,13 +224,11 @@ const ConfigurationGenerator = {
                 }
             }
         }),
-  },
-  layouts2: {
-      oneColumn: (): ILayout2 => ({
-        _hid: new HerpId("Layout2").toString(),
-        label: "Layout2 One Column",
+      oneColumn: (): ILayout => ({
+        _hid: new HerpId("Layout").toString(),
+        label: "Layout One Column",
         name: "one_column",
-        type: "layout2",
+        type: "layout",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         root: {
             id: "root-region",
@@ -310,11 +239,11 @@ const ConfigurationGenerator = {
             ],
         },
       }),
-      twoColumns: (): ILayout2 => ({
-        _hid: new HerpId("Layout2").toString(),
-        label: "Layout2 Two Columns",
+      twoColumns: (): ILayout => ({
+        _hid: new HerpId("Layout").toString(),
+        label: "Layout Two Columns",
         name: "two_columns",
-        type: "layout2",
+        type: "layout",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         root: {
             id: "root-region",
@@ -327,11 +256,11 @@ const ConfigurationGenerator = {
             ],
         },
       }),
-      nested: (): ILayout2 => ({
-        _hid: new HerpId("Layout2").toString(),
-        label: "Layout2 Nested",
+      nested: (): ILayout => ({
+        _hid: new HerpId("Layout").toString(),
+        label: "Layout Nested",
         name: "nested",
-        type: "layout2",
+        type: "layout",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         root: {
             id: "root-region",

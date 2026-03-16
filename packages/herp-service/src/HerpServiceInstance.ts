@@ -35,7 +35,7 @@ export default class HerpServiceInstance {
 
     constructor(private _connector: HerpConnect, private _config: IMicroservice, private _installationData: IServiceInstallationData) {
         this._fastify = Fastify({
-            logger: true,
+            logger: false,
             pluginTimeout: 60000,
         });
 

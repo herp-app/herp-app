@@ -1,117 +1,111 @@
-import type { OnPlace } from "../../layouts/LayoutDesignerContext";
-import type { IFormDesignerFieldConfiguration } from "../FormDesignerContext";
-import type { IFieldBlock, ILayout } from "herp-types";
-import { Card, CardContent, FormHelperText, Typography } from "@mui/material";
-import { useFormDesignerState, useFormDesignerDispatch } from "../FormDesignerContext";
-import { camelCase } from "lodash";
-import { useCallback, useMemo, useRef } from "react";
-import { getUntrackedObject } from "react-tracked";
-import { capitalizeFirstLetter, getHid } from "../../../../../utils/helper";
-import { getNewLayout } from "../../layouts/LayoutDataGenerator";
-import LayoutDesigner from "../../layouts/LayoutDesigner";
-import FormDesignerFieldPreview from "../FormDesignerFieldPreview";
+import type { IFormDesignerFieldConfiguration } from '../FormDesignerContext';
+import type { IFieldBlock, ILayout, ILayoutRegion } from 'herp-types';
+import { useState, useEffect } from 'react';
+import { Box, Card, CardContent, Chip, FormHelperText, Typography } from '@mui/material';
+import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
+import { camelCase } from 'lodash';
+import { capitalizeFirstLetter } from '../../../../../utils/helper';
+import { useFormDesignerState, useFormDesignerDispatch } from '../FormDesignerContext';
+import { CanvasSlotContext } from '../../layouts/LayoutDesignerCanvas';
+import LayoutDesignerCanvas from '../../layouts/LayoutDesignerCanvas';
+import { useSlotRenderer } from '../FormDesignerCanvas';
+import SubLayoutContextBridge from './SubLayoutContextBridge';
+import LayoutChooserModal from '../LayoutChooserModal';
 
 type Props = {
     element: IFormDesignerFieldConfiguration<IFieldBlock>;
-}
+};
 
-export default function FieldBlockDesignerWidget(props: Props) {
-    const {element} = props;
+const EMPTY_SUB_ROOT: ILayoutRegion = {
+    id: 'root',
+    layout: 'stack',
+    gap: 'sm',
+    elements: [],
+};
+
+export default function FieldBlockDesignerWidget({ element }: Props) {
     const field = element.configuration;
-    const {formConfiguration, elements, layouts, designerMode} = useFormDesignerState();
+    const fieldHid = field._hid.toString();
+    const { subLayouts, subSlotAssignments, elements } = useFormDesignerState();
     const dispatch = useFormDesignerDispatch();
+    const [layoutChooserOpen, setLayoutChooserOpen] = useState(false);
 
-    const generatedLayoutRef = useRef<ILayout>(
-        getNewLayout({bundle: field.bundle, name: camelCase(`layout${capitalizeFirstLetter(field.name)}`), label: `Layout for ${field.label}`})
-    );
+    const subLayout = subLayouts[fieldHid];
 
-    const layoutOfBlock = formConfiguration.layouts?.find(layout => layout.for && getHid(layout.for).toString() === element.configuration._hid);
-    const layoutOfBlockEdited = layouts.find(layout => layout.for === element.configuration._hid);
-    const layoutTracked = useMemo(() => layoutOfBlockEdited ? layoutOfBlockEdited
-                                                        : layoutOfBlock ? layoutOfBlock.layout
-                                                        : generatedLayoutRef.current
-    , [layoutOfBlock, layoutOfBlockEdited]);
-    const layoutUntracked = getUntrackedObject(layoutTracked);
-    const layout = layoutUntracked ? layoutUntracked : layoutTracked;
-
-    const elementsForThisBlock = elements.map(elem => {
-        const untrackedElement = getUntrackedObject(elem);
-        return {
-            component: <FormDesignerFieldPreview element={untrackedElement ? untrackedElement : elem} />,
-            ...untrackedElement ? untrackedElement : elem,
+    useEffect(() => {
+        if (!subLayout) {
+            dispatch({
+                type: 'SUB_LAYOUT_SET',
+                fieldHid,
+                root: EMPTY_SUB_ROOT,
+                meta: {
+                    name: camelCase(`layout${capitalizeFirstLetter(field.name)}`),
+                    label: `Layout for ${field.label}`,
+                },
+            });
         }
-    });
+    }, [fieldHid]);
 
-    const layoutChange: (layout: ILayout) => void = (layout) => {
-        dispatch({
-            type: "LAYOUT_SET",
-            layout: {
-                ...layout,
-                for: element.configuration._hid.toString(),
-                name: camelCase("layout" + capitalizeFirstLetter(field.name)),
-                label: "Layout for " + field.label,
-            }
-        });
-    };
-
-    const onPlace: OnPlace = useCallback(({region, item}) => {
-        const data = item as IFormDesignerFieldConfiguration;
-        dispatch({
-            type: "ELEMENT_SET",
-            element: {
-                region: region,
-                id: data.id,
-                configuration: data.configuration,
-                isNew: data.isNew,
-                layoutHid: layout._hid.toString(),
-                parent: element.configuration._hid.toString(),
-            }
-        });
-
-        dispatch({
-            type: "LAYOUT_SET",
-            layout: {
-                ...layout,
-                for: element.configuration._hid.toString(),
-                name: camelCase("formLayout" + capitalizeFirstLetter(data.configuration.name)),
-                label: "Layout for " + data.configuration.label,
-            }
-        });
-
-        if (data.isNew) {
-            dispatch({ type: "EDIT_FIELD", id: data.id });
-        }
-    }, [dispatch, element, layout]);
-
-    const onReorder = useCallback((dragId: string, targetId: string, position: "before" | "after") => {
-        dispatch({ type: "ELEMENT_REORDER", id: dragId, targetId, position });
-    }, [dispatch]);
-
-    if (!field) {
-        return null;
-    }
+    const subSlots = subSlotAssignments[fieldHid] ?? {};
+    const subElements = elements.filter(e => e.parent === fieldHid);
+    const isTemplateMode = !!subLayout?.templateLayoutHid;
 
     const widget = field.defaultInputWidget;
 
-    return <Card>
-        <CardContent>
-            {!widget?.configuration?.hideLabel && <Typography>{field.label}</Typography>}
-            {field.description && <FormHelperText sx={{ml: 0}}>{field.description}</FormHelperText>}
+    const handleSelectTemplate = (template: ILayout) => {
+        dispatch({
+            type: 'SET_SUB_LAYOUT_TEMPLATE',
+            fieldHid,
+            templateLayoutHid: template._hid.toString(),
+            root: template.root,
+            label: template.label,
+        });
+    };
 
-            <LayoutDesigner
-                elements={elementsForThisBlock.filter(elem => elem.layoutHid === layout._hid.toString())}
-                layout={layout}
-                defaultMeta={{
-                    bundle: field.bundle,
-                    label: `Block Layout for ${field.label}`,
-                    name: camelCase(`formLayout ${field.name}`),
-                }}
-                onPlace={onPlace}
-                onChange={layoutChange}
-                onReorder={onReorder}
-                hideLayoutControls={designerMode === "fields"}
-                disableDrag={designerMode === "layout"}
-            />
-        </CardContent>
-    </Card>
+    const handleSelectCustom = () => {
+        dispatch({ type: 'CLEAR_SUB_LAYOUT_TEMPLATE', fieldHid });
+    };
+
+    return (
+        <Card>
+            <CardContent>
+                {!widget?.configuration?.hideLabel && <Typography>{field.label}</Typography>}
+                {field.description && <FormHelperText sx={{ ml: 0 }}>{field.description}</FormHelperText>}
+                <Box sx={{ display: 'flex', justifyContent: 'flex-end', my: 0.5 }}>
+                    <Chip
+                        icon={<ViewQuiltIcon />}
+                        label={isTemplateMode ? (subLayout?.templateLayoutLabel || 'Template') : 'Custom Layout'}
+                        size="small"
+                        color={isTemplateMode ? 'primary' : 'default'}
+                        variant="outlined"
+                        onClick={() => setLayoutChooserOpen(true)}
+                        sx={{ cursor: 'pointer' }}
+                    />
+                </Box>
+                <SubLayoutContextBridge fieldHid={fieldHid}>
+                    <SubLayoutCanvasWithSlots subSlots={subSlots} subElements={subElements} />
+                </SubLayoutContextBridge>
+                <LayoutChooserModal
+                    open={layoutChooserOpen}
+                    onClose={() => setLayoutChooserOpen(false)}
+                    currentTemplateHid={subLayout?.templateLayoutHid}
+                    onSelectTemplate={handleSelectTemplate}
+                    onSelectCustom={handleSelectCustom}
+                />
+            </CardContent>
+        </Card>
+    );
+}
+
+function SubLayoutCanvasWithSlots({ subSlots, subElements }: {
+    subSlots: Record<string, string[]>;
+    subElements: IFormDesignerFieldConfiguration[];
+}) {
+    const renderSlot = useSlotRenderer(subSlots, subElements);
+
+    return (
+        <CanvasSlotContext.Provider value={renderSlot}>
+            <LayoutDesignerCanvas />
+        </CanvasSlotContext.Provider>
+    );
 }

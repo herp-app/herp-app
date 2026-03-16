@@ -1,14 +1,15 @@
-import type { ILayoutStyles } from "herp-types";
+import type { LayoutGapSize } from 'herp-types';
 
-export function getSxProps(style?: ILayoutStyles) {
-    if (!style) {
-        return undefined;
-    }
-    return {
-        marginTop: !isNaN(Number(style?.marginTop)) ? Number(style?.marginTop) : style.marginTop,
-        marginBottom: !isNaN(Number(style?.marginBottom)) ? Number(style?.marginBottom) : style.marginBottom,
-        justifyContent: style.justifyContent,
-        flexBasis: style.flexBasis ? style.flexBasis + " !important" : undefined,
-        flexGrow: !isNaN(Number(style.flexGrow)) ? style.flexGrow + " !important" : undefined,
-    }
+/** Maps gap size tokens to MUI spacing units */
+export const GAP_MAP: Record<LayoutGapSize, number> = {
+    none: 0,
+    xs: 0.5,
+    sm: 1,
+    md: 2,
+    lg: 3,
+    xl: 4,
+};
+
+export function getGap(gap?: LayoutGapSize): number {
+    return gap ? GAP_MAP[gap] ?? 1 : 1;
 }

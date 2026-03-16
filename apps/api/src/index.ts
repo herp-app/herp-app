@@ -19,14 +19,12 @@ import NodeTypeService from "./system/workflows/nodes/nodeTypes/NodeTypeService.
 import JobService from "./system/workflowsExecution/job/JobService.js";
 import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
-import Layout2Service from "./system/layout2/Layout2Service.js";
 import SocketService from "./api/websocket/SocketService.js";
 import ViewService from "./system/views/ViewService.js";
 import MicroserviceService from "./system/microservices/MicroserviceService.js";
 import FieldWidgetService from "./system/fieldWidgets/FieldWidgetService.js";
 import contentSystemConfiguration from "./system/content/ContentSystemConfigurations.js";
 import layoutSystemConfiguration from "./system/layout/LayoutSystemConfigurations.js";
-import layout2SystemConfiguration from "./system/layout2/Layout2SystemConfigurations.js";
 import userSystemConfiguration from "./system/user/UserSystemConfigurations.js";
 import roleSystemConfiguration from "./system/user/RoleSystemConfigurations.js";
 import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations.js";
@@ -66,7 +64,6 @@ const start = async ({config, db}) => {
     // Load all SystemConfigurations
     contentSystemConfiguration();
     layoutSystemConfiguration();
-    layout2SystemConfiguration();
     userSystemConfiguration();
     roleSystemConfiguration();
     userDevicesLoggedInSystemConfiguration();
@@ -102,7 +99,6 @@ const start = async ({config, db}) => {
     await FormService.getInstance().init();
     await DisplayService.getInstance().init();
     await LayoutService.getInstance().init();
-    await Layout2Service.getInstance().init();
     await ViewService.getInstance().init();
     
     await RestService.getInstance().start();
@@ -115,7 +111,6 @@ const start = async ({config, db}) => {
     const forms = FormService.getInstance().getForms();
     const displays = DisplayService.getInstance().getDisplays();
     const layouts = LayoutService.getInstance().getLayouts();
-    const layouts2 = Layout2Service.getInstance().getLayouts();
     const layoutEmbedded = LayoutService.getInstance().getLayoutEmbedded();
     const fields = FieldService.getInstance().getFields();
     const fieldWidgetTypes = FieldWidgetTypeService.getInstance().getFieldWidgetTypes();
@@ -137,7 +132,6 @@ Entities(${entities.length}),
 Displays(${displays.length}), 
 Forms(${forms.length}), 
 Layouts(${layouts.length}),
-Layouts2(${layouts2.length}),
 LayoutEmbedded(${layoutEmbedded.length}), 
 Views(${views.length}), 
 Menus(${menus.length}), 

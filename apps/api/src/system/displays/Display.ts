@@ -1,5 +1,5 @@
 import type { IEntity } from "../entities/Entity.js";
-import type { Layout2Field } from "../layout2/Layout2.js";
+import type { LayoutField } from "../layout/Layout.js";
 import type { IDisplay as IDisplayBase } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
@@ -9,7 +9,7 @@ import DisplaySchema from "./DisplaySchema.js";
 export interface IDisplay extends OverrideKeys<IDisplayBase, {
     bundle: string | ReferenceValue<"Bundle">;
     entity: string | ReferenceValue<"Entity"> | IEntity;
-    layouts2?: Layout2Field;
+    layouts?: LayoutField;
 }> {}
 
 
@@ -34,7 +34,7 @@ export default class Display extends BaseCollection {
     public readonly label: string;
     public readonly description: string;
     public readonly entity: ReferenceValue<"Entity">;
-    public readonly layouts2: Layout2Field;
+    public readonly layouts: LayoutField;
 
 
     constructor(values: IDisplay, schema: DisplaySchema) {
@@ -45,7 +45,7 @@ export default class Display extends BaseCollection {
         this.label = this.values.label;
         this.description = this.values.description;
         this.entity = (this.values.entity instanceof ReferenceValue) ? this.values.entity : new ReferenceValue(this.values.entity);
-        this.layouts2 = (this.values.layouts2 ?? []) as Layout2Field;
+        this.layouts = (this.values.layouts ?? []) as LayoutField;
     }
 
 

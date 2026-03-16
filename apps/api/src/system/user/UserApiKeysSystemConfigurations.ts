@@ -166,21 +166,21 @@ export default function userApiKeysSystemConfiguration() {
             layouts: [
                 {
                     layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
-                    elements: [
+                    slots: [
                         // label field
                         {
                             element: sysConf.getHid("field", "system", "label"),
-                            region: "middle"
+                            slotId: "middle"
                         },
                         // secret
                         {
                             element: sysConf.getHid("field", "system", "userApiKeysSecret"),
-                            region: "middle"
+                            slotId: "middle"
                         },
                         // user field
                         {
                             element: "Field__reference.6075957b7867c07d94d7c841",
-                            region: "middle"
+                            slotId: "middle"
                         }
                     ]
                 }

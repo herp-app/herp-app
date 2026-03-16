@@ -159,9 +159,9 @@ class LayoutService {
      * @return {*}  {Array<Layout>}
      * @memberof LayoutService
      */
-         getLayoutEmbeddedById(id: string): LayoutEmbedded {
-            return this._embedded.find(embedded => embedded._hid.toString() === id);
-        }
+    getLayoutEmbeddedById(id: string): LayoutEmbedded {
+        return this._embedded.find(embedded => embedded._hid.toString() === id);
+    }
 
 
     /**

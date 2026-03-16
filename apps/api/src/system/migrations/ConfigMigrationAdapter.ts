@@ -63,7 +63,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'changeFieldType', 'setDefault',
         'ensureMenu', 'removeMenu',
         'ensurePersona', 'removePersona',
-        'ensureLayout2', 'removeLayout2',
+        'ensureLayout', 'removeLayout',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -547,19 +547,19 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     }
 
 
-    // ── Layout2 Operations ─────────────────────────────────────────────
+    // ── Layout Operations ──────────────────────────────────────────────
 
 
-    public async ensureLayout2(params: IMigrationOperationParams): Promise<void> {
+    public async ensureLayout(params: IMigrationOperationParams): Promise<void> {
         const { name, bundle } = params;
 
         const existing = await this._fileAdapter.findFile(
             this._configurationsPath,
-            { type: 'layout2', name },
+            { type: 'layout', name },
         );
 
         if (existing) {
-            // Update existing layout2
+            // Update existing layout
             const data = existing.data as Record<string, unknown>;
             if (params.label !== undefined) data.label = params.label;
             if (params.root !== undefined) data.root = params.root;
@@ -570,45 +570,45 @@ class ConfigMigrationAdapter implements MigrationAdapter {
                 existing.fileFormat,
                 ['name', 'type'],
             );
-            consoleLog(`Updated layout2 "${name}"`);
+            consoleLog(`Updated layout "${name}"`);
             return;
         }
 
-        // Create new layout2
+        // Create new layout
         const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
-        const hid = (params._hid as string) || generateNewId('Layout2').toString();
-        const layout2Data: Record<string, unknown> = {
+        const hid = (params._hid as string) || generateNewId('Layout').toString();
+        const layoutData: Record<string, unknown> = {
             _hid: hid,
-            type: 'layout2',
+            type: 'layout',
             bundle: bundleHid,
             name: name as string,
             label: (params.label || name) as string,
         };
-        if (params.root) layout2Data.root = params.root;
+        if (params.root) layoutData.root = params.root;
 
         const dirPath = Path.join(this._configurationsPath, bundle as string);
         await Fs.promises.mkdir(dirPath, { recursive: true });
 
-        const filePath = Path.join(dirPath, `${name}.layout2.yml`);
-        await Fs.promises.writeFile(filePath, yaml.dump(layout2Data));
-        consoleLog(`Created layout2 "${name}" in bundle "${bundle}"`);
+        const filePath = Path.join(dirPath, `${name}.layout.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(layoutData));
+        consoleLog(`Created layout "${name}" in bundle "${bundle}"`);
     }
 
 
-    public async removeLayout2(params: IMigrationOperationParams): Promise<void> {
+    public async removeLayout(params: IMigrationOperationParams): Promise<void> {
         const { name } = params;
 
-        const layout2File = await this._fileAdapter.findFile(
+        const layoutFile = await this._fileAdapter.findFile(
             this._configurationsPath,
-            { type: 'layout2', name },
+            { type: 'layout', name },
         );
 
-        if (!layout2File) {
-            throw new Error(`Layout2 "${name}" not found`);
+        if (!layoutFile) {
+            throw new Error(`Layout "${name}" not found`);
         }
 
-        await Fs.promises.unlink(layout2File.fullPath);
-        consoleLog(`Removed layout2 "${name}"`);
+        await Fs.promises.unlink(layoutFile.fullPath);
+        consoleLog(`Removed layout "${name}"`);
     }
 
 

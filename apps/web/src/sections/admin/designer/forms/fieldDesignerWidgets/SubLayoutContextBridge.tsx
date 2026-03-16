@@ -1,9 +1,9 @@
-import type { ILayoutDesigner2ContextState, LayoutDesigner2Action } from '../../layouts2/LayoutDesigner2Context';
+import type { ILayoutDesignerContextState, LayoutDesignerAction } from '../../layouts/LayoutDesignerContext';
 import { useCallback, useMemo } from 'react';
 import { getUntrackedObject } from 'react-tracked';
-import { Layout2StateContext, Layout2DispatchContext } from '../../layouts2/LayoutDesigner2Context';
-import { CanvasIdPrefixContext } from '../../layouts2/LayoutDesigner2Canvas';
-import { useFormDesigner2State, useFormDesigner2Dispatch } from '../FormDesigner2Context';
+import { LayoutStateContext, LayoutDispatchContext } from '../../layouts/LayoutDesignerContext';
+import { CanvasIdPrefixContext } from '../../layouts/LayoutDesignerCanvas';
+import { useFormDesignerState, useFormDesignerDispatch } from '../FormDesignerContext';
 
 type Props = {
     fieldHid: string;
@@ -11,17 +11,17 @@ type Props = {
 };
 
 /**
- * Bridges form designer state into Layout2 contexts for a sub-layout.
- * Wraps LayoutDesigner2Canvas so it reads from the sub-layout's root
+ * Bridges form designer state into Layout contexts for a sub-layout.
+ * Wraps LayoutDesignerCanvas so it reads from the sub-layout's root
  * and dispatches through SUB_LAYOUT_UPDATE.
  */
 export default function SubLayoutContextBridge({ fieldHid, children }: Props) {
-    const { subLayouts, activeSubLayout, selectedPath, advancedMode } = useFormDesigner2State();
-    const formDispatch = useFormDesigner2Dispatch();
+    const { subLayouts, activeSubLayout, selectedPath, advancedMode } = useFormDesignerState();
+    const formDispatch = useFormDesignerDispatch();
 
     const subLayout = subLayouts[fieldHid];
 
-    const layout2State: ILayoutDesigner2ContextState = useMemo(() => ({
+    const layoutState: ILayoutDesignerContextState = useMemo(() => ({
         root: (subLayout?.root && getUntrackedObject(subLayout.root)) ?? subLayout?.root ?? { id: 'root', layout: 'stack', elements: [] },
         name: subLayout?.meta.name ?? '',
         label: subLayout?.meta.label ?? '',
@@ -34,7 +34,7 @@ export default function SubLayoutContextBridge({ fieldHid, children }: Props) {
         canRedo: false,
     }), [subLayout, activeSubLayout, fieldHid, selectedPath, advancedMode]);
 
-    const wrappedDispatch = useCallback((action: LayoutDesigner2Action) => {
+    const wrappedDispatch = useCallback((action: LayoutDesignerAction) => {
         switch (action.type) {
             case 'SELECT':
                 formDispatch({ type: 'SUB_LAYOUT_SELECT', fieldHid, path: action.path });
@@ -55,11 +55,11 @@ export default function SubLayoutContextBridge({ fieldHid, children }: Props) {
 
     return (
         <CanvasIdPrefixContext.Provider value={prefix}>
-            <Layout2StateContext.Provider value={layout2State}>
-                <Layout2DispatchContext.Provider value={wrappedDispatch}>
+            <LayoutStateContext.Provider value={layoutState}>
+                <LayoutDispatchContext.Provider value={wrappedDispatch}>
                     {children}
-                </Layout2DispatchContext.Provider>
-            </Layout2StateContext.Provider>
+                </LayoutDispatchContext.Provider>
+            </LayoutStateContext.Provider>
         </CanvasIdPrefixContext.Provider>
     );
 }

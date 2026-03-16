@@ -65,7 +65,7 @@ export default function ViewKanbanSidebar (props: Props) {
                         hid={configuration._hid}
                         name={configuration.name}
                         schema={entity.fields}
-                        layouts2={configuration.layouts2}
+                        layouts={configuration.layouts}
                         actionRef={actionRef}
                         values={loadedValues}
                         onChange={(values) => {

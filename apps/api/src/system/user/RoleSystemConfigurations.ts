@@ -173,18 +173,18 @@ export default function roleSystemConfiguration() {
             layouts: [
                 {
                     layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
-                    elements: [
+                    slots: [
                         {
                             element: sysConf.getHid("field", "system", "roleTitle"),
-                            region: "middle"
+                            slotId: "middle"
                         },
                         {
                             element: sysConf.getHid("field", "system", "roleType"),
-                            region: "middle"
+                            slotId: "middle"
                         },
                         {
                             element: sysConf.getHid("field", "system", "rolePermissions"),
-                            region: "middle"
+                            slotId: "middle"
                         },
                     ]
                 }

@@ -1,19 +1,19 @@
-import type { ILayout2 } from 'herp-types';
+import type { ILayout } from 'herp-types';
 import { Box, Button, Card, CardActionArea, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
-import { MiniRegion } from '../layouts2/LayoutsListView';
+import { MiniRegion } from '../layouts/LayoutsListView';
 
 type Props = {
     open: boolean;
     onClose: () => void;
     currentTemplateHid?: string;
-    onSelectTemplate: (template: ILayout2) => void;
+    onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
 };
 
 export default function LayoutChooserModal({ open, onClose, currentTemplateHid, onSelectTemplate, onSelectCustom }: Props) {
-    const { data: layouts } = useConfiguration<ILayout2[]>('/layouts2');
+    const { data: layouts } = useConfiguration<ILayout[]>('/layouts');
     const templates = (layouts ?? []).filter(l => l.template);
 
     return (

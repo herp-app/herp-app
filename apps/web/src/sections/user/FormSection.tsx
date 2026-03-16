@@ -128,7 +128,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         hid={configuration._hid}
                         name={configuration.name}
                         schema={configuration.entity.fields}
-                        layouts2={configuration.layouts2}
+                        layouts={configuration.layouts}
                         actionRef={actionRef}
                         values={{...prefilledValues, ...loadedValues}}
                         onSubmit={async (values, dispatch) => {

@@ -187,7 +187,7 @@ const adminMenuItems: Array<IMenu> = [
         type: "menu",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Layouts",
-        name: "layouts2",
+        name: "layouts",
         icon: "dashboard",
         parent: "Menu.639830ae97358f8ef3d26835",
         action: {
@@ -196,7 +196,7 @@ const adminMenuItems: Array<IMenu> = [
                 _hid: "",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 type: "admin",
-                name: "layouts2",
+                name: "layouts",
             },
         }
     },
@@ -205,7 +205,7 @@ const adminMenuItems: Array<IMenu> = [
         type: "menu",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Edit",
-        name: "layoutDesigner2",
+        name: "layoutDesigner",
         parent: "Menu.68d1a2b3c4e5f6a7b8c9d001",
         hiddenInLeftSidebar: true,
         icon: "edit",
@@ -215,7 +215,7 @@ const adminMenuItems: Array<IMenu> = [
                 _hid: "",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 type: "admin",
-                name: "layoutDesigner2",
+                name: "layoutDesigner",
             },
         }
     },
@@ -224,7 +224,7 @@ const adminMenuItems: Array<IMenu> = [
         type: "menu",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Add Template",
-        name: "layout2AddTemplate",
+        name: "layoutAddTemplate",
         parent: "Menu.68d1a2b3c4e5f6a7b8c9d001",
         hiddenInLeftSidebar: true,
         icon: "add",
@@ -234,7 +234,7 @@ const adminMenuItems: Array<IMenu> = [
                 _hid: "",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 type: "admin",
-                name: "layout2AddTemplate",
+                name: "layoutAddTemplate",
             },
         }
     },
