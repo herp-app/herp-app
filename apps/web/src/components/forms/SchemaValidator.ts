@@ -67,6 +67,10 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         schema = arraySchema;
     }
 
+    if (field.fieldType === "keyValue") {
+        schema = Yup.object();
+    }
+
     if (field.fieldType === "boolean") {
         schema = Yup.boolean();
     }

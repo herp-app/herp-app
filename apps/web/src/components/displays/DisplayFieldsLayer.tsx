@@ -3,15 +3,15 @@
  */
 
 import React from "react";
-import Layout2 from "../layout2/Layout2";
+import Layout from "../layout/Layout";
 import FieldDisplay from "../fields/FieldDisplay";
 import { get } from "lodash";
-import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, Layout2Field } from "herp-types";
+import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
 
 type Props = {
     schema: ISchema;
     layoutElementId?: HerpId; // Element id to select layout from layout pool
-    layouts2?: Layout2Field;
+    layouts?: LayoutField;
     path?: FieldPath;
     values: IValues;
     display?: IFieldsDisplayDefaultConfiguration;
@@ -19,7 +19,7 @@ type Props = {
 
 
 export default function DisplayFieldsLayer (props: Props) {
-    const {schema, layoutElementId, layouts2, values, display} = props;
+    const {schema, layoutElementId, layouts, values, display} = props;
     const path = props.path ? props.path : [];
 
     const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
@@ -42,8 +42,8 @@ export default function DisplayFieldsLayer (props: Props) {
     });
 
     return <>
-        {layouts2 && <Layout2 configuration={layouts2} elements={fields} forElement={layoutElementId} />}
-        {!layouts2 && fields.map(field => field.component)}
+        {layouts && <Layout configuration={layouts} elements={fields} forElement={layoutElementId} />}
+        {!layouts && fields.map(field => field.component)}
     </>
 
 }

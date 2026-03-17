@@ -1,14 +1,17 @@
-import type { IField, IValues } from 'herp-types';
+import type { IField, ISchema, IValues, LayoutField } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
+import type { IFormOverrides } from '../../../../components/forms/FormInterfaces';
 import { Box, IconButton, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import { getUntrackedObject } from 'react-tracked';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import { useFormDesignerState, useFormDesignerDispatch } from './FormDesignerContext';
 import LayoutDesignerElementSettings from '../layouts/LayoutDesignerElementSettings';
 import SubLayoutContextBridge from './fieldDesignerWidgets/SubLayoutContextBridge';
+import { InputWidgetChooser, DisplayWidgetChooser } from './WidgetChooser';
+import EnumerationItemsEditor from './fieldDesignerWidgets/EnumerationItemsEditor';
 
 export default function FormDesignerRightSidebar() {
     const { selectedPath, editFieldById, activeSubLayout } = useFormDesignerState();
@@ -78,15 +81,29 @@ function FieldEditPanel() {
         return <>This field {editFieldById} has no schema to use</>;
     }
 
-    let schemaForForm = { ...schema };
-    delete schemaForForm._hid;
-    delete schemaForForm.type;
-    delete schemaForForm.bundle;
-    delete schemaForForm.fieldType;
-
+    const hiddenFields = ['_hid', 'type', 'fieldType', 'protected', 'forbidden'];
     if (fieldToEdit.configuration.fieldType === 'document') {
-        delete schemaForForm.fields;
+        hiddenFields.push('fields');
     }
+
+    const schemaForForm: ISchema = {};
+    for (const [key, field] of Object.entries(schema)) {
+        if (!hiddenFields.includes(key)) {
+            schemaForForm[key] = field;
+        }
+    }
+
+    const fieldEditLayout: LayoutField = useMemo(() => buildFieldEditLayout(schemaForForm), [schemaForForm]);
+
+    const isEnumeration = fieldToEdit.configuration.fieldType === 'enumeration';
+
+    const fieldEditOverrides: IFormOverrides = useMemo(() => ({
+        componentByPath: [
+            [/^defaultInputWidget$/, InputWidgetChooser],
+            [/^defaultDisplayWidget$/, DisplayWidgetChooser],
+            ...(isEnumeration ? [[/^items$/, EnumerationItemsEditor] as [RegExp, typeof EnumerationItemsEditor]] : []),
+        ],
+    }), [isEnumeration]);
 
     const handleChange = (changedValues: IValues) => {
         const config = changedValues as IField;
@@ -116,9 +133,93 @@ function FieldEditPanel() {
                 key={fieldToEdit.id}
                 name="fieldEdit"
                 schema={schemaForForm}
+                layouts={fieldEditLayout}
                 actionRef={actionRef}
                 onChange={handleChange}
+                overrides={fieldEditOverrides}
             />
         </Box>
     );
+}
+
+// ── Field Edit Layout Builder ────────────────────────────────────────
+
+const FIELDSETS: Array<{
+    label: string;
+    fields: string[];
+}> = [
+    {
+        label: 'General',
+        fields: ['label', 'description', 'reference', 'items', 'defaultInputWidget', 'defaultDisplayWidget'],
+    },
+    {
+        label: 'Advanced',
+        fields: ['name', 'bundle', 'defaultValue', 'optional', 'options', 'unique'],
+    },
+];
+
+function buildFieldEditLayout(schema: ISchema): LayoutField {
+    // Collect all field HIDs by name
+    const hidByName: Record<string, string> = {};
+    for (const [name, field] of Object.entries(schema)) {
+        if (field._hid) {
+            hidByName[name] = typeof field._hid === 'string' ? field._hid : field._hid.toString();
+        }
+    }
+
+    const slots: Array<{ slotId: string; element: string }> = [];
+    const elements: Array<any> = [];
+
+    // Build fieldset elements
+    for (const fieldset of FIELDSETS) {
+        const slotId = `fieldset-${fieldset.label.toLowerCase().replace(/\s+/g, '-')}`;
+        const availableFields = fieldset.fields.filter(f => hidByName[f]);
+        if (availableFields.length === 0) continue;
+
+        elements.push({
+            fieldset: {
+                id: slotId,
+                props: {
+                    label: fieldset.label,
+                    region: {
+                        id: `region-${slotId}`,
+                        layout: 'stack' as const,
+                        gap: 'sm' as const,
+                        elements: [{ slot: { id: slotId } }],
+                    },
+                },
+            },
+        });
+
+        for (const fieldName of availableFields) {
+            slots.push({ slotId, element: hidByName[fieldName] });
+        }
+    }
+
+    // Remaining fields not in any fieldset go into a catch-all slot
+    const assignedFields = new Set(FIELDSETS.flatMap(fs => fs.fields));
+    const remainingFields = Object.keys(schema).filter(f => !assignedFields.has(f) && hidByName[f]);
+    if (remainingFields.length > 0) {
+        const slotId = 'remaining';
+        elements.push({ slot: { id: slotId } });
+        for (const fieldName of remainingFields) {
+            slots.push({ slotId, element: hidByName[fieldName] });
+        }
+    }
+
+    return [{
+        layout: {
+            type: 'layout',
+            bundle: '',
+            name: 'fieldEditLayout',
+            label: 'Field Edit Layout',
+            root: {
+                id: 'root',
+                layout: 'stack',
+                gap: 'md',
+                elements,
+            },
+        },
+        slots,
+    }];
 }

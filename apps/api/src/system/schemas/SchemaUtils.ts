@@ -218,20 +218,28 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
             // this manual step breaks the redundancy the populateByLevel would run into when using real ReferenceValue data type.
             if (!noFieldWidgets) {
                 if (isOfType<IField>(value, "defaultInputWidget") && value.defaultInputWidget) {
-                    const widget = await new ReferenceValue<"FieldWidget">(value.defaultInputWidget).getPopulatedData();
-                     const widgetValues = widget.getValuesSave();
-                     const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
-                     if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
-                         _.set(output, [...path, "defaultInputWidget"], widgetValues);
-                     }
+                    try {
+                        const widget = await new ReferenceValue<"FieldWidget">(value.defaultInputWidget).getPopulatedData();
+                        const widgetValues = widget.getValuesSave();
+                        const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
+                        if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
+                            _.set(output, [...path, "defaultInputWidget"], widgetValues);
+                        }
+                    } catch {
+                        // Widget reference could not be resolved (e.g. deleted) — skip population
+                    }
                 }
                 if (isOfType<IField>(value, "defaultDisplayWidget") && value.defaultDisplayWidget) {
-                    const widget = await new ReferenceValue<"FieldWidget">(value.defaultDisplayWidget).getPopulatedData();
-                    const widgetValues = widget.getValuesSave();
-                     const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
-                     if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
-                         _.set(output, [...path, "defaultDisplayWidget"], widgetValues);
-                     }
+                    try {
+                        const widget = await new ReferenceValue<"FieldWidget">(value.defaultDisplayWidget).getPopulatedData();
+                        const widgetValues = widget.getValuesSave();
+                        const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
+                        if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
+                            _.set(output, [...path, "defaultDisplayWidget"], widgetValues);
+                        }
+                    } catch {
+                        // Widget reference could not be resolved (e.g. deleted) — skip population
+                    }
                 }
             }
         }

@@ -7,7 +7,8 @@ const InputBooleanDefault: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__boolean",
     name: "booleanDefault",
-    label: "Boolean Default",
+    label: "Checkbox",
+    description: "A Checkbox to tag on or off",
     configurationSchema: {
         hideLabel: {
             type: "field",

@@ -149,6 +149,26 @@ class FieldWidgetService {
     }
 
 
+    /**
+     * Deletes an existing fieldWidget
+     *
+     * @param {string} id
+     * @return {*}  {Promise<void>}
+     * @memberof FieldWidgetService
+     */
+    public async deleteFieldWidget(id: string): Promise<void> {
+        const existingFieldWidgetArrayIndex = this._widgets.findIndex(fieldWidget => fieldWidget._hid.toString() === id);
+
+        if (existingFieldWidgetArrayIndex >= 0) {
+            const widget = this._widgets[existingFieldWidgetArrayIndex];
+            this._widgets.splice(existingFieldWidgetArrayIndex, 1);
+            // Soft-delete: mark as deleted and persist
+            await ConfigurationDAO.getInstance().set({ ...widget.values, deleted: true });
+        } else {
+            throw new Error(`The FieldWidget with the id ${id} does not exist.`);
+        }
+    }
+
 }
 
 // Singleton export

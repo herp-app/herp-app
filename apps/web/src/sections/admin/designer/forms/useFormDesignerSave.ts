@@ -5,8 +5,8 @@ import { cloneDeep, camelCase } from 'lodash';
 import Config from '../../../../Config';
 import { t } from '../../../../components/translation/Translation';
 import { deepOmit, eachValueDeep, getHid, isOfType } from '../../../../utils/helper';
-import { useFormDesignerState } from './FormDesignerContext';
-import type { IEntity, IField, IFieldDocument, IValues } from 'herp-types';
+import { useFormDesignerState, resolveElementWithParent } from './FormDesignerContext';
+import type { IEntity, IField, IFieldDocument, IFieldWidget, IValues } from 'herp-types';
 
 export type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
 
@@ -37,7 +37,36 @@ export default function useFormDesignerSave(onComplete?: () => void) {
         const subLayouts = cloneDeep(getUntrackedObject(state.subLayouts) ?? state.subLayouts);
         const subSlotAssignments = cloneDeep(getUntrackedObject(state.subSlotAssignments) ?? state.subSlotAssignments);
         const deletedFieldNames = [...(getUntrackedObject(state.deletedFieldNames) ?? state.deletedFieldNames)];
+        const widgetsSnapshot = cloneDeep(getUntrackedObject(state.widgets) ?? state.widgets);
+        const deletedWidgetHids = [...(getUntrackedObject(state.deletedWidgetHids) ?? state.deletedWidgetHids)];
         const templateLayoutHid = state.templateLayoutHid;
+
+        // Resolve parent-child relationships (document.fields, multiple.items)
+        // on the cloned data so the save produces correct nested structures
+        resolveElementWithParent(elementsSnapshot, subSlotAssignments);
+
+        // Only save fields that are actually assigned to a slot (main or sub)
+        // Also include children of assigned fields (document/block sub-fields, multiple items)
+        const directlyAssigned = new Set([
+            ...Object.values(slotAssignments).flat(),
+            ...Object.values(subSlotAssignments).flatMap(sub => Object.values(sub).flat()),
+        ]);
+        const assignedFieldIds = new Set(directlyAssigned);
+        // Transitively include children of assigned fields
+        const addChildren = (parentId: string, parentHid: string) => {
+            for (const elem of elementsSnapshot) {
+                if (elem.parent === parentId || elem.parent === parentHid) {
+                    if (!assignedFieldIds.has(elem.id)) {
+                        assignedFieldIds.add(elem.id);
+                        addChildren(elem.id, elem.configuration._hid.toString());
+                    }
+                }
+            }
+        };
+        for (const id of directlyAssigned) {
+            const elem = elementsSnapshot.find(e => e.id === id);
+            if (elem) addChildren(elem.id, elem.configuration._hid.toString());
+        }
 
         let newFieldsOnRootLevelForEntity: Record<string, string> = {};
         let newHidLookup: Array<{ new: string; old: string }> = [];
@@ -47,8 +76,68 @@ export default function useFormDesignerSave(onComplete?: () => void) {
             return found ? found.new : old;
         };
 
+        // ── 0. Save widgets ───────────────────────────────────────────
+        // Create or update field widgets, then map their HIDs onto the corresponding fields
+        const widgetHidByKey: Record<string, string> = {}; // key -> widget HID
+        for (const [key, widget] of Object.entries(widgetsSnapshot)) {
+            setSaveState(s => ({ ...s, message: t('Saving widget %widget%', { '%widget%': widget.label }) }));
+            try {
+                const hasExistingHid = widget._hid && widget._hid.toString().match(/^FieldWidget\.[0-9a-f]{24}$/);
+                if (hasExistingHid) {
+                    // Update existing widget
+                    await Axios.put<IFieldWidget>(`${Config.backend_uri}/fieldWidgets/${widget._hid}`, widget);
+                    widgetHidByKey[key] = widget._hid.toString();
+                } else {
+                    // Create new widget
+                    const { _hid: _, ...widgetToCreate } = widget;
+                    const created = await Axios.post<IFieldWidget>(`${Config.backend_uri}/fieldWidgets`, widgetToCreate);
+                    if (created.data?._hid) {
+                        widgetHidByKey[key] = created.data._hid.toString();
+                    }
+                }
+            } catch (e) {
+                errors.push(`Error saving widget "${widget.label}"`);
+            }
+        }
+
+        // Apply widget HIDs to field configurations
+        for (const elem of elementsSnapshot) {
+            const inputKey = `${elem.id}:input`;
+            const displayKey = `${elem.id}:display`;
+            if (widgetHidByKey[inputKey]) {
+                (elem.configuration as any).defaultInputWidget = widgetHidByKey[inputKey];
+            } else if (elem.configuration.defaultInputWidget && typeof elem.configuration.defaultInputWidget === 'object') {
+                // Existing widget loaded from API — use its HID
+                const existingHid = (elem.configuration.defaultInputWidget as any)._hid?.toString();
+                if (existingHid) {
+                    (elem.configuration as any).defaultInputWidget = existingHid;
+                }
+            }
+            if (widgetHidByKey[displayKey]) {
+                (elem.configuration as any).defaultDisplayWidget = widgetHidByKey[displayKey];
+            } else if (elem.configuration.defaultDisplayWidget && typeof elem.configuration.defaultDisplayWidget === 'object') {
+                const existingHid = (elem.configuration.defaultDisplayWidget as any)._hid?.toString();
+                if (existingHid) {
+                    (elem.configuration as any).defaultDisplayWidget = existingHid;
+                }
+            }
+        }
+
+        // Delete old/replaced widgets
+        const activeWidgetHids = new Set(Object.values(widgetHidByKey));
+        for (const hid of deletedWidgetHids) {
+            // Don't delete widgets that were re-created in this save
+            if (activeWidgetHids.has(hid)) continue;
+            try {
+                await Axios.delete(`${Config.backend_uri}/fieldWidgets/${hid}`);
+            } catch (e) {
+                errors.push(`Error deleting old widget "${hid}"`);
+            }
+        }
+
         // ── 1. Save fields (reverse order, sub-fields first) ──────────
-        const fields = [...elementsSnapshot].reverse();
+        // Skip fields not assigned to any slot — they were removed from the layout
+        const fields = [...elementsSnapshot].filter(f => assignedFieldIds.has(f.id)).reverse();
         let hasFieldError = false;
 
         for (const field of fields) {
@@ -56,8 +145,8 @@ export default function useFormDesignerSave(onComplete?: () => void) {
                 return typeof value === 'string' ? hidLookup(value) : value;
             });
 
-            // Document fields: convert sub-field objects to HID references
-            if (fieldToSave.fieldType === 'document' && fieldToSave.fields && typeof fieldToSave.fields === 'object') {
+            // Document/block fields: convert sub-field objects to HID references
+            if ((fieldToSave.fieldType === 'document' || fieldToSave.fieldType === 'block') && fieldToSave.fields && typeof fieldToSave.fields === 'object') {
                 const fieldsAsHids: Record<string, string> = {};
                 for (const [name, subField] of Object.entries(fieldToSave.fields as Record<string, any>)) {
                     if (typeof subField === 'object' && subField?._hid) {
@@ -67,6 +156,33 @@ export default function useFormDesignerSave(onComplete?: () => void) {
                     }
                 }
                 fieldToSave.fields = fieldsAsHids;
+            }
+
+            // Multiple fields: convert items object to HID reference (only if items is a real field, not the default inline placeholder)
+            if (fieldToSave.fieldType === 'multiple' && fieldToSave.items && typeof fieldToSave.items === 'object') {
+                const itemsObj = fieldToSave.items as any;
+                if (itemsObj._hid) {
+                    const itemsHid = itemsObj._hid.toString();
+                    // Only convert to reference if items has a valid field HID (real or temporary)
+                    if (itemsHid.startsWith('Field') || itemsHid.startsWith('Tmp')) {
+                        // If items is a document/block, also convert its sub-fields to HID references
+                        if ((itemsObj.fieldType === 'document' || itemsObj.fieldType === 'block') && itemsObj.fields && typeof itemsObj.fields === 'object') {
+                            const fieldsAsHids: Record<string, string> = {};
+                            for (const [name, subField] of Object.entries(itemsObj.fields as Record<string, any>)) {
+                                if (typeof subField === 'object' && subField?._hid) {
+                                    fieldsAsHids[name] = hidLookup(subField._hid.toString());
+                                } else if (typeof subField === 'string') {
+                                    fieldsAsHids[name] = hidLookup(subField);
+                                }
+                            }
+                            itemsObj.fields = fieldsAsHids;
+                        }
+                        fieldToSave.items = hidLookup(itemsHid);
+                    } else {
+                        // Default inline items (e.g. _hid: "multipleString") — strip fake _hid, keep as inline
+                        delete itemsObj._hid;
+                    }
+                }
             }
 
             // Reused bundle fields: skip create/update
@@ -178,20 +294,25 @@ export default function useFormDesignerSave(onComplete?: () => void) {
             // Sub-layouts
             const subLayoutHids: Record<string, string> = {};
             for (const [fieldHid, sub] of Object.entries(subLayouts)) {
-                const subPayload = {
-                    type: 'layout' as const,
-                    name: sub.meta.name,
-                    label: sub.meta.label,
-                    bundle: layoutMeta.bundle,
-                    root: sub.root,
-                };
-
-                if (sub.meta._hid) {
-                    await Axios.put(`${Config.backend_uri}/layouts/${sub.meta._hid}`, subPayload);
-                    subLayoutHids[fieldHid] = sub.meta._hid;
+                if (sub.templateLayoutHid) {
+                    // Template mode: reference the template HID directly
+                    subLayoutHids[fieldHid] = sub.templateLayoutHid;
                 } else {
-                    const res = await Axios.post(`${Config.backend_uri}/layouts`, subPayload);
-                    subLayoutHids[fieldHid] = res.data?._hid ?? '';
+                    const subPayload = {
+                        type: 'layout' as const,
+                        name: sub.meta.name,
+                        label: sub.meta.label,
+                        bundle: layoutMeta.bundle,
+                        root: sub.root,
+                    };
+
+                    if (sub.meta._hid) {
+                        await Axios.put(`${Config.backend_uri}/layouts/${sub.meta._hid}`, subPayload);
+                        subLayoutHids[fieldHid] = sub.meta._hid;
+                    } else {
+                        const res = await Axios.post(`${Config.backend_uri}/layouts`, subPayload);
+                        subLayoutHids[fieldHid] = res.data?._hid ?? '';
+                    }
                 }
             }
 

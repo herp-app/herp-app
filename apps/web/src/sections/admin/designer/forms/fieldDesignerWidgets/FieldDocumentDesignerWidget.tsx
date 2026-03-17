@@ -16,11 +16,14 @@ type Props = {
     element: IFormDesignerFieldConfiguration<IFieldDocument>;
 };
 
-const EMPTY_SUB_ROOT: ILayoutRegion = {
+// Default to one_column template layout
+const ONE_COLUMN_HID = 'Layout.70866b7a6a08f4edbfecbce8';
+const ONE_COLUMN_LABEL = 'One Column';
+const ONE_COLUMN_ROOT: ILayoutRegion = {
     id: 'root',
     layout: 'stack',
-    gap: 'sm',
-    elements: [],
+    gap: 'md',
+    elements: [{ slot: { id: 'main' } }],
 };
 
 export default function FieldDocumentDesignerWidget({ element }: Props) {
@@ -32,17 +35,19 @@ export default function FieldDocumentDesignerWidget({ element }: Props) {
 
     const subLayout = subLayouts[fieldHid];
 
-    // Ensure sub-layout exists
+    // Ensure sub-layout exists — default to one_column template
     useEffect(() => {
         if (!subLayout) {
             dispatch({
                 type: 'SUB_LAYOUT_SET',
                 fieldHid,
-                root: EMPTY_SUB_ROOT,
+                root: ONE_COLUMN_ROOT,
                 meta: {
                     name: camelCase(`layout${capitalizeFirstLetter(field.name)}`),
                     label: `Layout for ${field.label}`,
                 },
+                templateLayoutHid: ONE_COLUMN_HID,
+                templateLayoutLabel: ONE_COLUMN_LABEL,
             });
         }
     }, [fieldHid]);

@@ -8,6 +8,7 @@ import { generateNewId } from '../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../utils/helper.js';
 import FileAdapter, { FileData } from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
+import { pluralizeType } from '../configurations/ConfigurationDAO.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
@@ -430,7 +431,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         if (params.tooltip) menuData.tooltip = params.tooltip;
 
         // bundle param is the directory name
-        const dirPath = Path.join(this._configurationsPath, bundle as string);
+        const dirPath = Path.join(this._configurationsPath, bundle as string, pluralizeType('menu'));
         await Fs.promises.mkdir(dirPath, { recursive: true });
 
         const filePath = Path.join(dirPath, `${name}.menu.yml`);
@@ -512,7 +513,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         if (params.primaryMenu) personaData.primaryMenu = params.primaryMenu;
 
         // bundle param is the directory name
-        const dirPath = Path.join(this._configurationsPath, bundle as string);
+        const dirPath = Path.join(this._configurationsPath, bundle as string, pluralizeType('persona'));
         await Fs.promises.mkdir(dirPath, { recursive: true });
 
         const filePath = Path.join(dirPath, `${name}.persona.yml`);
@@ -586,7 +587,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         };
         if (params.root) layoutData.root = params.root;
 
-        const dirPath = Path.join(this._configurationsPath, bundle as string);
+        const dirPath = Path.join(this._configurationsPath, bundle as string, pluralizeType('layout'));
         await Fs.promises.mkdir(dirPath, { recursive: true });
 
         const filePath = Path.join(dirPath, `${name}.layout.yml`);
@@ -695,7 +696,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         };
         if (description) entityData.description = description;
 
-        const dirPath = Path.join(this._configurationsPath, bundleName);
+        const dirPath = Path.join(this._configurationsPath, bundleName, pluralizeType('entity'));
         await Fs.promises.mkdir(dirPath, { recursive: true });
 
         const filePath = Path.join(dirPath, `${name}.entity.yml`);
@@ -742,7 +743,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
             if (params.optional !== undefined) fieldData.optional = params.optional;
             if (params.default !== undefined) fieldData.defaultValue = params.default;
 
-            const fieldDir = Path.join(this._configurationsPath, bundleName);
+            const fieldDir = Path.join(this._configurationsPath, bundleName, pluralizeType('field'));
             await Fs.promises.mkdir(fieldDir, { recursive: true });
 
             const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);

@@ -1,5 +1,6 @@
-import type { IField, IFieldDocument, IFieldTypeInformation, IForm, ILayoutRegion, ISchema } from 'herp-types';
+import type { IField, IFieldDocument, IFieldMultiple, IFieldTypeInformation, IForm, ILayoutRegion, ISchema } from 'herp-types';
 import { useCallback, useState } from 'react';
+import { cloneDeep } from 'lodash';
 import { useDataContextById } from '../../../../app/dataContext/DataContext';
 import useConfiguration from '../../../../utils/useConfiguration';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
@@ -8,16 +9,18 @@ import { queryClient } from '../../../../Initializer';
 import { FormDesignerProvider, type IFormDesignerFieldConfiguration } from './FormDesignerContext';
 import FormDesignerUi from './FormDesignerUi';
 
-const EMPTY_ROOT: ILayoutRegion = {
+const ONE_COLUMN_HID = 'Layout.70866b7a6a08f4edbfecbce8';
+const ONE_COLUMN_LABEL = 'One Column';
+const ONE_COLUMN_ROOT: ILayoutRegion = {
     id: 'root',
     layout: 'stack',
     gap: 'md',
-    elements: [],
+    elements: [{ slot: { id: 'main' } }],
 };
 
 export default function FormDesigner() {
     const contentId = useDataContextById<{ _hid: string; contentId: string }>('contentId')?.contentId;
-
+    console.log("Content ID is", contentId);
     if (!contentId) {
         return <LoadingConfiguration />;
     }
@@ -49,7 +52,7 @@ function FormDesignerDataLoader({ contentId }: { contentId: string }) {
     let slotAssignments: Record<string, string[]> = {};
     let subSlotAssignments: Record<string, Record<string, string[]>> = {};
     let subLayouts: Record<string, { root: ILayoutRegion; meta: { name: string; label: string; _hid?: string } }> = {};
-    let mainRoot = EMPTY_ROOT;
+    let mainRoot = ONE_COLUMN_ROOT;
     let mainLayoutMeta = {
         name: '',
         label: '',
@@ -57,8 +60,8 @@ function FormDesignerDataLoader({ contentId }: { contentId: string }) {
         _hid: undefined as string | undefined,
         template: false,
     };
-    let templateLayoutHid: string | undefined;
-    let templateLayoutLabel: string | undefined;
+    let templateLayoutHid: string | undefined = ONE_COLUMN_HID;
+    let templateLayoutLabel: string | undefined = ONE_COLUMN_LABEL;
 
     const entityHid = form.entity?._hid?.toString() ?? '';
 
@@ -100,11 +103,13 @@ function FormDesignerDataLoader({ contentId }: { contentId: string }) {
                         }
                         slotAssignments[slot.slotId].push(fieldId);
 
-                        // Add to loaded elements
+                        // Add to loaded elements (cloneDeep to break shared references
+                        // between parent.fields/items and child configs — avoids
+                        // Immer freeze + react-tracked proxy invariant violations)
                         if (!loadedElements.find(e => e.id === fieldId)) {
                             loadedElements.push({
                                 id: fieldId,
-                                configuration: field,
+                                configuration: cloneDeep(field),
                                 parent: entityHid,
                             });
                         }
@@ -119,6 +124,10 @@ function FormDesignerDataLoader({ contentId }: { contentId: string }) {
                         label: layout.label,
                         _hid: layout._hid?.toString(),
                     },
+                    ...(layout.template && layout._hid ? {
+                        templateLayoutHid: layout._hid.toString(),
+                        templateLayoutLabel: layout.label,
+                    } : {}),
                 };
 
                 if (!subSlotAssignments[forHid]) {
@@ -132,7 +141,15 @@ function FormDesignerDataLoader({ contentId }: { contentId: string }) {
 
                     const field = findFieldByHid(form, elementHid);
                     if (field) {
-                        const fieldId = field.name;
+                        const baseFieldId = field.name;
+                        // If the same field is already loaded for a different parent
+                        // (reused across sub-layouts), create a separate element entry
+                        const existing = loadedElements.find(e => e.id === baseFieldId);
+                        let fieldId = baseFieldId;
+                        if (existing && existing.parent !== forHid) {
+                            fieldId = `${baseFieldId}__${forHid}`;
+                        }
+
                         if (!subSlotAssignments[forHid][slot.slotId]) {
                             subSlotAssignments[forHid][slot.slotId] = [];
                         }
@@ -141,8 +158,9 @@ function FormDesignerDataLoader({ contentId }: { contentId: string }) {
                         if (!loadedElements.find(e => e.id === fieldId)) {
                             loadedElements.push({
                                 id: fieldId,
-                                configuration: field,
+                                configuration: cloneDeep(field),
                                 parent: forHid,
+                                isReused: existing ? true : undefined,
                             });
                         }
                     }
@@ -154,25 +172,80 @@ function FormDesignerDataLoader({ contentId }: { contentId: string }) {
         // Fields are available but not assigned to any slots yet
     }
 
+    // Extract multiple field items as child elements with subSlotAssignments
+    for (const elem of [...loadedElements]) {
+        if (elem.configuration.fieldType === 'multiple') {
+            const multiField = elem.configuration as IFieldMultiple;
+            const parentHid = multiField._hid.toString();
+            if (multiField.items && typeof multiField.items === 'object' && '_hid' in multiField.items) {
+                const itemsField = multiField.items as IField;
+                const itemsId = itemsField.name;
+                if (!loadedElements.find(e => e.id === itemsId)) {
+                    loadedElements.push({
+                        id: itemsId,
+                        configuration: cloneDeep(itemsField),
+                        parent: parentHid,
+                    });
+                }
+                if (!subSlotAssignments[parentHid]) {
+                    subSlotAssignments[parentHid] = {};
+                }
+                subSlotAssignments[parentHid]['items'] = [itemsId];
+
+                // If items is a document/block, also extract its sub-fields
+                if ((itemsField.fieldType === 'document' || itemsField.fieldType === 'block') && (itemsField as IFieldDocument).fields) {
+                    const docFields = (itemsField as IFieldDocument).fields;
+                    const itemsFieldHid = itemsField._hid.toString();
+                    if (docFields && typeof docFields === 'object') {
+                        for (const [_name, subField] of Object.entries(docFields)) {
+                            if (subField && typeof subField === 'object' && '_hid' in subField) {
+                                const sf = subField as IField;
+                                const sfId = sf.name;
+                                if (!loadedElements.find(e => e.id === sfId)) {
+                                    loadedElements.push({
+                                        id: sfId,
+                                        configuration: cloneDeep(sf),
+                                        parent: itemsFieldHid,
+                                    });
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Filter loaded elements against entity fields to prevent ghost fields
     const entityFields = form.entity?.fields;
     if (entityFields && typeof entityFields === 'object') {
         const knownFieldHids = new Set<string>();
-        for (const fieldDef of Object.values(entityFields as Record<string, IField>)) {
-            if (!fieldDef || typeof fieldDef !== 'object') continue;
-            knownFieldHids.add(fieldDef._hid.toString());
-            if (fieldDef.fieldType === 'document') {
-                const docFields = (fieldDef as IFieldDocument).fields;
+        const collectFieldHids = (field: IField) => {
+            knownFieldHids.add(field._hid.toString());
+            if (field.fieldType === 'document' || field.fieldType === 'block') {
+                const docFields = (field as IFieldDocument).fields;
                 if (docFields && typeof docFields === 'object') {
                     for (const subField of Object.values(docFields)) {
                         if (subField && typeof subField === 'object' && '_hid' in subField) {
-                            knownFieldHids.add((subField as IField)._hid.toString());
+                            collectFieldHids(subField as IField);
                         } else if (typeof subField === 'string') {
                             knownFieldHids.add(subField);
                         }
                     }
                 }
             }
+            if (field.fieldType === 'multiple') {
+                const multiItems = (field as IFieldMultiple).items;
+                if (multiItems && typeof multiItems === 'object' && '_hid' in multiItems) {
+                    collectFieldHids(multiItems as IField);
+                } else if (typeof multiItems === 'string') {
+                    knownFieldHids.add(multiItems);
+                }
+            }
+        };
+        for (const fieldDef of Object.values(entityFields as Record<string, IField>)) {
+            if (!fieldDef || typeof fieldDef !== 'object') continue;
+            collectFieldHids(fieldDef);
         }
         loadedElements = loadedElements.filter(elem =>
             knownFieldHids.has(elem.configuration._hid.toString())
@@ -205,22 +278,40 @@ function findFieldByHid(form: IForm, hid: string): IField | undefined {
     const entityFields = form.entity?.fields;
     if (!entityFields || typeof entityFields !== 'object') return undefined;
 
-    // Check root-level fields
-    for (const field of Object.values(entityFields as Record<string, IField>)) {
-        if (!field || typeof field !== 'object') continue;
-        if (field._hid?.toString() === hid) return field;
+    const searchFields = (fields: Record<string, unknown>): IField | undefined => {
+        for (const field of Object.values(fields)) {
+            if (!field || typeof field !== 'object' || !('_hid' in field)) continue;
+            const f = field as IField;
+            if (f._hid?.toString() === hid) return f;
 
-        // Check sub-fields of document fields
-        if (isOfType<IFieldDocument>(field, 'fieldType', 'document')) {
-            const docFields = field.fields;
-            if (docFields && typeof docFields === 'object') {
-                for (const subField of Object.values(docFields)) {
-                    if (subField && typeof subField === 'object' && '_hid' in subField) {
-                        if ((subField as IField)._hid?.toString() === hid) return subField as IField;
+            // Check sub-fields of document/block fields
+            if (isOfType<IFieldDocument>(f, 'fieldType', 'document') || f.fieldType === 'block') {
+                const docFields = (f as IFieldDocument).fields;
+                if (docFields && typeof docFields === 'object') {
+                    const found = searchFields(docFields as Record<string, unknown>);
+                    if (found) return found;
+                }
+            }
+
+            // Check items of multiple fields
+            if (f.fieldType === 'multiple') {
+                const multiItems = (f as IFieldMultiple).items;
+                if (multiItems && typeof multiItems === 'object' && '_hid' in multiItems) {
+                    const itemsField = multiItems as IField;
+                    if (itemsField._hid?.toString() === hid) return itemsField;
+                    // Recurse into items if it's a document/block
+                    if (itemsField.fieldType === 'document' || itemsField.fieldType === 'block') {
+                        const docFields = (itemsField as IFieldDocument).fields;
+                        if (docFields && typeof docFields === 'object') {
+                            const found = searchFields(docFields as Record<string, unknown>);
+                            if (found) return found;
+                        }
                     }
                 }
             }
         }
-    }
-    return undefined;
+        return undefined;
+    };
+
+    return searchFields(entityFields as Record<string, unknown>);
 }

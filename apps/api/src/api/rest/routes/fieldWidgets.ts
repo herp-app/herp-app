@@ -201,5 +201,33 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
         }
     });
 
-    
+
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'DELETE',
+        url: '/api/fieldWidgets/:id',
+        schema: {
+            description: 'Delete a field widget',
+            tags: ['fields'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            await FieldWidgetResolver.getInstance().deleteFieldWidget(request.params.id, request.User);
+            reply.status(200).send({ success: true });
+        }
+    });
+
+
 }

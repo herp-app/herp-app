@@ -591,19 +591,19 @@ const {
 } = createContainer<IFormState, (action: FormStateActions) => any, {
     name: IFormState["name"];
     _hid: IFormState["_hid"];
-    layouts2?: IFormState["layouts2"];
+    layouts?: IFormState["layouts"];
     values: IValues;
     schema: ISchema;
     user: IUser;
     collaborationId?: string;
     formConfiguration?: Partial<IFormState["formConfiguration"]>;
 }>((props) => {
-    const { layouts2, _hid, name, values, schema, user, collaborationId} = props;
+    const { layouts, _hid, name, values, schema, user, collaborationId} = props;
 
     // Generate Form Schema with only fields appearing in the form
     let formSchema: ISchema = {};
     // Create only state for fields inside a form
-    const mainLayout = layouts2?.find(layout => layout.for === undefined);
+    const mainLayout = layouts?.find(layout => layout.for === undefined);
     if (mainLayout) {
         for (const slot of mainLayout.slots) {
             if (!slot.element) continue;
@@ -630,7 +630,7 @@ const {
     }
     
     const state: IFormState = {
-        layouts2,
+        layouts,
         _hid, 
         name, 
         liveChanges: [],

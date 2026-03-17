@@ -32,6 +32,13 @@ const permissionCreate = PermissionService.getInstance().createPermission({
     actions: ["create"],
 });
 
+const permissionDelete = PermissionService.getInstance().createPermission({
+    label: "Delete a FieldWidget",
+    type: "allow",
+    schema: `FieldWidget`,
+    actions: ["delete"],
+});
+
 
 /**
  * Service singleton to work with fieldWidgets
@@ -50,6 +57,7 @@ class FieldWidgetResolver {
         permissionService.register(permissionCreate);
         permissionService.register(permissionUpdate);
         permissionService.register(permissionRead);
+        permissionService.register(permissionDelete);
     }
 
     public static getInstance(): FieldWidgetResolver {
@@ -170,6 +178,21 @@ class FieldWidgetResolver {
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldWidget); 
     }
 
+
+
+    /**
+     * Delete a FieldWidget with user context
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*}  {Promise<void>}
+     * @memberof FieldWidgetResolver
+     */
+    public async deleteFieldWidget(id: string, user: User): Promise<void> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles);
+        await FieldWidgetService.getInstance().deleteFieldWidget(id);
+    }
 
 
     /**

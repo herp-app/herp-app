@@ -268,7 +268,7 @@ export default function userSystemConfiguration() {
             entity: "Entity.60225caf44a0b4492923d4f3",
             layouts: [
                 {
-                    layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
                     slots: [
                         // real name field
                         {

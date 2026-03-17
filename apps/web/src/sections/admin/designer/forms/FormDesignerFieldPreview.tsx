@@ -1,5 +1,6 @@
 import type { IFormDesignerFieldConfiguration } from './FormDesignerContext';
 import type { IFieldBlock, IFieldDocument, IFieldMultiple, IFieldReference } from 'herp-types';
+import FieldMultipleDesignerWidget from './fieldDesignerWidgets/FieldMultipleDesignerWidget';
 import { Box } from '@mui/material';
 import { useState } from 'react';
 import fieldInputWidgets, { getInputWidgetById } from '../../../../components/fields/inputWidgets';
@@ -52,7 +53,11 @@ export default function FormDesignerFieldPreview({ element }: Props) {
                 <FieldBlockDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldBlock>} />
             )}
 
-            {!['document', 'block'].includes(field.fieldType) && (
+            {field.fieldType === 'multiple' && (
+                <FieldMultipleDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldMultiple>} />
+            )}
+
+            {!['document', 'block', 'multiple'].includes(field.fieldType) && (
                 <WidgetSelector element={element} />
             )}
         </Box>
@@ -61,11 +66,13 @@ export default function FormDesignerFieldPreview({ element }: Props) {
 
 function WidgetSelector({ element }: Props) {
     const [fieldValue, setFieldValue] = useState<unknown>();
+    const { widgets } = useFormDesignerState();
 
     const field = element.configuration;
     if (!field) return null;
 
-    const widget = field.defaultInputWidget;
+    // Prefer widget from context (set during this session), fall back to field's embedded widget
+    const widget = widgets[`${element.id}:input`] ?? field.defaultInputWidget;
 
     let InputWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
     const widgetPrefix = 'Field';

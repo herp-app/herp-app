@@ -7,7 +7,8 @@ const InputStringColor: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__string",
     name: "stringColor",
-    label: "StringColor",
+    label: "Color",
+    description: "Allows the storage of color information",
 };
 
 export default InputStringColor;

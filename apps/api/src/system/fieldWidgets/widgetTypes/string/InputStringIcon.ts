@@ -7,7 +7,8 @@ const InputStringIcon: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__string",
     name: "stringIcon",
-    label: "StringIcon",
+    label: "Icon",
+    description: "An icon selector with tons of icons",
 };
 
 export default InputStringIcon;

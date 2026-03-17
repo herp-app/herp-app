@@ -7,7 +7,8 @@ const InputStringMachineName: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__string",
     name: "stringMachineName",
-    label: "StringMachineName",
+    label: "Machine readable name",
+    description: "System specific widget that auto generates machine readable names for internal usage",
 };
 
 export default InputStringMachineName;

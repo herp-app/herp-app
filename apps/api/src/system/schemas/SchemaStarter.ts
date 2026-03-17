@@ -192,7 +192,7 @@ export default class SchemaStarter extends SchemaBase {
                 field.description = joiField.flags["description"];
             }
 
-            // carry over widget references from metas
+            // carry over widget references and field metadata from metas
             if (joiField.metas) {
                 for (const meta of joiField.metas) {
                     if (meta.defaultInputWidget) {
@@ -200,6 +200,9 @@ export default class SchemaStarter extends SchemaBase {
                     }
                     if (meta.defaultDisplayWidget) {
                         field.defaultDisplayWidget = meta.defaultDisplayWidget;
+                    }
+                    if (meta.reference) {
+                        (field as any).reference = meta.reference;
                     }
                 }
             }

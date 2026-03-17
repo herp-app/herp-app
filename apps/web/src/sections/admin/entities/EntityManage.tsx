@@ -8,13 +8,12 @@ import T, { t } from "../../../components/translation/Translation";
 import { Box, Card, CardContent, Grid, Typography } from "@mui/material";
 import EntityManageFieldsOverview from "./EntityManageFieldsOverview";
 import EntityManageFormsOverview from "./EntityManageFormsOverview";
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 type Props = {
 
 }
 
-let didInit = false;
 
 const EntityManage= (props: Props) => {
     const contentId = useDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
@@ -25,13 +24,14 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
     const { contentId } = props;
     const {data: entity} = useConfiguration<IEntity>(contentId ? `/entities/${contentId}` : undefined);
     const [, setAdminData] = useDataContextSet("admin");
+    const didInit = useRef(false);
 
     useEffect(() => {
-        if (didInit) {
+        if (didInit.current) {
             return;
         }
         if (entity) {
-            didInit = true;
+            didInit.current = true;
             setAdminData({entity: {...entity}});
         }
     })

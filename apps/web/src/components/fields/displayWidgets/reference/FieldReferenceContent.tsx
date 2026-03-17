@@ -21,7 +21,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     const [, bundle, entityName] = field.reference.type.split("__");
     const { data: entity} = useConfiguration<IEntity>(`/entities/${bundle}/${entityName}`);
     const {data: content} = useContentById(value && typeof value === "string" ? getHid(value) : undefined, undefined, {staleTime: 1000 * 60 * 5});
-    const { layouts2 } = useDisplayState();
+    const { layouts } = useDisplayState();
 
     // Reset reference when value changes from outside but is populated
     useEffect(() => {
@@ -44,7 +44,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     return <div>
         <HtmlComment text="Display Widget: FieldReferenceContent " />
         {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><T>{field.label}</T>: </>}
-        <DisplayFieldsLayer schema={entity.fields as ISchema} values={reference} layouts2={layouts2} layoutElementId={field._hid} />
+        <DisplayFieldsLayer schema={entity.fields as ISchema} values={reference} layouts={layouts} layoutElementId={field._hid} />
     </div>;
 }
 

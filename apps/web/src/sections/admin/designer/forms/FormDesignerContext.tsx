@@ -1,7 +1,9 @@
 import type {
     IField,
     IFieldDocument,
+    IFieldMultiple,
     IFieldTypeInformation,
+    IFieldWidget,
     IForm,
     ILayoutRegion,
     ILayoutElement,
@@ -53,6 +55,10 @@ export interface IFormDesignerState {
     slotAssignments: Record<string, string[]>;           // slotId -> ordered field ids
     subSlotAssignments: Record<string, Record<string, string[]>>; // fieldHid -> { slotId -> ordered fieldIds }
 
+    // Widgets: keyed by `${fieldElementId}:input` or `${fieldElementId}:display`
+    widgets: Record<string, IFieldWidget>;
+    deletedWidgetHids: string[];
+
     // Metadata
     formConfiguration: IForm;
     fieldTypes: IFieldTypeInformation[];
@@ -85,7 +91,7 @@ export type FormDesignerAction =
     | { type: 'SLOT_REORDER'; slotId: string; fieldId: string; toIndex: number }
     | { type: 'SLOT_MOVE_FIELD'; fieldId: string; fromSlotId: string; toSlotId: string; toIndex?: number }
     // Sub-layout operations
-    | { type: 'SUB_LAYOUT_SET'; fieldHid: string; root: ILayoutRegion; meta: { name: string; label: string; _hid?: string } }
+    | { type: 'SUB_LAYOUT_SET'; fieldHid: string; root: ILayoutRegion; meta: { name: string; label: string; _hid?: string }; templateLayoutHid?: string; templateLayoutLabel?: string }
     | { type: 'SUB_LAYOUT_UPDATE'; fieldHid: string; action: LayoutDesignerAction }
     | { type: 'SUB_SLOT_ASSIGN'; fieldHid: string; slotId: string; fieldId: string; index?: number }
     | { type: 'SUB_SLOT_UNASSIGN'; fieldHid: string; slotId: string; fieldId: string }
@@ -100,6 +106,9 @@ export type FormDesignerAction =
     // Sub-layout selection (non-history)
     | { type: 'SUB_LAYOUT_SELECT'; fieldHid: string; path: ElementPath }
     | { type: 'SUB_LAYOUT_DESELECT' }
+    // Widgets
+    | { type: 'WIDGET_SET'; key: string; widget: IFieldWidget }
+    | { type: 'WIDGET_REMOVE'; key: string }
     // UI (non-history)
     | { type: 'EDIT_FIELD'; id: string }
     | { type: 'CLOSE_EDIT_FIELD' }
@@ -119,12 +128,69 @@ const LAYOUT_ACTION_TYPES = new Set([
     'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED',
 ]);
 
-// ── Parent resolution ─────────────────────────────────────────────────
+// ── Layout slot extraction ────────────────────────────────────────────
 
-function resolveElementWithParent(elements: IFormDesignerFieldConfiguration[]) {
+/** Recursively collect all slot IDs from a layout region tree */
+function collectSlotIds(region: ILayoutRegion): string[] {
+    const ids: string[] = [];
+    for (const el of region.elements ?? []) {
+        if ('slot' in el) {
+            ids.push(el.slot.id);
+        } else if ('region' in el) {
+            ids.push(...collectSlotIds(el.region));
+        } else if ('tabs' in el) {
+            for (const tab of el.tabs.props.tabs) {
+                ids.push(...collectSlotIds(tab.region));
+            }
+        } else if ('collapse' in el) {
+            ids.push(...collectSlotIds(el.collapse.props.region));
+        } else if ('fieldset' in el) {
+            ids.push(...collectSlotIds(el.fieldset.props.region));
+        } else if ('fixToTop' in el) {
+            ids.push(...collectSlotIds(el.fixToTop.props.region));
+        }
+    }
+    return ids;
+}
+
+/**
+ * Re-map slot assignments when layout changes.
+ * Fields in matching slot IDs stay; unmatched fields go to the last slot.
+ */
+function remapSlotAssignments(
+    oldAssignments: Record<string, string[]>,
+    newRoot: ILayoutRegion,
+): Record<string, string[]> {
+    const newSlotIds = collectSlotIds(newRoot);
+    if (newSlotIds.length === 0) return {};
+
+    const lastSlotId = newSlotIds[newSlotIds.length - 1];
+    const result: Record<string, string[]> = {};
+
+    for (const [oldSlotId, fieldIds] of Object.entries(oldAssignments)) {
+        if (newSlotIds.includes(oldSlotId)) {
+            // Slot still exists — keep assignments
+            result[oldSlotId] = [...(result[oldSlotId] ?? []), ...fieldIds];
+        } else {
+            // Slot gone — move fields to last slot
+            result[lastSlotId] = [...(result[lastSlotId] ?? []), ...fieldIds];
+        }
+    }
+
+    return result;
+}
+
+// ── Parent resolution (used at save time on cloned data) ─────────────
+
+export function resolveElementWithParent(
+    elements: IFormDesignerFieldConfiguration[],
+    subSlotAssignments: Record<string, Record<string, string[]>>,
+) {
+    // First pass: resolve document/block fields (so their sub-fields are populated)
     for (const element of elements) {
-        if (isOfType<IFieldDocument>(element.configuration, 'fieldType', 'document')) {
-            const elementHid = element.configuration._hid.toString();
+        const elementHid = element.configuration._hid.toString();
+
+        if (element.configuration.fieldType === 'document' || element.configuration.fieldType === 'block') {
             const allChildrenFields = elements.filter(
                 elem => elem.parent === element.id || elem.parent === elementHid
             );
@@ -134,6 +200,22 @@ function resolveElementWithParent(elements: IFormDesignerFieldConfiguration[]) {
                     fields[subField.configuration.name] = subField.configuration;
                 }
                 element.configuration.fields = fields;
+            }
+        }
+    }
+
+    // Second pass: resolve multiple fields using subSlotAssignments as source of truth
+    for (const element of elements) {
+        if (element.configuration.fieldType === 'multiple') {
+            const elementHid = element.configuration._hid.toString();
+            // Use subSlotAssignments to find the items child (authoritative)
+            const itemsSlot = subSlotAssignments[elementHid]?.['items'];
+            const itemsId = itemsSlot?.[0];
+            const itemsChild = itemsId
+                ? elements.find(e => e.id === itemsId)
+                : undefined;
+            if (itemsChild) {
+                (element.configuration as IFieldMultiple).items = itemsChild.configuration;
             }
         }
     }
@@ -198,7 +280,6 @@ export const formDesignerInnerReducer = (
                 } else {
                     draft.elements.push(action.field);
                 }
-                resolveElementWithParent(draft.elements);
                 break;
             }
             case 'FIELD_CONFIG_UPDATE': {
@@ -209,7 +290,6 @@ export const formDesignerInnerReducer = (
                         ...action.configuration,
                         _hid: elem.configuration._hid,
                     };
-                    resolveElementWithParent(draft.elements);
                 }
                 break;
             }
@@ -221,17 +301,6 @@ export const formDesignerInnerReducer = (
                     // Track deleted field name for entity update
                     if (!toDelete.isNew) {
                         draft.deletedFieldNames.push(toDelete.configuration.name);
-                    }
-
-                    // Remove from parent document's fields
-                    if (toDelete.parent) {
-                        const parentElem = draft.elements.find(
-                            e => e.id === toDelete.parent || e.configuration._hid.toString() === toDelete.parent
-                        );
-                        if (parentElem && isOfType<IFieldDocument>(parentElem.configuration, 'fieldType', 'document')) {
-                            const { [toDelete.configuration.name]: _, ...remaining } = parentElem.configuration.fields || {};
-                            parentElem.configuration.fields = remaining;
-                        }
                     }
 
                     // Remove from slot assignments
@@ -252,7 +321,18 @@ export const formDesignerInnerReducer = (
                     draft.elements = draft.elements.filter(
                         e => e.id !== action.id && e.parent !== toDelete.id
                     );
-                    resolveElementWithParent(draft.elements);
+                }
+
+                // Clean up widgets for deleted field, track for API deletion
+                for (const suffix of [':input', ':display']) {
+                    const w = draft.widgets[`${action.id}${suffix}`];
+                    if (w?._hid && w._hid.toString().match(/^FieldWidget\.[0-9a-f]{24}$/)) {
+                        const wHid = w._hid.toString();
+                        if (!draft.deletedWidgetHids.includes(wHid)) {
+                            draft.deletedWidgetHids.push(wHid);
+                        }
+                    }
+                    delete draft.widgets[`${action.id}${suffix}`];
                 }
 
                 // Close edit sidebar if deleted field was being edited
@@ -319,6 +399,8 @@ export const formDesignerInnerReducer = (
                 draft.subLayouts[action.fieldHid] = {
                     root: action.root,
                     meta: action.meta,
+                    templateLayoutHid: action.templateLayoutHid,
+                    templateLayoutLabel: action.templateLayoutLabel,
                 };
                 break;
             }
@@ -346,9 +428,26 @@ export const formDesignerInnerReducer = (
                 if (!draft.subSlotAssignments[action.fieldHid][action.slotId]) {
                     draft.subSlotAssignments[action.fieldHid][action.slotId] = [];
                 }
-                const subArr = draft.subSlotAssignments[action.fieldHid][action.slotId];
-                const subIdx = action.index ?? subArr.length;
-                subArr.splice(subIdx, 0, action.fieldId);
+
+                // For the 'items' slot (multiple fields): replace instead of append,
+                // and remove the old child element since multiple can only have one items field
+                if (action.slotId === 'items') {
+                    const existing = draft.subSlotAssignments[action.fieldHid][action.slotId];
+                    for (const oldId of existing) {
+                        if (oldId !== action.fieldId) {
+                            // Remove old items element from elements array
+                            // Only remove from elements array — do NOT add to deletedFieldNames
+                            // because items children are not root-level entity fields
+                            draft.elements = draft.elements.filter(e => e.id !== oldId);
+                        }
+                    }
+                    draft.subSlotAssignments[action.fieldHid][action.slotId] = [action.fieldId];
+                } else {
+                    const subArr = draft.subSlotAssignments[action.fieldHid][action.slotId];
+                    const subIdx = action.index ?? subArr.length;
+                    subArr.splice(subIdx, 0, action.fieldId);
+                }
+
                 break;
             }
             case 'SUB_SLOT_UNASSIGN': {
@@ -364,6 +463,31 @@ export const formDesignerInnerReducer = (
             case 'FORM_CONFIGURATION_SET': {
                 const { entity: _e, layouts: _l, ...safeConfig } = action.formConfiguration as any;
                 Object.assign(draft.formConfiguration, safeConfig);
+                break;
+            }
+
+            // ── Widgets ───────────────────────────────────────────────
+            case 'WIDGET_SET': {
+                // Track old widget for deletion if it has a persisted HID
+                const oldWidget = draft.widgets[action.key];
+                if (oldWidget?._hid && oldWidget._hid.toString().match(/^FieldWidget\.[0-9a-f]{24}$/)) {
+                    const oldHid = oldWidget._hid.toString();
+                    if (!draft.deletedWidgetHids.includes(oldHid)) {
+                        draft.deletedWidgetHids.push(oldHid);
+                    }
+                }
+                draft.widgets[action.key] = action.widget;
+                break;
+            }
+            case 'WIDGET_REMOVE': {
+                const removedWidget = draft.widgets[action.key];
+                if (removedWidget?._hid && removedWidget._hid.toString().match(/^FieldWidget\.[0-9a-f]{24}$/)) {
+                    const removedHid = removedWidget._hid.toString();
+                    if (!draft.deletedWidgetHids.includes(removedHid)) {
+                        draft.deletedWidgetHids.push(removedHid);
+                    }
+                }
+                delete draft.widgets[action.key];
                 break;
             }
 
@@ -397,8 +521,8 @@ export const formDesignerInnerReducer = (
             case 'SET_LAYOUT_TEMPLATE': {
                 draft.templateLayoutHid = action.templateLayoutHid;
                 draft.templateLayoutLabel = action.label;
+                draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, action.root);
                 draft.root = action.root;
-                draft.slotAssignments = {};
                 delete draft.selectedPath;
                 delete draft.editFieldById;
                 break;
@@ -406,8 +530,9 @@ export const formDesignerInnerReducer = (
             case 'CLEAR_LAYOUT_TEMPLATE': {
                 delete draft.templateLayoutHid;
                 delete draft.templateLayoutLabel;
-                draft.root = { id: 'root', layout: 'stack', elements: [] };
-                draft.slotAssignments = {};
+                const emptyRoot: ILayoutRegion = { id: 'root', layout: 'stack', elements: [] };
+                draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, emptyRoot);
+                draft.root = emptyRoot;
                 delete draft.selectedPath;
                 delete draft.editFieldById;
                 break;
@@ -421,19 +546,25 @@ export const formDesignerInnerReducer = (
                     sub.templateLayoutLabel = action.label;
                     sub.root = action.root;
                 }
-                // Clear sub-slot assignments for this sub-layout
-                draft.subSlotAssignments[action.fieldHid] = {};
+                draft.subSlotAssignments[action.fieldHid] = remapSlotAssignments(
+                    draft.subSlotAssignments[action.fieldHid] ?? {},
+                    action.root,
+                );
                 delete draft.selectedPath;
                 break;
             }
             case 'CLEAR_SUB_LAYOUT_TEMPLATE': {
                 const sub = draft.subLayouts[action.fieldHid];
+                const emptyRoot: ILayoutRegion = { id: 'root', layout: 'stack', gap: 'sm', elements: [] };
                 if (sub) {
                     delete sub.templateLayoutHid;
                     delete sub.templateLayoutLabel;
-                    sub.root = { id: 'root', layout: 'stack', gap: 'sm', elements: [] };
+                    sub.root = emptyRoot;
                 }
-                draft.subSlotAssignments[action.fieldHid] = {};
+                draft.subSlotAssignments[action.fieldHid] = remapSlotAssignments(
+                    draft.subSlotAssignments[action.fieldHid] ?? {},
+                    emptyRoot,
+                );
                 delete draft.selectedPath;
                 break;
             }
@@ -461,6 +592,7 @@ export const formDesignerHistoryReducer = (
                     layoutSchema: historyState.present.layoutSchema,
                     advancedMode: historyState.present.advancedMode,
                     activeSubLayout: historyState.present.activeSubLayout,
+                    deletedWidgetHids: historyState.present.deletedWidgetHids,
                 },
                 future: [historyState.present, ...historyState.future],
             };
@@ -477,6 +609,7 @@ export const formDesignerHistoryReducer = (
                     layoutSchema: historyState.present.layoutSchema,
                     advancedMode: historyState.present.advancedMode,
                     activeSubLayout: historyState.present.activeSubLayout,
+                    deletedWidgetHids: historyState.present.deletedWidgetHids,
                 },
                 future: historyState.future.slice(1),
             };
@@ -509,6 +642,8 @@ const defaultState: IFormDesignerContextState = {
     elements: [],
     slotAssignments: {},
     subSlotAssignments: {},
+    widgets: {},
+    deletedWidgetHids: [],
     formConfiguration: {} as IForm,
     fieldTypes: [],
     deletedFieldNames: [],
@@ -567,6 +702,18 @@ function FormDesignerProvider({ children, ...props }: {
     templateLayoutHid?: string;
     templateLayoutLabel?: string;
 }) {
+    // Extract existing widgets from field configurations into the widgets map
+    const initialWidgets: Record<string, IFieldWidget> = {};
+    for (const elem of props.elements) {
+        const cfg = elem.configuration;
+        if (cfg.defaultInputWidget && typeof cfg.defaultInputWidget === 'object' && cfg.defaultInputWidget.widgetType) {
+            initialWidgets[`${elem.id}:input`] = cfg.defaultInputWidget as IFieldWidget;
+        }
+        if (cfg.defaultDisplayWidget && typeof cfg.defaultDisplayWidget === 'object' && cfg.defaultDisplayWidget.widgetType) {
+            initialWidgets[`${elem.id}:display`] = cfg.defaultDisplayWidget as IFieldWidget;
+        }
+    }
+
     const initialInner: IFormDesignerState = {
         root: props.root,
         layoutMeta: props.layoutMeta,
@@ -574,6 +721,8 @@ function FormDesignerProvider({ children, ...props }: {
         elements: props.elements,
         slotAssignments: props.slotAssignments,
         subSlotAssignments: props.subSlotAssignments ?? {},
+        widgets: initialWidgets,
+        deletedWidgetHids: [],
         formConfiguration: props.formConfiguration,
         fieldTypes: props.fieldTypes,
         deletedFieldNames: [],

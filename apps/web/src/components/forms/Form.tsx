@@ -1,6 +1,6 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { HerpId, IFormState, ISchema, IValues, Layout2Field } from "herp-types"
+import type { HerpId, IFormState, ISchema, IValues, LayoutField } from "herp-types"
 import type { IFormOverrides } from "./FormInterfaces"
 import React, { useMemo } from "react"
 import { useDataContextSet } from "../../app/dataContext/DataContext"
@@ -17,7 +17,7 @@ type Props = {
     schema: ISchema;
     name: string;
     hid: HerpId;
-    layouts2?: Layout2Field;
+    layouts?: LayoutField;
     values?: IValues;
     onSubmit?: FormActionSubmit;
     onChange?: FormActionChange;
@@ -35,7 +35,7 @@ type Props = {
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts2, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
     const {user} = useUserState();
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -51,7 +51,7 @@ export default function Form(props: Props) {
     return <FormProvider
         name={name}
         _hid={hid}
-        layouts2={layouts2}
+        layouts={layouts}
         schema={schema}
         values={initialValues}
         user={untrackDeep(user)}

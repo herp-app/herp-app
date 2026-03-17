@@ -64,10 +64,10 @@ export default abstract class Field extends BaseCollection {
         type: Joi.string().required().label("Type"),
         bundle: Joi.custom((value) => {
             if (typeof value === "object" && !(value instanceof ReferenceValue)) {
-                console.log("V before", value, "after", value.toString()); 
+                console.log("V before", value, "after", value.toString());
             }
-            return value.toString(); 
-        }).required().label("Bundle"),
+            return value.toString();
+        }).required().label("Bundle").meta({fieldType: "reference", reference: {type: "Bundle"}, defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5f010"}),
         name: Joi.string().required().label("Name").meta({defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e060"}),
         fieldType: Joi.string().required().label("Field Type"),
         label: Joi.string().required().label("Label"),

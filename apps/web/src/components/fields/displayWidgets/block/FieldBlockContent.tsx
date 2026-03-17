@@ -12,7 +12,7 @@ interface IFieldBlockDefaultWidgetConfiguration extends IValues {
 
 function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock, IFieldWidget<IFieldBlockDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const { layouts2 } = useDisplayState();
+    const { layouts } = useDisplayState();
 
     return <div>
         <HtmlComment text={`Display Widget: FieldBlockContent ${field._hid.toString()} `} />
@@ -20,7 +20,7 @@ function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock
             <T>{field.label}</T>
         </Typography>}
 
-        <DisplayFieldsLayer schema={field.fields} values={value} layouts2={layouts2} layoutElementId={field._hid} />
+        <DisplayFieldsLayer schema={field.fields} values={value} layouts={layouts} layoutElementId={field._hid} />
     </div>;
 }
 

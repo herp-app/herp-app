@@ -16,6 +16,7 @@ export interface IFieldWidgetType extends IValues {
     widgetType: "input" | "display";
     forFieldsOf: IFields["fieldType"];
     configurationSchema?: ISchema;
+    exampleConfiguration?: IValues;
     multiple?: boolean;
 }
 
@@ -43,6 +44,7 @@ export default class FieldWidgetType extends BaseCollection {
     public readonly widgetType: IFieldWidgetType["widgetType"];
     public readonly forFieldsOf: IFieldWidgetType["forFieldsOf"];
     public readonly configurationSchema: IFieldWidgetType["configurationSchema"];
+    public readonly exampleConfiguration: IFieldWidgetType["exampleConfiguration"];
     public readonly multiple?: boolean;
 
 
@@ -57,6 +59,7 @@ export default class FieldWidgetType extends BaseCollection {
         this.widgetType = this.values.widgetType;
         this.forFieldsOf = this.values.forFieldsOf;
         this.configurationSchema = this.values.configurationSchema;
+        this.exampleConfiguration = this.values.exampleConfiguration;
         this.multiple = this.values.multiple;
     }
 

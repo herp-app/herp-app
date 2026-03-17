@@ -7,7 +7,8 @@ const InputStringTextarea: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__string",
     name: "multiLine",
-    label: "MultiLine",
+    label: "Textarea",
+    description: "Adds a area to generate text with linebreaks",
     configurationSchema: {
         autoResize: {
             type: "field",

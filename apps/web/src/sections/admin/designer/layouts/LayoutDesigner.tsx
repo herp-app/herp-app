@@ -12,7 +12,7 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Alert } from '@mui/material';
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Alert, styled } from '@mui/material';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
 import SectionContent from '../../../../ui/section/SectionContent';
@@ -129,6 +129,11 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
 }
 
 // ── Main UI ──────────────────────────────────────────────────────────
+
+const WrapperBox = styled(Box)(({theme}) => ({
+    margin: theme.spacing(-2),
+    height: `calc(100% + ${theme.spacing(4)})`,
+}));
 
 function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
     contentId?: string;
@@ -313,6 +318,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                 }
             />
             <SectionContent>
+                
                 <DndContext
                     sensors={sensors}
                     collisionDetection={collisionDetection}
@@ -320,6 +326,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                     onDragEnd={handleDragEnd}
                     onDragCancel={() => setActiveDragData(null)}
                 >
+                
                     <SidebarRight
                         id="layoutDesignerSettings"
                         open={true}
@@ -329,28 +336,30 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                             </Box>
                         }
                     >
-                        <Box sx={{ display: 'flex', height: '100%' }}>
-                            {/* Left sidebar: palette */}
-                            <Box sx={{
-                                width: 260,
-                                minWidth: 260,
-                                borderRight: 1,
-                                borderColor: 'divider',
-                                overflow: 'auto',
-                                bgcolor: 'background.paper',
-                            }}
-                                onMouseDown={e => e.stopPropagation()}
-                            >
-                                <LayoutDesignerPaletteSidebar />
-                            </Box>
-                            {/* Center: canvas + bottom bar */}
-                            <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
-                                <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                                    <LayoutDesignerCanvas />
+                        <WrapperBox>
+                            <Box sx={{ display: 'flex', height: '100%' }}>
+                                {/* Left sidebar: palette */}
+                                <Box sx={{
+                                    width: 260,
+                                    minWidth: 260,
+                                    borderRight: 1,
+                                    borderColor: 'divider',
+                                    overflow: 'auto',
+                                    bgcolor: 'background.paper',
+                                }}
+                                    onMouseDown={e => e.stopPropagation()}
+                                >
+                                    <LayoutDesignerPaletteSidebar />
                                 </Box>
-                                <LayoutDesignerBottomBar />
+                                {/* Center: canvas + bottom bar */}
+                                <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
+                                    <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                                        <LayoutDesignerCanvas />
+                                    </Box>
+                                    <LayoutDesignerBottomBar />
+                                </Box>
                             </Box>
-                        </Box>
+                        </WrapperBox>
                     </SidebarRight>
                     <DragOverlay>
                         {activeDragData && (
@@ -378,6 +387,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                             </Box>
                         )}
                     </DragOverlay>
+                
                 </DndContext>
             </SectionContent>
 

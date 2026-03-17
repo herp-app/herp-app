@@ -165,7 +165,7 @@ export default function userApiKeysSystemConfiguration() {
             entity: sysConf.getHid("entity", "system", "userApiKeys"),
             layouts: [
                 {
-                    layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
                     slots: [
                         // label field
                         {

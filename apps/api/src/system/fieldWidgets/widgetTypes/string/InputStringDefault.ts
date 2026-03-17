@@ -8,9 +8,9 @@ const InputStringDefault: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__string",
     name: "stringDefault",
-    label: "StringDefault",
+    label: "Textfield",
+    description: "A singe line textfield",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
         maxLength: widgetPreset.maxStringLength,
     }
 };

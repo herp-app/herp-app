@@ -172,7 +172,7 @@ export default function roleSystemConfiguration() {
             entity: "Entity.60225c9b8f3aa8490fd94884",
             layouts: [
                 {
-                    layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
                     slots: [
                         {
                             element: sysConf.getHid("field", "system", "roleTitle"),

@@ -9,6 +9,20 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname  = path.dirname(__filename);
 
 /**
+ * Returns the pluralized type name used as a subfolder within a bundle directory.
+ * e.g. "field" → "fields", "entity" → "entities", "display" → "displays"
+ */
+export function pluralizeType(type: string): string {
+    if (type.endsWith('y') && !/[aeiou]y$/i.test(type)) {
+        return type.slice(0, -1) + 'ies';
+    }
+    if (/(?:s|x|z|ch|sh)$/i.test(type)) {
+        return type + 'es';
+    }
+    return type + 's';
+}
+
+/**
  * File patterns that are valid non-configuration YAML files.
  * These are silently skipped during loadConfigurations.
  */
@@ -122,10 +136,13 @@ class ConfigurationDAO {
             } else {
                 const BundleService = await import( '../bundles/BundleService.js');
                 const resolvedBundle = BundleService.default.getInstance().getBundleById(data.bundle.toString());
+                const bundleName = resolvedBundle ? resolvedBundle.name : "unknown";
+                const configType = data[identifiers[2]] as string;
+                const typeDir = pluralizeType(configType);
                 this._fileAdapter.writeFile(
                     data,
-                    this._configurationDir + '/' + (resolvedBundle ? resolvedBundle.name : "unknown"),
-                    data[identifiers[1]] as string + '.' + data[identifiers[2]] as string,
+                    this._configurationDir + '/' + bundleName + '/' + typeDir,
+                    data[identifiers[1]] as string + '.' + configType,
                     'yml',
                     identifiers,
                     true,

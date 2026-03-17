@@ -13,7 +13,7 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Alert } from '@mui/material';
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Alert, styled } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import Section from '../../../../ui/section/Section';
@@ -37,6 +37,12 @@ import FormDesignerRightSidebar from './FormDesignerRightSidebar';
 import FormDesignerSidebarFormEdit from './FormDesignerSidebarFormEdit';
 import useFormDesignerSave from './useFormDesignerSave';
 import LayoutChooserModal from './LayoutChooserModal';
+
+const WrapperBox = styled(Box)(({theme}) => ({
+    margin: theme.spacing(-2),
+    height: `calc(100% + ${theme.spacing(4)})`,
+}));
+
 
 export default function FormDesignerUi({ onSaveComplete }: {
     onSaveComplete: () => void;
@@ -228,6 +234,11 @@ export default function FormDesignerUi({ onSaveComplete }: {
                     fieldHid: activeData.fieldHid as string,
                     slotId: activeData.slotId as string,
                     fieldId: activeData.fieldId as string,
+                });
+                // Also delete the field element (it's no longer assigned anywhere)
+                dispatch({
+                    type: 'FIELD_DELETE',
+                    id: activeData.fieldId as string,
                 });
             }
             return;
@@ -547,54 +558,56 @@ export default function FormDesignerUi({ onSaveComplete }: {
                             </Box>
                         }
                     >
-                        <Box sx={{ display: 'flex', height: '100%' }}>
-                            {/* Left sidebar: fields + layout palette */}
-                            <Box
-                                sx={{
-                                    width: 260,
-                                    minWidth: 260,
-                                    borderRight: 1,
-                                    borderColor: 'divider',
-                                    overflow: 'auto',
-                                    bgcolor: 'background.paper',
-                                }}
-                                onMouseDown={e => e.stopPropagation()}
-                            >
-                                <FormDesignerLeftSidebar onOpenLayoutChooser={() => setLayoutChooserOpen(true)} />
-                            </Box>
-                            {/* Center: canvas + bottom bar */}
-                            <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
-                                {/* Layout type chip */}
-                                <Box sx={{
-                                    display: 'flex',
-                                    justifyContent: 'flex-end',
-                                    px: 1,
-                                    py: 0.5,
-                                }}>
-                                    <Chip
-                                        icon={<ViewQuiltIcon />}
-                                        label={isTemplateMode ? (templateLayoutLabel || 'Template') : 'Custom Layout'}
-                                        size="small"
-                                        color={isTemplateMode ? 'primary' : 'default'}
-                                        variant="outlined"
-                                        onClick={() => setLayoutChooserOpen(true)}
-                                        sx={{ cursor: 'pointer' }}
-                                    />
-                                </Box>
-                                <FormProvider
-                                    name="formDesignerPreview"
-                                    _hid="formDesignerPreview"
-                                    layouts={[]}
-                                    schema={{}}
-                                    values={{ _hid: '' }}
-                                    user={user}
+                        <WrapperBox>
+                            <Box sx={{ display: 'flex', height: '100%' }}>
+                                {/* Left sidebar: fields + layout palette */}
+                                <Box
+                                    sx={{
+                                        width: 260,
+                                        minWidth: 260,
+                                        borderRight: 1,
+                                        borderColor: 'divider',
+                                        overflow: 'auto',
+                                        bgcolor: 'background.paper',
+                                    }}
+                                    onMouseDown={e => e.stopPropagation()}
                                 >
-                                    <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                                        <FormDesignerCanvas />
+                                    <FormDesignerLeftSidebar onOpenLayoutChooser={() => setLayoutChooserOpen(true)} />
+                                </Box>
+                                {/* Center: canvas + bottom bar */}
+                                <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
+                                    {/* Layout type chip */}
+                                    <Box sx={{
+                                        display: 'flex',
+                                        justifyContent: 'flex-end',
+                                        px: 1,
+                                        py: 0.5,
+                                    }}>
+                                        <Chip
+                                            icon={<ViewQuiltIcon />}
+                                            label={isTemplateMode ? (templateLayoutLabel || 'Template') : 'Custom Layout'}
+                                            size="small"
+                                            color={isTemplateMode ? 'primary' : 'default'}
+                                            variant="outlined"
+                                            onClick={() => setLayoutChooserOpen(true)}
+                                            sx={{ cursor: 'pointer' }}
+                                        />
                                     </Box>
-                                </FormProvider>
+                                    <FormProvider
+                                        name="formDesignerPreview"
+                                        _hid="formDesignerPreview"
+                                        layouts={[]}
+                                        schema={{}}
+                                        values={{ _hid: '' }}
+                                        user={user}
+                                    >
+                                        <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                                            <FormDesignerCanvas />
+                                        </Box>
+                                    </FormProvider>
+                                </Box>
                             </Box>
-                        </Box>
+                        </WrapperBox>
                     </SidebarRight>
                     <DragOverlay>
                         {activeDragData && (
