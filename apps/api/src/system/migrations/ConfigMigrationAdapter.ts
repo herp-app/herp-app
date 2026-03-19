@@ -65,6 +65,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureMenu', 'removeMenu',
         'ensurePersona', 'removePersona',
         'ensureLayout', 'removeLayout',
+        'ensureForm', 'removeForm',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -617,6 +618,85 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
         await Fs.promises.unlink(layoutFile.fullPath);
         consoleLog(`Removed layout "${name}"`);
+    }
+
+
+    // ── Form Operations ───────────────────────────────────────────────
+
+
+    public async ensureForm(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label } = params;
+
+        const existing = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'form', name },
+        );
+
+        if (existing) {
+            // Update existing form
+            const data = existing.data as Record<string, unknown>;
+            if (label !== undefined) data.label = label;
+            if (params.description !== undefined) data.description = params.description;
+            if (params.entity !== undefined) data.entity = params.entity;
+            if (params.layouts !== undefined) data.layouts = params.layouts;
+            if (params.deleted !== undefined) data.deleted = params.deleted;
+            await this._fileAdapter.writeFile(
+                data,
+                existing.path,
+                existing.filename,
+                existing.fileFormat,
+                ['name', 'type'],
+            );
+            consoleLog(`Updated form "${name}"`);
+            return;
+        }
+
+        // Create new form
+        const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
+        const hid = (params._hid as string) || generateNewId('Form').toString();
+        const formData: Record<string, unknown> = {
+            _hid: hid,
+            type: 'form',
+            bundle: bundleHid,
+            name: name as string,
+            label: (label || name) as string,
+        };
+        if (params.description) formData.description = params.description;
+        if (params.entity) formData.entity = params.entity;
+        if (params.layouts) formData.layouts = params.layouts;
+
+        const dirPath = Path.join(this._configurationsPath, bundle as string, pluralizeType('form'));
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.form.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(formData));
+        consoleLog(`Created form "${name}" in bundle "${bundle}"`);
+    }
+
+
+    public async removeForm(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const formFile = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'form', name },
+        );
+
+        if (!formFile) {
+            throw new Error(`Form "${name}" not found`);
+        }
+
+        // Soft-delete: set deleted flag
+        const data = formFile.data as Record<string, unknown>;
+        data.deleted = true;
+        await this._fileAdapter.writeFile(
+            data,
+            formFile.path,
+            formFile.filename,
+            formFile.fileFormat,
+            ['name', 'type'],
+        );
+        consoleLog(`Deleted form "${name}"`);
     }
 
 

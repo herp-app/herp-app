@@ -1,6 +1,5 @@
 import type { IForm } from "./Form.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
@@ -8,6 +7,8 @@ import Form from "./Form.js";
 import FormSchema from "./FormSchema.js";
 import _ from 'lodash';
 import SchemaService from "../schemas/SchemaService.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { Query } from "mingo";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -58,6 +59,16 @@ class FormService {
      * @return {*}  {Promise<Form>}
      * @memberof FormService
      */
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
     public async createForm(formConfiguration: IForm): Promise<Form> {
         const schema = SchemaService.getInstance().getSchema("form");
         const newForm = schema.build(formConfiguration);
@@ -66,7 +77,22 @@ class FormService {
 
         if (existingFormArrayIndex < 0) {
             this.forms.push(newForm);
-            await ConfigurationDAO.getInstance().set(newForm.values);
+            const values = newForm.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Create form ${values.name}`,
+                [{ action: 'ensureForm', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                }}],
+            );
             return newForm;
         } else {
             throw new Error(`The Form ${newForm.name} can not be created. The form already exists.`);
@@ -87,7 +113,22 @@ class FormService {
 
         if (existingFormArrayIndex >= 0) {
             this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, this.forms[existingFormArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.forms[existingFormArrayIndex].values);
+            const values = this.forms[existingFormArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Update form ${values.name}`,
+                [{ action: 'ensureForm', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                }}],
+            );
             return this.forms[existingFormArrayIndex];
         } else {
             throw new Error(`The Form ${formConfiguration.name} with the id ${id} does not exist.`);

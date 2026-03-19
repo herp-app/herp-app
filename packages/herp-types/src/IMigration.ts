@@ -30,6 +30,9 @@ export type MigrationAction =
     // Layout operations
     | 'ensureLayout'
     | 'removeLayout'
+    // Form operations
+    | 'ensureForm'
+    | 'removeForm'
     // Free-form
     | 'script';
 
