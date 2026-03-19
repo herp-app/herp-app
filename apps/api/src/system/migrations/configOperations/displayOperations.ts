@@ -1,0 +1,82 @@
+import * as Path from 'path';
+import * as Fs from 'fs';
+import * as yaml from 'js-yaml';
+import type { IMigrationOperationParams } from 'herp-types';
+import { generateNewId } from '../../utils/idProvider/IdProvider.js';
+import { consoleLog } from '../../utils/helper.js';
+import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
+import type { ConfigOperationContext } from './types.js';
+import { findBundleHid } from './helpers.js';
+
+
+export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
+    const { name, bundle, label } = params;
+
+    const existing = await ctx.fileAdapter.findFile(
+        ctx.configurationsPath,
+        { type: 'display', name },
+    );
+
+    if (existing) {
+        const data = existing.data as Record<string, unknown>;
+        if (label !== undefined) data.label = label;
+        if (params.description !== undefined) data.description = params.description;
+        if (params.entity !== undefined) data.entity = params.entity;
+        if (params.layouts !== undefined) data.layouts = params.layouts;
+        if (params.deleted !== undefined) data.deleted = params.deleted;
+        await ctx.fileAdapter.writeFile(
+            data,
+            existing.path,
+            existing.filename,
+            existing.fileFormat,
+            ['name', 'type'],
+        );
+        consoleLog(`Updated display "${name}"`);
+        return;
+    }
+
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
+    const hid = (params._hid as string) || generateNewId('Display').toString();
+    const displayData: Record<string, unknown> = {
+        _hid: hid,
+        type: 'display',
+        bundle: bundleHid,
+        name: name as string,
+        label: (label || name) as string,
+    };
+    if (params.description) displayData.description = params.description;
+    if (params.entity) displayData.entity = params.entity;
+    if (params.layouts) displayData.layouts = params.layouts;
+
+    const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('display'));
+    await Fs.promises.mkdir(dirPath, { recursive: true });
+
+    const filePath = Path.join(dirPath, `${name}.display.yml`);
+    await Fs.promises.writeFile(filePath, yaml.dump(displayData));
+    consoleLog(`Created display "${name}" in bundle "${bundle}"`);
+}
+
+
+export async function removeDisplay(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
+    const { name } = params;
+
+    const displayFile = await ctx.fileAdapter.findFile(
+        ctx.configurationsPath,
+        { type: 'display', name },
+    );
+
+    if (!displayFile) {
+        throw new Error(`Display "${name}" not found`);
+    }
+
+    const data = displayFile.data as Record<string, unknown>;
+    data.deleted = true;
+    await ctx.fileAdapter.writeFile(
+        data,
+        displayFile.path,
+        displayFile.filename,
+        displayFile.fileFormat,
+        ['name', 'type'],
+    );
+    consoleLog(`Deleted display "${name}"`);
+}
