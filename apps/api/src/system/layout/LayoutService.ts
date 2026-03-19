@@ -5,9 +5,9 @@ import LayoutSchema from "./LayoutSchema.js";
 import Layout from "./Layout.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import LayoutEmbedded from "./embedded/LayoutEmbedded.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema.js";
 import Filter from "../filters/Filter.js";
@@ -68,6 +68,16 @@ class LayoutService {
      * @return {*}  {Promise<Layout>}
      * @memberof LayoutService
      */
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
     public async createLayout(layoutConfiguration: ILayout): Promise<Layout> {
         const schema = new LayoutSchema();
         const newLayout = schema.build(layoutConfiguration);
@@ -79,11 +89,23 @@ class LayoutService {
         }
 
         this._layouts.push(newLayout);
-        await ConfigurationDAO.getInstance().set(newLayout.values);
+        const values = newLayout.values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName,
+            'form-designer',
+            `Create layout ${values.name}`,
+            [{ action: 'ensureLayout', params: {
+                _hid: values._hid.toString(),
+                name: values.name,
+                bundle: bundleName,
+                bundleHid: values.bundle.toString(),
+                label: values.label,
+                root: values.root,
+            }}],
+        );
         return newLayout;
-    } 
-            
-        
+    }
 
 
     /**
@@ -101,7 +123,21 @@ class LayoutService {
         }
 
         this._layouts[existingLayoutArrayIndex] = this._layouts[existingLayoutArrayIndex].schema.build(layoutConfiguration, this._layouts[existingLayoutArrayIndex].values);
-        await ConfigurationDAO.getInstance().set(this._layouts[existingLayoutArrayIndex].values);
+        const values = this._layouts[existingLayoutArrayIndex].values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName,
+            'form-designer',
+            `Update layout ${values.name}`,
+            [{ action: 'ensureLayout', params: {
+                _hid: values._hid.toString(),
+                name: values.name,
+                bundle: bundleName,
+                bundleHid: values.bundle.toString(),
+                label: values.label,
+                root: values.root,
+            }}],
+        );
         return this._layouts[existingLayoutArrayIndex];
     }
 
