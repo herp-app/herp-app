@@ -21,7 +21,7 @@ import FieldReference from "../fields/fields/FieldReference.js";
 export default class MenuSchema extends Schema {
 
     constructor() {
-        super("Menu");
+        super("Menu", {generateHid: true}); // Subdocument action needs _hid to identify action in system.
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
