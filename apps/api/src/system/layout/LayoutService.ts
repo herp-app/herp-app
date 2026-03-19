@@ -78,7 +78,7 @@ class LayoutService {
     }
 
 
-    public async createLayout(layoutConfiguration: ILayout): Promise<Layout> {
+    public async createLayout(layoutConfiguration: ILayout, source: string = 'system'): Promise<Layout> {
         const schema = new LayoutSchema();
         const newLayout = schema.build(layoutConfiguration);
 
@@ -93,7 +93,7 @@ class LayoutService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName,
-            'form-designer',
+            source,
             `Create layout ${values.name}`,
             [{ action: 'ensureLayout', params: {
                 _hid: values._hid.toString(),
@@ -115,7 +115,7 @@ class LayoutService {
      * @return {*}  {Promise<Layout>}
      * @memberof LayoutService
      */
-    public async updateLayout(id: string, layoutConfiguration: ILayout): Promise<Layout> {
+    public async updateLayout(id: string, layoutConfiguration: ILayout, source: string = 'system'): Promise<Layout> {
         const existingLayoutArrayIndex = this._layouts.findIndex(layout => layout._hid.toString() === id); // name property has to be unique
 
         if (existingLayoutArrayIndex < 0) {
@@ -127,7 +127,7 @@ class LayoutService {
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName,
-            'form-designer',
+            source,
             `Update layout ${values.name}`,
             [{ action: 'ensureLayout', params: {
                 _hid: values._hid.toString(),

@@ -95,7 +95,7 @@ class LayoutResolver {
         return permissionReadChecker.applyPermissionOnContent(layout);
     }
 
-    public async createLayout(layout: ILayout, user: User): Promise<Partial<ILayout>> {
+    public async createLayout(layout: ILayout, user: User, source: string = 'system'): Promise<Partial<ILayout>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, layout);
 
@@ -105,7 +105,7 @@ class LayoutResolver {
             type: "layout",
             _hid: undefined,
         });
-        const layoutCreated = await LayoutService.getInstance().createLayout(layoutToCreate.values as ILayout);
+        const layoutCreated = await LayoutService.getInstance().createLayout(layoutToCreate.values as ILayout, source);
 
         EventLogService.getInstance().emit({
             source: ["layout", layoutCreated.name],
@@ -117,7 +117,7 @@ class LayoutResolver {
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutCreated);
     }
 
-    public async updateLayout(id: string, layout: Partial<ILayout>, user: User): Promise<Partial<ILayout>> {
+    public async updateLayout(id: string, layout: Partial<ILayout>, user: User, source: string = 'system'): Promise<Partial<ILayout>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, layout);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(layout);
@@ -126,7 +126,7 @@ class LayoutResolver {
         const schemaUpdate = SchemaService.getInstance().getSchema("layout");
 
         const layoutUpdateData = schemaUpdate.build(toUpdateWithPermission as ILayout, loadedLayout.values);
-        const layoutUpdated = await LayoutService.getInstance().updateLayout(id, layoutUpdateData.values);
+        const layoutUpdated = await LayoutService.getInstance().updateLayout(id, layoutUpdateData.values, source);
 
         EventLogService.getInstance().emit({
             source: ["layout", layoutUpdated.name],

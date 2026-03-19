@@ -67,7 +67,7 @@ export function routeViews(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const view = await ViewResolver.getInstance().createView({...request.body as IView, type: "view"}, request.User);
+            const view = await ViewResolver.getInstance().createView({...request.body as IView, type: "view"}, request.User, 'rest-api');
             reply.status(200).send(view);
         }
     });
@@ -95,7 +95,7 @@ export function routeViews(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const view = await ViewResolver.getInstance().updateView(request.params.id, request.body as Partial<IView>, request.User);
+                const view = await ViewResolver.getInstance().updateView(request.params.id, request.body as Partial<IView>, request.User, 'rest-api');
                 reply.status(200).send(view);
             }
         }

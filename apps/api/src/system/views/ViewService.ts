@@ -111,7 +111,7 @@ class ViewService {
     }
 
 
-        public async createView(viewConfiguration: IView): Promise<View> {
+        public async createView(viewConfiguration: IView, source: string = 'system'): Promise<View> {
         const schema = SchemaService.getInstance().getSchema("view");
         const newView = schema.build(viewConfiguration);
 
@@ -123,7 +123,7 @@ class ViewService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Create view ${values.name}`,
                 [{ action: 'ensureView', params: {
                     _hid: values._hid.toString(),
@@ -149,7 +149,7 @@ class ViewService {
      * @return {*}  {Promise<View>}
      * @memberof ViewService
      */
-     public async updateView(id: string, viewConfiguration: IView): Promise<View> {
+     public async updateView(id: string, viewConfiguration: IView, source: string = 'system'): Promise<View> {
 
         const existingViewArrayIndex = this._views.findIndex(view => view._hid.toString() === id); // name property has to be unique
 
@@ -159,7 +159,7 @@ class ViewService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Update view ${values.name}`,
                 [{ action: 'ensureView', params: {
                     _hid: values._hid.toString(),

@@ -91,7 +91,7 @@ export function routeForms(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const form = await FormResolver.getInstance().createForm({...request.body as IForm, type: "form"}, request.User);
+            const form = await FormResolver.getInstance().createForm({...request.body as IForm, type: "form"}, request.User, 'rest-api');
             reply.status(200).send(form);
         }
     });
@@ -119,7 +119,7 @@ export function routeForms(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const form = await FormResolver.getInstance().updateForm(request.params.id, request.body as Partial<IForm>, request.User);
+                const form = await FormResolver.getInstance().updateForm(request.params.id, request.body as Partial<IForm>, request.User, 'rest-api');
                 reply.status(200).send(form);
             }
         }

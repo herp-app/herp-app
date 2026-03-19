@@ -171,7 +171,7 @@ class DisplayResolver {
      * @return {*}  {Promise<Display>}
      * @memberof DisplayResolver
      */
-    public async createDisplay(display: IDisplay, user: User): Promise<Partial<IDisplay>> {
+    public async createDisplay(display: IDisplay, user: User, source: string = 'system'): Promise<Partial<IDisplay>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, display);
@@ -182,7 +182,7 @@ class DisplayResolver {
             type: "display",
             _hid: undefined,
         });
-        const displayCreated = await DisplayService.getInstance().createDisplay(displayToCreate.values as IDisplay);
+        const displayCreated = await DisplayService.getInstance().createDisplay(displayToCreate.values as IDisplay, source);
         const populated =  await this._populate({data: displayCreated});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
     }
@@ -195,7 +195,7 @@ class DisplayResolver {
      * @return {*}  {Promise<Display>}
      * @memberof DisplayResolver
      */
-    public async updateDisplay(id: string, display: Partial<IDisplay>, user: User): Promise<Partial<IDisplay>> {
+    public async updateDisplay(id: string, display: Partial<IDisplay>, user: User, source: string = 'system'): Promise<Partial<IDisplay>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, display);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(display);
@@ -206,7 +206,7 @@ class DisplayResolver {
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const displayUpdateData = schemaUpdate.build(toUpdateWithPermission as IDisplay, loadedDisplay.values);
 
-        const displayUpdated = await DisplayService.getInstance().updateDisplay(id, displayUpdateData.values);
+        const displayUpdated = await DisplayService.getInstance().updateDisplay(id, displayUpdateData.values, source);
 
         const populated = await this._populate({data: displayUpdated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);

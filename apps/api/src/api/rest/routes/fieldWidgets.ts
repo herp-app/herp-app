@@ -167,7 +167,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const field = await FieldWidgetResolver.getInstance().createFieldWidget({...request.body as IFieldWidget, type: "fieldWidget"}, request.User);
+            const field = await FieldWidgetResolver.getInstance().createFieldWidget({...request.body as IFieldWidget, type: "fieldWidget"}, request.User, 'rest-api');
             reply.status(200).send(field);
         }
     });
@@ -195,7 +195,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const field = await FieldWidgetResolver.getInstance().updateFieldWidget(request.params.id, request.body as Partial<IFieldWidget>, request.User);
+                const field = await FieldWidgetResolver.getInstance().updateFieldWidget(request.params.id, request.body as Partial<IFieldWidget>, request.User, 'rest-api');
                 reply.status(200).send(field);
             }
         }
@@ -224,7 +224,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            await FieldWidgetResolver.getInstance().deleteFieldWidget(request.params.id, request.User);
+            await FieldWidgetResolver.getInstance().deleteFieldWidget(request.params.id, request.User, 'rest-api');
             reply.status(200).send({ success: true });
         }
     });

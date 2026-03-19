@@ -66,7 +66,7 @@ export function routeDisplays(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const display = await DisplayResolver.getInstance().createDisplay({...request.body as IDisplay, type: "display"}, request.User);
+            const display = await DisplayResolver.getInstance().createDisplay({...request.body as IDisplay, type: "display"}, request.User, 'rest-api');
             reply.status(200).send(display);
         }
     });
@@ -94,7 +94,7 @@ export function routeDisplays(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const display = await DisplayResolver.getInstance().updateDisplay(request.params.id, request.body as Partial<IDisplay>, request.User);
+                const display = await DisplayResolver.getInstance().updateDisplay(request.params.id, request.body as Partial<IDisplay>, request.User, 'rest-api');
                 reply.status(200).send(display);
             }
         }

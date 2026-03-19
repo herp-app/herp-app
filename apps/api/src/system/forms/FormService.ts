@@ -69,7 +69,7 @@ class FormService {
     }
 
 
-    public async createForm(formConfiguration: IForm): Promise<Form> {
+    public async createForm(formConfiguration: IForm, source: string = 'system'): Promise<Form> {
         const schema = SchemaService.getInstance().getSchema("form");
         const newForm = schema.build(formConfiguration);
 
@@ -81,7 +81,7 @@ class FormService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Create form ${values.name}`,
                 [{ action: 'ensureForm', params: {
                     _hid: values._hid.toString(),
@@ -107,7 +107,7 @@ class FormService {
      * @return {*}  {Promise<Form>}
      * @memberof FormService
      */
-    public async updateForm(id: string, formConfiguration: IForm): Promise<Form> {
+    public async updateForm(id: string, formConfiguration: IForm, source: string = 'system'): Promise<Form> {
 
         const existingFormArrayIndex = this.forms.findIndex(form => form._hid.toString() === id); // name property has to be unique
 
@@ -117,7 +117,7 @@ class FormService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Update form ${values.name}`,
                 [{ action: 'ensureForm', params: {
                     _hid: values._hid.toString(),

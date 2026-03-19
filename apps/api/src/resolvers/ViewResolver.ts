@@ -185,7 +185,7 @@ class ViewResolver {
      * @return {*}  {Promise<View>}
      * @memberof ViewResolver
      */
-    public async createView(view: IView, user: User): Promise<Partial<IView>> {
+    public async createView(view: IView, user: User, source: string = 'system'): Promise<Partial<IView>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, view);
@@ -198,7 +198,7 @@ class ViewResolver {
             type: "view",
             _hid: undefined,
         });
-        const viewCreated = await ViewService.getInstance().createView(viewToCreate.values as IView);
+        const viewCreated = await ViewService.getInstance().createView(viewToCreate.values as IView, source);
         const populated = await this._populate({data: viewCreated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
     }
@@ -211,7 +211,7 @@ class ViewResolver {
      * @return {*}  {Promise<View>}
      * @memberof ViewResolver
      */
-    public async updateView(id: string, view: Partial<IView>, user: User): Promise<Partial<IView>> {
+    public async updateView(id: string, view: Partial<IView>, user: User, source: string = 'system'): Promise<Partial<IView>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, view);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(view);
@@ -222,7 +222,7 @@ class ViewResolver {
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const viewUpdateData = schemaUpdate.build(toUpdateWithPermission as IView, loadedView.values);
 
-        const viewUpdated = await ViewService.getInstance().updateView(id, viewUpdateData.values);
+        const viewUpdated = await ViewService.getInstance().updateView(id, viewUpdateData.values, source);
 
         const populated = await this._populate({data: viewUpdated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);

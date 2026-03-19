@@ -62,7 +62,7 @@ class DisplayService {
     }
 
 
-    public async createDisplay(displayConfiguration: IDisplay): Promise<Display> {
+    public async createDisplay(displayConfiguration: IDisplay, source: string = 'system'): Promise<Display> {
         const schema = SchemaService.getInstance().getSchema("display");
         const newDisplay = schema.build(displayConfiguration);
 
@@ -74,7 +74,7 @@ class DisplayService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Create display ${values.name}`,
                 [{ action: 'ensureDisplay', params: {
                     _hid: values._hid.toString(),
@@ -100,7 +100,7 @@ class DisplayService {
      * @return {*}  {Promise<Display>}
      * @memberof DisplayService
      */
-    public async updateDisplay(id: string, displayConfiguration: IDisplay): Promise<Display> {
+    public async updateDisplay(id: string, displayConfiguration: IDisplay, source: string = 'system'): Promise<Display> {
 
         const existingDisplayArrayIndex = this._displays.findIndex(display => display._hid.toString() === id); // name property has to be unique
 
@@ -110,7 +110,7 @@ class DisplayService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Update display ${values.name}`,
                 [{ action: 'ensureDisplay', params: {
                     _hid: values._hid.toString(),

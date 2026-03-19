@@ -64,7 +64,7 @@ export function routeLayouts(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const layout = await LayoutResolver.getInstance().createLayout({...request.body as ILayout, type: "layout", _hid: undefined}, request.User);
+            const layout = await LayoutResolver.getInstance().createLayout({...request.body as ILayout, type: "layout", _hid: undefined}, request.User, 'rest-api');
             reply.status(200).send(layout);
         }
     });
@@ -92,7 +92,7 @@ export function routeLayouts(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const layout = await LayoutResolver.getInstance().updateLayout(request.params.id, request.body as Partial<ILayout>, request.User);
+                const layout = await LayoutResolver.getInstance().updateLayout(request.params.id, request.body as Partial<ILayout>, request.User, 'rest-api');
                 reply.status(200).send(layout);
             }
         }

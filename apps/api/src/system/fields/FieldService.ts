@@ -203,7 +203,7 @@ class FieldService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async createField(fieldConfiguration: IFields, source: string = 'form-designer'): Promise<Field> {
+    public async createField(fieldConfiguration: IFields, source: string = 'system'): Promise<Field> {
         const existingFieldArrayIndex = this.fields.findIndex(field => field.name === fieldConfiguration.name && field.bundle.toString() === fieldConfiguration.bundle); // name property has to be unique
         if (existingFieldArrayIndex < 0) {
             const newField = getFieldInstance(fieldConfiguration);
@@ -234,7 +234,7 @@ class FieldService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async updateField(id: string, fieldConfiguration: IFields, source: string = 'form-designer'): Promise<Field> {
+    public async updateField(id: string, fieldConfiguration: IFields, source: string = 'system'): Promise<Field> {
         const existingFieldArrayIndex = this.fields.findIndex(field => field._hid.toString() === id);
         if (existingFieldArrayIndex < 0) {
             throw new Error(`The Field ${fieldConfiguration.name} with the id ${id} does not exist.`);

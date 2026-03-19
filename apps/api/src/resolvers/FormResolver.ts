@@ -166,7 +166,7 @@ class FormResolver {
      * @return {*}  {Promise<Form>}
      * @memberof FormResolver
      */
-    public async createForm(form: IForm, user: User): Promise<Partial<IForm>> {
+    public async createForm(form: IForm, user: User, source: string = 'system'): Promise<Partial<IForm>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, form);
@@ -179,7 +179,7 @@ class FormResolver {
             _hid: undefined,
             type: "form",
         });
-        const formCreated = await FormService.getInstance().createForm(formToCreate.values as IForm);
+        const formCreated = await FormService.getInstance().createForm(formToCreate.values as IForm, source);
 
         EventLogService.getInstance().emit({
             source: ["form", formCreated.name],
@@ -201,7 +201,7 @@ class FormResolver {
      * @return {*}  {Promise<Form>}
      * @memberof FormResolver
      */
-    public async updateForm(id: string, form: Partial<IForm>, user: User): Promise<Partial<IForm>> {
+    public async updateForm(id: string, form: Partial<IForm>, user: User, source: string = 'system'): Promise<Partial<IForm>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, form);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(form);
@@ -214,7 +214,7 @@ class FormResolver {
         const formUpdateData = schemaUpdate.build(toUpdateWithPermission as IForm, loadedForm.values);
 
         // // perform the update and getting the complete data without handling permission back
-        const formCreated = await FormService.getInstance().updateForm(id, formUpdateData.values);
+        const formCreated = await FormService.getInstance().updateForm(id, formUpdateData.values, source);
 
         EventLogService.getInstance().emit({
             source: ["form", formCreated.name],

@@ -122,7 +122,7 @@ class FieldWidgetService {
     }
 
 
-    public async createFieldWidget(fieldWidgetConfiguration: IFieldWidget): Promise<FieldWidget> {
+    public async createFieldWidget(fieldWidgetConfiguration: IFieldWidget, source: string = 'system'): Promise<FieldWidget> {
         const schema = SchemaService.getInstance().getSchema("fieldWidget");
         const newFieldWidget = schema.build(fieldWidgetConfiguration);
 
@@ -134,7 +134,7 @@ class FieldWidgetService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Create fieldWidget ${values.name}`,
                 [{ action: 'ensureFieldWidget', params: {
                     _hid: values._hid.toString(),
@@ -162,7 +162,7 @@ class FieldWidgetService {
      * @return {*}  {Promise<FieldWidget>}
      * @memberof FieldWidgetService
      */
-    public async updateFieldWidget(id: string, fieldWidgetConfiguration: IFieldWidget): Promise<FieldWidget> {
+    public async updateFieldWidget(id: string, fieldWidgetConfiguration: IFieldWidget, source: string = 'system'): Promise<FieldWidget> {
 
         const existingFieldWidgetArrayIndex = this._widgets.findIndex(fieldWidget => fieldWidget._hid.toString() === id); // name property has to be unique
 
@@ -172,7 +172,7 @@ class FieldWidgetService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Update fieldWidget ${values.name}`,
                 [{ action: 'ensureFieldWidget', params: {
                     _hid: values._hid.toString(),
@@ -200,7 +200,7 @@ class FieldWidgetService {
      * @return {*}  {Promise<void>}
      * @memberof FieldWidgetService
      */
-    public async deleteFieldWidget(id: string): Promise<void> {
+    public async deleteFieldWidget(id: string, source: string = 'system'): Promise<void> {
         const existingFieldWidgetArrayIndex = this._widgets.findIndex(fieldWidget => fieldWidget._hid.toString() === id);
 
         if (existingFieldWidgetArrayIndex >= 0) {
@@ -209,7 +209,7 @@ class FieldWidgetService {
             const bundleName = this._getBundleName(values.bundle.toString());
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName,
-                'form-designer',
+                source,
                 `Delete fieldWidget ${values.name}`,
                 [{ action: 'removeFieldWidget', params: { name: values.name, bundle: bundleName } }],
             );
