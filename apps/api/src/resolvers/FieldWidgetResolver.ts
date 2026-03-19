@@ -6,7 +6,7 @@ import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeService.js";
 import FilterService from "../system/filters/FilterService.js";
@@ -103,6 +103,8 @@ class FieldWidgetResolver {
 
         const fieldWidgetsList = await Promise.all(fieldWidgets.data.map(async fieldWidget => {
             const populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
+            
+        
             return populatedFieldWidget as IFieldWidget;
         }));
 
@@ -126,7 +128,7 @@ class FieldWidgetResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const fieldWidget = FieldWidgetService.getInstance().getFieldWidgetById(id);
-        const populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
+        let populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
         return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget); 
     }
 
@@ -217,7 +219,10 @@ class FieldWidgetResolver {
         const fieldWidgets = FieldWidgetTypeService.getInstance().getFieldWidgetTypes({filter, limit, skip, sort});
 
         const fieldWidgetsList = await Promise.all(fieldWidgets.data.map(async fieldWidget => {
-            const populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]});
+            let populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]}) as Partial<IFieldWidgetType>;
+            if (populatedFieldWidget.configurationSchema) {
+                populatedFieldWidget.configurationSchema = await populateSchemaWidgets(populatedFieldWidget.configurationSchema);
+            }            
             return populatedFieldWidget as IFieldWidgetType;
         }));
 
@@ -242,7 +247,10 @@ class FieldWidgetResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const fieldWidget = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(id);
-        const populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]});
+        let populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]}) as Partial<IFieldWidgetType>
+        if (populatedFieldWidget.configurationSchema) {
+            populatedFieldWidget.configurationSchema = await populateSchemaWidgets(populatedFieldWidget.configurationSchema);
+        }
         return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget); 
     }
 

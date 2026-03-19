@@ -52,6 +52,8 @@ import DisplayStringIcon from "./string/DisplayStringIcon.js";
 import InputStringColor from "./string/InputStringColor.js";
 import DisplayStringColor from "./string/DisplayStringColor.js";
 import InputStringMachineName from "./string/InputStringMachineName.js";
+import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
+import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
 
 const widgetList: Array<IFieldWidgetType> = [
     // string
@@ -134,6 +136,10 @@ const widgetList: Array<IFieldWidgetType> = [
     DisplayMultipleDefault,
     InputMultipleDefault,
     InputMultipleOneLine,
+
+    // keyValue
+    DisplayKeyValueDefault,
+    InputKeyValueDefault,
 ];
 
 export default widgetList;

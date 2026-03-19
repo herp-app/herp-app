@@ -258,16 +258,39 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
  * Use this when returning schema definitions from resolvers that don't go through populateByLevel.
  */
 export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
-    for (const [fieldName, field] of Object.entries(schema)) {
+    const populateField = async (field: IField) => {
         if (field.defaultInputWidget && typeof field.defaultInputWidget === "string") {
-            const widget = await new ReferenceValue<"FieldWidget">(field.defaultInputWidget).getPopulatedData();
-            (schema[fieldName] as any).defaultInputWidget = widget.getValuesSave();
+            try {
+                const widget = await new ReferenceValue<"FieldWidget">(field.defaultInputWidget).getPopulatedData();
+                (field as any).defaultInputWidget = widget.getValuesSave();
+            } catch {
+                // Widget reference could not be resolved — skip
+            }
         }
         if (field.defaultDisplayWidget && typeof field.defaultDisplayWidget === "string") {
-            const widget = await new ReferenceValue<"FieldWidget">(field.defaultDisplayWidget).getPopulatedData();
-            (schema[fieldName] as any).defaultDisplayWidget = widget.getValuesSave();
+            try {
+                const widget = await new ReferenceValue<"FieldWidget">(field.defaultDisplayWidget).getPopulatedData();
+                (field as any).defaultDisplayWidget = widget.getValuesSave();
+            } catch {
+                // Widget reference could not be resolved — skip
+            }
         }
-    }
+    };
+
+    const runner = async (schemaLevel: ISchema) => {
+        for (const field of Object.values(schemaLevel)) {
+            await populateField(field);
+
+            if (field.hasOwnProperty("fields")) {
+                await runner(field.fields as ISchema);
+            }
+            if (field.hasOwnProperty("items")) {
+                await runner({ items: field.items } as ISchema);
+            }
+        }
+    };
+
+    await runner(schema);
     return schema;
 }
 

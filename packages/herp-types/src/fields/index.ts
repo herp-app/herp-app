@@ -12,6 +12,7 @@ import { IFieldReferenceMultiple } from "./IFieldReferenceMultiple.js";
 import { IFieldReferenceBackwards } from "./IFieldReferenceBackwards.js";
 import { IFieldSerial } from "./IFieldSerial.js";
 import { IFieldString } from "./IFieldString.js";
+import { IFieldKeyValue } from "./IFieldKeyValue.js";
 
 export type Fields = 
                                     IFieldBoolean
@@ -27,4 +28,5 @@ export type Fields =
                                     | IFieldSerial
                                     | IFieldPassword
                                     | IFieldFilter
-                                    | IFieldString;
+                                    | IFieldString
+                                    | IFieldKeyValue;

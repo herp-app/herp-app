@@ -75,10 +75,11 @@ class FormResolver {
 
         // Populate Entitiy
         const entity = await data.entity.getPopulatedData();
-        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntity;
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
+        (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
 
-         // Populate Layouts2
+         // Populate Layouts
          for (const [index, layout] of data.layouts.entries()) {
             const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
             const link = await ref.getPopulatedData();
