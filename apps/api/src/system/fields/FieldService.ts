@@ -4,7 +4,6 @@ import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { IFilter } from "../filters/Filter.js";
 import type { IMigrationOperation } from "herp-types";
 import { getFieldInstance } from "./fields/index.js";
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import Field  from "./Field.js";
@@ -74,7 +73,7 @@ class FieldService {
         const tryAgain: Array<{configuration: IValues, tries: number, lastError?: Error}> = [];
         for (const configuration of configFields) {
             try {
-                this._setField(configuration as IFields);
+                await this._setField(configuration as IFields);
             } catch (e) {
                 // Dependency failed to load
                 tryAgain.push({configuration, tries: 0});
@@ -83,9 +82,10 @@ class FieldService {
 
         const maxTries = 100;
         while (tryAgain.length > 0) {
-            tryAgain.forEach((nextTry, index) => {
+            for (let index = tryAgain.length - 1; index >= 0; index--) {
+                const nextTry = tryAgain[index];
                 if (nextTry.tries > maxTries) {
-                    // reached max tries. Delete form array and log error
+                    // reached max tries. Delete from array and log error
                     tryAgain.splice(index, 1);
                     consoleError("Field failed to load", nextTry.lastError, nextTry.configuration, "Maybe caused by missing dependencies");
                     throw nextTry.lastError;
@@ -93,13 +93,13 @@ class FieldService {
 
                 nextTry.tries++;
                 try {
-                    this._setField(nextTry.configuration as IFields);
+                    await this._setField(nextTry.configuration as IFields);
                     // if no error => success => delete from tryAgain array
                     tryAgain.splice(index, 1);
                 } catch (e) {
                     nextTry.lastError = e;
                 }
-            });
+            }
         }
     }
 
@@ -111,7 +111,7 @@ class FieldService {
      * @return {*}  {Field}
      * @memberof FieldService
      */
-    private _setField(configuration: IFields): Field {
+    private async _setField(configuration: IFields): Promise<Field> {
         let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
         let fieldConfiguration = _.cloneDeep(configuration);
 
@@ -133,13 +133,30 @@ class FieldService {
                 const newFieldValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values);
                 this.fields[existingFieldArrayIndex] = getFieldInstance(newFieldValues.values as IFields);
                 if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.fields[existingFieldArrayIndex].values);
+                    const bundleName = BundleService.getInstance().getBundleById(this.fields[existingFieldArrayIndex].bundle.toString()).name;
+                    await MigrationService.getInstance().createAndApplyMigration(
+                        bundleName, 'system', `Fix field ${this.fields[existingFieldArrayIndex].name}`,
+                        [{ action: 'ensureField', params: {
+                            name: this.fields[existingFieldArrayIndex].name, bundle: bundleName,
+                            fieldType: this.fields[existingFieldArrayIndex].values.fieldType,
+                            label: this.fields[existingFieldArrayIndex].label,
+                            _hid: this.fields[existingFieldArrayIndex]._hid.toString(),
+                        }}],
+                    );
                 }
                 return this.fields[existingFieldArrayIndex];
             } else {
                     this.fields.push(newField);
                     if (saveBack) {
-                        ConfigurationDAO.getInstance().set(newField.values);
+                        const bundleName = BundleService.getInstance().getBundleById(newField.bundle.toString()).name;
+                        await MigrationService.getInstance().createAndApplyMigration(
+                            bundleName, 'system', `Fix field ${newField.name}`,
+                            [{ action: 'ensureField', params: {
+                                name: newField.name, bundle: bundleName,
+                                fieldType: newField.values.fieldType, label: newField.label,
+                                _hid: newField._hid.toString(),
+                            }}],
+                        );
                     }
                     return newField;
             }
@@ -206,16 +223,26 @@ class FieldService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async createField(fieldConfiguration: IFields): Promise<Field> {
+    public async createField(fieldConfiguration: IFields, source: string = 'form-designer'): Promise<Field> {
         const existingFieldArrayIndex = this.fields.findIndex(field => field.name === fieldConfiguration.name && field.bundle.toString() === fieldConfiguration.bundle); // name property has to be unique
         if (existingFieldArrayIndex < 0) {
             const newField = getFieldInstance(fieldConfiguration);
-            await ConfigurationDAO.getInstance().set(newField.values);
+            const bundleName = BundleService.getInstance().getBundleById(newField.bundle.toString()).name;
+
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Create field ${newField.name}`,
+                [{ action: 'ensureField', params: {
+                    name: newField.name, bundle: bundleName,
+                    fieldType: newField.values.fieldType, label: newField.label,
+                    _hid: newField._hid.toString(),
+                }}],
+            );
+
             this.fields.push(newField);
             return newField;
         } else {
             throw new Error(`The Field ${fieldConfiguration.name} can not be created. The field already exists.`);
-        }       
+        }
     }
 
 
@@ -227,7 +254,7 @@ class FieldService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async updateField(id: string, fieldConfiguration: IFields): Promise<Field> {
+    public async updateField(id: string, fieldConfiguration: IFields, source: string = 'form-designer'): Promise<Field> {
         const existingFieldArrayIndex = this.fields.findIndex(field => field._hid.toString() === id);
         if (existingFieldArrayIndex < 0) {
             throw new Error(`The Field ${fieldConfiguration.name} with the id ${id} does not exist.`);
@@ -256,7 +283,7 @@ class FieldService {
 
         if (operations.length > 0 && entity) {
             await MigrationService.getInstance().createAndApplyMigration(
-                bundleName, 'form-designer', `Update field ${oldField.name}`,
+                bundleName, source, `Update field ${oldField.name}`,
                 operations,
             );
         }
@@ -264,7 +291,21 @@ class FieldService {
         // In-memory update
         const updatedValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values) as Field;
         this.fields[existingFieldArrayIndex] = getFieldInstance(updatedValues.values);
-        await ConfigurationDAO.getInstance().set(this.fields[existingFieldArrayIndex].values);
+
+        // Persist non-structural changes via migration
+        if (operations.length === 0) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Update field ${oldField.name}`,
+                [{ action: 'ensureField', params: {
+                    name: this.fields[existingFieldArrayIndex].name,
+                    bundle: bundleName,
+                    fieldType: this.fields[existingFieldArrayIndex].values.fieldType,
+                    label: this.fields[existingFieldArrayIndex].label,
+                    _hid: this.fields[existingFieldArrayIndex]._hid.toString(),
+                }}],
+            );
+        }
+
         return this.fields[existingFieldArrayIndex];
     }
 

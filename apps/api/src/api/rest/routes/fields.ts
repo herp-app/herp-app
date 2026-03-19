@@ -91,7 +91,7 @@ export function routeFields(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const field = await FieldResolver.getInstance().createField({...request.body as IField, type: "field"}, request.User);
+            const field = await FieldResolver.getInstance().createField({...request.body as IField, type: "field"}, request.User, 'api');
             reply.status(200).send(field);
         }
     });
@@ -119,7 +119,7 @@ export function routeFields(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const field = await FieldResolver.getInstance().updateField(request.params.id, request.body as Partial<IField>, request.User);
+                const field = await FieldResolver.getInstance().updateField(request.params.id, request.body as Partial<IField>, request.User, 'api');
                 reply.status(200).send(field);
             }
         }

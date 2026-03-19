@@ -127,7 +127,7 @@ class FieldResolver {
      * @return {*}  {Promise<Field>}
      * @memberof FieldResolver
      */
-    public async createField(field: IField, user: User): Promise<Partial<IField>> {
+    public async createField(field: IField, user: User, source: string = 'system'): Promise<Partial<IField>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, field);
@@ -136,7 +136,7 @@ class FieldResolver {
         const fieldToCreate = schema.build({
             ...permissionChecker.applyPermissionOnContent(field) as IField,
         });
-        const fieldToReturn = await FieldService.getInstance().createField(fieldToCreate.values as IField);
+        const fieldToReturn = await FieldService.getInstance().createField(fieldToCreate.values as IFields, source);
 
         EventLogService.getInstance().emit({
             source: ["field", field.fieldType, fieldToReturn.name],
@@ -158,7 +158,7 @@ class FieldResolver {
      * @return {*}  {Promise<Field>}
      * @memberof FieldResolver
      */
-    public async updateField(id: string, field: Partial<IField>, user: User): Promise<Partial<IField>> {
+    public async updateField(id: string, field: Partial<IField>, user: User, source: string = 'system'): Promise<Partial<IField>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, field);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(field);
@@ -170,7 +170,7 @@ class FieldResolver {
         const fieldUpdateData = schemaUpdate.build(toUpdateWithPermission as IField, loadedField.values);
 
         // perform the update and getting the complete data without handling permission back
-        const fieldToReturn = await FieldService.getInstance().updateField(id, fieldUpdateData.values as IFields);
+        const fieldToReturn = await FieldService.getInstance().updateField(id, fieldUpdateData.values as IFields, source);
 
         EventLogService.getInstance().emit({
             source: ["field", fieldToReturn.name],

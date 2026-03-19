@@ -206,6 +206,13 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     public async ensureField(params: IMigrationOperationParams): Promise<void> {
         const { entity, name, bundle, fieldType, label } = params;
         const bundleHid = await this._findBundleHid(bundle);
+
+        // Standalone field creation (no entity context)
+        if (!entity) {
+            await this._ensureStandaloneField(name, fieldType, bundle, bundleHid, label || name, params);
+            return;
+        }
+
         const entityFile = await this._findEntity(entity, bundleHid);
         if (!entityFile) {
             throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
@@ -702,6 +709,62 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         const filePath = Path.join(dirPath, `${name}.entity.yml`);
         await Fs.promises.writeFile(filePath, yaml.dump(entityData));
         consoleLog(`Created entity "${name}" in bundle "${bundleName}"`);
+    }
+
+
+    /**
+     * Creates or updates a standalone field YAML file (without entity linking).
+     */
+    private async _ensureStandaloneField(
+        fieldName: string,
+        fieldType: string,
+        bundleName: string,
+        bundleHid: string,
+        label: string,
+        params: IMigrationOperationParams,
+    ): Promise<void> {
+        const existingField = await this._fileAdapter.findFile<FieldConfig>(
+            this._configurationsPath,
+            { type: 'field', _hid: params._hid as string },
+        );
+
+        if (existingField) {
+            // Update existing field
+            const data = existingField.data;
+            if (fieldType !== undefined) data.fieldType = fieldType;
+            if (label !== undefined) data.label = label;
+            if (params.optional !== undefined) data.optional = params.optional;
+            if (params.default !== undefined) data.defaultValue = params.default;
+            // Pass through any additional field-specific properties
+            for (const [key, value] of Object.entries(params)) {
+                if (!['entity', 'name', 'bundle', 'fieldType', 'label', 'optional', 'default', '_hid'].includes(key)) {
+                    data[key] = value;
+                }
+            }
+            await this._writeYaml(existingField.fullPath, data);
+            consoleLog(`Updated field "${fieldName}"`);
+            return;
+        }
+
+        // Create new field
+        const fieldHid = (params._hid as string) || generateNewId(`Field__${fieldType}`).toString();
+        const fieldData: FieldConfig = {
+            _hid: fieldHid,
+            type: 'field',
+            fieldType,
+            bundle: bundleHid,
+            name: fieldName,
+            label,
+        };
+        if (params.optional !== undefined) fieldData.optional = params.optional;
+        if (params.default !== undefined) fieldData.defaultValue = params.default;
+
+        const fieldDir = Path.join(this._configurationsPath, bundleName, pluralizeType('field'));
+        await Fs.promises.mkdir(fieldDir, { recursive: true });
+
+        const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
+        await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
+        consoleLog(`Created standalone field "${fieldName}" in bundle "${bundleName}"`);
     }
 
 
