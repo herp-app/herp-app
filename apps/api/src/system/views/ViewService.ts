@@ -1,12 +1,13 @@
 import type { IView } from "./View.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import View from "./View.js";
 import ViewSchema from "./ViewSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
@@ -100,6 +101,16 @@ class ViewService {
      * @return {*}  {Promise<View>}
      * @memberof ViewService
      */
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
         public async createView(viewConfiguration: IView): Promise<View> {
         const schema = SchemaService.getInstance().getSchema("view");
         const newView = schema.build(viewConfiguration);
@@ -108,7 +119,22 @@ class ViewService {
 
         if (existingViewArrayIndex < 0) {
             this._views.push(newView);
-            await ConfigurationDAO.getInstance().set(newView.values);
+            const values = newView.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Create view ${values.name}`,
+                [{ action: 'ensureView', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                }}],
+            );
             return newView;
         } else {
             throw new Error(`The View ${newView.name} can not be created. The view already exists.`);
@@ -129,7 +155,22 @@ class ViewService {
 
         if (existingViewArrayIndex >= 0) {
             this._views[existingViewArrayIndex] = this._views[existingViewArrayIndex].schema.build(viewConfiguration, this._views[existingViewArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this._views[existingViewArrayIndex].values);
+            const values = this._views[existingViewArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Update view ${values.name}`,
+                [{ action: 'ensureView', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                }}],
+            );
             return this._views[existingViewArrayIndex];
         } else {
             throw new Error(`The View ${viewConfiguration.name} with the id ${id} does not exist.`);

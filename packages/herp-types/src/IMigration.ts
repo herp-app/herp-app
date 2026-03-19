@@ -33,6 +33,9 @@ export type MigrationAction =
     // Form operations
     | 'ensureForm'
     | 'removeForm'
+    // View operations
+    | 'ensureView'
+    | 'removeView'
     // Free-form
     | 'script';
 

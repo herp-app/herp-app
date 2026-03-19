@@ -66,6 +66,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensurePersona', 'removePersona',
         'ensureLayout', 'removeLayout',
         'ensureForm', 'removeForm',
+        'ensureView', 'removeView',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -618,6 +619,82 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
         await Fs.promises.unlink(layoutFile.fullPath);
         consoleLog(`Removed layout "${name}"`);
+    }
+
+
+    // ── View Operations ───────────────────────────────────────────────
+
+
+    public async ensureView(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label } = params;
+
+        const existing = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'view', name },
+        );
+
+        if (existing) {
+            const data = existing.data as Record<string, unknown>;
+            if (label !== undefined) data.label = label;
+            if (params.description !== undefined) data.description = params.description;
+            if (params.entity !== undefined) data.entity = params.entity;
+            if (params.viewType !== undefined) data.viewType = params.viewType;
+            if (params.deleted !== undefined) data.deleted = params.deleted;
+            await this._fileAdapter.writeFile(
+                data,
+                existing.path,
+                existing.filename,
+                existing.fileFormat,
+                ['name', 'type'],
+            );
+            consoleLog(`Updated view "${name}"`);
+            return;
+        }
+
+        const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
+        const hid = (params._hid as string) || generateNewId('View').toString();
+        const viewData: Record<string, unknown> = {
+            _hid: hid,
+            type: 'view',
+            bundle: bundleHid,
+            name: name as string,
+            label: (label || name) as string,
+        };
+        if (params.description) viewData.description = params.description;
+        if (params.entity) viewData.entity = params.entity;
+        if (params.viewType) viewData.viewType = params.viewType;
+
+        const dirPath = Path.join(this._configurationsPath, bundle as string, pluralizeType('view'));
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.view.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(viewData));
+        consoleLog(`Created view "${name}" in bundle "${bundle}"`);
+    }
+
+
+    public async removeView(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const viewFile = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'view', name },
+        );
+
+        if (!viewFile) {
+            throw new Error(`View "${name}" not found`);
+        }
+
+        const data = viewFile.data as Record<string, unknown>;
+        data.deleted = true;
+        await this._fileAdapter.writeFile(
+            data,
+            viewFile.path,
+            viewFile.filename,
+            viewFile.fileFormat,
+            ['name', 'type'],
+        );
+        consoleLog(`Deleted view "${name}"`);
     }
 
 
