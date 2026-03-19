@@ -39,6 +39,9 @@ export type MigrationAction =
     // Display operations
     | 'ensureDisplay'
     | 'removeDisplay'
+    // FieldWidget operations
+    | 'ensureFieldWidget'
+    | 'removeFieldWidget'
     // Free-form
     | 'script';
 

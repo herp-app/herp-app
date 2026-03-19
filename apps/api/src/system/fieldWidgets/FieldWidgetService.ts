@@ -2,14 +2,14 @@ import type { IFieldWidget } from "./FieldWidget.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import _ from 'lodash';
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import FieldWidget from "./FieldWidget.js";
 import FieldWidgetSchema from "./FieldWidgetSchema.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import SchemaService from "../schemas/SchemaService.js";
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 
 /**
@@ -112,6 +112,16 @@ class FieldWidgetService {
      * @return {*}  {Promise<FieldWidget>}
      * @memberof FieldWidgetService
      */
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
     public async createFieldWidget(fieldWidgetConfiguration: IFieldWidget): Promise<FieldWidget> {
         const schema = SchemaService.getInstance().getSchema("fieldWidget");
         const newFieldWidget = schema.build(fieldWidgetConfiguration);
@@ -120,7 +130,24 @@ class FieldWidgetService {
 
         if (existingFieldWidgetArrayIndex < 0) {
             this._widgets.push(newFieldWidget);
-            await ConfigurationDAO.getInstance().set(newFieldWidget.values);
+            const values = newFieldWidget.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Create fieldWidget ${values.name}`,
+                [{ action: 'ensureFieldWidget', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    widgetType: values.widgetType?.toString(),
+                    forField: values.forField?.toString(),
+                    configuration: values.configuration,
+                }}],
+            );
             return newFieldWidget;
         } else {
             throw new Error(`The FieldWidget ${newFieldWidget.name} can not be created. The fieldWidget already exists.`);
@@ -141,7 +168,24 @@ class FieldWidgetService {
 
         if (existingFieldWidgetArrayIndex >= 0) {
             this._widgets[existingFieldWidgetArrayIndex] = this._widgets[existingFieldWidgetArrayIndex].schema.build(fieldWidgetConfiguration, this._widgets[existingFieldWidgetArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this._widgets[existingFieldWidgetArrayIndex].values);
+            const values = this._widgets[existingFieldWidgetArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Update fieldWidget ${values.name}`,
+                [{ action: 'ensureFieldWidget', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    widgetType: values.widgetType?.toString(),
+                    forField: values.forField?.toString(),
+                    configuration: values.configuration,
+                }}],
+            );
             return this._widgets[existingFieldWidgetArrayIndex];
         } else {
             throw new Error(`The FieldWidget ${fieldWidgetConfiguration.name} with the id ${id} does not exist.`);
@@ -161,9 +205,15 @@ class FieldWidgetService {
 
         if (existingFieldWidgetArrayIndex >= 0) {
             const widget = this._widgets[existingFieldWidgetArrayIndex];
+            const values = widget.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Delete fieldWidget ${values.name}`,
+                [{ action: 'removeFieldWidget', params: { name: values.name, bundle: bundleName } }],
+            );
             this._widgets.splice(existingFieldWidgetArrayIndex, 1);
-            // Soft-delete: mark as deleted and persist
-            await ConfigurationDAO.getInstance().set({ ...widget.values, deleted: true });
         } else {
             throw new Error(`The FieldWidget with the id ${id} does not exist.`);
         }

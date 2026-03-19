@@ -68,6 +68,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureForm', 'removeForm',
         'ensureView', 'removeView',
         'ensureDisplay', 'removeDisplay',
+        'ensureFieldWidget', 'removeFieldWidget',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -620,6 +621,84 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
         await Fs.promises.unlink(layoutFile.fullPath);
         consoleLog(`Removed layout "${name}"`);
+    }
+
+
+    // ── FieldWidget Operations ─────────────────────────────────────────
+
+
+    public async ensureFieldWidget(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label } = params;
+
+        const existing = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'fieldWidget', name },
+        );
+
+        if (existing) {
+            const data = existing.data as Record<string, unknown>;
+            if (label !== undefined) data.label = label;
+            if (params.description !== undefined) data.description = params.description;
+            if (params.widgetType !== undefined) data.widgetType = params.widgetType;
+            if (params.forField !== undefined) data.forField = params.forField;
+            if (params.configuration !== undefined) data.configuration = params.configuration;
+            if (params.deleted !== undefined) data.deleted = params.deleted;
+            await this._fileAdapter.writeFile(
+                data,
+                existing.path,
+                existing.filename,
+                existing.fileFormat,
+                ['name', 'type'],
+            );
+            consoleLog(`Updated fieldWidget "${name}"`);
+            return;
+        }
+
+        const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
+        const hid = (params._hid as string) || generateNewId('FieldWidget').toString();
+        const widgetData: Record<string, unknown> = {
+            _hid: hid,
+            type: 'fieldWidget',
+            bundle: bundleHid,
+            name: name as string,
+            label: (label || name) as string,
+        };
+        if (params.description) widgetData.description = params.description;
+        if (params.widgetType) widgetData.widgetType = params.widgetType;
+        if (params.forField) widgetData.forField = params.forField;
+        if (params.configuration) widgetData.configuration = params.configuration;
+
+        const dirPath = Path.join(this._configurationsPath, bundle as string, pluralizeType('fieldWidget'));
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.fieldWidget.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(widgetData));
+        consoleLog(`Created fieldWidget "${name}" in bundle "${bundle}"`);
+    }
+
+
+    public async removeFieldWidget(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const widgetFile = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'fieldWidget', name },
+        );
+
+        if (!widgetFile) {
+            throw new Error(`FieldWidget "${name}" not found`);
+        }
+
+        const data = widgetFile.data as Record<string, unknown>;
+        data.deleted = true;
+        await this._fileAdapter.writeFile(
+            data,
+            widgetFile.path,
+            widgetFile.filename,
+            widgetFile.fileFormat,
+            ['name', 'type'],
+        );
+        consoleLog(`Deleted fieldWidget "${name}"`);
     }
 
 
