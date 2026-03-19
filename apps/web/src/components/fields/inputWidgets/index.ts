@@ -28,6 +28,7 @@ import FieldReferenceValueSticky from "./reference/FieldReferenceValueSticky";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
 import FieldStringMachineName from "./string/FieldStringMachineName";
+import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -48,6 +49,7 @@ const Widgets: {[key: string]: any} = {
     FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
     FieldMultipleReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
     FieldReferenceMultipleDefault: FieldReferenceMultipleDefault,
+    FieldKeyValueDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -101,6 +103,9 @@ const WidgetsById: {[key: string]: any} = {
     // Field__document
     "FieldWidgetType.6274fde3a131b5453395861c": FieldDocumentDefault,
     "FieldWidgetType.6356a01ae5d9fc744bfe07e0": FieldDocumentEmbedded,
+
+    // Field__keyValue
+    "FieldWidgetType.68123a01b3f4e7a1c0d6a001": FieldKeyValueDefault,
 
     // Field__serial
     "FieldWidgetType.628390bb633fb6d03ee8ab49": FieldSerialDefault,

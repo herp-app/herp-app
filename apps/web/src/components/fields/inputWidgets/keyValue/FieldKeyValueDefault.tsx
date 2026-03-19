@@ -1,0 +1,241 @@
+import type { FieldPath, IField, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { IFieldKeyValue } from 'herp-types';
+import { Button, FormControl, FormGroup, FormHelperText, FormLabel, Grid, IconButton, TextField } from '@mui/material';
+import red from '@mui/material/colors/red';
+import RemoveIcon from '@mui/icons-material/Remove';
+import AddIcon from '@mui/icons-material/Add';
+import T, { t } from '../../../translation/Translation';
+import { useCallback, useMemo, useState } from 'react';
+import { getOverrides } from '../../FieldUtils';
+import HtmlComment from '../../../../utils/HtmlComment';
+import { capitalizeFirstLetter } from '../../../../utils/helper';
+import fieldInputWidgets from '../index';
+
+type KeyValueMap = { [key: string]: unknown };
+
+interface IFieldKeyValueDefaultConfiguration extends IValues {
+    hideLabel?: boolean;
+}
+
+/**
+ * Internal representation of a key-value entry.
+ * We maintain an array of pairs so we can support duplicate-key editing
+ * and preserve insertion order.
+ */
+type KVEntry = { key: string; value: unknown };
+
+function objectToEntries(obj: KeyValueMap | null | undefined): KVEntry[] {
+    if (!obj || typeof obj !== 'object') return [];
+    return Object.entries(obj).map(([key, value]) => ({ key, value }));
+}
+
+function entriesToObject(entries: KVEntry[]): KeyValueMap {
+    const result: KeyValueMap = {};
+    for (const entry of entries) {
+        if (entry.key !== '') {
+            result[entry.key] = entry.value;
+        }
+    }
+    return result;
+}
+
+export default function FieldKeyValueDefault(
+    props: IFieldsInputWidgetProps<KeyValueMap, IFieldKeyValue, IFieldWidget<IFieldKeyValueDefaultConfiguration>>,
+) {
+    const { field, path, value, error, errorShow, overrides, widget, onChange } = props;
+    const items = (typeof field.items === 'string' ? undefined : field.items) as IField | undefined;
+    const overrideProps = getOverrides('TextField', overrides, path);
+
+    // Local state so we can hold entries with empty keys (not yet committed to value)
+    const [entries, setEntries] = useState<KVEntry[]>(() => objectToEntries(value));
+
+    const emitChange = useCallback(
+        (updated: KVEntry[]) => {
+            setEntries(updated);
+            const obj = entriesToObject(updated);
+            onChange(Object.keys(obj).length > 0 ? obj : null, path);
+        },
+        [onChange, path],
+    );
+
+    const addEntry = useCallback(() => {
+        setEntries((prev) => [...prev, { key: '', value: null }]);
+    }, []);
+
+    const removeEntry = useCallback(
+        (index: number) => {
+            emitChange(entries.filter((_, i) => i !== index));
+        },
+        [entries, emitChange],
+    );
+
+    const updateKey = useCallback(
+        (index: number, newKey: string) => {
+            emitChange(entries.map((entry, i) => (i === index ? { ...entry, key: newKey } : entry)));
+        },
+        [entries, emitChange],
+    );
+
+    const updateValue = useCallback(
+        (index: number, newValue: unknown) => {
+            emitChange(entries.map((entry, i) => (i === index ? { ...entry, value: newValue } : entry)));
+        },
+        [entries, emitChange],
+    );
+
+    const isAddable = (): boolean => {
+        if (field?.options?.max && field.options.max === entries.length) {
+            return false;
+        }
+        return true;
+    };
+
+    const isItemRemovable = (index: number): boolean => {
+        if (field?.options?.min && index < field.options.min) {
+            return false;
+        }
+        return true;
+    };
+
+    // Resolve the value widget component based on the items field type
+    const ValueWidgetComponent = useMemo(() => {
+        if (!items || !items.fieldType) return fieldInputWidgets.FieldDefaultDefault;
+
+        const fieldType = capitalizeFirstLetter(items.fieldType);
+        const key = `Field${fieldType}Default`;
+        if (fieldInputWidgets.hasOwnProperty(key)) {
+            return fieldInputWidgets[key];
+        }
+
+        return fieldInputWidgets.FieldDefaultDefault;
+    }, [items]);
+
+    return (
+        <>
+            <HtmlComment text="Input Widget: FieldKeyValueDefault" />
+            <FormControl
+                component="fieldset"
+                id={field._hid?.toString()}
+                error={errorShow && error ? true : false}
+                sx={{ width: '100%', mt: 2, mb: 1 }}
+            >
+                {!widget?.configuration?.hideLabel && (
+                    <FormLabel component="legend" required={field.optional ? false : true}>
+                        {overrideProps && overrideProps.hasOwnProperty('label') ? overrideProps.label : <T>{field.label}</T>}
+                    </FormLabel>
+                )}
+                <FormGroup aria-label="position">
+                    {entries.map((entry, index) => (
+                        <Grid
+                            container
+                            key={index}
+                            spacing={1}
+                            sx={{
+                                position: 'relative',
+                                '&:hover > .MuiGrid-item > .remove-btn': {
+                                    opacity: 1,
+                                    transition: 'opacity 300ms ease-in',
+                                },
+                            }}
+                        >
+                            <Grid item xs={4}>
+                                <TextField
+                                    label={t('Key')}
+                                    value={entry.key}
+                                    onChange={(e) => updateKey(index, e.target.value)}
+                                    margin="normal"
+                                    size="small"
+                                    fullWidth
+                                />
+                            </Grid>
+                            <Grid item xs={7}>
+                                {items ? (
+                                    <ValueWidgetComponent
+                                        id={`${field._hid}-value-${index}`}
+                                        field={{
+                                            ...items,
+                                            label: 'Value',
+                                            _hid: `${field._hid}-value-${index}`,
+                                        }}
+                                        value={entry.value}
+                                        initialValue={null}
+                                        path={[...path, entry.key]}
+                                        onChange={(val: unknown) => updateValue(index, val)}
+                                        onBlur={() => {}}
+                                        onFocus={() => {}}
+                                        widget={items.defaultInputWidget}
+                                        formConfiguration={props.formConfiguration}
+                                    />
+                                ) : (
+                                    <TextField
+                                        label={t('Value')}
+                                        value={entry.value ?? ''}
+                                        onChange={(e) => updateValue(index, e.target.value || null)}
+                                        margin="normal"
+                                        size="small"
+                                        fullWidth
+                                    />
+                                )}
+                            </Grid>
+                            <Grid item xs={1} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                {isItemRemovable(index) && (
+                                    <IconButton
+                                        className="remove-btn"
+                                        data-testid="button-remove"
+                                        aria-label="Remove"
+                                        onClick={() => removeEntry(index)}
+                                        sx={{
+                                            fontSize: 2,
+                                            width: '25px',
+                                            height: '25px',
+                                            minHeight: '25px',
+                                            minWidth: '25px',
+                                            backgroundColor: red[700],
+                                            color: '#fff',
+                                            opacity: 0,
+                                            transition: 'opacity 300ms ease-out',
+                                        }}
+                                    >
+                                        <RemoveIcon />
+                                    </IconButton>
+                                )}
+                            </Grid>
+                        </Grid>
+                    ))}
+                    {isAddable() && (
+                        <Button variant="outlined" startIcon={<AddIcon />} onClick={addEntry} sx={{ mt: 1 }}>
+                            <T>Add entry</T>
+                        </Button>
+                    )}
+                    {field.description && (
+                        <FormHelperText>
+                            <T>{field.description}</T>
+                        </FormHelperText>
+                    )}
+                    {errorShow && (
+                        <FormHelperText>
+                            {error
+                                ? t(error, {
+                                      $min: field?.options?.min ? field.options.min : field.optional ? 0 : 1,
+                                      $max: field?.options?.max ? field.options.max : 9999999999,
+                                  })
+                                : ''}
+                        </FormHelperText>
+                    )}
+                    {field?.options?.max && (
+                        <FormHelperText>
+                            {entries.length === field.options.max && (
+                                <T replace={{ $max: field.options.max }}>You reached the maximum of $max entries</T>
+                            )}
+                            {entries.length < field.options.max && (
+                                <T replace={{ $num: entries.length, $max: field.options.max }}>
+                                    $num of $max entries
+                                </T>
+                            )}
+                        </FormHelperText>
+                    )}
+                </FormGroup>
+            </FormControl>
+        </>
+    );
+}

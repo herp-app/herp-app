@@ -3,6 +3,7 @@ import { InputAdornment, Typography, Card, CardContent, Box, FormHelperText, sty
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import T from '../../../translation/Translation';
 import React from 'react';
+import HtmlComment from '../../../../utils/HtmlComment';
 
 const DocumentWrapperCard = styled(Card)(({theme}) => ({
     mb: 4,
@@ -51,6 +52,7 @@ export default function FieldDocumentDefault (props: Props) {
 }
 
 const WrapperCard =  (props: {children: React.ReactNode}) => <DocumentWrapperCard className="documentWrapper">
+    <HtmlComment text="Input Widget: FieldDocumentDefault" />
     <CardContent>
         {props.children}
     </CardContent>
