@@ -128,7 +128,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                 schemaDefinitionToLoad[fieldName] = fieldInstance.values;
             }
  
-            this._fields = new Schema(schemaName).load(schemaDefinitionToLoad);
+            this._fields = new Schema(schemaName, { generateHid: false }).load(schemaDefinitionToLoad);
         } catch (e) {
             if (e instanceof ValidationError) {
                 throw new ValidationError({
@@ -259,7 +259,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                     let schema = schemaCache.getSchema(schemaName);
                     if (!schema) {
                         const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                        schema = new Schema(schemaName).load(blockSchema);
+                        schema = new Schema(schemaName, { generateHid: false }).load(blockSchema);
                         schemaCache.setSchema(schema);
                     }
                     output = schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
@@ -267,7 +267,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
                 if (!schemaCache) {
                     const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                    output = new Schema(schemaName).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                    output = new Schema(schemaName, { generateHid: false }).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
                 }
             }
 

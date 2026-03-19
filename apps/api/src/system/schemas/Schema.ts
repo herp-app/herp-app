@@ -16,20 +16,33 @@ import ValidationError from "./ValidationError.js";
  * @class Schema
  * @extends {SchemaBase}
  */
+export interface ISchemaOptions {
+    generateHid?: boolean;
+}
+
 export default class Schema extends SchemaBase {
 
 
-    constructor(name: string) {
+    constructor(name: string, options?: ISchemaOptions) {
         super(name);
-        
-        return this.setField("_hid", new FieldHid({
+
+        const generateHid = options?.generateHid ?? true;
+
+        this.setField("_hid", new FieldHid({
             type: "field",
             name: "_hid",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "hid",
             label: "hERP ID",
             idType: name,
-        })).protectField("_hid");
+            optional: !generateHid,
+        }));
+
+        if (generateHid) {
+            this.protectField("_hid");
+        }
+
+        return this;
     }
 
     /**

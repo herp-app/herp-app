@@ -119,7 +119,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
             }
             
             const schemaName = (field._hid + "__fields").replace(/__/g, "_").replace(".", "_");
-            this._fields = new Schema(schemaName).load(schemaDefinitionToLoad);
+            this._fields = new Schema(schemaName, { generateHid: false }).load(schemaDefinitionToLoad);
         } catch (e) {
             if (e instanceof ValidationError) {
                 throw new ValidationError({
@@ -266,14 +266,14 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
             if (schemaCache) {
                 let schema = schemaCache.getSchema(schemaName);
                     if (!schema) {
-                        schema = new Schema(schemaName).load(this._fields.getDefinition());
+                        schema = new Schema(schemaName, { generateHid: false }).load(this._fields.getDefinition());
                         schemaCache.setSchema(schema);
                     }
                 output =  schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
             }
 
             if (!schemaCache) {
-                output = new Schema(schemaName).setPath(this._path).load(this._fields.getDefinition()).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                output = new Schema(schemaName, { generateHid: false }).setPath(this._path).load(this._fields.getDefinition()).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
             }
         }
         

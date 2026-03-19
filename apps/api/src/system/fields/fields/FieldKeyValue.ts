@@ -72,9 +72,9 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
 
         try {
             if (field.items !== undefined && typeof field.items  === 'string') {
-                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items").setField("items", FieldService.getInstance().getFieldById(field.items));
+                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).setField("items", FieldService.getInstance().getFieldById(field.items));
             } else {
-                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items").load({'items': field.items as IField});
+                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).load({'items': field.items as IField});
             }
         } catch (e) {
             throw e;

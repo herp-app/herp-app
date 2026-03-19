@@ -83,9 +83,10 @@ export default class FieldHid extends Field {
         }
 
         // no value is given
-        if (
-            value === undefined 
-        ) {
+        if (value === undefined) {
+            if (this.optional) {
+                return undefined;
+            }
             return new HerpId(this.idType).toString();
         }
 

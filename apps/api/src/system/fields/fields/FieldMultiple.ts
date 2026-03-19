@@ -81,7 +81,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
             
             // value is an ISchema
             if (typeof field.items === "object" && !(field.items instanceof ReferenceValue)) {
-                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items").load({items: field.items as IField});
+                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: field.items as IField});
             }
 
             // value is a reference
@@ -93,7 +93,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
                 }
                 field.items = new ReferenceValue(field.items);
 
-                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items").load({items: fieldInstance.values});
+                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: fieldInstance.values});
             }
 
             
