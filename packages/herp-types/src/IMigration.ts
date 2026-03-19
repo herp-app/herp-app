@@ -36,6 +36,9 @@ export type MigrationAction =
     // View operations
     | 'ensureView'
     | 'removeView'
+    // Display operations
+    | 'ensureDisplay'
+    | 'removeDisplay'
     // Free-form
     | 'script';
 

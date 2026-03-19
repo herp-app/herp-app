@@ -1,13 +1,13 @@
 import type { IDisplay } from "./Display.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import Display from "./Display.js";
 import DisplaySchema from "./DisplaySchema.js";
-import _ from 'lodash';
 import SchemaService from "../schemas/SchemaService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import Filter from "../filters/Filter.js";
@@ -52,6 +52,16 @@ class DisplayService {
      * @return {*}  {Promise<Display>}
      * @memberof DisplayService
      */
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
     public async createDisplay(displayConfiguration: IDisplay): Promise<Display> {
         const schema = SchemaService.getInstance().getSchema("display");
         const newDisplay = schema.build(displayConfiguration);
@@ -60,7 +70,22 @@ class DisplayService {
 
         if (existingDisplayArrayIndex < 0) {
             this._displays.push(newDisplay);
-            await ConfigurationDAO.getInstance().set(newDisplay.values);
+            const values = newDisplay.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Create display ${values.name}`,
+                [{ action: 'ensureDisplay', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                }}],
+            );
             return newDisplay;
         } else {
             throw new Error(`The Display ${newDisplay.name} can not be created. The display already exists.`);
@@ -81,7 +106,22 @@ class DisplayService {
 
         if (existingDisplayArrayIndex >= 0) {
             this._displays[existingDisplayArrayIndex] = this._displays[existingDisplayArrayIndex].schema.build(displayConfiguration, this._displays[existingDisplayArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this._displays[existingDisplayArrayIndex].values);
+            const values = this._displays[existingDisplayArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'form-designer',
+                `Update display ${values.name}`,
+                [{ action: 'ensureDisplay', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                }}],
+            );
             return this._displays[existingDisplayArrayIndex];
         } else {
             throw new Error(`The Display ${displayConfiguration.name} with the id ${id} does not exist.`);

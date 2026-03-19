@@ -67,6 +67,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureLayout', 'removeLayout',
         'ensureForm', 'removeForm',
         'ensureView', 'removeView',
+        'ensureDisplay', 'removeDisplay',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -619,6 +620,82 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
         await Fs.promises.unlink(layoutFile.fullPath);
         consoleLog(`Removed layout "${name}"`);
+    }
+
+
+    // ── Display Operations ────────────────────────────────────────────
+
+
+    public async ensureDisplay(params: IMigrationOperationParams): Promise<void> {
+        const { name, bundle, label } = params;
+
+        const existing = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'display', name },
+        );
+
+        if (existing) {
+            const data = existing.data as Record<string, unknown>;
+            if (label !== undefined) data.label = label;
+            if (params.description !== undefined) data.description = params.description;
+            if (params.entity !== undefined) data.entity = params.entity;
+            if (params.layouts !== undefined) data.layouts = params.layouts;
+            if (params.deleted !== undefined) data.deleted = params.deleted;
+            await this._fileAdapter.writeFile(
+                data,
+                existing.path,
+                existing.filename,
+                existing.fileFormat,
+                ['name', 'type'],
+            );
+            consoleLog(`Updated display "${name}"`);
+            return;
+        }
+
+        const bundleHid = (params.bundleHid as string) ?? await this._findBundleHid(bundle);
+        const hid = (params._hid as string) || generateNewId('Display').toString();
+        const displayData: Record<string, unknown> = {
+            _hid: hid,
+            type: 'display',
+            bundle: bundleHid,
+            name: name as string,
+            label: (label || name) as string,
+        };
+        if (params.description) displayData.description = params.description;
+        if (params.entity) displayData.entity = params.entity;
+        if (params.layouts) displayData.layouts = params.layouts;
+
+        const dirPath = Path.join(this._configurationsPath, bundle as string, pluralizeType('display'));
+        await Fs.promises.mkdir(dirPath, { recursive: true });
+
+        const filePath = Path.join(dirPath, `${name}.display.yml`);
+        await Fs.promises.writeFile(filePath, yaml.dump(displayData));
+        consoleLog(`Created display "${name}" in bundle "${bundle}"`);
+    }
+
+
+    public async removeDisplay(params: IMigrationOperationParams): Promise<void> {
+        const { name } = params;
+
+        const displayFile = await this._fileAdapter.findFile(
+            this._configurationsPath,
+            { type: 'display', name },
+        );
+
+        if (!displayFile) {
+            throw new Error(`Display "${name}" not found`);
+        }
+
+        const data = displayFile.data as Record<string, unknown>;
+        data.deleted = true;
+        await this._fileAdapter.writeFile(
+            data,
+            displayFile.path,
+            displayFile.filename,
+            displayFile.fileFormat,
+            ['name', 'type'],
+        );
+        consoleLog(`Deleted display "${name}"`);
     }
 
 
