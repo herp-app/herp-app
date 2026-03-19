@@ -230,7 +230,13 @@ class FileAdapter {
             }
 
             // decode fileData
-            const data = this._decode<T>(fileData, fileMeta.fileFormat, fileMeta.filename);
+            let data: T[];
+            try {
+                data = this._decode<T>(fileData, fileMeta.fileFormat, fileMeta.filename);
+            } catch (decodeError) {
+                consoleLog(`${decodeError}`);
+                continue;
+            }
             if (data.length === 1) {
                 // the file has only one data structure
                 fileMeta.data = data[0];
