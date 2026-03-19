@@ -3,10 +3,9 @@ import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import { consoleLog } from "../utils/helper.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import View from "./View.js";
 import ViewSchema from "./ViewSchema.js";
-import _ from 'lodash';
 import SchemaService from "../schemas/SchemaService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -39,51 +38,12 @@ class ViewService {
         const configurationService = ConfigurationService.getInstance();
         const configViews = await configurationService.getConfigurationsByType("view");
         for (const configuration of configViews) {
-            this._setView(configuration as IView);
-        }
-    }
-
-    /**
-     * Creates or updates an view with given data depending if the view exists already or not.
-     *
-     * @param {IView} viewConfiguration
-     * @return {*}  {View}
-     * @memberof ViewService
-     */
-     private _setView(configuration: IView): View {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let viewConfiguration = configuration;
-        const schema = SchemaService.getInstance().getSchema("view");
-
-
-        // validate data with the view schema
-        try {
-            const newView = schema.build(viewConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newView.values)) {
-                viewConfiguration = newView.values;
-                saveBack = true;
-            }
-
-
-            const existingViewArrayIndex = this._views.findIndex(view => view.name === viewConfiguration.name && view.bundle.toString() === viewConfiguration.bundle.toString());
-
-            if (existingViewArrayIndex >= 0) {
-                this._views[existingViewArrayIndex] = this._views[existingViewArrayIndex].schema.build(viewConfiguration, this._views[existingViewArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this._views[existingViewArrayIndex].values);
-                }
-                return this._views[existingViewArrayIndex];
-            } else {
-                    this._views.push(newView);
-                    if (saveBack) {
-                        ConfigurationDAO.getInstance().set(newView.values);
-                    }
-                    return newView;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${viewConfiguration.name} is not valid`, e);
+            setConfiguration<IView, ViewSchema, View>(
+                configuration as IView,
+                SchemaService.getInstance().getSchema("view") as ViewSchema,
+                this._views,
+                view => view.name === (configuration as IView).name && view.bundle.toString() === (configuration as IView).bundle.toString(),
+            );
         }
     }
 

@@ -7,7 +7,7 @@ import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import _ from 'lodash';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
-import { consoleLog, deepOmit } from "../utils/helper.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import ValidationError from "../schemas/ValidationError.js";
 import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -71,61 +71,19 @@ class EntityService {
         const configurationService = ConfigurationService.getInstance();
         const configEntities = await configurationService.getConfigurationsByType("entity");
         for (const configuration of configEntities) {
-            this._setEntity(configuration as IEntity);
-        }
-    }
-
-
-    /**
-     * Creates or updates an entity with given data depending if the entity exists already or not.
-     *
-     * @param {IEntity} configuration
-     * @return {*}  {Entity}
-     * @memberof EntityService
-     */
-    private _setEntity(configuration: IEntity): Entity {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-
-
-
-        let entityConfiguration = {
-            ...configuration,
-            fields: {
-                ...configuration.fields,
-                ...this._systemFields,
-            }
-        };
-        const schema = SchemaService.getInstance().getSchema("entity");
-
-
-        // validate data with the entity schema
-        try {
-            const newEntity = schema.build(entityConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newEntity.values)) {
-                entityConfiguration = newEntity.values;
-                saveBack = true;
-            }
-
-
-            const existingEntityArrayIndex = this.entities.findIndex(entity => entity.name === entityConfiguration.name && entity.bundle.toString() === entityConfiguration.bundle);
-
-            if (existingEntityArrayIndex >= 0) {
-                this.entities[existingEntityArrayIndex] = this.entities[existingEntityArrayIndex].schema.build(entityConfiguration, this.entities[existingEntityArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.entities[existingEntityArrayIndex].values);
+            const entityConfig = {
+                ...(configuration as IEntity),
+                fields: {
+                    ...(configuration as IEntity).fields,
+                    ...this._systemFields,
                 }
-                return this.entities[existingEntityArrayIndex];
-            } else {
-                    this.entities.push(newEntity);
-                    if (saveBack) {
-                        ConfigurationDAO.getInstance().set(newEntity.values);
-                    }
-                    return newEntity;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${entityConfiguration.name} is not valid`, e);
+            };
+            setConfiguration<IEntity, EntitySchema, Entity>(
+                entityConfig,
+                SchemaService.getInstance().getSchema("entity") as EntitySchema,
+                this.entities,
+                entity => entity.name === entityConfig.name && entity.bundle.toString() === entityConfig.bundle,
+            );
         }
     }
 

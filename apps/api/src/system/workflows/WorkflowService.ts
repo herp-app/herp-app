@@ -1,10 +1,9 @@
 import type { IListFilter, IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IWorkflow } from './Workflow.js';
-import _ from 'lodash';
 import { Query } from 'mingo';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
-import { consoleLog } from '../utils/helper.js';
+import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import { buildQueryParameters } from '../utils/query/QueryUtils.js';
 import Workflow from './Workflow.js';
 import WorkflowSchema from './WorkflowSchemas.js';
@@ -28,58 +27,16 @@ class WorkflowService {
         return WorkflowService.instance;
     }
 
-    /**
-     * Creates or updates an workflow with given data. Configurations without hid get saved back with a new hid
-     *
-     * @private
-     * @param {IWorkflow} configuration
-     * @return {*}  {Workflow}
-     * @memberof WorkflowService
-     */
-    private _setWorkflow(workflowConfiguration: IWorkflow): Workflow {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        const schema = new WorkflowSchema();
-
-        // validate data with the workflow schema
-        try {
-            const newWorkflow = schema.build(workflowConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(workflowConfiguration, newWorkflow.values)) {
-                workflowConfiguration = newWorkflow.values;
-                saveBack = true;
-            }
-
-            const existingWorkflowArrayIndex = this._workflows.findIndex(
-                (workflow) => workflow.name === workflowConfiguration.name && workflow.bundle.toString() === workflowConfiguration.bundle.toString(),
-            );
-
-            if (existingWorkflowArrayIndex >= 0) {
-                this._workflows[existingWorkflowArrayIndex] = this._workflows[existingWorkflowArrayIndex].schema.build(
-                    workflowConfiguration,
-                    this._workflows[existingWorkflowArrayIndex].values,
-                );
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this._workflows[existingWorkflowArrayIndex].values);
-                }
-                return this._workflows[existingWorkflowArrayIndex];
-            } else {
-                this._workflows.push(newWorkflow);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(newWorkflow.values);
-                }
-                return newWorkflow;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${workflowConfiguration.name} is not valid`, e);
-        }
-    }
-
     public async init() {
         const workflowConfigs = await ConfigurationService.getInstance().getConfigurationsByType('workflow');
 
         for (const workflowConfig of workflowConfigs) {
-            this._setWorkflow(workflowConfig as IWorkflow);
+            setConfiguration<IWorkflow, WorkflowSchema, Workflow>(
+                workflowConfig as IWorkflow,
+                new WorkflowSchema(),
+                this._workflows,
+                workflow => workflow.name === (workflowConfig as IWorkflow).name && workflow.bundle.toString() === (workflowConfig as IWorkflow).bundle.toString(),
+            );
         }
     }
 

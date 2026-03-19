@@ -3,7 +3,7 @@ import type { IListResponse } from "../utils/query/IQuery.js";
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import { consoleLog } from "../utils/helper.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import Form from "./Form.js";
 import FormSchema from "./FormSchema.js";
 import _ from 'lodash';
@@ -41,51 +41,12 @@ class FormService {
         const configurationService = ConfigurationService.getInstance();
         const configForms = await configurationService.getConfigurationsByType("form");
         for (const configuration of configForms) {
-            this._setForm(configuration as IForm);
-        }
-    }
-
-    /**
-     * Creates or updates an form with given data depending if the form exists already or not.
-     *
-     * @param {IForm} formConfiguration
-     * @return {*}  {Form}
-     * @memberof FormService
-     */
-     private _setForm(configuration: IForm): Form {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let formConfiguration = configuration;
-        const schema = SchemaService.getInstance().getSchema("form");
-
-
-        // validate data with the form schema
-        try {
-            const newForm = schema.build(formConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newForm.values)) {
-                formConfiguration = newForm.values;
-                saveBack = true;
-            }
-
-
-            const existingFormArrayIndex = this.forms.findIndex(form => form.name === formConfiguration.name && form.bundle.toString() === formConfiguration.bundle.toString());
-
-            if (existingFormArrayIndex >= 0) {
-                this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, this.forms[existingFormArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.forms[existingFormArrayIndex].values);
-                }
-                return this.forms[existingFormArrayIndex];
-            } else {
-                    this.forms.push(newForm);
-                    if (saveBack) {
-                        ConfigurationDAO.getInstance().set(newForm.values);
-                    }
-                    return newForm;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${formConfiguration.name} is not valid`, e);
+            setConfiguration<IForm, FormSchema, Form>(
+                configuration as IForm,
+                SchemaService.getInstance().getSchema("form") as FormSchema,
+                this.forms,
+                form => form.name === (configuration as IForm).name && form.bundle.toString() === (configuration as IForm).bundle.toString(),
+            );
         }
     }
 

@@ -5,10 +5,9 @@ import Menu from "./Menu.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
-import { consoleLog } from "../utils/helper.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
@@ -50,52 +49,12 @@ class MenuService {
         const configurationService = ConfigurationService.getInstance();
         const configMenus = await configurationService.getConfigurationsByType("menu");
         for (const configuration of configMenus) {
-            this._setMenu(configuration as IMenu);
-        }
-    }
-
-
-    /**
-     * Creates or updates an menu with given data depending if the menu exists already or not.
-     *
-     * @param {IMenu} menuConfiguration
-     * @return {*}  {Menu}
-     * @memberof MenuService
-     */
-    private _setMenu(configuration: IMenu): Menu {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let menuConfiguration = configuration;
-        const schema = new MenuSchema();
-
-
-        // validate data with the menu schema
-        try {
-            const newMenu = schema.build(menuConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newMenu.values)) {
-                menuConfiguration = newMenu.values;
-                saveBack = true;
-            }
-
-
-            const existingMenuArrayIndex = this.menus.findIndex(menu => menu.name === menuConfiguration.name && menu.bundle.toString() === menuConfiguration.bundle.toString());
-
-            if (existingMenuArrayIndex >= 0) {
-                this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
-                }
-                return this.menus[existingMenuArrayIndex];
-            } else {
-                this.menus.push(newMenu);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(newMenu.values);
-                }
-                return newMenu;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${menuConfiguration.name} is not valid`, e);
+            setConfiguration<IMenu, MenuSchema, Menu>(
+                configuration as IMenu,
+                new MenuSchema(),
+                this.menus,
+                menu => menu.name === (configuration as IMenu).name && menu.bundle.toString() === (configuration as IMenu).bundle.toString(),
+            );
         }
     }
 

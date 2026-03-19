@@ -2,12 +2,10 @@ import type { IBundle } from "./Bundle.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import BundleSchema from "./BundleSchema.js";
 import Bundle from "./Bundle.js";
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
-import _ from 'lodash';
-import { consoleLog } from "../utils/helper.js";
 import { Query } from "mingo";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import SchemaService from "../schemas/SchemaService.js";
@@ -54,56 +52,13 @@ class BundleService {
             const configurationService = ConfigurationService.getInstance();
             const configBundles = await configurationService.getConfigurationsByType("bundle");
             for (const configuration of configBundles) {
-                this._setBundle(configuration as IBundle);
+                setConfiguration<IBundle, BundleSchema, Bundle>(
+                    configuration as IBundle,
+                    SchemaService.getInstance().getSchema("bundle") as BundleSchema,
+                    this.bundles,
+                    bundle => bundle.name === (configuration as IBundle).name,
+                );
             }
-    }
-
-
-
-    /**
-     * Creates or updates a bundle with given data depending if the bundle exists already or not.
-     *
-     * @param {IBundle} bundleConfiguration
-     * @return {*}  {Bundle}
-     * @memberof BundleService
-     */
-    private _setBundle(configuration: IBundle): Bundle {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let bundleConfiguration = configuration;
-        const schema = SchemaService.getInstance().getSchema("bundle");
-
-        // validate data with the bundle schema
-        try {
-            const newBundle = schema.build(bundleConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newBundle.values)) {
-                bundleConfiguration = newBundle.values;
-                saveBack = true;
-            }
-
-            // fetch existing entries by unique parameters
-            const existingBundleArrayIndex = this.bundles.findIndex(bundle => bundle.name === bundleConfiguration.name); // name property has to be unique
-
-            if (existingBundleArrayIndex >= 0) {
-                this.bundles[existingBundleArrayIndex] = this.bundles[existingBundleArrayIndex].schema.build(bundleConfiguration, this.bundles[existingBundleArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.bundles[existingBundleArrayIndex].values);
-                }
-                return this.bundles[existingBundleArrayIndex];
-            } else {
-                this.bundles.push(newBundle);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(newBundle.values);
-                }
-                return newBundle;
-            }
-
-        } catch (e) {
-            consoleLog(`The configuration ${bundleConfiguration.name} is not valid`, e);
-        }
-
-
     }
 
     /**

@@ -3,6 +3,7 @@ import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
 import type { IMicroserviceTaskResponse } from 'herp-types';
 import ConfigurationService from '../configurations/ConfigurationService.js';
+import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
 import Microservice from './Microservice.js';
 import MicroserviceSchema from './MicroserviceSchema.js';
@@ -50,49 +51,13 @@ class MicroserviceService {
         // Load microservices from configurations
         const configurationService = ConfigurationService.getInstance();
         const configMicroservice = await configurationService.getConfigurationsByType('microservice');
-        for (let configuration of configMicroservice) {
-            this._setMicroservices(configuration as IMicroservice);
-        }
-    }
-
-    private _setMicroservices(configuration: IMicroservice) {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let microserviceConfiguration = configuration;
-        const schema = new MicroserviceSchema();
-
-        // validate data with the microservice schema
-        try {
-            const newMicroservice = schema.build(microserviceConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newMicroservice.values)) {
-                microserviceConfiguration = newMicroservice.values;
-                saveBack = true;
-            }
-
-            const existingMicroserviceArrayIndex = this._microservices.findIndex(
-                (microservice) =>
-                    microservice.name === microserviceConfiguration.name && microservice.bundle.toString() === microserviceConfiguration.bundle.toString(),
+        for (const configuration of configMicroservice) {
+            setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
+                configuration as IMicroservice,
+                new MicroserviceSchema(),
+                this._microservices,
+                microservice => microservice.name === (configuration as IMicroservice).name && microservice.bundle.toString() === (configuration as IMicroservice).bundle.toString(),
             );
-
-            if (existingMicroserviceArrayIndex >= 0) {
-                this._microservices[existingMicroserviceArrayIndex] = this._microservices[existingMicroserviceArrayIndex].schema.build(
-                    microserviceConfiguration,
-                    this._microservices[existingMicroserviceArrayIndex].values,
-                );
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this._microservices[existingMicroserviceArrayIndex].values);
-                }
-                return this._microservices[existingMicroserviceArrayIndex];
-            } else {
-                this._microservices.push(newMicroservice);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(newMicroservice.values);
-                }
-                return newMicroservice;
-            }
-        } catch (e) {
-            console.log(`The configuration ${microserviceConfiguration.name} is not valid`, e);
         }
     }
 
@@ -206,7 +171,12 @@ class MicroserviceService {
         const newMicroservice = microservice.values;
         newMicroservice.installationChecksum = this._installationChecksum(result);
 
-        this._setMicroservices(newMicroservice);
+        setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
+            newMicroservice,
+            new MicroserviceSchema(),
+            this._microservices,
+            ms => ms.name === newMicroservice.name && ms.bundle.toString() === newMicroservice.bundle.toString(),
+        );
 
         const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);

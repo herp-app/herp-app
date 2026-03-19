@@ -4,11 +4,9 @@ import PersonaSchema from "./PersonaSchema.js";
 import Persona from "./Persona.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
-import { consoleLog } from "../utils/helper.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
@@ -50,52 +48,12 @@ class PersonaService {
         const configurationService = ConfigurationService.getInstance();
         const configPersonas = await configurationService.getConfigurationsByType("persona");
         for (const configuration of configPersonas) {
-            this._setPersona(configuration as IPersona);
-        }
-    }
-
-
-    /**
-     * Creates or updates an persona with given data depending if the persona exists already or not.
-     *
-     * @param {IPersona} personaConfiguration
-     * @return {*}  {Persona}
-     * @memberof PersonaService
-     */
-    private _setPersona(configuration: IPersona): Persona {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let personaConfiguration = configuration;
-        const schema = new PersonaSchema();
-
-
-        // validate data with the persona schema
-        try {
-            const newPersona = schema.build(personaConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newPersona.values)) {
-                personaConfiguration = newPersona.values;
-                saveBack = true;
-            }
-
-
-            const existingPersonaArrayIndex = this.personas.findIndex(persona => persona.name === personaConfiguration.name && persona.bundle.toString() === personaConfiguration.bundle.toString());
-
-            if (existingPersonaArrayIndex >= 0) {
-                this.personas[existingPersonaArrayIndex] = this.personas[existingPersonaArrayIndex].schema.build(personaConfiguration, this.personas[existingPersonaArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.personas[existingPersonaArrayIndex].values);
-                }
-                return this.personas[existingPersonaArrayIndex];
-            } else {
-                this.personas.push(newPersona);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(newPersona.values);
-                }
-                return newPersona;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${personaConfiguration.name} is not valid`, e);
+            setConfiguration<IPersona, PersonaSchema, Persona>(
+                configuration as IPersona,
+                new PersonaSchema(),
+                this.personas,
+                persona => persona.name === (configuration as IPersona).name && persona.bundle.toString() === (configuration as IPersona).bundle.toString(),
+            );
         }
     }
 
