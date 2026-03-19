@@ -114,6 +114,7 @@ export default function layoutSystemConfiguration () {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: "one_column",
             label: "One Column",
+            description: "One single column",
             template: true,
             root: {
                 id: "root",
@@ -135,6 +136,7 @@ export default function layoutSystemConfiguration () {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: "two_columns",
             label: "Two Columns",
+            description: "Two equal columns",
             template: true,
             root: {
                 id: "root",
@@ -158,7 +160,7 @@ export default function layoutSystemConfiguration () {
                             columns: [{ span: 6 }, { span: 6 }],
                             gap: "sm",
                             elements: [
-                                { slot: { id: "eft" } },
+                                { slot: { id: "left" } },
                                 { slot: { id: "right" } },
                             ],
                         },
@@ -187,6 +189,7 @@ export default function layoutSystemConfiguration () {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: "three_columns",
             label: "Three Columns",
+            description: "Three equal columns",
             template: true,
             root: {
                 id: "root",
@@ -212,6 +215,114 @@ export default function layoutSystemConfiguration () {
                             elements: [
                                 { slot: { id: "left" } },
                                 { slot: { id: "middle" } },
+                                { slot: { id: "right" } },
+                            ],
+                        },
+                    },
+                    {
+                        region: {
+                            id: "region-bottom",
+                            layout: "grid",
+                            columns: [{ span: 12 }],
+                            elements: [
+                                { slot: { id: "bottom" } },
+                            ],
+                        },
+                    },
+                ],
+            },
+        } as ILayout,
+        protectedFields: ["root"],
+    });
+
+
+    // Sidebar right
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Layout.69bbb7886e7748fad098bdf1",
+            type: "layout",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "sidebar_right",
+            label: "Sidebar right",
+            description: "A smaller bar on the right side",
+            template: true,
+            root: {
+                id: "root",
+                layout: "stack",
+                gap: "md",
+                elements: [
+                    {
+                        region: {
+                            id: "region-top",
+                            layout: "grid",
+                            columns: [{ span: 12 }],
+                            elements: [
+                                { slot: { id: "top" } },
+                            ],
+                        },
+                    },
+                    {
+                        region: {
+                            id: "region-middle",
+                            layout: "grid",
+                            columns: [{ span: 9 }, { span: 3 }],
+                            gap: "sm",
+                            elements: [
+                                { slot: { id: "left" } },
+                                { slot: { id: "right" } },
+                            ],
+                        },
+                    },
+                    {
+                        region: {
+                            id: "region-bottom",
+                            layout: "grid",
+                            columns: [{ span: 12 }],
+                            elements: [
+                                { slot: { id: "bottom" } },
+                            ],
+                        },
+                    },
+                ],
+            },
+        } as ILayout,
+        protectedFields: ["root"],
+    });
+
+
+    // Sidebar right
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Layout.69bbb78109dc646706b8eeb1",
+            type: "layout",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "sidebar_left",
+            label: "Sidebar left",
+            description: "A smaller bar on the left side",
+            template: true,
+            root: {
+                id: "root",
+                layout: "stack",
+                gap: "md",
+                elements: [
+                    {
+                        region: {
+                            id: "region-top",
+                            layout: "grid",
+                            columns: [{ span: 12 }],
+                            elements: [
+                                { slot: { id: "top" } },
+                            ],
+                        },
+                    },
+                    {
+                        region: {
+                            id: "region-middle",
+                            layout: "grid",
+                            columns: [{ span: 3 }, { span: 9 }],
+                            gap: "sm",
+                            elements: [
+                                { slot: { id: "left" } },
                                 { slot: { id: "right" } },
                             ],
                         },
