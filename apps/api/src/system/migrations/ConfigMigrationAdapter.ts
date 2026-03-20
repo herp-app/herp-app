@@ -11,6 +11,21 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
 
 
+// Maps ensure* actions to their hasChanges function
+const HAS_CHANGES_MAP: Record<string, (ctx: ConfigOperationContext, params: IMigrationOperationParams) => Promise<boolean>> = {
+    ensureBundle: ops.hasBundleChanges,
+    ensureEntity: ops.hasEntityChanges,
+    ensureField: ops.hasFieldChanges,
+    ensureForm: ops.hasFormChanges,
+    ensureView: ops.hasViewChanges,
+    ensureDisplay: ops.hasDisplayChanges,
+    ensureMenu: ops.hasMenuChanges,
+    ensurePersona: ops.hasPersonaChanges,
+    ensureLayout: ops.hasLayoutChanges,
+    ensureFieldWidget: ops.hasFieldWidgetChanges,
+};
+
+
 /**
  * Migration adapter that modifies YAML configuration files (entities and fields).
  * Runs before ConfigurationService loads, so it works directly with the filesystem.
@@ -51,6 +66,18 @@ class ConfigMigrationAdapter implements MigrationAdapter {
             configurationsPath: this._configurationsPath,
             fileAdapter: this._fileAdapter,
         };
+    }
+
+
+    // ── Change Detection ──────────────────────────────────────────────
+
+    public async hasChanges(action: MigrationAction, params: IMigrationOperationParams): Promise<boolean> {
+        const checker = HAS_CHANGES_MAP[action];
+        if (checker) {
+            return checker(this._ctx, params);
+        }
+        // Non-ensure actions (create, add, remove, rename, etc.) always produce changes
+        return true;
     }
 
 

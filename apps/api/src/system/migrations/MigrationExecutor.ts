@@ -64,6 +64,24 @@ class MigrationExecutor {
 
 
     /**
+     * Checks if any of the given operations would produce actual changes.
+     * Only adapters that implement hasChanges participate in the check.
+     * Adapters without hasChanges are skipped (they don't drive change detection).
+     */
+    public async wouldOperationsChange(operations: IMigration['operations']): Promise<boolean> {
+        for (const { action, params } of operations) {
+            for (const adapter of this._adapters) {
+                if (!adapter.supports(action)) continue;
+                if (typeof adapter.hasChanges !== 'function') continue;
+
+                if (await adapter.hasChanges(action, params)) return true;
+            }
+        }
+        return false;
+    }
+
+
+    /**
      * Executes a single migration through all adapters.
      */
     private async _executeMigration(migration: IMigration): Promise<void> {

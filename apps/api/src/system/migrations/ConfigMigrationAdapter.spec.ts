@@ -535,6 +535,277 @@ describe('ConfigMigrationAdapter', () => {
     });
 
 
+    describe('hasChanges', () => {
+
+        describe('ensureForm', () => {
+
+            async function createForm(dir: string, bundleName: string, formName: string, bundleHid: string, extra: Record<string, unknown> = {}) {
+                await writeYaml(Path.join(dir, bundleName, `${formName}.form.yml`), {
+                    _hid: 'Form.aaaaaaaaaaaaaaaaaaaaaaa1',
+                    type: 'form',
+                    bundle: bundleHid,
+                    name: formName,
+                    label: formName,
+                    ...extra,
+                });
+            }
+
+            it('should return true when form does not exist', async () => {
+                await createBundle(tmpDir, 'masterdata');
+
+                const result = await adapter.hasChanges('ensureForm', {
+                    name: 'newForm',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    label: 'New Form',
+                });
+
+                expect(result).toBe(true);
+            });
+
+
+            it('should return false when form exists with same data', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
+                    label: 'My Form',
+                    description: 'A form',
+                    layouts: [{ type: 'main', fields: ['name'] }],
+                });
+
+                const result = await adapter.hasChanges('ensureForm', {
+                    name: 'myForm',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    label: 'My Form',
+                    description: 'A form',
+                    layouts: [{ type: 'main', fields: ['name'] }],
+                });
+
+                expect(result).toBe(false);
+            });
+
+
+            it('should return true when form exists but label changed', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
+                    label: 'Old Label',
+                });
+
+                const result = await adapter.hasChanges('ensureForm', {
+                    name: 'myForm',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    label: 'New Label',
+                });
+
+                expect(result).toBe(true);
+            });
+
+
+            it('should return true when form exists but layouts changed', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createForm(tmpDir, 'masterdata', 'myForm', TEST_BUNDLE_HID, {
+                    label: 'My Form',
+                    layouts: [{ type: 'main', fields: ['name'] }],
+                });
+
+                const result = await adapter.hasChanges('ensureForm', {
+                    name: 'myForm',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    label: 'My Form',
+                    layouts: [{ type: 'main', fields: ['name', 'email'] }],
+                });
+
+                expect(result).toBe(true);
+            });
+        });
+
+
+        describe('ensureEntity', () => {
+
+            it('should return true when entity does not exist', async () => {
+                await createBundle(tmpDir, 'masterdata');
+
+                const result = await adapter.hasChanges('ensureEntity', {
+                    name: 'newEntity',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                });
+
+                expect(result).toBe(true);
+            });
+
+
+            it('should return false when entity already exists', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createEntity(tmpDir, 'masterdata', 'product');
+
+                const result = await adapter.hasChanges('ensureEntity', {
+                    name: 'product',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                });
+
+                expect(result).toBe(false);
+            });
+        });
+
+
+        describe('ensureField (standalone)', () => {
+
+            it('should return true when field does not exist', async () => {
+                await createBundle(tmpDir, 'masterdata');
+
+                const result = await adapter.hasChanges('ensureField', {
+                    name: 'title',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    fieldType: 'string',
+                    label: 'Title',
+                    _hid: TEST_FIELD_HID,
+                });
+
+                expect(result).toBe(true);
+            });
+
+
+            it('should return false when standalone field exists with same data', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createField(tmpDir, 'masterdata', 'title', 'string');
+
+                const result = await adapter.hasChanges('ensureField', {
+                    name: 'title',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    fieldType: 'string',
+                    label: 'title', // matches createField default label
+                    _hid: TEST_FIELD_HID,
+                });
+
+                expect(result).toBe(false);
+            });
+
+
+            it('should return false when params include falsy defaults not stored in config', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createField(tmpDir, 'masterdata', 'title', 'string');
+
+                const result = await adapter.hasChanges('ensureField', {
+                    name: 'title',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    fieldType: 'string',
+                    label: 'title',
+                    _hid: TEST_FIELD_HID,
+                    // These come from getValuesSave() but are not in the YAML config
+                    protected: false,
+                    forbidden: false,
+                    unique: false,
+                    defaultInputWidget: '',
+                    defaultDisplayWidget: '',
+                });
+
+                expect(result).toBe(false);
+            });
+
+
+            it('should return true when standalone field exists but label changed', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createField(tmpDir, 'masterdata', 'title', 'string');
+
+                const result = await adapter.hasChanges('ensureField', {
+                    name: 'title',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    fieldType: 'string',
+                    label: 'Changed Title',
+                    _hid: TEST_FIELD_HID,
+                });
+
+                expect(result).toBe(true);
+            });
+        });
+
+
+        describe('ensureField (entity)', () => {
+
+            it('should return false when field exists on entity', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createField(tmpDir, 'masterdata', 'title', 'string');
+                await createEntity(tmpDir, 'masterdata', 'product', TEST_BUNDLE_HID, {
+                    title: TEST_FIELD_HID,
+                });
+
+                const result = await adapter.hasChanges('ensureField', {
+                    entity: 'product',
+                    name: 'title',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    fieldType: 'string',
+                    label: 'Title',
+                });
+
+                expect(result).toBe(false);
+            });
+
+
+            it('should return true when field does not exist on entity', async () => {
+                await createBundle(tmpDir, 'masterdata');
+                await createEntity(tmpDir, 'masterdata', 'product');
+
+                const result = await adapter.hasChanges('ensureField', {
+                    entity: 'product',
+                    name: 'title',
+                    bundle: 'masterdata',
+                    bundleHid: TEST_BUNDLE_HID,
+                    fieldType: 'string',
+                    label: 'Title',
+                });
+
+                expect(result).toBe(true);
+            });
+        });
+
+
+        describe('non-ensure actions', () => {
+
+            it('should return true for addField', async () => {
+                const result = await adapter.hasChanges('addField', {
+                    entity: 'product',
+                    name: 'title',
+                    bundle: 'masterdata',
+                    fieldType: 'string',
+                });
+
+                expect(result).toBe(true);
+            });
+
+
+            it('should return true for removeField', async () => {
+                const result = await adapter.hasChanges('removeField', {
+                    entity: 'product',
+                    name: 'title',
+                    bundle: 'masterdata',
+                });
+
+                expect(result).toBe(true);
+            });
+
+
+            it('should return true for renameEntity', async () => {
+                const result = await adapter.hasChanges('renameEntity', {
+                    from: 'product',
+                    to: 'article',
+                    bundle: 'masterdata',
+                });
+
+                expect(result).toBe(true);
+            });
+        });
+    });
+
+
     describe('setDefault', () => {
 
         it('should set defaultValue on field', async () => {

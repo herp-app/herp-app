@@ -101,15 +101,23 @@ class MigrationService {
     /**
      * Creates a migration file, saves it to disk, and applies it.
      * Used by the UI (Form Designer) when a user changes entity structure.
+     * Returns null if the operations would not produce any changes.
      *
-     * @returns The created migration
+     * @returns The created migration, or null if no changes detected
      */
     public async createAndApplyMigration(
         bundle: string,
         source: string,
         label: string,
         operations: IMigration['operations'],
-    ): Promise<IMigration> {
+    ): Promise<IMigration | null> {
+        // Check if operations would actually change anything
+        const wouldChange = await this._executor.wouldOperationsChange(operations);
+        if (!wouldChange) {
+            consoleLog(`No changes detected for "${label}", skipping migration creation`);
+            return null;
+        }
+
         const sequence = await this._getNextSequence(bundle);
 
         const migration: IMigration = {

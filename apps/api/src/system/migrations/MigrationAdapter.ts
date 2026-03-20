@@ -13,6 +13,12 @@ export default interface MigrationAdapter {
     /** Returns true if this adapter can handle the given action */
     supports(action: MigrationAction): boolean;
 
+    /**
+     * Optional. Returns true if the given operation would actually change state.
+     * Used to prevent no-op migrations from being created.
+     */
+    hasChanges?(action: MigrationAction, params: IMigrationOperationParams): Promise<boolean>;
+
     // --- Bundle operations ---
 
     ensureBundle?(params: IMigrationOperationParams): Promise<void>;

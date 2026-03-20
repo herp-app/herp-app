@@ -6,7 +6,12 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
-import { findBundleHid } from './helpers.js';
+import { findBundleHid, configHasChanges } from './helpers.js';
+
+
+export async function hasViewChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'deleted']);
+}
 
 
 export async function ensureView(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {

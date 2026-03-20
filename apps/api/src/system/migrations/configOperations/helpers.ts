@@ -1,6 +1,7 @@
 import * as Path from 'path';
 import * as Fs from 'fs';
 import * as yaml from 'js-yaml';
+import _ from 'lodash';
 import type { FileData } from '../../../adapters/FileAdapter.js';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
@@ -127,7 +128,13 @@ export async function ensureStandaloneField(
                 data[key] = value;
             }
         }
-        await writeYaml(existingField.fullPath, data);
+        await ctx.fileAdapter.writeFile(
+            data,
+            existingField.path,
+            existingField.filename,
+            existingField.fileFormat,
+            ['_hid', 'type'],
+        );
         consoleLog(`Updated field "${fieldName}"`);
         return;
     }
@@ -155,6 +162,48 @@ export async function ensureStandaloneField(
     const fieldFilePath = Path.join(fieldDir, `${fieldName}.field.yml`);
     await Fs.promises.writeFile(fieldFilePath, yaml.dump(fieldData));
     consoleLog(`Created standalone field "${fieldName}" in bundle "${bundleName}"`);
+}
+
+
+/**
+ * Shared change detection for generic ensure* operations (form, view, display, etc.).
+ * Compares the given params against the existing config file on disk.
+ * Returns true if any of the listed fields would change, or if the config doesn't exist yet.
+ */
+export async function configHasChanges(
+    ctx: ConfigOperationContext,
+    type: string,
+    params: IMigrationOperationParams,
+    fields: string[],
+): Promise<boolean> {
+    let bundleHid: string;
+    try {
+        bundleHid = type === 'bundle'
+            ? ''
+            : (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+    } catch {
+        return true; // Bundle not found → would create
+    }
+
+    const identifiers = type === 'bundle'
+        ? { type, name: params.name }
+        : { type, name: params.name, bundle: bundleHid };
+
+    const existing = await ctx.fileAdapter.findFile(
+        ctx.configurationsPath,
+        identifiers,
+    );
+
+    if (!existing) return true; // Would create new config
+
+    const data = existing.data as Record<string, unknown>;
+    for (const field of fields) {
+        if (params[field] !== undefined && !_.isEqual(data[field], params[field])) {
+            return true;
+        }
+    }
+
+    return false;
 }
 
 

@@ -6,7 +6,12 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
-import { findBundleHid } from './helpers.js';
+import { findBundleHid, configHasChanges } from './helpers.js';
+
+
+export async function hasMenuChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+    return configHasChanges(ctx, 'menu', params, ['label', 'icon', 'parent', 'weight', 'action', 'hiddenInLeftSidebar', 'tooltip', 'deleted']);
+}
 
 
 export async function ensureMenu(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {

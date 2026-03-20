@@ -2,7 +2,19 @@ import * as Fs from 'fs';
 import type { IMigrationOperationParams } from 'herp-types';
 import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext, EntityConfig } from './types.js';
-import { ensureBundleExists, findBundleHid, findEntity, createEntityFile, writeYaml, writeEntityBack } from './helpers.js';
+import { ensureBundleExists, findBundleHid, findEntity, createEntityFile } from './helpers.js';
+
+
+export async function hasEntityChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+    let bundleHid: string;
+    try {
+        bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+    } catch {
+        return true; // Bundle doesn't exist → would create
+    }
+    const existing = await findEntity(ctx, params.name, bundleHid);
+    return !existing; // ensureEntity only creates, never updates
+}
 
 
 export async function ensureEntity(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
@@ -58,6 +70,12 @@ export async function renameEntity(ctx: ConfigOperationContext, params: IMigrati
     entity.name = to;
     if (label) entity.label = label;
 
-    await writeYaml(entityFile.fullPath, entity);
+    await ctx.fileAdapter.writeFile(
+        entity,
+        entityFile.path,
+        entityFile.filename,
+        entityFile.fileFormat,
+        ['_hid', 'type'],
+    );
     consoleLog(`Renamed entity "${entityName}" to "${to}" in bundle "${bundle}"`);
 }

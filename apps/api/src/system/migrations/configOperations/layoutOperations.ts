@@ -6,7 +6,12 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import { pluralizeType } from '../../configurations/ConfigurationDAO.js';
 import type { ConfigOperationContext } from './types.js';
-import { findBundleHid } from './helpers.js';
+import { findBundleHid, configHasChanges } from './helpers.js';
+
+
+export async function hasLayoutChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+    return configHasChanges(ctx, 'layout', params, ['label', 'root']);
+}
 
 
 export async function ensureLayout(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {

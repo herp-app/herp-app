@@ -2,8 +2,63 @@ import * as Fs from 'fs';
 import type { IMigrationOperationParams } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
+import _ from 'lodash';
 import type { ConfigOperationContext, EntityConfig, FieldConfig } from './types.js';
-import { findBundleHid, findEntity, writeYaml, writeEntityBack, ensureStandaloneField, addFieldToEntity } from './helpers.js';
+import { findBundleHid, findEntity, writeEntityBack, ensureStandaloneField, addFieldToEntity } from './helpers.js';
+
+
+const FIELD_EXCLUDE_KEYS = new Set([
+    'entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label',
+    'optional', 'default', '_hid', 'type',
+]);
+
+
+export async function hasFieldChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+    let bundleHid: string;
+    try {
+        bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, params.bundle);
+    } catch {
+        return true;
+    }
+
+    if (!params.entity) {
+        // Standalone field — looked up by _hid
+        if (!params._hid) return true;
+
+        const existing = await ctx.fileAdapter.findFile<FieldConfig>(
+            ctx.configurationsPath,
+            { type: 'field', _hid: params._hid as string },
+        );
+        if (!existing) return true;
+
+        const data = existing.data as Record<string, unknown>;
+
+        // Check known mapped fields
+        if (params.fieldType !== undefined && !_.isEqual(data.fieldType, params.fieldType)) return true;
+        if (params.label !== undefined && !_.isEqual(data.label, params.label)) return true;
+        if (params.optional !== undefined && !_.isEqual(data.optional, params.optional)) return true;
+        if (params.default !== undefined && !_.isEqual(data.defaultValue, params.default)) return true;
+
+        // Check passthrough fields
+        for (const [key, value] of Object.entries(params)) {
+            if (FIELD_EXCLUDE_KEYS.has(key)) continue;
+            // Skip when disk has no value and param is falsy (default) —
+            // getValuesSave() includes defaults like protected:false that
+            // are not stored in the YAML config file.
+            if (data[key] === undefined && !value) continue;
+            if (!_.isEqual(data[key], value)) return true;
+        }
+
+        return false;
+    }
+
+    // Entity field — check if field already exists on entity
+    const entityFile = await findEntity(ctx, params.entity, bundleHid);
+    if (!entityFile) return true;
+
+    const fields = entityFile.data.fields;
+    return !fields?.[params.name as string];
+}
 
 
 export async function ensureField(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
@@ -101,7 +156,13 @@ export async function renameField(ctx: ConfigOperationContext, params: IMigratio
     if (fieldFile) {
         fieldFile.data.name = to;
         if (label) fieldFile.data.label = label;
-        await writeYaml(fieldFile.fullPath, fieldFile.data);
+        await ctx.fileAdapter.writeFile(
+            fieldFile.data,
+            fieldFile.path,
+            fieldFile.filename,
+            fieldFile.fileFormat,
+            ['_hid', 'type'],
+        );
     }
 
     delete entityData.fields[from];
@@ -143,7 +204,13 @@ export async function changeFieldType(ctx: ConfigOperationContext, params: IMigr
     const newHid = generateNewId(`Field__${to}`).toString();
     fieldFile.data.fieldType = to;
     fieldFile.data._hid = newHid;
-    await writeYaml(fieldFile.fullPath, fieldFile.data);
+    await ctx.fileAdapter.writeFile(
+        fieldFile.data,
+        fieldFile.path,
+        fieldFile.filename,
+        fieldFile.fileFormat,
+        ['_hid', 'type'],
+    );
 
     entityData.fields[name] = newHid;
     await writeEntityBack(ctx, entityFile);
@@ -176,7 +243,13 @@ export async function setDefault(ctx: ConfigOperationContext, params: IMigration
     }
 
     fieldFile.data.defaultValue = defaultValue;
-    await writeYaml(fieldFile.fullPath, fieldFile.data);
+    await ctx.fileAdapter.writeFile(
+        fieldFile.data,
+        fieldFile.path,
+        fieldFile.filename,
+        fieldFile.fileFormat,
+        ['_hid', 'type'],
+    );
 
     consoleLog(`Set default value for field "${name}" on entity "${entity}"`);
 }

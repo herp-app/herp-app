@@ -5,7 +5,12 @@ import type { IMigrationOperationParams } from 'herp-types';
 import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import { consoleLog } from '../../utils/helper.js';
 import type { ConfigOperationContext, BundleConfig } from './types.js';
-import { writeYaml } from './helpers.js';
+import { configHasChanges } from './helpers.js';
+
+
+export async function hasBundleChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+    return configHasChanges(ctx, 'bundle', params, ['label', 'description', 'icon', 'color']);
+}
 
 
 export async function ensureBundle(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
@@ -22,7 +27,13 @@ export async function ensureBundle(ctx: ConfigOperationContext, params: IMigrati
         if (description !== undefined) data.description = description;
         if (params.icon !== undefined) data.icon = params.icon as string;
         if (params.color !== undefined) data.color = params.color as string;
-        await writeYaml(bundleFile.fullPath, data);
+        await ctx.fileAdapter.writeFile(
+            data,
+            bundleFile.path,
+            bundleFile.filename,
+            bundleFile.fileFormat,
+            ['_hid', 'type'],
+        );
         consoleLog(`Updated bundle "${name}"`);
         return;
     }

@@ -25,13 +25,16 @@ function createMigration(overrides: Partial<IMigration> = {}): IMigration {
 }
 
 
-function createMockAdapter(name: string, supportedActions: MigrationAction[]): MigrationAdapter {
+function createMockAdapter(name: string, supportedActions: MigrationAction[], opts?: { withoutHasChanges?: boolean }): MigrationAdapter {
     const adapter: MigrationAdapter = {
         name,
         supports: (action: MigrationAction) => supportedActions.includes(action),
     };
     for (const action of supportedActions) {
         (adapter as any)[action] = jest.fn<() => Promise<void>>().mockResolvedValue(undefined);
+    }
+    if (!opts?.withoutHasChanges) {
+        adapter.hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(true);
     }
     return adapter;
 }
@@ -273,6 +276,103 @@ describe('MigrationService', () => {
             // Verify file on disk
             const files = await Fs.promises.readdir(Path.join(tmpDir, 'masterdata', 'migrations'));
             expect(files).toContain('0002__add-field.migration.yml');
+        });
+
+
+        it('should skip migration creation when no changes detected', async () => {
+            const service = MigrationService.getInstance();
+            const adapter = createMockAdapter('test', ['ensureForm']);
+            // Add hasChanges that reports no changes
+            (adapter as any).hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(false);
+            service.registerAdapter(adapter);
+            await service.init(tmpDir);
+
+            const result = await service.createAndApplyMigration(
+                'masterdata',
+                'user',
+                'Update form',
+                [{ action: 'ensureForm', params: { name: 'myForm', bundle: 'masterdata', label: 'My Form' } }],
+            );
+
+            // Should return null
+            expect(result).toBeNull();
+
+            // No migration file should be created
+            const migrationDir = Path.join(tmpDir, 'masterdata', 'migrations');
+            await expect(Fs.promises.readdir(migrationDir)).rejects.toThrow();
+
+            // Adapter action should NOT have been called
+            expect((adapter.ensureForm as jest.Mock)).not.toHaveBeenCalled();
+        });
+
+
+        it('should create migration when changes are detected', async () => {
+            const service = MigrationService.getInstance();
+            const adapter = createMockAdapter('test', ['ensureForm']);
+            // Add hasChanges that reports changes
+            (adapter as any).hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(true);
+            service.registerAdapter(adapter);
+            await service.init(tmpDir);
+
+            const result = await service.createAndApplyMigration(
+                'masterdata',
+                'user',
+                'Update form',
+                [{ action: 'ensureForm', params: { name: 'myForm', bundle: 'masterdata', label: 'My Form' } }],
+            );
+
+            // Should return the migration
+            expect(result).not.toBeNull();
+            expect(result!._mid).toBe('Migration.masterdata.1');
+
+            // Migration file should be created
+            const files = await Fs.promises.readdir(Path.join(tmpDir, 'masterdata', 'migrations'));
+            expect(files).toHaveLength(1);
+        });
+
+
+        it('should skip migration when no adapter implements hasChanges', async () => {
+            const service = MigrationService.getInstance();
+            const adapter = createMockAdapter('test', ['addField'], { withoutHasChanges: true });
+            // No hasChanges method → adapter is skipped in change detection
+            service.registerAdapter(adapter);
+            await service.init(tmpDir);
+
+            const result = await service.createAndApplyMigration(
+                'masterdata',
+                'user',
+                'Add field',
+                [{ action: 'addField', params: { entity: 'test', name: 'x', fieldType: 'string' } }],
+            );
+
+            // No adapter can confirm changes → no migration created
+            expect(result).toBeNull();
+        });
+
+
+        it('should create migration when hasChanges adapter reports true alongside adapter without hasChanges', async () => {
+            const service = MigrationService.getInstance();
+
+            // Adapter WITH hasChanges that reports changes
+            const configAdapter = createMockAdapter('config', ['addField']);
+            (configAdapter as any).hasChanges = jest.fn<() => Promise<boolean>>().mockResolvedValue(true);
+
+            // Adapter WITHOUT hasChanges (like MongoMigrationAdapter)
+            const mongoAdapter = createMockAdapter('mongo', ['addField'], { withoutHasChanges: true });
+
+            service.registerAdapter(configAdapter);
+            service.registerAdapter(mongoAdapter);
+            await service.init(tmpDir);
+
+            const result = await service.createAndApplyMigration(
+                'masterdata',
+                'user',
+                'Add field',
+                [{ action: 'addField', params: { entity: 'test', name: 'x', fieldType: 'string' } }],
+            );
+
+            expect(result).not.toBeNull();
+            expect(result!.sequence).toBe(1);
         });
 
 
