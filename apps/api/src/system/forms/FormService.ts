@@ -91,6 +91,7 @@ class FormService {
                     label: values.label,
                     description: values.description,
                     entity: values.entity?.toString(),
+                    layouts: values.layouts,
                 }}],
             );
             return newForm;
@@ -127,6 +128,7 @@ class FormService {
                     label: values.label,
                     description: values.description,
                     entity: values.entity?.toString(),
+                    layouts: values.layouts,
                 }}],
             );
             return this.forms[existingFormArrayIndex];
