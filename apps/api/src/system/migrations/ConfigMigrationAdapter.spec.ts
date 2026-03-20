@@ -114,7 +114,7 @@ describe('ConfigMigrationAdapter', () => {
             expect(bundle._hid).toMatch(/^Bundle\.[a-f0-9]{24}$/);
 
             // Entity should be created
-            const entityPath = Path.join(tmpDir, 'shop', 'article.entity.yml');
+            const entityPath = Path.join(tmpDir, 'shop', 'entities', 'article.entity.yml');
             expect(Fs.existsSync(entityPath)).toBe(true);
             const entity = readYaml<any>(entityPath);
             expect(entity.type).toBe('entity');
@@ -131,7 +131,7 @@ describe('ConfigMigrationAdapter', () => {
 
             await adapter.ensureEntity({ name: 'product', bundle: 'masterdata', label: 'Product' });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'product.entity.yml'));
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'entities', 'product.entity.yml'));
             expect(entity.name).toBe('product');
             expect(entity.bundle).toBe(TEST_BUNDLE_HID);
         });
@@ -160,7 +160,7 @@ describe('ConfigMigrationAdapter', () => {
                 description: 'Products in the shop',
             });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'article.entity.yml'));
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'entities', 'article.entity.yml'));
             expect(entity.description).toBe('Products in the shop');
         });
     });
@@ -173,7 +173,7 @@ describe('ConfigMigrationAdapter', () => {
 
             await adapter.createEntity({ name: 'customer', bundle: 'masterdata', label: 'Customer' });
 
-            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'customer.entity.yml'));
+            const entity = readYaml<any>(Path.join(tmpDir, 'masterdata', 'entities', 'customer.entity.yml'));
             expect(entity.name).toBe('customer');
             expect(entity.type).toBe('entity');
         });
@@ -193,7 +193,7 @@ describe('ConfigMigrationAdapter', () => {
             await adapter.createEntity({ name: 'article', bundle: 'newbundle', label: 'Article' });
 
             expect(Fs.existsSync(Path.join(tmpDir, 'newbundle', 'newbundle.bundle.yml'))).toBe(true);
-            expect(Fs.existsSync(Path.join(tmpDir, 'newbundle', 'article.entity.yml'))).toBe(true);
+            expect(Fs.existsSync(Path.join(tmpDir, 'newbundle', 'entities', 'article.entity.yml'))).toBe(true);
         });
     });
 
@@ -277,7 +277,7 @@ describe('ConfigMigrationAdapter', () => {
             });
 
             // Field file should be created
-            const fieldPath = Path.join(tmpDir, 'masterdata', 'title.field.yml');
+            const fieldPath = Path.join(tmpDir, 'masterdata', 'fields', 'title.field.yml');
             expect(Fs.existsSync(fieldPath)).toBe(true);
             const field = readYaml<any>(fieldPath);
             expect(field.name).toBe('title');
@@ -328,7 +328,7 @@ describe('ConfigMigrationAdapter', () => {
             });
 
             // Field file
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'price.field.yml'));
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'fields', 'price.field.yml'));
             expect(field.type).toBe('field');
             expect(field.fieldType).toBe('number');
             expect(field.name).toBe('price');
@@ -375,7 +375,7 @@ describe('ConfigMigrationAdapter', () => {
                 default: true,
             });
 
-            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'active.field.yml'));
+            const field = readYaml<any>(Path.join(tmpDir, 'masterdata', 'fields', 'active.field.yml'));
             expect(field.optional).toBe(true);
             expect(field.defaultValue).toBe(true);
         });

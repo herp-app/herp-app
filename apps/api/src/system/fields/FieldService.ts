@@ -212,9 +212,9 @@ class FieldService {
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Create field ${newField.name}`,
                 [{ action: 'ensureField', params: {
-                    name: newField.name, bundle: bundleName,
-                    fieldType: newField.values.fieldType, label: newField.label,
-                    _hid: newField._hid.toString(),
+                    ...newField.getValuesSave(),
+                    bundle: bundleName,
+                    bundleHid: newField.bundle.toString(),
                 }}],
             );
 
@@ -277,11 +277,9 @@ class FieldService {
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Update field ${oldField.name}`,
                 [{ action: 'ensureField', params: {
-                    name: this.fields[existingFieldArrayIndex].name,
+                    ...this.fields[existingFieldArrayIndex].getValuesSave(),
                     bundle: bundleName,
-                    fieldType: this.fields[existingFieldArrayIndex].values.fieldType,
-                    label: this.fields[existingFieldArrayIndex].label,
-                    _hid: this.fields[existingFieldArrayIndex]._hid.toString(),
+                    bundleHid: this.fields[existingFieldArrayIndex].bundle.toString(),
                 }}],
             );
         }

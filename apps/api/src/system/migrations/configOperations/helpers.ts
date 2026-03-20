@@ -123,7 +123,7 @@ export async function ensureStandaloneField(
         if (params.optional !== undefined) data.optional = params.optional;
         if (params.default !== undefined) data.defaultValue = params.default;
         for (const [key, value] of Object.entries(params)) {
-            if (!['entity', 'name', 'bundle', 'fieldType', 'label', 'optional', 'default', '_hid'].includes(key)) {
+            if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
                 data[key] = value;
             }
         }
@@ -143,6 +143,11 @@ export async function ensureStandaloneField(
     };
     if (params.optional !== undefined) fieldData.optional = params.optional;
     if (params.default !== undefined) fieldData.defaultValue = params.default;
+    for (const [key, value] of Object.entries(params)) {
+        if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
+            fieldData[key] = value;
+        }
+    }
 
     const fieldDir = Path.join(ctx.configurationsPath, bundleName, pluralizeType('field'));
     await Fs.promises.mkdir(fieldDir, { recursive: true });
@@ -185,6 +190,11 @@ export async function addFieldToEntity(
         };
         if (params.optional !== undefined) fieldData.optional = params.optional;
         if (params.default !== undefined) fieldData.defaultValue = params.default;
+        for (const [key, value] of Object.entries(params)) {
+            if (!['entity', 'name', 'bundle', 'bundleHid', 'fieldType', 'label', 'optional', 'default', '_hid', 'type'].includes(key)) {
+                fieldData[key] = value;
+            }
+        }
 
         const fieldDir = Path.join(ctx.configurationsPath, bundleName, pluralizeType('field'));
         await Fs.promises.mkdir(fieldDir, { recursive: true });
