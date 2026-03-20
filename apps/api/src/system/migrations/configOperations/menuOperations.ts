@@ -11,10 +11,11 @@ import { findBundleHid } from './helpers.js';
 
 export async function ensureMenu(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const existing = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'menu', name },
+        { type: 'menu', name, bundle: bundleHid },
     );
 
     if (existing) {
@@ -38,7 +39,6 @@ export async function ensureMenu(ctx: ConfigOperationContext, params: IMigration
         return;
     }
 
-    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
     const hid = (params._hid as string) || generateNewId('Menu').toString();
     const menuData: Record<string, unknown> = {
         _hid: hid,
@@ -64,11 +64,12 @@ export async function ensureMenu(ctx: ConfigOperationContext, params: IMigration
 
 
 export async function removeMenu(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
-    const { name } = params;
+    const { name, bundle } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const menuFile = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'menu', name },
+        { type: 'menu', name, bundle: bundleHid },
     );
 
     if (!menuFile) {

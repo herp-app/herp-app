@@ -11,10 +11,11 @@ import { findBundleHid } from './helpers.js';
 
 export async function ensureFieldWidget(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const existing = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'fieldWidget', name },
+        { type: 'fieldWidget', name, bundle: bundleHid },
     );
 
     if (existing) {
@@ -36,7 +37,6 @@ export async function ensureFieldWidget(ctx: ConfigOperationContext, params: IMi
         return;
     }
 
-    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
     const hid = (params._hid as string) || generateNewId('FieldWidget').toString();
     const widgetData: Record<string, unknown> = {
         _hid: hid,
@@ -60,11 +60,12 @@ export async function ensureFieldWidget(ctx: ConfigOperationContext, params: IMi
 
 
 export async function removeFieldWidget(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
-    const { name } = params;
+    const { name, bundle } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const widgetFile = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'fieldWidget', name },
+        { type: 'fieldWidget', name, bundle: bundleHid },
     );
 
     if (!widgetFile) {

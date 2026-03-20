@@ -11,10 +11,11 @@ import { findBundleHid } from './helpers.js';
 
 export async function ensureView(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const existing = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'view', name },
+        { type: 'view', name, bundle: bundleHid },
     );
 
     if (existing) {
@@ -35,7 +36,6 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
         return;
     }
 
-    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
     const hid = (params._hid as string) || generateNewId('View').toString();
     const viewData: Record<string, unknown> = {
         _hid: hid,
@@ -58,11 +58,12 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
 
 
 export async function removeView(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
-    const { name } = params;
+    const { name, bundle } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const viewFile = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'view', name },
+        { type: 'view', name, bundle: bundleHid },
     );
 
     if (!viewFile) {

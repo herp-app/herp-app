@@ -211,7 +211,7 @@ class FieldWidgetService {
                 bundleName,
                 source,
                 `Delete fieldWidget ${values.name}`,
-                [{ action: 'removeFieldWidget', params: { name: values.name, bundle: bundleName } }],
+                [{ action: 'removeFieldWidget', params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
             );
             this._widgets.splice(existingFieldWidgetArrayIndex, 1);
         } else {

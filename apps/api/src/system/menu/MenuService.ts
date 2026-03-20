@@ -181,7 +181,7 @@ class MenuService {
                 bundleName,
                 'menu-designer',
                 `Delete menu ${values.name}`,
-                [{ action: 'removeMenu', params: { name: values.name, bundle: bundleName } }],
+                [{ action: 'removeMenu', params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
             );
             this.menus.splice(existingMenuArrayIndex, 1);
         } else {

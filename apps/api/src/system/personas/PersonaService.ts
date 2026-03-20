@@ -176,7 +176,7 @@ class PersonaService {
                 bundleName,
                 'menu-designer',
                 `Delete persona ${values.name}`,
-                [{ action: 'removePersona', params: { name: values.name, bundle: bundleName } }],
+                [{ action: 'removePersona', params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
             );
             this.personas.splice(existingPersonaArrayIndex, 1);
         } else {

@@ -11,10 +11,11 @@ import { findBundleHid } from './helpers.js';
 
 export async function ensureLayout(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const existing = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'layout', name },
+        { type: 'layout', name, bundle: bundleHid },
     );
 
     if (existing) {
@@ -32,7 +33,6 @@ export async function ensureLayout(ctx: ConfigOperationContext, params: IMigrati
         return;
     }
 
-    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
     const hid = (params._hid as string) || generateNewId('Layout').toString();
     const layoutData: Record<string, unknown> = {
         _hid: hid,
@@ -53,11 +53,12 @@ export async function ensureLayout(ctx: ConfigOperationContext, params: IMigrati
 
 
 export async function removeLayout(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
-    const { name } = params;
+    const { name, bundle } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const layoutFile = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'layout', name },
+        { type: 'layout', name, bundle: bundleHid },
     );
 
     if (!layoutFile) {

@@ -11,10 +11,11 @@ import { findBundleHid } from './helpers.js';
 
 export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { name, bundle, label } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const existing = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'display', name },
+        { type: 'display', name, bundle: bundleHid },
     );
 
     if (existing) {
@@ -35,7 +36,6 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
         return;
     }
 
-    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
     const hid = (params._hid as string) || generateNewId('Display').toString();
     const displayData: Record<string, unknown> = {
         _hid: hid,
@@ -58,11 +58,12 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
 
 
 export async function removeDisplay(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
-    const { name } = params;
+    const { name, bundle } = params;
+    const bundleHid = (params.bundleHid as string) ?? await findBundleHid(ctx, bundle);
 
     const displayFile = await ctx.fileAdapter.findFile(
         ctx.configurationsPath,
-        { type: 'display', name },
+        { type: 'display', name, bundle: bundleHid },
     );
 
     if (!displayFile) {
