@@ -5,7 +5,6 @@ import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelper
 import { ValidationMode } from '../../schemas/ISchema.js';
 import Joi from "joi";
 import Field from '../Field.js';
-import Schema from '../../schemas/Schema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import FieldString from './FieldString.js';
@@ -19,13 +18,14 @@ import FieldNumber from './FieldNumber.js';
 import FieldPassword from './FieldPassword.js';
 import FieldSerial from './FieldSerial.js';
 import FieldHid from './FieldHid.js';
-import SchemaBase from '../../schemas/SchemaBase.js';
+import SchemaBase, { type ISchemaOptions } from '../../schemas/SchemaBase.js';
 import FieldKeyValue from './FieldKeyValue.js';
 import { getFieldServiceInstance } from '../fieldServiceAccessor.js';
 import FieldReference from './FieldReference.js';
 import FieldReferenceMultiple from './FieldReferenceMultiple.js';
 import ReferenceValue from './ReferenceValue.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import type Schema from '../../schemas/Schema.js';
 
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -49,6 +49,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
     declare public readonly defaultValue: IFieldBlock["defaultValue"];
     public readonly _fields: Schema;
+    private readonly _schemaOptions: ISchemaOptions;
 
     private static _schemaRaw: Joi.ObjectSchema | null = null;
     static get schemaRaw(): Joi.ObjectSchema {
@@ -105,8 +106,9 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
      * @param {IFieldBlock} field configuration of the fields behavior
      * @memberof FieldBlock
      */
-    constructor(field: IFieldBlock) {
+    constructor(field: IFieldBlock, schemaOptions: ISchemaOptions = { generateHid: false }) {
         super(field, FieldBlock.schema);
+        this._schemaOptions = schemaOptions;
 
         try {
             const schemaName = (field._hid + "__fields").replace(/__/g, "_").replace(".", "_");
@@ -128,7 +130,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                 schemaDefinitionToLoad[fieldName] = fieldInstance.values;
             }
  
-            this._fields = new Schema(schemaName, { generateHid: false }).load(schemaDefinitionToLoad);
+            this._fields = new Schema(schemaName, schemaOptions).load(schemaDefinitionToLoad);
         } catch (e) {
             if (e instanceof ValidationError) {
                 throw new ValidationError({
@@ -259,7 +261,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                     let schema = schemaCache.getSchema(schemaName);
                     if (!schema) {
                         const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                        schema = new Schema(schemaName, { generateHid: false }).load(blockSchema);
+                        schema = new Schema(schemaName, this._schemaOptions).load(blockSchema);
                         schemaCache.setSchema(schema);
                     }
                     output = schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
@@ -267,7 +269,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
                 if (!schemaCache) {
                     const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                    output = new Schema(schemaName, { generateHid: false }).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                    output = new Schema(schemaName, this._schemaOptions).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
                 }
             }
 

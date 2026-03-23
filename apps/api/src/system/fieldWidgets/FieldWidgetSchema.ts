@@ -73,7 +73,7 @@ export default class FieldWidgetSchema extends Schema {
         const widgetType = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(fieldsValues.values.widgetType.toString());
         let widgetValues: IFieldWidget =  fieldsValues.values as IFieldWidget;
         if (widgetType?.configurationSchema && data.configuration) {
-            const configurationSchema = new Schema("FieldWidgetConfiguration").setPath(["configuration"]).load(widgetType.configurationSchema);
+            const configurationSchema = new Schema("FieldWidgetConfiguration", {generateHid: false}).setPath(["configuration"]).load(widgetType.configurationSchema);
             const configuration = configurationSchema.build(data.configuration, dataBeforeUpdate ? dataBeforeUpdate.configuration : undefined);
             widgetValues.configuration = configuration.values;
         }

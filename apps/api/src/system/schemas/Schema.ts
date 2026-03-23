@@ -3,7 +3,7 @@ import type { FieldPosition, ISchema, ISchemaValidationOptions } from "./ISchema
 import { ValidationMode } from "./ISchema.js";
 import Field from "../fields/Field.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import SchemaBase from "./SchemaBase.js";
+import SchemaBase, { type ISchemaOptions } from "./SchemaBase.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 import _ from 'lodash';
 import FieldHid from "../fields/fields/FieldHid.js";
@@ -16,9 +16,7 @@ import ValidationError from "./ValidationError.js";
  * @class Schema
  * @extends {SchemaBase}
  */
-export interface ISchemaOptions {
-    generateHid?: boolean;
-}
+
 
 export default class Schema extends SchemaBase {
 

@@ -116,7 +116,7 @@ export default class MenuSchema extends Schema {
                     ]
                 },
             }
-        }));
+        }, { generateHid: true }));
     }
 
     /**

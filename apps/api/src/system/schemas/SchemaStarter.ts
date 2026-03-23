@@ -2,7 +2,7 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IField } from "../fields/Field.js";
 import type { FieldPosition, ISchema } from "./ISchema.js";
-import SchemaBase from "./SchemaBase.js";
+import SchemaBase, { type ISchemaOptions } from "./SchemaBase.js";
 import Joi from "joi";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import BaseCollection from "../fields/BaseCollection.js";
@@ -27,10 +27,19 @@ export default class SchemaStarter extends SchemaBase {
      * @param {Joi.ObjectSchema} joi takes a joi object to declare the schema structure
      * @memberof SchemaStarter
      */
-    constructor (name: string, joi: Joi.ObjectSchema) {
-        super(name);
+    constructor (name: string, joi: Joi.ObjectSchema, options?: ISchemaOptions) {
+        super(name, options);
+        const generateHid = options?.generateHid ?? true;
+
+        const fieldHid = Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/);
+
+        if (generateHid) {
+            fieldHid.default(new HerpId(name).toString()).required();
+        }
+
+
         this.validationObject = joi.keys({
-            _hid: Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/).default(new HerpId(name).toString()).required(),
+            _hid: fieldHid,
         });
     }
 

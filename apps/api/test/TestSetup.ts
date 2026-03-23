@@ -5,14 +5,16 @@ import BundleService from "../src/system/bundles/BundleService";
 import ConfigurationDAO from "../src/system/configurations/ConfigurationDAO";
 import EntityService from "../src/system/entities/EntityService";
 import FieldService from "../src/system/fields/FieldService";
-import { IValues } from "../src/system/fields/BaseCollection";
+import type { IValues } from "../src/system/fields/BaseCollection";
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import MongoAdapter from "../src/adapters/MongoAdapter";
 import * as Mongoose from 'mongoose';
 import ContentService from "../src/system/content/ContentService";
-import User, { IUser } from "../src/system/user/User";
+import User from "../src/system/user/User";
+import type { IUser } from "../src/system/user/User";
 import  "../src/system/content/ContentSchema";
-import Role, { IRole } from "../src/system/user/Role";
+import Role from "../src/system/user/Role";
+import type { IRole } from "../src/system/user/Role";
 import contentSystemConfiguration from "../src/system/content/ContentSystemConfigurations";
 import layoutSystemConfiguration from "../src/system/layout/LayoutSystemConfigurations";
 import userSystemConfiguration from "../src/system/user/UserSystemConfigurations";
@@ -22,6 +24,7 @@ import { nodeTypeMetaSystemConfiguration } from "../src/system/workflows/nodes/n
 import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
 import FieldWidgetService from "../src/system/fieldWidgets/FieldWidgetService";
 import FieldWidgetTypeService from "../src/system/fieldWidgets/FieldWidgetTypeService";
+import MigrationService from "../src/system/migrations/MigrationService";
 import * as chalk from 'chalk';
 
 export default class TestSetup {
@@ -120,6 +123,10 @@ export default class TestSetup {
         // Disable ConfigurationDao to prevent saving configuration files to test system
         this.spy(ConfigurationDAO.getInstance(), "set");
         this.mocks?.ConfigurationDAO?.set?.mockImplementation(async () => {});
+
+        // Mock MigrationService to avoid file system access in tests
+        this.spy(MigrationService.getInstance(), "createAndApplyMigration");
+        this.mocks?.MigrationService?.createAndApplyMigration?.mockImplementation(async () => {});
         
         
         // Disable configurations from configuration files.
@@ -160,8 +167,8 @@ export default class TestSetup {
 
         
         if (!this._disabledSystemConfigurations) {
-            await BundleService.getInstance().init();
             await FieldService.getInstance().init();
+            await BundleService.getInstance().init();
             await FieldWidgetTypeService.getInstance().init();
             await FieldWidgetService.getInstance().init();
             await EntityService.getInstance().init();

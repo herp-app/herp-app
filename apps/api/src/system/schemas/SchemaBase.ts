@@ -13,13 +13,19 @@ import ValidationError from "./ValidationError.js";
  * @abstract
  * @class SchemaBase
  */
+
+export interface ISchemaOptions {
+    generateHid?: boolean;
+}
+
+
 export default abstract class SchemaBase {
 
     protected _fields: {[key: string]: Field} = {};
     public path: FieldPath = [];
     private _name: string;
 
-    constructor(name: string) {
+    constructor(name: string, options?: ISchemaOptions) {
         this._name = name;
     }
 
