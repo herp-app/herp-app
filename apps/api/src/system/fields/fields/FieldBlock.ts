@@ -25,7 +25,7 @@ import FieldReference from './FieldReference.js';
 import FieldReferenceMultiple from './FieldReferenceMultiple.js';
 import ReferenceValue from './ReferenceValue.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
-import type Schema from '../../schemas/Schema.js';
+import Schema from '../../schemas/Schema.js';
 
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
     bundle: string | ReferenceValue<"Bundle">;
