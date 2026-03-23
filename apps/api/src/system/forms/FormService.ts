@@ -42,7 +42,7 @@ class FormService {
         const configurationService = ConfigurationService.getInstance();
         const configForms = await configurationService.getConfigurationsByType("form");
         for (const configuration of configForms) {
-            setConfiguration<IForm, FormSchema, Form>(
+            await setConfiguration<IForm, FormSchema, Form>(
                 configuration as IForm,
                 SchemaService.getInstance().getSchema("form") as FormSchema,
                 this.forms,

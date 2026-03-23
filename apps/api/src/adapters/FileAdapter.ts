@@ -324,7 +324,7 @@ class FileAdapter {
             if (oldFileContents.length > 1) {
                 const fileContentToChange = oldFileContents.findIndex((oldFileContent) => {
                     return identifier.every((currentIdentifier) => {
-                        return oldFileContent.data[currentIdentifier] === data[currentIdentifier];
+                        return oldFileContent.data[currentIdentifier]?.toString() === data[currentIdentifier]?.toString();
                     });
                 });
                 if (fileContentToChange !== -1) {

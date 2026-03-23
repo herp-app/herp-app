@@ -46,7 +46,7 @@ class FieldWidgetService {
         const configurationService = ConfigurationService.getInstance();
         const configFieldWidgets = await configurationService.getConfigurationsByType("fieldWidget");
         for (const configuration of configFieldWidgets) {
-            setConfiguration<IFieldWidget, FieldWidgetSchema, FieldWidget>(configuration as IFieldWidget, new FieldWidgetSchema(), this._widgets, widget => widget.name === configuration.name && widget.bundle.toString() === configuration.bundle);
+            await setConfiguration<IFieldWidget, FieldWidgetSchema, FieldWidget>(configuration as IFieldWidget, new FieldWidgetSchema(), this._widgets, widget => widget.name === configuration.name && widget.bundle.toString() === configuration.bundle);
         }
     }
 

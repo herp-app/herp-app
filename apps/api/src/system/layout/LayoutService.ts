@@ -49,14 +49,14 @@ class LayoutService {
         const configurationService = ConfigurationService.getInstance();
         const configLayouts = await configurationService.getConfigurationsByType("layout");
         for (const configuration of configLayouts) {
-            setConfiguration<ILayout, LayoutSchema, Layout>(configuration as ILayout, new LayoutSchema(), this._layouts, layout => layout.name === configuration.name && layout.bundle.toString() === configuration.bundle);
+            await setConfiguration<ILayout, LayoutSchema, Layout>(configuration as ILayout, new LayoutSchema(), this._layouts, layout => layout.name === configuration.name && layout.bundle.toString() === configuration.bundle);
         }
 
 
         // Load layoutEmbedded from configurations
         const configLayoutEmbedded = await configurationService.getConfigurationsByType("layoutEmbedded");
         for (const configuration of configLayoutEmbedded) {
-            setConfiguration<ILayoutEmbedded, LayoutEmbeddedSchema, LayoutEmbedded>(configuration as ILayoutEmbedded, new LayoutEmbeddedSchema(), this._embedded, embedded => embedded.name === configuration.name && embedded.bundle.toString() === configuration.bundle);
+            await setConfiguration<ILayoutEmbedded, LayoutEmbeddedSchema, LayoutEmbedded>(configuration as ILayoutEmbedded, new LayoutEmbeddedSchema(), this._embedded, embedded => embedded.name === configuration.name && embedded.bundle.toString() === configuration.bundle);
         }
     }
 
@@ -78,7 +78,21 @@ class LayoutService {
     }
 
 
+    /**
+     * Returns true if a layout belongs to the system bundle and must not be modified.
+     */
+    private _isSystemLayout(layout: Layout | ILayout): boolean {
+        const bundle = ('bundle' in layout && typeof layout.bundle === 'string')
+            ? layout.bundle
+            : layout.bundle?.toString();
+        return bundle === 'Bundle.60225c7f7b6d3248e45a5f00' && !!(layout as any).template;
+    }
+
     public async createLayout(layoutConfiguration: ILayout, source: string = 'system'): Promise<Layout> {
+        if (this._isSystemLayout(layoutConfiguration)) {
+            throw new Error(`Cannot create a layout with the system bundle. System layouts are read-only.`);
+        }
+
         const schema = new LayoutSchema();
         const newLayout = schema.build(layoutConfiguration);
 
@@ -120,6 +134,10 @@ class LayoutService {
 
         if (existingLayoutArrayIndex < 0) {
             throw new Error(`The Layout ${layoutConfiguration.name} with the id ${id} does not exist.`);
+        }
+
+        if (this._isSystemLayout(this._layouts[existingLayoutArrayIndex].values)) {
+            throw new Error(`Cannot update system layout "${this._layouts[existingLayoutArrayIndex].name}". System layouts are read-only.`);
         }
 
         this._layouts[existingLayoutArrayIndex] = this._layouts[existingLayoutArrayIndex].schema.build(layoutConfiguration, this._layouts[existingLayoutArrayIndex].values);

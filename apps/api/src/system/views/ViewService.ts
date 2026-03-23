@@ -39,7 +39,7 @@ class ViewService {
         const configurationService = ConfigurationService.getInstance();
         const configViews = await configurationService.getConfigurationsByType("view");
         for (const configuration of configViews) {
-            setConfiguration<IView, ViewSchema, View>(
+            await setConfiguration<IView, ViewSchema, View>(
                 configuration as IView,
                 SchemaService.getInstance().getSchema("view") as ViewSchema,
                 this._views,

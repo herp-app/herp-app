@@ -48,7 +48,7 @@ class PersonaService {
         const configurationService = ConfigurationService.getInstance();
         const configPersonas = await configurationService.getConfigurationsByType("persona");
         for (const configuration of configPersonas) {
-            setConfiguration<IPersona, PersonaSchema, Persona>(
+            await setConfiguration<IPersona, PersonaSchema, Persona>(
                 configuration as IPersona,
                 new PersonaSchema(),
                 this.personas,

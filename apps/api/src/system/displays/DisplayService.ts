@@ -41,7 +41,7 @@ class DisplayService {
         const configurationService = ConfigurationService.getInstance();
         const configDisplays = await configurationService.getConfigurationsByType("display");
         for (const configuration of configDisplays) {
-            setConfiguration<IDisplay, DisplaySchema, Display>(configuration as IDisplay, new DisplaySchema(), this._displays, display => display.name === configuration.name && display.bundle.toString() === configuration.bundle);
+            await setConfiguration<IDisplay, DisplaySchema, Display>(configuration as IDisplay, new DisplaySchema(), this._displays, display => display.name === configuration.name && display.bundle.toString() === configuration.bundle);
         }
     }
 

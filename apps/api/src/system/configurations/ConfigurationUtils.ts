@@ -5,7 +5,7 @@ import _ from 'lodash';
 import ConfigurationDAO from "./ConfigurationDAO.js";
 import { consoleLog } from "../utils/helper.js";
 
-export function setConfiguration<T extends IValues, S extends Schema,  O extends BaseCollection>(configuration: T, schema: S, list: Array<O>, matcher: (item: O) => boolean): O {
+export async function setConfiguration<T extends IValues, S extends Schema,  O extends BaseCollection>(configuration: T, schema: S, list: Array<O>, matcher: (item: O) => boolean): Promise<O> {
     let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
     let outputConfiguration = configuration;
 
@@ -25,13 +25,13 @@ export function setConfiguration<T extends IValues, S extends Schema,  O extends
         if (existingArrayIndex >= 0) {
             list[existingArrayIndex] = list[existingArrayIndex].schema.build(outputConfiguration, list[existingArrayIndex].values) as O;
             if (saveBack) {
-                ConfigurationDAO.getInstance().set(list[existingArrayIndex].values);
+                await ConfigurationDAO.getInstance().set(list[existingArrayIndex].values);
             }
             return list[existingArrayIndex];
         } else {
                 list.push(output);
                 if (saveBack) {
-                    ConfigurationDAO.getInstance().set(output.values);
+                    await ConfigurationDAO.getInstance().set(output.values);
                 }
                 return output;
         }

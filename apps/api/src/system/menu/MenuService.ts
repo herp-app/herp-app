@@ -49,7 +49,7 @@ class MenuService {
         const configurationService = ConfigurationService.getInstance();
         const configMenus = await configurationService.getConfigurationsByType("menu");
         for (const configuration of configMenus) {
-            setConfiguration<IMenu, MenuSchema, Menu>(
+            await setConfiguration<IMenu, MenuSchema, Menu>(
                 configuration as IMenu,
                 new MenuSchema(),
                 this.menus,

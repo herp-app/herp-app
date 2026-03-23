@@ -78,7 +78,7 @@ class EntityService {
                     ...this._systemFields,
                 }
             };
-            setConfiguration<IEntity, EntitySchema, Entity>(
+            await setConfiguration<IEntity, EntitySchema, Entity>(
                 entityConfig,
                 SchemaService.getInstance().getSchema("entity") as EntitySchema,
                 this.entities,

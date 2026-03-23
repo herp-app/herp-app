@@ -110,11 +110,11 @@ class ConfigurationDAO {
 
         const fileToUpdate = this._configurationFiles.find((file) => {
             return identifiers.every((identifier) => {
-                return file.data[identifier] === data[identifier];
+                return file.data[identifier]?.toString() === data[identifier]?.toString();
             });
         });
         if (fileToUpdate !== undefined) {
-            this._fileAdapter.writeFile(
+            await this._fileAdapter.writeFile(
                 data,
                 fileToUpdate.path,
                 fileToUpdate.filename,
@@ -125,7 +125,7 @@ class ConfigurationDAO {
         } else {
             if (data?.bundle === undefined) {
                 // data is a bundle
-                this._fileAdapter.writeFile(
+                await this._fileAdapter.writeFile(
                     data,
                     this._configurationDir + '/' + data.name,
                     data[identifiers[0]] as string + '.' + data[identifiers[1]] as string,
@@ -139,7 +139,7 @@ class ConfigurationDAO {
                 const bundleName = resolvedBundle ? resolvedBundle.name : "unknown";
                 const configType = data[identifiers[2]] as string;
                 const typeDir = pluralizeType(configType);
-                this._fileAdapter.writeFile(
+                await this._fileAdapter.writeFile(
                     data,
                     this._configurationDir + '/' + bundleName + '/' + typeDir,
                     data[identifiers[1]] as string + '.' + configType,

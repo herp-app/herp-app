@@ -52,7 +52,7 @@ class BundleService {
             const configurationService = ConfigurationService.getInstance();
             const configBundles = await configurationService.getConfigurationsByType("bundle");
             for (const configuration of configBundles) {
-                setConfiguration<IBundle, BundleSchema, Bundle>(
+                await setConfiguration<IBundle, BundleSchema, Bundle>(
                     configuration as IBundle,
                     SchemaService.getInstance().getSchema("bundle") as BundleSchema,
                     this.bundles,

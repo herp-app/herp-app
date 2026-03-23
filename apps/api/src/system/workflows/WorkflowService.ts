@@ -31,7 +31,7 @@ class WorkflowService {
         const workflowConfigs = await ConfigurationService.getInstance().getConfigurationsByType('workflow');
 
         for (const workflowConfig of workflowConfigs) {
-            setConfiguration<IWorkflow, WorkflowSchema, Workflow>(
+            await setConfiguration<IWorkflow, WorkflowSchema, Workflow>(
                 workflowConfig as IWorkflow,
                 new WorkflowSchema(),
                 this._workflows,

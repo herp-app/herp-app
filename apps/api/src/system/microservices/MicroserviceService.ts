@@ -52,7 +52,7 @@ class MicroserviceService {
         const configurationService = ConfigurationService.getInstance();
         const configMicroservice = await configurationService.getConfigurationsByType('microservice');
         for (const configuration of configMicroservice) {
-            setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
+            await setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
                 configuration as IMicroservice,
                 new MicroserviceSchema(),
                 this._microservices,
@@ -171,7 +171,7 @@ class MicroserviceService {
         const newMicroservice = microservice.values;
         newMicroservice.installationChecksum = this._installationChecksum(result);
 
-        setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
+        await setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
             newMicroservice,
             new MicroserviceSchema(),
             this._microservices,
