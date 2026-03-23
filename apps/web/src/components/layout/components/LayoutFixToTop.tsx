@@ -1,5 +1,4 @@
 import { Box } from "@mui/material";
-import type { ILayoutComponentFixToTop } from "herp-types";
 import { useEffect, useRef, useState } from "react";
 
 const regex = /(auto|scroll)/;
@@ -23,8 +22,9 @@ const scrollparent = (node: Element): Element =>
 
 
 type Props = {
-    children: React.ReactNode,
-} & ILayoutComponentFixToTop;
+    children: React.ReactNode;
+    enable: boolean;
+};
 
 export default function LayoutFixToTop(props: Props) {
 

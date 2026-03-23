@@ -29,13 +29,13 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
         adornments.endAdornment = <InputAdornment position="end">{field.options.suffix}</InputAdornment>;
     }
 
-    const maxLength: number = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration.maxLength ? widget.configuration.maxLength : -1;
+    const maxLength: number = isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.maxLength ? widget.configuration.maxLength : -1;
     
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
         <HtmlComment text="Input Widget: FieldStringDefault" />
         <TextField
             id={field._hid.toString()}
-            label={isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration.hideLabel ? null : t(field.label)}
+            label={isOfType<IFieldWidget>(widget, "widgetType") && widget?.configuration?.hideLabel ? null : t(field.label)}
             required={field.optional ? false : true}
             disabled={updating && field.protected}
             error={errorShow && error ? true : false}

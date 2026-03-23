@@ -4,8 +4,8 @@ import LayoutRegion from './LayoutRegion';
 import LayoutTabs from './LayoutTabs';
 import LayoutFieldset from './LayoutFieldset';
 import LayoutFixToTop from './LayoutFixToTop';
-import LayoutCollapse from './LayoutCollapse';
 import { getGap } from './layoutUtils';
+import LayoutCollapse from './LayoutCollapse';
 
 type Props = {
     element: ILayoutElement;

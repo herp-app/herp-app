@@ -50,7 +50,7 @@ function CollapseWithErrors({ title, defaultOpen, region, slotMap }: CollapseWit
     }, [formState, childrenFieldPath]);
 
     return (
-        <LayoutFieldsetRaw _hid="" label={title} collapsed={!defaultOpen} errors={errors}>
+        <LayoutFieldsetRaw _hid="" label={title} collapsed={!defaultOpen} errors={errors} labelComponent="subtitle1">
             <LayoutRegion region={region} slotMap={slotMap} />
         </LayoutFieldsetRaw>
     );

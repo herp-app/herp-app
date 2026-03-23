@@ -1,10 +1,9 @@
 import type { IconButtonProps } from '@mui/material/IconButton';
-import type { ILayoutComponentFieldset } from 'herp-types';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Collapse from '@mui/material/Collapse';
 import { styled } from '@mui/material/styles';
 import IconButton from '@mui/material/IconButton';
-import { Box, Chip, Typography } from "@mui/material";
+import { Box, Chip, Typography, type TypographyOwnProps } from "@mui/material";
 import { useEffect,  useMemo,  useState } from "react";
 import T from "../../translation/Translation";
 import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from "../LayoutFormInfoContext";
@@ -27,8 +26,11 @@ interface ExpandMoreProps extends IconButtonProps {
 
 
 type Props = {
-    children: React.ReactNode,
-} & ILayoutComponentFieldset;
+    children: React.ReactNode;
+    _hid: string;
+    label: string;
+    collapsed?: boolean;
+};
 
 export default function LayoutFieldset(props: Props) {
 
@@ -74,9 +76,13 @@ function Fieldset(props: Props) {
 type FieldsetRawProps = {
     errors?: number;
     children: React.ReactNode;
-} & ILayoutComponentFieldset;
+    labelComponent?: TypographyOwnProps["variant"];
+    _hid: string;
+    label: string;
+    collapsed?: boolean;
+};
 export function LayoutFieldsetRaw(props: FieldsetRawProps) {
-    const {errors, collapsed, children, label} = props;
+    const {errors, collapsed, children, label, labelComponent} = props;
     const [expanded, setExpanded] = useState<boolean>(collapsed !== undefined ? !collapsed : true);
     
     const handleExpandClick = () => {
@@ -101,7 +107,7 @@ export function LayoutFieldsetRaw(props: FieldsetRawProps) {
         >
             <ExpandMoreIcon />
         </ExpandMore>
-        <Typography variant="h5"><T>{label}</T></Typography>
+        <Typography variant={labelComponent ?? "h5"}><T>{label}</T></Typography>
         {!!errors && errors > 0 && <Chip label={errors} size="small" color="error" sx={{ml: 2}} /> }
         <Box sx={{flexGrow: 1}}></Box>
     </Box>
