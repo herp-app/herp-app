@@ -18,6 +18,13 @@ import {
     LayoutStateContext,
     LayoutDispatchContext,
 } from '../layouts/LayoutDesignerContext';
+import {
+    ElementPlacerStateContext,
+    ElementPlacerDispatchContext,
+    type IElementPlacerContextState,
+    type ElementPlacerAction,
+    type IPlacedElement,
+} from '../element-placer/ElementPlacerContext';
 import { formDesignerHistoryReducer } from './formDesignerReducer';
 
 // Re-export for consumers
@@ -25,7 +32,7 @@ export { resolveElementWithParent } from './formDesignerReducer';
 
 // ── Types ─────────────────────────────────────────────────────────────
 
-export interface IFormDesignerFieldConfiguration<F extends IField = IField> {
+export interface IFormDesignerFieldConfiguration<F extends IField = IField> extends IPlacedElement {
     configuration: F;
     id: string;
     isNew?: boolean;
@@ -230,14 +237,89 @@ function FormDesignerProvider({ children, ...props }: {
     // Bridge layout contexts so all layout components work unchanged
     const layoutState = extractLayoutView(exposedState);
 
+    // Bridge ElementPlacer contexts so ElementPlacer UI components work inside FormDesigner
+    const elementPlacerState: IElementPlacerContextState<IFormDesignerFieldConfiguration> = {
+        root: exposedState.root,
+        layoutMeta: exposedState.layoutMeta,
+        elements: exposedState.elements,
+        slotAssignments: exposedState.slotAssignments,
+        templateLayoutHid: exposedState.activeSubLayout
+            ? exposedState.subLayouts[exposedState.activeSubLayout]?.templateLayoutHid
+            : exposedState.templateLayoutHid,
+        templateLayoutLabel: exposedState.activeSubLayout
+            ? exposedState.subLayouts[exposedState.activeSubLayout]?.templateLayoutLabel
+            : exposedState.templateLayoutLabel,
+        layoutSchema: exposedState.layoutSchema,
+        selectedPath: exposedState.selectedPath,
+        editElementId: exposedState.editFieldById,
+        advancedMode: exposedState.advancedMode,
+        canUndo: exposedState.canUndo,
+        canRedo: exposedState.canRedo,
+    };
+
+    // Translate ElementPlacer actions → FormDesigner actions
+    const elementPlacerDispatch = useCallback((action: ElementPlacerAction<IFormDesignerFieldConfiguration>) => {
+        switch (action.type) {
+            case 'PLACED_SET':
+                historyDispatch({ type: 'FIELD_SET', field: action.element });
+                break;
+            case 'PLACED_UPDATE':
+                historyDispatch({ type: 'FIELD_CONFIG_UPDATE', id: action.id, configuration: action.data as Partial<IField> });
+                break;
+            case 'PLACED_DELETE':
+                historyDispatch({ type: 'FIELD_DELETE', id: action.id });
+                break;
+            case 'SLOT_ASSIGN':
+                historyDispatch({ type: 'SLOT_ASSIGN', slotId: action.slotId, fieldId: action.elementId, index: action.index });
+                break;
+            case 'SLOT_UNASSIGN':
+                historyDispatch({ type: 'SLOT_UNASSIGN', slotId: action.slotId, fieldId: action.elementId });
+                break;
+            case 'SLOT_REORDER':
+                historyDispatch({ type: 'SLOT_REORDER', slotId: action.slotId, fieldId: action.elementId, toIndex: action.toIndex });
+                break;
+            case 'SLOT_MOVE':
+                historyDispatch({ type: 'SLOT_MOVE_FIELD', fieldId: action.elementId, fromSlotId: action.fromSlotId, toSlotId: action.toSlotId, toIndex: action.toIndex });
+                break;
+            case 'EDIT_ELEMENT':
+                historyDispatch({ type: 'EDIT_FIELD', id: action.id });
+                break;
+            case 'CLOSE_EDIT_ELEMENT':
+                historyDispatch({ type: 'CLOSE_EDIT_FIELD' });
+                break;
+            // Layout actions pass through directly
+            case 'ELEMENT_ADD':
+            case 'ELEMENT_REMOVE':
+            case 'ELEMENT_MOVE':
+            case 'ELEMENT_UPDATE':
+            case 'REGION_UPDATE':
+            case 'ROOT_UPDATE':
+            case 'META_UPDATE':
+            case 'SELECT':
+            case 'DESELECT':
+            case 'SET_SCHEMA':
+            case 'TOGGLE_ADVANCED':
+            case 'UNDO':
+            case 'REDO':
+            case 'SET_LAYOUT_TEMPLATE':
+            case 'CLEAR_LAYOUT_TEMPLATE':
+                historyDispatch(action);
+                break;
+        }
+    }, [historyDispatch]);
+
     return (
         <FormDesignerStateContext.Provider value={exposedState}>
             <FormDesignerDispatchContext.Provider value={historyDispatch}>
-                <LayoutStateContext.Provider value={layoutState}>
-                    <LayoutDispatchContext.Provider value={historyDispatch as any}>
-                        {children}
-                    </LayoutDispatchContext.Provider>
-                </LayoutStateContext.Provider>
+                <ElementPlacerStateContext.Provider value={elementPlacerState}>
+                    <ElementPlacerDispatchContext.Provider value={elementPlacerDispatch as (action: ElementPlacerAction) => void}>
+                        <LayoutStateContext.Provider value={layoutState}>
+                            <LayoutDispatchContext.Provider value={historyDispatch as any}>
+                                {children}
+                            </LayoutDispatchContext.Provider>
+                        </LayoutStateContext.Provider>
+                    </ElementPlacerDispatchContext.Provider>
+                </ElementPlacerStateContext.Provider>
             </FormDesignerDispatchContext.Provider>
         </FormDesignerStateContext.Provider>
     );
