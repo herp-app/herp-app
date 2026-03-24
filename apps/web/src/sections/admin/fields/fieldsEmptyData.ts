@@ -70,6 +70,17 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string) {
                     type: "",
                 }
             };
+        case "keyValue":
+            return {
+                _hid:  generateTemporaryHid("Field_reference"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Field Reference",
+                name: "newField",
+                type:  "field",
+                optional: false,
+                items: {},
+            };
         case "string":
         case "date":
         case "number":

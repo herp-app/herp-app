@@ -1,32 +1,61 @@
-import type { IFieldsInputWidgetProps, IFieldMultiple, ISchema, IValues } from 'herp-types';
+import type { IFieldsInputWidgetProps, ISchema, IValues } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, List, ListItemButton, ListItemText, ListSubheader, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import CheckIcon from '@mui/icons-material/Check';
 import LockIcon from '@mui/icons-material/Lock';
-import React, { useCallback, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useRef, useState } from 'react';
 import useContent from '../../../../utils/useContent';
 import { getHid } from '../../../../utils/helper';
 import T from '../../../../components/translation/Translation';
 import { useFormDesignerState, useFormDesignerDispatch } from './FormDesignerContext';
-import { getInputWidgetById } from '../../../../components/fields/inputWidgets';
-import { getDisplayWidgetById } from '../../../../components/fields/displayWidgets';
 import Form from '../../../../components/forms/Form';
+import WidgetPreview, { type WidgetTypeEntry } from './WidgetPreview';
 
-interface WidgetTypeEntry {
-    _hid: string;
-    name: string;
-    label: string;
-    description?: string;
-    widgetType: 'input' | 'display';
-    forFieldsOf: string;
-    multiple?: boolean;
-    configurationSchema?: ISchema;
-    exampleConfiguration?: IValues;
-}
+/**
+ * Context to override which field the WidgetChooser operates on.
+ * Used when rendering widget choosers for the items field inline within
+ * the multiple field's edit panel.
+ */
+export const WidgetChooserFieldContext = React.createContext<string | undefined>(undefined);
+
+/**
+ * When true, the widget chooser renders as disabled with an info message.
+ * Used when the items field is a child of a multiple field — widget selection
+ * is managed from the parent multiple field's edit panel instead.
+ */
+export const WidgetChooserLockedContext = React.createContext<boolean>(false);
 
 type WidgetChooserMode = 'input' | 'display';
+
+/**
+ * Build a widget value object for dispatching into the FormDesigner state.
+ * Shared between WidgetChooser and test harness to ensure identical behavior.
+ */
+export function buildWidgetValue(opts: {
+    existingHid?: string;
+    fieldName?: string;
+    fieldBundle?: string;
+    widgetTypeName: string;
+    widgetTypeLabel: string;
+    widgetTypeHid: string;
+    configuration?: IValues;
+}) {
+    // Compose unique name from fieldName + widgetTypeName to avoid file collisions
+    const name = opts.fieldName
+        ? `${opts.fieldName}${opts.widgetTypeName.charAt(0).toUpperCase()}${opts.widgetTypeName.slice(1)}`
+        : opts.widgetTypeName;
+    return {
+        _hid: opts.existingHid ?? '',
+        type: 'fieldWidget' as const,
+        bundle: opts.fieldBundle ?? 'Bundle.60225c7f7b6d3248e45a5f00',
+        name,
+        label: opts.widgetTypeLabel,
+        widgetType: opts.widgetTypeHid,
+        configuration: opts.configuration ?? {} as IValues,
+    };
+}
 
 // Modal-internal state for the selected widget type + its configuration
 interface ModalSelection {
@@ -41,20 +70,26 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
     const configActionRef = useRef<FormActionRef>(null);
 
     // Get the field type being edited from the form designer state
+    // WidgetChooserFieldContext allows overriding which field we operate on
+    // (used when rendering widget choosers for the items field inline)
+    const contextFieldId = useContext(WidgetChooserFieldContext);
     const { editFieldById, elements, subSlotAssignments, widgets } = useFormDesignerState();
     const designerDispatch = useFormDesignerDispatch();
-    const fieldToEdit = elements.find(e => e.id === editFieldById);
+    const effectiveFieldId = contextFieldId ?? editFieldById;
+    const fieldToEdit = elements.find(e => e.id === effectiveFieldId);
     const editingFieldType = fieldToEdit?.configuration?.fieldType;
 
-    // For multiple fields: find the items child's field type
-    const itemsFieldType = useMemo(() => {
+    // For multiple fields: find the items child's field type and configuration
+    const itemsInfo = useMemo(() => {
         if (editingFieldType !== 'multiple' || !fieldToEdit) return undefined;
         const fieldHid = fieldToEdit.configuration._hid.toString();
         const itemsSlot = subSlotAssignments[fieldHid]?.['items'];
         const itemsId = itemsSlot?.[0];
         const itemsElement = itemsId ? elements.find(e => e.id === itemsId) : undefined;
-        return itemsElement?.configuration?.fieldType;
+        if (!itemsElement) return undefined;
+        return { fieldType: itemsElement.configuration.fieldType, configuration: itemsElement.configuration };
     }, [editingFieldType, fieldToEdit, subSlotAssignments, elements]);
+    const itemsFieldType = itemsInfo?.fieldType;
 
     // Check if this field is a child of a multiple field and get parent's widget type HID
     const parentMultipleInfo = useMemo(() => {
@@ -113,31 +148,10 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
         return parentWt?.multiple === true;
     }, [parentMultipleInfo, parentWidgetTypeResponse]);
 
-    // If controlled by parent multiple's widget, show disabled state
-    if (isControlledByParent) {
-        return (
-            <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
-                    <T>{field.label}</T>
-                </Typography>
-                <Box sx={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
-                    p: 1,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    borderRadius: 1,
-                    bgcolor: 'action.disabledBackground',
-                }}>
-                    <LockIcon fontSize="small" sx={{ color: 'text.disabled' }} />
-                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
-                        <T>Widget is controlled by the multiple field</T>
-                    </Typography>
-                </Box>
-            </Box>
-        );
-    }
+    // Locked via context (items field edited directly — widgets managed from parent)
+    const isLockedByContext = useContext(WidgetChooserLockedContext);
+    console.log("Locked", "parent", isControlledByParent, "by context", isLockedByContext);
+    const isLocked = isControlledByParent || isLockedByContext;
 
     // Combine both lists for the modal
     const allWidgetTypes = useMemo(() => {
@@ -183,7 +197,6 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
     }, []);
 
     const handleSelectWidgetType = useCallback((wt: WidgetTypeEntry) => {
-        // When switching widget type, preserve config only if same type as current value
         const isSameAsCurrent = currentWidgetTypeHid === getHid(wt._hid);
         setSelection({
             widgetType: wt,
@@ -197,43 +210,71 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
         setSelection(prev => prev ? { ...prev, configuration: changedValues } : prev);
     }, []);
 
+    const configKey = mode === 'input' ? 'defaultInputWidget' : 'defaultDisplayWidget';
+
     const handleConfirm = useCallback(() => {
         if (!selection) {
-            // "Default" selected — clear widget
             onChange(null);
             onBlur(null);
-            // Remove widget from context
-            if (editFieldById) {
-                designerDispatch({ type: 'WIDGET_REMOVE', key: `${editFieldById}:${mode}` });
+            if (effectiveFieldId) {
+                designerDispatch({ type: 'WIDGET_REMOVE', key: `${effectiveFieldId}:${mode}` });
+                designerDispatch({
+                    type: 'FIELD_CONFIG_UPDATE',
+                    id: effectiveFieldId,
+                    configuration: { [configKey]: undefined },
+                });
             }
         } else {
-            const widgetValue = {
-                _hid: value?._hid ?? '',
-                type: 'fieldWidget' as const,
-                bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
-                name: selection.widgetType.name,
-                label: selection.widgetType.label,
-                widgetType: selection.widgetType._hid,
-                configuration: selection.configuration ?? {},
-            };
+            const widgetValue = buildWidgetValue({
+                existingHid: value?._hid ?? '',
+                fieldName: fieldToEdit?.configuration?.name,
+                fieldBundle: fieldToEdit?.configuration?.bundle,
+                widgetTypeName: selection.widgetType.name,
+                widgetTypeLabel: selection.widgetType.label,
+                widgetTypeHid: selection.widgetType._hid,
+                configuration: selection.configuration,
+            });
             onChange(widgetValue);
             onBlur(widgetValue);
-            // Store full widget in context for canvas rendering
-            if (editFieldById) {
+            if (effectiveFieldId) {
                 designerDispatch({
                     type: 'WIDGET_SET',
-                    key: `${editFieldById}:${mode}`,
+                    key: `${effectiveFieldId}:${mode}`,
                     widget: widgetValue,
+                });
+                designerDispatch({
+                    type: 'FIELD_CONFIG_UPDATE',
+                    id: effectiveFieldId,
+                    configuration: { [configKey]: widgetValue },
                 });
             }
         }
         handleClose();
-    }, [selection, value, onChange, onBlur, handleClose, editFieldById, mode, designerDispatch]);
+    }, [selection, value, onChange, onBlur, handleClose, effectiveFieldId, mode, designerDispatch, configKey]);
 
     const hasConfigSchema = selection?.widgetType.configurationSchema
         && Object.keys(selection.widgetType.configurationSchema).length > 0;
 
     const hasMultipleSection = editingFieldType === 'multiple' && multipleWidgetTypes.length > 0;
+
+    if (isLocked) {
+        return (
+            <Box sx={{ my: 1 }}>
+                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                    <T>{field.label}</T>
+                </Typography>
+                <Button
+                    variant="outlined"
+                    size="small"
+                    startIcon={<LockIcon />}
+                    disabled
+                    sx={{ textTransform: 'none', justifyContent: 'flex-start', width: '100%' }}
+                >
+                    <T>Widget of this field is managed by the multiple field</T>
+                </Button>
+            </Box>
+        );
+    }
 
     return (
         <>
@@ -285,7 +326,7 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
 
                                 <Divider sx={{ my: 1 }} />
 
-                                {/* Regular widget types (for the field itself) */}
+                                {/* Regular widget types */}
                                 {widgetTypes.map((wt) => {
                                     const wtHid = getHid(wt._hid);
                                     const isActive = currentWidgetTypeHid === wtHid;
@@ -309,7 +350,7 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
                                     );
                                 })}
 
-                                {/* Multiple:true widget types (combined widgets that control both multiple + items) */}
+                                {/* Combined multiple widget types */}
                                 {hasMultipleSection && (
                                     <>
                                         <Divider sx={{ my: 1 }} />
@@ -374,6 +415,7 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
                                         <WidgetPreview
                                             widgetType={selection.widgetType}
                                             fieldToEdit={fieldToEdit?.configuration}
+                                            itemsConfiguration={itemsInfo?.configuration}
                                             configuration={selection.configuration}
                                         />
                                     </Box>
@@ -419,113 +461,6 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
                 </DialogActions>
             </Dialog>
         </>
-    );
-}
-
-// ── Error Boundary for Preview ──────────────────────────────────────
-
-class PreviewErrorBoundary extends React.Component<
-    { children: React.ReactNode; resetKey: string },
-    { error: string | null }
-> {
-    state = { error: null as string | null };
-
-    static getDerivedStateFromError(error: Error) {
-        return { error: error.message };
-    }
-
-    componentDidUpdate(prevProps: { resetKey: string }) {
-        if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
-            this.setState({ error: null });
-        }
-    }
-
-    render() {
-        if (this.state.error) {
-            return (
-                <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                    Preview not available — widget requires configuration
-                </Typography>
-            );
-        }
-        return this.props.children;
-    }
-}
-
-// ── Widget Preview ──────────────────────────────────────────────────
-
-function WidgetPreview({ widgetType, fieldToEdit, configuration }: {
-    widgetType: WidgetTypeEntry;
-    fieldToEdit?: IValues;
-    configuration: IValues;
-}) {
-    const [previewValue, setPreviewValue] = useState<unknown>(null);
-
-    // Use exampleConfiguration as fallback when configuration is empty
-    const effectiveConfiguration = useMemo(() => {
-        if (configuration && Object.keys(configuration).length > 0) return configuration;
-        return widgetType.exampleConfiguration ?? {};
-    }, [configuration, widgetType.exampleConfiguration]);
-
-    const mockField = useMemo(() => {
-        if (fieldToEdit) {
-            return { ...fieldToEdit };
-        }
-        return {
-            _hid: 'preview',
-            type: 'field' as const,
-            bundle: '',
-            name: 'preview',
-            fieldType: 'string' as const,
-            label: 'Preview Field',
-            description: '',
-            optional: true,
-        };
-    }, [fieldToEdit]);
-
-    const mockWidget = useMemo(() => ({
-        _hid: 'preview-widget',
-        type: 'fieldWidget' as const,
-        bundle: '',
-        name: widgetType.name,
-        label: widgetType.label,
-        widgetType: widgetType._hid,
-        configuration: effectiveConfiguration,
-    }), [effectiveConfiguration, widgetType]);
-
-    const WidgetComponent = useMemo(() => {
-        if (widgetType.widgetType === 'input') {
-            return getInputWidgetById(getHid(widgetType._hid));
-        } else {
-            return getDisplayWidgetById(getHid(widgetType._hid));
-        }
-    }, [widgetType]);
-
-    if (!WidgetComponent) {
-        return (
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                <T>Preview not available</T>
-            </Typography>
-        );
-    }
-
-    const resetKey = getHid(widgetType._hid) + JSON.stringify(configuration);
-
-    return (
-        <PreviewErrorBoundary resetKey={resetKey}>
-            <WidgetComponent
-                id="preview"
-                field={mockField}
-                value={previewValue}
-                initialValue={null}
-                path={['preview']}
-                onChange={setPreviewValue}
-                onBlur={() => {}}
-                onFocus={() => {}}
-                formConfiguration={{ mode: 'create' }}
-                widget={mockWidget}
-            />
-        </PreviewErrorBoundary>
     );
 }
 

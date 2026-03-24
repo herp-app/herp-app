@@ -1,23 +1,30 @@
 import type { IFormDesignerFieldConfiguration } from '../FormDesignerContext';
-import type { IFieldMultiple } from 'herp-types';
-import { useContext } from 'react';
-import { Box, Card, CardContent, FormHelperText, Typography } from '@mui/material';
+import type { IFieldDocument, IFieldMultiple } from 'herp-types';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
+import { getUntrackedObject } from 'react-tracked';
+import { Box, Card, CardContent, FormHelperText, IconButton, Tooltip, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import RepeatIcon from '@mui/icons-material/Repeat';
+import EditIcon from '@mui/icons-material/Edit';
+import VisibilityIcon from '@mui/icons-material/Visibility';
 import { useFormDesignerState } from '../FormDesignerContext';
 import { CanvasIdPrefixContext } from '../../layouts/LayoutDesignerCanvas';
 import FormDesignerFieldPreview from '../FormDesignerFieldPreview';
+import MultipleFieldPreview from '../../../../../components/fields/MultipleFieldPreview';
 
 type Props = {
     element: IFormDesignerFieldConfiguration<IFieldMultiple>;
 };
+
+type ViewMode = 'design' | 'preview';
 
 export default function FieldMultipleDesignerWidget({ element }: Props) {
     const field = element.configuration;
     const fieldHid = field._hid.toString();
     const { subSlotAssignments, elements } = useFormDesignerState();
     const prefix = useContext(CanvasIdPrefixContext);
+    const [viewMode, setViewMode] = useState<ViewMode>('design');
 
     // Find the items child field via subSlotAssignments
     const itemsSlot = subSlotAssignments[fieldHid]?.['items'];
@@ -32,26 +39,109 @@ export default function FieldMultipleDesignerWidget({ element }: Props) {
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 0.5 }}>
                     <RepeatIcon fontSize="small" sx={{ color: 'text.secondary' }} />
                     <Typography variant="subtitle2">{field.label}</Typography>
-                    <Typography variant="caption" sx={{ color: 'text.secondary', ml: 'auto' }}>
-                        Multiple
-                    </Typography>
+                    <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.25 }}>
+                        <Typography variant="caption" sx={{ color: 'text.secondary', mr: 0.5 }}>
+                            Multiple
+                        </Typography>
+                        {itemsElement && (
+                            <Tooltip title={viewMode === 'design' ? 'Preview' : 'Design'}>
+                                <IconButton
+                                    size="small"
+                                    onClick={(e) => { e.stopPropagation(); setViewMode(v => v === 'design' ? 'preview' : 'design'); }}
+                                    sx={{ p: 0.25 }}
+                                >
+                                    {viewMode === 'design'
+                                        ? <VisibilityIcon sx={{ fontSize: 16 }} />
+                                        : <EditIcon sx={{ fontSize: 16 }} />
+                                    }
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                    </Box>
                 </Box>
                 {field.description && (
                     <FormHelperText sx={{ ml: 0, mb: 1 }}>{field.description}</FormHelperText>
                 )}
 
-                {/* Items field drop zone / preview */}
-                {itemsElement ? (
-                    <ItemsFieldPreview
-                        element={itemsElement}
-                        fieldHid={fieldHid}
-                        prefix={prefix}
-                    />
+                {viewMode === 'design' ? (
+                    itemsElement ? (
+                        <ItemsFieldPreview
+                            element={itemsElement}
+                            fieldHid={fieldHid}
+                            prefix={prefix}
+                        />
+                    ) : (
+                        <ItemsDropZone fieldHid={fieldHid} prefix={prefix} />
+                    )
                 ) : (
-                    <ItemsDropZone fieldHid={fieldHid} prefix={prefix} />
+                    itemsElement && (
+                        <SafeUnmountWrapper>
+                            <CanvasMultiplePreview element={element} itemsElement={itemsElement} />
+                        </SafeUnmountWrapper>
+                    )
                 )}
             </CardContent>
         </Card>
+    );
+}
+
+// ── Safe unmount wrapper: patches removeChild to handle nodes moved by MUI Masonry ──
+
+function SafeUnmountWrapper({ children }: { children: React.ReactNode }) {
+    const patchRef = useCallback((node: HTMLDivElement | null) => {
+        if (!node || (node as any).__patched) return;
+        (node as any).__patched = true;
+        const original = node.removeChild.bind(node);
+        node.removeChild = function <T extends Node>(child: T): T {
+            if (child.parentNode !== node) {
+                // Node was moved by third-party DOM manipulation (e.g., MUI Masonry).
+                // Skip removal — it will be cleaned up when its actual parent is removed.
+                return child;
+            }
+            return original(child);
+        };
+    }, []);
+
+    return <div ref={patchRef}>{children}</div>;
+}
+
+// ── Widget preview using shared MultipleFieldPreview ─────────────────
+
+function CanvasMultiplePreview({ element, itemsElement }: {
+    element: IFormDesignerFieldConfiguration<IFieldMultiple>;
+    itemsElement: IFormDesignerFieldConfiguration;
+}) {
+    const { widgets, elements } = useFormDesignerState();
+    const widget = widgets[`${element.id}:input`] ?? element.configuration.defaultInputWidget;
+
+    // Reconstruct document/block `fields` from designer child elements.
+    // resolveElementWithParent only runs at save time, so fields isn't populated during editing.
+    // Use getUntrackedObject throughout to avoid react-tracked proxy issues with spreading.
+    const resolvedItemsField = useMemo(() => {
+        const itemsConfig = getUntrackedObject(itemsElement.configuration) ?? itemsElement.configuration;
+        if (itemsConfig.fieldType === 'document' || itemsConfig.fieldType === 'block') {
+            const itemsHid = itemsConfig._hid.toString();
+            const children = elements.filter(
+                e => e.parent === itemsElement.id || e.parent === itemsHid,
+            );
+            if (children.length > 0) {
+                const fields: IFieldDocument['fields'] = {};
+                for (const child of children) {
+                    const childConfig = getUntrackedObject(child.configuration) ?? child.configuration;
+                    fields[childConfig.name] = childConfig;
+                }
+                return { ...itemsConfig, fields } as typeof itemsConfig;
+            }
+        }
+        return itemsConfig;
+    }, [itemsElement, elements]);
+
+    return (
+        <MultipleFieldPreview
+            field={element.configuration}
+            itemsField={resolvedItemsField}
+            widget={widget}
+        />
     );
 }
 

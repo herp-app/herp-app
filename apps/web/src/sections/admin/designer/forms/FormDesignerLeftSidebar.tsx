@@ -1,19 +1,13 @@
-import type { IFormDesignerFieldConfiguration } from './FormDesignerContext';
-import type { FieldTypes } from '../../fields/fieldsEmptyData';
-import type { IField, IFieldTypeInformation } from 'herp-types';
 import { useState } from 'react';
 import { Box, Divider, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material';
-import { useDraggable } from '@dnd-kit/core';
-import { getUntrackedObject } from 'react-tracked';
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import TuneIcon from '@mui/icons-material/Tune';
 import T from '../../../../components/translation/Translation';
-import useConfiguration from '../../../../utils/useConfiguration';
-import getFieldDataEmpty from '../../fields/fieldsEmptyData';
-import { useFormDesignerState, useFormDesignerDispatch, SYSTEM_FIELD_NAMES } from './FormDesignerContext';
-import { PALETTE_ITEMS, PaletteItem } from '../layouts/LayoutDesignerSidebar';
+import { useFormDesignerState, useFormDesignerDispatch } from './FormDesignerContext';
 import { DeleteDropZone } from '../layouts/LayoutDesignerBottomBar';
+import FieldsPanel from './sidebar/FieldsPanel';
+import LayoutPanel from './sidebar/LayoutPanel';
 
 // ── Tabs ──────────────────────────────────────────────────────────────
 
@@ -23,9 +17,12 @@ enum SidebarTab {
 }
 
 export default function FormDesignerLeftSidebar({ onOpenLayoutChooser }: { onOpenLayoutChooser?: () => void }) {
-    const { canUndo, canRedo, advancedMode, templateLayoutHid } = useFormDesignerState();
+    const { canUndo, canRedo, advancedMode, templateLayoutHid, activeSubLayout, subLayouts } = useFormDesignerState();
     const dispatch = useFormDesignerDispatch();
-    const isTemplateMode = !!templateLayoutHid;
+    const effectiveTemplateHid = activeSubLayout
+        ? subLayouts[activeSubLayout]?.templateLayoutHid
+        : templateLayoutHid;
+    const isTemplateMode = !!effectiveTemplateHid;
     const [activeTab, setActiveTab] = useState<SidebarTab>(SidebarTab.Fields);
 
     return (
@@ -82,224 +79,6 @@ export default function FormDesignerLeftSidebar({ onOpenLayoutChooser }: { onOpe
             <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
                 <DeleteDropZone />
             </Box>
-        </Box>
-    );
-}
-
-// ── Fields Panel ──────────────────────────────────────────────────────
-
-const HIDDEN_FIELD_NAMES = ['deleted'];
-
-function FieldsPanel() {
-    const { formConfiguration, elements, fieldTypes } = useFormDesignerState();
-    const [subTab, setSubTab] = useState<0 | 1>(0);
-
-    return (
-        <Box>
-            <Tabs
-                value={subTab}
-                onChange={(_, v) => setSubTab(v)}
-                variant="fullWidth"
-                sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5, fontSize: '0.75rem' } }}
-            >
-                <Tab label={<T>Existing</T>} value={0} />
-                <Tab label={<T>New</T>} value={1} />
-            </Tabs>
-
-            {subTab === 0 && <ExistingFieldsList />}
-            {subTab === 1 && <NewFieldsList />}
-        </Box>
-    );
-}
-
-function ExistingFieldsList() {
-    const { formConfiguration, elements, slotAssignments } = useFormDesignerState();
-
-    const assignedFieldIds = new Set(Object.values(slotAssignments).flat());
-
-    // Entity fields
-    const existingFields = Object.entries(formConfiguration.entity?.fields ?? {}).map(([_key, field]) => {
-        const untracked = getUntrackedObject(field);
-        return {
-            id: field.name,
-            configuration: untracked ? untracked : field,
-        };
-    });
-
-    const availableEntityFields = existingFields
-        .filter(f => !HIDDEN_FIELD_NAMES.includes(f.id))
-        .filter(f => !assignedFieldIds.has(f.id));
-
-    // Bundle fields
-    const bundleFilter = JSON.stringify({ fields: { bundle: { $eq: formConfiguration.bundle } } });
-    const { data: bundleFieldsResponse } = useConfiguration<{ data: Array<IField>; length: number }>(
-        `/fields?filter=${encodeURIComponent(bundleFilter)}`
-    );
-
-    const entityFieldNames = new Set(Object.keys(formConfiguration.entity?.fields ?? {}));
-    const bundleFields = (bundleFieldsResponse?.data ?? [])
-        .filter(f => !entityFieldNames.has(f.name))
-        .filter(f => !HIDDEN_FIELD_NAMES.includes(f.name))
-        .filter(f => !SYSTEM_FIELD_NAMES.includes(f.name))
-        .filter(f => !assignedFieldIds.has(f.name));
-
-    return (
-        <Box>
-            <Typography variant="overline" sx={{ px: 0.5, display: 'block' }}>
-                <T>Entity Fields</T>
-            </Typography>
-            {availableEntityFields.length === 0 && (
-                <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
-                    <T>All fields are used in the form.</T>
-                </Box>
-            )}
-            {availableEntityFields.map(field => (
-                <FieldDraggable key={field.id} field={field} />
-            ))}
-
-            <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
-                <T>Fields in Bundle</T>
-            </Typography>
-            {bundleFields.length === 0 && (
-                <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
-                    <T>No additional fields available.</T>
-                </Box>
-            )}
-            {bundleFields.map(field => (
-                <FieldDraggable
-                    key={field._hid.toString()}
-                    field={{ id: field.name, configuration: field, isReused: true }}
-                />
-            ))}
-        </Box>
-    );
-}
-
-function NewFieldsList() {
-    const { fieldTypes } = useFormDesignerState();
-
-    return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-            {fieldTypes.map(ft => (
-                <NewFieldDraggable key={ft.fieldType} fieldTypeInfo={ft} />
-            ))}
-        </Box>
-    );
-}
-
-// ── Field Draggables ──────────────────────────────────────────────────
-
-function FieldDraggable({ field }: {
-    field: Omit<IFormDesignerFieldConfiguration, 'parent'>;
-}) {
-    const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
-        id: `existing-field-${field.id}`,
-        data: { type: 'field', item: { ...field } },
-    });
-
-    return (
-        <Box
-            ref={setNodeRef}
-            {...listeners}
-            {...attributes}
-            sx={{
-                p: 1,
-                mb: 0.5,
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
-                cursor: 'grab',
-                opacity: isDragging ? 0.3 : 1,
-                bgcolor: 'background.paper',
-                '&:hover': { borderColor: 'primary.light', bgcolor: 'action.hover' },
-                transition: 'all 0.15s ease',
-            }}
-        >
-            <Typography variant="subtitle2" sx={{ fontSize: '0.8rem' }}>{field.configuration.label}</Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>{field.configuration.fieldType}</Typography>
-        </Box>
-    );
-}
-
-function NewFieldDraggable({ fieldTypeInfo }: { fieldTypeInfo: IFieldTypeInformation }) {
-    const { formConfiguration, elements } = useFormDesignerState();
-
-    const baseConfig = getFieldDataEmpty(fieldTypeInfo.fieldType as FieldTypes, formConfiguration.bundle);
-    if (!baseConfig) return null;
-
-    const existingCount = elements.filter(e => e.configuration.name.startsWith('newField')).length;
-    const fieldNumber = existingCount + 1;
-    const configuration: IField = {
-        ...baseConfig,
-        label: `${baseConfig.label} ${fieldNumber}`,
-        name: `newField${fieldNumber}`,
-    };
-
-    const item: Omit<IFormDesignerFieldConfiguration, 'parent'> = {
-        id: configuration._hid.toString(),
-        configuration,
-        isNew: true,
-    };
-
-    const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
-        id: `new-field-${fieldTypeInfo.fieldType}`,
-        data: { type: 'field', item },
-    });
-
-    return (
-        <Box
-            ref={setNodeRef}
-            {...listeners}
-            {...attributes}
-            sx={{
-                p: 1,
-                border: '1px solid',
-                borderColor: 'divider',
-                borderRadius: 1,
-                cursor: 'grab',
-                opacity: isDragging ? 0.3 : 1,
-                bgcolor: 'background.paper',
-                '&:hover': { borderColor: 'primary.light', bgcolor: 'action.hover' },
-                transition: 'all 0.15s ease',
-            }}
-        >
-            <Typography variant="subtitle2" sx={{ fontSize: '0.8rem' }}>{fieldTypeInfo.label}</Typography>
-            <Typography variant="caption" sx={{ color: 'text.secondary' }}>{fieldTypeInfo.description}</Typography>
-        </Box>
-    );
-}
-
-// ── Layout Panel ──────────────────────────────────────────────────────
-
-function LayoutPanel({ onOpenLayoutChooser }: { onOpenLayoutChooser?: () => void }) {
-    const { templateLayoutHid } = useFormDesignerState();
-    const isTemplateMode = !!templateLayoutHid;
-
-    if (isTemplateMode) {
-        return (
-            <Box sx={{ p: 1 }}>
-                <Typography variant="body2" sx={{ color: 'text.secondary', fontSize: '0.8rem' }}>
-                    <T>You are using a layout template. To create a custom layout change Layout Type</T>{' '}
-                    <Box
-                        component="span"
-                        onClick={onOpenLayoutChooser}
-                        sx={{ color: 'error.main', cursor: 'pointer', textDecoration: 'underline' }}
-                    >
-                        <T>here</T>
-                    </Box>
-                </Typography>
-            </Box>
-        );
-    }
-
-    return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-            <Typography variant="caption" sx={{ color: 'text.secondary', fontWeight: 600, textTransform: 'uppercase' }}>
-                <T>Drag to add</T>
-            </Typography>
-            {PALETTE_ITEMS.map((item) => (
-                <PaletteItem key={item.regionLayout ? `${item.type}-${item.regionLayout}` : item.type} item={item} />
-            ))}
         </Box>
     );
 }
