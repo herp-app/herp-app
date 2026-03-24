@@ -14,8 +14,6 @@ import {
 export interface IPlacedElement {
     /** Unique identifier for this element within the placer */
     id: string;
-    /** Arbitrary data — consumers define the shape */
-    [key: string]: unknown;
 }
 
 // ── State ────────────────────────────────────────────────────────────
