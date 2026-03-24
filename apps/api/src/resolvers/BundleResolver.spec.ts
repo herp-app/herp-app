@@ -15,6 +15,8 @@ import ValidationError from "../system/schemas/ValidationError.js";
 import Role from "../system/user/Role.js";
 import User from "../system/user/User.js";
 import BundleResolver from "./BundleResolver.js";
+import contentSystemConfiguration from "../system/content/ContentSystemConfigurations.js";
+import FieldService from "../system/fields/FieldService.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => {
@@ -63,7 +65,10 @@ describe("Test BundleResolver", () => {
    let user: User;
 
     beforeAll(async () => {
-        BundleService.getInstance().init();
+        contentSystemConfiguration();
+        configurationServiceMock.mockResolvedValueOnce([]);
+        await FieldService.getInstance().init();
+        await BundleService.getInstance().init();
 
         user = new User({
             email: "me@example.com",

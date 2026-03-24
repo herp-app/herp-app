@@ -10,7 +10,7 @@ import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 import _ from 'lodash';
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
-import FieldService from "../FieldService.js";
+import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 import ReferenceValue from "./ReferenceValue.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 
@@ -72,7 +72,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
 
         try {
             if (field.items !== undefined && typeof field.items  === 'string') {
-                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).setField("items", FieldService.getInstance().getFieldById(field.items));
+                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).setField("items", getFieldServiceInstance().getFieldById(field.items));
             } else {
                 this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).load({'items': field.items as IField});
             }

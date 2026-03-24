@@ -23,11 +23,13 @@ describe("Test ViewResolver", () => {
     beforeAll(async () => {
         bundle = ConfigurationGenerator.bundles.bundle();
         entity = ConfigurationGenerator.entities.entity();
-        view = ConfigurationGenerator.views.userTable();
         test.addConfiguration(bundle);
         test.addConfiguration(entity);
-        test.addConfiguration(view);
+
         await test.beforeAll();
+
+        view = ConfigurationGenerator.views.userTable();
+        test.configurations.push(view);
 
         await LayoutService.getInstance().init();
         await MenuService.getInstance().init();

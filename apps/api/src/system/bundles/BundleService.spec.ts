@@ -9,6 +9,8 @@ import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import FilterService from "../filters/FilterService.js";
 import BundleSchema from "./BundleSchema.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import FieldService from "../fields/FieldService.js";
 
 // @ts-ignore
 BundleService.getInstance = jest.fn().mockImplementation(() => { return new BundleService(); });
@@ -30,11 +32,18 @@ describe("Bundle Service Tests", () => {
     ];
 
     const configurationServiceMock = jest.spyOn(ConfigurationService.getInstance(), "getConfigurationsByType");
-    
+
 
     // Disable system configurations for this tests
     const systemConfigurationServiceMock = jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType");
-    const configurationDAOMock = jest.spyOn(ConfigurationDAO.getInstance(), "set"); 
+    const configurationDAOMock = jest.spyOn(ConfigurationDAO.getInstance(), "set");
+
+    beforeAll(async () => {
+        contentSystemConfiguration();
+        configurationServiceMock.mockResolvedValue([]);
+        configurationDAOMock.mockResolvedValue(undefined);
+        await FieldService.getInstance().init();
+    });
 
     beforeEach(() => {
         systemConfigurationServiceMock.mockImplementation(() => ([]));

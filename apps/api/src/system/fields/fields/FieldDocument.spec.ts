@@ -37,8 +37,8 @@ describe("FieldDocument Tests", () => {
 
     it("should validate data", async () => {
         const field = new FieldDocument(fieldConfiguration);
-        let valid = field.validate({validationMode: ValidationMode.create}, {_hid: "Document.60225da27a5b7d4bff0bf776", text: "new", done: true, }, );
-        expect(valid).toStrictEqual({_hid: "Document.60225da27a5b7d4bff0bf776", text: "new", done: true, }, );
+        let valid = field.validate({validationMode: ValidationMode.create}, {text: "new", done: true, }, );
+        expect(valid).toStrictEqual({text: "new", done: true, }, );
     });
 
     it("should not load invalid field configuration", async () => {
@@ -96,7 +96,7 @@ describe("FieldDocument Tests", () => {
             optional: true,
         });
         const valid = field.validate({validationMode: ValidationMode.create}, {}) as IValues;
-        expect(valid).toStrictEqual( {_hid: valid._hid, text: "hello world", done: true });
+        expect(valid).toStrictEqual( {text: "hello world", done: true });
     });
 
     
@@ -124,11 +124,11 @@ describe("FieldDocument Tests", () => {
 
         const value1 = field.validate(
             {validationMode: ValidationMode.update},
-            {text: "new", done: true, }, 
+            {text: "new", done: true, },
             {text: "old", done: false, }
         ) as IValues;
         expect(value1).toEqual(
-            {_hid: value1._hid, text: "new", done: true}
+            {text: "new", done: true}
         );
 
         const protectedField = field.protect();
@@ -150,7 +150,6 @@ describe("FieldDocument Tests", () => {
             {text: "new", done: false},
             {text: "old", done: true}
         ) as IValues;
-        delete value._hid;
         expect(value).toEqual(
             {text: "old", done: false}
         );
@@ -163,7 +162,6 @@ describe("FieldDocument Tests", () => {
             {validationMode: ValidationMode.create},
             {text: "hello", done: false}
         ) as IValues;
-        delete value._hid;
         expect(value).toEqual({
             text: "hello", done: false,
         });
@@ -199,7 +197,6 @@ describe("FieldDocument Tests", () => {
         field.forbid("text");
 
         const valid = field.validate({validationMode: ValidationMode.create}, {text: "new", done: true }) as IValues;
-        delete valid._hid;
         expect(valid).toEqual({done: true});
     });
 
@@ -245,7 +242,7 @@ describe("FieldDocument Tests", () => {
 
             const valid = field.validate({validationMode: ValidationMode.create}, {name: "Martin", age: 22 }) as IValues;
 
-            expect(valid).toEqual({_hid: valid._hid, name: "Martin", age: 22});
+            expect(valid).toEqual({name: "Martin", age: 22});
         });
     });
 

@@ -27,10 +27,12 @@ describe("Test DisplayResolver", () => {
         test.addConfiguration(bundle);
         entity = ConfigurationGenerator.entities.entity({bundle});
         test.addConfiguration(entity);
-        display = ConfigurationGenerator.displays.user({bundle});
-        test.addConfiguration(display);
 
         await test.beforeAll();
+
+        display = ConfigurationGenerator.displays.user({bundle});
+        test.configurations.push(display);
+
         await LayoutService.getInstance().init();
         await DisplayService.getInstance().init();
 

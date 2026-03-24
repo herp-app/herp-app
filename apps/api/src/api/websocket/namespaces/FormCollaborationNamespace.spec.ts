@@ -192,10 +192,12 @@ describe("FormCollaborationNamespace", () => {
     beforeAll(async () => {
         const entity = ConfigurationGenerator.entities.entity();
         test.addConfiguration(entity);
-        form = ConfigurationGenerator.forms.user();
-        test.addConfiguration(form);
 
         await test.beforeAll();
+
+        form = ConfigurationGenerator.forms.user();
+        test.configurations.push(form);
+
         await LayoutService.getInstance().init();
         await FormService.getInstance().init();
 

@@ -6,9 +6,22 @@ import Menu, { type IMenu } from "./Menu.js";
 import MenuService from "./MenuService.js";
 import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
-// @ts-ignore 
+// @ts-ignore
 MenuService.getInstance = jest.fn().mockImplementation(() => { return new MenuService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
+    init: jest.fn().mockResolvedValue(undefined),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("Menu Service Tests", () => {
 
@@ -76,6 +89,7 @@ describe("Menu Service Tests", () => {
         expect(menuService.getMenus().data[0]).toBeInstanceOf(Menu);
         expect(menuService.getMenus().data[0].name).toEqual(menus[0].name);
     });
+
 
     it("should load all menus and save menus without _hid", async () => {
 

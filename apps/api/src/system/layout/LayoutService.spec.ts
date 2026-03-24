@@ -5,13 +5,24 @@ import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
-import FieldWidgetService from "../fieldWidgets/FieldWidgetService.js";
 import BundleService from "../bundles/BundleService.js";
-import FieldWidgetTypeService from "../fieldWidgets/FieldWidgetTypeService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
 // @ts-ignore
 LayoutService.getInstance = jest.fn().mockImplementation(() => { return new LayoutService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
+    init: jest.fn().mockResolvedValue(undefined),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("Layout Service Tests", () => {
 
@@ -29,10 +40,7 @@ describe("Layout Service Tests", () => {
         test.addConfiguration(layouts[1]);
         await test.beforeAll();
         await FieldService.getInstance().init();
-        await FieldWidgetTypeService.getInstance().init();
-        await FieldWidgetService.getInstance().init();
-        await BundleService.getInstance().init();
-        await LayoutService.getInstance().init();
+        jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType").mockReturnValue([]);
     });
 
     beforeEach(async () => {
@@ -66,6 +74,7 @@ describe("Layout Service Tests", () => {
         delete myLayouts[0]._hid;
         delete myLayouts[1]._hid;
 
+        test.mocks.ConfigurationService.getConfigurationsByType.mockImplementationOnce(() => myLayouts);
         const layoutService = LayoutService.getInstance();
         await layoutService.init();
 

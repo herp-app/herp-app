@@ -8,7 +8,7 @@ import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
 import _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
-import FieldService from "../FieldService.js";
+import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 import ReferenceValue from "./ReferenceValue.js";
 import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
@@ -87,7 +87,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
             // value is a reference
             if (typeof field.items === "string" || field.items instanceof ReferenceValue) {
                 const id: string = field.items.toString();
-                const fieldInstance = FieldService.getInstance().getFieldById(id);
+                const fieldInstance = getFieldServiceInstance().getFieldById(id);
                 if (!fieldInstance) {
                     throw Error(`The field items with reference to ${id} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }

@@ -6,9 +6,22 @@ import Persona, { type IPersona } from "./Persona.js";
 import PersonaService from "./PersonaService.js";
 import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
-// @ts-ignore 
+// @ts-ignore
 PersonaService.getInstance = jest.fn().mockImplementation(() => { return new PersonaService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
+    init: jest.fn().mockResolvedValue(undefined),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("Persona Service Tests", () => {
 

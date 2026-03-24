@@ -9,30 +9,46 @@ import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import LayoutService from "../layout/LayoutService.js";
 import layoutSystemConfiguration from "../layout/LayoutSystemConfigurations.js";
 import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import userSystemConfiguration from "../user/UserSystemConfigurations.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
 import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
-// @ts-ignore 
+// @ts-ignore
 DisplayService.getInstance = jest.fn().mockImplementation(() => { return new DisplayService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
+    init: jest.fn().mockResolvedValue(undefined),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("Display Service Tests", () => {
 
-    const displays: Array<IDisplay> = [
-        ConfigurationGenerator.displays.user(),
-    ];
+    let displays: Array<IDisplay>;
 
     const test = new TestSetup();
 
     beforeAll(async () => {
         test.disableSystemConfigurations();
-        layoutSystemConfiguration();
         contentSystemConfiguration();
-        test.addConfiguration(displays[0]);
+        layoutSystemConfiguration();
+        userSystemConfiguration();
         await test.beforeAll();
-        await BundleService.getInstance().init();
+
+        displays = [ConfigurationGenerator.displays.user()];
+        test.configurations.push(displays[0]);
+
         await FieldService.getInstance().init();
+        // Prevent system configurations from leaking into service init
+        jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType").mockReturnValue([]);
         await LayoutService.getInstance().init();
-        await DisplayService.getInstance().init();
     });
 
     beforeEach(async () => {
@@ -54,7 +70,7 @@ describe("Display Service Tests", () => {
     it("should load all displays", async () => {
         const displayService = DisplayService.getInstance();
         await displayService.init();
-        
+
         expect(displayService.getDisplays().data).toHaveLength(1);
         expect(displayService.getDisplays().data[0]).toBeInstanceOf(Display);
         expect(displayService.getDisplays().data[0].name).toEqual(displays[0].name);
@@ -153,7 +169,7 @@ describe("Display Service Tests", () => {
         await displayService.init();
 
         const newDisplay = await displayService.updateDisplay(
-            displays[0]._hid.toString(), 
+            displays[0]._hid.toString(),
             {
                 ...displays[0],
                 label: "Super Display",
@@ -184,4 +200,4 @@ describe("Display Service Tests", () => {
     });
 
 
-}); 
+});

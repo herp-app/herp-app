@@ -29,12 +29,14 @@ describe("Test FormResolver", () => {
     beforeAll(async () => {
         bundle = ConfigurationGenerator.bundles.bundle();
         entity = ConfigurationGenerator.entities.entity();
-        form = ConfigurationGenerator.forms.user();
         test.addConfiguration(bundle);
         test.addConfiguration(entity);
-        test.addConfiguration(form);
 
         await test.beforeAll();
+
+        form = ConfigurationGenerator.forms.user();
+        test.configurations.push(form);
+
         await LayoutService.getInstance().init();
         await FormService.getInstance().init();
 

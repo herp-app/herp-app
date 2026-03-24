@@ -235,10 +235,10 @@ describe("FieldMultiple Tests", () => {
         ]);
 
         expect(value).toEqual([
-            {_hid: "Document.60225da27a5b7d4bff0bf776", label: "home", highlighted: false, featured: false},
-            {_hid: "Document.60225da27a5b7d4bff0bf776", label: "garden", highlighted: false, featured: false},
-            {_hid: "Document.60225da27a5b7d4bff0bf776", label: "garage", highlighted: true, featured: false},
-            {_hid: "Document.60225da27a5b7d4bff0bf776", label: "boat", highlighted: true, featured: true},
+            {label: "home", highlighted: false, featured: false},
+            {label: "garden", highlighted: false, featured: false},
+            {label: "garage", highlighted: true, featured: false},
+            {label: "boat", highlighted: true, featured: true},
         ]);
     });
 
@@ -315,8 +315,8 @@ describe("FieldMultiple Tests", () => {
         ]);
 
         expect(valid).toEqual([
-            {_hid: "Document.60225da27a5b7d4bff0bf776", highlighted: true, featured: false},
-            {_hid: "Document.60225da27a5b7d4bff0bf776", highlighted: false, featured: false},
+            {highlighted: true, featured: false},
+            {highlighted: false, featured: false},
         ]);
     });
 

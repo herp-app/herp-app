@@ -68,6 +68,16 @@ class MenuResolver {
         const {data} = props;
 
         let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"]]}) as IMenu;
+
+        // Populate action references manually — FieldBlock stores them as plain
+        // strings in _values, but populateByLevel only handles ReferenceValue instances.
+        if (data.action?.link) {
+            try {
+                const populated = await data.action.link.getPopulatedData();
+                output.action = { ...output.action as object, link: populated.getValuesSave() } as IMenu["action"];
+            } catch { /* reference could not be resolved */ }
+        }
+
         return output;
     }
 
@@ -112,9 +122,18 @@ class MenuResolver {
         }
         
         const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data);
+
+        // Filter out menus whose action.link was stripped by permissions —
+        // the menu is unusable if the user cannot read the linked entity.
+        const filtered = menusWithPermission.filter(menu => {
+            const originalAction = data.find(d => d._hid === menu._hid)?.action;
+            if (originalAction?.link && !menu.action?.link) return false;
+            return true;
+        });
+
         return {
-            data: menusWithPermission,
-            length: menusWithPermission.length,
+            data: filtered,
+            length: filtered.length,
         };
     }
 
@@ -138,7 +157,12 @@ class MenuResolver {
             return undefined;
         }
         const populated = await this._populateAction({data: menu});
-        return permissionReadChecker.applyPermissionOnContent(populated);
+        const result = permissionReadChecker.applyPermissionOnContent(populated);
+
+        // Return undefined if the linked entity was stripped by permissions
+        if (populated.action?.link && !result.action?.link) return undefined;
+
+        return result;
     }
 
 

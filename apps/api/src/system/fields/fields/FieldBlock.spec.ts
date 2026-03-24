@@ -42,7 +42,13 @@ describe('FieldBlock Tests', () => {
     it('should validate data', async () => {
         const field = new FieldBlock(fieldConfiguration);
         const valid = field.validate({validationMode: ValidationMode.create}, { headline: 'Click bait title' });
-        expect(valid).toStrictEqual({ _hid: valid["_hid"], headline: 'Click bait title' });
+        expect(valid).toStrictEqual({ headline: 'Click bait title' });
+    });
+
+    it('should validate data and enhance _hid', async () => {
+        const field = new FieldBlock(fieldConfiguration, {generateHid: true});
+        const valid = field.validate({validationMode: ValidationMode.create}, { headline: 'Click bait title' });
+        expect(valid).toHaveProperty("_hid");
     });
 
     it('should validate optional data', async () => {
@@ -116,7 +122,7 @@ describe('FieldBlock Tests', () => {
         const field = new FieldBlock(fieldConfiguration);
 
         const value1 = field.validate({validationMode: ValidationMode.create}, { headline: 'My cool Headline' }, { text: 'herp will be the best!' });
-        expect(value1).toStrictEqual({ _hid: value1["_hid"],  headline: 'My cool Headline' });
+        expect(value1).toStrictEqual({ headline: 'My cool Headline' });
 
         const newField = field.protect();
 
@@ -128,7 +134,7 @@ describe('FieldBlock Tests', () => {
         const field = new FieldBlock(fieldConfiguration);
         field.protect();
         const value2 = field.validate({validationMode: ValidationMode.create}, { author: 'Turing' });
-        expect(value2).toStrictEqual({ _hid: value2["_hid"],  author: 'Turing' });
+        expect(value2).toStrictEqual({ author: 'Turing' });
     });
 
 
@@ -186,10 +192,10 @@ describe('FieldBlock Tests', () => {
             const field = new FieldBlock(configuration);
 
             const valid1 = field.validate({validationMode: ValidationMode.create}, {name: "Martin"}) as IValues;
-            expect(valid1).toEqual({_hid: valid1._hid, name: "Martin"});
+            expect(valid1).toEqual({name: "Martin"});
 
             const valid2 = field.validate({validationMode: ValidationMode.create}, {age: 22}) as IValues;
-            expect(valid2).toEqual({_hid: valid2._hid, age: 22});
+            expect(valid2).toEqual({age: 22});
         });
     });
 
