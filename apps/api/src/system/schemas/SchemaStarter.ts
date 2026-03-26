@@ -222,7 +222,8 @@ export default class SchemaStarter extends SchemaBase {
 
         // Start the value with the root layer
         for (const [fieldName, fieldDescription] of Object.entries(joiDescription.keys)) {
-            schema[fieldName] = runner(fieldDescription, fieldName); 
+            if ((fieldDescription as any).flags?.presence === 'forbidden') continue;
+            schema[fieldName] = runner(fieldDescription, fieldName);
          }
         
         return schema;
