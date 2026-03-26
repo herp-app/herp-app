@@ -187,7 +187,7 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
             }}
             inputProps={{
                 inputMode: 'numeric', 
-                pattern: '[-+]?[0-9]*[.,]?[0-9]+'
+                pattern: '[-+]?[0-9]*(?:[,.])?[0-9]+'
             }}
             {...overrideProps ? overrideProps : {}}
         />
