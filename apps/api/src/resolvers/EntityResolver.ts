@@ -7,7 +7,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import EntitySchema from "../system/entities/EntitySchema.js";
-import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
@@ -79,8 +79,10 @@ class EntityResolver {
         limit?: number; 
         skip?: number; 
         sort?: IListSort;
+        populate?: string | string[],
+        populateLevel?: number; 
     }): Promise<IListResponse<Partial<IEntityPopulated>>> {
-        const { user, limit, skip, sort } = args;
+        const { user, limit, skip, sort, populate, populateLevel } = args;
 
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
@@ -98,7 +100,11 @@ class EntityResolver {
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
         const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort});
-        const entitiesList = await Promise.all(entities.data.map(async item => await populateByLevel({data: item, exclude: [["bundle"]]}) as IEntityPopulated));
+        const entitiesList = await Promise.all(entities.data.map(async item => {
+            const entityItemByLevel = await populateByLevel({data: item, exclude: [populateLevel ? ["bundle"] : []], maxLevel: populateLevel}) as IEntityPopulated;
+            const entityItemPath = populate ? await populateByPath({data: item, populate: Array.isArray(populate) ? populate : [populate]}) as IEntityPopulated : [];
+            return _.merge(entityItemByLevel, entityItemPath);
+        }));
         return {
             data: permissionReadChecker.applyPermissionOnContents(entitiesList),
             length: entities.length,

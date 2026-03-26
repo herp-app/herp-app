@@ -7,7 +7,7 @@ export function routeEntities(fastify: FastifyInstance) {
 
 
     // Login
-    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string; populate: string | string[], populateLevel: number; }}>({
         method: 'GET',
         url: '/api/entities',
         schema: {
@@ -22,6 +22,8 @@ export function routeEntities(fastify: FastifyInstance) {
             querystring: {
                 type: 'object',
                 properties: {
+                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                    populateLevel: { type: "number" },
                     limit: { type: "number" },
                     skip: { type: "number" },
                     sort: { type: "string" },
@@ -36,6 +38,8 @@ export function routeEntities(fastify: FastifyInstance) {
                 skip: request.query.skip,
                 sort: request.query.sort,
                 filter: request.query.filter,
+                populate: request.query.populate,
+                populateLevel: request.query.populateLevel,
             });
 
             const entities = await EntityResolver.getInstance().getEntities({
