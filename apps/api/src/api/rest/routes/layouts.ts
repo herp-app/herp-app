@@ -100,6 +100,51 @@ export function routeLayouts(fastify: FastifyInstance) {
 
     fastify.route({
         method: 'GET',
+        url: '/api/layouts/embedded',
+        schema: {
+            description: 'Get all embedded layouts',
+            tags: ['layouts'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ]
+        },
+        handler: async function (request, reply) {
+            const embedded = await LayoutResolver.getInstance().getLayoutEmbedded({ user: request.User });
+            reply.status(200).send(embedded.data);
+        }
+    });
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'GET',
+        url: '/api/layouts/embedded/:id',
+        schema: {
+            description: 'Get an embedded layout by id',
+            tags: ['layouts'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const embedded = await LayoutResolver.getInstance().getLayoutEmbeddedById(request.params.id, request.User);
+            reply.status(200).send(embedded ?? null);
+        }
+    });
+
+    fastify.route({
+        method: 'GET',
         url: '/api/layouts/schema',
         schema: {
             tags: ['layouts'],

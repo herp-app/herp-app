@@ -1,4 +1,5 @@
 import type { ILayout } from "../system/layout/Layout.js";
+import type { ILayoutEmbedded } from "../system/layout/embedded/LayoutEmbedded.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
@@ -136,6 +137,52 @@ class LayoutResolver {
         });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutUpdated);
+    }
+
+    public async getLayoutEmbedded(args: {
+        user: User;
+        filter?: IFilter;
+        limit?: number;
+        skip?: number;
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<ILayoutEmbedded>>> {
+        const { user, limit, skip, sort } = args;
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = SchemaService.getInstance().getSchema("layoutEmbedded");
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+        const filterMask: IFilter = {
+            ...args.filter ? args.filter : {},
+            ...permissionFilterAddition,
+        };
+        const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
+
+        const embedded = LayoutService.getInstance().getLayoutEmbedded({ skip, limit, sort, filter });
+
+        const populatedItems: Array<ILayoutEmbedded> = [];
+        for (const item of embedded.data) {
+            const populated = await populateByLevel({ maxLevel: 1, data: item , exclude: [["bundle"]] }) as ILayoutEmbedded;
+            populatedItems.push(populated);
+        }
+
+        return {
+            data: permissionReadChecker.applyPermissionOnContents(populatedItems ),
+            length: populatedItems.length,
+        };
+    }
+
+    public async getLayoutEmbeddedById(id: string, user: User): Promise<Partial<ILayoutEmbedded>> {
+        const roles = await user.getRoles();
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const embedded = LayoutService.getInstance().getLayoutEmbeddedById(id);
+        if (!embedded) {
+            return undefined;
+        }
+
+        const output = await populateByLevel({ maxLevel: 1, data: embedded , exclude: [["parent"], ["bundle"]] }) as ILayoutEmbedded;
+        return permissionReadChecker.applyPermissionOnContent(output );
     }
 
     public async getLayoutSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {

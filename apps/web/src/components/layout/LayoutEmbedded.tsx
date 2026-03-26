@@ -4,6 +4,7 @@ import { Box } from "@mui/system";
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import useConfiguration from "../../utils/useConfiguration";
 import { useFormOnChange, useFormState } from "../forms/formContext/FormContext";
+import HtmlComment from "../../utils/HtmlComment";
 
 type MessageDataChange = {type: "changeHeight", height: number, };
 
@@ -99,7 +100,7 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
 
 
 
-
+    console.log("LAyout Embedded", configuration);
     return <ClickAwayListener onClickAway={handleClickAway}>
         <Box
             sx={{
@@ -110,7 +111,8 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
                 }
             }}
         >
-            {configuration.embeddedType?.microservice?.microservice && <iframe
+            <HtmlComment text={`ELEMENT: LayoutEmbedded: ${configuration._hid}`} />
+            {configuration.embeddedType?.microservice?.microservice?.name && <iframe
                 src={`/services/${configuration.embeddedType.microservice.microservice.name.replace(/\./g, "-")}/ui${configuration.embeddedType.microservice.endpoint}${query}`}
                 title={configuration.name}
                 frameBorder={0}

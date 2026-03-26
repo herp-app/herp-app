@@ -13,8 +13,6 @@ export type OverrideKeys<T extends IValues, Overrides extends Partial<Record<key
 }>;
 
 // Transformer utility type
-export type MakeHidOptional<T extends IValues> = {
-    [K in keyof T as K extends '_hid' ? never : K]: T[K]; // Include all properties except _hid
-  } & {
+export type MakeHidOptional<T extends IValues> = Omit<T, '_hid'> & {
     _hid?: T['_hid']; // Explicitly add _hid as optional
   };
