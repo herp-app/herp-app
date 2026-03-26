@@ -11,6 +11,62 @@ const DisplayDocumentDefault: IFieldWidgetType = {
     label: "Subfields as a string chain",
     configurationSchema: {
         hideLabel: widgetPreset.hideLabel,
+        layout: {
+            _hid: "Field__document.627ccec6bfd48e6736526501",
+            type: "field",
+            fieldType: "document",
+            name: "layout",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Layout",
+            optional: true,
+            fields: {
+                layout: {
+                    _hid: "Field__reference.627ccec6bfd48e6736526502",
+                    type: "field",
+                    fieldType: "reference",
+                    name: "layout",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    label: "Layout to use",
+                    reference: {
+                        type: "Layout",
+                    },
+                },
+                slots: {
+                    _hid: "Field__multiple.627ccec6bfd48e6736526503",
+                    type: "field",
+                    fieldType: "multiple",
+                    name: "slots",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    label: "Slots",
+                    items: {
+                        _hid: "Field__document.627ccec6bfd48e6736526504",
+                        type: "field",
+                        fieldType: "document",
+                        name: "slot",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        label: "Slot",
+                        fields: {
+                            slotId: {
+                                _hid: "Field__string.627ccec6bfd48e6736526505",
+                                type: "field",
+                                fieldType: "string",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "slotId",
+                                label: "Slot ID",
+                            },
+                            element: {
+                                _hid: "Field__string.627ccec6bfd48e6736526506",
+                                type: "field",
+                                fieldType: "string",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "element",
+                                label: "Element",
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 };
 

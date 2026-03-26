@@ -1,23 +1,69 @@
-import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ILayout, ISchema, IValues, LayoutField } from 'herp-types';
 import { Typography } from '@mui/material';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { useAppState } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
+import useConfiguration from '../../../../utils/useConfiguration';
 import T from '../../../translation/Translation';
+import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import toStringifiedValue from '../toStringifiedValue';
 
 interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
     hideLabel?: boolean;
+    layout?: {
+        layout: string;
+        slots: Array<{ slotId: string; element: string }>;
+    };
 }
 
 function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const appState = useAppState();
 
+    // Resolve the layout reference — may be a string HID or an already-populated object
+    const wLayout = widget?.configuration?.layout;
+    const layoutRef = wLayout?.layout;
+    const layoutHid = typeof layoutRef === 'string' ? layoutRef
+        : (typeof layoutRef === 'object' && layoutRef !== null && '_hid' in (layoutRef as any)) ? (layoutRef as any)._hid?.toString()
+        : undefined;
+    const { data: fetchedLayout } = useConfiguration<ILayout>(layoutHid ? `/layouts/${layoutHid}` : undefined);
+
+    const widgetLayout = useMemo((): LayoutField | undefined => {
+        if (!wLayout?.slots) return undefined;
+        const layoutObj = typeof layoutRef === 'object' && layoutRef !== null
+            ? layoutRef as ILayout
+            : fetchedLayout ?? undefined;
+        if (!layoutObj?.root) return undefined;
+        return [{
+            layout: layoutObj,
+            slots: wLayout.slots.map(s => ({ slotId: s.slotId, element: s.element })),
+        }];
+    }, [wLayout, layoutRef, fetchedLayout]);
+
     if (typeof value !== "object") {
         return null;
     }
 
+    const showLabel = !(display.hideLabel === true || widget?.configuration?.hideLabel === true);
+
+    // When a layout is configured, render sub-fields via DisplayFieldsLayer
+    if (widgetLayout) {
+        return <div>
+            <HtmlComment text="Display Widget: FieldDocumentDefault " />
+            {showLabel && <Typography variant="h6" component="h2">
+                <T>{field.label}</T>
+            </Typography>}
+            <DisplayFieldsLayer
+                schema={field.fields as ISchema}
+                layoutElementId={field._hid}
+                layouts={widgetLayout}
+                values={value}
+                display={display}
+            />
+        </div>;
+    }
+
+    // Fallback: render values as a string chain
     const output = Object.entries(value).map(([key, val]) => {
         if (key.startsWith("_")) {
             return undefined;
@@ -32,7 +78,7 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
 
     return <div>
         <HtmlComment text="Display Widget: FieldDocumentDefault " />
-        {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <Typography variant="h6" component="h2">
+        {showLabel && <Typography variant="h6" component="h2">
             <T>{field.label}</T>
         </Typography>}
         <Typography variant="body1">

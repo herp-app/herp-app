@@ -225,8 +225,8 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                         if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
                             _.set(output, [...path, "defaultInputWidget"], widgetValues);
                         }
-                    } catch {
-                        // Widget reference could not be resolved (e.g. deleted) — skip population
+                    } catch (e) {
+                        console.warn(`[populateByLevel] Failed to resolve defaultInputWidget "${value.defaultInputWidget}" for field "${value.name ?? value._hid}": ${e instanceof Error ? e.message : e}`);
                     }
                 }
                 if (isOfType<IField>(value, "defaultDisplayWidget") && value.defaultDisplayWidget) {
@@ -237,8 +237,8 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                         if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
                             _.set(output, [...path, "defaultDisplayWidget"], widgetValues);
                         }
-                    } catch {
-                        // Widget reference could not be resolved (e.g. deleted) — skip population
+                    } catch (e) {
+                        console.warn(`[populateByLevel] Failed to resolve defaultDisplayWidget "${value.defaultDisplayWidget}" for field "${value.name ?? value._hid}": ${e instanceof Error ? e.message : e}`);
                     }
                 }
             }
@@ -263,28 +263,29 @@ export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
             try {
                 const widget = await new ReferenceValue<"FieldWidget">(field.defaultInputWidget).getPopulatedData();
                 (field as any).defaultInputWidget = widget.getValuesSave();
-            } catch {
-                // Widget reference could not be resolved — skip
+            } catch (e) {
+                console.warn(`[populateSchemaWidgets] Failed to resolve defaultInputWidget "${field.defaultInputWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
             }
         }
         if (field.defaultDisplayWidget && typeof field.defaultDisplayWidget === "string") {
             try {
                 const widget = await new ReferenceValue<"FieldWidget">(field.defaultDisplayWidget).getPopulatedData();
                 (field as any).defaultDisplayWidget = widget.getValuesSave();
-            } catch {
-                // Widget reference could not be resolved — skip
+            } catch (e) {
+                console.warn(`[populateSchemaWidgets] Failed to resolve defaultDisplayWidget "${field.defaultDisplayWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
             }
         }
     };
 
     const runner = async (schemaLevel: ISchema) => {
         for (const field of Object.values(schemaLevel)) {
+            if (!field || typeof field !== 'object') continue;
             await populateField(field);
 
-            if (field.hasOwnProperty("fields")) {
+            if (field.hasOwnProperty("fields") && field.fields && typeof field.fields === 'object') {
                 await runner(field.fields as ISchema);
             }
-            if (field.hasOwnProperty("items")) {
+            if (field.hasOwnProperty("items") && field.items && typeof field.items === 'object') {
                 await runner({ items: field.items } as ISchema);
             }
         }
