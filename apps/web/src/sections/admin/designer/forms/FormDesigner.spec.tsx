@@ -18,7 +18,9 @@ vi.mock('axios', () => ({
 vi.mock('../../../../components/translation/Translation', () => ({
     default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
     t: (input: string) => input,
+    useT: () => (input: string) => input,
     TranslationLoader: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+    TranslationProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }));
 
 // ── Imports ──────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@ import { getUntrackedObject } from 'react-tracked';
 import Axios from 'axios';
 import Config from '../../../../Config';
 import { useLayoutDesignerState } from './LayoutDesignerContext';
-import { t } from '../../../../components/translation/Translation';
+import { useT } from '../../../../components/translation/Translation';
 
 export type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
 
@@ -14,6 +14,7 @@ interface SaveState {
 }
 
 export default function useLayoutDesignerSave(onComplete?: () => void, onCreated?: (hid: string) => void) {
+    const t = useT();
     const state = useLayoutDesignerState();
     const [saveState, setSaveState] = useState<SaveState>({
         status: 'idle',

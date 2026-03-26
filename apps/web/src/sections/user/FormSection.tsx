@@ -11,7 +11,7 @@ import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
 import { useRef } from "react";
 import SaveIcon from '@mui/icons-material/Save';
-import { t } from "../../components/translation/Translation";
+import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
 import { useSearchParams } from "react-router-dom";
@@ -53,6 +53,7 @@ const FormCollaborationEditorsWrapper = ({children}: {children: React.ReactNode}
 
 
 const FormSectionLoader = (props: Props & {contentId?: string}) => {
+    const t = useT();
     const { form, contentId } = props;
     const notify = useNotificationDispatch();
     const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);

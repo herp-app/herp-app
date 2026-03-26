@@ -4,7 +4,7 @@ import { getUntrackedObject } from 'react-tracked';
 import Axios from 'axios';
 import Config from '../../../../Config';
 import { useMenuDesignerState } from './MenuDesignerContext';
-import { t } from '../../../../components/translation/Translation';
+import { useT } from '../../../../components/translation/Translation';
 
 export type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
 
@@ -19,6 +19,7 @@ export default function useMenuDesignerSave(
     originalMenus: IMenu[],
     onComplete?: () => void,
 ) {
+    const t = useT();
     const state = useMenuDesignerState();
     const [saveState, setSaveState] = useState<SaveState>({
         status: 'idle',

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { Chip, Tab, Tabs } from '@mui/material';
 import React, { useEffect, useState } from 'react';
 import { Box } from "@mui/system";
-import { t } from "../../translation/Translation";
+import { useT } from "../../translation/Translation";
 
 
 interface TabPanelProps {
@@ -36,6 +36,7 @@ type LayoutTabsRawProps = {
     label: string;
 }
 export function LayoutTabsRaw(props: LayoutTabsRawProps) {
+    const t = useT();
     const {tabButtons, label,  tabPanels} = props;
     const [activeTab, setActiveTab] = useState<number>(0);
 

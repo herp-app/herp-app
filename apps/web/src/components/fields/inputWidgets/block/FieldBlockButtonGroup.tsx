@@ -3,7 +3,7 @@ import type { ToggleButtonProps, TooltipProps } from '@mui/material';
 import React, { forwardRef } from 'react';
 import { FormControl,  FormHelperText, Box, ToggleButtonGroup, ToggleButton, Tooltip } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 
 interface IFieldBlockButtonGroupConfiguration extends IValues {
@@ -27,6 +27,7 @@ type TooltipToggleButtonProps = ToggleButtonProps & {
   );
 
 export default function FieldBlockButtonGroup (props: Props) {
+    const t = useT();
     const { field, path, errorShow, error, onChange, value, editedUsers, overrides} = props;
     const changeSelectedBlock = (event: React.MouseEvent<HTMLElement, MouseEvent>, value: any) => {
         const selectedField = value;

@@ -4,7 +4,7 @@ import {  InputAdornment, Button, FormControl, FormLabel, FormGroup, FormHelperT
 import { useState } from 'react';
 import { useFormDispatch } from '../../../../forms/formContext/FormContext';
 import AddIcon from "@mui/icons-material/Add";
-import T,  { t } from '../../../../translation/Translation';
+import T,  { useT } from '../../../../translation/Translation';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
 import { getOverrides } from '../../../FieldUtils';
@@ -15,6 +15,7 @@ import ReferenceSelectionModal from '../FieldReferenceViewForm/ReferenceSelectio
 
 
 export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidgetProps<string[], IFieldMultiple, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
+    const t = useT();
     const { field, path, value, schemaPath, error, errorShow, overrides, widget, editedUsers } = props;
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);

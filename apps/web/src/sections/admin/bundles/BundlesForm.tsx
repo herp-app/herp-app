@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import { useNavigate } from "react-router-dom";
-import { t } from "../../../components/translation/Translation";
+import { useT } from "../../../components/translation/Translation";
 import Axios from "axios";
 import Config from "../../../Config";
 import { useNotificationDispatch } from "../../../components/notifications/NotificationContext";
@@ -27,6 +27,7 @@ const BundlesForm= (props: Props) => {
 }
 
 const BundlesFormLoader= (props: Props & {contentId?: string}) => {
+    const t = useT();
     const { contentId } = props;
     const {data: schemaLoaded, isLoading} = useConfiguration<{schema: ISchema, filterSchema: ISchema}>("/bundles/schema");
     const {data: values, remove: removeValues} = useConfiguration<IValues>(contentId ? `/bundles/${contentId}` : undefined);

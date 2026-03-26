@@ -1,5 +1,5 @@
 import { Box, IconButton, TablePagination } from "@mui/material";
-import { t } from "../../translation/Translation";
+import { useT } from "../../translation/Translation";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import FirstPageIcon from '@mui/icons-material/FirstPage';
 import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft';
@@ -73,6 +73,7 @@ function TablePaginationActions(props: TablePaginationActionsProps) {
 
 
 export default function ViewTablePagination () {
+    const t = useT();
     const { query, data } = useViewState();
     const dispatchViewState = useViewDispatch();
 

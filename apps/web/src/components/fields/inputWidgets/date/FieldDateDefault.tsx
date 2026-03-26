@@ -5,7 +5,7 @@ import '@mui/lab';
 import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 
@@ -14,6 +14,7 @@ interface IFieldDateDefaultConfiguration extends IValues {
 }
 
 function FieldDateDefault(props: IFieldsInputWidgetProps<Date, IFieldDate, IFieldWidget<IFieldDateDefaultConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];

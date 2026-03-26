@@ -4,7 +4,7 @@ import { TextField, InputAdornment, Select, MenuItem } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppDispatch, useAppState } from '../../../../app/AppContext';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
@@ -22,6 +22,7 @@ interface IFieldNumberUnitsConfiguration extends IValues {
 }
 
 function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, IFieldWidget<IFieldNumberUnitsConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, widget, overrides } = props;
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ?  t("decimalSeparator") : ".";
     const defaultDecimalPlaces = 4;

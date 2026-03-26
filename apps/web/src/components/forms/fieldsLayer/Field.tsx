@@ -12,7 +12,7 @@ import { Box, Button, Tooltip } from "@mui/material";
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import DataInput from "../../fields/dataInputField/DataInput";
 import CreateIcon from '@mui/icons-material/Create';
-import { t } from "../../translation/Translation";
+import { useT } from "../../translation/Translation";
 import PatternParser from "../../../app/dataContext/patternParser/PatternParser";
 import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
 import { getUntrackedObject } from "react-tracked";
@@ -63,6 +63,7 @@ type PropsRenderer = {
  * @returns 
  */
  const FieldRenderer = React.memo(function (props: PropsRenderer) {
+    const t = useT();
     const { fieldState, debug, formConfiguration, overrides, widget  } = props;
     const { schema } = useFormState();
     const field = useMemo(

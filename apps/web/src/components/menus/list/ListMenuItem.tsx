@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { useMatch } from "react-router-dom";
 import { Collapse, ListItemButton, ListItemIcon, ListItemText, ListSubheader, Tooltip } from '@mui/material';
 import Icon from '../../../ui/Icon';
-import T, { t } from "../../../components/translation/Translation";
+import T, { useT } from "../../../components/translation/Translation";
 import ListMenu from "./ListMenu";
 import { useTheme } from '@mui/material/styles';
 import ExpandLess from '@mui/icons-material/ExpandLess';
@@ -21,6 +21,7 @@ type ItemsProps = {
   
 
 const MenuItemList = (props: ItemsProps) => {
+    const t = useT();
     const { menus, path, menuItem, maxDepth } = props;
     const theme = useTheme();
 

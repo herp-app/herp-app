@@ -10,7 +10,7 @@ import useContent from '../../../../utils/useContent';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import UserAvatar from '../../../user/UserAvatar';
 import { useUserState } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';
@@ -19,6 +19,7 @@ type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;
 
 function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
+    const t = useT();
     const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration } = props;
     const isMultiple = props.field.fieldType === "multiple";
     const [open, setOpen] = React.useState(false);

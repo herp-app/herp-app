@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { getUntrackedObject } from 'react-tracked';
 import { Typography } from '@mui/material';
 import { getHid } from '../../../../utils/helper';
-import T from '../../../../components/translation/Translation';
+import T, { TranslationProvider } from '../../../../components/translation/Translation';
 import { getInputWidgetById } from '../../../../components/fields/inputWidgets';
 import { getDisplayWidgetById } from '../../../../components/fields/displayWidgets';
 import MultipleFieldPreview from '../../../../components/fields/MultipleFieldPreview';
@@ -83,13 +83,15 @@ export default function WidgetPreview({ widgetType, fieldToEdit, itemsConfigurat
         const untrackedField = getUntrackedObject(fieldToEdit) ?? fieldToEdit;
         const untrackedItems = getUntrackedObject(itemsConfiguration) ?? itemsConfiguration;
         return (
-            <PreviewErrorBoundary resetKey={resetKey}>
-                <MultipleFieldPreview
-                    field={untrackedField as any}
-                    itemsField={untrackedItems as any}
-                    widget={mockWidget}
-                />
-            </PreviewErrorBoundary>
+            <TranslationProvider enabled={false}>
+                <PreviewErrorBoundary resetKey={resetKey}>
+                    <MultipleFieldPreview
+                        field={untrackedField as any}
+                        itemsField={untrackedItems as any}
+                        widget={mockWidget}
+                    />
+                </PreviewErrorBoundary>
+            </TranslationProvider>
         );
     }
 
@@ -120,20 +122,22 @@ export default function WidgetPreview({ widgetType, fieldToEdit, itemsConfigurat
     }
 
     return (
-        <PreviewErrorBoundary resetKey={resetKey}>
-            <WidgetComponent
-                id="preview"
-                field={mockField}
-                value={previewValue}
-                initialValue={null}
-                path={['preview']}
-                onChange={setPreviewValue}
-                onBlur={() => {}}
-                onFocus={() => {}}
-                formConfiguration={{ mode: 'create' }}
-                widget={mockWidget}
-            />
-        </PreviewErrorBoundary>
+        <TranslationProvider enabled={false}>
+            <PreviewErrorBoundary resetKey={resetKey}>
+                <WidgetComponent
+                    id="preview"
+                    field={mockField}
+                    value={previewValue}
+                    initialValue={null}
+                    path={['preview']}
+                    onChange={setPreviewValue}
+                    onBlur={() => {}}
+                    onFocus={() => {}}
+                    formConfiguration={{ mode: 'create' }}
+                    widget={mockWidget}
+                />
+            </PreviewErrorBoundary>
+        </TranslationProvider>
     );
 }
 

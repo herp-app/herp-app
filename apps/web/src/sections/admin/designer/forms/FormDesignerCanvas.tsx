@@ -1,5 +1,4 @@
 import type { IFormDesignerFieldConfiguration } from './FormDesignerContext';
-import type { ElementPath } from '../layouts/LayoutDesignerContext';
 import { useCallback, useContext } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';

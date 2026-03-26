@@ -5,7 +5,7 @@ import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import RemoveIcon from '@mui/icons-material/Remove';
 import AddIcon from "@mui/icons-material/Add";
-import T,  { t } from '../../../translation/Translation';
+import T,  { useT } from '../../../translation/Translation';
 import { useCallback } from 'react';
 import { useMemo } from 'react';
 import { getOverrides } from '../../FieldUtils';
@@ -37,6 +37,7 @@ interface IFieldMultipleOneLineConfiguration extends IValues {
 }
 
 export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Array<unknown>, IFieldMultiple, IFieldWidget<IFieldMultipleOneLineConfiguration>>) {
+    const t = useT();
     const { field, path, value, schemaPath, error, errorShow, overrides } = props;
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);

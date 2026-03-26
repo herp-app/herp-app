@@ -2,7 +2,7 @@ import type { IFieldBlock, IFieldMultiple } from 'herp-types';
 import { Button, Modal, Typography, MenuList, MenuItem, ListItemText, Paper } from '@mui/material';
 import React, { useCallback, useState } from 'react';
 import AddIcon from "@mui/icons-material/Add";
-import T,  { t } from '../../../../translation/Translation';
+import T,  { useT } from '../../../../translation/Translation';
 
 type BlockSelectorProps = {
     open?: boolean;
@@ -12,6 +12,7 @@ type BlockSelectorProps = {
 };
 
 const BlockSelector = (props: BlockSelectorProps) => {
+    const t = useT();
     const { open, handleClose, field, onSelect } = props;
 
     return <Modal
@@ -49,6 +50,7 @@ type Props = {
 }
 
 export default function FieldMultipleBlockDefaultSelector(props: Props) {
+    const t = useT();
     const {children, field, numberOfElements, onBlockAdd} = props;
     const [openBlockSelector, setOpenBlockSelector] = useState<boolean>(false);
 

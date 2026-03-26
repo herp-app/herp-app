@@ -3,7 +3,7 @@ import { Button} from "@mui/material";
 import Icon from "../../ui/Icon";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
 import useMenuItem from "../menus/useMenuItem";
-import { t } from "../translation/Translation";
+import { useT } from "../translation/Translation";
 
 type Props = {
     actions: IView["actions"];
@@ -30,6 +30,7 @@ type ViewActionButtonProps = {
     action: IMenu;
 }
 const ViewActionButton = (props: ViewActionButtonProps) => {
+    const t = useT();
     const {action} = props;
     const {go} = useMenuItem(action);
 

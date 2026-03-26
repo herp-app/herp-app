@@ -1,11 +1,12 @@
 import type { SelectChangeEvent } from "@mui/material";
 import { FormControl, IconButton, InputLabel, MenuItem, Select } from "@mui/material";
-import T, { t } from "../../translation/Translation";
+import T, { useT } from "../../translation/Translation";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 
 export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
+    const t = useT();
     const {orderFieldKey} = props;
     const {configuration, query} = useViewState();
     const dispatchViewState = useViewDispatch();

@@ -4,7 +4,7 @@ import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
 import useConfiguration from "../../../utils/useConfiguration";
 import { useDataContextById, useDataContextSet } from "../../../app/dataContext/DataContext";
-import T, { t } from "../../../components/translation/Translation";
+import T, { useT } from "../../../components/translation/Translation";
 import { Box, Card, CardContent, Grid, Typography } from "@mui/material";
 import EntityManageFieldsOverview from "./EntityManageFieldsOverview";
 import EntityManageFormsOverview from "./EntityManageFormsOverview";
@@ -21,6 +21,7 @@ const EntityManage= (props: Props) => {
 }
 
 const EntityManageUi= (props: Props & {contentId?: string}) => {
+    const t = useT();
     const { contentId } = props;
     const {data: entity} = useConfiguration<IEntity>(contentId ? `/entities/${contentId}` : undefined);
     const [, setAdminData] = useDataContextSet("admin");

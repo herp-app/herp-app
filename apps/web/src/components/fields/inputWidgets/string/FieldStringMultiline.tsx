@@ -3,7 +3,7 @@ import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 
 interface IFieldStringMultilineConfiguration extends IValues {
@@ -13,6 +13,7 @@ interface IFieldStringMultilineConfiguration extends IValues {
 }
 
 function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMultilineConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, widget, overrides } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];

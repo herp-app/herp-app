@@ -4,7 +4,7 @@ import type { ISchema, IValues } from "herp-types";
 import { Button } from "@mui/material";
 import { useRef } from "react";
 import Form from "../../../../components/forms/Form";
-import T, { t } from "../../../../components/translation/Translation";
+import T, { useT } from "../../../../components/translation/Translation";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
 import Section from "../../../../ui/section/Section";
 import SectionContent from "../../../../ui/section/SectionContent";
@@ -17,6 +17,7 @@ import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById, useDataContextSet } from "../../../../app/dataContext/DataContext";
 
 export default function FormCreateForm() {
+    const t = useT();
     const {data: schemaLoaded } = useConfiguration<{schema: ISchema}>("/forms/schema");
     const formRef = useRef<FormActionRef>(null);
     const {go} = useMenuItem(getAdminMenu("formDesigner"));

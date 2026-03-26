@@ -2,7 +2,7 @@ import { Grid, Typography } from "@mui/material";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
-import T, { t } from "../../components/translation/Translation";
+import T, { useT } from "../../components/translation/Translation";
 
 
 type Props = {
@@ -10,6 +10,7 @@ type Props = {
 }
 
 const HomeSection= (props: Props) => {
+    const t = useT();
 
     return (
         <Section>

@@ -10,7 +10,7 @@ import useContentById from '../../../../utils/useContentById';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { Query } from "mingo";
@@ -30,6 +30,7 @@ interface ReferenceOption {
 }
 
 function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
+    const t = useT();
     const {value, initialValue, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = React.useState(false);

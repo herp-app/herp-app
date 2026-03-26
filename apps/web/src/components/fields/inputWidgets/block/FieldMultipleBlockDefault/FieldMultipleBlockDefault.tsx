@@ -1,7 +1,7 @@
 import type { IField, IFieldBlock, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
 import { useFormDispatch } from '../../../../forms/formContext/FormContext';
-import T,  { t } from '../../../../translation/Translation';
+import T,  { useT } from '../../../../translation/Translation';
 import { useMemo } from 'react';
 import { getOverrides } from '../../../FieldUtils';
 import FieldMultipleBlockDefaultItem from './FieldMultipleBlockDefaultItem';
@@ -17,6 +17,7 @@ interface IFieldMultipleBlockDefaultConfiguration extends IValues {
 }
 
 export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProps<Array<IValues>, IFieldMultiple, IFieldWidget<IFieldMultipleBlockDefaultConfiguration>>) {
+    const t = useT();
     const { field, path, value, schemaPath, error, errorShow, overrides, widget } = props;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
     const setForm = useFormDispatch();

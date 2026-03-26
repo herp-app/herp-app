@@ -5,7 +5,7 @@ import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseH
 import { TabContext, TabPanel } from "@mui/lab";
 import { Dialog, DialogTitle, Paper, Tab, Tabs, Box, Card, CardContent, CardHeader } from "@mui/material";
 import { useMemo, useRef, useState } from "react";
-import T, {t} from "../../../../translation/Translation";
+import T, {useT} from "../../../../translation/Translation";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceSelectionView from "./ReferenceSelectionView";
 import { styled } from '@mui/material/styles';
@@ -47,6 +47,7 @@ const ActionCard = styled(Card)(({theme}) => ({
   
 
 export default function ReferenceSelectionModal (props: Props) {
+    const t = useT();
     const { open, handleClose, title, configuration, onChange, value } = props;
     const availableKeys = Object.keys(configuration).filter(key => [...value ? ["editForm"] : [], "createForm", "selectView"].includes(key)); // add editForm field only when values for editing are available
     const defaultAction = availableKeys.length > 1 ? "setAction" : availableKeys[0];

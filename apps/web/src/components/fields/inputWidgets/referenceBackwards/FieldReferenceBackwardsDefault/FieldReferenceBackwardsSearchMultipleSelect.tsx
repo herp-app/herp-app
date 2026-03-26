@@ -4,7 +4,7 @@ import { TextField, InputAdornment } from '@mui/material';
 import  { useState, useMemo } from 'react';
 import { useFormDispatch } from '../../../../forms/formContext/FormContext';
 import Autocomplete from '@mui/material/Autocomplete';
-import { t } from '../../../../translation/Translation';
+import { useT } from '../../../../translation/Translation';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
 import { getOverrides } from '../../../FieldUtils';
@@ -17,6 +17,7 @@ type Option = {
 }
 
 function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
+    const t = useT();
     const { value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, overrides } = props;
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : Array.isArray(value) ? value : [value], [value]);
     const path = props.path ? props.path : [];

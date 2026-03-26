@@ -5,7 +5,7 @@ import { Box, Button, styled } from "@mui/material";
 import Section from "../../../../ui/section/Section";
 import SectionContent from "../../../../ui/section/SectionContent";
 import SectionHeader from "../../../../ui/section/SectionHeader";
-import T, { t } from "../../../../components/translation/Translation";
+import T, { useT } from "../../../../components/translation/Translation";
 import ReactFlow, { Background, Controls } from 'reactflow';
 import 'reactflow/dist/style.css';
 import './reactflow.css';
@@ -95,6 +95,7 @@ type ContentDesignerComponentProps = {
 }
 
 function WorkflowDesignerComponent(props: ContentDesignerComponentProps) {
+    const t = useT();
     const {onSave} = props;
     const {edges, nodes, workflowConfiguration} = useWorkflowDesignerState();
     const dispatch = useWorkflowDesignerDispatch();

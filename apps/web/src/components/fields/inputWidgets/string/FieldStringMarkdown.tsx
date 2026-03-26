@@ -2,7 +2,7 @@ import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } fro
 import { InputLabel, FormHelperText, Box } from '@mui/material';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import ReactMde from "react-mde";
 import "react-mde/lib/styles/css/react-mde-all.css";
 import { MarkdownRenderer } from '../../displayWidgets/string/FieldStringMarkdown';
@@ -13,6 +13,7 @@ interface IFieldStringMarkdownConfiguration extends IValues {
 }
 
 function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMarkdownConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];

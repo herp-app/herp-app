@@ -10,7 +10,7 @@ import { useAppDispatch, useAppState } from "../../app/AppContext";
 import { useMenuState } from "../menus/MenuContext";
 import useMenuNavigate from "../menus/useMenuNavigate";
 import { useNotificationDispatch } from "../notifications/NotificationContext";
-import { t } from "../translation/Translation";
+import { useT } from "../translation/Translation";
 import { resolvePersonaColor } from "../../utils/helper";
 
 const colors = Colors as {[key: string]: {[key: string | number]: string}}
@@ -63,6 +63,7 @@ const StyledBadge = styled(Badge)(({ theme }) => ({
 
 
 export default function PersonaSwitcher() {
+    const t = useT();
     const {data: personas, isLoading} = useConfiguration<Array<IPersona>>("/personas");
     const dispatch = useAppDispatch();
     const {persona: activePersona} = useAppState();

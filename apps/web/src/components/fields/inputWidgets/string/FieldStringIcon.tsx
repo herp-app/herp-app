@@ -5,7 +5,7 @@ import CloseIcon from '@mui/icons-material/Close';
 import ClearIcon from '@mui/icons-material/Clear';
 import React, { useState, useMemo } from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import MATERIAL_ICON_NAMES from './iconNames';
@@ -16,6 +16,7 @@ interface IFieldStringIconConfiguration extends IValues {
 }
 
 function FieldStringIcon(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringIconConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, updating } = props;
     const path = props.path ?? [];
     const overrideProps = getOverrides("TextField", overrides, path);

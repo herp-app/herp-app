@@ -3,7 +3,7 @@ import type { INodeData } from '../workflowInterfaces';
 import { Box, ClickAwayListener } from '@mui/material';
 import { NodeToolbar, Position } from 'reactflow';
 import NodeSelector from '../ui/NodeSelector';
-import { t } from '../../../../../components/translation/Translation';
+import { useT } from '../../../../../components/translation/Translation';
 import { useWorkflowDesignerDispatch } from '../WorkflowDesignerContext';
 import { NodeType } from './NodeRegistry';
 import NodeDisplay, { NodeDisplayHandle, NodeDisplayIcon, NodeDisplayText } from '../ui/NodeDisplay';
@@ -30,6 +30,7 @@ export default function AddNode({ data }: NodeProps<INodeData>) {
 }
 
 export function AddNodePreview(props: {data: INodeData, small?: boolean}) {
+    const t = useT();
     const {small} = props;
 
     return <NodeDisplay nodeType={NodeType.add} size={small ? "small" : "large"}>

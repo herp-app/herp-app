@@ -5,7 +5,7 @@ import { TabContext, TabPanel } from "@mui/lab";
 import {  Dialog, DialogTitle, Tab, Tabs } from "@mui/material";
 import { Box } from "@mui/system";
 import { useState } from "react";
-import T, {t} from "../../../../translation/Translation";
+import T, {useT} from "../../../../translation/Translation";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceBackwardsSelectionView from "./ReferenceBackwardsSelectionView";
 import { styled } from '@mui/material/styles';
@@ -29,6 +29,7 @@ const TabPanelDialog = styled(TabPanel)<TabPanelProps>(({ theme }) => ({
 }));
 
 export default function ReferenceBackwardsSelectionModal (props: Props) {
+    const t = useT();
     const { open, handleClose, title, configuration, onSelect, referenceBackwardsField } = props;
     const [activeTab, setActiveTab] = useState("select");
 

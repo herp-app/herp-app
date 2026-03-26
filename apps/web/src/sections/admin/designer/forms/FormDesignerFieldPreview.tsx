@@ -9,6 +9,7 @@ import { capitalizeFirstLetter, getHid, isOfType } from '../../../../utils/helpe
 import { useFormDesignerDispatch, useFormDesignerState, SYSTEM_FIELD_NAMES } from './FormDesignerContext';
 import FieldDocumentDesignerWidget from './fieldDesignerWidgets/FieldDocumentDesignerWidget';
 import FieldBlockDesignerWidget from './fieldDesignerWidgets/FieldBlockDesignerWidget';
+import { TranslationProvider } from '../../../../components/translation/Translation';
 
 type Props = {
     element: IFormDesignerFieldConfiguration;
@@ -31,36 +32,38 @@ export default function FormDesignerFieldPreview({ element }: Props) {
     };
 
     return (
-        <Box
-            onClick={selectField}
-            sx={{
-                borderRadius: '3px',
-                background: isSelected ? 'rgba(0,0,0,0.2)' : 'none',
-                cursor: 'pointer',
-            }}
-        >
-            {isOfType<IFormDesignerFieldConfiguration<IFieldDocument>>(
-                { ...element, configuration: field },
-                (e) => e.configuration.fieldType === 'document'
-            ) && (
-                <FieldDocumentDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldDocument>} />
-            )}
+        <TranslationProvider enabled={false}>
+            <Box
+                onClick={selectField}
+                sx={{
+                    borderRadius: '3px',
+                    background: isSelected ? 'rgba(0,0,0,0.2)' : 'none',
+                    cursor: 'pointer',
+                }}
+            >
+                {isOfType<IFormDesignerFieldConfiguration<IFieldDocument>>(
+                    { ...element, configuration: field },
+                    (e) => e.configuration.fieldType === 'document'
+                ) && (
+                    <FieldDocumentDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldDocument>} />
+                )}
 
-            {isOfType<IFormDesignerFieldConfiguration<IFieldBlock>>(
-                { ...element, configuration: field },
-                (e) => e.configuration.fieldType === 'block'
-            ) && (
-                <FieldBlockDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldBlock>} />
-            )}
+                {isOfType<IFormDesignerFieldConfiguration<IFieldBlock>>(
+                    { ...element, configuration: field },
+                    (e) => e.configuration.fieldType === 'block'
+                ) && (
+                    <FieldBlockDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldBlock>} />
+                )}
 
-            {field.fieldType === 'multiple' && (
-                <FieldMultipleDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldMultiple>} />
-            )}
+                {field.fieldType === 'multiple' && (
+                    <FieldMultipleDesignerWidget element={element as IFormDesignerFieldConfiguration<IFieldMultiple>} />
+                )}
 
-            {!['document', 'block', 'multiple'].includes(field.fieldType) && (
-                <WidgetSelector element={element} />
-            )}
-        </Box>
+                {!['document', 'block', 'multiple'].includes(field.fieldType) && (
+                    <WidgetSelector element={element} />
+                )}
+            </Box>
+        </TranslationProvider>
     );
 }
 

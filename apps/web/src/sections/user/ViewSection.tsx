@@ -2,7 +2,7 @@ import type { IView } from "herp-types";
 import SectionHeader from "../../ui/section/SectionHeader";
 import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
-import { t } from "../../components/translation/Translation";
+import { useT } from "../../components/translation/Translation";
 import View from "../../components/views/View";
 import { ViewProvider } from "../../components/views/ViewContext";
 import useConfiguration from "../../utils/useConfiguration";
@@ -24,6 +24,7 @@ type Props = {
 }
 
 const ViewSection= (props: Props) => {
+    const t = useT();
     const { view } = props;
     const {data: configuration} = useConfiguration<IViewResponse>('/views/' + view._hid);
     const requestPath = configuration ? `content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}` : "";

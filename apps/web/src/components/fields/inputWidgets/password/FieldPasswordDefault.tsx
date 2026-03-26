@@ -2,7 +2,7 @@ import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } fro
 import { TextField, InputAdornment, IconButton, Button } from '@mui/material';
 import React, { useState }  from 'react';
 import { useFormState } from '../../../forms/formContext/FormContext';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -14,6 +14,7 @@ interface IFieldPasswordDefaultConfiguration extends IValues {
 }
 
 function FieldPasswordDefault(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldPasswordDefaultConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
     const {formConfiguration} = useFormState();
     const fieldValue = (value === null || value === undefined) ? "" : value;

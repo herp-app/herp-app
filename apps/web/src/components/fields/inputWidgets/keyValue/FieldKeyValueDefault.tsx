@@ -4,7 +4,7 @@ import { Button, FormControl, FormGroup, FormHelperText, FormLabel, Grid, IconBu
 import red from '@mui/material/colors/red';
 import RemoveIcon from '@mui/icons-material/Remove';
 import AddIcon from '@mui/icons-material/Add';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import { useCallback, useMemo, useState } from 'react';
 import { getOverrides } from '../../FieldUtils';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -42,6 +42,7 @@ function entriesToObject(entries: KVEntry[]): KeyValueMap {
 export default function FieldKeyValueDefault(
     props: IFieldsInputWidgetProps<KeyValueMap, IFieldKeyValue, IFieldWidget<IFieldKeyValueDefaultConfiguration>>,
 ) {
+    const t = useT();
     const { field, path, value, error, errorShow, overrides, widget, onChange } = props;
     const items = (typeof field.items === 'string' ? undefined : field.items) as IField | undefined;
     const overrideProps = getOverrides('TextField', overrides, path);

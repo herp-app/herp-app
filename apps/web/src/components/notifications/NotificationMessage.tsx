@@ -4,7 +4,7 @@ import { Alert, AlertTitle } from '@mui/material';
 import React from "react";
 import { useNotificationDispatch } from "./NotificationContext";
 import formatRelative from 'date-fns/formatRelative'
-import T, { t } from "../translation/Translation";
+import T, { useT } from "../translation/Translation";
 import { Box } from "@mui/system";
 
 type Props = {
@@ -12,6 +12,7 @@ type Props = {
 } & INotificationInstance;
 
 export default function NotificationMessage(props: Props) {
+    const t = useT();
     const {id, message, severity, title, actions, hidden, closed, date} = props;
     const removeAfter = props.removeAfter ? props.removeAfter : 8000;
     const dispatch = useNotificationDispatch();

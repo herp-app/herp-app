@@ -10,7 +10,7 @@ import { useRef, useState } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import { useNavigate } from "react-router-dom";
-import { t } from "../../../components/translation/Translation";
+import { useT } from "../../../components/translation/Translation";
 import Axios from "axios";
 import Config from "../../../Config";
 import { useNotificationDispatch } from "../../../components/notifications/NotificationContext";
@@ -26,6 +26,7 @@ const EntityForm= (props: Props) => {
 }
 
 const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
+    const t = useT();
     const { contentId } = props;
     let {data: schema} = useConfiguration<{schema: ISchema, filterSchema: ISchema}>("/entities/schema");
     // remove fields from schema that will be filled from the backend and there is no need to do this in the frontend

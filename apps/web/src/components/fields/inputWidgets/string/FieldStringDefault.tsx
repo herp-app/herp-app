@@ -2,7 +2,7 @@ import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } fro
 import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import { isOfType } from '../../../../utils/helper';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
@@ -14,6 +14,7 @@ export interface IFieldStringDefaultConfiguration extends IValues {
 }
 
 function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringDefaultConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget,  updating } = props;
     const fieldValue: string = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];

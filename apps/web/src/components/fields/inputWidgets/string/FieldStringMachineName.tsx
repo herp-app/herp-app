@@ -2,7 +2,7 @@ import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } fro
 import { TextField, Typography, Link, Box } from '@mui/material';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useFormState } from '../../../forms/formContext/FormContext';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import HtmlComment from '../../../../utils/HtmlComment';
 
 /**
@@ -43,6 +43,7 @@ function sanitizeMachineName(value: string): string {
 }
 
 function FieldStringMachineName(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IValues>>) {
+    const t = useT();
     const { value, onChange, onBlur, field } = props;
     const { renderedFields } = useFormState();
     const [manualMode, setManualMode] = useState(false);

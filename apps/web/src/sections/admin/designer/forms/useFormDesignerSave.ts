@@ -3,7 +3,7 @@ import { getUntrackedObject } from 'react-tracked';
 import Axios from 'axios';
 import { cloneDeep, camelCase } from 'lodash';
 import Config from '../../../../Config';
-import { t } from '../../../../components/translation/Translation';
+import { useT } from '../../../../components/translation/Translation';
 import { deepOmit, eachValueDeep, getHid, isOfType } from '../../../../utils/helper';
 import { useFormDesignerState, resolveElementWithParent } from './FormDesignerContext';
 import type { IEntity, IField, IFieldDocument, IFieldWidget, IValues } from 'herp-types';
@@ -17,6 +17,7 @@ interface SaveState {
 }
 
 export default function useFormDesignerSave(onComplete?: () => void) {
+    const t = useT();
     const state = useFormDesignerState();
     const [saveState, setSaveState] = useState<SaveState>({
         status: 'idle',

@@ -2,7 +2,7 @@ import type { IFieldBoolean, IFieldsInputWidgetProps, IFieldWidget, IValues } fr
 import { InputAdornment, FormControl, FormLabel, FormControlLabel, FormGroup, Checkbox, FormHelperText } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import T,  { t } from '../../../translation/Translation';
+import T,  { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 
 interface IFieldBooleanDefaultConfiguration extends IValues {
@@ -10,6 +10,7 @@ interface IFieldBooleanDefaultConfiguration extends IValues {
 }
 
 function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoolean, IFieldWidget<IFieldBooleanDefaultConfiguration>>) {
+    const t = useT();
     const {  value, field, onChange, error, errorShow, onBlur, editedUsers, overrides, path, widget } = props;
     const fieldValue: boolean = (value === null || value === undefined) ? field.defaultValue ? !!field.defaultValue : false : value;
     const overrideProps = getOverrides("TextField", overrides, path);

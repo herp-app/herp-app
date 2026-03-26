@@ -3,7 +3,7 @@ import { FormControl, FormLabel, FormGroup, FormHelperText, CircularProgress, Bu
 import { Box } from '@mui/system';
 import axios from 'axios';
 import { useState } from 'react';
-import T, { t } from '../../../../translation/Translation';
+import T, { useT } from '../../../../translation/Translation';
 import AddIcon from "@mui/icons-material/Add";
 import ReferenceBackwardsSelectionModal from './ReferenceBackwardsSelectionModal';
 import { getHid, getLabel, isOfType } from '../../../../../utils/helper';
@@ -32,6 +32,7 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
 }
 
 function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
+    const t = useT();
     const {field, error, errorShow, widget } = props;
     const [open, setOpen] = useState(false);
     const notify = useNotificationDispatch();

@@ -3,7 +3,7 @@ import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Typo
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo } from 'react';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
-import T, { t } from '../../../../translation/Translation';
+import T, { useT } from '../../../../translation/Translation';
 import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
@@ -29,6 +29,7 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
 }
 
 function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
+    const t = useT();
     const {value, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, widget } = props;
     const [open, setOpen] = React.useState(false);
     const [populate, setPopulate] = React.useState<string[]>([]);

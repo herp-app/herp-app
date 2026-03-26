@@ -8,7 +8,7 @@ import { HexColorPicker } from 'react-colorful';
 import { useTheme } from '@mui/material/styles';
 import * as Colors from '@mui/material/colors';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import HtmlComment from '../../../../utils/HtmlComment';
@@ -54,6 +54,7 @@ function resolveColorToHex(color: string | undefined | null, palette: { primary:
 }
 
 function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringColorConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, overrides, widget, updating } = props;
     const path = props.path ?? [];
     const overrideProps = getOverrides("TextField", overrides, path);

@@ -36,7 +36,7 @@ describe("getFieldDataEmpty", () => {
             const field = getFieldDataEmpty("block", bundle);
             expect(field.fieldType).toBe("block");
             expect((field as any).fields).toEqual({});
-            expect(field.label).toBe("New Field Document");
+            expect(field.label).toBe("New Field Block");
         });
     });
 
