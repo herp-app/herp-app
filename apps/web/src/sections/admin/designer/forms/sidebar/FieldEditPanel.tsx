@@ -13,6 +13,7 @@ import { useFormDesignerState, useFormDesignerDispatch, type IFormDesignerFieldC
 import { InputWidgetChooser, DisplayWidgetChooser, WidgetChooserFieldContext, WidgetChooserLockedContext } from '../WidgetChooser';
 import type { WidgetTypeEntry } from '../WidgetPreview';
 import EnumerationItemsEditor from '../fieldDesignerWidgets/EnumerationItemsEditor';
+import ReferenceEditor from '../fieldDesignerWidgets/ReferenceEditor';
 
 export default function FieldEditPanel() {
     const { editFieldById, elements, fieldTypes, subSlotAssignments, widgets } = useFormDesignerState();
@@ -79,14 +80,16 @@ export default function FieldEditPanel() {
     }, [parentMultipleWidgetTypeHid, combinedWidgetTypesResponse]);
 
     const isEnumeration = fieldToEdit?.configuration?.fieldType === 'enumeration';
+    const isReference = fieldToEdit?.configuration?.fieldType === 'reference';
 
     const fieldEditOverrides: IFormOverrides = useMemo(() => ({
         componentByPath: [
             [/^defaultInputWidget$/, InputWidgetChooser],
             [/^defaultDisplayWidget$/, DisplayWidgetChooser],
             ...(isEnumeration ? [[/^items$/, EnumerationItemsEditor] as [RegExp, typeof EnumerationItemsEditor]] : []),
+            ...(isReference ? [[/^reference$/, ReferenceEditor] as [RegExp, typeof ReferenceEditor]] : []),
         ],
-    }), [isEnumeration]);
+    }), [isEnumeration, isReference]);
 
     // ── Early returns (after all hooks) ──────────────────────────────────
 
@@ -103,7 +106,7 @@ export default function FieldEditPanel() {
     // ── Derived data (safe after early returns) ──────────────────────────
 
     const hiddenFields = ['_hid', 'type', 'fieldType', 'protected', 'forbidden'];
-    if (fieldToEdit.configuration.fieldType === 'document') {
+    if (fieldToEdit.configuration.fieldType === 'document' || fieldToEdit.configuration.fieldType === 'block') {
         hiddenFields.push('fields');
     }
     if (fieldToEdit.configuration.fieldType === 'multiple') {
@@ -186,9 +189,10 @@ function ItemsFieldEditSection({ itemsElement, fieldTypes, dispatch, isLockedByC
     const values = untrackedValues ? untrackedValues : element.configuration;
 
     const isEnumeration = element.configuration.fieldType === 'enumeration';
+    const isReference = element.configuration.fieldType === 'reference';
 
     const hiddenFields = ['_hid', 'type', 'fieldType', 'protected', 'forbidden'];
-    if (element.configuration.fieldType === 'document') {
+    if (element.configuration.fieldType === 'document' || element.configuration.fieldType === 'block') {
         hiddenFields.push('fields');
     }
 
@@ -211,8 +215,9 @@ function ItemsFieldEditSection({ itemsElement, fieldTypes, dispatch, isLockedByC
             [/^defaultInputWidget$/, InputWidgetChooser],
             [/^defaultDisplayWidget$/, DisplayWidgetChooser],
             ...(isEnumeration ? [[/^items$/, EnumerationItemsEditor] as [RegExp, typeof EnumerationItemsEditor]] : []),
+            ...(isReference ? [[/^reference$/, ReferenceEditor] as [RegExp, typeof ReferenceEditor]] : []),
         ],
-    }), [isEnumeration]);
+    }), [isEnumeration, isReference]);
 
     const handleChange = (changedValues: IValues) => {
         const config = changedValues as IField;
