@@ -8,6 +8,7 @@ import type {
 import { produce } from 'immer';
 import {
     innerReducer as layoutInnerReducer,
+    getByPath,
     type ILayoutDesignerState,
     type LayoutDesignerAction,
     type ElementPath,
@@ -80,6 +81,24 @@ function remapSlotAssignments(
     }
 
     return result;
+}
+
+/**
+ * If a layout action renames a slot, return [oldId, newId].
+ * Works by reading the old element at the action's path and comparing slot IDs.
+ */
+function detectSlotRename(
+    root: ILayoutRegion,
+    action: LayoutDesignerAction,
+): [string, string] | null {
+    if (action.type !== 'ELEMENT_UPDATE') return null;
+    if (!('slot' in action.element)) return null;
+    const newSlotId = (action.element as any).slot.id as string;
+    const oldElement = getByPath({ root }, action.path);
+    if (!oldElement || !('slot' in oldElement)) return null;
+    const oldSlotId = (oldElement as any).slot.id as string;
+    if (oldSlotId === newSlotId) return null;
+    return [oldSlotId, newSlotId];
 }
 
 // ── Recursive field helpers ───────────────────────────────────────────
@@ -158,9 +177,22 @@ export function resolveElementWithParent(
                 elem => elem.parent === element.id || elem.parent === elementHid
             );
             if (allChildrenFields.length > 0) {
+                // Build a lookup of existing keys by field HID to preserve custom keys from config
+                const existingFields = (element.configuration as IFieldDocument).fields ?? {};
+                const hidToKey = new Map<string, string>();
+                for (const [key, value] of Object.entries(existingFields)) {
+                    const hid = typeof value === 'object' && value && '_hid' in value
+                        ? (value as any)._hid.toString()
+                        : typeof value === 'string' ? value : null;
+                    if (hid) hidToKey.set(hid, key);
+                }
+
                 const fields: IFieldDocument['fields'] = {};
                 for (const subField of allChildrenFields) {
-                    fields[subField.configuration.name] = subField.configuration;
+                    const subHid = subField.configuration._hid.toString();
+                    // Use existing custom key if the field was already present, otherwise use field name
+                    const key = hidToKey.get(subHid) ?? subField.configuration.name;
+                    fields[key] = subField.configuration;
                 }
                 element.configuration.fields = fields;
             }
@@ -192,7 +224,7 @@ export const formDesignerInnerReducer = (
 ): IFormDesignerState => {
     // Layout actions: compose via innerReducer on the layout slice
     // Block layout-mutating actions in template mode (only allow SELECT/DESELECT/TOGGLE_ADVANCED/SET_SCHEMA)
-    const LAYOUT_READ_ONLY_ALLOWED = new Set(['DESELECT', 'SET_SCHEMA']);
+    const LAYOUT_READ_ONLY_ALLOWED = new Set(['DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED']);
     if (LAYOUT_ACTION_TYPES.has(action.type) && state.templateLayoutHid && !LAYOUT_READ_ONLY_ALLOWED.has(action.type)) {
         return state;
     }
@@ -213,9 +245,19 @@ export const formDesignerInnerReducer = (
         const newLayoutState = layoutInnerReducer(layoutState, layoutAction);
         if (newLayoutState === layoutState) return state;
 
+        // Detect renamed slots and migrate slotAssignments
+        let slotAssignments = state.slotAssignments;
+        const rename = detectSlotRename(state.root, layoutAction);
+        if (rename && slotAssignments[rename[0]]) {
+            slotAssignments = { ...slotAssignments };
+            slotAssignments[rename[1]] = slotAssignments[rename[0]];
+            delete slotAssignments[rename[0]];
+        }
+
         return {
             ...state,
             root: newLayoutState.root,
+            slotAssignments,
             layoutMeta: {
                 name: newLayoutState.name,
                 label: newLayoutState.label,
@@ -373,7 +415,53 @@ export const formDesignerInnerReducer = (
                     meta: action.meta,
                     templateLayoutHid: action.templateLayoutHid,
                     templateLayoutLabel: action.templateLayoutLabel,
+                    layoutMode: action.layoutMode,
                 };
+                break;
+            }
+            case 'SUB_LAYOUT_SET_MODE': {
+                const sub = draft.subLayouts[action.fieldHid];
+                if (sub) {
+                    sub.layoutMode = action.layoutMode;
+                    // Switching to stack → reset to one-column layout so fields render stacked
+                    if (action.layoutMode === 'stack') {
+                        const stackRoot: ILayoutRegion = {
+                            id: 'root',
+                            layout: 'stack',
+                            gap: 'md',
+                            elements: [{ slot: { id: 'main' } }],
+                        };
+                        const oldSlotIds = collectSlotIds(sub.root);
+                        sub.root = stackRoot;
+                        sub.templateLayoutHid = 'Layout.70866b7a6a08f4edbfecbce8';
+                        sub.templateLayoutLabel = 'One Column';
+                        // Merge all existing slot assignments into the single 'main' slot
+                        const subSlots = draft.subSlotAssignments[action.fieldHid];
+                        if (subSlots) {
+                            const allFieldIds: string[] = [];
+                            for (const slotId of oldSlotIds) {
+                                if (subSlots[slotId]) {
+                                    allFieldIds.push(...subSlots[slotId]);
+                                }
+                            }
+                            draft.subSlotAssignments[action.fieldHid] = { main: allFieldIds };
+                        }
+
+                        // Remove layout from defaultInputWidget — stacked doesn't need it
+                        const elem = draft.elements.find(e => e.configuration._hid.toString() === action.fieldHid);
+                        if (elem) {
+                            const widget = elem.configuration.defaultInputWidget;
+                            if (typeof widget === 'object' && widget?.configuration) {
+                                delete (widget.configuration as Record<string, any>).layout;
+                            }
+                            const widgetKey = `${elem.id}:input`;
+                            const w = draft.widgets[widgetKey];
+                            if (w?.configuration) {
+                                delete (w.configuration as Record<string, any>).layout;
+                            }
+                        }
+                    }
+                }
                 break;
             }
             case 'SUB_LAYOUT_UPDATE': {
@@ -388,6 +476,16 @@ export const formDesignerInnerReducer = (
                         bundle: '',
                         _hid: sub.meta._hid,
                     };
+                    // Detect renamed slots and migrate subSlotAssignments before applying update
+                    const subRename = detectSlotRename(sub.root, action.action);
+                    if (subRename) {
+                        const subSlots = draft.subSlotAssignments[action.fieldHid];
+                        if (subSlots?.[subRename[0]]) {
+                            subSlots[subRename[1]] = subSlots[subRename[0]];
+                            delete subSlots[subRename[0]];
+                        }
+                    }
+
                     const newSubState = layoutInnerReducer(subLayoutState, action.action);
                     sub.root = newSubState.root;
                 }
@@ -510,9 +608,9 @@ export const formDesignerInnerReducer = (
                 const formName = draft.formConfiguration.name ?? '';
                 draft.layoutMeta.name = `${formName}Form`;
                 draft.layoutMeta.label = `${draft.formConfiguration.label ?? formName} Form`;
-                const emptyRoot: ILayoutRegion = { id: 'root', layout: 'stack', elements: [] };
-                draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, emptyRoot);
-                draft.root = emptyRoot;
+                const customRoot: ILayoutRegion = { id: 'root', layout: 'stack', elements: [{ slot: { id: 'main' } }] };
+                draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, customRoot);
+                draft.root = customRoot;
                 delete draft.selectedPath;
                 delete draft.editFieldById;
                 break;
@@ -535,7 +633,7 @@ export const formDesignerInnerReducer = (
             }
             case 'CLEAR_SUB_LAYOUT_TEMPLATE': {
                 const sub = draft.subLayouts[action.fieldHid];
-                const emptyRoot: ILayoutRegion = { id: 'root', layout: 'stack', gap: 'sm', elements: [] };
+                const customRoot: ILayoutRegion = { id: 'root', layout: 'stack', gap: 'sm', elements: [{ slot: { id: 'main' } }] };
                 if (sub) {
                     delete sub.templateLayoutHid;
                     delete sub.templateLayoutLabel;
@@ -547,11 +645,11 @@ export const formDesignerInnerReducer = (
                         sub.meta.name = `${fieldElem.configuration.name}Layout`;
                         sub.meta.label = `${fieldElem.configuration.label ?? fieldElem.configuration.name} Layout`;
                     }
-                    sub.root = emptyRoot;
+                    sub.root = customRoot;
                 }
                 draft.subSlotAssignments[action.fieldHid] = remapSlotAssignments(
                     draft.subSlotAssignments[action.fieldHid] ?? {},
-                    emptyRoot,
+                    customRoot,
                 );
                 delete draft.selectedPath;
                 break;

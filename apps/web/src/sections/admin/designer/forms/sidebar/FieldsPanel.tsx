@@ -6,10 +6,13 @@ import { Box, IconButton, InputAdornment, Tab, Tabs, TextField, Tooltip, Typogra
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import SearchIcon from '@mui/icons-material/Search';
 import { useDraggable } from '@dnd-kit/core';
+import WebIcon from '@mui/icons-material/Web';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import getFieldDataEmpty from '../../../fields/fieldsEmptyData';
 import { useFormDesignerState, useFormDesignerDispatch, SYSTEM_FIELD_NAMES } from '../FormDesignerContext';
+import { getHid } from '../../../../../utils/helper';
+import { useLayoutsStore, type ILayoutEmbeddedItem } from '../LayoutsStore';
 
 const HIDDEN_FIELD_NAMES = ['deleted'];
 
@@ -276,6 +279,8 @@ function ExistingFieldsList({ search }: { search: string }) {
                     field={field}
                 />
             ))}
+
+            <EmbeddedList search={search} assignedIds={assignedFieldIds} />
         </Box>
     );
 }
@@ -457,6 +462,74 @@ function SubFieldsList({ search }: { search: string }) {
     );
 }
 
+function EmbeddedList({ search, assignedIds }: { search: string; assignedIds: Set<string> }) {
+    const { embedded } = useLayoutsStore();
+
+    const visible = embedded
+        .filter(e => matchesSearch(e.label, search))
+        .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
+
+    if (visible.length === 0) return null;
+
+    return (
+        <>
+            <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+                <T>Embedded</T>
+            </Typography>
+            {visible.map(item => {
+                const hid = getHid(item);
+                return (
+                    <EmbeddedDraggable
+                        key={hid}
+                        item={item}
+                        disabled={assignedIds.has(hid)}
+                    />
+                );
+            })}
+        </>
+    );
+}
+
+function EmbeddedDraggable({ item, disabled = false }: { item: ILayoutEmbeddedItem; disabled?: boolean }) {
+    const hid = getHid(item);
+    const { setNodeRef, attributes, listeners, isDragging } = useDraggable({
+        id: `embedded-${hid}`,
+        data: { type: 'embedded', hid, label: item.label },
+        disabled,
+    });
+
+    return (
+        <Box
+            ref={setNodeRef}
+            {...(disabled ? {} : { ...listeners, ...attributes })}
+            sx={{
+                p: 1,
+                mb: 0.5,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 1,
+                cursor: disabled ? 'default' : 'grab',
+                opacity: disabled ? 0.5 : isDragging ? 0.3 : 1,
+                bgcolor: 'background.paper',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 0.5,
+                ...(!disabled && { '&:hover': { borderColor: 'primary.light', bgcolor: 'action.hover' } }),
+                transition: 'all 0.15s ease',
+            }}
+        >
+            <WebIcon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            <Box>
+                <Typography variant="subtitle2" sx={{ fontSize: '0.8rem' }}>{item.label}</Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>
+                    embedded
+                    {disabled && <> &middot; <T>already placed</T></>}
+                </Typography>
+            </Box>
+        </Box>
+    );
+}
+
 function NewFieldsList({ search }: { search: string }) {
     const { fieldTypes } = useFormDesignerState();
     const filtered = fieldTypes
@@ -519,12 +592,13 @@ function NewFieldDraggable({ fieldTypeInfo }: { fieldTypeInfo: IFieldTypeInforma
     const baseConfig = getFieldDataEmpty(fieldTypeInfo.fieldType as FieldTypes, formConfiguration.bundle);
     if (!baseConfig) return null;
 
-    const existingCount = elements.filter(e => e.configuration.name.startsWith('newField')).length;
+    const baseName = baseConfig.name;
+    const existingCount = elements.filter(e => e.configuration.name.startsWith(baseName)).length;
     const fieldNumber = existingCount + 1;
     const configuration: IField = {
         ...baseConfig,
         label: `${baseConfig.label} ${fieldNumber}`,
-        name: `newField${fieldNumber}`,
+        name: `${baseName}${fieldNumber}`,
     };
 
     const item: Omit<IFormDesignerFieldConfiguration, 'parent'> = {

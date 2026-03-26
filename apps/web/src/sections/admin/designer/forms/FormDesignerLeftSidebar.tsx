@@ -6,7 +6,7 @@ export default function FormDesignerLeftSidebar({ onOpenLayoutChooser }: { onOpe
     return (
         <ElementPlacerLeftSidebar
             title="Form Designer"
-            elementsTabLabel="Fields"
+            elementsTabLabel="Elements"
             layoutTabLabel="Layout"
             renderElementsTab={() => <FieldsPanel />}
             renderLayoutTab={() => <LayoutPanel onOpenLayoutChooser={onOpenLayoutChooser} />}

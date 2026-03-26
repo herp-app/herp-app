@@ -53,7 +53,7 @@ export function useFormDesignerDnd(
 
         // For field drags and slot-field drags, prefer gap indicators > slot droppables
         const activeData = args.active?.data?.current as Record<string, unknown> | undefined;
-        if (activeData?.type === 'field' || activeData?.type === 'slot-field' || activeData?.type === 'sub-slot-field') {
+        if (activeData?.type === 'field' || activeData?.type === 'embedded' || activeData?.type === 'slot-field' || activeData?.type === 'sub-slot-field') {
             // 1. Check for slot-gap indicators (blue bar between fields) — closest to pointer
             const gapContainers = args.droppableContainers.filter(c => {
                 const id = String(c.id);
@@ -251,6 +251,12 @@ export function useFormDesignerDnd(
                 return;
             }
 
+            if (activeData.type === 'embedded') {
+                const embeddedHid = activeData.hid as string;
+                dispatch({ type: 'SLOT_ASSIGN', slotId, fieldId: embeddedHid, index: toIndex });
+                return;
+            }
+
             if (activeData.type === 'field') {
                 const fieldItem = activeData.item as Omit<IFormDesignerFieldConfiguration, 'parent'>;
                 if (!fieldItem) return;
@@ -373,6 +379,14 @@ export function useFormDesignerDnd(
             if (fieldItem.isNew) {
                 dispatch({ type: 'EDIT_FIELD', id: fieldItem.id });
             }
+            return;
+        }
+
+        // Embedded layout dropped on a slot
+        if (activeData.type === 'embedded' && overId.startsWith('slot:')) {
+            const slotId = overId.replace('slot:', '');
+            const embeddedHid = activeData.hid as string;
+            dispatch({ type: 'SLOT_ASSIGN', slotId, fieldId: embeddedHid });
             return;
         }
 

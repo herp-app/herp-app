@@ -51,6 +51,8 @@ export interface IFormDesignerState {
         meta: { name: string; label: string; _hid?: string };
         templateLayoutHid?: string;
         templateLayoutLabel?: string;
+        /** 'stack' = no layout (fields stacked), 'widget' = layout saved on widget, 'form-override' = layout saved on form */
+        layoutMode: 'stack' | 'widget' | 'form-override';
     }>;
 
     // Fields
@@ -94,8 +96,9 @@ export type FormDesignerAction =
     | { type: 'SLOT_REORDER'; slotId: string; fieldId: string; toIndex: number }
     | { type: 'SLOT_MOVE_FIELD'; fieldId: string; fromSlotId: string; toSlotId: string; toIndex?: number }
     // Sub-layout operations
-    | { type: 'SUB_LAYOUT_SET'; fieldHid: string; root: ILayoutRegion; meta: { name: string; label: string; _hid?: string }; templateLayoutHid?: string; templateLayoutLabel?: string }
+    | { type: 'SUB_LAYOUT_SET'; fieldHid: string; root: ILayoutRegion; meta: { name: string; label: string; _hid?: string }; templateLayoutHid?: string; templateLayoutLabel?: string; layoutMode: 'stack' | 'widget' | 'form-override' }
     | { type: 'SUB_LAYOUT_UPDATE'; fieldHid: string; action: LayoutDesignerAction }
+    | { type: 'SUB_LAYOUT_SET_MODE'; fieldHid: string; layoutMode: 'stack' | 'widget' | 'form-override' }
     | { type: 'SUB_SLOT_ASSIGN'; fieldHid: string; slotId: string; fieldId: string; index?: number }
     | { type: 'SUB_SLOT_UNASSIGN'; fieldHid: string; slotId: string; fieldId: string }
     // Form config
@@ -181,7 +184,7 @@ function FormDesignerProvider({ children, ...props }: {
     children: React.ReactNode;
     root: ILayoutRegion;
     layoutMeta: { name: string; label: string; bundle: string; _hid?: string; template?: boolean };
-    subLayouts?: Record<string, { root: ILayoutRegion; meta: { name: string; label: string; _hid?: string }; templateLayoutHid?: string; templateLayoutLabel?: string }>;
+    subLayouts?: Record<string, { root: ILayoutRegion; meta: { name: string; label: string; _hid?: string }; templateLayoutHid?: string; templateLayoutLabel?: string; layoutMode: 'stack' | 'widget' | 'form-override' }>;
     elements: IFormDesignerFieldConfiguration[];
     slotAssignments: Record<string, string[]>;
     subSlotAssignments?: Record<string, Record<string, string[]>>;

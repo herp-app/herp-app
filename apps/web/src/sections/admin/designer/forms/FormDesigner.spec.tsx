@@ -110,7 +110,7 @@ describe('FormDesigner save flow', () => {
         // and uses the field's bundle (Bundle.test), not the system bundle
         expect(requests.post('/fieldWidgets')).toMatchObject({
             widgetType: TAGS_WIDGET_TYPE,
-            name: 'tagsInput',
+            name: 'tagsTagsInput',
             label: 'Tags',
             bundle: 'Bundle.test',
             configuration: {

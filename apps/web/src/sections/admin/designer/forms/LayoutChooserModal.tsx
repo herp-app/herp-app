@@ -1,8 +1,8 @@
 import type { ILayout } from 'herp-types';
 import { Box, Button, Card, CardActionArea, CardContent, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
-import useConfiguration from '../../../../utils/useConfiguration';
 import { MiniRegion } from '../layouts/LayoutsListView';
+import { useLayoutsStore } from './LayoutsStore';
 
 type Props = {
     open: boolean;
@@ -13,8 +13,7 @@ type Props = {
 };
 
 export default function LayoutChooserModal({ open, onClose, currentTemplateHid, onSelectTemplate, onSelectCustom }: Props) {
-    const { data: layouts } = useConfiguration<ILayout[]>('/layouts');
-    const templates = (layouts ?? []).filter(l => l.template);
+    const { templates } = useLayoutsStore();
 
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>

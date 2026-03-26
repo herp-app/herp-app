@@ -35,13 +35,23 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string) {
                 },
             };
         case "document":
-        case "block":
             return {
-                _hid: generateTemporaryHid("Field_" + fieldType),
+                _hid: generateTemporaryHid("Field_document"),
                 fieldType: fieldType,
                 bundle: bundle,
                 label: "New Field Document",
-                name: "newField",
+                name: "newFieldDocument",
+                type:  "field",
+                optional: false,
+                fields: {},
+            };
+        case "block":
+            return {
+                _hid: generateTemporaryHid("Field_block"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Field Block",
+                name: "newFieldBlock",
                 type:  "field",
                 optional: false,
                 fields: {},
@@ -52,7 +62,7 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string) {
                 fieldType: fieldType,
                 bundle: bundle,
                 label: "New Field Enumeration",
-                name: "newField",
+                name: "newFieldEnumeration",
                 type:  "field",
                 optional: false,
                 items: {},
@@ -63,7 +73,7 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string) {
                 fieldType: fieldType,
                 bundle: bundle,
                 label: "New Field Reference",
-                name: "newField",
+                name: "newFieldReference",
                 type:  "field",
                 optional: false,
                 reference: {
@@ -72,11 +82,11 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string) {
             };
         case "keyValue":
             return {
-                _hid:  generateTemporaryHid("Field_reference"),
+                _hid:  generateTemporaryHid("Field_keyValue"),
                 fieldType: fieldType,
                 bundle: bundle,
-                label: "New Field Reference",
-                name: "newField",
+                label: "New Field Key Value",
+                name: "newFieldKeyValue",
                 type:  "field",
                 optional: false,
                 items: {},

@@ -47,6 +47,7 @@ export default function FieldBlockDesignerWidget({ element }: Props) {
                 },
                 templateLayoutHid: ONE_COLUMN_HID,
                 templateLayoutLabel: ONE_COLUMN_LABEL,
+                layoutMode: 'stack',
             });
         }
     }, [fieldHid]);

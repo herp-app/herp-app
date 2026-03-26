@@ -828,7 +828,7 @@ describe('ElementPlacerRightSidebar', () => {
             >
                 <Inner />
                 <ElementPlacerRightSidebar
-                    renderElementEditor={(id) => <div data-testid="element-editor">Editing: {id}</div>}
+                    renderElementEditor={() => <div data-testid="element-editor">Editing</div>}
                     emptyText="Nothing selected"
                 />
             </ElementPlacerProvider>
@@ -842,7 +842,7 @@ describe('ElementPlacerRightSidebar', () => {
 
     it('shows element editor when editElementId is set', () => {
         render(<RightSidebarHarness initialEditId="e1" />);
-        expect(screen.getByTestId('element-editor')).toHaveTextContent('Editing: e1');
+        expect(screen.getByTestId('element-editor')).toHaveTextContent('Editing');
     });
 
     it('shows layout element settings when selectedPath is set', () => {

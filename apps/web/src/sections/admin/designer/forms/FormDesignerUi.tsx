@@ -1,6 +1,6 @@
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { useRef, useState } from 'react';
-import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { useCallback, useRef, useState } from 'react';
+import { DndContext, DragOverlay, type Modifier } from '@dnd-kit/core';
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Alert, styled } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
@@ -58,6 +58,19 @@ export default function FormDesignerUi({ onSaveComplete }: {
         handleDragStart,
         handleDragEnd,
     } = useFormDesignerDnd(dispatch, formConfiguration);
+
+    // Modifier: snap DragOverlay center to cursor (fixes offset in scrolled containers)
+    const snapToCursor: Modifier = useCallback(({ activatorEvent, activeNodeRect, draggingNodeRect, transform }) => {
+        if (activatorEvent && activeNodeRect) {
+            const { clientX, clientY } = activatorEvent as PointerEvent;
+            return {
+                ...transform,
+                x: transform.x + clientX - activeNodeRect.left - (draggingNodeRect?.width ?? 0) / 2,
+                y: transform.y + clientY - activeNodeRect.top - (draggingNodeRect?.height ?? 0) / 2,
+            };
+        }
+        return transform;
+    }, []);
 
     return (
         <Section>
@@ -141,7 +154,7 @@ export default function FormDesignerUi({ onSaveComplete }: {
                             </Box>
                         </WrapperBox>
                     </SidebarRight>
-                    <DragOverlay>
+                    <DragOverlay modifiers={[snapToCursor]}>
                         {activeDragData && (
                             <Box sx={{
                                 px: 2,
@@ -161,12 +174,14 @@ export default function FormDesignerUi({ onSaveComplete }: {
                                                 ? (activeDragData.item as any)?.configuration?.label ?? 'Field'
                                                 : activeDragData.type === 'slot-field'
                                                     ? activeDragData.fieldId ?? 'Field'
-                                                    : activeDragData.elementKey
-                                                        ? ELEMENT_TYPE_LABELS[activeDragData.elementKey as LayoutElementType]
-                                                        : 'Element'
+                                                    : activeDragData.type === 'embedded'
+                                                        ? activeDragData.label ?? 'Embedded'
+                                                        : activeDragData.elementKey
+                                                            ? ELEMENT_TYPE_LABELS[activeDragData.elementKey as LayoutElementType]
+                                                            : 'Element'
                                     }
                                     size="small"
-                                    color={activeDragData.type === 'field' || activeDragData.type === 'slot-field' ? 'secondary' : 'primary'}
+                                    color={activeDragData.type === 'field' || activeDragData.type === 'slot-field' || activeDragData.type === 'embedded' ? 'secondary' : 'primary'}
                                 />
                             </Box>
                         )}

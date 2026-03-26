@@ -76,6 +76,79 @@ export default function useFormDesignerSave(onComplete?: () => void) {
             return found ? found.new : old;
         };
 
+        // Flatten slot assignments: each field gets its own slot mapping entry
+        const flattenSlots = (assignments: Record<string, string[]>) =>
+            Object.entries(assignments).flatMap(([slotId, fieldIds]) =>
+                fieldIds.map(fieldId => {
+                    const elem = elementsSnapshot.find(e => e.id === fieldId);
+                    const elementHid = elem ? elem.configuration._hid.toString() : fieldId;
+                    return { slotId, element: elementHid };
+                })
+            );
+
+        // Clear widget layout config when NOT in 'widget' mode
+        // (prevents stale layout data from being misinterpreted on reload)
+        for (const [fieldHid, sub] of Object.entries(subLayouts)) {
+            if (sub.layoutMode === 'widget') continue;
+            const elem = elementsSnapshot.find(e => e.configuration._hid.toString() === fieldHid);
+            if (!elem) continue;
+            const widgetKey = `${elem.id}:input`;
+            const widget = widgetsSnapshot[widgetKey];
+            if (widget?.configuration?.layout) {
+                const { layout: _removed, ...restConfig } = widget.configuration;
+                widget.configuration = restConfig;
+            }
+        }
+
+        // Save custom widget-mode sub-layouts BEFORE populating widget configs
+        // (template-based widget layouts just reference the template HID, no save needed)
+        const widgetModeLayoutHids: Record<string, string> = {};
+        for (const [fieldHid, sub] of Object.entries(subLayouts)) {
+            if (sub.layoutMode !== 'widget') continue;
+            if (sub.templateLayoutHid) {
+                widgetModeLayoutHids[fieldHid] = sub.templateLayoutHid;
+                continue;
+            }
+            // Custom layout: save it and capture the HID
+            const subPayload = {
+                type: 'layout' as const,
+                name: sub.meta.name,
+                label: sub.meta.label,
+                bundle: layoutMeta.bundle,
+                root: sub.root,
+            };
+            try {
+                if (sub.meta._hid) {
+                    await Axios.put(`${Config.backend_uri}/layouts/${sub.meta._hid}`, subPayload);
+                    widgetModeLayoutHids[fieldHid] = sub.meta._hid;
+                } else {
+                    const res = await Axios.post(`${Config.backend_uri}/layouts`, subPayload);
+                    widgetModeLayoutHids[fieldHid] = res.data?._hid ?? '';
+                }
+            } catch (e) {
+                errors.push(`Error saving widget layout for field`);
+            }
+        }
+
+        // Pre-populate widget configurations with layout data for 'widget' mode sub-layouts
+        // This must happen BEFORE widgets are saved to the API
+        for (const [fieldHid, sub] of Object.entries(subLayouts)) {
+            if (sub.layoutMode !== 'widget') continue;
+            const elem = elementsSnapshot.find(e => e.configuration._hid.toString() === fieldHid);
+            if (!elem) continue;
+            const widgetKey = `${elem.id}:input`;
+            const widget = widgetsSnapshot[widgetKey];
+            if (!widget) continue;
+            const layoutRef = widgetModeLayoutHids[fieldHid] ?? '';
+            widget.configuration = {
+                ...(widget.configuration ?? {}),
+                layout: {
+                    layout: layoutRef,
+                    slots: flattenSlots(subSlotAssignments[fieldHid] ?? {}),
+                },
+            };
+        }
+
         // ── 0. Save widgets ───────────────────────────────────────────
         // Create or update field widgets, then map their HIDs onto the corresponding fields
         const widgetHidByKey: Record<string, string> = {}; // key -> widget HID
@@ -236,12 +309,21 @@ export default function useFormDesignerSave(onComplete?: () => void) {
             setSaveState(s => ({ ...s, message: t('Updating entity fields') }));
             try {
                 const entity = await Axios.get<IEntity>(`${Config.backend_uri}/entities/${getHid(formSnapshot.entity)}`);
+                // Don't add fields that already exist under a custom key in the entity
+                const existingFieldHids = new Set(
+                    Object.values(entity.data.fields ?? {}).map(v =>
+                        typeof v === 'string' ? v : typeof v === 'object' && v && '_hid' in v ? (v as any)._hid.toString() : ''
+                    )
+                );
+                const fieldsToAdd = Object.fromEntries(
+                    Object.entries(newFieldsOnRootLevelForEntity).filter(([, hid]) => !existingFieldHids.has(hid))
+                );
                 const editEntity = {
                     ...entity.data,
                     fields: Object.fromEntries(
                         Object.entries({
                             ...entity.data.fields,
-                            ...newFieldsOnRootLevelForEntity,
+                            ...fieldsToAdd,
                         }).filter(([name]) => !deletedFieldNames.includes(name))
                     ),
                 };
@@ -255,8 +337,8 @@ export default function useFormDesignerSave(onComplete?: () => void) {
         try {
             setSaveState(s => ({ ...s, message: t('Saving layouts') }));
 
-            // Flatten slot assignments: each field gets its own slot mapping entry
-            const flattenSlots = (assignments: Record<string, string[]>) =>
+            // Flatten slot assignments with hidLookup (new field HIDs are known after step 1)
+            const flattenSlotsResolved = (assignments: Record<string, string[]>) =>
                 Object.entries(assignments).flatMap(([slotId, fieldIds]) =>
                     fieldIds.map(fieldId => {
                         const elem = elementsSnapshot.find(e => e.id === fieldId);
@@ -291,11 +373,15 @@ export default function useFormDesignerSave(onComplete?: () => void) {
                 }
             }
 
-            // Sub-layouts
+            // Sub-layouts: route by layoutMode (widget mode already handled before step 0)
             const subLayoutHids: Record<string, string> = {};
             for (const [fieldHid, sub] of Object.entries(subLayouts)) {
+                if (sub.layoutMode === 'stack' || sub.layoutMode === 'widget') {
+                    continue;
+                }
+
+                // form-override: save layout document + add to form.layouts (existing behavior)
                 if (sub.templateLayoutHid) {
-                    // Template mode: reference the template HID directly
                     subLayoutHids[fieldHid] = sub.templateLayoutHid;
                 } else {
                     const subPayload = {
@@ -322,12 +408,13 @@ export default function useFormDesignerSave(onComplete?: () => void) {
             const layouts = [
                 {
                     layout: hidLookup(mainLayoutHid ?? ''),
-                    slots: flattenSlots(slotAssignments),
+                    slots: flattenSlotsResolved(slotAssignments),
                 },
+                // Only form-override sub-layouts go into form.layouts
                 ...Object.entries(subLayoutHids).map(([fieldHid, subLayoutHid]) => ({
                     layout: subLayoutHid,
                     for: hidLookup(fieldHid),
-                    slots: flattenSlots(subSlotAssignments[fieldHid] ?? {}),
+                    slots: flattenSlotsResolved(subSlotAssignments[fieldHid] ?? {}),
                 })),
             ];
 

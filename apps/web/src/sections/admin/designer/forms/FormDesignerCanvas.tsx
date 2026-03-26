@@ -4,9 +4,11 @@ import { useCallback, useContext } from 'react';
 import { Box, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import WebIcon from '@mui/icons-material/Web';
 import { CanvasSlotContext, CanvasIdPrefixContext, type CanvasSlotRenderer } from '../layouts/LayoutDesignerCanvas';
 import LayoutDesignerCanvas from '../layouts/LayoutDesignerCanvas';
 import { useFormDesignerState } from './FormDesignerContext';
+import { useLayoutsStore } from './LayoutsStore';
 import FormDesignerFieldPreview from './FormDesignerFieldPreview';
 
 // ── Empty slot drop target ────────────────────────────────────────────
@@ -64,10 +66,16 @@ function SlotGapIndicator({ slotId, index }: { slotId: string; index: number }) 
     );
 }
 
-// ── Slot with fields (multiple, sortable) ─────────────────────────────
+// ── Slot item: either a field element or an embedded layout HID ───────
 
-function SlotWithFields({ fields, slotId }: {
-    fields: IFormDesignerFieldConfiguration[];
+type SlotItem =
+    | { type: 'field'; field: IFormDesignerFieldConfiguration }
+    | { type: 'embedded'; hid: string; label: string };
+
+// ── Slot with items (fields + embedded, sortable) ────────────────────
+
+function SlotWithItems({ items, slotId }: {
+    items: SlotItem[];
     slotId: string;
 }) {
     const prefix = useContext(CanvasIdPrefixContext);
@@ -87,17 +95,17 @@ function SlotWithFields({ fields, slotId }: {
                 minHeight: 24,
             }}
         >
-            {fields.map((field, index) => (
-                <Box key={field.id}>
+            {items.map((item, index) => (
+                <Box key={item.type === 'field' ? item.field.id : item.hid}>
                     <SlotGapIndicator slotId={slotId} index={index} />
-                    <DraggableFieldInSlot
-                        field={field}
-                        slotId={slotId}
-                        index={index}
-                    />
+                    {item.type === 'field' ? (
+                        <DraggableFieldInSlot field={item.field} slotId={slotId} index={index} />
+                    ) : (
+                        <DraggableEmbeddedInSlot hid={item.hid} label={item.label} slotId={slotId} index={index} />
+                    )}
                 </Box>
             ))}
-            <SlotGapIndicator slotId={slotId} index={fields.length} />
+            <SlotGapIndicator slotId={slotId} index={items.length} />
         </Box>
     );
 }
@@ -158,28 +166,91 @@ function DraggableFieldInSlot({ field, slotId, index }: {
     );
 }
 
+// ── Individual draggable embedded layout inside a slot ────────────────
+
+function DraggableEmbeddedInSlot({ hid, label, slotId, index }: {
+    hid: string;
+    label: string;
+    slotId: string;
+    index: number;
+}) {
+    const prefix = useContext(CanvasIdPrefixContext);
+    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+        id: `${prefix}slot-field:${slotId}:${hid}`,
+        data: { type: 'slot-field', fieldId: hid, slotId, index },
+    });
+
+    return (
+        <Box
+            ref={setNodeRef}
+            sx={{
+                display: 'flex',
+                alignItems: 'stretch',
+                opacity: isDragging ? 0.3 : 1,
+                transition: 'opacity 0.15s ease',
+                '&:not(:last-child)': {
+                    borderBottom: '1px solid',
+                    borderColor: 'divider',
+                },
+            }}
+        >
+            <Box
+                {...listeners}
+                {...attributes}
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    px: 0.5,
+                    cursor: 'grab',
+                    color: 'text.disabled',
+                    '&:hover': { color: 'text.secondary' },
+                    flexShrink: 0,
+                }}
+            >
+                <DragIndicatorIcon fontSize="small" />
+            </Box>
+            <Box sx={{ flexGrow: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 0.5, p: 1 }}>
+                <WebIcon sx={{ fontSize: 16, color: 'info.main' }} />
+                <Typography variant="body2" sx={{ fontSize: '0.8rem', color: 'info.main' }}>
+                    {label}
+                </Typography>
+                <Typography variant="caption" sx={{ color: 'text.disabled' }}>embedded</Typography>
+            </Box>
+        </Box>
+    );
+}
+
 // ── Slot renderer hook (reusable for main + sub-layouts) ─────────────
 
 export function useSlotRenderer(
     slotAssignments: Record<string, string[]>,
     elements: IFormDesignerFieldConfiguration[],
 ): CanvasSlotRenderer {
+    const { getEmbeddedByHid } = useLayoutsStore();
+
     return useCallback((slotData, _path) => {
         const fieldIds = slotAssignments[slotData.id];
         if (!fieldIds || fieldIds.length === 0) {
             return <SlotDropTarget slotId={slotData.id} />;
         }
 
-        const fields = fieldIds
-            .map(id => elements.find(e => e.id === id))
-            .filter((f): f is IFormDesignerFieldConfiguration => !!f);
+        const items: SlotItem[] = fieldIds
+            .map((id): SlotItem | null => {
+                if (id.startsWith('LayoutEmbedded')) {
+                    const embedded = getEmbeddedByHid(id);
+                    return { type: 'embedded', hid: id, label: embedded?.label ?? id };
+                }
+                const elem = elements.find(e => e.id === id);
+                return elem ? { type: 'field', field: elem } : null;
+            })
+            .filter((item): item is SlotItem => item !== null);
 
-        if (fields.length === 0) {
+        if (items.length === 0) {
             return <SlotDropTarget slotId={slotData.id} />;
         }
 
-        return <SlotWithFields fields={fields} slotId={slotData.id} />;
-    }, [slotAssignments, elements]);
+        return <SlotWithItems items={items} slotId={slotData.id} />;
+    }, [slotAssignments, elements, getEmbeddedByHid]);
 }
 
 // ── Canvas wrapper that provides slot rendering ───────────────────────
