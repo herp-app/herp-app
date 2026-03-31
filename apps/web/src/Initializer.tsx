@@ -83,7 +83,7 @@ function Initializer(props: { children: React.ReactNode}) {
                 <SystemLogMessagesProvider>
                 <AppProvider>
                     <UsersProvider>
-                        <DataContextProvider root={true} initialData={initialRootContextData}>
+                        <DataContextProvider contextName="root" root={true} initialData={initialRootContextData}>
                                 <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
                                     <LocalizationProvider dateAdapter={AdapterDateFns} >
                                         <BrowserRouter>

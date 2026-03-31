@@ -73,7 +73,7 @@ export default class ContextSchema extends Schema {
                         schema: {
                             type: 'field',
                             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            fieldType: 'schema',
+                            fieldType: 'unknown',
                             name: 'schema',
                             label: 'Schema',
                             optional: true,
@@ -84,25 +84,25 @@ export default class ContextSchema extends Schema {
         );
 
 
-        this.setField(
-            'createdBy',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdBy')),
-        );
+        // this.setField(
+        //     'createdBy',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdBy')),
+        // );
 
-        this.setField(
-            'createdAt',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdAt')),
-        );
+        // this.setField(
+        //     'createdAt',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdAt')),
+        // );
 
-        this.setField(
-            'updatedBy',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedBy')),
-        );
+        // this.setField(
+        //     'updatedBy',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedBy')),
+        // );
 
-        this.setField(
-            'updatedAt',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedAt')),
-        );
+        // this.setField(
+        //     'updatedAt',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedAt')),
+        // );
     }
 
     /**

@@ -1,4 +1,3 @@
-import { IContextData } from "./IContext.js";
 import { IValues } from "./general.js";
 import { FormFieldStates } from "./IForm.js";
 import { IUser } from "./IUser.js";
@@ -19,17 +18,6 @@ export type EventListenerMap<T> = {
 }
 
 
-
-// CONTEXT
-export type  ContextEventsClient<D = IContextData> = {
-    create: {transferId: string};
-    update: {contextId: string, data: D}
-};
-    
-export type  ContextEventsServer<D = IContextData> = {
-    created: {transferId: string, contextId: string}
-    update: {contextId: string, data: D}
-};
 
 // COLLABORATION
 

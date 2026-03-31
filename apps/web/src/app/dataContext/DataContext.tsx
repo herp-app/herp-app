@@ -4,6 +4,7 @@ import { createContainer, getUntrackedObject } from 'react-tracked';
 import produce from 'immer';
 import { useUserState } from '../../components/user/UserContext';
 import { untrackDeep } from '../../utils/helper';
+import { useSharedDocument } from '../../utils/useSharedDocument';
 
 function generateToken(n: number = 32): string {
     var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -47,9 +48,13 @@ type Actions = {
 
 const reducer = (state: IDataContextState , action: Actions) => {
     const newState = produce(state, (draft) => {
+        if (!draft.data) {
+            draft.data = {};
+        }
+
         switch (action.type) {
             case "OWNER":
-                draft.owner = action.owner;
+                // draft.owner = action.owner;
                 break;
             
             case "SET_CONTEXT_ID":
@@ -84,12 +89,14 @@ const reducer = (state: IDataContextState , action: Actions) => {
                 break;
     
             case "CLEAR_CONTEXT": {
-                delete draft.data[action.contextId];
+                if (draft.data[action.contextId]) {
+                    delete draft.data[action.contextId];
+                }
                 break;
             }
         }
     });
-    
+
     return newState;
 };
 
@@ -102,60 +109,56 @@ const {
     IDataContextState,
     (action: Actions) => any,
     {
-        // Prop Types here
         root?: boolean;
+        shared?: boolean;
         initialData?: IDataContextState["data"];
+        contextName: string;
     }
->((props) => {
+    >((props) => {
     const {user} = useUserState();
     const transferId = useRef(generateToken());
-    // const didInit = useRef(false);
-    // const requestContextId = useWebSocket<{transferId: string; root?:boolean;}>(() => {}, "create", "/context");
-    let initialState: IDataContextState = {
+
+    let initialState: IDataContextState & { shared?: boolean } = {
         _hid: transferId.current,
         owner: untrackDeep(user),
         data: props.initialData ? props.initialData : {},
         root: props.root ? true : false,
+        shared: props.shared ? true : false,
     };
 
-    const [state, dispatch] = React.useReducer(reducer, initialState);
-    // const updateContextToBackend = useWebSocket<{contextId: string, data: IDataContextState["data"]}>((newContext) => {
-    //     if (state._hid !== newContext.contextId) return;
-    //     if (isEqual(newContext.data, state.data)) return;
-        
-    //     dispatch({
-    //         data: newContext.data,
-    //         type: "SET_CONTEXT_DATA",
-    //     });
-    // }, "update", "/context");
+    const [state, rawDispatch] = React.useReducer(reducer, initialState);
+
+    // SharedDocument sync
+    const { document: syncedDocument, updateDocument } = useSharedDocument<IDataContextState>({
+        namespace: `/context/${props.contextName}`,
+        defaultDocument: initialState,
+    });
+
+    // Wrapper dispatch: local actions also push to server via updateDocument
+    const dispatch = useCallback((action: Actions) => {
+        rawDispatch(action);
+
+        // Push data changes to server (skip server-originated SET_CONTEXT_DATA)
+        if (action.type !== "SET_CONTEXT_DATA" && action.type !== "OWNER") {
+            updateDocument((doc) => {
+                const newState = reducer(structuredClone(doc) as IDataContextState, action);
+                doc.data = newState.data;
+            });
+        }
+    }, [updateDocument]);
 
     useEffect(() => {
         dispatch({type: "OWNER", owner: user});
     }, [user]);
 
-    
-    // Request ContextId on component mount
-    // useEffect(() => {
-    //     if (!didInit.current) {
-    //         didInit.current = true;
-    //         requestContextId({transferId: transferId.current, root: initialState.root});
-    //     }
-    // }, [requestContextId, initialState.root]);
-    
-    // When contextId responses then set the contextID to the state
-    // useWebSocket<{transferId: string, contextId: string, data?: IDataContextState["data"]}>((createdContext) => {
-    //     if (createdContext.transferId === transferId.current) {
-    //         console.log("Got Context ID from transfere id", createdContext.contextId);
-    //         dispatch({type: "SET_CONTEXT_ID", transferId: transferId.current, contextId: createdContext.contextId, data: createdContext.data});
-    //     }
-    // }, "created", "/context");
-
-
-    // Send new state to Backend when changed
-    // useEffect(() => {
-    //     if (!state) return;
-    //     updateContextToBackend({contextId: state._hid.toString(), data: state.data });
-    // }, [state, updateContextToBackend]);
+    // Server → Client: apply server document changes to local state
+    useEffect(() => {
+        if (!syncedDocument?.data) return;
+        rawDispatch({
+            type: "SET_CONTEXT_DATA",
+            data: syncedDocument.data,
+        });
+    }, [syncedDocument]);
 
     return [state, dispatch];
 });
@@ -167,6 +170,11 @@ const useDataContextById = <T extends IValues>(id: string) => {
     if (data.data[id]) {
         return data.data[id].values as T;
     }
+}
+
+const useDataContextSchemaById = (id: string): ISchema | undefined => {
+    const data = useTrackedState();
+    return data.data?.[id]?.schema;
 }
 
 // Custom dispatch hook
@@ -216,6 +224,7 @@ const useClearContext = (contextId: string) => {
 export {
     useTrackedState as useDataContext,
     useDataContextById,
+    useDataContextSchemaById,
     useUpdate as useDataContentDispatch,
     DataContextProvider,
     useSetContext as useDataContextSet,
