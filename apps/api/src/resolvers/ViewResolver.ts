@@ -18,7 +18,6 @@ import ContentService from "../system/content/ContentService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
-import SocketService from "../api/websocket/SocketService.js";
 import IndexProvider from "../system/utils/indexProvider/index.js";
 import { parse } from "herp-expressions";
 import SchemaService from "../system/schemas/SchemaService.js";
