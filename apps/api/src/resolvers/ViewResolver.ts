@@ -20,6 +20,7 @@ import FieldService from "../system/fields/FieldService.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import SocketService from "../api/websocket/SocketService.js";
 import IndexProvider from "../system/utils/indexProvider/index.js";
+import { parse } from "herp-expressions";
 import SchemaService from "../system/schemas/SchemaService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 
@@ -286,8 +287,11 @@ class ViewResolver {
         if (contentWithParkingIndex.length > 0) {
             for (const toUpdate of contentWithParkingIndex.data) {
                 const weightField = await (await entityOfView.fields[indexKey].getPopulatedData()).getValuesSave();
-                if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string" && weightField.defaultValue.startsWith("%index")) {
-                    const newIndex = IndexProvider.indexUp(weightField.defaultValue.replace("%index(", "").replace(")%", ""));
+                if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string") {
+                    const expressions = parse(weightField.defaultValue);
+                    const indexExpr = expressions.find(e => e.type === 'index');
+                    if (!indexExpr || indexExpr.type !== 'index') continue;
+                    const newIndex = IndexProvider.indexUp(indexExpr.indexName);
                     const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.getValuesSave());
                     await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent);   
                 }

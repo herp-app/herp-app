@@ -1,6 +1,6 @@
 import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
-import React, { useCallback, useMemo, useState } from "react";
+import React, { useCallback, useMemo } from "react";
 import { useFormDispatch, useFormState } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
 import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
@@ -8,14 +8,13 @@ import { useEffect } from "react";
 import { useLayoutFormInfoDispatch } from "../../layout/LayoutFormInfoContext";
 import FieldReferenceUser from "../../fields/inputWidgets/reference/FieldReferenceUser";
 import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
-import { Box, Button, Tooltip } from "@mui/material";
-import DataObjectIcon from '@mui/icons-material/DataObject';
-import DataInput from "../../fields/dataInputField/DataInput";
-import CreateIcon from '@mui/icons-material/Create';
-import { useT } from "../../translation/Translation";
-import PatternParser from "../../../app/dataContext/patternParser/PatternParser";
+import { Box } from "@mui/material";
+import DataInputWrapper from "./DataInputWrapper";
 import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
 import { getUntrackedObject } from "react-tracked";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
 
 type Props = {
     fieldName: string;
@@ -63,7 +62,6 @@ type PropsRenderer = {
  * @returns 
  */
  const FieldRenderer = React.memo(function (props: PropsRenderer) {
-    const t = useT();
     const { fieldState, debug, formConfiguration, overrides, widget  } = props;
     const { schema } = useFormState();
     const field = useMemo(
@@ -76,7 +74,6 @@ type PropsRenderer = {
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const dispatch = useFormDispatch();
     const layoutFormInfoDispatch = useLayoutFormInfoDispatch();
-    const [dataInputMode, setDataInputMode] = useState(formConfiguration.allowDataInput ? new PatternParser().hasPattern(String(fieldState.value)) ? true : false : false);
     const effectiveWidget = widget ?? field.defaultInputWidget;
 
     // Send Value Change to Context
@@ -124,7 +121,7 @@ type PropsRenderer = {
 
 
     // Load the default widget
-    let InputWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
+    let InputWidgetComponent: FieldWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";
     const fieldType = capitalizeFirstLetter(field.fieldType);
 
@@ -187,39 +184,32 @@ type PropsRenderer = {
     </div>
     : null;
 
-    return <Box
-        display={"flex"}
-    >
-        <Box flex={1}>
-            {!dataInputMode && <InputWidgetComponent
-                {...fieldState}
-                id={field._hid}
-                key={field._hid}
-                field={field}
-                value={fieldState.value as string}
-                onChange={onChange}
-                onBlur={onBlur}
-                path={path}
-                onFocus={onFocus}
-                focusingUsers={fieldState.focus}
-                editedUsers={fieldState.edits}
-                widget={effectiveWidget}
-                formConfiguration={formConfiguration}
-                overrides={overrides}
-            />}
-            {dataInputMode && <DataInput
-                onChange={onChange}
-                value={fieldState.value as string}
-                acceptData={field}
-                label={t(field.label)}
-                helperText={field.description}
-            />}
-        </Box>
-        { formConfiguration.allowDataInput && <Box sx={{mt: 2}}>
-            <Button variant="outlined" onClick={() => setDataInputMode(mode => !mode)}>
-                {dataInputMode ? <Tooltip title={t("Change to static input")}><CreateIcon /></Tooltip> : <Tooltip title={t("Change to dynamic input")}><DataObjectIcon /></Tooltip>}
-            </Button>
-        </Box>}
+    const inputWidget = <InputWidgetComponent
+        {...fieldState}
+        id={field._hid}
+        key={field._hid}
+        field={field}
+        value={fieldState.value as string}
+        onChange={onChange}
+        onBlur={onBlur}
+        path={path}
+        onFocus={onFocus}
+        focusingUsers={fieldState.focus}
+        editedUsers={fieldState.edits}
+        widget={effectiveWidget}
+        formConfiguration={formConfiguration}
+        overrides={overrides}
+    />;
+
+    const useWrapper = formConfiguration.allowDataInput && !InputWidgetComponent.hasDataInput;
+
+    return <Box>
+        {useWrapper
+            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange}>
+                {inputWidget}
+            </DataInputWrapper>
+            : inputWidget
+        }
         {debugging}
     </Box>
 })

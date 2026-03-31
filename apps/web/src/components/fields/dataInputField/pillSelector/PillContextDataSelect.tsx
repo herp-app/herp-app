@@ -12,9 +12,10 @@ import LabelIcon from '@mui/icons-material/Label';
 
 
 export default function PillContextDataSelect(props: PillSelectorProps) {
-    const { acceptData } = props;
+    const { acceptData, query } = props;
     const [editor] = useLexicalComposerContext();
     const {data} = useDataContext();
+    const queryLower = query?.toLowerCase() ?? '';
 
     const onClickAddData = (contextKey: string, path: string) => {
         editor.dispatchCommand(INSERT_DATA_COMMAND, {
@@ -30,14 +31,19 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
         defaultCollapseIcon={<ExpandMoreIcon />}
         defaultExpandIcon={<ChevronRightIcon />}
       >
-            {data && Object.keys(data).map((contextKey) => {
+            {data && Object.keys(data).filter(k => !k.startsWith('_')).map((contextKey) => {
                 let output: JSX.Element[] = [];
                 const schema = data[contextKey].schema;
                 if (schema) {
                     eachFieldDeep(schema, (path, fieldName, field) => {
+                        const fullPath = contextKey + ":" + path.join(".");
+                        // Filter by query if present
+                        if (queryLower && !fullPath.toLowerCase().includes(queryLower) && !fieldName.toLowerCase().includes(queryLower)) {
+                            return;
+                        }
                         const disabled = !isDataCompatible(field, acceptData);
-                        output.push(<TreeItem 
-                            nodeId={contextKey + "." + path.join(".")} 
+                        output.push(<TreeItem
+                            nodeId={contextKey + "." + path.join(".")}
                             key={path.join(".")}
                             onClick={() => {
                                 if (!disabled) {
@@ -55,7 +61,7 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
                               >
                                 <Box component={LabelIcon} color="inherit" sx={{ mr: 1 }} />
                                 <Typography variant="body2" sx={{ fontWeight: 'inherit', flexGrow: 1 }}>
-                                    {contextKey + ":" + path.join(".")}
+                                    {fullPath}
                                 </Typography>
                               </Box>}
                         >
@@ -63,10 +69,11 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
                         </TreeItem>);
                     });
                 }
+                if (queryLower && output.length === 0) return null;
                 return <TreeItem nodeId={contextKey} key={contextKey} label={contextKey}>
                     {output}
                 </TreeItem>
-            })} 
+            })}
       </TreeView>
     </>
 }

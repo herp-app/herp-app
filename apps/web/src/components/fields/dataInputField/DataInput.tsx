@@ -1,21 +1,30 @@
 import type { EditorState } from 'lexical';
-import type { IField, ISchema } from 'herp-types';
+import type { IField, IFieldExpressions, ISchema } from 'herp-types';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable as ContentEditableUnstyled} from '@lexical/react/LexicalContentEditable';
 import {HistoryPlugin} from '@lexical/react/LexicalHistoryPlugin';
-import LexicalErrorBoundary from '@lexical/react/LexicalErrorBoundary';
+import {LexicalErrorBoundary} from '@lexical/react/LexicalErrorBoundary';
 import {useLexicalComposerContext} from '@lexical/react/LexicalComposerContext';
-import { Box, ClickAwayListener, FormControl, FormHelperText, InputLabel, Tooltip, styled } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { Box, FormControl, FormHelperText, InputLabel, Popover, styled } from '@mui/material';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { DataNode } from './nodes/DataNode';
+import { DateNode } from './nodes/DateNode';
+import { IndexNode } from './nodes/IndexNode';
+import { ConfigNode } from './nodes/ConfigNode';
+import { GenerateNode } from './nodes/GenerateNode';
+import { ParentIndexNode } from './nodes/ParentIndexNode';
 import DataPlugin from './plugins/DataPlugin';
+import DatePlugin from './plugins/DatePlugin';
+import IndexPlugin from './plugins/IndexPlugin';
+import ConfigPlugin from './plugins/ConfigPlugin';
+import GeneratePlugin from './plugins/GeneratePlugin';
+import ParentIndexPlugin from './plugins/ParentIndexPlugin';
+import SlashCommandPlugin from './plugins/SlashCommandPlugin';
 import NotchedOutline from "@mui/material/OutlinedInput/NotchedOutline";
 import PillSelector from './pillSelector/PillSelector';
 import lexicalToHerpStringifier from './utils/lexicalToHerpStringifier';
 import herpStringToLexical from './utils/herpStringToLexical';
-import { DateNode } from './nodes/DateNode';
-import DatePlugin from './plugins/DatePlugin';
 import { camelCase } from 'lodash';
 
 const ContentEditable = styled(ContentEditableUnstyled)(({theme}) => ({
@@ -63,9 +72,14 @@ type DataInputProps = {
     helperText?: string;
     acceptData: ISchema | IField;
     placeholder?: string;
+    expressions?: IFieldExpressions;
+    error?: boolean;
+    required?: boolean;
+    disabled?: boolean;
+    endAdornment?: React.ReactNode;
 };
 
-export default function DataInput({onChange, value, label, helperText, acceptData, placeholder}: DataInputProps) {
+export default function DataInput({onChange, value, label, helperText, acceptData, placeholder, expressions, error, required, disabled, endAdornment}: DataInputProps) {
     const initialConfig = {
         namespace: 'MyEditor',
         theme: {},
@@ -73,19 +87,33 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
         nodes: [
             DataNode,
             DateNode,
+            IndexNode,
+            ConfigNode,
+            GenerateNode,
+            ParentIndexNode,
         ],
         editorState: herpStringToLexical(value),
-
       };
 
+      const fieldRef = useRef<HTMLDivElement>(null);
       const [open, setOpen] = useState(false);
-      const handleTooltipClose = () => {
-        setOpen(false);
-      };
-    
-      const handleTooltipOpen = () => {
+      const [query, setQuery] = useState('');
+
+      const handleOpen = useCallback((_el: HTMLElement, q: string) => {
+        // Clean up temp anchor from SlashCommandPlugin
+        if (_el.parentNode) _el.parentNode.removeChild(_el);
         setOpen(true);
-      };
+        setQuery(q);
+      }, []);
+
+      const handleClose = useCallback(() => {
+        setOpen(false);
+        setQuery('');
+      }, []);
+
+      const handleQueryChange = useCallback((q: string) => {
+        setQuery(q);
+      }, []);
 
       const onChangeTransformer = (editorState: EditorState) => {
         const value = lexicalToHerpStringifier(editorState);
@@ -96,53 +124,59 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
         <LexicalComposer initialConfig={initialConfig}>
                 <DataPlugin />
                 <DatePlugin />
+                <IndexPlugin />
+                <ConfigPlugin />
+                <GeneratePlugin />
+                <ParentIndexPlugin />
+                <SlashCommandPlugin onOpen={handleOpen} onClose={handleClose} onQueryChange={handleQueryChange} isOpen={open} />
 
-                <ClickAwayListener onClickAway={handleTooltipClose}>
-                    <div>
-                        <Tooltip
-                            onClose={handleTooltipClose}
-                            open={open}
-                            disableFocusListener
-                            disableHoverListener
-                            disableTouchListener
-                            title={<PillSelector acceptData={acceptData} />}
-                            arrow
-                            placement="right"
-                        >
-                            <FormControl
-                            fullWidth
-                            variant="outlined"
-                            sx={{
-                                mt: 2,
-                                mb: 1,
-                            }}
-                        >
-                            <RichTextPlugin
-                                
-                                contentEditable={<>
+                <FormControl
+                    ref={fieldRef}
+                    fullWidth
+                    variant="outlined"
+                    error={error}
+                    required={required}
+                    disabled={disabled}
+                    sx={{
+                        mt: 2,
+                        mb: 1,
+                    }}
+                >
+                    <RichTextPlugin
+                        contentEditable={<>
+                                <InputLabel shrink={true} htmlFor={camelCase(label)}>{label}</InputLabel>
+                                <Box sx={{ position: "relative", display: "flex", alignItems: "center" }}>
+                                    <ContentEditable id={camelCase(label)} style={{ flex: 1 }} />
+                                    {endAdornment}
+                                    <Outline label={label} notched={true} />
+                                </Box>
+                                {helperText && <FormHelperText>{helperText}</FormHelperText>}
+                        </>}
+                        placeholder={placeholder ? <Placeholder>{placeholder}</Placeholder> : null}
+                        ErrorBoundary={LexicalErrorBoundary}
+                    />
+                </FormControl>
 
-                                        <InputLabel shrink={true}  htmlFor={camelCase(label)} >{label}</InputLabel>
-
-                                        <Box
-                                            sx={{
-                                                position: "relative",
-                                            }}
-                                        >
-
-                                            <ContentEditable id={camelCase(label)} onFocus={handleTooltipOpen} />
-                                            <Outline label={label} notched={true} />
-                                        </Box>
-
-                                        {helperText && <FormHelperText id="my-helper-text">{helperText}</FormHelperText>}
-                                </>}
-                                placeholder={placeholder ? <Placeholder>{placeholder}</Placeholder> : null}
-                                ErrorBoundary={LexicalErrorBoundary}
-                            />
-                        </FormControl>
-                        
-                        </Tooltip>
-                    </div>
-                </ClickAwayListener>
+                <Popover
+                    open={open}
+                    anchorEl={fieldRef.current}
+                    onClose={handleClose}
+                    anchorOrigin={{
+                        vertical: 'bottom',
+                        horizontal: 'left',
+                    }}
+                    transformOrigin={{
+                        vertical: 'top',
+                        horizontal: 'left',
+                    }}
+                    disableAutoFocus
+                    disableEnforceFocus
+                    disableRestoreFocus
+                >
+                    <Box sx={{ p: 1, minWidth: 250 }}>
+                        <PillSelector acceptData={acceptData} expressions={expressions} query={query} />
+                    </Box>
+                </Popover>
 
                 <HistoryPlugin />
                 <OnChangePlugin onChange={onChangeTransformer} />
@@ -150,20 +184,13 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
       );
 }
 
-// When the editor changes, you can get notified via the
-// OnChangePlugin!
 function OnChangePlugin({ onChange }: {onChange: (editorState: EditorState) => void}) {
-    // Access the editor through the LexicalComposerContext
     const [editor] = useLexicalComposerContext();
-    // Wrap our listener in useEffect to handle the teardown and avoid stale references.
     useEffect(() => {
-      // most listeners return a teardown function that can be called to clean them up.
       return editor.registerUpdateListener(({editorState}) => {
-        // call onChange here to pass the latest state up to the parent.
         onChange(editorState);
       });
     }, [editor, onChange]);
 
     return null;
-  
   }

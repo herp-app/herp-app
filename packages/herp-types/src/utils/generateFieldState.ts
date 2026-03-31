@@ -7,7 +7,7 @@ import { schemaRunner } from "./schemaRunner.js";
 function getDefaultValue(field: IField): unknown | undefined {
 
     if (field.defaultValue) {
-        // numbers with string as default like %index()% should be ignored
+        // numbers with string as default like {{index()}} should be ignored
         if (field.fieldType === "number") {
             if (typeof field.defaultValue === "string") {
                 return undefined;

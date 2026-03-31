@@ -1,5 +1,6 @@
 
 import type { ISchema as ISchemaBase } from "herp-types";
+import type { ResolverContext } from "herp-expressions";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import type { IField } from "../fields/Field.js";
 import type Schema from "./Schema.js";
@@ -18,6 +19,7 @@ export interface ISchemaValidationOptions {
     schemaCache?: SchemaCache;
     keepEmptyValues?: boolean;
     strict?: boolean;
+    resolverContext?: ResolverContext;
 }
 
 export interface IValidationOptions extends ISchemaValidationOptions {

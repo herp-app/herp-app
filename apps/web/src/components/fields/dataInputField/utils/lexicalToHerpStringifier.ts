@@ -1,33 +1,57 @@
 import type { EditorState, SerializedElementNode, SerializedLexicalNode, SerializedTextNode } from "lexical";
 import type { SerializedDataNode } from "../nodes/DataNode";
 import type { SerializedDateNode } from "../nodes/DateNode";
+import type { SerializedIndexNode } from "../nodes/IndexNode";
+import type { SerializedConfigNode } from "../nodes/ConfigNode";
+import type { SerializedGenerateNode } from "../nodes/GenerateNode";
+import type { SerializedParentIndexNode } from "../nodes/ParentIndexNode";
+import { stringify } from "herp-expressions";
+import type { Expression } from "herp-expressions";
 import { isOfType } from "../../../../utils/helper";
 
 export type SerializedNodes = SerializedLexicalNode | SerializedElementNode<SerializedLexicalNode | SerializedDataNode | SerializedTextNode> | SerializedDataNode | SerializedTextNode;
 
+function lexicalNodeToExpression(node: SerializedNodes): Expression | null {
+    if (isOfType<SerializedDataNode>(node, "type", "data")) {
+        return { type: 'context', contextKey: node.contextKey, path: node.path, fallback: node.fallback };
+    }
+    if (isOfType<SerializedDateNode>(node, "type", "date")) {
+        return { type: 'date', dateType: node.dateType };
+    }
+    if (isOfType<SerializedIndexNode>(node, "type", "index")) {
+        return { type: 'index', indexName: node.indexName, length: node.length };
+    }
+    if (isOfType<SerializedConfigNode>(node, "type", "config")) {
+        return { type: 'config', path: node.path };
+    }
+    if (isOfType<SerializedGenerateNode>(node, "type", "generate")) {
+        return { type: 'generate', length: node.length, characters: node.characters };
+    }
+    if (isOfType<SerializedParentIndexNode>(node, "type", "parentIndex")) {
+        return { type: 'parentIndex', length: node.length };
+    }
+    if (isOfType<SerializedTextNode>(node, "type", "text")) {
+        return { type: 'text', text: node.text };
+    }
+    return null;
+}
+
+function collectExpressions(node: SerializedNodes): Expression[] {
+    const expressions: Expression[] = [];
+    if (isOfType<SerializedElementNode>(node, "children")) {
+        for (const child of node.children) {
+            expressions.push(...collectExpressions(child as SerializedNodes));
+        }
+    }
+    const expr = lexicalNodeToExpression(node);
+    if (expr) {
+        expressions.push(expr);
+    }
+    return expressions;
+}
+
 export default function lexicalToHerpStringifier(editorState: EditorState): string {
     const state = editorState.toJSON();
-    let output = "";
-    const runner = (node: SerializedNodes) => {
-        if (isOfType<SerializedElementNode>(node, "children")) {
-            node.children.forEach(runner);
-        }
-
-        if (isOfType<SerializedDataNode>(node, "type", "data")) {
-            output += `{{context(${node.contextKey}:${node.path},${node.fallback})}}`
-        }
-
-        if (isOfType<SerializedDateNode>(node, "type", "date")) {
-            output += `{{date(${node.dateType})}}`
-        }
-
-        if (isOfType<SerializedTextNode>(node, "type", "text")) {
-            output += node.text;    
-        }
-
-    }
-
-    runner(state.root);
-
-    return output;
+    const expressions = collectExpressions(state.root as SerializedNodes);
+    return stringify(expressions);
 }

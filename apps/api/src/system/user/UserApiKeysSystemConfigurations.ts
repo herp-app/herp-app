@@ -18,7 +18,7 @@ export default function userApiKeysSystemConfiguration() {
             fieldType: "serial",
             label: "Secret",
             description: "Use this secret to sign a request with api key",
-            format: "%generate(12,abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)%",
+            format: "{{generate(12;abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)}}",
             protected: true,
         },
         protectedFields: [],

@@ -3,23 +3,25 @@
   "version": "0.0.1",
   "type": "module",
   "dependencies": {
-   
+    "herp-expressions": "workspace:*"
   },
   "types": "./src/types.ts",
   "main": "./lib/types.js",
   "exports": {
     ".": {
-      "types": "./lib/types.d.ts",
-      "import": "./lib/types.js",
-      "require": "./lib/types.js"
+      "types": "./src/types.ts",
+      "import": "./src/types.ts",
+      "require": "./src/types.ts"
     },
     "./bundle": {
-      "import": "./lib/bundle.js",
-      "require": "./lib/bundle.js"
+      "types": "./src/bundle.ts",
+      "import": "./src/bundle.ts",
+      "require": "./src/bundle.ts"
     },
     "./utils": {
-      "import": "./lib/utils/index.js",
-      "require": "./lib/utils/index.js"
+      "types": "./src/utils/index.ts",
+      "import": "./src/utils/index.ts",
+      "require": "./src/utils/index.ts"
     }
   },
   "devDependencies": {

@@ -40,7 +40,7 @@ export function getMenuActionSchema(): ISchema {
         link: {
             _hid: generateTemporaryHid("Field__document"),
             type: 'field',
-            fieldType: 'string',
+            fieldType: 'document',
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: 'link',
             label: 'Link',
@@ -50,7 +50,7 @@ export function getMenuActionSchema(): ISchema {
         edit: {
             _hid: generateTemporaryHid("Field__document"),
             type: 'field',
-            fieldType: 'string',
+            fieldType: 'document',
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: 'edit',
             label: 'Edit',

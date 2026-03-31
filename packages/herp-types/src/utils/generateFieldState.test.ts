@@ -57,7 +57,7 @@ describe("generateFieldState", () => {
     it("should ignore string defaultValue for number fields", () => {
         const fields: FormFieldStates = {};
         generateFieldState({
-            field: makeField({ _hid: "f1", fieldType: "number", name: "count", label: "Count", defaultValue: "%index()%" }),
+            field: makeField({ _hid: "f1", fieldType: "number", name: "count", label: "Count", defaultValue: "{{index()}}" }),
             fieldName: "count",
             value: undefined,
             path: [],

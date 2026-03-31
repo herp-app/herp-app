@@ -1,5 +1,5 @@
 import type { FieldPath, FieldPosition, IValidationOptions } from "../schemas/ISchema.js";
-import type { IField as IFieldBase, IFieldOptions } from "herp-types";
+import type { IField as IFieldBase, IFieldExpressions, IFieldOptions } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { StorageTypes } from "../../adapters/MongoAdapter.js";
@@ -43,6 +43,7 @@ export default abstract class Field extends BaseCollection {
     protected  _forbidden: boolean = false;
     public readonly unique: boolean = false;
     public readonly options: IFieldOptions;
+    public readonly expressions?: IFieldExpressions;
     // public readonly defaultInputWidget?: ReferenceValue<"FieldWidget">;
     // public readonly defaultDisplayWidget?: ReferenceValue<"FieldWidget">;
     public readonly defaultInputWidget?: string;
@@ -80,6 +81,10 @@ export default abstract class Field extends BaseCollection {
         defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget"),
         defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget"),
         unique: Joi.boolean().optional().label("Unique Values"),
+        expressions: Joi.object({
+            mode: Joi.string().valid('store', 'resolve').required(),
+            allowed: Joi.array().items(Joi.string()).required(),
+        }).optional().label("Expressions"),
     })
     .id('Field');
 
@@ -108,6 +113,7 @@ export default abstract class Field extends BaseCollection {
         this._forbidden = data?.forbidden ? data.forbidden as boolean : undefined;
         this.unique = data?.unique ? data.unique as boolean : undefined;
         this.options = data?.options ? data.options as IField["options"] : undefined;
+        this.expressions = data?.expressions ? data.expressions as IFieldExpressions : undefined;
         this.defaultDisplayWidget = this.values.defaultDisplayWidget;
         this.defaultInputWidget = this.values.defaultInputWidget;
     }

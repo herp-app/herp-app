@@ -1,13 +1,6 @@
-import { Box } from '@mui/material';
 import { $applyNodeReplacement, DecoratorNode } from 'lexical';
 import type { DOMConversionMap, DOMConversionOutput, DOMExportOutput, EditorConfig, LexicalEditor, LexicalNode, NodeKey, SerializedLexicalNode, Spread } from 'lexical';
-
-export type DataComponentProps = Readonly<{
-    nodeKey: NodeKey;
-    contextKey: string;
-    path: string;
-    fallback: string;
-}>;
+import PillComponent from './PillComponent';
 
 function convertDataElement(
     domNode: HTMLSpanElement,
@@ -22,38 +15,12 @@ function convertDataElement(
     return null;
 }
 
-function DataComponent({
-    contextKey,
-    path,
-    fallback,
-}: DataComponentProps) {
-  return (
-    <Box
-        component={"span"}
-        sx={{
-            display: "inline-block",
-            backgroundColor: "primary.main",
-            borderRadius: 2,
-            padding: 0.35,
-            userSelect: "text",
-            caretColor: "purple",
-            cursor: "default",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-        }}
-    >
-        {contextKey}:{path}
-    </Box>
-  );
-}
-
 export type SerializedDataNode = Spread<
   {
     contextKey: string;
     path: string;
     fallback: string;
     type: 'data';
-    version: 1;
   },
   SerializedLexicalNode
 >;
@@ -71,18 +38,28 @@ export class DataNode extends DecoratorNode<JSX.Element> {
         return new DataNode(node.__contextKey, node.__path, node.__fallback, node.__key);
     }
 
+    afterCloneFrom(prevNode: this): void {
+        super.afterCloneFrom(prevNode);
+        this.__contextKey = prevNode.__contextKey;
+        this.__path = prevNode.__path;
+        this.__fallback = prevNode.__fallback;
+    }
+
     static importJSON(serializedNode: SerializedDataNode): DataNode {
-        const node = $createDataNode(serializedNode.contextKey, serializedNode.path, serializedNode.fallback);
-        return node;
+        return $createDataNode(serializedNode.contextKey, serializedNode.path, serializedNode.fallback);
+    }
+
+    updateFromJSON(serializedNode: SerializedDataNode): this {
+        return super.updateFromJSON(serializedNode);
     }
 
     exportJSON(): SerializedDataNode {
         return {
+            ...super.exportJSON(),
             contextKey: this.getContextKey(),
             path: this.getPath(),
             fallback: this.getError(),
             type: 'data',
-            version: 1,
         };
     }
 
@@ -125,13 +102,11 @@ export class DataNode extends DecoratorNode<JSX.Element> {
     return this.__fallback;
   }
 
-  decorate(editor: LexicalEditor, config: EditorConfig): JSX.Element {
+  decorate(_editor: LexicalEditor, _config: EditorConfig): JSX.Element {
     return (
-      <DataComponent
-        nodeKey={this.getKey()}
-        contextKey={this.getContextKey()}
-        path={this.getPath()}
-        fallback={this.getError()}
+      <PillComponent
+        expressionType="context"
+        label={`${this.getContextKey()}:${this.getPath()}`}
       />
     );
   }

@@ -1,4 +1,4 @@
-import { IField, IFieldOptions } from "../IFields.js";
+import type { IField, IFieldOptions } from "../IFields.js";
 
 export interface IFieldSerialOptions extends IFieldOptions {
     

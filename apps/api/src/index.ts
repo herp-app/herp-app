@@ -36,6 +36,8 @@ import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
 import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
+import Schema from "./system/schemas/Schema.js";
+import ContextService from "./system/contexts/ContextService.js";
 
 
 // Load server configurations
@@ -88,6 +90,9 @@ const start = async ({config, db}) => {
     
     // ContentResolver registers all permissions
     await ContentResolver.getInstance();
+
+    // Register system resolver context for expression resolution in Schema.build()
+    Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());
     
     // workflow init
     NodeTypeService.getInstance().init();

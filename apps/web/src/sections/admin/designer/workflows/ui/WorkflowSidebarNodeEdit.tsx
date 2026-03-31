@@ -38,6 +38,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
                 configuration={{
                     showErrors: node.data.touched,
                     validateOnLoad: node.data.touched,
+                    allowDataInput: true,
                 }}
             />
         </LayoutFieldset>}

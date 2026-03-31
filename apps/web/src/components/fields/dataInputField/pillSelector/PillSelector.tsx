@@ -1,11 +1,13 @@
-import type { IField, ISchema } from "herp-types";
-import { Box, Tab, Tabs} from "@mui/material";
-import { useState } from "react";
+import type { IField, IFieldExpressions, ISchema } from "herp-types";
+import type { ExpressionType } from "herp-expressions";
+import { Box, Tab, Tabs, Typography } from "@mui/material";
+import { useMemo, useState } from "react";
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import SettingsIcon from '@mui/icons-material/Settings';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import PillContextDataSelect from "./PillContextDataSelect";
 import PillDateSelect from "./PillDateSelect";
+import PillUtilsSelect from "./PillUtilsSelect";
 
 enum TabValues {
     data = 0,
@@ -13,47 +15,74 @@ enum TabValues {
     utils = 2,
 }
 
+/** Expression types that map to the "data" tab (context-based TreeView) */
+const DATA_TAB_TYPES: ExpressionType[] = ['context'];
+
+/** Expression types that map to the "dates" tab */
+const DATES_TAB_TYPES: ExpressionType[] = ['date'];
+
+/** Expression types that map to the "utils" tab */
+const UTILS_TAB_TYPES: ExpressionType[] = ['index', 'parentIndex', 'generate', 'config', 'user', 'link', 'translation'];
+
 export type PillSelectorProps = {
     acceptData: ISchema | IField;
+    expressions?: IFieldExpressions;
+    query?: string;
 }
 
 export default function PillSelector(props: PillSelectorProps) {
-    const [activeTab, setActiveTab] = useState<TabValues>(TabValues.data);
+    const { expressions, query } = props;
+    const allowed = expressions?.allowed;
+    const hasQuery = query !== undefined && query.length > 0;
+
+    const showDataTab = useMemo(() => !allowed || DATA_TAB_TYPES.some(t => allowed.includes(t)), [allowed]);
+    const showDatesTab = useMemo(() => !allowed || DATES_TAB_TYPES.some(t => allowed.includes(t)), [allowed]);
+    const showUtilsTab = useMemo(() => !allowed || UTILS_TAB_TYPES.some(t => allowed.includes(t)), [allowed]);
+
+    const defaultTab = showDataTab ? TabValues.data : showDatesTab ? TabValues.dates : TabValues.utils;
+    const [activeTab, setActiveTab] = useState<TabValues>(defaultTab);
     const handleChange = (event: React.SyntheticEvent, newValue: TabValues) => {
         setActiveTab(newValue);
     };
 
-
+    // When query is active, show all sections as a flat filtered list (no tabs)
+    if (hasQuery) {
+        return <Box>
+            {query && <Typography variant="caption" color="text.secondary" sx={{ px: 1, pt: 0.5, display: 'block' }}>
+                /{query}
+            </Typography>}
+            {showDataTab && <PillContextDataSelect {...props} />}
+            {showDatesTab && <PillDateSelect {...props} />}
+            {showUtilsTab && <PillUtilsSelect {...props} />}
+        </Box>
+    }
 
     return <Box>
-        
+
     <Tabs value={activeTab} onChange={handleChange} aria-label={"Form edit"}>
-        <Tab
+        {showDataTab && <Tab
             icon={<DataObjectIcon />}
-            // label={<T>Data</T>} 
-            value={TabValues.data} 
-        />
-        <Tab
+            value={TabValues.data}
+        />}
+        {showDatesTab && <Tab
             icon={<CalendarMonthIcon />}
-            // label={<T>Dates</T>} 
-            value={TabValues.dates} 
-        />
-        <Tab
+            value={TabValues.dates}
+        />}
+        {showUtilsTab && <Tab
             icon={<SettingsIcon />}
-            // label={<T>Utils</T>} 
-            value={TabValues.utils} 
-        />
+            value={TabValues.utils}
+        />}
     </Tabs>
 
-    <TabPanel index={TabValues.data} value={activeTab}>
+    {showDataTab && <TabPanel index={TabValues.data} value={activeTab}>
         <PillContextDataSelect {...props} />
-    </TabPanel>
-    <TabPanel index={TabValues.dates} value={activeTab}>
+    </TabPanel>}
+    {showDatesTab && <TabPanel index={TabValues.dates} value={activeTab}>
         <PillDateSelect {...props} />
-    </TabPanel>
-    <TabPanel index={TabValues.utils} value={activeTab}>
-        utils
-    </TabPanel>
+    </TabPanel>}
+    {showUtilsTab && <TabPanel index={TabValues.utils} value={activeTab}>
+        <PillUtilsSelect {...props} />
+    </TabPanel>}
 </Box>
 }
 
@@ -62,10 +91,10 @@ interface TabPanelProps {
     index: number;
     value: number;
   }
-  
+
   function TabPanel(props: TabPanelProps) {
     const { children, value, index, ...other } = props;
-  
+
     return (
       <div
         role="tabpanel"
@@ -82,5 +111,3 @@ interface TabPanelProps {
       </div>
     );
   }
-
-

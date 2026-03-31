@@ -67,7 +67,7 @@ export default function WorkflowDesigner() {
     }
 
 
-    return <DataContextProvider root={true}>
+    return <DataContextProvider contextName="workflowDesigner" root={true}>
         <WorkflowDesignerProvider
                 workflowConfiguration={contentId && workflowData ? workflowData : undefined}
                 nodes={contentId ?

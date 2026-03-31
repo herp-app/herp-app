@@ -35,7 +35,7 @@ type Props = {
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput} = props;
     const {user} = useUserState();
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -56,7 +56,7 @@ export default function Form(props: Props) {
         values={initialValues}
         user={untrackDeep(user)}
         collaborationId={collaborationId}
-        formConfiguration={configuration}
+        formConfiguration={{...configuration, ...(allowDataInput !== undefined ? { allowDataInput } : {})}}
     >
         <FormWindowCloseHandler ref={closeRef} />
         {collaborationId && <FormCollaborationEditorsWrapper>

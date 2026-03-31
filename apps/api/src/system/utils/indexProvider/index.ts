@@ -85,8 +85,17 @@ export function indexUp(name: string): IIndex {
     throw Error("Index does not exist");
 }
 
+/**
+ * Returns all registered indexes
+ */
+export function getAllIndexes(): IIndexStore {
+    loadIndexes();
+    return _.cloneDeep(indexStore);
+}
+
 const IndexProvider = {
     getIndex,
+    getAllIndexes,
     registerIndex,
     indexUp,
 };

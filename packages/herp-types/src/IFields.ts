@@ -1,8 +1,13 @@
 import type { ISchema } from "./ISchema.js";
+import type { ExpressionType } from "herp-expressions";
 import { IFieldMultiple } from "./fields/IFieldMultiple.js";
 import { IFormFieldState, IFormState } from "./IForm.js";
 import { FieldPath, HerpId, IValues } from "./general.js";
 
+export interface IFieldExpressions {
+    mode: 'store' | 'resolve';
+    allowed: ExpressionType[];
+}
 
 export interface IFieldWidget<C extends IValues = IValues> extends IValues {
     _hid: HerpId;
@@ -31,6 +36,7 @@ export interface IField<Options = IFieldOptions> extends IValues {
     defaultInputWidget?: IFieldWidget;
     defaultDisplayWidget?: IFieldWidget;
     unique?: boolean;
+    expressions?: IFieldExpressions;
 }
 
 export interface IFieldOptions extends IValues {

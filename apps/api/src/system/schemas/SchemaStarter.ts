@@ -213,6 +213,9 @@ export default class SchemaStarter extends SchemaBase {
                     if (meta.reference) {
                         (field as any).reference = meta.reference;
                     }
+                    if (meta.expressions) {
+                        field.expressions = meta.expressions;
+                    }
                 }
             }
 
