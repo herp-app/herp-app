@@ -105,16 +105,10 @@ export default function FieldEditPanel() {
 
     // ── Derived data (safe after early returns) ──────────────────────────
 
-    const hiddenFields = ['_hid', 'type', 'fieldType', 'protected', 'forbidden'];
-    if (fieldToEdit.configuration.fieldType === 'document' || fieldToEdit.configuration.fieldType === 'block') {
-        hiddenFields.push('fields');
-    }
-    if (fieldToEdit.configuration.fieldType === 'multiple') {
-        hiddenFields.push('items');
-    }
+    const allowedFields = new Set(FIELDSETS.flatMap(fs => fs.fields));
     const schemaForForm: ISchema = {};
     for (const [key, field] of Object.entries(schema)) {
-        if (!hiddenFields.includes(key)) {
+        if (allowedFields.has(key)) {
             schemaForForm[key] = field;
         }
     }
@@ -154,6 +148,7 @@ export default function FieldEditPanel() {
                     actionRef={actionRef}
                     onChange={handleChange}
                     overrides={fieldEditOverrides}
+                    allowDataInput={true}
                 />
             </WidgetChooserLockedContext.Provider>
 
@@ -191,16 +186,12 @@ function ItemsFieldEditSection({ itemsElement, fieldTypes, dispatch, isLockedByC
     const isEnumeration = element.configuration.fieldType === 'enumeration';
     const isReference = element.configuration.fieldType === 'reference';
 
-    const hiddenFields = ['_hid', 'type', 'fieldType', 'protected', 'forbidden'];
-    if (element.configuration.fieldType === 'document' || element.configuration.fieldType === 'block') {
-        hiddenFields.push('fields');
-    }
-
     const schemaForForm: ISchema = useMemo(() => {
         if (!schema) return {};
+        const allowedFields = new Set(FIELDSETS.flatMap(fs => fs.fields));
         const result: ISchema = {};
         for (const [key, field] of Object.entries(schema)) {
-            if (!hiddenFields.includes(key)) {
+            if (allowedFields.has(key)) {
                 result[key] = field;
             }
         }
@@ -273,7 +264,7 @@ const FIELDSETS: Array<{
 }> = [
     {
         label: 'General',
-        fields: ['label', 'description', 'reference', 'items', 'defaultInputWidget', 'defaultDisplayWidget'],
+        fields: ['label', 'description', 'reference', 'items', 'format', 'defaultInputWidget', 'defaultDisplayWidget'],
     },
     {
         label: 'Advanced',
@@ -315,17 +306,6 @@ function buildFieldEditLayout(schema: ISchema): LayoutField {
         });
 
         for (const fieldName of availableFields) {
-            slots.push({ slotId, element: hidByName[fieldName] });
-        }
-    }
-
-    // Remaining fields not in any fieldset go into a catch-all slot
-    const assignedFields = new Set(FIELDSETS.flatMap(fs => fs.fields));
-    const remainingFields = Object.keys(schema).filter(f => !assignedFields.has(f) && hidByName[f]);
-    if (remainingFields.length > 0) {
-        const slotId = 'remaining';
-        elements.push({ slot: { id: slotId } });
-        for (const fieldName of remainingFields) {
             slots.push({ slotId, element: hidByName[fieldName] });
         }
     }
