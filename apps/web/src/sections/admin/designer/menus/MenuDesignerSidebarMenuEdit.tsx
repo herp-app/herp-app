@@ -89,6 +89,7 @@ export default function MenuDesignerSidebarMenuEdit() {
                 onChange={handleChange}
                 onErrors={handleErrors}
                 actionRef={actionRef}
+                allowDataInput
             />
         </Box>
     );
