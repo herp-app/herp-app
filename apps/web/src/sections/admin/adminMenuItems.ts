@@ -169,7 +169,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Form Designer",
         name: "formDesigner",
-        parent: "Menu.6130bbae3db212cbbdf113c7",
+        parent: "Menu.63beddf01fe140d9202a08f5",
         hiddenInLeftSidebar: true,
         action: {
             _hid: "Field__block__fields.63bfe394f47ebb3f0a9fed57",
