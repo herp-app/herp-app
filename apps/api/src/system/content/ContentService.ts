@@ -12,6 +12,7 @@ import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import { populateByLevel } from "../schemas/SchemaUtils.js";
 import Filter from "../filters/Filter.js";
 import { consoleLog, isOfType } from "../utils/helper.js";
+import EventLogService from "../eventLogs/EventLogService.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import Content  from "./Content.js";
 import ContentSchema from "./ContentSchema.js";
@@ -191,19 +192,36 @@ class ContentService {
      * @return {*}  {Content}
      * @memberof ContentService
      */
+    static readonly DEFAULT_LIMIT = 100;
+
     async get(
-        bundle: string, 
-        entity: string, 
-        args?: { 
-            limit?: number; 
-            skip?: number; 
-            sort?: IListSort; 
+        bundle: string,
+        entity: string,
+        args?: {
+            limit?: number;
+            skip?: number;
+            sort?: IListSort;
             filter?: Filter,
             validationOptions?: ISchemaValidationOptions,
             populate?: Populate,
     }): Promise<IListResponse<Content>> {
         const schema = this._getSchema(bundle, entity);
-        const contents = await MongoAdapter.getInstance().findDocuments(this._getCollectionName(bundle, entity), schema, {...args, sort: {...args?.sort ? args.sort : {updatedAt: -1}}});
+
+        // Apply default limit. Use limit: 0 to explicitly bypass.
+        let limit = args?.limit;
+        if (limit === 0) {
+            EventLogService.getInstance().emit({
+                source: ["system", "content", bundle, entity],
+                action: "warning",
+                name: "content:unlimited-query",
+                payload: { message: `Unlimited query on "${bundle}/${entity}" — this is not best practice and may cause performance issues.`, trace: new Error().stack },
+            });
+            limit = undefined;
+        } else if (!limit || limit < 0) {
+            limit = ContentService.DEFAULT_LIMIT;
+        }
+
+        const contents = await MongoAdapter.getInstance().findDocuments(this._getCollectionName(bundle, entity), schema, {...args, limit, sort: {...args?.sort ? args.sort : {updatedAt: -1}}});
         const length = await MongoAdapter.getInstance().countDocuments(this._getCollectionName(bundle, entity), schema, args?.filter);
         const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
         const schemaCache = new SchemaCache();
@@ -211,7 +229,7 @@ class ContentService {
             data: contents.map(content => schema.build(content, undefined, {...validationOptions, schemaCache})),
             length,
         };
-        
+
         return outputs;
     }
 

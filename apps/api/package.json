@@ -24,7 +24,7 @@
     "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
     "test:coverage": "jest --coverage",
     "docs": "typedoc",
-    "profile": "node --loader ts-node/esm --inspect src/index.ts"
+    "profile": "tsx watch --inspect src/index.ts"
   },
   "nyc": {
     "include": [
