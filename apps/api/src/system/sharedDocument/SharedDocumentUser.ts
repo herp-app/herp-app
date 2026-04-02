@@ -115,6 +115,7 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
      * @returns 
      */
     public patch(patch: IPatchClient): PatchResult {
+        if (!this._main) return "rejected";
         // Check sync with main
         if (this._version !== this._main.version) {
             this.syncDocument();
@@ -154,6 +155,7 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
      * Applies the latest patches from the main document by also checking permissions if given.
      */
     public applyLatestPatches() {
+        if (!this._main) return;
 
         // If user is behind main version but no matching patches exist in history,
         // the history has overflowed and we need a full sync
@@ -269,6 +271,7 @@ export default class SharedDocumentUser<D extends IValues = IValues> {
      * Tell the document you are still here
      */
     public pingPresent() {
+        if (!this._main) return;
         this._main.setPresence(this._user);
     }
 
