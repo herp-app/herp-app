@@ -1,4 +1,5 @@
 import type { ITab } from "./ITab";
+import { getTabMenuHid } from "./ITab";
 import { useTabDispatch, useTabsForPanel, useActiveTabForPanel } from "./TabContext";
 import { useMenuState } from "../../components/menus/MenuContext";
 import { Box, IconButton, styled } from "@mui/material";
@@ -168,12 +169,12 @@ export default function TabBar({ panelId }: Props) {
 
     const getTabLabel = (tab: ITab): string => {
         if (tab.label) return tab.label;
-        const menu = menus.find(m => m._hid === tab.menuHid);
+        const menu = menus.find(m => m._hid === getTabMenuHid(tab));
         return t(menu?.label ?? "Tab");
     };
 
     const getTabIcon = (tab: ITab): string | undefined => {
-        const menu = menus.find(m => m._hid === tab.menuHid);
+        const menu = menus.find(m => m._hid === getTabMenuHid(tab));
         return menu?.icon;
     };
 

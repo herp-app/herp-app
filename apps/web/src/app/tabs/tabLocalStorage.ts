@@ -44,7 +44,11 @@ export function loadTabState(): ITabState | null {
  * Returns null if no valid tabs remain.
  */
 export function validateTabState(state: ITabState, menuHids: Set<string>): ITabState | null {
-    const validTabs = state.tabs.filter(tab => menuHids.has(tab.menuHid));
+    const validTabs = state.tabs.filter(tab => {
+        // Validate all navStack entries have valid menus
+        if (!tab.navStack || tab.navStack.length === 0) return false;
+        return tab.navStack.every(entry => menuHids.has(entry.menuHid));
+    });
 
     if (validTabs.length === 0) {
         return null;

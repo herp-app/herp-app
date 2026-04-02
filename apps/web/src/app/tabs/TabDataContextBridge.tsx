@@ -1,7 +1,9 @@
 import { useEffect, useRef } from "react";
 import { useActiveTab } from "./TabContext";
+import { getTabAction, getTabContentId } from "./ITab";
 import { useDataContextSet } from "../dataContext/DataContext";
 import type { IMenuAction } from "herp-types";
+import { getUntrackedObject } from "react-tracked";
 
 /**
  * Bridges the active tab's action/contentId into the root DataContext.
@@ -17,14 +19,17 @@ export default function TabDataContextBridge() {
     useEffect(() => {
         if (!activeTab) return;
 
-        // Build a sync key to avoid redundant dispatches
-        const syncKey = `${activeTab.action._hid}::${activeTab.contentId ?? ""}`;
+        const action = getTabAction(activeTab);
+        const contentId = getTabContentId(activeTab);
+
+        const syncKey = `${action._hid}::${contentId ?? ""}`;
         if (syncKey === lastSyncRef.current) return;
         lastSyncRef.current = syncKey;
 
-        setAction(activeTab.action);
-        if (activeTab.contentId) {
-            setContentId({ contentId: activeTab.contentId });
+        const raw = getUntrackedObject(action) ?? action;
+        setAction(structuredClone(raw));
+        if (contentId) {
+            setContentId({ contentId });
         }
     }, [activeTab, setAction, setContentId]);
 

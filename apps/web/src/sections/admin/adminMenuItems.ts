@@ -34,7 +34,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Bundles",
         name: "bundles",
-        icon: "group_work",
+        icon: "inventory_2",
         parent: "Menu.639830ae97358f8ef3d26835",
         action: {
             _hid: "Field__block__fields.63be892b6c717ff689f47a35",
@@ -92,7 +92,7 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Entities",
         name: "entities",
-        icon: "square",
+        icon: "data_object",
         parent: "Menu.639830ae97358f8ef3d26835",
         action: {
             _hid: "Field__block__fields.63be88f79caa04650b4a7b1c",
@@ -151,6 +151,7 @@ const adminMenuItems: Array<IMenu> = [
         parent: "Menu.6130bbae3db212cbbdf113c7",
         hiddenInLeftSidebar: true,
         icon: "arrow_forward",
+        tabLabel: "Manage {{context(entity:/label;defaultValue:Entity)}}",
         action: {
             _hid: "Field__block__fields.63bede03b224814fb5ea055e",
             edit: {

@@ -1,10 +1,16 @@
 import type { IMenuAction } from "herp-types";
 
-export interface ITab {
-    id: string;
+export interface ITabNavEntry {
+    menuHid: string;
     action: IMenuAction;
     contentId?: string;
-    menuHid: string;
+    /** Label resolved at the time of navigation, used for breadcrumb display */
+    resolvedLabel?: string;
+}
+
+export interface ITab {
+    id: string;
+    navStack: ITabNavEntry[];
     label?: string;
     breadcrumbOverrides: Record<string, string>;
     panelId: string;
@@ -23,6 +29,20 @@ export interface ITabState {
     maximizedPanelId: string | null;
 }
 
+// --- Helpers to read current nav entry ---
+
+export function getTabAction(tab: ITab): IMenuAction {
+    return tab.navStack[tab.navStack.length - 1].action;
+}
+
+export function getTabContentId(tab: ITab): string | undefined {
+    return tab.navStack[tab.navStack.length - 1].contentId;
+}
+
+export function getTabMenuHid(tab: ITab): string {
+    return tab.navStack[tab.navStack.length - 1].menuHid;
+}
+
 // --- Reducer Actions ---
 
 type TabNavigateAction = {
@@ -30,6 +50,14 @@ type TabNavigateAction = {
     action: IMenuAction;
     menuHid: string;
     contentId?: string;
+    push?: boolean;
+    /** When pushing, snapshot the current entry's resolved label for breadcrumb display */
+    currentResolvedLabel?: string;
+};
+
+type TabNavBackAction = {
+    type: "TAB_NAV_BACK";
+    toIndex: number;
 };
 
 type TabOpenAction = {
@@ -108,6 +136,7 @@ type TabRestoreAction = {
 
 export type TabAction =
     | TabNavigateAction
+    | TabNavBackAction
     | TabOpenAction
     | TabOpenInSplitAction
     | TabCloseAction

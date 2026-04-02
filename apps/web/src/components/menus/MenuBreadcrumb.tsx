@@ -12,35 +12,87 @@ export default function MenuBreadcrumb () {
     const {menus} = useMenuState();
     const navigate = useNavigate();
     const activeTab = useActiveTab();
-    const {go} = useTabNavigate();
+    const {go, back} = useTabNavigate();
 
-    // Build menu chain from active tab's menuHid up the parent hierarchy
-    const menuChain: typeof menus = [];
+    // Build breadcrumb from navStack
+    // For each navStack entry, resolve its full menu chain,
+    // but only show the leaf menu of each entry (the intermediate parents
+    // are covered by the first entry's chain).
+    const breadcrumbItems: Array<{ label: string; onClick?: () => void }> = [];
+
     if (activeTab) {
-        const menu = menus.find(m => m._hid === activeTab.menuHid);
-        if (menu) {
-            const path = getPathFromMenu(menu, menus);
-            if (path) {
-                let parentHid: string | undefined;
-                for (const segment of path) {
-                    const found = menus.find(m =>
-                        m.name === segment && (parentHid ? m.parent === parentHid : !m.parent)
-                    );
-                    if (found) {
-                        menuChain.push(found);
-                        parentHid = found._hid;
+        for (let stackIdx = 0; stackIdx < activeTab.navStack.length; stackIdx++) {
+            const entry = activeTab.navStack[stackIdx];
+            const menu = menus.find(m => m._hid === entry.menuHid);
+            if (!menu) continue;
+
+            if (stackIdx === 0) {
+                // First entry: show the full parent chain (excluding root persona menu)
+                const path = getPathFromMenu(menu, menus);
+                if (path) {
+                    let parentHid: string | undefined;
+                    for (const segment of path) {
+                        const found = menus.find(m =>
+                            m.name === segment && (parentHid ? m.parent === parentHid : !m.parent)
+                        );
+                        if (found) {
+                            parentHid = found._hid;
+                            // Skip the persona root menu (first in chain)
+                            if (found._hid === path[0] && !found.parent) continue;
+
+                            // For the leaf menu of this entry, prefer resolvedLabel (snapshot from push)
+                            const isLeaf = found._hid === menu._hid;
+                            const label = isLeaf && entry.resolvedLabel
+                                ? entry.resolvedLabel
+                                : (activeTab.breadcrumbOverrides[found._hid] ?? found.label);
+
+                            if (isLeaf) {
+                                // The leaf of the first entry
+                                if (activeTab.navStack.length > 1) {
+                                    // Clickable: pop back to this entry
+                                    const idx = stackIdx;
+                                    breadcrumbItems.push({
+                                        label,
+                                        onClick: () => back(idx),
+                                    });
+                                } else {
+                                    // Current page — not clickable
+                                    breadcrumbItems.push({ label });
+                                }
+                            } else {
+                                // Ancestor menu in the chain — navigate if it has an action
+                                const ancestorMenu = found;
+                                breadcrumbItems.push({
+                                    label,
+                                    onClick: ancestorMenu.action?.link || ancestorMenu.action?.edit
+                                        ? () => go(ancestorMenu)
+                                        : undefined,
+                                });
+                            }
+                        }
                     }
+                }
+            } else {
+                // Subsequent navStack entries: prefer resolvedLabel snapshot, then overrides, then menu label
+                const label = entry.resolvedLabel
+                    ?? activeTab.breadcrumbOverrides[menu._hid]
+                    ?? menu.label;
+                const isLast = stackIdx === activeTab.navStack.length - 1;
+
+                if (isLast) {
+                    // Current page — not clickable
+                    breadcrumbItems.push({ label });
+                } else {
+                    // Can pop back to this entry
+                    const idx = stackIdx;
+                    breadcrumbItems.push({
+                        label,
+                        onClick: () => back(idx),
+                    });
                 }
             }
         }
     }
-
-    const getLabel = (menu: typeof menus[0]): string => {
-        if (activeTab?.breadcrumbOverrides[menu._hid]) {
-            return activeTab.breadcrumbOverrides[menu._hid];
-        }
-        return menu.label;
-    };
 
     return <Breadcrumbs
         aria-label="breadcrumb"
@@ -57,24 +109,22 @@ export default function MenuBreadcrumb () {
             <T>Home</T>
         </Link>
 
-    {menuChain.map((menu, index) => {
-        if (index === 0) {
-            return null;
-        }
-
-        return <Link
-                key={menu._hid}
+        {breadcrumbItems.map((item, index) => (
+            <Link
+                key={index}
                 color="inherit"
                 href="#"
                 onClick={(e: SyntheticEvent) => {
                     e.preventDefault();
-                    go(menu);
+                    if (item.onClick) item.onClick();
+                }}
+                sx={{
+                    cursor: item.onClick ? "pointer" : "default",
+                    textDecoration: item.onClick ? undefined : "none",
                 }}
             >
-                <T>{getLabel(menu)}</T>
+                <T>{item.label}</T>
             </Link>
-        })}
-
-  </Breadcrumbs>
-
+        ))}
+    </Breadcrumbs>
 }

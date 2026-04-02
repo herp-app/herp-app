@@ -25,6 +25,7 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
     const { contentId } = props;
     const {data: entity} = useConfiguration<IEntity>(contentId ? `/entities/${contentId}` : undefined);
     const [, setAdminData] = useDataContextSet("admin");
+    const [setEntityContext] = useDataContextSet<IEntity>("entity");
     const didInit = useRef(false);
 
     useEffect(() => {
@@ -34,6 +35,7 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
         if (entity) {
             didInit.current = true;
             setAdminData({entity: {...entity}});
+            setEntityContext(entity, {});
         }
     })
 

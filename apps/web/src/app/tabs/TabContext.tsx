@@ -1,8 +1,9 @@
 import type { ITab, ITabState, ISplitPanel, TabAction } from "./ITab";
+import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
 import React from "react";
 import { createContainer } from "react-tracked";
 import produce from "immer";
-import { saveTabState, loadTabState, getDefaultTabState, DEFAULT_PANEL_ID } from "./tabLocalStorage";
+import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorage";
 
 // --- Helpers ---
 
@@ -23,9 +24,11 @@ function getTabsForPanel(state: ITabState, panelId: string): ITab[] {
 function createTab(action: TabAction & { type: "TAB_OPEN" | "TAB_OPEN_IN_SPLIT" | "TAB_NAVIGATE" }, panelId: string): ITab {
     return {
         id: crypto.randomUUID(),
-        action: action.action,
-        contentId: action.contentId,
-        menuHid: action.menuHid,
+        navStack: [{
+            menuHid: action.menuHid,
+            action: action.action,
+            contentId: action.contentId,
+        }],
         breadcrumbOverrides: {},
         panelId,
     };
@@ -41,20 +44,49 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 if (!panel) break;
 
                 if (panel.activeTabId) {
-                    // Update existing active tab
                     const tab = draft.tabs.find(t => t.id === panel.activeTabId);
                     if (tab) {
-                        tab.action = action.action;
-                        tab.contentId = action.contentId;
-                        tab.menuHid = action.menuHid;
+                        if (action.push) {
+                            // Snapshot the current entry's label before pushing
+                            if (action.currentResolvedLabel) {
+                                const currentEntry = tab.navStack[tab.navStack.length - 1];
+                                if (currentEntry) {
+                                    currentEntry.resolvedLabel = action.currentResolvedLabel;
+                                }
+                            }
+                            // Push onto navStack (sub-navigation)
+                            tab.navStack.push({
+                                menuHid: action.menuHid,
+                                action: action.action,
+                                contentId: action.contentId,
+                            });
+                        } else {
+                            // Replace: reset stack to single entry
+                            tab.navStack = [{
+                                menuHid: action.menuHid,
+                                action: action.action,
+                                contentId: action.contentId,
+                            }];
+                        }
+                        tab.label = undefined;
                         tab.breadcrumbOverrides = {};
                     }
                 } else {
-                    // No active tab — create one
                     const newTab = createTab(action, panel.id);
                     draft.tabs.push(newTab);
                     panel.activeTabId = newTab.id;
                 }
+                break;
+            }
+
+            case "TAB_NAV_BACK": {
+                const activeTab = getActiveTab(draft);
+                if (!activeTab || action.toIndex < 0) break;
+                if (action.toIndex >= activeTab.navStack.length - 1) break;
+                // Pop stack back to toIndex (inclusive)
+                activeTab.navStack.splice(action.toIndex + 1);
+                activeTab.label = undefined;
+                activeTab.breadcrumbOverrides = {};
                 break;
             }
 
@@ -70,7 +102,6 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
 
             case "TAB_OPEN_IN_SPLIT": {
                 if (draft.panels.length >= 2) {
-                    // Already at max panels — open in the other panel instead
                     const otherPanel = draft.panels.find(p => p.id !== draft.activePanelId);
                     if (!otherPanel) break;
                     const newTab = createTab(action, otherPanel.id);
@@ -78,12 +109,10 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                     otherPanel.activeTabId = newTab.id;
                     draft.activePanelId = otherPanel.id;
                 } else {
-                    // Create new panel
                     const newPanelId = crypto.randomUUID();
                     const newTab = createTab(action, newPanelId);
                     draft.tabs.push(newTab);
 
-                    // Halve existing panel sizes
                     for (const panel of draft.panels) {
                         panel.size = 50;
                     }
@@ -106,36 +135,29 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const panelTabs = getTabsForPanel(draft, tab.panelId);
                 const panel = draft.panels.find(p => p.id === tab.panelId);
 
-                // Remove the tab
                 draft.tabs.splice(tabIndex, 1);
 
-                // Update active tab for the panel
                 if (panel && panel.activeTabId === action.tabId) {
                     const remainingTabs = panelTabs.filter(t => t.id !== action.tabId);
                     if (remainingTabs.length > 0) {
-                        // Activate the next tab, or the previous if it was the last
                         const closedIndex = panelTabs.findIndex(t => t.id === action.tabId);
                         const nextIndex = Math.min(closedIndex, remainingTabs.length - 1);
                         panel.activeTabId = remainingTabs[nextIndex].id;
                     } else {
                         panel.activeTabId = null;
 
-                        // Close empty panel if there's another one
                         if (draft.panels.length > 1) {
                             const panelIndex = draft.panels.findIndex(p => p.id === panel.id);
                             draft.panels.splice(panelIndex, 1);
 
-                            // Remaining panel gets full size
                             if (draft.panels.length === 1) {
                                 draft.panels[0].size = 100;
                             }
 
-                            // Fix activePanelId
                             if (draft.activePanelId === panel.id) {
                                 draft.activePanelId = draft.panels[0].id;
                             }
 
-                            // Fix maximizedPanelId
                             if (draft.maximizedPanelId === panel.id) {
                                 draft.maximizedPanelId = null;
                             }
@@ -168,16 +190,11 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const currentPanelIndex = panelTabs.findIndex(entry => entry.tab.id === action.tabId);
                 if (currentPanelIndex === -1 || currentPanelIndex === action.newIndex) break;
 
-                // Remove from current position
                 const [removed] = panelTabs.splice(currentPanelIndex, 1);
-                // Insert at new position
                 panelTabs.splice(action.newIndex, 0, removed);
 
-                // Rebuild tabs array preserving tabs from other panels
-                const otherTabs = draft.tabs.filter(t => t.panelId !== tab.panelId);
                 const reorderedPanelTabs = panelTabs.map(entry => entry.tab);
 
-                // Find where the first tab of this panel was and insert there
                 draft.tabs = [];
                 let inserted = false;
                 for (const t of state.tabs) {
@@ -207,12 +224,10 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const oldPanelId = tab.panelId;
                 tab.panelId = action.targetPanelId;
 
-                // Update source panel active tab
                 if (sourcePanel && sourcePanel.activeTabId === action.tabId) {
                     const remaining = draft.tabs.filter(t => t.panelId === oldPanelId && t.id !== action.tabId);
                     sourcePanel.activeTabId = remaining.length > 0 ? remaining[0].id : null;
 
-                    // Close empty panel
                     if (remaining.length === 0 && draft.panels.length > 1) {
                         const idx = draft.panels.findIndex(p => p.id === oldPanelId);
                         draft.panels.splice(idx, 1);
@@ -225,7 +240,6 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                     }
                 }
 
-                // Activate in target panel
                 targetPanel.activeTabId = action.tabId;
                 draft.activePanelId = action.targetPanelId;
                 break;
@@ -253,7 +267,6 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const panelIndex = draft.panels.findIndex(p => p.id === action.panelId);
                 if (panelIndex === -1) break;
 
-                // Move tabs to the other panel
                 const remainingPanel = draft.panels.find(p => p.id !== action.panelId);
                 if (!remainingPanel) break;
 
@@ -273,7 +286,6 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                     draft.maximizedPanelId = null;
                 }
 
-                // If the remaining panel had no active tab, activate one from moved tabs
                 if (!remainingPanel.activeTabId) {
                     const panelTabs = draft.tabs.filter(t => t.panelId === remainingPanel.id);
                     if (panelTabs.length > 0) {
@@ -296,13 +308,11 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 if (draft.panels.length < 2) break;
 
                 if (draft.maximizedPanelId === action.panelId) {
-                    // Restore: reset to equal sizes
                     draft.maximizedPanelId = null;
                     for (const panel of draft.panels) {
                         panel.size = 50;
                     }
                 } else {
-                    // Maximize: 90/10 split
                     draft.maximizedPanelId = action.panelId;
                     for (const panel of draft.panels) {
                         panel.size = panel.id === action.panelId ? 90 : 10;
@@ -371,3 +381,6 @@ export function useTabBreadcrumb() {
         dispatch({ type: "TAB_SET_BREADCRUMB", menuHid, label });
     };
 }
+
+// Re-export helpers for convenience
+export { getTabAction, getTabContentId, getTabMenuHid };

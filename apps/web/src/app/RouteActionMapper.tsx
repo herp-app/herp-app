@@ -1,17 +1,19 @@
-import type { IMenuAction, IPersona } from "herp-types";
+import type { IPersona } from "herp-types";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
+import { getUntrackedObject } from "react-tracked";
 import { useMenuState } from "../components/menus/MenuContext";
 import { getMenusFromPath, getPathFromMenu } from "../components/menus/MenuUtils";
 import { getHid } from "../utils/helper";
 import useConfiguration from "../utils/useConfiguration";
 import { useAppDispatch, useAppState } from "./AppContext";
-import { useActiveTab, useTabDispatch, useTabState } from "./tabs/TabContext";
+import { useTabDispatch, useTabState } from "./tabs/TabContext";
+import { getTabMenuHid, getTabContentId } from "./tabs/ITab";
+import type { ITabNavEntry } from "./tabs/ITab";
 
 export default function RouteActionMapper() {
     const { menus } = useMenuState();
     const tabState = useTabState();
-    const activeTab = useActiveTab();
     const tabDispatch = useTabDispatch();
     const location = useLocation();
     const navigate = useNavigate();
@@ -42,54 +44,135 @@ export default function RouteActionMapper() {
         }
 
         if (menuOfPath && menuOfPath.length > 0) {
-            const lastMenu = menuOfPath[menuOfPath.length - 1];
-            const menuPath = getPathFromMenu(lastMenu, menus);
-            const contentId = menuPath.length === path.length - 1 ? path[path.length - 1] : undefined;
+            // Parse the URL into navStack entries by consuming menu segments + optional contentId pairs
+            const navStack = parseUrlToNavStack(path, menus);
 
-            // Check if there's an existing tab matching this path
-            const matchingTab = tabState.tabs.find(tab => {
-                if (tab.action._hid !== lastMenu.action._hid) return false;
-                if (contentId && tab.contentId !== contentId) return false;
-                if (!contentId && tab.contentId) return false;
-                return true;
-            });
+            if (navStack.length > 0) {
+                const topEntry = navStack[navStack.length - 1];
 
-            if (matchingTab) {
-                // Activate the matching tab
-                tabDispatch({ type: "TAB_ACTIVATE", tabId: matchingTab.id });
-            } else {
-                // Navigate the active tab to this path
-                tabDispatch({
-                    type: "TAB_NAVIGATE",
-                    action: lastMenu.action,
-                    menuHid: lastMenu._hid,
-                    contentId,
+                // Check if there's an existing tab matching this full navStack
+                const matchingTab = tabState.tabs.find(tab => {
+                    const tabMenuHid = getTabMenuHid(tab);
+                    const tabContentId = getTabContentId(tab);
+                    if (tabMenuHid !== topEntry.menuHid) return false;
+                    if (topEntry.contentId && tabContentId !== topEntry.contentId) return false;
+                    if (!topEntry.contentId && tabContentId) return false;
+                    return true;
                 });
-            }
 
-            lastTabSyncRef.current = `${lastMenu.action._hid}::${contentId ?? ""}`;
+                if (matchingTab) {
+                    tabDispatch({ type: "TAB_ACTIVATE", tabId: matchingTab.id });
+                } else {
+                    // Navigate using the last entry; if there are multiple entries, push them
+                    const lastEntry = navStack[navStack.length - 1];
+                    tabDispatch({
+                        type: "TAB_NAVIGATE",
+                        action: lastEntry.action,
+                        menuHid: lastEntry.menuHid,
+                        contentId: lastEntry.contentId,
+                    });
+                }
+
+                lastTabSyncRef.current = buildSyncKey(navStack);
+            }
         }
     }, [menus, location, persona, dispatch, personas, tabState.tabs, tabDispatch]);
 
     // Active tab changed => update URL
     useEffect(() => {
-        if (!activeTab || menus.length === 0) return;
+        if (menus.length === 0) return;
 
-        const syncKey = `${activeTab.action._hid}::${activeTab.contentId ?? ""}`;
+        // Derive active tab from raw state inside the effect.
+        // useActiveTab() is react-tracked and won't re-render when navStack changes
+        // because RouteActionMapper never reads tab properties during render.
+        const rawState = getUntrackedObject(tabState) ?? tabState;
+        const panel = rawState.panels.find(p => p.id === rawState.activePanelId);
+        const rawTab = panel?.activeTabId ? rawState.tabs.find(t => t.id === panel.activeTabId) : undefined;
+        if (!rawTab) return;
+
+        const syncKey = buildSyncKeyFromTab(rawTab);
         if (syncKey === lastTabSyncRef.current) return;
         lastTabSyncRef.current = syncKey;
 
-        const menuWithAction = menus.find(menu => menu.action._hid === activeTab.action._hid);
-        if (!menuWithAction) return;
+        // Build URL from navStack
+        let itemPath = "";
+        for (const entry of rawTab.navStack) {
+            const menu = menus.find(m => m._hid === entry.menuHid);
+            if (!menu) break;
 
-        let itemPath = "/" + getPathFromMenu(menuWithAction, menus).join("/");
-        if (activeTab.contentId) itemPath += `/${activeTab.contentId}`;
+            // For the first entry, use full path from root. For subsequent, just append menu name.
+            if (itemPath === "") {
+                itemPath = "/" + getPathFromMenu(menu, menus).join("/");
+            } else {
+                itemPath += "/" + menu.name;
+            }
 
-        if (lastNavigationRef.current !== itemPath) {
-            lastNavigationRef.current = itemPath;
-            navigate(itemPath);
+            if (entry.contentId) {
+                itemPath += "/" + entry.contentId;
+            }
         }
-    }, [activeTab, menus, navigate]);
+
+        if (itemPath && lastNavigationRef.current !== itemPath) {
+            lastNavigationRef.current = itemPath;
+            navigate(itemPath, { replace: true });
+        }
+    }, [tabState, menus, navigate]);
 
     return null;
+}
+
+/**
+ * Parse a URL path into navStack entries.
+ * Walks the menu tree, consuming segments. When a segment doesn't match
+ * a child menu, it's treated as a contentId for the current menu.
+ */
+function parseUrlToNavStack(path: string[], menus: { _hid: string; name: string; parent?: string; action: any }[]): ITabNavEntry[] {
+    const navStack: ITabNavEntry[] = [];
+    let i = 0;
+    let parentHid: string | undefined = undefined;
+
+    while (i < path.length) {
+        const segment = path[i];
+
+        // Find menu matching this segment
+        const menu = menus.find(m =>
+            m.name === segment && (parentHid ? m.parent === parentHid : !m.parent)
+        );
+
+        if (menu) {
+            // Check if the next segment is a contentId (not a child menu name)
+            let contentId: string | undefined;
+            if (i + 1 < path.length) {
+                const nextSegment = path[i + 1];
+                const childMenu = menus.find(m => m.name === nextSegment && m.parent === menu._hid);
+                if (!childMenu) {
+                    // Next segment is a contentId
+                    contentId = nextSegment;
+                    i++; // consume the contentId segment
+                }
+            }
+
+            navStack.push({
+                menuHid: menu._hid,
+                action: structuredClone(getUntrackedObject(menu.action) ?? menu.action),
+                contentId,
+            });
+
+            parentHid = menu._hid;
+            i++;
+        } else {
+            // Segment doesn't match any menu — stop parsing
+            break;
+        }
+    }
+
+    return navStack;
+}
+
+function buildSyncKey(navStack: ITabNavEntry[]): string {
+    return navStack.map(e => `${e.menuHid}:${e.contentId ?? ""}`).join("|");
+}
+
+function buildSyncKeyFromTab(tab: { navStack: ITabNavEntry[] }): string {
+    return buildSyncKey(tab.navStack);
 }

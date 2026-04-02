@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Box, styled } from "@mui/material";
 import TabBar from "./TabBar";
 import { useActiveTabForPanel, useTabsForPanel, useTabDispatch } from "./TabContext";
+import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext } from "../dataContext/DataContext";
 import { resolveContext } from "../dataContext/useDataContextResolver";
 import Routing from "../Routing";
@@ -32,19 +33,21 @@ const PanelContent = styled(Box)({
 });
 
 /**
- * Bridge that syncs a tab's action/contentId into its local DataContext.
+ * Bridge that syncs the current navStack entry's action/contentId into the tab's DataContext.
  */
 function TabContentBridge({ tab }: { tab: ITab }) {
     const [, setAction] = useDataContextSet<IMenuAction>("action");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
+    const action = getTabAction(tab);
+    const contentId = getTabContentId(tab);
 
     useEffect(() => {
-        const action = getUntrackedObject(tab.action) ?? tab.action;
-        setAction(structuredClone(action));
-        if (tab.contentId) {
-            setContentId({ contentId: tab.contentId });
+        const raw = getUntrackedObject(action) ?? action;
+        setAction(structuredClone(raw));
+        if (contentId) {
+            setContentId({ contentId });
         }
-    }, [tab.id, tab.action._hid, tab.contentId]);
+    }, [tab.id, action._hid, contentId, tab.navStack.length]);
 
     return null;
 }
@@ -58,9 +61,11 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
     const { menus } = useMenuState();
     const contextData = useDataContext();
     const t = useT();
+    const rawTab = getUntrackedObject(tab) ?? tab;
+    const menuHid = getTabMenuHid(rawTab);
 
     useEffect(() => {
-        const menu = menus.find(m => m._hid === tab.menuHid);
+        const menu = menus.find(m => m._hid === menuHid);
         if (!menu?.tabLabel) {
             if (tab.label) {
                 dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: "" });
@@ -77,7 +82,7 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
         } catch {
             // Expression not resolvable yet — keep current label
         }
-    }, [tab.id, tab.menuHid, contextData]);
+    }, [tab.id, menuHid, contextData]);
 
     return null;
 }
@@ -87,14 +92,17 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
  * Stays mounted when inactive (hidden via CSS) to preserve form state.
  */
 function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: boolean; portalContainer: HTMLElement | null }) {
+    const action = getTabAction(tab);
+    const contentId = getTabContentId(tab);
+
     const initialData = {
         action: {
-            values: structuredClone(getUntrackedObject(tab.action) ?? tab.action),
+            values: structuredClone(getUntrackedObject(action) ?? action),
             schema: {},
         },
-        ...(tab.contentId ? {
+        ...(contentId ? {
             contentId: {
-                values: { contentId: tab.contentId, _hid: "" },
+                values: { contentId, _hid: "" },
                 schema: {},
             },
         } : {}),
