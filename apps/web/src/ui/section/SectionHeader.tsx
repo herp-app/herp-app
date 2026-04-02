@@ -3,6 +3,7 @@ import { Typography } from "@mui/material";
 import React, { useEffect, useRef } from "react"
 import MenuBreadcrumb from "../../components/menus/MenuBreadcrumb";
 import { styled } from "@mui/material/styles";
+import { useSectionPortal } from "./SectionPortalContext";
 
 const HeaderRoot = styled("div")(({theme}) => ({
     width: "100%",
@@ -48,22 +49,26 @@ export default function SectionHeader (props: Props) {
 }
 
 function PortalSpace () {
+    const contextPortal = useSectionPortal();
     const ref = useRef<HTMLDivElement>(null);
-    const elem = document.getElementById("section-header-actions");
+
+    // Use the panel-scoped portal container from context, falling back to the global one
+    const elem = contextPortal ?? document.getElementById("section-header-actions");
 
     useEffect(() => {
-        
         if (ref.current && elem) {
             ref.current.appendChild(elem);
         }
 
         return () => {
-            if (elem) {
-                document.body.appendChild(elem);
+            if (elem && elem.parentNode) {
+                // Move portal back to body only for the global fallback
+                if (!contextPortal) {
+                    document.body.appendChild(elem);
+                }
             }
         }
     })
-
 
     return <div ref={ref}></div>;
 }

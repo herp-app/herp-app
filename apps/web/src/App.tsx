@@ -1,7 +1,7 @@
 import UserMenu from './components/user/UserMenu';
 import AppLayout from './app/AppLayout';
 import Menu from './components/menus/Menu';
-import Routing from './app/Routing';
+
 import MenuAdmin from './sections/admin/MenuAdmin';
 import { useAppState } from './app/AppContext';
 import { useQueryClient } from '@tanstack/react-query';
@@ -40,7 +40,6 @@ const App = () => {
                 : persona ? <Menu startItemHid={persona?.primaryMenu} maxDepth={4} />
                 : <></>
         }
-        content={<Routing /> }
     />
     <SystemLogMessagesBar />
   </>)

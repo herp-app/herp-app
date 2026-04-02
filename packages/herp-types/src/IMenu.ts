@@ -21,6 +21,7 @@ export interface IMenu {
     bundle: string;
     name: string;
     label: string;
+    tabLabel?: string;
     tooltip?: string;
     icon?: string;
     parent?: string;

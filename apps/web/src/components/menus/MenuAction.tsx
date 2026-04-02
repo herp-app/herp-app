@@ -1,7 +1,6 @@
 import type { IMenu, IValues } from "herp-types";
-import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext";
 import ActionDelete from "./actions/DeleteAction";
-import useMenuNavigate from "./useMenuNavigate";
+import useTabNavigate from "../../app/tabs/useTabNavigate";
 
 type Props = {
     children: React.ReactNode;
@@ -12,33 +11,11 @@ type Props = {
 
 export default function MenuAction (props: Props) {
     const { children, menu, beforeOnClick, item} = props;
-    const {go} = useMenuNavigate();
-    const [, setDelete] = useDataContextSet("delete");
-    const [, setContentId ]= useDataContextSet<{contentId: string}>("contentId");
-    const unsetContentId = useDataContextClear("contentId");
-
+    const { go } = useTabNavigate();
 
     const onClickHandler = () => {
-        // call hook
         if (beforeOnClick) beforeOnClick();
-
-        if (menu.action.link) {
-            go(menu);
-        }
-
-        if (menu.action.edit) {
-            if (item) {
-                setContentId({contentId: item._hid.toString()});
-            }
-            if (!item) {
-                unsetContentId();
-            }
-            go(menu);
-        }
-
-        if (item && menu.action.delete) {
-            setDelete(item);
-        }
+        go(menu, item as { _hid: string } | undefined);
     };
 
     return <>

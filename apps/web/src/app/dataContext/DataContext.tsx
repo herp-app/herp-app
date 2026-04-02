@@ -1,10 +1,14 @@
 import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useRef } from 'react';
 import { createContainer, getUntrackedObject } from 'react-tracked';
 import produce from 'immer';
 import { useUserState } from '../../components/user/UserContext';
 import { untrackDeep } from '../../utils/helper';
 import { useSharedDocument } from '../../utils/useSharedDocument';
+
+// Parent context for hierarchical DataContextProvider nesting.
+// Child providers with parent={true} fall back to the parent's data when a key is not found locally.
+const DataContextParentContext = React.createContext<IDataContextState | null>(null);
 
 function generateToken(n: number = 32): string {
     var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
@@ -102,7 +106,7 @@ const reducer = (state: IDataContextState , action: Actions) => {
 
 // The State container
 const {
-    Provider: DataContextProvider,
+    Provider: DataContextProviderInner,
     useTrackedState,
     useUpdate,
 } = createContainer<
@@ -111,12 +115,14 @@ const {
     {
         root?: boolean;
         shared?: boolean;
+        parent?: boolean;
         initialData?: IDataContextState["data"];
         contextName: string;
     }
     >((props) => {
     const {user} = useUserState();
     const transferId = useRef(generateToken());
+    const shouldSync = props.root || props.shared;
 
     let initialState: IDataContextState & { shared?: boolean } = {
         _hid: transferId.current,
@@ -128,10 +134,10 @@ const {
 
     const [state, rawDispatch] = React.useReducer(reducer, initialState);
 
-    // SharedDocument sync
+    // SharedDocument sync — only for root/shared providers
     const { document: syncedDocument, updateDocument } = useSharedDocument<IDataContextState>({
-        namespace: `/context/${props.contextName}`,
-        defaultDocument: initialState,
+        namespace: shouldSync ? `/context/${props.contextName}` : undefined,
+        defaultDocument: shouldSync ? initialState : undefined,
     });
 
     // Wrapper dispatch: local actions also push to server via updateDocument
@@ -139,13 +145,13 @@ const {
         rawDispatch(action);
 
         // Push data changes to server (skip server-originated SET_CONTEXT_DATA)
-        if (action.type !== "SET_CONTEXT_DATA" && action.type !== "OWNER") {
+        if (shouldSync && action.type !== "SET_CONTEXT_DATA" && action.type !== "OWNER") {
             updateDocument((doc) => {
                 const newState = reducer(structuredClone(doc) as IDataContextState, action);
                 doc.data = newState.data;
             });
         }
-    }, [updateDocument]);
+    }, [updateDocument, shouldSync]);
 
     useEffect(() => {
         dispatch({type: "OWNER", owner: user});
@@ -153,28 +159,66 @@ const {
 
     // Server → Client: apply server document changes to local state
     useEffect(() => {
-        if (!syncedDocument?.data) return;
+        if (!shouldSync || !syncedDocument?.data) return;
         rawDispatch({
             type: "SET_CONTEXT_DATA",
             data: syncedDocument.data,
         });
-    }, [syncedDocument]);
+    }, [syncedDocument, shouldSync]);
 
     return [state, dispatch];
 });
 
 
-// Custom data hook
+// Wrapper provider that exposes state to children via DataContextParentContext
+function DataContextProvider(props: {
+    root?: boolean;
+    shared?: boolean;
+    parent?: boolean;
+    initialData?: IDataContextState["data"];
+    contextName: string;
+    children: React.ReactNode;
+}) {
+    return (
+        <DataContextProviderInner {...props}>
+            <DataContextParentBridge>
+                {props.children}
+            </DataContextParentBridge>
+        </DataContextProviderInner>
+    );
+}
+
+// Bridge that reads current state and provides it as parent to nested providers
+function DataContextParentBridge({ children }: { children: React.ReactNode }) {
+    const state = useTrackedState();
+    return (
+        <DataContextParentContext.Provider value={state}>
+            {children}
+        </DataContextParentContext.Provider>
+    );
+}
+
+// Custom data hook with parent fallback
 const useDataContextById = <T extends IValues>(id: string) => {
     const data = useTrackedState();
+    const parentData = useContext(DataContextParentContext);
     if (data.data[id]) {
         return data.data[id].values as T;
+    }
+    // Fallback to parent context
+    if (parentData?.data[id]) {
+        return parentData.data[id].values as T;
     }
 }
 
 const useDataContextSchemaById = (id: string): ISchema | undefined => {
     const data = useTrackedState();
-    return data.data?.[id]?.schema;
+    const parentData = useContext(DataContextParentContext);
+    if (data.data?.[id]?.schema) {
+        return data.data[id].schema;
+    }
+    // Fallback to parent context
+    return parentData?.data?.[id]?.schema;
 }
 
 // Custom dispatch hook

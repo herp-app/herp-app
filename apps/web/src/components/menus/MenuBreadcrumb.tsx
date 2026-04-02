@@ -1,28 +1,53 @@
 import type { SyntheticEvent } from "react";
 import { Breadcrumbs, Link } from "@mui/material";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import T from "../translation/Translation";
 import { useMenuState } from "./MenuContext";
-import { getMenusFromPath } from "./MenuUtils";
-import useMenuNavigate from "./useMenuNavigate";
+import { getPathFromMenu } from "./MenuUtils";
+import { useActiveTab } from "../../app/tabs/TabContext";
+import useTabNavigate from "../../app/tabs/useTabNavigate";
 
 
 export default function MenuBreadcrumb () {
-
     const {menus} = useMenuState();
-    const location = useLocation();
     const navigate = useNavigate();
-    const {go} = useMenuNavigate();
+    const activeTab = useActiveTab();
+    const {go} = useTabNavigate();
 
-    const path = location.pathname.split("/").slice(1);
-    const menuPath = getMenusFromPath(menus, path);
-    
-    return <Breadcrumbs 
-        aria-label="breadcrumb" 
+    // Build menu chain from active tab's menuHid up the parent hierarchy
+    const menuChain: typeof menus = [];
+    if (activeTab) {
+        const menu = menus.find(m => m._hid === activeTab.menuHid);
+        if (menu) {
+            const path = getPathFromMenu(menu, menus);
+            if (path) {
+                let parentHid: string | undefined;
+                for (const segment of path) {
+                    const found = menus.find(m =>
+                        m.name === segment && (parentHid ? m.parent === parentHid : !m.parent)
+                    );
+                    if (found) {
+                        menuChain.push(found);
+                        parentHid = found._hid;
+                    }
+                }
+            }
+        }
+    }
+
+    const getLabel = (menu: typeof menus[0]): string => {
+        if (activeTab?.breadcrumbOverrides[menu._hid]) {
+            return activeTab.breadcrumbOverrides[menu._hid];
+        }
+        return menu.label;
+    };
+
+    return <Breadcrumbs
+        aria-label="breadcrumb"
         sx={{fontSize: "0.75rem"}}
     >
-        <Link 
-            color="inherit" 
+        <Link
+            color="inherit"
             href={"/"}
             onClick={(e: SyntheticEvent) => {
                 e.preventDefault();
@@ -32,23 +57,21 @@ export default function MenuBreadcrumb () {
             <T>Home</T>
         </Link>
 
-    {menuPath?.map((menu, index) => {
-        const href = "/" + path.slice(0, index + 1).join("/");
-
+    {menuChain.map((menu, index) => {
         if (index === 0) {
             return null;
         }
 
-        return <Link 
-                key={menu._hid} 
-                color="inherit" 
-                href={href}
+        return <Link
+                key={menu._hid}
+                color="inherit"
+                href="#"
                 onClick={(e: SyntheticEvent) => {
                     e.preventDefault();
-                    go(menu)
+                    go(menu);
                 }}
             >
-                <T>{menu.label}</T>
+                <T>{getLabel(menu)}</T>
             </Link>
         })}
 

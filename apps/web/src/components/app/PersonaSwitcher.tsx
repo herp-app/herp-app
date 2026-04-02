@@ -8,7 +8,7 @@ import {grey} from '@mui/material/colors';
 import * as Colors from '@mui/material/colors';
 import { useAppDispatch, useAppState } from "../../app/AppContext";
 import { useMenuState } from "../menus/MenuContext";
-import useMenuNavigate from "../menus/useMenuNavigate";
+import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { useNotificationDispatch } from "../notifications/NotificationContext";
 import { useT } from "../translation/Translation";
 import { resolvePersonaColor } from "../../utils/helper";
@@ -68,7 +68,7 @@ export default function PersonaSwitcher() {
     const dispatch = useAppDispatch();
     const {persona: activePersona} = useAppState();
     const {menus} = useMenuState();
-    const {go} = useMenuNavigate();
+    const {go} = useTabNavigate();
     const notify = useNotificationDispatch();
 
     if (isLoading) {

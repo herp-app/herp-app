@@ -28,6 +28,16 @@ export default class MenuSchema extends Schema {
         this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
 
+        this.setField("tabLabel", new FieldString({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "tabLabel",
+            label: "Tab Label",
+            description: "Optional label for the tab. Supports data input expressions. Falls back to the menu label if empty.",
+            optional: true,
+        }));
+
         this.setField("tooltip", new FieldString({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

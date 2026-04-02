@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasMenuChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'menu', params, ['label', 'icon', 'parent', 'weight', 'action', 'hiddenInLeftSidebar', 'tooltip', 'deleted']);
+    return configHasChanges(ctx, 'menu', params, ['label', 'tabLabel', 'icon', 'parent', 'weight', 'action', 'hiddenInLeftSidebar', 'tooltip', 'deleted']);
 }
 
 
@@ -26,6 +26,7 @@ export async function ensureMenu(ctx: ConfigOperationContext, params: IMigration
     if (existing) {
         const data = existing.data as Record<string, unknown>;
         if (label !== undefined) data.label = label;
+        if (params.tabLabel !== undefined) data.tabLabel = params.tabLabel;
         if (params.icon !== undefined) data.icon = params.icon;
         if (params.parent !== undefined) data.parent = params.parent;
         if (params.weight !== undefined) data.weight = params.weight;
@@ -54,6 +55,7 @@ export async function ensureMenu(ctx: ConfigOperationContext, params: IMigration
         weight: params.weight ?? 0,
         action: params.action ?? {},
     };
+    if (params.tabLabel) menuData.tabLabel = params.tabLabel;
     if (params.icon) menuData.icon = params.icon;
     if (params.parent) menuData.parent = params.parent;
     if (params.hiddenInLeftSidebar) menuData.hiddenInLeftSidebar = params.hiddenInLeftSidebar;

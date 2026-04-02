@@ -110,7 +110,10 @@ export default function ReferenceSelectionModal (props: Props) {
     </Box>
     <DialogTitle>{title}</DialogTitle>
     <TabContext value={activeTab}>
-        <DataContextProvider>
+        {/**
+         * Need custom DataContextProvider to store different contentId.
+         */}
+        <DataContextProvider contextName="referenceSelection">
             <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
                 <Tabs 
                     value={activeTab} 

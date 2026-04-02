@@ -1,9 +1,8 @@
 import type { IValues, IView, IViewProps, IViewTable } from "herp-types";
 import { Checkbox, TableCell, TableRow } from "@mui/material";
-import { useDataContextSet } from "../../../app/dataContext/DataContext";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
-import useMenuNavigate from "../../menus/useMenuNavigate";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useViewDispatch, useViewState } from "../ViewContext";
 import ViewTableRowActions from "./ViewTableRowActions";
 
@@ -17,8 +16,7 @@ export default function ViewTableRow(props: Props) {
     const {view, table, row,  onSelect, disableActions } = props;
     const {configuration, selected} = useViewState();
     const dispatchViewState = useViewDispatch();
-    const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
-    const {go} = useMenuNavigate();
+    const {go} = useTabNavigate();
 
     const rowSelect = (id: string) => {
         dispatchViewState({
@@ -28,16 +26,10 @@ export default function ViewTableRow(props: Props) {
     }
 
     const onClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
-        if (onSelect) rowSelect(row._hid.toString()); 
+        if (onSelect) rowSelect(row._hid.toString());
         if (!onSelect && e.detail === 2 && table.rowActions) {
             const menu = table.rowActions[0];
-            if (menu.action.link) {
-                go(menu);
-            }
-            if (menu.action.edit) {
-                setContentId({contentId: row._hid.toString()});
-                go(menu);
-            }
+            go(menu, row as { _hid: string });
         }
     }
 

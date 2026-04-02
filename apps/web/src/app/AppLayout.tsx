@@ -13,6 +13,7 @@ import { Box, GlobalStyles, Link } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
 import { useServerAvailability, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
+import SplitContainer from './tabs/SplitContainer';
 
 const toolbarHeight = 60;
 
@@ -49,7 +50,6 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
 
 
 type AppLayoutProps = {
-    content: React.ReactElement;
     menuPrimary: React.ReactElement;
     barRight?: React.ReactElement;
     barLeft?: React.ReactElement;
@@ -62,7 +62,7 @@ export default function AppLayout(props: AppLayoutProps) {
     const barOffset = available ? 0 : SERVER_BAR_HEIGHT;
     const menuWidth = appState.ui.menuWidth ? appState.ui.menuWidth : 300;
     const open = true;
-    const { content, menuPrimary, barRight, barLeft } = props;
+    const { menuPrimary, barRight, barLeft } = props;
     const navigate = useNavigate();
 
     return (
@@ -170,8 +170,8 @@ export default function AppLayout(props: AppLayoutProps) {
                 {menuPrimary}
             </Drawer>
 
-            <Main open drawerWidth={500} sx={{ marginTop: `${toolbarHeight + barOffset}px`, height: `calc(100vh - ${toolbarHeight + barOffset}px)` }}>
-                {content}
+            <Main open drawerWidth={500} sx={{ marginTop: `${toolbarHeight + barOffset}px`, height: `calc(100vh - ${toolbarHeight + barOffset}px)`, overflow: "hidden", minWidth: 0 }}>
+                <SplitContainer />
             </Main>
         </Box>
     );
