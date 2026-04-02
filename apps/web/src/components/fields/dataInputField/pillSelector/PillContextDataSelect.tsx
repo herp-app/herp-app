@@ -47,7 +47,7 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
                             key={path.join(".")}
                             onClick={() => {
                                 if (!disabled) {
-                                    onClickAddData(contextKey, path.join("."));
+                                    onClickAddData(contextKey, "/" + path.join("."));
                                 }
                             }}
                             disabled={disabled}
