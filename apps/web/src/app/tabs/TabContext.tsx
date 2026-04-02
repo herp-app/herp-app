@@ -293,9 +293,21 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
             }
 
             case "PANEL_TOGGLE_MAXIMIZE": {
-                draft.maximizedPanelId = draft.maximizedPanelId === action.panelId
-                    ? null
-                    : action.panelId;
+                if (draft.panels.length < 2) break;
+
+                if (draft.maximizedPanelId === action.panelId) {
+                    // Restore: reset to equal sizes
+                    draft.maximizedPanelId = null;
+                    for (const panel of draft.panels) {
+                        panel.size = 50;
+                    }
+                } else {
+                    // Maximize: 90/10 split
+                    draft.maximizedPanelId = action.panelId;
+                    for (const panel of draft.panels) {
+                        panel.size = panel.id === action.panelId ? 90 : 10;
+                    }
+                }
                 break;
             }
 

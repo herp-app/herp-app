@@ -5,8 +5,7 @@ import { Box, IconButton, styled } from "@mui/material";
 import Icon from "../../ui/Icon";
 import CloseIcon from "@mui/icons-material/Close";
 import { useT } from "../../components/translation/Translation";
-import { SortableContext, useSortable, horizontalListSortingStrategy } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
+import { useSortable, SortableContext, horizontalListSortingStrategy } from "@dnd-kit/sortable";
 import { useDroppable } from "@dnd-kit/core";
 
 type Props = {
@@ -23,6 +22,7 @@ const TabBarContainer = styled(Box)(({ theme }) => ({
     overflowX: "auto",
     overflowY: "hidden",
     scrollbarWidth: "thin",
+    position: "relative",
     "&::-webkit-scrollbar": {
         height: 3,
     },
@@ -32,8 +32,8 @@ const TabBarContainer = styled(Box)(({ theme }) => ({
 }));
 
 const TabStyled = styled(Box, {
-    shouldForwardProp: (prop) => prop !== "active" && prop !== "isDragging",
-})<{ active?: boolean; isDragging?: boolean }>(({ theme, active, isDragging }) => ({
+    shouldForwardProp: (prop) => prop !== "active",
+})<{ active?: boolean }>(({ theme, active }) => ({
     display: "flex",
     alignItems: "center",
     gap: 6,
@@ -44,11 +44,14 @@ const TabStyled = styled(Box, {
     whiteSpace: "nowrap",
     fontSize: 13,
     userSelect: "none",
+    position: "relative",
     borderRight: `1px solid ${theme.palette.divider}`,
     backgroundColor: active ? theme.palette.background.paper : "transparent",
     borderBottom: active ? `2px solid ${theme.palette.primary.main}` : "2px solid transparent",
     color: active ? theme.palette.text.primary : theme.palette.text.secondary,
-    opacity: isDragging ? 0.5 : 1,
+    "&[data-dragging='true']": {
+        opacity: 0.4,
+    },
     "&:hover": {
         backgroundColor: active ? theme.palette.background.paper : theme.palette.action.hover,
     },
@@ -59,6 +62,27 @@ const TabStyled = styled(Box, {
     "&:hover .tab-close": {
         opacity: 0.7,
     },
+    // Drop indicators via data attributes — no React re-renders needed
+    "&[data-drop='left']::before": {
+        content: '""',
+        position: "absolute",
+        left: -1,
+        top: 0,
+        bottom: 0,
+        width: 2,
+        backgroundColor: theme.palette.primary.main,
+        zIndex: 1,
+    },
+    "&[data-drop='right']::after": {
+        content: '""',
+        position: "absolute",
+        right: -1,
+        top: 0,
+        bottom: 0,
+        width: 2,
+        backgroundColor: theme.palette.primary.main,
+        zIndex: 1,
+    },
 }));
 
 const TabLabel = styled("span")({
@@ -68,7 +92,7 @@ const TabLabel = styled("span")({
     minWidth: 0,
 });
 
-function SortableTab({
+function DraggableTab({
     tab,
     isActive,
     panelId,
@@ -91,25 +115,19 @@ function SortableTab({
         attributes,
         listeners,
         setNodeRef,
-        transform,
-        transition,
         isDragging,
     } = useSortable({
         id: tab.id,
-        data: { panelId, tabId: tab.id },
+        data: { panelId, tabId: tab.id, label, icon },
+        transition: null,
     });
-
-    const style = {
-        transform: CSS.Transform.toString(transform),
-        transition,
-    };
 
     return (
         <TabStyled
             ref={setNodeRef}
-            style={style}
             active={isActive}
-            isDragging={isDragging}
+            data-tab-id={tab.id}
+            data-dragging={isDragging || undefined}
             onClick={() => onActivate(tab.id)}
             onDoubleClick={onDoubleClick}
             {...attributes}
@@ -141,7 +159,6 @@ export default function TabBar({ panelId }: Props) {
     const { menus } = useMenuState();
     const t = useT();
 
-    // Make the entire tab bar a droppable zone for cross-panel drops
     const { setNodeRef: setDropRef } = useDroppable({
         id: `tabbar-${panelId}`,
         data: { panelId },
@@ -174,13 +191,13 @@ export default function TabBar({ panelId }: Props) {
     };
 
     return (
-        <TabBarContainer ref={setDropRef}>
+        <TabBarContainer ref={setDropRef} data-tabbar-panel={panelId}>
             <SortableContext
                 items={tabs.map(t => t.id)}
                 strategy={horizontalListSortingStrategy}
             >
                 {tabs.map((tab) => (
-                    <SortableTab
+                    <DraggableTab
                         key={tab.id}
                         tab={tab}
                         isActive={tab.id === activeTab?.id}
