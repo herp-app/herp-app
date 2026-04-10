@@ -52,7 +52,7 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
     const dispatch = useFormDispatch();
     const lastChangedValues = useRef<IValues>();
     const formTouched = useRef(false);
-    const [, setContext] = useDataContextSet(contextKey ? contextKey : "formValues");
+    const [, setContext] = useDataContextSet(contextKey ?? "formValues");
     const savingForm = useRef(false);
     const lastErrorsRef = useRef<string>('');
 
@@ -95,8 +95,8 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
             lastChangedValues.current = {...toSave};
             if (onChange) onChange(toSave);
 
-            // Store changed data in form context
-            setContext(toSave);
+            // Store changed data in form context only when contextKey is explicitly set
+            if (contextKey) setContext(toSave);
         }
     }, [renderedFields, onChange, setContext]);
 
