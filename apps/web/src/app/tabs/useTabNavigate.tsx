@@ -1,8 +1,7 @@
 import type { IMenu } from "herp-types";
-import { useTabDispatch, useActiveTab } from "./TabContext";
+import { useTabDispatch, useActiveTab, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
-import { useMenuState } from "../../components/menus/MenuContext";
 import { getUntrackedObject } from "react-tracked";
 
 /**
@@ -22,7 +21,6 @@ function isDirectChildMenu(targetMenu: IMenu, currentMenuHid: string): boolean {
 export default function useTabNavigate() {
     const dispatch = useTabDispatch();
     const activeTab = useActiveTab();
-    const { menus, willNavigateHooks } = useMenuState();
     const [, setDelete] = useDataContextSet("delete");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentId = useDataContextClear("contentId");
@@ -33,20 +31,11 @@ export default function useTabNavigate() {
     /** Get the raw (unproxied) active tab to safely access frozen navStack */
     const getRawTab = () => activeTab ? (getUntrackedObject(activeTab) ?? activeTab) : null;
 
+    /** Run willNavigate hooks for the active tab only */
     const runHooks = (callback: () => void) => {
-        let currentHookIndex = -1;
-
-        const next = () => {
-            currentHookIndex++;
-            if (currentHookIndex < willNavigateHooks.length && willNavigateHooks[currentHookIndex]) {
-                willNavigateHooks[currentHookIndex](next);
-            }
-            if (willNavigateHooks.length === currentHookIndex) {
-                callback();
-            }
-        };
-
-        next();
+        const rawTab = getRawTab();
+        if (!rawTab) { callback(); return; }
+        runWillNavigateHooks(rawTab.id, callback);
     };
 
     /**

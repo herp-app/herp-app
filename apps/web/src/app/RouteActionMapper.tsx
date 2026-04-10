@@ -9,7 +9,7 @@ import useConfiguration from "../utils/useConfiguration";
 import { useAppDispatch, useAppState } from "./AppContext";
 import { useTabDispatch, useTabState } from "./tabs/TabContext";
 import { getTabMenuHid, getTabContentId } from "./tabs/ITab";
-import type { ITabNavEntry } from "./tabs/ITab";
+import type { ITab, ITabNavEntry } from "./tabs/ITab";
 
 export default function RouteActionMapper() {
     const { menus } = useMenuState();
@@ -51,7 +51,8 @@ export default function RouteActionMapper() {
                 const topEntry = navStack[navStack.length - 1];
 
                 // Check if there's an existing tab matching this full navStack
-                const matchingTab = tabState.tabs.find(tab => {
+                const rawTabs = (getUntrackedObject(tabState) ?? tabState).tabs;
+                const matchingTab = rawTabs.find((tab: ITab) => {
                     const tabMenuHid = getTabMenuHid(tab);
                     const tabContentId = getTabContentId(tab);
                     if (tabMenuHid !== topEntry.menuHid) return false;

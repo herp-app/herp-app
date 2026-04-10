@@ -1,6 +1,6 @@
 import type { ITab, ITabState, ISplitPanel, TabAction } from "./ITab";
 import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
-import React from "react";
+import React, { useCallback, useContext, useEffect, useRef } from "react";
 import { createContainer } from "react-tracked";
 import produce from "immer";
 import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorage";
@@ -384,3 +384,69 @@ export function useTabBreadcrumb() {
 
 // Re-export helpers for convenience
 export { getTabAction, getTabContentId, getTabMenuHid };
+
+// --- Tab ID Context ---
+
+const TabIdContext = React.createContext<string | null>(null);
+
+export function TabIdProvider({ tabId, children }: { tabId: string; children: React.ReactNode }) {
+    return <TabIdContext.Provider value={tabId}>{children}</TabIdContext.Provider>;
+}
+
+export function useTabId(): string | null {
+    return useContext(TabIdContext);
+}
+
+// --- Will Navigate Hooks (per tab, stored outside immer state) ---
+
+type WillNavigateHook = (next: () => void) => void;
+
+const willNavigateHooksMap: Record<string, WillNavigateHook[]> = {};
+
+/**
+ * Run willNavigate hooks for a specific tab. Chains hooks sequentially —
+ * each hook gets a `next` callback. If a hook doesn't call `next`, navigation is blocked.
+ */
+export function runWillNavigateHooks(tabId: string, callback: () => void) {
+    const hooks = willNavigateHooksMap[tabId];
+    if (!hooks || hooks.length === 0) {
+        callback();
+        return;
+    }
+
+    let currentHookIndex = -1;
+    const next = () => {
+        currentHookIndex++;
+        if (currentHookIndex < hooks.length) {
+            hooks[currentHookIndex](next);
+        } else {
+            callback();
+        }
+    };
+    next();
+}
+
+/**
+ * Register a willNavigate hook for the current tab.
+ * Automatically determines the tab ID from TabIdContext.
+ * The hook is called before the tab navigates away — call `next()` to allow, or don't to block.
+ */
+export function useTabWillNavigate(hook: WillNavigateHook) {
+    const tabId = useTabId();
+    const hookRef = useRef(hook);
+    hookRef.current = hook;
+
+    useEffect(() => {
+        if (!tabId) return;
+        const stableHook: WillNavigateHook = (next) => hookRef.current(next);
+        if (!willNavigateHooksMap[tabId]) willNavigateHooksMap[tabId] = [];
+        willNavigateHooksMap[tabId].push(stableHook);
+        return () => {
+            const hooks = willNavigateHooksMap[tabId];
+            if (!hooks) return;
+            const idx = hooks.indexOf(stableHook);
+            if (idx !== -1) hooks.splice(idx, 1);
+            if (hooks.length === 0) delete willNavigateHooksMap[tabId];
+        };
+    }, [tabId]);
+}

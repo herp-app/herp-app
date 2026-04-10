@@ -8,8 +8,9 @@ type Props = {
 
 export default function SectionHeaderActions(props: Props) {
     const contextPortal = useSectionPortal();
-    // Fall back to global portal for non-panel contexts (e.g. admin sections without tabs)
-    const portal = contextPortal ?? document.getElementById("section-header-actions");
+    // Only render into the panel-scoped portal. When null (inactive tab), render nothing
+    // to prevent hidden tabs from stealing the global portal element.
+    const portal = contextPortal;
     const elRef = useRef<HTMLDivElement>(document.createElement("div"));
 
     useEffect(() => {

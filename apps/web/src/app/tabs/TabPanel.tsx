@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Box, styled } from "@mui/material";
 import TabBar from "./TabBar";
-import { useActiveTabForPanel, useTabsForPanel, useTabDispatch } from "./TabContext";
+import { useActiveTabForPanel, useTabsForPanel, useTabDispatch, TabIdProvider } from "./TabContext";
 import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext } from "../dataContext/DataContext";
 import { resolveContext } from "../dataContext/useDataContextResolver";
@@ -118,15 +118,17 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
             }}
         >
             <SectionPortalProvider container={isActive ? portalContainer : null}>
-                <DataContextProvider
-                    contextName={`tab-${tab.id}`}
-                    parent
-                    initialData={initialData}
-                >
-                    <TabContentBridge tab={tab} />
-                    <TabLabelResolver tab={tab} />
-                    <Routing />
-                </DataContextProvider>
+                <TabIdProvider tabId={tab.id}>
+                    <DataContextProvider
+                        contextName={`tab-${tab.id}`}
+                        parent
+                        initialData={initialData}
+                    >
+                        <TabContentBridge tab={tab} />
+                        <TabLabelResolver tab={tab} />
+                        <Routing />
+                    </DataContextProvider>
+                </TabIdProvider>
             </SectionPortalProvider>
         </Box>
     );

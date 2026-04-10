@@ -8,7 +8,6 @@ import { ViewProvider } from "../../components/views/ViewContext";
 import useConfiguration from "../../utils/useConfiguration";
 import { getBundleName } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
-import { startTransition, useState } from "react";
 
 interface IViewResponse extends IView {}
 
@@ -28,15 +27,6 @@ const ViewSection= (props: Props) => {
     const { view } = props;
     const {data: configuration} = useConfiguration<IViewResponse>('/views/' + view._hid);
     const requestPath = configuration ? `content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}` : "";
-    const [showContent, setShowContent] = useState(false);
-
-    if (!showContent) {
-        setTimeout(() => {
-            startTransition(() => {
-                    setShowContent(true);
-            });
-        }, 100);
-    }
 
     return (
         <Section>
@@ -45,15 +35,12 @@ const ViewSection= (props: Props) => {
                     subtitle={view.description ? t(view.description) : undefined}
                 />
             <SectionContent>
-
-                {/* LOADING FORM SCREEN */}
                 {(!configuration) && <LoadingConfiguration />}
 
-                {/* DISPLAY FORM */}
-                {configuration && showContent && <>
+                {configuration && <>
                     <ViewProvider
                         configuration={configuration}
-                        requestPath={requestPath} 
+                        requestPath={requestPath}
                     >
                         <View view={configuration} />
                     </ViewProvider>

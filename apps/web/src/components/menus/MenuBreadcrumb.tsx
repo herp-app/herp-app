@@ -4,14 +4,16 @@ import { useNavigate } from "react-router-dom";
 import T from "../translation/Translation";
 import { useMenuState } from "./MenuContext";
 import { getPathFromMenu } from "./MenuUtils";
-import { useActiveTab } from "../../app/tabs/TabContext";
+import { useTabState, useTabId } from "../../app/tabs/TabContext";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 
 
 export default function MenuBreadcrumb () {
     const {menus} = useMenuState();
     const navigate = useNavigate();
-    const activeTab = useActiveTab();
+    const tabState = useTabState();
+    const tabId = useTabId();
+    const activeTab = tabId ? tabState.tabs.find(t => t.id === tabId) : undefined;
     const {go, back} = useTabNavigate();
 
     // Build breadcrumb from navStack
