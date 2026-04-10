@@ -2,7 +2,7 @@ import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } fro
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
 import type { HerpId, IFormState, ISchema, IValues, LayoutField } from "herp-types"
 import type { IFormOverrides } from "./FormInterfaces"
-import React, { useMemo } from "react"
+import React, { useEffect, useMemo } from "react"
 import { useDataContextSet } from "../../app/dataContext/DataContext"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
 import { useUserState } from "../user/UserContext"
@@ -42,11 +42,12 @@ export default function Form(props: Props) {
 
     const initialValues = useMemo(() => {
         const initials = values && Object.keys(values).filter(key => key !== "_hid").length > 0 ? values : defaultValuesFromSchema(schema);
-        setTimeout(() => {
-            setContext(initials, schema);
-        }, 100);
         return initials;
-    }, [values, schema, setContext]);
+    }, [values, schema])
+    
+    useEffect(() => {
+        setContext(initialValues, schema);
+    }, [initialValues]);
 
     return <FormProvider
         name={name}
