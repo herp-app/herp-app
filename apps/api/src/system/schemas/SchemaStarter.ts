@@ -182,7 +182,7 @@ export default class SchemaStarter extends SchemaBase {
                         type: "field",
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         name: fieldName,
-                        fieldType: joiField.type,
+                        fieldType: fieldType,
                         label: joiField.flags && joiField.flags["label"] ? joiField.flags["label"] :  fieldName,
                     };
             }

@@ -19,6 +19,8 @@ import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
 
 /**
  * Service singleton to work with contents
@@ -452,6 +454,26 @@ class ContentResolver {
             payload: {content: updatedContent._hid.toString()},
         });
         return contentToReturnWithPermission;
+    }
+
+    public async getFilterSchema(args: {user: User, bundle: string, entity: string}) {
+        const {user, bundle, entity} = args;
+        const roles = await user.getRoles();
+
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Permission to read content filter schema`,
+            type: "allow",
+            schema: `Content__${bundle}__${entity}`,
+            actions: ["read"]
+        });
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const filterFormSchemaDefinition = FilterService.getInstance().getFilterFormSchema(contentSchema).getDefinition();
+        const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+        const filterBC = filterSchemaSchema.build({structure: filterFormSchemaDefinition});
+
+        return (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure;
     }
 
 }

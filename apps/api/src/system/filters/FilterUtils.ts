@@ -7,6 +7,7 @@ import { isOfType } from "../utils/helper.js";
 const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex" | "$gt" | "$gte" | "$lt" | "$lte" | "$exists">} = {
     "block": ["$eq", "$exists"],
     "boolean": ["$eq", "$ne"],
+    "hid": ["$eq", "$in", "$exists"],
     "string": ["$eq", "$regex", "$exists"],
     "serial": ["$eq", "$regex"],
     "enumeration": ["$in", "$exists"],
@@ -23,10 +24,6 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     let fieldFilters: ISchema = {};
 
     let conditions = conditionsPerField[field.fieldType] ? conditionsPerField[field.fieldType] : ["$eq"];
-
-    if (field.fieldType === "hid") {
-        field.fieldType = "string";
-    }
 
     if (!options?.disable$not) {
         fieldFilters.$not = {

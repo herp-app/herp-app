@@ -209,5 +209,32 @@ export function routeContent(fastify: FastifyInstance) {
             reply.status(200).send(content);
         }
     });
-    
+
+    fastify.route<{Params: { bundleName: string; entityName: string; }}>({
+        method: 'GET',
+        url: '/api/content/:bundleName/:entityName/filter-schema',
+        schema: {
+            description: 'Get the filter schema for a content type',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const filterSchema = await ContentResolver.getInstance().getFilterSchema({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName});
+            reply.status(200).send(filterSchema);
+        }
+    });
+
 }
