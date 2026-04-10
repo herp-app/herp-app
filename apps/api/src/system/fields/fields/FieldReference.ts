@@ -46,8 +46,13 @@ export default class FieldReference extends Field {
             fieldType: Joi.string().valid('reference').required(),
             defaultValue: Joi.string().optional(),
             reference: Joi.object({
-                type: Joi.string(),
-                filter: Joi.string().optional(),
+                type: Joi.string().label("Type").meta({
+                    fieldType: "reference", 
+                    reference: {type: "Entity"}
+                }),
+                filter: Joi.string().optional().label("Filter").meta({
+                    fieldType: "filter", 
+                }),
             }),
         })
         .id('FieldReference');
