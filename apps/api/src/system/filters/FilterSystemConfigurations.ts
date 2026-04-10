@@ -21,6 +21,23 @@ export default function filterSystemConfiguration () {
         ],
     });
 
+    // Filter Chips Widget - displays filter as chips with edit dialog
+    sysConf.setSystemRelevantConfiguration({
+        configuration: {
+            _hid: "FieldWidget.68234a01b3f4e7a1c0d7f002",
+            type: "fieldWidget",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "filterChipsWidget",
+            label: "Filter Chips Widget",
+            widgetType: "FieldWidgetType.68234a01b3f4e7a1c0d7f001",
+        },
+        protectedFields: [
+            "forField",
+            "name",
+            "widgetType",
+        ],
+    });
+
     sysConf.setSystemRelevantConfiguration({
         configuration: {
             _hid: "FieldWidget.62611ca7b3c622e42344ce8b",

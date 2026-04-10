@@ -54,6 +54,7 @@ import DisplayStringColor from "./string/DisplayStringColor.js";
 import InputStringMachineName from "./string/InputStringMachineName.js";
 import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
 import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
+import InputFilterChips from "./filter/InputFilterChips.js";
 
 const widgetList: Array<IFieldWidgetType> = [
     // string
@@ -140,6 +141,9 @@ const widgetList: Array<IFieldWidgetType> = [
     // keyValue
     DisplayKeyValueDefault,
     InputKeyValueDefault,
+
+    // filter
+    InputFilterChips,
 ];
 
 export default widgetList;
