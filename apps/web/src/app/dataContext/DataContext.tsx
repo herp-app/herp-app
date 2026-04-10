@@ -1,5 +1,5 @@
 import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
-import React, { useCallback, useContext, useEffect, useRef } from 'react';
+import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { createContainer, getUntrackedObject } from 'react-tracked';
 import produce from 'immer';
 import { useUserState } from '../../components/user/UserContext';
@@ -222,10 +222,10 @@ const useDataContextSchemaById = (id: string): ISchema | undefined => {
 }
 
 // Custom dispatch hook
-const useSetContext = <T extends Partial<IValues>>(contextId: string): [(values: T, schema: ISchema) => void, (values: T) => void, (schema: ISchema) => void] => { 
+const useSetContext = <T extends Partial<IValues>>(contextId: string): [(values: T, schema: ISchema) => void, (values: T) => void, (schema: ISchema) => void] => {
     const dispatch = useUpdate();
 
-    const setContext = (values: T, schema: ISchema) => {
+    const setContext = useCallback((values: T, schema: ISchema) => {
         const untracked = getUntrackedObject(values);
         const untrackedSchema = getUntrackedObject(schema);
         dispatch({
@@ -234,26 +234,27 @@ const useSetContext = <T extends Partial<IValues>>(contextId: string): [(values:
             type: "SET_CONTEXT",
             key: contextId
         });
-    }
+    }, [dispatch, contextId]);
 
-    const setValues = (values: T) => {
+    const setValues = useCallback((values: T) => {
         const untracked = getUntrackedObject(values);
         dispatch({
             values: untracked ? {...untracked, _hid: untracked._hid ? untracked._hid : "" } : {...values, _hid: values._hid ? values._hid : ""}, // Try to keep the _hid when available, else make it empty to fit IValues
             type: "SET_CONTEXT_VALUES",
             key: contextId
         });
-    }
-    const setSchema = (schema: ISchema) => {
+    }, [dispatch, contextId]);
+
+    const setSchema = useCallback((schema: ISchema) => {
         const untrackedSchema = getUntrackedObject(schema);
         dispatch({
             schema: untrackedSchema ? untrackedSchema : {},
             type: "SET_CONTEXT_SCHEMA",
             key: contextId
         });
-    }
-    
-    return [setContext, setValues, setSchema];
+    }, [dispatch, contextId]);
+
+    return useMemo(() => [setContext, setValues, setSchema], [setContext, setValues, setSchema]);
 };
 
 // custom acton hook
