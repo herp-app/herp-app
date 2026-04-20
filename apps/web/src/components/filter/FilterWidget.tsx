@@ -1,182 +1,90 @@
-import type { FormActionRef } from "../forms/FormAction";
-import type { IFilter, ISchema, IValues } from "herp-types";
-import { memo, useEffect, useMemo, useRef } from "react";
-import { getUntrackedObject } from "react-tracked";
-import { useDataContextById } from "../../app/dataContext/DataContext";
-import Form from "../forms/Form";
-import { FormValidationModes } from "herp-types";
+import type { IFilter } from "herp-types";
+import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
+import { DndContext, DragOverlay } from "@dnd-kit/core";
+import { Box, Chip } from "@mui/material";
+import { FilterWidgetProvider } from "./filterWidget/FilterWidgetContext";
+import FilterGroup from "./filterWidget/FilterGroup";
+import FilterConditionRow from "./filterWidget/FilterConditionRow";
+import { useFilterSchema } from "./filterWidget/useFilterSchema";
+import { createFilterWidgetReducer } from "./filterWidget/filterWidgetReducer";
+import { buildIFilterFromState, buildStateFromIFilter } from "./filterWidget/filterWidgetConverter";
+import { useFilterWidgetDnd } from "./filterWidget/useFilterWidgetDnd";
+import { createGroup, isFilterCondition, isFilterGroup } from "./filterWidget/types";
 
-export interface IFilterFormValues extends IValues {
-    filters: Array<IFilter["fields"]>
-}
-
-type Props = {
+type FilterWidgetProps = {
     filterSchema: IFilter;
+    value?: IFilter;
     onChange?: (filter: IFilter | undefined) => void;
-    values?: IFilterFormValues
-}
+    allowDataInput?: boolean;
+    debounceMs?: number;
+};
 
-let didInit = false;
+export default function FilterWidget({filterSchema, value, onChange, allowDataInput = false, debounceMs = 800}: FilterWidgetProps) {
+    const schema = useFilterSchema(filterSchema);
 
-function FilterWidget(props: Props) {
-    // Context is used here to remove or set filter values from other parts in the system like menus
-    const contextFilterValues = useDataContextById<IFilterFormValues>("filterValues");
-    const initialValues = useRef<IFilterFormValues>();
+    const initialState = useMemo(
+        () => value ? buildStateFromIFilter(value) : createGroup("and"),
+        // Only compute initial state once
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+        []
+    );
 
-    const values = useMemo(() => {
-        if (initialValues.current) return initialValues.current ;
+    const reducer = useMemo(() => createFilterWidgetReducer(schema), [schema]);
+    const [state, dispatch] = useReducer(reducer, initialState);
 
-        const untracked = getUntrackedObject(contextFilterValues);
-        initialValues.current = untracked ? untracked : {_hid: "", filters: []};
-        
-        return {
-            ...initialValues.current , 
-            ...props.values,
-            filters: [
-                ...initialValues.current?.filters && Array.isArray(initialValues.current.filters) ? initialValues.current.filters : [],
-                ...props?.values?.filters && Array.isArray(props.values.filters) ? props.values.filters : [],
-            ]
-        } as IFilterFormValues;
-    }, [contextFilterValues, props.values]);
-
-    return <FilterWidgetComponent {...props} values={values} />;
-}
-
-const FilterWidgetComponent = memo((props: Props) => {
-    const {filterSchema, onChange, values} = props;
-    const actionRef = useRef<FormActionRef>(null);
-    const changeTimeout = useRef<NodeJS.Timeout>();
-    const currentFilter = useRef<IFilter>();
-
-    // Clear timeout when unmounting
-    useEffect(() => () => {
-        if (changeTimeout.current) clearTimeout(changeTimeout.current);
-    });
-
-    const handleOnChange = (values: IValues) => {
-        const filterSubmit = values as IFilterFormValues;
-        let filter: IFilter = {_hid: "", fields: {}};
-
-        // tackle all filters inside the array
-        for (const filterObject of filterSubmit.filters) {
-
-            // go through each field to filter
-            fieldToFilterLoop: for (const [fieldPath, field] of Object.entries(filterObject)) {
-                if (!field) {
-                    continue;
-                }
-
-                if (Object.keys(field).length <= 0) {
-                    continue;
-                }
-
-                for(const [, conditionValue] of Object.entries(field)) {
-                    if (
-                        conditionValue === undefined 
-                        || conditionValue === null 
-                        || (Array.isArray(conditionValue) && conditionValue.filter(item => item !== "").length === 0)
-                    ) {
-                        continue fieldToFilterLoop;
-                    }
-                }
-
-                if (!filter.fields[fieldPath.replaceAll("/", ".")]) {
-                    filter.fields[fieldPath.replaceAll("/", ".")] = field;
-                }
-
-                filter.fields[fieldPath.replaceAll("/", ".")] = {
-                    ...filter.fields[fieldPath.replaceAll("/", ".")],
-                    ...field,
-                }
-            }
+    // Debounced onChange emission -- only fires on user-driven state changes
+    const changeTimeout = useRef<ReturnType<typeof setTimeout>>();
+    const lastEmittedFilter = useRef<string | undefined>(undefined);
+    const isInitialRender = useRef(true);
+    useEffect(() => {
+        // Skip the initial render to avoid feedback loop with parent
+        if (isInitialRender.current) {
+            isInitialRender.current = false;
+            lastEmittedFilter.current = JSON.stringify(buildIFilterFromState(state));
+            return;
         }
 
-        currentFilter.current = filter;
-        
-        if (Object.keys(filter.fields).length <= 0) {
-            currentFilter.current = undefined;
-        }
-        
         if (changeTimeout.current) clearTimeout(changeTimeout.current);
         changeTimeout.current = setTimeout(() => {
-            if (onChange) onChange(currentFilter.current);
-        }, 800);
-    }
+            const filter = buildIFilterFromState(state);
+            const serialized = JSON.stringify(filter ?? null);
+            if (serialized === lastEmittedFilter.current) return;
 
-    if (!didInit) {
-        didInit = true;
-        if (values) {
-            handleOnChange(values);
-        }
-    }
-    return <>
-        <Form
-            hid={"Filter"}
-            schema={{filters: filterSchema.filters} as ISchema}
-            name={"Filter"}
-            actionRef={actionRef}
-            values={values ? values as IValues : undefined}
-            onChange={handleOnChange}
-            onSubmit={async (values, dispatch) => {
-                const filterSubmit = values as  IFilterFormValues;
-                let filter: IFilter = {_hid: "", fields: {}};
-                for (const filterObject of filterSubmit.filters) {
-                    for (const [fieldPath, field] of Object.entries(filterObject)) {
-                        filter.fields[fieldPath.replaceAll("/", ".")] = field;
-                    }
-                }
+            const hadFilter = lastEmittedFilter.current !== undefined && lastEmittedFilter.current !== "null";
+            lastEmittedFilter.current = serialized;
+
+            // Emit filter when valid, or undefined only if we previously had a valid filter
+            if (filter || hadFilter) {
                 if (onChange) onChange(filter);
-            }}
+            }
+        }, debounceMs);
 
-            configuration={{
-                mode: FormValidationModes.search,
-            }}
+        return () => {
+            if (changeTimeout.current) clearTimeout(changeTimeout.current);
+        };
+    }, [state, onChange, debounceMs]);
 
-            overrides={{
-                props: {
-                    TextField: {
-                        variant: "outlined",
-                        label: undefined,
-                        size: "small",
-                    },
-                    SelectField: {
-                        variant: "outlined",
-                        label: undefined,
-                        size: "small",
-                    }
-                },
-                propsByPath: [
-                    [
-                        /^filters\.[\d]*$/,
-                        {
-                            label: undefined,
-                            placeholder: "Field",
-                            variant: "outlined",
-                            size: "small",
-                        }
-                    ],
-                    [
-                        /^filters\.[\d]*.[a-zA-Z]*[^.]$/,
-                        {
-                            label: undefined,
-                            placeholder: "Operator",
-                            variant: "outlined",
-                            size: "small",
-                        }
-                    ],
-                    // [
-                    //     /^filters\.[\d]*\.[a-zA-Z]*\.[\$a-zA-z]*$/,
-                    //     {
-                    //         label: "Value",
-                    //         variant: "outlined",
-                    //         size: "small",
-                    //     }
-                    // ],
-                ]
-            }}
-            contextKey={"filterValues"}
-        />
-    </>;
-});
+    const {sensors, activeNode, handleDragStart, handleDragOver, handleDragEnd} = useFilterWidgetDnd(state, dispatch);
 
-export default FilterWidget;
+    return (
+        <FilterWidgetProvider state={state} dispatch={dispatch} schema={schema} allowDataInput={allowDataInput}>
+            <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
+                <FilterGroup group={state} isRoot />
+                <DragOverlay>
+                    {activeNode && isFilterCondition(activeNode) && (
+                        <Box sx={{opacity: 0.8, bgcolor: "background.paper", boxShadow: 3, borderRadius: 1, p: 1}}>
+                            <Chip label={activeNode.fieldPath ?? "..."} size="small" />
+                        </Box>
+                    )}
+                    {activeNode && isFilterGroup(activeNode) && (
+                        <Box sx={{opacity: 0.8, bgcolor: "background.paper", boxShadow: 3, borderRadius: 1, p: 1}}>
+                            <Chip label={`${activeNode.operator.toUpperCase()} (${activeNode.children.length})`} size="small" />
+                        </Box>
+                    )}
+                </DragOverlay>
+            </DndContext>
+        </FilterWidgetProvider>
+    );
+}
+
+export type { FilterWidgetProps };

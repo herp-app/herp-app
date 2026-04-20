@@ -96,6 +96,18 @@ export function getBundleName (object: string | IBundle): string {
             : object.toString();
 }
 
+/**
+ * Parses a content type string like "Content__bundle__entity" into its parts.
+ * Returns undefined if the string is not a valid content type.
+ */
+export function parseContentType(contentType: string): {bundle: string; entity: string} | undefined {
+    const parts = contentType.split('__');
+    if (parts.length === 3 && parts[0] === 'Content') {
+        return {bundle: parts[1], entity: parts[2]};
+    }
+    return undefined;
+}
+
 export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: string, value: unknown) => boolean): IValues {
     var keysToOmitIndex =  _.keyBy(Array.isArray(keysToOmit) ? keysToOmit : [keysToOmit] ); // create an index object of the keys that should be omitted
   

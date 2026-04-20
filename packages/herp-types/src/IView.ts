@@ -1,7 +1,7 @@
 import { IDisplay } from "./IDisplay.js";
 import { IEntity } from "./IEntity.js";
 import { IField } from "./IFields.js";
-import { IFilter, IQuery } from "./IFilter.js";
+import type { IFilter, IQuery } from "./IFilter.js";
 import { IForm } from "./IForm.js";
 import { IMenu } from "./IMenu.js";
 import { IFieldEnumeration } from "./fields/IFieldEnumeration.js";

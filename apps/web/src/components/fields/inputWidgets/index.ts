@@ -29,6 +29,7 @@ import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
 import FieldStringMachineName from "./string/FieldStringMachineName";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
+import FieldFilterChips from "./filter/FieldFilterChips";
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -50,6 +51,7 @@ const Widgets: {[key: string]: any} = {
     FieldMultipleReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
     FieldReferenceMultipleDefault: FieldReferenceMultipleDefault,
     FieldKeyValueDefault,
+    FieldFilterDefault: FieldFilterChips,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -106,6 +108,9 @@ const WidgetsById: {[key: string]: any} = {
 
     // Field__keyValue
     "FieldWidgetType.68123a01b3f4e7a1c0d6a001": FieldKeyValueDefault,
+
+    // Field__filter
+    "FieldWidgetType.68234a01b3f4e7a1c0d7f001": FieldFilterChips,
 
     // Field__serial
     "FieldWidgetType.628390bb633fb6d03ee8ab49": FieldSerialDefault,

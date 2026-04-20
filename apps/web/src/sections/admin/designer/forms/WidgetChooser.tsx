@@ -150,7 +150,6 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
 
     // Locked via context (items field edited directly — widgets managed from parent)
     const isLockedByContext = useContext(WidgetChooserLockedContext);
-    console.log("Locked", "parent", isControlledByParent, "by context", isLockedByContext);
     const isLocked = isControlledByParent || isLockedByContext;
 
     // Combine both lists for the modal

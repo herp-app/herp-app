@@ -1,10 +1,10 @@
-import type { IFilterFormValues } from "../../filter/FilterWidget";
-import type { IFilter } from "herp-types";
+import type { IFilterFormValues } from "../../filter/useFilterState";
+import type { IFilter, IFilterFields, IValuesFilter } from "herp-types";
 import { Close, FilterList, Search } from "@mui/icons-material";
 import { Badge, Button, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
 import { Box } from "@mui/system";
 import { omit } from "lodash";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getUntrackedObject } from "react-tracked";
 import FilterWidgetComponent from "../../filter/FilterWidget";
 import { useViewDispatch, useViewState } from "../ViewContext";
@@ -24,11 +24,13 @@ export default function ViewTableFilter(props: Props) {
     const changeTimeout = useRef<NodeJS.Timeout>();
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {_hid: "", fields: {}});
-    const loadedFilters: Omit<IFilter, "fields.$text"> = filterDefault && filterDefault.fields ? omit(filterDefault, ["fields.$text"]) : {_hid: "", fields: {}};
-    const loadedFiltersInArrays: IFilterFormValues["filters"] = loadedFilters.fields && Object.keys(loadedFilters.fields).length > 0 
-        ? Object.entries(loadedFilters.fields).map(([fieldName, field]) => ({[fieldName]: field})) 
-        : [{}]; // this value is to display the first row in the filters to select an field
-    
+
+    const loadedFilters: Omit<IFilter, "fields.$text"> = useMemo(() => {
+        return filterDefault && filterDefault.fields ? omit(filterDefault, ["fields.$text"]) : {_hid: "", fields: {}};
+    }, [filterDefault]);
+
+    console.log("Loaded Filters", loadedFilters);
+
     const setSearchDelayed = (value: string, filter: IFilter) => {
         let filterToSet: IFilter = filter ? structuredClone(filter) : {_hid: "", fields: {}};
         
@@ -139,12 +141,10 @@ export default function ViewTableFilter(props: Props) {
             in={filtersOpen}
             sx={{
                 marginTop: 2,
-                marginLeft: -2,
-                marginRight: -2,
                 marginBottom: 2,
             }}
         >
-            <FilterWidgetComponent filterSchema={filterSchema} onChange={onFilterChange} values={{_hid: "", filters: loadedFiltersInArrays}} />
+            <FilterWidgetComponent filterSchema={filterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
         </Collapse>
         
     </Box>

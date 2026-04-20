@@ -1,4 +1,4 @@
-import { IValues } from "./general.js";
+import type { IValues } from "./general.js";
 
 export type FilterType<T> = {
     $in?: Array<T>,
@@ -20,8 +20,12 @@ export interface IValuesFilter extends IValues {
     }
 }
 
+export type IFilterFields<T extends IValuesFilter = IValuesFilter> = {
+    [Property in keyof T]?: FilterType<T[Property]> | Array<IFilterFields<T>>;
+};
+
 export interface IFilter<T extends IValuesFilter = IValuesFilter> extends IValues {
-    fields: {[Property in keyof T]?: FilterType<T[Property]>};
+    fields: IFilterFields<T>;
 };
 
 

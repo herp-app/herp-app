@@ -60,7 +60,7 @@ function expressionToLexicalNode(expr: Expression) {
 }
 
 export default function herpStringToLexical(herpString?: string): string {
-    const expressions = parse(herpString || "");
+    const expressions = parse(typeof herpString === 'string' ? herpString : "");
     const state: SerializedEditorState<SerializedNodes> = {
         root: {
             direction: null,
