@@ -36,7 +36,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
     const dispatch = useFormDispatch();
-    const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference.filter ? JSON.parse(field.reference.filter) : undefined, {
+    const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
     });
     const {resolved: resolvedLocalFilter, error: resolveLocalFilterError} = useDataContextResolver(widget?.configuration.localFilter ? JSON.parse(widget?.configuration.localFilter) : undefined, {
@@ -49,7 +49,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const {data: content, isFetching} = useContentById(initialValue ? getHid(initialValue) : undefined);
 
     // Where to load all options
-    let contentUrl = getFetchPathById(field.reference.type);
+    let contentUrl = field.reference?.type ? getFetchPathById(field.reference.type) : undefined;
 
     // try auto populate based on strings from labelField
     const populate: string[] = [];

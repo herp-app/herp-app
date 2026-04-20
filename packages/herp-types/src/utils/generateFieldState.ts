@@ -77,7 +77,7 @@ const generateFieldState = (props: Props) => {
        case "block":
            if (field.fields) {
                const blockSchema = field.fields as ISchema;
-               const selectedBlock: string | undefined = value && typeof value === "object" ? Object.keys(value).filter(item => !item.startsWith("_"))[0] : field.defaultValue ? field.defaultValue as string : undefined;
+               const selectedBlock: string | undefined = value && typeof value === "object" ? Object.keys(value).find(key => blockSchema[key] !== undefined) : field.defaultValue ? field.defaultValue as string : undefined;
                const fieldValue = {
                    changed: false,
                    edits: [],
