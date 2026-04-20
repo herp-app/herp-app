@@ -92,6 +92,11 @@ export default function userDevicesLoggedInSystemConfiguration() {
                             field: sysConf.getHid("field", "system", "userDeviceName"),
                             sortable: true,
                         },
+                        // Created at
+                        {
+                            field: "Field__date.6075958f7f15687dd627c75e",
+                            sortable: true,
+                        },
                         // Created by
                         {
                             field: "Field__reference.6075957b7867c07d94d7c841",

@@ -13,6 +13,7 @@ import * as Configs from '../../serverconfig/index.js';;
 import { addSeconds } from "date-fns";
 import Bcrypt from "bcryptjs";
 import _ from 'lodash';
+import crypto from 'crypto';
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
@@ -169,12 +170,13 @@ class UserService {
                                 ? Configs.getServerConfigs().jwtRefreshExpiration
                                 :8 * 60 * 60; // limit a session to 8 hours
 
-        const refreshToken = jwt.sign({id: user.id.toString(), nonsens: false}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
+        const refreshToken = jwt.sign({id: user.id.toString(), jti: crypto.randomUUID()}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
         const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
 
+        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
         const device = this._userDevicesSchema.build({
-            device: deviceName, 
-            refreshToken, 
+            device: deviceName,
+            refreshToken: refreshTokenDigest,
             expires: addSeconds(new Date(), refreshExpiry),
             createdBy: user.values, 
             updatedBy: user.values, 
@@ -205,18 +207,19 @@ class UserService {
         }
 
         // check refreshToken against whitelist
+        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
         const userFilter = FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}});
         const availableToken = await MongoAdapter
             .getInstance()
             .findDocuments(
-                this._userDevicesSchema.name.replace("Content__", ""), 
-                this._userDevicesSchema, 
+                this._userDevicesSchema.name.replace("Content__", ""),
+                this._userDevicesSchema,
                 {
                     filter: userFilter,
                 });
 
         for (const token of availableToken) {
-            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshTokenDigest, token.refreshToken)) {
                 const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
                 return {accessToken, refreshToken};
             }
@@ -227,17 +230,18 @@ class UserService {
         const {user, refreshToken} = data;
 
         // check refreshToken against whitelist
+        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
         const availableToken = await MongoAdapter
         .getInstance()
         .findDocuments(
-            this._userDevicesSchema.name.replace("Content__", ""), 
-            this._userDevicesSchema, 
+            this._userDevicesSchema.name.replace("Content__", ""),
+            this._userDevicesSchema,
             {
                 filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}})
             });
 
         for (const token of availableToken) {
-            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshTokenDigest, token.refreshToken)) {
 
                 // remove expired tokens
                 await MongoAdapter
