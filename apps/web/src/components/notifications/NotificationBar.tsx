@@ -1,10 +1,11 @@
 import { Slide } from "@mui/material";
 import NotificationMessage from "./NotificationMessage";
-import { useNotificationState } from "./NotificationContext";
+import { useAtomValue } from "jotai";
+import { notificationsAtom } from "./NotificationContext";
 import { Box } from "@mui/system";
 
 export default function NotificationBar () {
-    const {notifications} = useNotificationState();
+    const notifications = useAtomValue(notificationsAtom);
 
     return <Box
             sx={{

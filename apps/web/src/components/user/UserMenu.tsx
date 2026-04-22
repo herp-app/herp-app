@@ -4,13 +4,14 @@ import Logout from "./Logout";
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import { useNavigate } from "react-router-dom";
 import T from "../../components/translation/Translation";
-import { useUserState } from "./UserContext";
+import { useAtomValue } from "jotai";
+import { userAtom } from "./UserContext";
 import NotificationBell from "../notifications/NotificationBell";
 import UserAvatar from "./UserAvatar";
 
 const UserMenu = () => {
     // create a global store to store the state
-    const {user} = useUserState();
+    const user = useAtomValue(userAtom);
     const [anchorEl, setAnchorEl] = React.useState(null);
     const isMenuOpen = Boolean(anchorEl);
     const navigate = useNavigate();

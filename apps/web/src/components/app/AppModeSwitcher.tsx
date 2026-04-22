@@ -2,14 +2,17 @@ import type IAppState from "../../app/IApp";
 import { Box, Button, ClickAwayListener, Grow, MenuItem, MenuList, Paper, Popper, Typography } from "@mui/material";
 import ExpandMore from "@mui/icons-material/ExpandMore";
 import React from "react";
-import { useAppDispatch, useAppState } from "../../app/AppContext";
+import { useSetAtom } from "jotai";
+import { appModeAtom, setAppModeAtom } from "../../app/AppContext";
 import T from "../translation/Translation";
 import { useNavigate } from "react-router-dom";
-import { useUserState } from "../user/UserContext";
+import { useAtomValue } from "jotai";
+import { userAtom, adminModeAtom } from "../user/UserContext";
 
 
 export default function AppModeSwitcher() {
-    const {user, adminMode} = useUserState();
+    const user = useAtomValue(userAtom);
+    const adminMode = useAtomValue(adminModeAtom);
 
     return <Box marginLeft={2}>
         {!adminMode && <Typography>
@@ -24,11 +27,11 @@ export default function AppModeSwitcher() {
 }
 
 function ModeSwitcher() {
-    const {appMode} = useAppState();
-    const {user} = useUserState();
+    const appMode = useAtomValue(appModeAtom);
+    const user = useAtomValue(userAtom);
     const [open, setOpen] = React.useState<boolean>(false);
     const anchorRef = React.useRef<HTMLButtonElement>(null);
-    const appDispatch = useAppDispatch();
+    const setAppMode = useSetAtom(setAppModeAtom);
     const navigate = useNavigate();
   
     const handleToggle = () => {
@@ -62,7 +65,7 @@ function ModeSwitcher() {
 
 
     const changeMode = (event: React.MouseEvent<EventTarget>, mode: IAppState["appMode"]) => {
-        appDispatch({type: "APP_SET_MODE", mode});
+        setAppMode(mode);
         switch (mode) {
             case "admin":
                 navigate("/admin");

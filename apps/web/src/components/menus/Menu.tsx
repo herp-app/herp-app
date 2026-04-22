@@ -1,7 +1,8 @@
 import type { IMenu } from 'herp-types';
 import { useEffect, useRef } from 'react';
 import ListMenu from './list/ListMenu';
-import { useMenuDispatch, useMenuState } from './MenuContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { menusAtom } from './MenuContext';
 import useConfiguration from '../../utils/useConfiguration';
 import useSystemEvents from '../../utils/socket/useSystemEvents';
 
@@ -11,8 +12,8 @@ type MenuProps = {
 }
 
 const Menu = (props: MenuProps) => {
-    const {menus} = useMenuState();
-    const dispatch = useMenuDispatch();
+    const menus = useAtomValue(menusAtom);
+    const setMenus = useSetAtom(menusAtom);
     const {startItemHid, maxDepth} = props;
 
     const {data: menuConfiguration, refetch: reloadMenu} = useConfiguration<Array<IMenu>>("/menus");
@@ -21,8 +22,8 @@ const Menu = (props: MenuProps) => {
     // Load all menus on rendering from backend
     useEffect(() => {
         if (!menuConfiguration) return;
-        dispatch({type: "SET_MENUS_COMPLETE", menus: menuConfiguration});
-    }, [menuConfiguration, dispatch]);
+        setMenus(menuConfiguration);
+    }, [menuConfiguration, setMenus]);
 
 
     // Load all menus on rendering from backend

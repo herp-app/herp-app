@@ -2,23 +2,24 @@ import type { IPersona } from "herp-types";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getUntrackedObject } from "react-tracked";
-import { useMenuState } from "../components/menus/MenuContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { menusAtom } from "../components/menus/MenuContext";
 import { getMenusFromPath, getPathFromMenu } from "../components/menus/MenuUtils";
 import { getHid } from "../utils/helper";
 import useConfiguration from "../utils/useConfiguration";
-import { useAppDispatch, useAppState } from "./AppContext";
-import { useTabDispatch, useTabState } from "./tabs/TabContext";
+import { personaAtom, setPersonaAtom } from "./AppContext";
+import { tabAtom } from "./tabs/TabContext";
 import { getTabMenuHid, getTabContentId } from "./tabs/ITab";
 import type { ITab, ITabNavEntry } from "./tabs/ITab";
 
 export default function RouteActionMapper() {
-    const { menus } = useMenuState();
-    const tabState = useTabState();
-    const tabDispatch = useTabDispatch();
+    const menus = useAtomValue(menusAtom);
+    const tabState = useAtomValue(tabAtom);
+    const tabDispatch = useSetAtom(tabAtom);
     const location = useLocation();
     const navigate = useNavigate();
-    const { persona } = useAppState();
-    const dispatch = useAppDispatch();
+    const persona = useAtomValue(personaAtom);
+    const setPersona = useSetAtom(setPersonaAtom);
     const { data: personas } = useConfiguration<Array<IPersona>>("/personas");
 
     const lastNavigationRef = useRef<string>("");
@@ -38,7 +39,7 @@ export default function RouteActionMapper() {
             if ((!persona || getHid(persona?.primaryMenu) !== getHid(personaMenu)) && personas) {
                 const personaToSet = personas.find(p => getHid(p.primaryMenu) === getHid(personaMenu));
                 if (personaToSet) {
-                    dispatch({ type: "APP_SET_PERSONA", persona: personaToSet });
+                    setPersona(personaToSet);
                 }
             }
         }
@@ -77,7 +78,7 @@ export default function RouteActionMapper() {
                 lastTabSyncRef.current = buildSyncKey(navStack);
             }
         }
-    }, [menus, location, persona, dispatch, personas, tabState.tabs, tabDispatch]);
+    }, [menus, location, persona, setPersona, personas, tabState.tabs, tabDispatch]);
 
     // Active tab changed => update URL
     useEffect(() => {

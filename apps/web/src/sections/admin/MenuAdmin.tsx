@@ -3,7 +3,8 @@ import { useEffect, useRef } from "react";
 import ListMenu from "../../components/menus/list/ListMenu";
 import useConfiguration from "../../utils/useConfiguration";
 import adminMenuItems from "./adminMenuItems";
-import { useMenuDispatch, useMenuState } from "../../components/menus/MenuContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { menusAtom, addMenusAtom } from "../../components/menus/MenuContext";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 
 type MenuProps = {
@@ -13,22 +14,19 @@ type MenuProps = {
 
 export default function MenuAdmin (props: MenuProps) {
     const {startItemHid, maxDepth} = props;
-    const {menus} = useMenuState();
-    const dispatch = useMenuDispatch();
+    const menus = useAtomValue(menusAtom);
+    const addMenus = useSetAtom(addMenusAtom);
     const lastUpdateEvent = useRef<string>();
     const {data: menusFromBackend, refetch: reloadMenusFromBackend} = useConfiguration<Array<IMenu>>("/menus");
 
     // Load all menus on rendering from backend
     useEffect(() => {
         if (!menusFromBackend) return;
-        dispatch({
-            type: "SET_MENUS", 
-            menus: [
-                ...menusFromBackend,
-                ...adminMenuItems,
-            ],
-        });
-    }, [dispatch, menusFromBackend]);
+        addMenus([
+            ...menusFromBackend,
+            ...adminMenuItems,
+        ]);
+    }, [addMenus, menusFromBackend]);
 
     // Reload menus when change event appears
     useSystemEvents(["menu"], ["update"], (menusUpdateEvent) => {

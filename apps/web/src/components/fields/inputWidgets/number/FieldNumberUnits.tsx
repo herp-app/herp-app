@@ -2,7 +2,8 @@ import type { IFieldNumber, IFieldsInputWidgetProps, IFieldWidget, IValues } fro
 import type { SelectChangeEvent } from '@mui/material';
 import { TextField, InputAdornment, Select, MenuItem } from '@mui/material';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { useAppDispatch, useAppState } from '../../../../app/AppContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { widgetsAtom, setWidgetAtom } from '../../../../app/AppContext';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
@@ -30,8 +31,8 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
     const lastChangedValue = useRef<number | null>(!(value === null || value === undefined) ? value : null);
     const valueChanged = useRef<number | null>(!(value === null || value === undefined) ? value : null); // helps to detect real value changes from outside
     const path = props.path ? props.path : [];
-    const {widgets} = useAppState();
-    const appDispatch = useAppDispatch();
+    const widgets = useAtomValue(widgetsAtom);
+    const setWidget = useSetAtom(setWidgetAtom);
     const overrideProps = getOverrides("TextField", overrides, path);
 
 
@@ -67,11 +68,7 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
     const changeUnit = (e: SelectChangeEvent) => {
         const unit = units.find(item => item.label === e.target.value);
         if (unit && unit !== selectedUnit) {
-            appDispatch({
-                type: "APP_SET_WIDGET",
-                key: widget._hid.toString(),
-                value: unit,
-            });
+            setWidget({ key: widget._hid.toString(), value: unit });
         }
     }
 

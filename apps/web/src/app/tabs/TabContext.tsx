@@ -1,7 +1,8 @@
 import type { ITab, ITabState, ISplitPanel, TabAction } from "./ITab";
 import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
-import React, { useCallback, useContext, useEffect, useRef } from "react";
-import { createContainer } from "react-tracked";
+import React, { useContext, useEffect, useMemo, useRef } from "react";
+import { atom, useAtomValue } from "jotai";
+import { atomWithReducer } from "jotai/utils";
 import produce from "immer";
 import { saveTabState, loadTabState, getDefaultTabState } from "./tabLocalStorage";
 
@@ -338,54 +339,92 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
         }
     });
 
-    saveTabState(newState);
     return newState;
 };
 
-// --- Container ---
+// --- Atoms ---
 
 const initialState: ITabState = loadTabState() ?? getDefaultTabState();
 
-const useValue = () => React.useReducer(reducer, initialState);
+const tabBaseAtom = atomWithReducer(initialState, reducer);
+tabBaseAtom.debugLabel = 'Tab:base';
 
-export const {
-    Provider: TabProvider,
-    useTrackedState: useTabState,
-    useUpdate: useTabDispatch,
-} = createContainer(useValue);
+/** Panel sizes -- separate atom so resizing doesn't trigger content re-renders */
+export const panelSizesAtom = atom<Record<string, number>>(
+    Object.fromEntries(initialState.panels.map(p => [p.id, p.size]))
+);
+panelSizesAtom.debugLabel = 'Tab:panelSizes';
 
-// --- Derived Hooks ---
+/** Write-through atom that persists to localStorage after every dispatch.
+ *  PANEL_RESIZE is handled separately via panelSizesAtom to avoid re-rendering tab content. */
+export const tabAtom = atom(
+    (get) => get(tabBaseAtom),
+    (get, set, action: TabAction) => {
+        if (action.type === "PANEL_RESIZE") {
+            // Only update sizes atom -- no reducer dispatch, no content re-render
+            set(panelSizesAtom, { ...get(panelSizesAtom), ...action.sizes });
+            // Persist: merge sizes into current state for localStorage
+            const state = get(tabBaseAtom);
+            const withSizes = {
+                ...state,
+                panels: state.panels.map(p => ({
+                    ...p,
+                    size: action.sizes[p.id] ?? p.size,
+                })),
+            };
+            saveTabState(withSizes);
+            return;
+        }
+
+        set(tabBaseAtom, action);
+        const newState = get(tabBaseAtom);
+
+        // Sync panelSizesAtom when panels change structurally
+        const newSizes: Record<string, number> = {};
+        for (const p of newState.panels) {
+            newSizes[p.id] = p.size;
+        }
+        set(panelSizesAtom, newSizes);
+
+        saveTabState(newState);
+    },
+);
+tabAtom.debugLabel = 'Tab';
+
+/** Derived: active tab based on activePanelId */
+export const activeTabAtom = atom((get) => {
+    const state = get(tabAtom);
+    return getActiveTab(state);
+});
+activeTabAtom.debugLabel = 'Tab:activeTab';
+
+// --- Derived Hooks (parametrisiert -- koennen nicht als statische Atoms existieren) ---
 
 export function useActiveTab(): ITab | undefined {
-    const state = useTabState();
-    const panel = state.panels.find(p => p.id === state.activePanelId);
-    if (!panel?.activeTabId) return undefined;
-    return state.tabs.find(t => t.id === panel.activeTabId);
+    return useAtomValue(activeTabAtom);
 }
 
 export function useActiveTabForPanel(panelId: string): ITab | undefined {
-    const state = useTabState();
-    const panel = state.panels.find(p => p.id === panelId);
-    if (!panel?.activeTabId) return undefined;
-    return state.tabs.find(t => t.id === panel.activeTabId);
+    const derived = useMemo(() => atom((get) => {
+        const state = get(tabAtom);
+        const panel = state.panels.find(p => p.id === panelId);
+        if (!panel?.activeTabId) return undefined;
+        return state.tabs.find(t => t.id === panel.activeTabId);
+    }), [panelId]);
+    return useAtomValue(derived);
 }
 
 export function useTabsForPanel(panelId: string): ITab[] {
-    const state = useTabState();
-    return state.tabs.filter(t => t.panelId === panelId);
-}
-
-export function useTabBreadcrumb() {
-    const dispatch = useTabDispatch();
-    return (menuHid: string, label: string) => {
-        dispatch({ type: "TAB_SET_BREADCRUMB", menuHid, label });
-    };
+    const derived = useMemo(() => atom((get) => {
+        return get(tabAtom).tabs.filter(t => t.panelId === panelId);
+    }), [panelId]);
+    return useAtomValue(derived);
 }
 
 // Re-export helpers for convenience
 export { getTabAction, getTabContentId, getTabMenuHid };
 
-// --- Tab ID Context ---
+// --- Tab ID Context (plain React Context -- not Jotai state) ---
 
 const TabIdContext = React.createContext<string | null>(null);
 

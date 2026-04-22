@@ -2,7 +2,8 @@ import React, { createContext, useCallback, useContext } from 'react';
 import Axios from 'axios';
 import Config from '../../Config';
 import { CircularProgress } from '@mui/material';
-import { useUserState } from '../user/UserContext';
+import { useAtomValue } from 'jotai';
+import { userAtom } from '../user/UserContext';
 
 let translation: {[key: string]: string} = {};
 let selectedCountryCode = "en";
@@ -142,7 +143,7 @@ export default function T (props: {children: string, replace?: {[key: string]: a
 
 export function TranslationLoader(props: {children: any}) {
     const [loaded, setLoaded]: [boolean, Function] = React.useState(false);
-    const { user }= useUserState();
+    const user = useAtomValue(userAtom);
 
     selectedCountryCode = (user.language) ? user.language : "en";
 

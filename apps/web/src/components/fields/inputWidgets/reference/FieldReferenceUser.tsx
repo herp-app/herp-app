@@ -12,7 +12,8 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormDispatch } from '../../../forms/formContext/FormContext';
 import { useT } from '../../../translation/Translation';
 import UserAvatar from '../../../user/UserAvatar';
-import { useUserState } from '../../../user/UserContext';
+import { useAtomValue } from 'jotai';
+import { userAtom } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';
 
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
@@ -25,7 +26,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     const [open, setOpen] = React.useState(false);
     const [fieldValue, setFieldValue] = React.useState<Array<IUser>>([]);
     const overrideProps = getOverrides("TextField", overrides, path);
-    const {user: currentUser} = useUserState();
+    const currentUser = useAtomValue(userAtom);
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
     const setForm = useFormDispatch();
     const {data: options, isLoading} = useContent<IUser>(

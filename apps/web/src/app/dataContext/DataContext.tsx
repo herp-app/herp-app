@@ -2,7 +2,8 @@ import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
 import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { createContainer, getUntrackedObject } from 'react-tracked';
 import produce from 'immer';
-import { useUserState } from '../../components/user/UserContext';
+import { useAtomValue } from 'jotai';
+import { userAtom } from '../../components/user/UserContext';
 import { untrackDeep } from '../../utils/helper';
 import { useSharedDocument } from '../../utils/useSharedDocument';
 
@@ -120,7 +121,7 @@ const {
         contextName: string;
     }
     >((props) => {
-    const {user} = useUserState();
+    const user = useAtomValue(userAtom);
     const transferId = useRef(generateToken());
     const shouldSync = props.root || props.shared;
 

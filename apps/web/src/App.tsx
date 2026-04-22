@@ -3,7 +3,8 @@ import AppLayout from './app/AppLayout';
 import Menu from './components/menus/Menu';
 
 import MenuAdmin from './sections/admin/MenuAdmin';
-import { useAppState } from './app/AppContext';
+import { useAtomValue } from 'jotai';
+import { personaAtom } from './app/AppContext';
 import { useQueryClient } from '@tanstack/react-query';
 import PersonaSwitcher from './components/app/PersonaSwitcher';
 import useSystemEvents from './utils/socket/useSystemEvents';
@@ -11,7 +12,7 @@ import SystemLogMessagesBar from './components/systemLogMessages/SystemLogMessag
 import SystemLogMessagesInterceptor from './components/systemLogMessages/SystemLogMessagesInterceptor';
 
 const App = () => {
-    const {persona} = useAppState();
+    const persona = useAtomValue(personaAtom);
     const queryClient = useQueryClient();
 
     /**

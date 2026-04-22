@@ -11,7 +11,8 @@ import { useFormState } from '../../../../forms/formContext/FormContext';
 import useContent from '../../../../../utils/useContent';
 import ReferenceBackwardsItem from './ReferenceBackwardsItem';
 import Config from '../../../../../Config';
-import { useNotificationDispatch } from '../../../../notifications/NotificationContext';
+import { useSetAtom } from 'jotai';
+import { addNotificationAtom } from '../../../../notifications/NotificationContext';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 
@@ -35,7 +36,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     const t = useT();
     const {field, error, errorShow, widget } = props;
     const [open, setOpen] = useState(false);
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
     const {initialValues, formConfiguration } = useFormState();
     const hid = initialValues._hid;
     const multipleField = isOfType<IFieldMultiple>(field, "items") ? field : undefined;
@@ -116,10 +117,10 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
             
             const result = await axios.put(`${Config.backend_uri}/content/${bundle}/${entity}/${contentHid}`, toSave);
 
-            notify({type: "NEW", notification: {
+            notify({
                 title: mode === "add" ? "Add Reference" : "Remove Reference",
                 message: mode === "add" ? `Added reference to ${getLabel(result.data)}` : `Removed reference from ${getLabel(result.data)}`,
-            }});
+            });
 
         } catch (e: any) {
             // Error handled by global interceptor

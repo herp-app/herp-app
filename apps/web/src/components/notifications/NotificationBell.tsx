@@ -1,12 +1,13 @@
 import { IconButton, Badge, Popover } from "@mui/material";
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import React from "react";
-import { useNotificationState } from "./NotificationContext";
+import { useAtomValue } from "jotai";
+import { notificationsAtom } from "./NotificationContext";
 import NotificationHistory from "./NotificationHistory";
 
 export default function NotificationBell () {
 
-    const {notifications} = useNotificationState();
+    const notifications = useAtomValue(notificationsAtom);
     const [anchorEl, setAnchorEl] = React.useState<HTMLButtonElement | null>(null);
 
     const handleClick = (event: React.MouseEvent<HTMLButtonElement>) => {

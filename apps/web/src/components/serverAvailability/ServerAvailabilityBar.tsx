@@ -2,13 +2,14 @@ import { useEffect, useState, useCallback, useRef } from 'react';
 import { Alert, Button, Collapse } from '@mui/material';
 import axios from 'axios';
 import Config from '../../Config';
-import { useServerAvailability, useServerAvailabilityDispatch } from './ServerAvailabilityContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { serverAvailabilityAtom } from './ServerAvailabilityContext';
 import useServerAvailabilityListener from './useServerAvailabilityListener';
 
 export default function ServerAvailabilityBar() {
     useServerAvailabilityListener();
-    const { available, nextRetryAt } = useServerAvailability();
-    const dispatch = useServerAvailabilityDispatch();
+    const { available, nextRetryAt } = useAtomValue(serverAvailabilityAtom);
+    const dispatch = useSetAtom(serverAvailabilityAtom);
     const [countdown, setCountdown] = useState(0);
     const [checking, setChecking] = useState(false);
     const [showReconnected, setShowReconnected] = useState(false);

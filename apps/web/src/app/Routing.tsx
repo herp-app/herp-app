@@ -3,12 +3,13 @@ import { CircularProgress } from '@mui/material';
 import HomeSection from '../sections/user/HomeSection';
 import ComponentSelector from './ComponentSelector';
 import AdminSection from "../sections/admin/AdminSection";
-import { useMenuState } from "../components/menus/MenuContext";
+import { useAtomValue } from "jotai";
+import { menusAtom } from "../components/menus/MenuContext";
 import TestSection from "../sections/user/TestSection";
 import SystemLogMessagesPage from "../components/systemLogMessages/SystemLogMessagesPage";
 
 const Routing = () => {
-    const {menus} = useMenuState();
+    const menus = useAtomValue(menusAtom);
 
     if (!menus) {
         return <CircularProgress size={60} />;

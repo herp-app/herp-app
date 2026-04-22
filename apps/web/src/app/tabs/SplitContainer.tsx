@@ -12,7 +12,8 @@ import {
     type DragStartEvent,
     DragOverlay,
 } from "@dnd-kit/core";
-import { useTabState, useTabDispatch } from "./TabContext";
+import { atom, useAtomValue, useSetAtom, useStore } from "jotai";
+import { tabAtom, panelSizesAtom } from "./TabContext";
 import TabPanel from "./TabPanel";
 import Icon from "../../ui/Icon";
 
@@ -66,16 +67,29 @@ function clearDropIndicators() {
     });
 }
 
+/** Derived: panel structure without tabs -- only re-renders on structural panel changes */
+const panelStructureAtom = atom((get) => {
+    const state = get(tabAtom);
+    return {
+        panelIds: state.panels.map(p => p.id),
+        activePanelId: state.activePanelId,
+        maximizedPanelId: state.maximizedPanelId,
+    };
+});
+panelStructureAtom.debugLabel = 'Tab:panelStructure';
+
 export default function SplitContainer() {
-    const state = useTabState();
-    const dispatch = useTabDispatch();
+    const { panelIds, activePanelId, maximizedPanelId } = useAtomValue(panelStructureAtom);
+    const panelSizes = useAtomValue(panelSizesAtom);
+    const dispatch = useSetAtom(tabAtom);
     const startSizesRef = useRef<Record<string, number>>({});
+
+    // Read tabs on-demand in DnD callbacks without subscribing to tab changes.
+    const store = useStore();
 
     // Only the overlay content needs React state (set once on drag start)
     const [dragPreview, setDragPreview] = useState<{ label: string; icon?: string } | null>(null);
     const dragSourceRef = useRef<{ tabId: string; panelId: string } | null>(null);
-
-    const panels = state.panels;
 
     const sensors = useSensors(
         useSensor(PointerSensor, {
@@ -103,15 +117,14 @@ export default function SplitContainer() {
         const isCrossPanel = targetPanelId && targetPanelId !== source.panelId;
 
         if (overData?.tabId && overData.tabId !== source.tabId && !isCrossPanel) {
-            // Within-panel reorder: use index comparison
             const overEl = document.querySelector(`[data-tab-id="${overData.tabId}"]`) as HTMLElement | null;
             if (!overEl) return;
-            const panelTabs = state.tabs.filter(t => t.panelId === source.panelId);
+            const tabs = store.get(tabAtom).tabs;
+            const panelTabs = tabs.filter(t => t.panelId === source.panelId);
             const dragIdx = panelTabs.findIndex(t => t.id === source.tabId);
             const overIdx = panelTabs.findIndex(t => t.id === overData.tabId);
             overEl.setAttribute("data-drop", dragIdx < overIdx ? "right" : "left");
         } else if (isCrossPanel) {
-            // Cross-panel: find nearest tab using pointer position
             const tabbar = document.querySelector(`[data-tabbar-panel="${targetPanelId}"]`);
             if (!tabbar) return;
             const tabEls = Array.from(tabbar.querySelectorAll("[data-tab-id]")) as HTMLElement[];
@@ -119,7 +132,6 @@ export default function SplitContainer() {
 
             const pointerX = (event.activatorEvent as PointerEvent).clientX + (event.delta?.x ?? 0);
 
-            // Find which tab the pointer is closest to and determine side
             let bestEl = tabEls[tabEls.length - 1];
             let bestSide: "left" | "right" = "right";
 
@@ -134,7 +146,7 @@ export default function SplitContainer() {
 
             bestEl.setAttribute("data-drop", bestSide);
         }
-    }, [state.tabs]);
+    }, [store]);
 
     const handleDragEnd = useCallback((event: DragEndEvent) => {
         clearDropIndicators();
@@ -150,7 +162,8 @@ export default function SplitContainer() {
         const targetPanelId = overData?.panelId ?? source.panelId;
 
         if (targetPanelId === source.panelId) {
-            const panelTabs = state.tabs.filter(t => t.panelId === source.panelId);
+            const tabs = store.get(tabAtom).tabs;
+            const panelTabs = tabs.filter(t => t.panelId === source.panelId);
             const oldIndex = panelTabs.findIndex(t => t.id === active.id);
             const newIndex = panelTabs.findIndex(t => t.id === over.id);
 
@@ -169,7 +182,7 @@ export default function SplitContainer() {
                 insertIndex: 0,
             });
         }
-    }, [state.tabs, dispatch]);
+    }, [store, dispatch]);
 
     const handleDragCancel = useCallback(() => {
         clearDropIndicators();
@@ -179,16 +192,13 @@ export default function SplitContainer() {
 
     // Split divider drag
     const bind = useDrag(({ first, movement: [mx] }) => {
-        if (panels.length < 2) return;
+        if (panelIds.length < 2) return;
 
         if (first) {
-            startSizesRef.current = {};
-            for (const p of panels) {
-                startSizesRef.current[p.id] = p.size;
-            }
+            startSizesRef.current = { ...panelSizes };
         }
 
-        const totalPercent = panels.reduce((sum, p) => sum + (startSizesRef.current[p.id] ?? p.size), 0);
+        const totalPercent = panelIds.reduce((sum, id) => sum + (startSizesRef.current[id] ?? 50), 0);
 
         const containerEl = document.querySelector("[data-split-container]") as HTMLElement | null;
         if (!containerEl) return;
@@ -196,10 +206,10 @@ export default function SplitContainer() {
         if (containerWidth === 0) return;
 
         const deltaPercent = (mx / containerWidth) * totalPercent;
-        const left = panels[0];
-        const right = panels[1];
-        const leftStart = startSizesRef.current[left.id] ?? left.size;
-        const rightStart = startSizesRef.current[right.id] ?? right.size;
+        const leftId = panelIds[0];
+        const rightId = panelIds[1];
+        const leftStart = startSizesRef.current[leftId] ?? 50;
+        const rightStart = startSizesRef.current[rightId] ?? 50;
 
         const minSize = 15;
         let newLeft = leftStart + deltaPercent;
@@ -210,7 +220,7 @@ export default function SplitContainer() {
 
         dispatch({
             type: "PANEL_RESIZE",
-            sizes: { [left.id]: newLeft, [right.id]: newRight },
+            sizes: { [leftId]: newLeft, [rightId]: newRight },
         });
     });
 
@@ -224,19 +234,19 @@ export default function SplitContainer() {
             onDragCancel={handleDragCancel}
         >
             <Container data-split-container>
-                {panels.map((panel, index) => (
-                    <Box key={panel.id} sx={{ display: "contents" }}>
-                        {index > 0 && !state.maximizedPanelId && (
+                {panelIds.map((panelId, index) => (
+                    <Box key={panelId} sx={{ display: "contents" }}>
+                        {index > 0 && !maximizedPanelId && (
                             <SplitDivider {...bind()} />
                         )}
                         <PanelWrapper
                             sx={{
-                                flex: `${panel.size} 0 0%`,
+                                flex: `${panelSizes[panelId] ?? 50} 0 0%`,
                             }}
                         >
                             <TabPanel
-                                panelId={panel.id}
-                                isActive={panel.id === state.activePanelId}
+                                panelId={panelId}
+                                isActive={panelId === activePanelId}
                             />
                         </PanelWrapper>
                     </Box>

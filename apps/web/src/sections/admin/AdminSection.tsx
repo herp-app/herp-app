@@ -1,5 +1,6 @@
 import { Box, Button, Typography } from "@mui/material";
-import { useNotificationDispatch } from "../../components/notifications/NotificationContext";
+import { useSetAtom } from "jotai";
+import { addNotificationAtom } from "../../components/notifications/NotificationContext";
 import { useSystemLogMessage } from "../../components/systemLogMessages/SystemLogMessagesContext";
 import { randomId } from "../../components/systemLogMessages/utils";
 import Section from "../../ui/section/Section";
@@ -12,7 +13,7 @@ type Props = {
 }
 
 const AdminSection= (props: Props) => {
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
     const { addMessage } = useSystemLogMessage();
 
     return <Section>
@@ -25,10 +26,10 @@ const AdminSection= (props: Props) => {
                 Trigger some example notifications
             </Typography>
             <Box display="flex" gap={1}>
-                <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { message: "Simple Notification"}}) }}>Success</Button>
-                <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { title: "Operation not allowed", message: "I warn you dont do this!!!!", severity: "warning", removeAfter: "hovered"}}) }}>Warning</Button>
-                <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { title: "No Connection", message: "We lost connection to the server...", severity: "error", removeAfter: "clicked"}}) }}>Error</Button>
-                <Button variant="contained" onClick={() => { notify({type: "NEW", notification: { title: "Pleas help", message: "we need a decision...", severity: "info", actions: [{label: "Left", onClick: (id, close) => { close(); }}, {label: "Right", onClick: (id, close) => {close(); }}]}}) }}>Action</Button>
+                <Button variant="contained" onClick={() => { notify({ message: "Simple Notification"}) }}>Success</Button>
+                <Button variant="contained" onClick={() => { notify({ title: "Operation not allowed", message: "I warn you dont do this!!!!", severity: "warning", removeAfter: "hovered"}) }}>Warning</Button>
+                <Button variant="contained" onClick={() => { notify({ title: "No Connection", message: "We lost connection to the server...", severity: "error", removeAfter: "clicked"}) }}>Error</Button>
+                <Button variant="contained" onClick={() => { notify({ title: "Pleas help", message: "we need a decision...", severity: "info", actions: [{label: "Left", onClick: (id, close) => { close(); }}, {label: "Right", onClick: (id, close) => {close(); }}]}) }}>Action</Button>
             </Box>
 
             <Typography variant="h5" component="h2" gutterBottom sx={{ mt: 4 }}>

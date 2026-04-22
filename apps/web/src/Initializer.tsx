@@ -6,8 +6,6 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import { useThemeDetector } from "./utils/useThemeDetector";
-import { UsersProvider } from "./components/user/UserContext";
-import { AppProvider } from './app/AppContext';
 import { DataContextProvider } from './app/dataContext/DataContext';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
@@ -81,23 +79,19 @@ function Initializer(props: { children: React.ReactNode}) {
     return (
         <QueryClientProvider client={queryClient}>
                 <SystemLogMessagesProvider>
-                <AppProvider>
-                    <UsersProvider>
-                        <DataContextProvider contextName="root" root={true} initialData={initialRootContextData}>
-                                <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
-                                    <LocalizationProvider dateAdapter={AdapterDateFns} >
-                                        <BrowserRouter>
-                                            <TranslationProvider enabled={true}>
-                                                <FormLayoutFormInfoProvider>
-                                                        {props.children}
-                                                </FormLayoutFormInfoProvider>
-                                            </TranslationProvider>
-                                        </BrowserRouter>
-                                    </LocalizationProvider>
-                            </ThemeProvider>
-                        </DataContextProvider>
-                    </UsersProvider>
-                </AppProvider>
+                <DataContextProvider contextName="root" root={true} initialData={initialRootContextData}>
+                        <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
+                            <LocalizationProvider dateAdapter={AdapterDateFns} >
+                                <BrowserRouter>
+                                    <TranslationProvider enabled={true}>
+                                        <FormLayoutFormInfoProvider>
+                                                {props.children}
+                                        </FormLayoutFormInfoProvider>
+                                    </TranslationProvider>
+                                </BrowserRouter>
+                            </LocalizationProvider>
+                    </ThemeProvider>
+                </DataContextProvider>
                 </SystemLogMessagesProvider>
         </QueryClientProvider>
     );

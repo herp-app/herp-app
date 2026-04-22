@@ -2,16 +2,17 @@ import type { SyntheticEvent } from "react";
 import { Breadcrumbs, Link } from "@mui/material";
 import { useNavigate } from "react-router-dom";
 import T from "../translation/Translation";
-import { useMenuState } from "./MenuContext";
+import { useAtomValue } from "jotai";
+import { menusAtom } from "./MenuContext";
 import { getPathFromMenu } from "./MenuUtils";
-import { useTabState, useTabId } from "../../app/tabs/TabContext";
+import { tabAtom, useTabId } from "../../app/tabs/TabContext";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 
 
 export default function MenuBreadcrumb () {
-    const {menus} = useMenuState();
+    const menus = useAtomValue(menusAtom);
     const navigate = useNavigate();
-    const tabState = useTabState();
+    const tabState = useAtomValue(tabAtom);
     const tabId = useTabId();
     const activeTab = tabId ? tabState.tabs.find(t => t.id === tabId) : undefined;
     const {go, back} = useTabNavigate();

@@ -2,7 +2,8 @@ import type { IField, IFieldMultiple, IFieldWidget, IValues } from 'herp-types';
 import { useRef, useMemo } from 'react';
 import { getUntrackedObject } from 'react-tracked';
 import { FormProvider, useFormState } from '../forms/formContext/FormContext';
-import { useUserState } from '../user/UserContext';
+import { useAtomValue } from 'jotai';
+import { userAtom } from '../user/UserContext';
 import fieldInputWidgets, { getInputWidgetById } from './inputWidgets';
 import { capitalizeFirstLetter, getHid } from '../../utils/helper';
 
@@ -26,8 +27,7 @@ interface MultipleFieldPreviewProps {
  * Use in both the canvas designer preview and the widget chooser dialog.
  */
 export default function MultipleFieldPreview({ field, itemsField, widget }: MultipleFieldPreviewProps) {
-    const { user: trackedUser } = useUserState();
-    const user = getUntrackedObject(trackedUser) ?? trackedUser;
+    const user = useAtomValue(userAtom);
 
     const untrackedField = getUntrackedObject(field) ?? field;
     const untrackedItems = getUntrackedObject(itemsField) ?? itemsField;

@@ -1,5 +1,6 @@
 import { Box, Drawer } from "@mui/material";
-import { useAppDispatch, useAppState } from "../app/AppContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { sidebarRightWidthAtom, setSidebarRightWidthAtom } from "../app/AppContext";
 import DrawerResizeDragger from "../app/DrawerResizeDragger";
 
 
@@ -13,9 +14,9 @@ type Props = {
 
 export default function SidebarRight(props: Props) {
     const {sidebar, children, open, id} = props;
-    const { ui: { sidebarRightWidth }} = useAppState();
+    const sidebarRightWidth = useAtomValue(sidebarRightWidthAtom);
     const drawerWidth = sidebarRightWidth[id] ? sidebarRightWidth[id] : 350;
-    const appDispatch = useAppDispatch();
+    const setSidebarWidth = useSetAtom(setSidebarRightWidthAtom);
 
     return <Box
         sx={{
@@ -59,11 +60,7 @@ export default function SidebarRight(props: Props) {
             <DrawerResizeDragger 
                 position="left" 
                 drawerWidth={drawerWidth}
-                onChange={(width) => appDispatch({
-                    type: "APP_SET_SIDEBAR_RIGHT_WIDTH",
-                    key: id,
-                    width,
-                })}
+                onChange={(width) => setSidebarWidth({ key: id, width })}
             />
                 <Box sx={{p: 2}}>
                     {sidebar}

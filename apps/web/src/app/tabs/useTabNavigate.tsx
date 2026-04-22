@@ -1,5 +1,6 @@
 import type { IMenu } from "herp-types";
-import { useTabDispatch, useActiveTab, runWillNavigateHooks } from "./TabContext";
+import { useSetAtom } from "jotai";
+import { tabAtom, useActiveTab, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
 import { getUntrackedObject } from "react-tracked";
@@ -19,7 +20,7 @@ function isDirectChildMenu(targetMenu: IMenu, currentMenuHid: string): boolean {
  * - Otherwise → replace the entire stack
  */
 export default function useTabNavigate() {
-    const dispatch = useTabDispatch();
+    const dispatch = useSetAtom(tabAtom);
     const activeTab = useActiveTab();
     const [, setDelete] = useDataContextSet("delete");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");

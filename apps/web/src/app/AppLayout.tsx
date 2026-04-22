@@ -7,12 +7,13 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 //@ts-ignore
 import logo from '../assets/logo.svg';
-import { useAppDispatch, useAppState } from './AppContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { menuUiAtom, setMenuWidthAtom } from './AppContext';
+import { serverAvailabilityAtom, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
 import DrawerResizeDragger from './DrawerResizeDragger';
 import { Box, GlobalStyles, Link } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
-import { useServerAvailability, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
 import SplitContainer from './tabs/SplitContainer';
 
 const toolbarHeight = 60;
@@ -56,11 +57,11 @@ type AppLayoutProps = {
 };
 
 export default function AppLayout(props: AppLayoutProps) {
-    const appState = useAppState();
-    const appDispatch = useAppDispatch();
-    const { available } = useServerAvailability();
+    const menuUi = useAtomValue(menuUiAtom);
+    const setMenuWidth = useSetAtom(setMenuWidthAtom);
+    const { available } = useAtomValue(serverAvailabilityAtom);
     const barOffset = available ? 0 : SERVER_BAR_HEIGHT;
-    const menuWidth = appState.ui.menuWidth ? appState.ui.menuWidth : 300;
+    const menuWidth = menuUi.menuWidth ? menuUi.menuWidth : 300;
     const open = true;
     const { menuPrimary, barRight, barLeft } = props;
     const navigate = useNavigate();
@@ -151,7 +152,7 @@ export default function AppLayout(props: AppLayoutProps) {
                     '& .MuiDrawer-paper': {
                         width: menuWidth,
                         boxSizing: 'border-box',
-                        overflowY: appState.ui.menuMode === "icon" ? "visible" : "auto"
+                        overflowY: menuUi.menuMode === "icon" ? "visible" : "auto"
                     },
                     '& .MuiPaper-root': {
                         mt: (toolbarHeight + barOffset) + "px",
@@ -165,7 +166,7 @@ export default function AppLayout(props: AppLayoutProps) {
                 <DrawerResizeDragger 
                     position="right" 
                     drawerWidth={menuWidth}
-                    onChange={(width) => appDispatch({type: "APP_SET_MENU_WIDTH", width})}
+                    onChange={(width) => setMenuWidth(width)}
                 />
                 {menuPrimary}
             </Drawer>

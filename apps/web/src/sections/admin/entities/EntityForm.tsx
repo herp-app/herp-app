@@ -13,7 +13,8 @@ import { useNavigate } from "react-router-dom";
 import { useT } from "../../../components/translation/Translation";
 import Axios from "axios";
 import Config from "../../../Config";
-import { useNotificationDispatch } from "../../../components/notifications/NotificationContext";
+import { useSetAtom } from "jotai";
+import { addNotificationAtom } from "../../../components/notifications/NotificationContext";
 
 type Props = {
 
@@ -39,7 +40,7 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
     const navigate = useNavigate();
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
 
     return <Section>
         <SectionHeader
@@ -86,19 +87,19 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
                             // Create Content
                             if (!contentId) {
                                 await Axios.post(`${Config.backend_uri}/entities`, valuesToSend);
-                                notify({type: "NEW", notification: {
+                                notify({
                                     title: "Entity",
                                     message: `Saved a new entity`,
-                                }})
+                                })
                             }
 
                             // update content
                             if (contentId) {
                                 await Axios.put(`${Config.backend_uri}/entities/${contentId}`, valuesToSend);
-                                notify({type: "NEW", notification: {
+                                notify({
                                     title: "Entity",
                                     message: `Updated data`,
-                                }});
+                                });
                                 removeValues();
                             }
                         } catch (e: any) {

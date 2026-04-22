@@ -2,7 +2,8 @@ import type { INotificationInstance } from "herp-types";
 import { Button } from "@mui/material";
 import { Alert, AlertTitle } from '@mui/material';
 import React from "react";
-import { useNotificationDispatch } from "./NotificationContext";
+import { useSetAtom } from "jotai";
+import { closeNotificationAtom, hideNotificationAtom } from "./NotificationContext";
 import formatRelative from 'date-fns/formatRelative'
 import T, { useT } from "../translation/Translation";
 import { Box } from "@mui/system";
@@ -15,21 +16,22 @@ export default function NotificationMessage(props: Props) {
     const t = useT();
     const {id, message, severity, title, actions, hidden, closed, date} = props;
     const removeAfter = props.removeAfter ? props.removeAfter : 8000;
-    const dispatch = useNotificationDispatch();
+    const closeNotification = useSetAtom(closeNotificationAtom);
+    const hideNotification = useSetAtom(hideNotificationAtom);
 
     // hide and closes the notification
     const close = () => {
-        dispatch({type: "CLOSE", id});
+        closeNotification(id);
     }
 
     // only hides the notification when actions are available
     const hide = React.useCallback(() => {
         if (actions) {
-            dispatch({type: "HIDE", id});
+            hideNotification(id);
             return;
         }
-        dispatch({type: "CLOSE", id});
-    }, [actions, dispatch, id]);
+        closeNotification(id);
+    }, [actions, closeNotification, hideNotification, id]);
 
     // Handle remove after a timeout
     React.useEffect(() => {

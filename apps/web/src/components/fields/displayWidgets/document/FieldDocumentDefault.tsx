@@ -1,7 +1,8 @@
 import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ILayout, ISchema, IValues, LayoutField } from 'herp-types';
 import { Typography } from '@mui/material';
 import React, { useMemo } from 'react';
-import { useAppState } from '../../../../app/AppContext';
+import { useAtomValue } from 'jotai';
+import { widgetsAtom } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import T from '../../../translation/Translation';
@@ -18,7 +19,7 @@ interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
 
 function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const appState = useAppState();
+    const widgets = useAtomValue(widgetsAtom);
 
     // Resolve the layout reference — may be a string HID or an already-populated object
     const wLayout = widget?.configuration?.layout;
@@ -70,7 +71,7 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
         }
         const label = field.fields[key] && field.fields[key].label ? field.fields[key].label : key;
         if (typeof val !== "object") {
-            return <React.Fragment key={key}><strong><T>{label}</T></strong>: {toStringifiedValue(val, field.fields[key], {appState})} </React.Fragment>
+            return <React.Fragment key={key}><strong><T>{label}</T></strong>: {toStringifiedValue(val, field.fields[key], {widgets})} </React.Fragment>
         }
 
         return undefined;

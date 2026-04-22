@@ -10,7 +10,8 @@ import SectionContent from '../../../../ui/section/SectionContent';
 import SidebarRight from '../../../../ui/SidebarRight';
 import T from '../../../../components/translation/Translation';
 import { FormProvider } from '../../../../components/forms/formContext/FormContext';
-import { useUserState } from '../../../../components/user/UserContext';
+import { useAtomValue } from 'jotai';
+import { userAtom } from '../../../../components/user/UserContext';
 import {
     useLayoutDesignerKeyboardShortcuts,
     ELEMENT_TYPE_LABELS,
@@ -36,7 +37,7 @@ export default function FormDesignerUi({ onSaveComplete }: {
 }) {
     const { formConfiguration, templateLayoutHid, templateLayoutLabel } = useFormDesignerState();
     const dispatch = useFormDesignerDispatch();
-    const { user } = useUserState();
+    const user = useAtomValue(userAtom);
     const formSettingsActionRef = useRef<FormActionRef>(null);
     const [formSettingsOpen, setFormSettingsOpen] = useState(false);
     const [layoutChooserOpen, setLayoutChooserOpen] = useState(false);

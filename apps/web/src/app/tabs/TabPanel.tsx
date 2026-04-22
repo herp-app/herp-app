@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { memo, useEffect, useRef, useState } from "react";
 import { Box, styled } from "@mui/material";
 import TabBar from "./TabBar";
-import { useActiveTabForPanel, useTabsForPanel, useTabDispatch, TabIdProvider } from "./TabContext";
+import { useSetAtom } from "jotai";
+import { tabAtom, useActiveTabForPanel, useTabsForPanel, TabIdProvider } from "./TabContext";
 import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext } from "../dataContext/DataContext";
 import { resolveContext } from "../dataContext/useDataContextResolver";
@@ -10,7 +11,8 @@ import type { IMenuAction } from "herp-types";
 import type { ITab } from "./ITab";
 import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
 import { getUntrackedObject } from "react-tracked";
-import { useMenuState } from "../../components/menus/MenuContext";
+import { useAtomValue } from "jotai";
+import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
 
 type Props = {
@@ -57,8 +59,8 @@ function TabContentBridge({ tab }: { tab: ITab }) {
  * and updates the tab's label via TAB_SET_LABEL.
  */
 function TabLabelResolver({ tab }: { tab: ITab }) {
-    const dispatch = useTabDispatch();
-    const { menus } = useMenuState();
+    const dispatch = useSetAtom(tabAtom);
+    const menus = useAtomValue(menusAtom);
     const contextData = useDataContext();
     const t = useT();
     const rawTab = getUntrackedObject(tab) ?? tab;
@@ -134,8 +136,8 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
     );
 }
 
-export default function TabPanel({ panelId, isActive }: Props) {
-    const dispatch = useTabDispatch();
+export default memo(function TabPanel({ panelId, isActive }: Props) {
+    const dispatch = useSetAtom(tabAtom);
     const tabs = useTabsForPanel(panelId);
     const activeTab = useActiveTabForPanel(panelId);
     const portalRef = useRef<HTMLDivElement>(null);
@@ -179,4 +181,4 @@ export default function TabPanel({ panelId, isActive }: Props) {
             </PanelContent>
         </PanelContainer>
     );
-}
+});

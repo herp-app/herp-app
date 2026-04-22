@@ -15,7 +15,8 @@ import { CircularProgress} from "@mui/material";
 import logo from '../../assets/logo.svg';
 import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";
-import { useUserDispatch, useUserState } from "./UserContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { userAtom, authenticatedAtom, loginAtom, logoutAtom, setUserInfoAtom } from "./UserContext";
 import {styled} from "@mui/material/styles"
 import Bowser from "bowser"
 import { login, offTokenInvalidListener, offTokenRefreshListener, onTokenInvalidListener, onTokenRefreshListener } from "../../utils/tokenManager";
@@ -57,8 +58,11 @@ const Form = styled("form")(({theme}) => ({
 
 
 const Login = ({ children }: { children: React.ReactNode }) => {
-    const {user, authenticated} = useUserState();
-    const dispatch = useUserDispatch();
+    const user = useAtomValue(userAtom);
+    const authenticated = useAtomValue(authenticatedAtom);
+    const doLogin = useSetAtom(loginAtom);
+    const doLogout = useSetAtom(logoutAtom);
+    const setUserInfo = useSetAtom(setUserInfoAtom);
     const userDataLoading = useRef(false);
 
     const loadUserData = useCallback(async () => {
@@ -68,22 +72,22 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             try {
                 const userInfo: any = await axios.get(Config.backend_uri + '/users/info', {});
                 if (userInfo.status === 200) {
-                    dispatch({type: "USER_INFO", user: userInfo.data.user, adminMode: userInfo.data.adminMode});
+                    setUserInfo({ user: userInfo.data.user, adminMode: userInfo.data.adminMode });
                 }
 
                 userDataLoading.current = false;
             } catch (e: any) {
-                dispatch({type: "USER_LOGOUT"});
+                doLogout();
                 userDataLoading.current = false;
             }  
 
         }
-    }, [user._hid, dispatch]);
+    }, [user._hid, setUserInfo, doLogout]);
 
     useEffect(() => {
         const onRefresh = () => {
             if (!authenticated) {
-                dispatch({type: "USER_LOGIN"});
+                doLogin();
             }
 
             if (!user._hid) {
@@ -91,7 +95,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             }
         }
         const onInvalid = () => {
-            dispatch({type: "USER_LOGOUT"});
+            doLogout();
         }
 
         onTokenRefreshListener(onRefresh);
@@ -101,7 +105,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             offTokenRefreshListener(onRefresh);
             offTokenInvalidListener(onInvalid);
         }
-    }, [dispatch, loadUserData, authenticated, user._hid]);
+    }, [doLogin, doLogout, loadUserData, authenticated, user._hid]);
 
     // Memoized children to prevent rerender
     const memoizedChildren = useMemo(() => children, [children]);
@@ -129,7 +133,7 @@ const Login = ({ children }: { children: React.ReactNode }) => {
 export default memo(Login);
 
 function LoginForm() {
-    const dispatch = useUserDispatch();
+    const doLogin = useSetAtom(loginAtom);
     const [fieldValues, setFieldValues] = React.useState({email: "", password: "", remember: false});
     const [isLoading, setIsLoading] = React.useState(false);
     const initialErrorMessage: IApiError = {statusCode: 0, error: "", message: ""}
@@ -142,7 +146,7 @@ function LoginForm() {
         
         try {
             const onSuccess = (token: string) => {
-                dispatch({type: "USER_LOGIN"});
+                doLogin();
                 setErrorMessage({statusCode: 0, error: "", message: ""});
                 setIsLoading(false);
             };

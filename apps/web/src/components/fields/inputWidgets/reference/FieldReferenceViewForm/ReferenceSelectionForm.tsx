@@ -3,7 +3,8 @@ import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseH
 import type { FieldPath, IEntity, IForm } from "herp-types";
 import { FormValidationModes } from "herp-types";
 import { forwardRef, useRef  } from "react";
-import { useNotificationDispatch } from "../../../../notifications/NotificationContext";
+import { useSetAtom } from "jotai";
+import { addNotificationAtom } from "../../../../notifications/NotificationContext";
 import axios from "axios";
 import Config from "../../../../../Config";
 import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
@@ -23,7 +24,7 @@ type Props = {
 
 const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormCloseRef>) => {
     const { formId , handleClose, onChange, contentId} = props;
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
     const actionRef = useRef<FormActionRef>(null);
     const {data: configuration} = useConfiguration<IForm>('/forms/' + formId);
     const {data: entity} = useConfiguration<IEntity>(configuration ? '/entities/' + getHid(configuration.entity) : undefined);
@@ -71,10 +72,10 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
-                                    notify({type: "NEW", notification: {
+                                    notify({
                                         title: entity.label,
                                         message: `Saved a new entry`,
-                                    }})
+                                    })
                                 }
 
                                 // update content
@@ -83,10 +84,10 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
-                                    notify({type: "NEW", notification: {
+                                    notify({
                                         title: entity.label,
                                         message: `Updated data`,
-                                    }})
+                                    })
                                 }
                             } catch (e: any) {
                                 if (e.response.data.name === "ValidationError") {

@@ -5,7 +5,8 @@ import type { IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet } from "../../app/dataContext/DataContext"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
-import { useUserState } from "../user/UserContext"
+import { useAtomValue } from "jotai"
+import { userAtom } from "../user/UserContext"
 import FormCollaborationEditors from "./collaboration/FormCollaborationEditors"
 import FieldsLayer from "./fieldsLayer/FieldsLayer"
 import FormAction from "./FormAction"
@@ -36,7 +37,7 @@ const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactEle
 
 export default function Form(props: Props) {
     const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput} = props;
-    const {user} = useUserState();
+    const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
 

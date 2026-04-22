@@ -2,7 +2,8 @@ import type { Unit } from '../../inputWidgets/number/FieldNumberUnits';
 import type { toStringConversion } from '../toStringifiedValue';
 import type { IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
-import { useAppState } from '../../../../app/AppContext';
+import { useAtomValue } from 'jotai';
+import { widgetsAtom } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T, {t} from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
@@ -12,7 +13,7 @@ interface IFieldNumberUnitsConfiguration extends IValues {
     units: Array<Unit>
 }
 
-const toStringUnits: toStringConversion = (value, field, {appState}) => {
+const toStringUnits: toStringConversion = (value, field, {widgets}) => {
     const widget = field.defaultDisplayWidget as IFieldWidget<IFieldNumberUnitsConfiguration> | undefined;
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ?  t("decimalSeparator") : ".";
     const inputWidgetUnitHid = "FieldWidget.621cf90d04fe3f2f4a9f1d3b"; // hardcoded to lookup if this widget has custom settings in AppState to use the selection to choose the correct
@@ -28,8 +29,8 @@ const toStringUnits: toStringConversion = (value, field, {appState}) => {
         toDefault: "x",
     };
 
-    if (appState.widgets && appState.widgets[inputWidgetUnitHid] && appState.widgets[inputWidgetUnitHid] !== selectedUnit) {
-        selectedUnit = (appState.widgets[inputWidgetUnitHid] as Unit);
+    if (widgets && widgets[inputWidgetUnitHid] && widgets[inputWidgetUnitHid] !== selectedUnit) {
+        selectedUnit = (widgets[inputWidgetUnitHid] as Unit);
     }
 
     let fieldValue = (value === null || value === undefined) ? "" : String(value).replace(".", decimalSeparator);
@@ -44,7 +45,7 @@ const toStringUnits: toStringConversion = (value, field, {appState}) => {
 
 function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber, IFieldWidget<IFieldNumberUnitsConfiguration>>) {
     const { value, field, display, widget } = props;
-    const appState = useAppState();
+    const widgets = useAtomValue(widgetsAtom);
 
     if (!value) {
         return null;
@@ -56,7 +57,7 @@ function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber,
             {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><T>{field.label}</T>: </>}
 
             {field?.options?.prefix && field.options.prefix} 
-             {toStringUnits(value, field, {appState})} 
+             {toStringUnits(value, field, {widgets})}
 
             {field?.options?.suffix && field.options.suffix} 
 

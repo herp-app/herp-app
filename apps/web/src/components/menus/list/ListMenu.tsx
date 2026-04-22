@@ -2,7 +2,8 @@ import type { FieldPath, IMenu } from 'herp-types';
 import { List, ListItem, ListItemIcon} from '@mui/material';
 import Skeleton from '@mui/material/Skeleton';
 import ListMenuItem from './ListMenuItem';
-import { useAppState } from "../../../app/AppContext";
+import { useAtomValue } from "jotai";
+import { menuUiAtom } from "../../../app/AppContext";
 
 type ListMenuProps = {
     menus: Array<IMenu>;
@@ -14,7 +15,7 @@ type ListMenuProps = {
 const ListMenu = (props: ListMenuProps) => {
     const {menus, hid, maxDepth} = props;
     const path = props.path ? props.path : [];
-    const { ui: {menuMode}} = useAppState();
+    const { menuMode } = useAtomValue(menuUiAtom);
 
     const isFirstLevel = menus.length === 0 && path.length === 0;
     const parentMenu = menus.find(item => hid === item._hid);

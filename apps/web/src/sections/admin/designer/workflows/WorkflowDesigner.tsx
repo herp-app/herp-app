@@ -19,7 +19,8 @@ import { NodeType, availableNodes } from "./nodes/NodeRegistry";
 import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 import { DataContextProvider, useDataContentDispatch, useDataContextById } from "../../../../app/dataContext/DataContext";
 import { getUntrackedObject } from "react-tracked";
-import { useNotificationDispatch } from "../../../../components/notifications/NotificationContext";
+import { useSetAtom } from "jotai";
+import { addNotificationAtom } from "../../../../components/notifications/NotificationContext";
 import Axios from "axios";
 import Config from "../../../../Config";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -34,26 +35,26 @@ const DesignerBox = styled(Box)(({theme}) => ({
 export default function WorkflowDesigner() {
     const contentId = useDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
     const {data: workflowData, isLoading, remove: clearWorkflowConfiguration} = useConfiguration<IWorkflowConfiguration>(contentId ? `/workflows/${contentId}` : undefined, {});
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
 
     const onSave = async (workflow: IWorkflowConfiguration) => {
         try {
             // Create Workflow
             if (!contentId) {
                 await Axios.post(`${Config.backend_uri}/workflows`, workflow);
-                notify({type: "NEW", notification: {
+                notify({
                     title: "Workflow",
                     message: `Saved a new workflow`,
-                }})
+                })
             }
 
             // update content
             if (contentId) {
                 await Axios.put(`${Config.backend_uri}/workflows/${contentId}`, workflow);
-                notify({type: "NEW", notification: {
+                notify({
                     title: "Workflow",
                     message: `Updated workflow`,
-                }});
+                });
                 clearWorkflowConfiguration();
             }
         } catch (e: any) {

@@ -6,10 +6,11 @@ import Icon from "../../ui/Icon";
 import useConfiguration from "../../utils/useConfiguration"
 import {grey} from '@mui/material/colors';
 import * as Colors from '@mui/material/colors';
-import { useAppDispatch, useAppState } from "../../app/AppContext";
-import { useMenuState } from "../menus/MenuContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { personaAtom, setPersonaAtom } from "../../app/AppContext";
+import { menusAtom } from "../menus/MenuContext";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
-import { useNotificationDispatch } from "../notifications/NotificationContext";
+import { addNotificationAtom } from "../notifications/NotificationContext";
 import { useT } from "../translation/Translation";
 import { resolvePersonaColor } from "../../utils/helper";
 
@@ -65,11 +66,11 @@ const StyledBadge = styled(Badge)(({ theme }) => ({
 export default function PersonaSwitcher() {
     const t = useT();
     const {data: personas, isLoading} = useConfiguration<Array<IPersona>>("/personas");
-    const dispatch = useAppDispatch();
-    const {persona: activePersona} = useAppState();
-    const {menus} = useMenuState();
+    const persistPersona = useSetAtom(setPersonaAtom);
+    const activePersona = useAtomValue(personaAtom);
+    const menus = useAtomValue(menusAtom);
     const {go} = useTabNavigate();
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
 
     if (isLoading) {
         return <Stack direction="row" spacing={1}>
@@ -82,25 +83,22 @@ export default function PersonaSwitcher() {
     }
 
     const setPersona = (persona: IPersona) => {
-        dispatch({type: "APP_SET_PERSONA", persona});
+        persistPersona(persona);
         if (activePersona && activePersona.name === "administration" && persona !== activePersona) {
             notify({
-                type: "NEW", 
-                notification: { 
-                    title: "You are leaving administration", 
-                    message: "Reload to get your latest changes visible?", 
-                    severity: "info", 
-                    actions: [
-                        {
-                            label: "Reload", 
-                            onClick: (id, close) => { window.location.reload();}
-                        }, 
-                        {
-                            label: "No", 
-                            onClick: (id, close) => {close(); }
-                        }
-                    ]
-                }
+                title: "You are leaving administration",
+                message: "Reload to get your latest changes visible?",
+                severity: "info",
+                actions: [
+                    {
+                        label: "Reload",
+                        onClick: (id, close) => { window.location.reload();}
+                    },
+                    {
+                        label: "No",
+                        onClick: (id, close) => {close(); }
+                    }
+                ]
             });
         }
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);

@@ -32,6 +32,8 @@
     "herp-types": "workspace:*",
     "immer": "^9.0.15",
     "immer-yjs": "^1.1.1",
+    "jotai": "^2.19.1",
+    "jotai-immer": "^0.4.3",
     "lexical": "^0.42.0",
     "lodash": "^4.17.21",
     "markdown-to-jsx": "^7.1.7",

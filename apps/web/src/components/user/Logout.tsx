@@ -1,13 +1,13 @@
 import { MenuItem } from "@mui/material";
 import T from "../../components/translation/Translation";
-import { useUserDispatch } from "./UserContext";
+import { useSetAtom } from "jotai";
+import { logoutAtom } from "./UserContext";
 
 const Logout = () => {
-    const dispatch = useUserDispatch();
+    const logout = useSetAtom(logoutAtom);
 
     const onClick = () => {
-        
-        dispatch({type: "USER_LOGOUT"});
+        logout();
     }
 
     return (

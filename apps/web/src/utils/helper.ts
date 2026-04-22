@@ -176,8 +176,8 @@ export function untrackDeep<T>(obj: T): T {
     const runner = (value: unknown): unknown => {
         if (Array.isArray(value)) {
             return _.map(value, (val) => runner(val));
-        } 
-        
+        }
+
         if (typeof value === "object" && value?.constructor === Object && value) {
             const untracked = getUntrackedObject(value);
             const valueUntracked = untracked ? untracked : value;
@@ -187,12 +187,12 @@ export function untrackDeep<T>(obj: T): T {
             }
             return output;
         }
-        
+
         return value;
     }
-    
+
     return runner(obj) as T;
-};
+}
 
 export async function generateChecksum(object: any) {
     // Convert object to a JSON string

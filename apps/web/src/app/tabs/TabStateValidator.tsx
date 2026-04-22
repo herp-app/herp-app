@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
-import { useMenuState } from "../../components/menus/MenuContext";
-import { useTabState, useTabDispatch } from "./TabContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { menusAtom } from "../../components/menus/MenuContext";
+import { tabAtom } from "./TabContext";
 import { validateTabState } from "./tabLocalStorage";
 
 /**
@@ -9,9 +10,9 @@ import { validateTabState } from "./tabLocalStorage";
  * Renders null — side-effect only component.
  */
 export default function TabStateValidator() {
-    const { menus } = useMenuState();
-    const tabState = useTabState();
-    const dispatch = useTabDispatch();
+    const menus = useAtomValue(menusAtom);
+    const tabState = useAtomValue(tabAtom);
+    const dispatch = useSetAtom(tabAtom);
     const hasValidated = useRef(false);
 
     useEffect(() => {

@@ -1,5 +1,4 @@
-import React from 'react';
-import { createContainer } from 'react-tracked';
+import { atomWithReducer } from 'jotai/utils';
 import { produce } from 'immer';
 
 interface ServerAvailabilityState {
@@ -50,10 +49,5 @@ const reducer = (state: ServerAvailabilityState, action: Actions) => {
     });
 };
 
-const useValue = () => React.useReducer(reducer, initialState);
-
-export const {
-    Provider: ServerAvailabilityProvider,
-    useTrackedState: useServerAvailability,
-    useUpdate: useServerAvailabilityDispatch,
-} = createContainer(useValue);
+export const serverAvailabilityAtom = atomWithReducer(initialState, reducer);
+serverAvailabilityAtom.debugLabel = 'ServerAvailability';

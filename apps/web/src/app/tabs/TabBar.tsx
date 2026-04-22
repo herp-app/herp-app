@@ -1,7 +1,9 @@
 import type { ITab } from "./ITab";
 import { getTabMenuHid } from "./ITab";
-import { useTabDispatch, useTabsForPanel, useActiveTabForPanel } from "./TabContext";
-import { useMenuState } from "../../components/menus/MenuContext";
+import { useSetAtom } from "jotai";
+import { tabAtom, useTabsForPanel, useActiveTabForPanel } from "./TabContext";
+import { useAtomValue } from "jotai";
+import { menusAtom } from "../../components/menus/MenuContext";
 import { Box, IconButton, styled } from "@mui/material";
 import Icon from "../../ui/Icon";
 import CloseIcon from "@mui/icons-material/Close";
@@ -156,8 +158,8 @@ function DraggableTab({
 export default function TabBar({ panelId }: Props) {
     const tabs = useTabsForPanel(panelId);
     const activeTab = useActiveTabForPanel(panelId);
-    const dispatch = useTabDispatch();
-    const { menus } = useMenuState();
+    const dispatch = useSetAtom(tabAtom);
+    const menus = useAtomValue(menusAtom);
     const t = useT();
 
     const { setNodeRef: setDropRef } = useDroppable({

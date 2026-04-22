@@ -10,7 +10,8 @@ import ExpandLess from '@mui/icons-material/ExpandLess';
 import ExpandMore from '@mui/icons-material/ExpandMore';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import VerticalSplitIcon from '@mui/icons-material/VerticalSplit';
-import { useAppDispatch, useAppState } from '../../../app/AppContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { appMenusAtom, setAppMenuAtom, menuUiAtom } from '../../../app/AppContext';
 import useMenuItem from '../useMenuItem';
 import { prefetchConfiguration } from '../../../utils/useConfiguration';
 import useTabNavigate from '../../../app/tabs/useTabNavigate';
@@ -30,13 +31,14 @@ const MenuItemList = (props: ItemsProps) => {
     const theme = useTheme();
 
     const itemPath = [...path, menuItem.name];
-    const appState = useAppState();
-    const appDispatch = useAppDispatch();
-    const appearance = appState.menus.find(item => item._hid === menuItem._hid);
+    const appMenus = useAtomValue(appMenusAtom);
+    const setAppMenu = useSetAtom(setAppMenuAtom);
+    const { menuMode } = useAtomValue(menuUiAtom);
+    const appearance = appMenus.find(item => item._hid === menuItem._hid);
     const [collapseOpen, setCollapseOpen] = React.useState<boolean>(appearance ? appearance.collapseOpen : true);
     const {go} = useMenuItem(menuItem);
     const { openInNewTab, openInSplit } = useTabNavigate();
-    const iconMode = appState.ui.menuMode === "icon";
+    const iconMode = menuMode === "icon";
     const [tooltipOpen, setTooltipOpen] = useState(false);
     const rawAction = getUntrackedObject(menuItem.action) ?? menuItem.action;
     const isLinkMenu = !!rawAction.link;
@@ -51,7 +53,7 @@ const MenuItemList = (props: ItemsProps) => {
         e.preventDefault();
         e.stopPropagation();
         setCollapseOpen(collapse => {
-            appDispatch({type: "APP_SET_MENU", menu: {_hid: menuItem._hid, collapseOpen: !collapse}})
+            setAppMenu({_hid: menuItem._hid, collapseOpen: !collapse})
             return !collapse
         });
     }

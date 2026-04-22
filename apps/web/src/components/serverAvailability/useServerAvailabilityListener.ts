@@ -1,10 +1,11 @@
 import { useEffect, useRef } from 'react';
 import axios from 'axios';
 import { manager } from '../../utils/socket/useSocketConnection';
-import { useServerAvailabilityDispatch } from './ServerAvailabilityContext';
+import { useSetAtom } from 'jotai';
+import { serverAvailabilityAtom } from './ServerAvailabilityContext';
 
 export default function useServerAvailabilityListener() {
-    const dispatch = useServerAvailabilityDispatch();
+    const dispatch = useSetAtom(serverAvailabilityAtom);
     const dispatchRef = useRef(dispatch);
     dispatchRef.current = dispatch;
 

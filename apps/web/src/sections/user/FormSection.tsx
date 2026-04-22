@@ -5,7 +5,8 @@ import { useMemo, useState } from "react";
 import Form from "../../components/forms/Form";
 import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
-import { useNotificationDispatch } from "../../components/notifications/NotificationContext";
+import { useSetAtom } from "jotai";
+import { addNotificationAtom } from "../../components/notifications/NotificationContext";
 import SectionHeader from "../../ui/section/SectionHeader";
 import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
@@ -55,7 +56,7 @@ const FormCollaborationEditorsWrapper = ({children}: {children: React.ReactNode}
 const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const t = useT();
     const { form, contentId } = props;
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
     const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);
     const actionRef = useRef<FormActionRef>(null);
     const {data: loadedValues, refetch: reloadValues, remove: removeValues } = useContentById(contentId ? contentId.toString() : undefined, undefined);
@@ -141,20 +142,20 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                 // Create Content
                                 if (!contentId) {
                                    const result = await Axios.post<IValues>(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}`, valuesToSend);
-                                    notify({type: "NEW", notification: {
+                                    notify({
                                         title: configuration.entity.label,
                                         message: `Saved a new entry`,
-                                    }});
+                                    });
                                     setContentId({contentId: result.data._hid.toString()});
                                 }
 
                                 // update content
                                 if (contentId) {
                                     await Axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
-                                    notify({type: "NEW", notification: {
+                                    notify({
                                         title: configuration.entity.label,
                                         message: `Updated data`,
-                                    }});
+                                    });
                                     removeValues();
                                 }
                             } catch (e: any) {
