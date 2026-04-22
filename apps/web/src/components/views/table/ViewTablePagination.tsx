@@ -1,6 +1,7 @@
 import { Box, IconButton, TablePagination } from "@mui/material";
 import { useT } from "../../translation/Translation";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewQueryAtom, viewDataAtom, setViewQueryAtom } from "../ViewContext";
 import FirstPageIcon from '@mui/icons-material/FirstPage';
 import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight';
@@ -74,24 +75,23 @@ function TablePaginationActions(props: TablePaginationActionsProps) {
 
 export default function ViewTablePagination () {
     const t = useT();
-    const { query, data } = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const query = useAtomValue(viewQueryAtom);
+    const data = useAtomValue(viewDataAtom);
+    const setQuery = useSetAtom(setViewQueryAtom);
 
     const limit = query.limit ? query.limit : 999999;
     const skip = query.skip ? query.skip : 0;
 
     const onPageChange = (event: React.MouseEvent<HTMLButtonElement> | null, newPage: number) => { 
-        dispatchViewState({type: "SET_QUERY", query: {skip: newPage * limit}}) 
+        setQuery({skip: newPage * limit})
     }
 
     const onRowsPerPageChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>,) => {
         const newLimit = parseInt(event.target.value, 10);
-        dispatchViewState({
-            type: "SET_QUERY", 
-            query: {
-                skip: 0,
-                limit: newLimit,
-            }}) 
+        setQuery({
+            skip: 0,
+            limit: newLimit,
+        })
     }
 
     return  <TablePagination

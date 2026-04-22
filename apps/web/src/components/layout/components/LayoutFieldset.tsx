@@ -6,7 +6,8 @@ import IconButton from '@mui/material/IconButton';
 import { Box, Chip, Typography, type TypographyOwnProps } from "@mui/material";
 import { useEffect,  useMemo,  useState } from "react";
 import T from "../../translation/Translation";
-import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from "../LayoutFormInfoContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from "../LayoutFormInfoContext";
 import { useFormState } from "../../forms/formContext/FormContext";
 
 interface ExpandMoreProps extends IconButtonProps {
@@ -34,10 +35,10 @@ type Props = {
 
 export default function LayoutFieldset(props: Props) {
 
-    const dispatch = useLayoutFormInfoDispatch();
-    
+    const parentAddPath = useSetAtom(addPathAtom);
+
     return <FormLayoutFormInfoProvider onDispatch={(action) => {
-        setTimeout(() => dispatch(action), 10);
+        if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
     }}>
         <Fieldset {...props} />
     </FormLayoutFormInfoProvider>
@@ -46,7 +47,7 @@ export default function LayoutFieldset(props: Props) {
 function Fieldset(props: Props) {
     const {children, label, collapsed} = props;
     
-    const { childrenFieldPath } = useLayoutFormInfo();
+    const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
     const data = useFormState();
     const errors: number = useMemo(() => {
         let errors = 0;

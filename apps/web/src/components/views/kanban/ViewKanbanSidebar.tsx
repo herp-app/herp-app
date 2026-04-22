@@ -6,7 +6,8 @@ import axios from "axios";
 import Config from "../../../Config";
 import { Box, Grid, Skeleton } from "@mui/material";
 import Form from "../../forms/Form";
-import { useViewState } from "../ViewContext";
+import { useAtomValue } from "jotai";
+import { viewConfigAtom } from "../ViewContext";
 import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
 import useContentById from "../../../utils/useContentById";
@@ -24,7 +25,7 @@ export default function ViewKanbanSidebar (props: Props) {
     const actionRef = useRef<FormActionRef>(null);
     const [saveStatus, setSaveStatus] = useState<"unsaved" | "saving" | "saved">("saved");
     const changeTimeout = useRef<NodeJS.Timeout>();
-    const { configuration: viewConfiguration } = useViewState();
+    const viewConfiguration = useAtomValue(viewConfigAtom);
     const {data: loadedValues} = useContentById(contentId);
 
     // Clear timeout when unmounting

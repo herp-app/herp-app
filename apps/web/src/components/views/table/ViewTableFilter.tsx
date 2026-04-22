@@ -7,7 +7,8 @@ import { omit } from "lodash";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getUntrackedObject } from "react-tracked";
 import FilterWidgetComponent from "../../filter/FilterWidget";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewQueryAtom, setViewQueryAtom } from "../ViewContext";
 
 type Props = {
     filterSchema: IFilter;
@@ -16,9 +17,9 @@ type Props = {
 
 export default function ViewTableFilter(props: Props) {
     const {filterSchema, filterAddons} = props;
-    const dispatchViewState = useViewDispatch();
-    const viewState = useViewState();
-    const filterDefault = getUntrackedObject(viewState.query.filter);
+    const setQuery = useSetAtom(setViewQueryAtom);
+    const query = useAtomValue(viewQueryAtom);
+    const filterDefault = getUntrackedObject(query.filter);
     //@ts-ignore // do not know hot wo proper type this in IFilter
     const [search, setSearch] = useState(filterDefault?.fields?.$text?.$search ? filterDefault.fields.$text.$search : "");
     const changeTimeout = useRef<NodeJS.Timeout>();
@@ -53,12 +54,9 @@ export default function ViewTableFilter(props: Props) {
             }
         }
         
-        dispatchViewState({
-            type: "SET_QUERY",
-            query: {
-                skip: 0,
-                filter: (Object.keys(filterToSet).length > 0) ? filterToSet : undefined,
-            }
+        setQuery({
+            skip: 0,
+            filter: (Object.keys(filterToSet).length > 0) ? filterToSet : undefined,
         });
     }
 

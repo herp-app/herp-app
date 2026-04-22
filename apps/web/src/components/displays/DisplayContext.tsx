@@ -1,40 +1,34 @@
-import React from 'react';
-import { createContainer } from 'react-tracked';
-import {produce} from "immer";
+import React, { useRef } from 'react';
+import { atom, useSetAtom } from 'jotai';
+import { ScopeProvider } from 'jotai-scope';
 import type { IDisplayState, ISchema, IValues, LayoutField } from 'herp-types';
 
-export type DisplayStateActions = {
-    type: "SET_LAYOUT";
- };
+export const displayStateAtom = atom<IDisplayState>(undefined as unknown as IDisplayState);
+displayStateAtom.debugLabel = 'Display';
 
-const reducer = (state: IDisplayState , action: DisplayStateActions) => {
-    const newState = produce(state, draftState => {
-        switch (action.type) {
-            case "SET_LAYOUT":
+const scopedAtoms = [displayStateAtom];
 
-                break;
-        }
-    });
-    return newState;
-};
-
-
-export const {
-    Provider: DisplayProvider,
-    useTrackedState: useDisplayState,
-    useUpdate: useDisplayDispatch,
-} = createContainer<IDisplayState, (action: DisplayStateActions) => any, {
+type DisplayProviderProps = {
     schema: ISchema;
     values: IValues;
     layouts?: LayoutField;
-}>((props) => {
-    const { schema, values, layouts } = props;
+    children: React.ReactNode;
+};
 
-    const state: IDisplayState = {
-        schema,
-        values,
-        layouts,
+export function DisplayProvider(props: DisplayProviderProps) {
+    return (
+        <ScopeProvider atoms={scopedAtoms}>
+            <DisplayProviderInner {...props} />
+        </ScopeProvider>
+    );
+}
+
+function DisplayProviderInner({ schema, values, layouts, children }: DisplayProviderProps) {
+    const setState = useSetAtom(displayStateAtom);
+    const initialized = useRef(false);
+    if (!initialized.current) {
+        initialized.current = true;
+        setState({ schema, values, layouts });
     }
-
-    return React.useReducer(reducer, state);
-});
+    return <>{children}</>;
+}

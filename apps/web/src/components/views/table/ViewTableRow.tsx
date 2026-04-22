@@ -3,7 +3,8 @@ import { Checkbox, TableCell, TableRow } from "@mui/material";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
 import useTabNavigate from "../../../app/tabs/useTabNavigate";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewConfigAtom, viewSelectedAtom, selectViewItemAtom } from "../ViewContext";
 import ViewTableRowActions from "./ViewTableRowActions";
 
 type Props = {
@@ -14,15 +15,13 @@ type Props = {
 
 export default function ViewTableRow(props: Props) {
     const {view, table, row,  onSelect, disableActions } = props;
-    const {configuration, selected} = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const configuration = useAtomValue(viewConfigAtom);
+    const selected = useAtomValue(viewSelectedAtom);
+    const selectItem = useSetAtom(selectViewItemAtom);
     const {go} = useTabNavigate();
 
     const rowSelect = (id: string) => {
-        dispatchViewState({
-            type: "SELECT",
-            id
-        });
+        selectItem(id);
     }
 
     const onClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {

@@ -1,7 +1,7 @@
 import type { IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
 import React, { useMemo, useRef } from 'react';
-import { createContainer } from 'react-tracked';
-import {produce} from "immer";
+import { atom, useAtomValue, useSetAtom } from 'jotai';
+import { ScopeProvider } from 'jotai-scope';
 import * as _ from "lodash";
 import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
@@ -10,193 +10,227 @@ import useSystemEvents from '../../utils/socket/useSystemEvents';
 
 const localStorageKey = "views";
 
-// Some context actions not needed for collaboration
-export type ViewStateActions = {
-    type: "SET_DATA";
-    data: IViewState["data"];
-} | {
-    type: "SET_SETTINGS";
-    settings: IViewState["settings"];
-} | {
-    type: "SET_DATA_ITEM";
-    data: IValues;
-} | {
-    type: "KANBAN_SET_INDEX";
+// --- State Atoms (scoped per ViewProvider via ScopeProvider) ---
+
+export const viewDataAtom = atom<IViewState["data"]>({ data: [], length: 0 });
+viewDataAtom.debugLabel = 'View:data';
+
+export const viewDataFetchingAtom = atom(false);
+viewDataFetchingAtom.debugLabel = 'View:dataFetching';
+
+export const viewQueryAtom = atom<IQuery>({});
+viewQueryAtom.debugLabel = 'View:query';
+
+export const viewSelectedAtom = atom<string[]>([]);
+viewSelectedAtom.debugLabel = 'View:selected';
+
+export const viewSettingsAtom = atom<IViewState["settings"]>({});
+viewSettingsAtom.debugLabel = 'View:settings';
+
+/** Read-only configuration from Props -- never changes after init */
+export const viewConfigAtom = atom<IView>(undefined as unknown as IView);
+viewConfigAtom.debugLabel = 'View:config';
+
+// --- localStorage persist helper ---
+
+function persistViewToLocalStorage(configHid: string, query: IQuery, settings: IViewState["settings"]) {
+    const views = JSON.parse(localStorage.getItem(localStorageKey) ?? "{}") as Record<string, ViewLocalSave>;
+    localStorage.setItem(localStorageKey, JSON.stringify({
+        ...views,
+        [configHid]: { query, settings },
+    }));
+}
+
+// --- Action Atoms ---
+
+/** Set data from fetch result. Applies kanban sort if applicable. */
+export const setViewDataAtom = atom(null, (get, set, data: IViewState["data"]) => {
+    const config = get(viewConfigAtom);
+    const query = get(viewQueryAtom);
+
+    // When kanban orderFieldName is known then resort the request to use orderField values. This is independent to the set sorting.
+    const orderFieldNameKanban = getKanbanOrderFieldName(config);
+    if (orderFieldNameKanban && query?.sort && data && query.sort[orderFieldNameKanban]) {
+        data = {
+            ...data,
+            data: [...data.data].sort((a, b) => Number(a[orderFieldNameKanban]) - Number(b[orderFieldNameKanban])),
+        };
+    }
+
+    set(viewDataAtom, data);
+    set(viewDataFetchingAtom, false);
+});
+setViewDataAtom.debugLabel = 'View:setData';
+
+/** Update a single item in the data array */
+export const setViewDataItemAtom = atom(null, (get, set, itemData: IValues) => {
+    const current = get(viewDataAtom);
+    if (!current) return;
+    const indexToChange = current.data.findIndex(entry => entry._hid === itemData._hid);
+    if (indexToChange >= 0) {
+        const newData = [...current.data];
+        newData[indexToChange] = { ...newData[indexToChange], ...itemData };
+        set(viewDataAtom, { ...current, data: newData });
+    }
+    set(viewDataFetchingAtom, false);
+});
+setViewDataItemAtom.debugLabel = 'View:setDataItem';
+
+/** Kanban: reorder card within/across columns */
+export const kanbanSetIndexAtom = atom(null, (get, set, action: {
     item: IValues;
     toIndex?: number;
     column?: string;
-    place?: "above" | "below"
-} | {
-    type: "SELECT";
-    id: string;
-} | {
-    type: "SELECTION_CLEAR";
-} | {
-    type: "SET_QUERY";
-    query: Partial<IViewState["query"]>;
-};
+    place?: "above" | "below";
+}) => {
+    const current = get(viewDataAtom);
+    const config = get(viewConfigAtom);
+    if (!current) return;
 
+    const orderFieldName = getKanbanOrderFieldName(config);
+    const columnFieldName = getKanbanColumnFieldName(config);
+    let dataItems = [...current.data.map(d => ({ ...d }))];
 
-const reducer = (state: IViewState , action: ViewStateActions) => {
-    const saveToLocalStorage = (draftState: IViewState) => {
-        // save query to local storage
-        const views = JSON.parse(localStorage.getItem(localStorageKey) ? String(localStorage.getItem(localStorageKey)) : "{}") as {[keys: string] : ViewLocalSave};
-        localStorage.setItem(localStorageKey, JSON.stringify({
-            ...views,
-            [draftState.configuration._hid.toString()]: {
-                query: draftState.query,
-                settings: draftState.settings,
-            },
-        }));
-    };
-    
+    if (action.place && orderFieldName) {
+        const oldIndex = Number(action.item[orderFieldName]);
+        const toIndex = action.toIndex !== undefined ? action.toIndex
+            // get last index of a column when no toIndex is given
+            : action.column && columnFieldName && dataItems.length > 0 && dataItems.filter(item => item[columnFieldName] === action.column).length > 0 ? Number(dataItems.filter(item => item[columnFieldName] === action.column).sort((a, b) => Number(b[orderFieldName]) - Number(a[orderFieldName]))[0][orderFieldName])
+            // keep index
+            : oldIndex;
+        const direction = oldIndex > toIndex ? 1 : -1;
+        const indexToSet = direction > 0 && action.place === "below" ? toIndex + 1
+            : direction < 0 && action.place === "above" ? toIndex - 1
+            : toIndex;
+        const upperIndex = Math.max(oldIndex ? oldIndex : dataItems.length, indexToSet);
+        const lowerIndex = Math.min(oldIndex ? oldIndex : dataItems.length, indexToSet);
 
-    const newState = produce<IViewState>(state, draftState => {
-        switch (action.type) {
-            case "SELECT":
-                // Kanban is only maxSelect 1
-                if (state.configuration.viewType.kanban) {
-                    _.set(draftState, "configuration.selection.maxSelect", 1);
-                }
+        for (const dataItem of dataItems) {
+            if (oldIndex === indexToSet) continue;
+            const currentItemIndex = Number(dataItem[orderFieldName]);
 
-                // Others follows the configuration
-                const index = draftState.selected.findIndex(item => item === action.id);
-                if (index >= 0) {
-                    draftState.selected.splice(index, 1);
-                } else {
-                    if (draftState.configuration?.selection?.maxSelect) {
-                        const max = draftState.configuration.selection.maxSelect;
-                        if (draftState.selected.length >= max) {
-                            draftState.selected.splice(0, draftState.selected.length - max + 1); // + 1 is the slot for the new selected pushed afterwards
-                        }
-                    }
-                    draftState.selected.push(action.id);
-                }
-                break;
-            case "SELECTION_CLEAR":
-                draftState.selected = [];
-                break;
-            case "SET_SETTINGS":
-                draftState.settings = {
-                    ...draftState.settings ? draftState.settings : {}, 
-                    ...action.settings,
-                };
-                saveToLocalStorage(draftState);
-                break;
-            case "SET_DATA":
-                draftState.data = action.data;
-
-                // When kanban orderFieldName is known then resort the request to use orderField values. This is independent to the set sorting.
-                const orderFieldNameKanban = getKanbanOrderFieldName(state.configuration);
-                if (orderFieldNameKanban && draftState?.query?.sort && draftState.data && action.data && draftState.query.sort[orderFieldNameKanban]) {
-                    draftState.data.data = [...action.data.data].sort((a, b) => Number(a[orderFieldNameKanban]) - Number(b[orderFieldNameKanban]));
-                }
-
-                draftState.dataFetching = false;
-                break;
-            case "SET_DATA_ITEM":
-                if (!state.data || !draftState.data) {
-                    return;
-                }
-               const indexToChange = state.data.data.findIndex(entry => entry._hid === action.data._hid);
-               if (indexToChange) {
-                            draftState.data.data[indexToChange] = {
-                                ...draftState.data.data[indexToChange],
-                                ...action.data,
-                            };
-                };
-                draftState.dataFetching = false;
-                break;
-            case "KANBAN_SET_INDEX":
-                if (!state.data || !draftState.data) {
-                    return;
-                }
-
-                const orderFieldName = getKanbanOrderFieldName(state.configuration);
-                const columnFieldName = getKanbanColumnFieldName(state.configuration);
-
-                if (action.place && orderFieldName) {  
-                    const oldIndex = Number(action.item[orderFieldName]);
-                    const toIndex = action.toIndex !== undefined ? action.toIndex 
-                                                    // get last index of a column when no toIndex is given
-                                                    : action.column && columnFieldName && draftState.data.data.length > 0 && draftState.data.data.filter(item => item[columnFieldName] === action.column).length > 0 ? Number(draftState.data.data.filter(item => item[columnFieldName] === action.column).sort((a, b) => Number(b[orderFieldName]) - Number(a[orderFieldName]))[0][orderFieldName])
-                                                    // keep index
-                                                    : oldIndex;
-                    const direction = oldIndex > toIndex ? 1 : -1;
-                    const indexToSet = direction > 0 && action.place === "below" ? toIndex + 1
-                                                    : direction < 0 && action.place === "above" ? toIndex - 1
-                                                    : toIndex;
-                    const upperIndex = Math.max(oldIndex ? oldIndex : draftState.data.data.length, indexToSet);
-                    const lowerIndex = Math.min(oldIndex ? oldIndex : draftState.data.data.length, indexToSet);
-
-                    for (const dataItem of draftState.data.data) {
-                        if (oldIndex === indexToSet) {
-                            continue;
-                        }
-
-                        const currentItemIndex = Number(dataItem[orderFieldName]);
-
-                        // Move all cards in between
-                        if (currentItemIndex >= lowerIndex && currentItemIndex <= upperIndex) {
-                            dataItem[orderFieldName] = Number(dataItem[orderFieldName]) + direction;
-                        }
-
-                        if (dataItem._hid === action.item._hid) {
-                            dataItem[orderFieldName] = indexToSet;
-                        }
-                    }
-
-                }
-
-                for (const dataItem of draftState.data.data) {
-                    if (action.column && columnFieldName && dataItem._hid === action.item._hid) {
-                        dataItem[columnFieldName] = action.column;
-                    }
-                }
-                // Sort the new indexes when query has the orderFieldName as sort criteria
-                if (orderFieldName && draftState?.query?.sort && draftState.query.sort[orderFieldName] ) {
-                    draftState.data.data.sort((a, b) => Number(a[orderFieldName]) - Number(b[orderFieldName]));
-                }
-
-                draftState.dataFetching = false;
-                break;
-            case "SET_QUERY":
-                let newQuery: IViewState["query"] = {
-                    ...state.query,
-                    ...action.query,
-                };
-
-                // remove filter when key exists but is undefined
-                if (action.query.hasOwnProperty("filter") && action.query.filter === undefined) delete newQuery.filter;
-
-                if (!_.isEqual(state.query, newQuery)) {
-                    draftState.dataFetching = true;
-                    draftState.query = newQuery;
-                    state.refetch(newQuery);
-                }
-
-                saveToLocalStorage(draftState);
-                break;
+            // Move all cards in between
+            if (currentItemIndex >= lowerIndex && currentItemIndex <= upperIndex) {
+                dataItem[orderFieldName] = Number(dataItem[orderFieldName]) + direction;
+            }
+            if (dataItem._hid === action.item._hid) {
+                dataItem[orderFieldName] = indexToSet;
+            }
         }
-    });
+    }
 
-    return newState;
-};
+    for (const dataItem of dataItems) {
+        if (action.column && columnFieldName && dataItem._hid === action.item._hid) {
+            dataItem[columnFieldName] = action.column;
+        }
+    }
 
+    // Sort the new indexes when query has the orderFieldName as sort criteria
+    const query = get(viewQueryAtom);
+    if (orderFieldName && query?.sort && query.sort[orderFieldName]) {
+        dataItems.sort((a, b) => Number(a[orderFieldName]) - Number(b[orderFieldName]));
+    }
 
-export const {
-    Provider: ViewProvider,
-    useTrackedState: useViewState,
-    useUpdate: useViewDispatch,
-} = createContainer<IViewState, (action: ViewStateActions) => any, { 
+    set(viewDataAtom, { ...current, data: dataItems });
+    set(viewDataFetchingAtom, false);
+});
+kanbanSetIndexAtom.debugLabel = 'View:kanbanSetIndex';
+
+/** Set query + persist to localStorage. Refetch happens automatically via liveQuery -> useContent. */
+export const setViewQueryAtom = atom(null, (get, set, queryPatch: Partial<IQuery>) => {
+    const currentQuery = get(viewQueryAtom);
+    let newQuery: IQuery = { ...currentQuery, ...queryPatch };
+
+    // remove filter when key exists but is undefined
+    if (queryPatch.hasOwnProperty("filter") && queryPatch.filter === undefined) delete newQuery.filter;
+
+    if (!_.isEqual(currentQuery, newQuery)) {
+        set(viewQueryAtom, newQuery);
+        set(viewDataFetchingAtom, true);
+
+        const config = get(viewConfigAtom);
+        const settings = get(viewSettingsAtom);
+        persistViewToLocalStorage(config._hid.toString(), newQuery, settings);
+    }
+});
+setViewQueryAtom.debugLabel = 'View:setQuery';
+
+/** Toggle selection of a single item */
+export const selectViewItemAtom = atom(null, (get, set, id: string) => {
+    const config = get(viewConfigAtom);
+    const current = [...get(viewSelectedAtom)];
+
+    // Kanban is only maxSelect 1
+    const maxSelect = config.viewType.kanban ? 1 : config.selection?.maxSelect;
+
+    const index = current.indexOf(id);
+    if (index >= 0) {
+        current.splice(index, 1);
+    } else {
+        if (maxSelect && current.length >= maxSelect) {
+            current.splice(0, current.length - maxSelect + 1); // + 1 is the slot for the new selected pushed afterwards
+        }
+        current.push(id);
+    }
+    set(viewSelectedAtom, current);
+});
+selectViewItemAtom.debugLabel = 'View:select';
+
+/** Clear all selections */
+export const clearViewSelectionAtom = atom(null, (_get, set) => {
+    set(viewSelectedAtom, []);
+});
+clearViewSelectionAtom.debugLabel = 'View:clearSelection';
+
+/** Set view settings + persist to localStorage */
+export const setViewSettingsAtom = atom(null, (get, set, newSettings: IViewState["settings"]) => {
+    const current = get(viewSettingsAtom);
+    set(viewSettingsAtom, { ...current, ...newSettings });
+
+    const config = get(viewConfigAtom);
+    const query = get(viewQueryAtom);
+    persistViewToLocalStorage(config._hid.toString(), query, { ...current, ...newSettings });
+});
+setViewSettingsAtom.debugLabel = 'View:setSettings';
+
+// --- All atoms that must be scoped per ViewProvider instance ---
+
+const scopedAtoms = [
+    viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom,
+    viewSettingsAtom, viewConfigAtom,
+    setViewDataAtom, setViewDataItemAtom, kanbanSetIndexAtom,
+    setViewQueryAtom, selectViewItemAtom, clearViewSelectionAtom, setViewSettingsAtom,
+];
+
+// --- Provider (scoped via jotai-scope -- global atoms like tabAtom remain accessible) ---
+
+type ViewProviderProps = {
     data?: IViewState["data"];
     query?: Partial<IViewState["query"]>;
     configuration: IView;
     selected?: IViewState["selected"];
     requestPath?: string;
-}>((props) => {
-    const { configuration, selected, requestPath } = props;
+    children: React.ReactNode;
+};
+
+export function ViewProvider(props: ViewProviderProps) {
+    return (
+        <ScopeProvider atoms={scopedAtoms}>
+            <ViewProviderInner {...props} />
+        </ScopeProvider>
+    );
+}
+
+function ViewProviderInner({ data: propData, query: propQuery, configuration, selected, requestPath, children }: ViewProviderProps) {
     const loadedIds = useRef<Array<string>>([]);
+    const setData = useSetAtom(setViewDataAtom);
+    const setConfig = useSetAtom(viewConfigAtom);
+    const setDataAtom = useSetAtom(viewDataAtom);
+    const setFetching = useSetAtom(viewDataFetchingAtom);
+    const setQuery = useSetAtom(viewQueryAtom);
+    const setSelected = useSetAtom(viewSelectedAtom);
+    const setSettings = useSetAtom(viewSettingsAtom);
+
     const loadedViewData: ViewLocalSave = useMemo(() => {
         const views = JSON.parse(localStorage.getItem(localStorageKey) ? String(localStorage.getItem(localStorageKey)) : "{}") as {[keys: string] : IQuery | ViewLocalSave};
         const resolved = views[configuration._hid.toString()] ? views[configuration._hid.toString()] : {};
@@ -214,34 +248,46 @@ export const {
     }
 
     // generate settings depending on viewType
-    let settings: IViewState["settings"] = {};
+    let defaultSettings: IViewState["settings"] = {};
     if (configuration.viewType.kanban) {
-        settings = {type: "kanbanSettings", scrollColumnsSeparately: true};
+        defaultSettings = {type: "kanbanSettings", scrollColumnsSeparately: true};
     }
     if (configuration.viewType.table) {
-        settings = {type: "tableSettings"};
+        defaultSettings = {type: "tableSettings"};
     }
 
-
-    // Bringing all presets together
-    const query = useRef<IQuery>({
-        ...{
+    // Initialize scoped atoms once
+    const initialized = useRef(false);
+    if (!initialized.current) {
+        initialized.current = true;
+        setConfig(() => configuration);
+        setDataAtom(propData ?? {data: [], length: 0});
+        setFetching(true);
+        setQuery({
             skip: 0,
             limit: 50,
             // populateLevel: 1,
-        },
-        ...defaultQueryByViewType,
-        ...(props.query ? props.query : {}),
-        ...loadedViewData.query,
-    });
+            ...defaultQueryByViewType,
+            ...(propQuery ?? {}),
+            ...loadedViewData.query,
+        });
+        setSelected(selected ?? []);
+        setSettings({
+            ...defaultSettings,
+            ...(loadedViewData.settings ?? {}),
+        });
+    }
+
+    // Read query from scoped atom so useContent gets the latest query after setViewQueryAtom dispatches
+    const liveQuery = useAtomValue(viewQueryAtom);
 
     const {data, isLoading, refetch} = useContent(
-        requestPath ? "/" + requestPath : undefined, 
-        query.current,
+        requestPath ? "/" + requestPath : undefined,
+        liveQuery,
         {
-            onSuccess: (data) => {
-                dispatch({type: "SET_DATA", data: data});
-                loadedIds.current = data.data.map(item => item._hid.toString());
+            onSuccess: (fetchedData) => {
+                setData(fetchedData);
+                loadedIds.current = fetchedData.data.map((item: IValues) => item._hid.toString());
             },
         }
     );
@@ -253,22 +299,5 @@ export const {
         }
     });
 
-    const state: IViewState = {
-        data: props.data ? props.data : data ? data : {data: [], length: 0},
-        configuration,
-        dataFetching: isLoading,
-        query: query.current,
-        selected: selected ? selected :  [],
-        settings: {
-            ...settings,
-            ...loadedViewData.settings ? loadedViewData.settings : {},
-        },
-        refetch: (q: IQuery) => {
-            query.current = q;
-            refetch();
-        },
-    }
-    const [liveState, dispatch] = React.useReducer(reducer, state);
-
-    return [liveState, dispatch];
-});
+    return <>{children}</>;
+}

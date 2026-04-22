@@ -1,7 +1,8 @@
 import type { IFieldBlock, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import HtmlComment from '../../../../utils/HtmlComment';
-import { useDisplayState } from '../../../displays/DisplayContext';
+import { useAtomValue } from 'jotai';
+import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import T from '../../../translation/Translation';
 
@@ -12,7 +13,7 @@ interface IFieldBlockDefaultWidgetConfiguration extends IValues {
 
 function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock, IFieldWidget<IFieldBlockDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const { layouts } = useDisplayState();
+    const { layouts } = useAtomValue(displayStateAtom);
 
     return <div>
         <HtmlComment text={`Display Widget: FieldBlockContent ${field._hid.toString()} `} />

@@ -1,6 +1,7 @@
 import type { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "herp-types";
 import ViewTableFilter from "../table/ViewTableFilter";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewSelectedAtom, viewSettingsAtom, clearViewSelectionAtom } from "../ViewContext";
 import ViewKanbanBoard from "./ViewKanbanBoard";
 import ViewKanbanSidebar from "./ViewKanbanSidebar";
 import SidebarRight from "../../../ui/SidebarRight";
@@ -32,9 +33,10 @@ export default function ViewKanban(props: Props) {
 
 function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
     const {kanban, view} = props;
-    const {selected, settings} = useViewState();
+    const selected = useAtomValue(viewSelectedAtom);
+    const settings = useAtomValue(viewSettingsAtom);
     const open = selected.length === 1 ? true : false;
-    const dispatchViewState = useViewDispatch();
+    const clearSelection = useSetAtom(clearViewSelectionAtom);
     const scrollColumnsSeparately = settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true;
     const editForm = kanban.editForm;
     const contentId = selected.length === 1 ? selected[0] : undefined;
@@ -59,7 +61,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
                     entity={view.entity}
                     contentId={contentId}
                     handleClose={() => {
-                        dispatchViewState({type: "SELECTION_CLEAR",});
+                        clearSelection();
                     }}
                 />}
             </>}

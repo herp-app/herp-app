@@ -2,7 +2,8 @@ import type { IValues, IViewKanban, IViewProps } from "herp-types";
 import { Box, Skeleton } from "@mui/material"
 import React, { useMemo, useRef } from "react";
 import Display from "../../displays/Display";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewDataAtom, viewConfigAtom, viewDataFetchingAtom, viewQueryAtom, kanbanSetIndexAtom } from "../ViewContext";
 import ViewKanbanCard from "./ViewKanbanCard";
 import ViewKanbanColumn from "./ViewKanbanColumn";
 import ViewKanbanItemActions from "./ViewKanbanItemActions";
@@ -18,8 +19,11 @@ type Props = {
 
 export default function ViewKanbanBoard(props: Props) {
     const { kanban, disableActions, scrollColumnsSeparately, orderFieldKey } = props;
-    const {data, configuration, dataFetching, query } = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const data = useAtomValue(viewDataAtom);
+    const configuration = useAtomValue(viewConfigAtom);
+    const dataFetching = useAtomValue(viewDataFetchingAtom);
+    const query = useAtomValue(viewQueryAtom);
+    const kanbanSetIndex = useSetAtom(kanbanSetIndexAtom);
     const customOrderMode = !!(query.sort && query.sort[orderFieldKey]);
     const columns: Array<{name: string; label: string}> = Object.entries(kanban.columns.items).map(([name, label]) => ({name, label}));
     const movingDirection = useRef<{index: number, direction: "up" | "down", column: string}>();
@@ -39,8 +43,7 @@ export default function ViewKanbanBoard(props: Props) {
 
     const moveCard = (change: {item: IValues, toColumn: string}) => {
         const {item, toColumn} = change;
-                dispatchViewState({
-                    type: "KANBAN_SET_INDEX",
+                kanbanSetIndex({
                     toIndex: movingDirection.current?.column === toColumn ? movingDirection.current.index : undefined,
                     column: toColumn,
                     item: {...item},

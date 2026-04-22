@@ -1,6 +1,6 @@
-import { useReducer } from 'react';
-import { createContainer } from 'react-tracked';
-import produce from 'immer';
+import React from 'react';
+import { atom, useSetAtom } from 'jotai';
+import { ScopeProvider } from 'jotai-scope';
 
 export interface ILayoutFormInfos {
     childrenFieldPath: Array<string>;
@@ -16,49 +16,61 @@ type ActionRemovePath = {
     pathId: string;
 }
 
-type Actions = ActionAddPath
-                        | ActionRemovePath;
+type Actions = ActionAddPath | ActionRemovePath;
 
-let initialState: ILayoutFormInfos  = {
-    childrenFieldPath: [],
-}
+export const layoutFormInfoAtom = atom<ILayoutFormInfos>({ childrenFieldPath: [] });
+layoutFormInfoAtom.debugLabel = 'LayoutFormInfo';
 
-const reducer = (state: ILayoutFormInfos, action: Actions, onDispatch?: (action: Actions) => any) => {
-        
-    const newState = produce(state, (draft) => {
-        switch (action.type) {
-            case "ADD_PATH":
-                if (!draft.childrenFieldPath.includes(action.pathId)) {
-                    draft.childrenFieldPath.push(action.pathId);
-                    if (onDispatch) onDispatch(action);
-                }
-                break;
-                
-            case "REMOVE_PATH":
-                if (draft.childrenFieldPath.includes(action.pathId)) {
-                    draft.childrenFieldPath.splice(draft.childrenFieldPath.indexOf(action.pathId), 1);
-                    if (onDispatch) onDispatch(action);
-                }
-                break;
-        }
-    });
-    return newState;
+/** Callback ref atom -- set by the Provider, read by action atoms.
+ *  Wrapped in object because atom(fn) creates a read-only derived atom. */
+const onDispatchAtom = atom<{ fn?: (action: Actions) => void }>({});
+
+export const addPathAtom = atom(null, (get, set, pathId: string) => {
+    const current = get(layoutFormInfoAtom);
+    if (!current.childrenFieldPath.includes(pathId)) {
+        set(layoutFormInfoAtom, {
+            childrenFieldPath: [...current.childrenFieldPath, pathId],
+        });
+        const onDispatch = get(onDispatchAtom).fn;
+        if (onDispatch) onDispatch({ type: "ADD_PATH", pathId });
+    }
+});
+addPathAtom.debugLabel = 'LayoutFormInfo:addPath';
+
+export const removePathAtom = atom(null, (get, set, pathId: string) => {
+    const current = get(layoutFormInfoAtom);
+    if (current.childrenFieldPath.includes(pathId)) {
+        set(layoutFormInfoAtom, {
+            childrenFieldPath: current.childrenFieldPath.filter(p => p !== pathId),
+        });
+        const onDispatch = get(onDispatchAtom).fn;
+        if (onDispatch) onDispatch({ type: "REMOVE_PATH", pathId });
+    }
+});
+removePathAtom.debugLabel = 'LayoutFormInfo:removePath';
+
+const scopedAtoms = [layoutFormInfoAtom, onDispatchAtom, addPathAtom, removePathAtom];
+
+type FormLayoutFormInfoProviderProps = {
+    onDispatch?: (action: Actions) => void;
+    children: React.ReactNode;
 };
 
-export const {
-    Provider: FormLayoutFormInfoProvider,
-    useTrackedState: useLayoutFormInfo,
-    useUpdate: useLayoutFormInfoDispatch,
-} = createContainer<
-    ILayoutFormInfos,
-    (action: Actions) => any,
-    {
-        onDispatch?: (action: Actions) => any,
-    }
->((props) => {
-    const reducerWrapper = (state: ILayoutFormInfos, action: Actions) => {
-        return reducer(state, action, props.onDispatch);
-    }
-    
-    return useReducer(reducerWrapper, initialState);
-});
+export function FormLayoutFormInfoProvider(props: FormLayoutFormInfoProviderProps) {
+    return (
+        <ScopeProvider atoms={scopedAtoms}>
+            <FormLayoutFormInfoProviderInner {...props} />
+        </ScopeProvider>
+    );
+}
+
+function FormLayoutFormInfoProviderInner({ onDispatch, children }: FormLayoutFormInfoProviderProps) {
+    const setOnDispatch = useSetAtom(onDispatchAtom);
+
+    // Keep onDispatch callback in sync
+    React.useEffect(() => {
+        setOnDispatch({ fn: onDispatch });
+    }, [onDispatch, setOnDispatch]);
+
+    return <>{children}</>;
+}

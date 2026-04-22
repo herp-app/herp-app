@@ -5,7 +5,8 @@ import { useFormDispatch, useFormState } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
 import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
 import { useEffect } from "react";
-import { useLayoutFormInfoDispatch } from "../../layout/LayoutFormInfoContext";
+import { useSetAtom } from "jotai";
+import { addPathAtom } from "../../layout/LayoutFormInfoContext";
 import FieldReferenceUser from "../../fields/inputWidgets/reference/FieldReferenceUser";
 import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
 import { Box } from "@mui/material";
@@ -73,7 +74,7 @@ type PropsRenderer = {
     );
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const dispatch = useFormDispatch();
-    const layoutFormInfoDispatch = useLayoutFormInfoDispatch();
+    const addPath = useSetAtom(addPathAtom);
     const effectiveWidget = widget ?? field.defaultInputWidget;
 
     // Send Value Change to Context
@@ -116,7 +117,7 @@ type PropsRenderer = {
 
 
     useEffect(() => {
-        layoutFormInfoDispatch({type: "ADD_PATH", pathId: path.join(".")});
+        addPath(path.join("."));
     });
 
 

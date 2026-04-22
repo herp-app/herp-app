@@ -2,7 +2,8 @@ import type { ILayoutTabsData } from 'herp-types';
 import React, { useEffect, useState } from 'react';
 import { getUntrackedObject } from 'react-tracked';
 import { LayoutTabsRaw } from '../layout/components/LayoutTabs';
-import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from './LayoutFormInfoContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from './LayoutFormInfoContext';
 import { useFormState } from '../forms/formContext/FormContext';
 import LayoutRegion from './LayoutRegion';
 
@@ -12,7 +13,7 @@ type Props = {
 };
 
 export default function LayoutTabs({ data, slotMap }: Props) {
-    const dispatch = useLayoutFormInfoDispatch();
+    const parentAddPath = useSetAtom(addPathAtom);
     const untrackedData = getUntrackedObject(data) ?? data;
     const tabs = untrackedData.props.tabs;
     const [tabButtons, setTabButtons] = useState(() =>
@@ -27,7 +28,7 @@ export default function LayoutTabs({ data, slotMap }: Props) {
                 label: tab.label,
                 children: (
                     <FormLayoutFormInfoProvider onDispatch={(action) => {
-                        setTimeout(() => dispatch(action), 10);
+                        if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
                     }}>
                         <ErrorCounter onChange={(errorNumber) => {
                             setTabButtons(buttons => {
@@ -46,7 +47,7 @@ export default function LayoutTabs({ data, slotMap }: Props) {
 }
 
 function ErrorCounter(props: { onChange: (number: number) => void }) {
-    const { childrenFieldPath } = useLayoutFormInfo();
+    const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
     const formState = useFormState();
     const [errors, setErrors] = useState(-1);
 

@@ -8,7 +8,7 @@ import useTabNavigate from "../../app/tabs/useTabNavigate";
 
 export default function useMenuItem(menu: IMenu) {
     const menus = useAtomValue(menusAtom);
-    const itemPath = getPathFromMenu(menu, menus);
+    const itemPath = getPathFromMenu(menu, menus) ?? [];
     const {go} = useTabNavigate();
 
     const match = useMatch({

@@ -2,7 +2,8 @@ import type { IEntity, IViewProps, IViewTable } from "herp-types";
 import { TableHead, TableRow, TableSortLabel } from "@mui/material";
 import TableCell, { tableCellClasses } from '@mui/material/TableCell';
 import T from "../../translation/Translation";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewQueryAtom, viewConfigAtom, setViewQueryAtom } from "../ViewContext";
 import { styled } from "@mui/material/styles"
 
 const VisuallyHidden = styled("span")(({theme}) => ({
@@ -35,18 +36,16 @@ type Props = {
 
 export default function ViewTableHead (props: Props) {
     const {table, disableActions, onSelect} = props;
-    const {query, configuration} = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const query = useAtomValue(viewQueryAtom);
+    const configuration = useAtomValue(viewConfigAtom);
+    const setQuery = useSetAtom(setViewQueryAtom);
     const sort = query.sort ? query.sort : {};
 
     const createSortHandler = (property: string, direction: string) => (event: React.MouseEvent<unknown>) => {
-        dispatchViewState({
-            type: "SET_QUERY",
-            query: {
-                skip: 0,
-                sort: {
-                    [property]: direction === "desc" ? -1 : 1,
-                }
+        setQuery({
+            skip: 0,
+            sort: {
+                [property]: direction === "desc" ? -1 : 1,
             }
         })
     };

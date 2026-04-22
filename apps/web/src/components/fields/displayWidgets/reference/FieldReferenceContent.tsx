@@ -5,7 +5,8 @@ import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import useContentById from '../../../../utils/useContentById';
-import { useDisplayState } from '../../../displays/DisplayContext';
+import { useAtomValue } from 'jotai';
+import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import T from '../../../translation/Translation';
 
@@ -21,7 +22,7 @@ function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues
     const [, bundle, entityName] = field.reference.type.split("__");
     const { data: entity} = useConfiguration<IEntity>(`/entities/${bundle}/${entityName}`);
     const {data: content} = useContentById(value && typeof value === "string" ? getHid(value) : undefined, undefined, {staleTime: 1000 * 60 * 5});
-    const { layouts } = useDisplayState();
+    const { layouts } = useAtomValue(displayStateAtom);
 
     // Reset reference when value changes from outside but is populated
     useEffect(() => {

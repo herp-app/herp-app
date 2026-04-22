@@ -2,7 +2,8 @@ import type { ILayoutFieldsetData } from 'herp-types';
 import { useMemo } from 'react';
 import { getUntrackedObject } from 'react-tracked';
 import { LayoutFieldsetRaw } from '../layout/components/LayoutFieldset';
-import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from './LayoutFormInfoContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from './LayoutFormInfoContext';
 import { useFormState } from '../forms/formContext/FormContext';
 import LayoutRegion from './LayoutRegion';
 
@@ -12,14 +13,14 @@ type Props = {
 };
 
 export default function LayoutFieldset({ data, slotMap }: Props) {
-    const dispatch = useLayoutFormInfoDispatch();
+    const parentAddPath = useSetAtom(addPathAtom);
     const untrackedData = getUntrackedObject(data) ?? data;
     const { label } = untrackedData.props;
     const { region } = untrackedData.props;
 
     return (
         <FormLayoutFormInfoProvider onDispatch={(action) => {
-            setTimeout(() => dispatch(action), 10);
+            if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
         }}>
             <FieldsetWithErrors label={label} region={region} slotMap={slotMap} />
         </FormLayoutFormInfoProvider>
@@ -33,7 +34,7 @@ type FieldsetWithErrorsProps = {
 };
 
 function FieldsetWithErrors({ label, region, slotMap }: FieldsetWithErrorsProps) {
-    const { childrenFieldPath } = useLayoutFormInfo();
+    const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
     const formState = useFormState();
 
     const errors: number = useMemo(() => {

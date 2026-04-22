@@ -2,7 +2,8 @@ import type { IView, IViewProps, IViewTable } from "herp-types";
 import { Box, TableBody, TableCell, TableRow } from "@mui/material";
 import { Skeleton } from '@mui/material';
 import T from "../../translation/Translation";
-import { useViewState } from "../ViewContext";
+import { useAtomValue } from "jotai";
+import { viewDataAtom, viewQueryAtom, viewDataFetchingAtom } from "../ViewContext";
 import ViewTableRow from "./ViewTableRow";
 
 type Props = {
@@ -12,7 +13,9 @@ type Props = {
 
 export default function ViewTableBody(props: Props) {
     const {table } = props;
-    const {data, query, dataFetching} = useViewState();
+    const data = useAtomValue(viewDataAtom);
+    const query = useAtomValue(viewQueryAtom);
+    const dataFetching = useAtomValue(viewDataFetchingAtom);
 
     return (
         <TableBody>

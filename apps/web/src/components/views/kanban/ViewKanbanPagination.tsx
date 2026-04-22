@@ -1,6 +1,7 @@
 import { Box, IconButton } from "@mui/material";
 import { useT } from "../../translation/Translation";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewQueryAtom, viewDataAtom, setViewQueryAtom } from "../ViewContext";
 import FirstPageIcon from '@mui/icons-material/FirstPage';
 import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight';
@@ -74,15 +75,16 @@ function KanbanPaginationActions(props: KanbanPaginationActionsProps) {
 
 export default function ViewKanbanPagination () {
     const t = useT();
-    const { query, data } = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const query = useAtomValue(viewQueryAtom);
+    const data = useAtomValue(viewDataAtom);
+    const setQuery = useSetAtom(setViewQueryAtom);
 
     const limit = query.limit ? query.limit : 999999;
     const skip = query.skip ? query.skip : 0;
     const count = data ? data.length : 0;
 
     const onPageChange = (event: React.MouseEvent<HTMLButtonElement> | null, newPage: number) => { 
-        dispatchViewState({type: "SET_QUERY", query: {skip: newPage * limit}}) 
+        setQuery({skip: newPage * limit})
     }
 
     return  <Box sx={{display: "flex", alignItems: "center", }}>

@@ -2,7 +2,8 @@ import type { IValues } from "herp-types";
 import { Box, Card, CardContent} from "@mui/material";
 import { useEffect, useRef } from "react";
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewSelectedAtom, viewConfigAtom, selectViewItemAtom } from "../ViewContext";
 import DragBox from "../../../ui/components/DragBox";
 import { useKanbanDndState } from "./KanbanDndContext";
 
@@ -16,15 +17,13 @@ type Props = {
 export default function ViewKanbanCard(props: Props) {
     const { children, item, column } = props;
     const ref = useRef<HTMLDivElement>(null);
-    const dispatchViewState = useViewDispatch();
-    const {selected, configuration} = useViewState();
+    const selectItem = useSetAtom(selectViewItemAtom);
+    const selected = useAtomValue(viewSelectedAtom);
+    const configuration = useAtomValue(viewConfigAtom);
 
     const cardSelect = (id: string) => {
         if (!configuration.viewType.kanban?.editForm) return;
-        dispatchViewState({
-            type: "SELECT",
-            id
-        });
+        selectItem(id);
     }
 
     const { setNodeRef: setDropRef } = useDroppable({

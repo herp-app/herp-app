@@ -1,7 +1,8 @@
 import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import HtmlComment from '../../../../utils/HtmlComment';
-import { useDisplayState } from '../../../displays/DisplayContext';
+import { useAtomValue } from 'jotai';
+import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import T from '../../../translation/Translation';
 
@@ -11,7 +12,7 @@ interface IFieldDocumentContentWidgetConfiguration extends IValues {
 
 function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentContentWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const { layouts } = useDisplayState();
+    const { layouts } = useAtomValue(displayStateAtom);
 
     if (typeof value !== "object") {
         return null;
