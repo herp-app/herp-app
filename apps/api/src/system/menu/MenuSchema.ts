@@ -114,6 +114,14 @@ export default class MenuSchema extends Schema {
                         type: "Form", 
                     },
                 },
+                custom: {
+                    type: "field",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    name: "custom",
+                    label: "Custom Integration",
+                    description: "A custom identifier for",
+                },
                 delete: {
                     type: "field",
                     fieldType: "referenceMultiple",

@@ -46,6 +46,33 @@ export default function useTabNavigate() {
     const go = (menu: IMenu, item?: { _hid: string }) => {
         const action = cloneAction(menu);
 
+        if (action.custom) {
+            runHooks(() => {
+                const rawTab = getRawTab();
+                // Check if this menu exists in the navStack (pop back)
+                if (rawTab) {
+                    const stackIndex = rawTab.navStack.findIndex(e => e.menuHid === menu._hid);
+                    if (stackIndex !== -1 && stackIndex < rawTab.navStack.length - 1) {
+                        dispatch({ type: "TAB_NAV_BACK", toIndex: stackIndex });
+                        return;
+                    }
+                }
+
+                // Check if target is a descendant of current menu (push)
+                const currentMenuHid = rawTab ? getTabMenuHid(rawTab) : null;
+                const shouldPush = currentMenuHid ? isDirectChildMenu(menu, currentMenuHid) : false;
+
+                dispatch({
+                    type: "TAB_NAVIGATE",
+                    action,
+                    menuHid: menu._hid,
+                    push: shouldPush,
+                    currentResolvedLabel: shouldPush ? rawTab?.label : undefined,
+                });
+            });
+            return;
+        }
+
         if (action.link) {
             runHooks(() => {
                 const rawTab = getRawTab();
@@ -112,6 +139,24 @@ export default function useTabNavigate() {
     };
 
     /**
+     * Navigate the active tab to a custom page identified by `customId`.
+     * Custom pages are hardcoded components (AdminSection, ProfileSection, LogsPage, ...)
+     * rendered by ComponentSelector based on action.custom.
+     *
+     * No matching menu is required -- a synthetic menuHid is used to identify the entry
+     * in the tab's navStack.
+     */
+    const goCustom = (customId: string) => {
+        runHooks(() => {
+            dispatch({
+                type: "TAB_NAVIGATE",
+                action: { _hid: "", custom: customId },
+                menuHid: `__custom__${customId}`,
+            });
+        });
+    };
+
+    /**
      * Navigate back in the navStack to a specific index.
      */
     const back = (toIndex: number) => {
@@ -140,5 +185,5 @@ export default function useTabNavigate() {
         });
     };
 
-    return { go, back, openInNewTab, openInSplit };
+    return { go, goCustom, back, openInNewTab, openInSplit };
 }

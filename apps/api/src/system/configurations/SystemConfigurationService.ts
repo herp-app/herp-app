@@ -378,7 +378,7 @@ class SystemConfigurationService {
                 label: "Admin",
                 name: "admin",
                 action: {
-                    link: "Entity.60225caf44a0b4492923d4f3",
+                    custom: "adminMain",
                 }
             },
             protectedFields: [

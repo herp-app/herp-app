@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useActiveTab } from "./TabContext";
 import { getTabAction, getTabContentId } from "./ITab";
-import { useDataContextSet } from "../dataContext/DataContext";
+import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
 import type { IMenuAction } from "herp-types";
 import { getUntrackedObject } from "react-tracked";
 
@@ -14,6 +14,7 @@ export default function TabDataContextBridge() {
     const activeTab = useActiveTab();
     const [, setAction] = useDataContextSet<IMenuAction>("action");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
+    const clearContentId = useDataContextClear("contentId");
     const lastSyncRef = useRef<string>("");
 
     useEffect(() => {
@@ -30,8 +31,10 @@ export default function TabDataContextBridge() {
         setAction(structuredClone(raw));
         if (contentId) {
             setContentId({ contentId });
+        } else {
+            clearContentId();
         }
-    }, [activeTab, setAction, setContentId]);
+    }, [activeTab, setAction, setContentId, clearContentId]);
 
     return null;
 }
