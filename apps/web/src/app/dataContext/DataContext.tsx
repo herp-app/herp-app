@@ -1,278 +1,392 @@
 import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
 import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
-import { createContainer, getUntrackedObject } from 'react-tracked';
-import produce from 'immer';
-import { useAtomValue } from 'jotai';
+import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { userAtom } from '../../components/user/UserContext';
-import { untrackDeep } from '../../utils/helper';
 import { useSharedDocument } from '../../utils/useSharedDocument';
 
-// Parent context for hierarchical DataContextProvider nesting.
-// Child providers with parent={true} fall back to the parent's data when a key is not found locally.
-const DataContextParentContext = React.createContext<IDataContextState | null>(null);
+// ===== Types =====
+
+interface IDataContextInstance {
+    _hid: string;
+    owner: IUser;
+    root: boolean;
+    data: Record<string, { values: IValues; schema: ISchema }>;
+}
+
+// ===== Global registry of all DataContext instances =====
+// Keyed by instance ID. Each instance holds its own data/schema map.
+// Scoping per tab/form is done via the DataContextChainContext below.
+
+const dataContextInstancesAtom = atom<Record<string, IDataContextInstance>>({});
+dataContextInstancesAtom.debugLabel = 'DataContext:instances';
+
+// ===== React Context for the active instance chain =====
+// Array of instance IDs from innermost to outermost (e.g., ['tab-123', 'root']).
+// Hooks walk the chain from innermost to find the first match -> parent fallback.
+
+const DataContextChainContext = React.createContext<string[]>([]);
+
+// ===== Token generator (for backend handshake transferIds) =====
 
 function generateToken(n: number = 32): string {
-    var chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-    var token = '';
-    for(var i = 0; i < n; i++) {
+    const chars = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
+    let token = '';
+    for (let i = 0; i < n; i++) {
         token += chars[Math.floor(Math.random() * chars.length)];
     }
     return token;
 }
 
+// ===== Internal action atoms (write-only, take instanceId via args) =====
 
-type Actions = {
-    type: "OWNER";
-    owner: IUser;
-} | {
-    type: "CLEAR_CONTEXT";
-    contextId: string
-} | {
-    type: "SET_CONTEXT_ID";
-    contextId: string;
-    transferId: string;
-    data?: IDataContextState["data"];
-} | {
-    type: "SET_CONTEXT";
-    key: string;
-    schema: ISchema;
-    values: IValues;
-} | {
-    type: "SET_CONTEXT_SCHEMA";
-    key: string;
-    schema: ISchema;
-} | {
-    type: "SET_CONTEXT_VALUES";
-    key: string;
-    values: IValues;
-} | {
-    type: "SET_CONTEXT_DATA";
-    data: IDataContextState["data"];
-};
-
-
-const reducer = (state: IDataContextState , action: Actions) => {
-    const newState = produce(state, (draft) => {
-        if (!draft.data) {
-            draft.data = {};
-        }
-
-        switch (action.type) {
-            case "OWNER":
-                // draft.owner = action.owner;
-                break;
-            
-            case "SET_CONTEXT_ID":
-                // This one sets the contextId responded by the backend to keep up communication. TransferId is just a temporary token for handshake.
-                if (draft._hid === action.transferId) {
-                    draft._hid = action.contextId;
-                    draft.data = action.data ? {...draft.data, ...action.data} : draft.data;
-                }
-                break;
-            
-            case "SET_CONTEXT":
-                draft.data[action.key] = {
-                    values: action.values,
-                    schema: action.schema,
-                }
-                break;
-
-            case "SET_CONTEXT_VALUES":
-                if (draft.data[action.key] !== undefined) {
-                    draft.data[action.key].values = action.values;
-                } else {
-                    draft.data[action.key] = {values: action.values, schema: {} }
-                }
-                break;
-
-            case "SET_CONTEXT_SCHEMA":
-                draft.data[action.key].schema = action.schema;
-                break;
-            
-            case "SET_CONTEXT_DATA":
-                draft.data = action.data;
-                break;
-    
-            case "CLEAR_CONTEXT": {
-                if (draft.data[action.contextId]) {
-                    delete draft.data[action.contextId];
-                }
-                break;
-            }
-        }
+const setContextValuesInternalAtom = atom(null, (get, set, p: { instanceId: string; key: string; values: IValues }) => {
+    const all = get(dataContextInstancesAtom);
+    const instance = all[p.instanceId];
+    if (!instance) return;
+    const existing = instance.data[p.key];
+    set(dataContextInstancesAtom, {
+        ...all,
+        [p.instanceId]: {
+            ...instance,
+            data: {
+                ...instance.data,
+                [p.key]: { values: p.values, schema: existing?.schema ?? {} },
+            },
+        },
     });
+});
 
-    return newState;
+const setContextInternalAtom = atom(null, (get, set, p: { instanceId: string; key: string; values: IValues; schema: ISchema }) => {
+    const all = get(dataContextInstancesAtom);
+    const instance = all[p.instanceId];
+    if (!instance) return;
+    set(dataContextInstancesAtom, {
+        ...all,
+        [p.instanceId]: {
+            ...instance,
+            data: {
+                ...instance.data,
+                [p.key]: { values: p.values, schema: p.schema },
+            },
+        },
+    });
+});
+
+const setContextSchemaInternalAtom = atom(null, (get, set, p: { instanceId: string; key: string; schema: ISchema }) => {
+    const all = get(dataContextInstancesAtom);
+    const instance = all[p.instanceId];
+    if (!instance || !instance.data[p.key]) return;
+    set(dataContextInstancesAtom, {
+        ...all,
+        [p.instanceId]: {
+            ...instance,
+            data: {
+                ...instance.data,
+                [p.key]: { ...instance.data[p.key], schema: p.schema },
+            },
+        },
+    });
+});
+
+const clearContextInternalAtom = atom(null, (get, set, p: { instanceId: string; key: string }) => {
+    const all = get(dataContextInstancesAtom);
+    const instance = all[p.instanceId];
+    if (!instance || !instance.data[p.key]) return;
+    const { [p.key]: _, ...rest } = instance.data;
+    set(dataContextInstancesAtom, {
+        ...all,
+        [p.instanceId]: { ...instance, data: rest },
+    });
+});
+
+const setInstanceDataInternalAtom = atom(null, (get, set, p: { instanceId: string; data: IDataContextInstance['data'] }) => {
+    const all = get(dataContextInstancesAtom);
+    const instance = all[p.instanceId];
+    if (!instance) return;
+    set(dataContextInstancesAtom, {
+        ...all,
+        [p.instanceId]: { ...instance, data: p.data },
+    });
+});
+
+const setInstanceHidInternalAtom = atom(null, (get, set, p: { instanceId: string; hid: string; transferId: string; data?: IDataContextInstance['data'] }) => {
+    const all = get(dataContextInstancesAtom);
+    const instance = all[p.instanceId];
+    // Only apply backend-assigned ID if our transferId matches current _hid
+    if (!instance || instance._hid !== p.transferId) return;
+    set(dataContextInstancesAtom, {
+        ...all,
+        [p.instanceId]: {
+            ...instance,
+            _hid: p.hid,
+            data: p.data ? { ...instance.data, ...p.data } : instance.data,
+        },
+    });
+});
+
+// ===== Read hooks =====
+
+/** Returns the ID of the innermost DataContext instance in the chain. */
+function useActiveInstanceId(): string | null {
+    const chain = useContext(DataContextChainContext);
+    return chain[0] ?? null;
+}
+
+/** Read values for a specific key. Walks the chain from innermost to outermost. */
+const useDataContextById = <T extends IValues>(id: string): T | undefined => {
+    const chain = useContext(DataContextChainContext);
+    const instances = useAtomValue(dataContextInstancesAtom);
+
+    for (const instanceId of chain) {
+        const instance = instances[instanceId];
+        if (instance?.data[id]) {
+            return instance.data[id].values as T;
+        }
+    }
+    return undefined;
 };
 
-// The State container
-const {
-    Provider: DataContextProviderInner,
-    useTrackedState,
-    useUpdate,
-} = createContainer<
-    IDataContextState,
-    (action: Actions) => any,
-    {
-        root?: boolean;
-        shared?: boolean;
-        parent?: boolean;
-        initialData?: IDataContextState["data"];
-        contextName: string;
+/** Read schema for a specific key. Walks the chain for parent fallback. */
+const useDataContextSchemaById = (id: string): ISchema | undefined => {
+    const chain = useContext(DataContextChainContext);
+    const instances = useAtomValue(dataContextInstancesAtom);
+
+    for (const instanceId of chain) {
+        const instance = instances[instanceId];
+        if (instance?.data[id]?.schema) {
+            return instance.data[id].schema;
+        }
     }
-    >((props) => {
+    return undefined;
+};
+
+/** Read the innermost DataContext state (full IDataContextState shape). */
+const useDataContext = (): IDataContextState => {
+    const instanceId = useActiveInstanceId();
+    const stateAtom = useMemo(() => atom((get): IDataContextState => {
+        if (!instanceId) return { _hid: '', owner: {} as IUser, root: false, data: {} };
+        const instance = get(dataContextInstancesAtom)[instanceId];
+        if (!instance) return { _hid: '', owner: {} as IUser, root: false, data: {} };
+        return instance;
+    }), [instanceId]);
+    return useAtomValue(stateAtom);
+};
+
+/** Read only the _hid of the innermost DataContext.
+ *  Use this when you only need the context ID (e.g. useContent, useConfiguration). */
+const useDataContextHid = (): string => {
+    const instanceId = useActiveInstanceId();
+    const hidAtom = useMemo(() => atom((get) => {
+        if (!instanceId) return '';
+        return get(dataContextInstancesAtom)[instanceId]?._hid ?? '';
+    }), [instanceId]);
+    return useAtomValue(hidAtom);
+};
+
+// ===== Dispatch hooks (compatible API for consumers) =====
+
+/** Returns [setContext, setValues, setSchema] for a specific key in the active instance. */
+const useDataContextSet = <T extends Partial<IValues>>(
+    contextId: string
+): [(values: T, schema: ISchema) => void, (values: T) => void, (schema: ISchema) => void] => {
+    const instanceId = useActiveInstanceId();
+    const setContext = useSetAtom(setContextInternalAtom);
+    const setValues = useSetAtom(setContextValuesInternalAtom);
+    const setSchema = useSetAtom(setContextSchemaInternalAtom);
+
+    const setContextFn = useCallback((values: T, schema: ISchema) => {
+        if (!instanceId) return;
+        setContext({
+            instanceId,
+            key: contextId,
+            values: { ...values, _hid: values._hid ?? '' },
+            schema,
+        });
+    }, [instanceId, setContext, contextId]);
+
+    const setValuesFn = useCallback((values: T) => {
+        if (!instanceId) return;
+        setValues({
+            instanceId,
+            key: contextId,
+            values: { ...values, _hid: values._hid ?? '' },
+        });
+    }, [instanceId, setValues, contextId]);
+
+    const setSchemaFn = useCallback((schema: ISchema) => {
+        if (!instanceId) return;
+        setSchema({ instanceId, key: contextId, schema });
+    }, [instanceId, setSchema, contextId]);
+
+    return useMemo(() => [setContextFn, setValuesFn, setSchemaFn], [setContextFn, setValuesFn, setSchemaFn]);
+};
+
+/** Returns a callback to clear a specific key from the active instance. */
+const useDataContextClear = (contextId: string) => {
+    const instanceId = useActiveInstanceId();
+    const clearContext = useSetAtom(clearContextInternalAtom);
+    return useCallback(() => {
+        if (!instanceId) return;
+        clearContext({ instanceId, key: contextId });
+    }, [instanceId, clearContext, contextId]);
+};
+
+/** Legacy dispatch hook for generic action-based consumers (WorkflowDesigner etc.).
+ *  Prefer the specific hooks (useDataContextSet / useDataContextClear) in new code. */
+const useDataContentDispatch = () => {
+    const instanceId = useActiveInstanceId();
+    const setContext = useSetAtom(setContextInternalAtom);
+    const setValues = useSetAtom(setContextValuesInternalAtom);
+    const setSchema = useSetAtom(setContextSchemaInternalAtom);
+    const clearContext = useSetAtom(clearContextInternalAtom);
+    const setInstanceData = useSetAtom(setInstanceDataInternalAtom);
+    const setInstanceHid = useSetAtom(setInstanceHidInternalAtom);
+
+    return useCallback((action: { type: string; [key: string]: any }) => {
+        if (!instanceId) return;
+        switch (action.type) {
+            case 'SET_CONTEXT':
+                setContext({ instanceId, key: action.key, values: action.values, schema: action.schema });
+                break;
+            case 'SET_CONTEXT_VALUES':
+                setValues({ instanceId, key: action.key, values: action.values });
+                break;
+            case 'SET_CONTEXT_SCHEMA':
+                setSchema({ instanceId, key: action.key, schema: action.schema });
+                break;
+            case 'CLEAR_CONTEXT':
+                clearContext({ instanceId, key: action.contextId });
+                break;
+            case 'SET_CONTEXT_ID':
+                setInstanceHid({ instanceId, hid: action.contextId, transferId: action.transferId, data: action.data });
+                break;
+            case 'SET_CONTEXT_DATA':
+                setInstanceData({ instanceId, data: action.data });
+                break;
+        }
+    }, [instanceId, setContext, setValues, setSchema, clearContext, setInstanceData, setInstanceHid]);
+};
+
+// ===== Provider =====
+
+let instanceCounter = 0;
+
+interface DataContextProviderProps {
+    root?: boolean;
+    shared?: boolean;
+    parent?: boolean;
+    initialData?: IDataContextInstance['data'];
+    contextName: string;
+    children: React.ReactNode;
+}
+
+function DataContextProvider(props: DataContextProviderProps) {
+    // Stable instance ID for the lifetime of this provider
+    const instanceId = useMemo(() => `dc-${props.contextName}-${instanceCounter++}`, []); // eslint-disable-line react-hooks/exhaustive-deps
+    const parentChain = useContext(DataContextChainContext);
+    const chain = useMemo(() => [instanceId, ...parentChain], [instanceId, parentChain]);
+
+    return (
+        <DataContextChainContext.Provider value={chain}>
+            <DataContextInit instanceId={instanceId} {...props}>
+                {props.children}
+            </DataContextInit>
+        </DataContextChainContext.Provider>
+    );
+}
+
+function DataContextInit(props: DataContextProviderProps & { instanceId: string }) {
     const user = useAtomValue(userAtom);
     const transferId = useRef(generateToken());
     const shouldSync = props.root || props.shared;
+    const setInstances = useSetAtom(dataContextInstancesAtom);
+    const setInstanceData = useSetAtom(setInstanceDataInternalAtom);
 
-    let initialState: IDataContextState & { shared?: boolean } = {
-        _hid: transferId.current,
-        owner: untrackDeep(user),
-        data: props.initialData ? props.initialData : {},
-        root: props.root ? true : false,
-        shared: props.shared ? true : false,
-    };
+    // Initialize synchronously on first render (BEFORE children render).
+    // Doing this in useEffect would leave the instance empty during the first render,
+    // causing useDataContextById to walk the chain and read from parent/root -- which
+    // would return stale data that doesn't belong to this instance yet.
+    const initializedRef = useRef(false);
+    if (!initializedRef.current) {
+        initializedRef.current = true;
+        setInstances((all) => ({
+            ...all,
+            [props.instanceId]: {
+                _hid: transferId.current,
+                owner: user,
+                root: props.root ?? false,
+                data: props.initialData ?? {},
+            },
+        }));
+    }
 
-    const [state, rawDispatch] = React.useReducer(reducer, initialState);
+    // Cleanup on unmount
+    useEffect(() => {
+        return () => {
+            setInstances((all) => {
+                const { [props.instanceId]: _, ...rest } = all;
+                return rest;
+            });
+        };
+    }, [props.instanceId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Keep owner in sync with current user
+    useEffect(() => {
+        setInstances((all) => {
+            const instance = all[props.instanceId];
+            if (!instance || instance.owner === user) return all;
+            return { ...all, [props.instanceId]: { ...instance, owner: user } };
+        });
+    }, [user, props.instanceId, setInstances]);
 
     // SharedDocument sync — only for root/shared providers
     const { document: syncedDocument, updateDocument } = useSharedDocument<IDataContextState>({
         namespace: shouldSync ? `/context/${props.contextName}` : undefined,
-        defaultDocument: shouldSync ? initialState : undefined,
+        defaultDocument: shouldSync ? {
+            _hid: transferId.current,
+            owner: user,
+            data: props.initialData ?? {},
+            root: props.root ?? false,
+        } : undefined,
     });
 
-    // Wrapper dispatch: local actions also push to server via updateDocument
-    const dispatch = useCallback((action: Actions) => {
-        rawDispatch(action);
+    // Ref to track last server-applied data to prevent echo back to server
+    const lastServerDataRef = useRef<IDataContextInstance['data'] | null>(null);
 
-        // Push data changes to server (skip server-originated SET_CONTEXT_DATA)
-        if (shouldSync && action.type !== "SET_CONTEXT_DATA" && action.type !== "OWNER") {
-            updateDocument((doc) => {
-                const newState = reducer(structuredClone(doc) as IDataContextState, action);
-                doc.data = newState.data;
-            });
-        }
-    }, [updateDocument, shouldSync]);
-
-    useEffect(() => {
-        dispatch({type: "OWNER", owner: user});
-    }, [user]);
-
-    // Server → Client: apply server document changes to local state
+    // Server → Client: apply server document changes to local instance
     useEffect(() => {
         if (!shouldSync || !syncedDocument?.data) return;
-        rawDispatch({
-            type: "SET_CONTEXT_DATA",
-            data: syncedDocument.data,
-        });
-    }, [syncedDocument, shouldSync]);
+        if (syncedDocument.data === lastServerDataRef.current) return;
+        lastServerDataRef.current = syncedDocument.data;
+        setInstanceData({ instanceId: props.instanceId, data: syncedDocument.data });
+    }, [syncedDocument, shouldSync, props.instanceId, setInstanceData]);
 
-    return [state, dispatch];
-});
-
-
-// Wrapper provider that exposes state to children via DataContextParentContext
-function DataContextProvider(props: {
-    root?: boolean;
-    shared?: boolean;
-    parent?: boolean;
-    initialData?: IDataContextState["data"];
-    contextName: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <DataContextProviderInner {...props}>
-            <DataContextParentBridge>
-                {props.children}
-            </DataContextParentBridge>
-        </DataContextProviderInner>
+    // Local → Server: push local data changes to server
+    const instanceDataAtom = useMemo(
+        () => atom((get) => get(dataContextInstancesAtom)[props.instanceId]?.data),
+        [props.instanceId]
     );
-}
+    const instanceData = useAtomValue(instanceDataAtom);
 
-// Bridge that reads current state and provides it as parent to nested providers
-function DataContextParentBridge({ children }: { children: React.ReactNode }) {
-    const state = useTrackedState();
-    return (
-        <DataContextParentContext.Provider value={state}>
-            {children}
-        </DataContextParentContext.Provider>
-    );
-}
-
-// Custom data hook with parent fallback
-const useDataContextById = <T extends IValues>(id: string) => {
-    const data = useTrackedState();
-    const parentData = useContext(DataContextParentContext);
-    if (data.data[id]) {
-        return data.data[id].values as T;
-    }
-    // Fallback to parent context
-    if (parentData?.data[id]) {
-        return parentData.data[id].values as T;
-    }
-}
-
-const useDataContextSchemaById = (id: string): ISchema | undefined => {
-    const data = useTrackedState();
-    const parentData = useContext(DataContextParentContext);
-    if (data.data?.[id]?.schema) {
-        return data.data[id].schema;
-    }
-    // Fallback to parent context
-    return parentData?.data?.[id]?.schema;
-}
-
-// Custom dispatch hook
-const useSetContext = <T extends Partial<IValues>>(contextId: string): [(values: T, schema: ISchema) => void, (values: T) => void, (schema: ISchema) => void] => {
-    const dispatch = useUpdate();
-
-    const setContext = useCallback((values: T, schema: ISchema) => {
-        const untracked = getUntrackedObject(values);
-        const untrackedSchema = getUntrackedObject(schema);
-        dispatch({
-            values: untracked ? {...untracked, _hid: untracked._hid ? untracked._hid : "" } : {...values, _hid: values._hid ? values._hid : ""}, // Try to keep the _hid when available, else make it empty to fit IValues
-            schema: untrackedSchema ? untrackedSchema : schema,
-            type: "SET_CONTEXT",
-            key: contextId
+    useEffect(() => {
+        if (!shouldSync || !updateDocument || !instanceData) return;
+        // Skip if this change originated from server
+        if (instanceData === lastServerDataRef.current) return;
+        updateDocument((doc) => {
+            doc.data = instanceData;
         });
-    }, [dispatch, contextId]);
+    }, [instanceData, shouldSync, updateDocument]);
 
-    const setValues = useCallback((values: T) => {
-        const untracked = getUntrackedObject(values);
-        dispatch({
-            values: untracked ? {...untracked, _hid: untracked._hid ? untracked._hid : "" } : {...values, _hid: values._hid ? values._hid : ""}, // Try to keep the _hid when available, else make it empty to fit IValues
-            type: "SET_CONTEXT_VALUES",
-            key: contextId
-        });
-    }, [dispatch, contextId]);
-
-    const setSchema = useCallback((schema: ISchema) => {
-        const untrackedSchema = getUntrackedObject(schema);
-        dispatch({
-            schema: untrackedSchema ? untrackedSchema : {},
-            type: "SET_CONTEXT_SCHEMA",
-            key: contextId
-        });
-    }, [dispatch, contextId]);
-
-    return useMemo(() => [setContext, setValues, setSchema], [setContext, setValues, setSchema]);
-};
-
-// custom acton hook
-const useClearContext = (contextId: string) => { 
-    const dispatch = useUpdate() ;
-
-    return useCallback(() => {
-        dispatch({type: "CLEAR_CONTEXT", contextId});
-    }, [dispatch, contextId]);
-};
+    return <>{props.children}</>;
+}
 
 export {
-    useTrackedState as useDataContext,
+    useDataContext,
+    useDataContextHid,
     useDataContextById,
     useDataContextSchemaById,
-    useUpdate as useDataContentDispatch,
+    useDataContentDispatch,
     DataContextProvider,
-    useSetContext as useDataContextSet,
-    useClearContext as useDataContextClear,
+    useDataContextSet,
+    useDataContextClear,
 }

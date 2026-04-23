@@ -4,7 +4,7 @@ import TabBar from "./TabBar";
 import { useSetAtom } from "jotai";
 import { tabAtom, useActiveTabForPanel, useTabsForPanel, TabIdProvider } from "./TabContext";
 import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
-import { DataContextProvider, useDataContextSet, useDataContext } from "../dataContext/DataContext";
+import { DataContextProvider, useDataContextSet, useDataContext, useDataContextClear } from "../dataContext/DataContext";
 import { resolveContext } from "../dataContext/useDataContextResolver";
 import Routing from "../Routing";
 import type { IMenuAction } from "herp-types";
@@ -40,6 +40,7 @@ const PanelContent = styled(Box)({
 function TabContentBridge({ tab }: { tab: ITab }) {
     const [, setAction] = useDataContextSet<IMenuAction>("action");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
+    const clearContentId = useDataContextClear("contentId");
     const action = getTabAction(tab);
     const contentId = getTabContentId(tab);
 
@@ -48,6 +49,8 @@ function TabContentBridge({ tab }: { tab: ITab }) {
         setAction(structuredClone(raw));
         if (contentId) {
             setContentId({ contentId });
+        } else {
+            clearContentId();
         }
     }, [tab.id, action._hid, contentId, tab.navStack.length]);
 
