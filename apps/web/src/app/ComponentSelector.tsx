@@ -23,7 +23,6 @@ export default function ComponentSelector() {
     const action = useDataContextById<IMenuAction & { _hid: string }>("action");
 
     // Custom identifier takes precedence (e.g. "adminMain", "profile", "logs", "test")
-    console.log("Action", action);
     if (action?.custom) {
         switch (action.custom) {
             case "adminMain":

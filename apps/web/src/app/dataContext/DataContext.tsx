@@ -132,32 +132,38 @@ function useActiveInstanceId(): string | null {
     return chain[0] ?? null;
 }
 
-/** Read values for a specific key. Walks the chain from innermost to outermost. */
+/** Read values for a specific key. Walks the chain from innermost to outermost.
+ *  Uses a derived atom so consumers re-render only when the specific value changes,
+ *  not on every change to any instance in the atom. */
 const useDataContextById = <T extends IValues>(id: string): T | undefined => {
     const chain = useContext(DataContextChainContext);
-    const instances = useAtomValue(dataContextInstancesAtom);
-
-    for (const instanceId of chain) {
-        const instance = instances[instanceId];
-        if (instance?.data[id]) {
-            return instance.data[id].values as T;
+    const valueAtom = useMemo(() => atom((get): T | undefined => {
+        const instances = get(dataContextInstancesAtom);
+        for (const instanceId of chain) {
+            const instance = instances[instanceId];
+            if (instance?.data[id]) {
+                return instance.data[id].values as T;
+            }
         }
-    }
-    return undefined;
+        return undefined;
+    }), [chain, id]);
+    return useAtomValue(valueAtom);
 };
 
 /** Read schema for a specific key. Walks the chain for parent fallback. */
 const useDataContextSchemaById = (id: string): ISchema | undefined => {
     const chain = useContext(DataContextChainContext);
-    const instances = useAtomValue(dataContextInstancesAtom);
-
-    for (const instanceId of chain) {
-        const instance = instances[instanceId];
-        if (instance?.data[id]?.schema) {
-            return instance.data[id].schema;
+    const schemaAtom = useMemo(() => atom((get): ISchema | undefined => {
+        const instances = get(dataContextInstancesAtom);
+        for (const instanceId of chain) {
+            const instance = instances[instanceId];
+            if (instance?.data[id]?.schema) {
+                return instance.data[id].schema;
+            }
         }
-    }
-    return undefined;
+        return undefined;
+    }), [chain, id]);
+    return useAtomValue(schemaAtom);
 };
 
 /** Read the innermost DataContext state (full IDataContextState shape). */
@@ -389,4 +395,6 @@ export {
     DataContextProvider,
     useDataContextSet,
     useDataContextClear,
+    dataContextInstancesAtom,
+    DataContextChainContext,
 }

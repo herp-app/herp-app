@@ -68,6 +68,12 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
     const t = useT();
     const rawTab = getUntrackedObject(tab) ?? tab;
     const menuHid = getTabMenuHid(rawTab);
+    const contentId = getTabContentId(rawTab) ?? "";
+
+    // Lock the label after first successful resolve per nav entry.
+    // Without this, a dynamic tabLabel (e.g. "{{formValues.name}}") would fire
+    // TAB_SET_LABEL on every keystroke, cascading re-renders to all TabPanel subscribers.
+    const lockedEntryRef = useRef<string>("");
 
     useEffect(() => {
         const menu = menus.find(m => m._hid === menuHid);
@@ -75,19 +81,26 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
             if (tab.label) {
                 dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: "" });
             }
+            lockedEntryRef.current = "";
             return;
         }
+
+        const entryKey = `${menuHid}:${contentId}:${tab.navStack.length}`;
+        if (lockedEntryRef.current === entryKey) return;
 
         try {
             const resolved = resolveContext({ _hid: "", _label: menu.tabLabel }, contextData);
             const label = String(resolved._label ?? "");
-            if (label && label !== tab.label) {
-                dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: t(label) });
+            if (label) {
+                lockedEntryRef.current = entryKey;
+                if (label !== tab.label) {
+                    dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: t(label) });
+                }
             }
         } catch {
-            // Expression not resolvable yet — keep current label
+            // Expression not resolvable yet — keep current label, retry on next contextData change
         }
-    }, [tab.id, menuHid, contextData]);
+    }, [tab.id, menuHid, contentId, tab.navStack.length, contextData]);
 
     return null;
 }
@@ -145,6 +158,7 @@ export default memo(function TabPanel({ panelId, isActive }: Props) {
     const activeTab = useActiveTabForPanel(panelId);
     const portalRef = useRef<HTMLDivElement>(null);
     const [portalContainer, setPortalContainer] = useState<HTMLElement | null>(null);
+
 
     useEffect(() => {
         setPortalContainer(portalRef.current);
