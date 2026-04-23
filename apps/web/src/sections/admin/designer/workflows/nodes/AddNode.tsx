@@ -4,16 +4,16 @@ import { Box, ClickAwayListener } from '@mui/material';
 import { NodeToolbar, Position } from 'reactflow';
 import NodeSelector from '../ui/NodeSelector';
 import { useT } from '../../../../../components/translation/Translation';
-import { useWorkflowDesignerDispatch } from '../WorkflowDesignerContext';
+import { useWorkflowDesignerActions } from '../WorkflowDesignerContext';
 import { NodeType } from './NodeRegistry';
 import NodeDisplay, { NodeDisplayHandle, NodeDisplayIcon, NodeDisplayText } from '../ui/NodeDisplay';
 
 
 export default function AddNode({ data }: NodeProps<INodeData>) {
-    const dispatch = useWorkflowDesignerDispatch();
+    const { closeAddNewNode } = useWorkflowDesignerActions();
 
     const onClickAway = () => {
-        dispatch({type: "CLOSE_ADD_NEW_NODE"});
+        closeAddNewNode();
     }
 
   return (

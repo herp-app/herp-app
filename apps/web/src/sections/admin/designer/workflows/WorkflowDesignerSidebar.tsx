@@ -3,7 +3,7 @@ import { useMemo, useState } from "react";
 import T from "../../../../components/translation/Translation";
 import WorkflowSidebarNodes from "./ui/WorkflowSidebarNodes";
 import WorkflowSidebarFormEdit from "./ui/WorkflowSidebarFormEdit";
-import { useWorkflowDesignerState } from "./WorkflowDesignerContext";
+import { useWorkflowNodes } from "./WorkflowDesignerContext";
 import WorkflowSidebarNodeEdit from "./ui/WorkflowSidebarNodeEdit";
 import { NodeType } from "./nodes/NodeRegistry";
 enum TabValues {
@@ -13,7 +13,7 @@ enum TabValues {
 
 export default function WorkflowDesignerSidebar() {
     const [activeTab, setActiveTab] = useState<TabValues>(TabValues.workflowConfigurationForm);
-    const {nodes} = useWorkflowDesignerState();
+    const nodes = useWorkflowNodes();
     const handleChange = (event: React.SyntheticEvent, newValue: TabValues) => {
         setActiveTab(newValue);
     };

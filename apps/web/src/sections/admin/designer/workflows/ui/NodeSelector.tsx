@@ -5,7 +5,7 @@ import { Box, Card, InputAdornment, List, ListItemButton, ListSubheader, TextFie
 import useContent from "../../../../../utils/useContent";
 import { groupBy } from "lodash";
 import { NodeType, availableNodesPreview } from "../nodes/NodeRegistry";
-import { useWorkflowDesignerDispatch } from "../WorkflowDesignerContext";
+import { useWorkflowDesignerActions } from "../WorkflowDesignerContext";
 import generateTemporaryHid from "../../../../../utils/generateTemporaryHid";
 import { capitalizeFirstLetter } from "../../../../../utils/helper";
 import SearchIcon from '@mui/icons-material/Search';
@@ -18,7 +18,7 @@ type NodeSelectorProps = {
 
 export default function NodeSelector({replaceId, includeNodeTypes, excludeNodeTypes}: NodeSelectorProps) {
     const {data: loadedNodes} = useContent<INodeTypeMeta>("/nodes");
-    const dispatch = useWorkflowDesignerDispatch();
+    const { addNode } = useWorkflowDesignerActions();
     const [search, setSearch] = useState<string>("");
 
     let grouped = useMemo<Dictionary<INodeTypeMeta[]>>(() => {
@@ -68,20 +68,17 @@ export default function NodeSelector({replaceId, includeNodeTypes, excludeNodeTy
                 {nodeTypes.map(nodeType => {
                     const type: NodeType = nodeType.nodeType in NodeType ? nodeType.nodeType as NodeType : NodeType.default;
                     const Preview = availableNodesPreview[type];
-                    const addNode = () => {
-                        let _hid = generateTemporaryHid("NodeConfiguration");
-                        dispatch({
-                            type: "ADD_NODE", 
+                    const handleAdd = () => {
+                        addNode({
                             data: {
-                                nodeReference: nodeType, 
-                                configurationData: {_hid: ""}
-                            }, 
-                            _hid, 
+                                nodeReference: nodeType,
+                                configurationData: { _hid: "" },
+                            },
                             replaceId,
-                        })
+                        });
                     }
 
-                    return <ListItemButton key={nodeType._hid} onClick={addNode}>
+                    return <ListItemButton key={nodeType._hid} onClick={handleAdd}>
                         <Tooltip
                             placement="right"
                             title={

@@ -14,11 +14,10 @@ import ConnectionLine from "./ui/ConnectionLine";
 import EdgeLine from "./ui/EdgeLine";
 import SidebarRight from "../../../../ui/SidebarRight";
 import WorkflowDesignerSidebar from "./WorkflowDesignerSidebar";
-import { WorkflowDesignerProvider, useWorkflowDesignerDispatch, useWorkflowDesignerState } from "./WorkflowDesignerContext";
+import { WorkflowDesignerProvider, useWorkflowDesignerActions, useWorkflowNodes, useWorkflowEdges, useWorkflowConfiguration } from "./WorkflowDesignerContext";
 import { NodeType, availableNodes } from "./nodes/NodeRegistry";
 import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
 import { DataContextProvider, useDataContentDispatch, useDataContextById } from "../../../../app/dataContext/DataContext";
-import { getUntrackedObject } from "react-tracked";
 import { useSetAtom } from "jotai";
 import { addNotificationAtom } from "../../../../components/notifications/NotificationContext";
 import Axios from "axios";
@@ -98,8 +97,10 @@ type ContentDesignerComponentProps = {
 function WorkflowDesignerComponent(props: ContentDesignerComponentProps) {
     const t = useT();
     const {onSave} = props;
-    const {edges, nodes, workflowConfiguration} = useWorkflowDesignerState();
-    const dispatch = useWorkflowDesignerDispatch();
+    const nodes = useWorkflowNodes();
+    const edges = useWorkflowEdges();
+    const workflowConfiguration = useWorkflowConfiguration();
+    const actions = useWorkflowDesignerActions();
     const dispatchContext = useDataContentDispatch();
     const nodeTypes = useMemo(() => (availableNodes), []);
 
@@ -107,52 +108,52 @@ function WorkflowDesignerComponent(props: ContentDesignerComponentProps) {
         default: EdgeLine,
         edgeLine: EdgeLine,
       }), []);
-    
+
       const onNodesChange: OnNodesChange = useCallback(
-        (changes) => dispatch({type: "NODE_CHANGE", nodes: changes}),
-        [dispatch]
+        (changes) => actions.nodeChange(changes),
+        [actions]
       );
       const onEdgesChange: OnEdgesChange = useCallback(
-        (changes) => dispatch({type: "EDGE_CHANGE", edges: changes}),
-        [dispatch]
+        (changes) => actions.edgeChange(changes),
+        [actions]
       );
       const onConnect: OnConnect = useCallback(
-        (connection) => dispatch({type: "CONNECT", connection}),
-        [dispatch]
+        (connection) => actions.connect(connection),
+        [actions]
       );
 
       const newNodeInfos = useRef<IConnectionLineNewNode>();
-      const onConnectEnd: OnConnectEnd = () => {
+      const onConnectEnd: OnConnectEnd = useCallback(() => {
         if (newNodeInfos.current && newNodeInfos.current.newNode && newNodeInfos.current.fromNode) {
-            dispatch({type: "ADD_NEW_NODE", toX: newNodeInfos.current.toX, toY: newNodeInfos.current.toY, fromNodeId: newNodeInfos.current.fromNode.id})
-        } 
-      }
+            actions.addNewNode({ toX: newNodeInfos.current.toX, toY: newNodeInfos.current.toY, fromNodeId: newNodeInfos.current.fromNode.id });
+        }
+      }, [actions]);
+
+      const connectionLineComponent = useCallback(
+        (props: any) => <ConnectionLine {...props} newNodeCallback={(data) => { newNodeInfos.current = data; }} />,
+        []
+      );
 
     const save = async () => {
-        const nodesUntracked = getUntrackedObject(nodes);
-        const workflowConfigurationUntracked = getUntrackedObject(workflowConfiguration);
-        const edgesUntracked = getUntrackedObject(edges);
+        // Jotai state is plain JS objects -- no proxy unwrapping needed
+        const valuesToSend: IWorkflowBackend = {
+            ...workflowConfiguration as IWorkflowConfiguration,
+            scope: nodes.map(n => ({
+                id: n.id,
+                position: {
+                    x: n.position.x,
+                    y: n.position.y,
+                },
+                data: {
+                    ...n.data,
+                    nodeReference: n.data.nodeReference._hid.toString(),
+                }
+            })) as IWorkflowBackend["scope"],
+            edges,
+        };
 
-        if (nodesUntracked && workflowConfigurationUntracked && edgesUntracked) {
-            const valuesToSend: IWorkflowBackend = {
-                ...workflowConfigurationUntracked as IWorkflowConfiguration,
-                scope: nodesUntracked.map(n => ({
-                    id: n.id,
-                    position: {
-                        x: n.position.x,
-                        y: n.position.y,
-                    },
-                    data: {
-                        ...n.data,
-                        nodeReference: n.data.nodeReference._hid.toString(),
-                    }
-                })) as IWorkflowBackend["scope"],
-                edges: edgesUntracked,
-            };
-    
-            if (onSave) {
-                onSave(valuesToSend);
-            }
+        if (onSave) {
+            onSave(valuesToSend);
         }
     };
 
@@ -208,7 +209,7 @@ function WorkflowDesignerComponent(props: ContentDesignerComponentProps) {
                         onConnect={onConnect}
                         nodeTypes={nodeTypes}
                         edgeTypes={edgeTypes}
-                        connectionLineComponent={(props) => <ConnectionLine {...props} newNodeCallback={(data) => { newNodeInfos.current = data; }} />}
+                        connectionLineComponent={connectionLineComponent}
                         fitView
                         onConnectEnd={onConnectEnd}
                         // isValidConnection={(connection) => {
