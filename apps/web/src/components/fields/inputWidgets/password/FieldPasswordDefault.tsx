@@ -1,7 +1,7 @@
 import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { TextField, InputAdornment, IconButton, Button } from '@mui/material';
 import React, { useState }  from 'react';
-import { useFormState } from '../../../forms/formContext/FormContext';
+import { useFormConfiguration } from '../../../forms/formContext/FormContext';
 import T, { useT } from '../../../translation/Translation';
 import Visibility from '@mui/icons-material/Visibility';
 import VisibilityOff from '@mui/icons-material/VisibilityOff';
@@ -16,7 +16,7 @@ interface IFieldPasswordDefaultConfiguration extends IValues {
 function FieldPasswordDefault(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldPasswordDefaultConfiguration>>) {
     const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
-    const {formConfiguration} = useFormState();
+    const formConfiguration = useFormConfiguration();
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
     const [inputOpen, setInputOpen] = useState(false);

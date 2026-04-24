@@ -3,7 +3,7 @@ import type { IFormOverrides } from "../../../../forms/FormInterfaces";
 import { Grid, IconButton } from "@mui/material";
 import { red } from "@mui/material/colors";
 import FieldsLayer from "../../../../forms/fieldsLayer/FieldsLayer";
-import { useFormDispatch, useFormState } from "../../../../forms/formContext/FormContext";
+import { useFormActions, useFormField } from "../../../../forms/formContext/FormContext";
 import RemoveIcon from '@mui/icons-material/Remove';
 import { memo } from "react";
 
@@ -17,9 +17,9 @@ type Props = {
 
 function FieldMultipleBlockDefaultItem(props: Props) {
     const {overrides, pathOfItem, field, schemaPath, blockSchema } = props;
-    const setForm = useFormDispatch();
-    const { renderedFields } = useFormState();
-    const selectedBlock = renderedFields[pathOfItem] ? renderedFields[pathOfItem].value as string : "";
+    const formActions = useFormActions();
+    const itemField = useFormField(pathOfItem);
+    const selectedBlock = (itemField?.value as string) ?? "";
 
     const isItemRemovable = (index: number): boolean => {
         if (field?.options?.min && index < field.options.min) {
@@ -30,13 +30,8 @@ function FieldMultipleBlockDefaultItem(props: Props) {
     }
 
     const removeElement = (path: FieldPath) => {
-        setForm({
-            type: "REMOVE_VALUE_FROM_MULTIPLE",
-             schemaPath: schemaPath.split("."),
-             fieldPath: path,
-             source: "local",
-        });
-    }
+        formActions.removeValueFromMultiple({ schemaPath: schemaPath.split("."), fieldPath: path });
+    };
 
     if (!selectedBlock) {
         return null;

@@ -10,7 +10,6 @@ import Routing from "../Routing";
 import type { IMenuAction } from "herp-types";
 import type { ITab } from "./ITab";
 import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
-import { getUntrackedObject } from "react-tracked";
 import { useAtomValue } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
 import { useT } from "../../components/translation/Translation";
@@ -45,8 +44,7 @@ function TabContentBridge({ tab }: { tab: ITab }) {
     const contentId = getTabContentId(tab);
 
     useEffect(() => {
-        const raw = getUntrackedObject(action) ?? action;
-        setAction(structuredClone(raw));
+        setAction(structuredClone(action));
         if (contentId) {
             setContentId({ contentId });
         } else {
@@ -66,9 +64,8 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
     const menus = useAtomValue(menusAtom);
     const contextData = useDataContext();
     const t = useT();
-    const rawTab = getUntrackedObject(tab) ?? tab;
-    const menuHid = getTabMenuHid(rawTab);
-    const contentId = getTabContentId(rawTab) ?? "";
+    const menuHid = getTabMenuHid(tab);
+    const contentId = getTabContentId(tab) ?? "";
 
     // Lock the label after first successful resolve per nav entry.
     // Without this, a dynamic tabLabel (e.g. "{{formValues.name}}") would fire
@@ -115,7 +112,7 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
 
     const initialData = {
         action: {
-            values: structuredClone(getUntrackedObject(action) ?? action),
+            values: structuredClone(action),
             schema: {},
         },
         ...(contentId ? {

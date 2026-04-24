@@ -1,7 +1,7 @@
 import type { IFormFieldState } from "herp-types";
 import UserAvatar from "../../user/UserAvatar";
 import { AvatarGroup } from "@mui/material";
-import { useFormState } from "../formContext/FormContext";
+import { useFormPresence, useFormUser } from "../formContext/FormContext";
 
 type Props = {
     focusing?: IFormFieldState["focus"];
@@ -9,7 +9,8 @@ type Props = {
 
 export default function FieldFocusingUsers (props: Props) {
     const {focusing} = props;
-    const { presence, user } = useFormState();
+    const presence = useFormPresence();
+    const user = useFormUser();
 
     if (!focusing || focusing.length <= 0) {
         return null;

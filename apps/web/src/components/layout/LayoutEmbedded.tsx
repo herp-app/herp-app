@@ -3,7 +3,7 @@ import { ClickAwayListener, Skeleton } from "@mui/material";
 import { Box } from "@mui/system";
 import { forwardRef, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import useConfiguration from "../../utils/useConfiguration";
-import { useFormOnChange, useFormState } from "../forms/formContext/FormContext";
+import { useFormOnChange, useFormCollaborationId, useFormInitialValues } from "../forms/formContext/FormContext";
 import HtmlComment from "../../utils/HtmlComment";
 
 type MessageDataChange = {type: "changeHeight", height: number, };
@@ -40,7 +40,8 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
     const [iframeHeight, setiFrameHeight] = useState("75vh");
 
     // Build a query out of contexts information to append to the url
-    const { collaborationId, initialValues: {_hid: contentId} } = useFormState();
+    const collaborationId = useFormCollaborationId();
+    const { _hid: contentId } = useFormInitialValues();
     const query = useMemo(() => {
         let queryParts: Array<string> = [];
         if (collaborationId) {

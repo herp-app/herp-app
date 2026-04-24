@@ -1,7 +1,6 @@
 import type { IField, IFieldMultiple, IFieldWidget, IValues } from 'herp-types';
 import { useRef, useMemo } from 'react';
-import { getUntrackedObject } from 'react-tracked';
-import { FormProvider, useFormState } from '../forms/formContext/FormContext';
+import { FormProvider, useFormAllFields } from '../forms/formContext/FormContext';
 import { useAtomValue } from 'jotai';
 import { userAtom } from '../user/UserContext';
 import fieldInputWidgets, { getInputWidgetById } from './inputWidgets';
@@ -29,27 +28,24 @@ interface MultipleFieldPreviewProps {
 export default function MultipleFieldPreview({ field, itemsField, widget }: MultipleFieldPreviewProps) {
     const user = useAtomValue(userAtom);
 
-    const untrackedField = getUntrackedObject(field) ?? field;
-    const untrackedItems = getUntrackedObject(itemsField) ?? itemsField;
-
     // Stabilize references: only update when content actually changes.
-    // This prevents FormProvider from remounting when proxy references change
+    // This prevents FormProvider from remounting when references change
     // but the underlying data is the same (which destroys DOM and causes
     // "Node.removeChild" errors with MUI portals).
-    const fieldRef = useRef(untrackedField);
-    const itemsRef = useRef(untrackedItems);
-    const fieldJson = JSON.stringify(untrackedField);
-    const itemsJson = JSON.stringify(untrackedItems);
+    const fieldRef = useRef(field);
+    const itemsRef = useRef(itemsField);
+    const fieldJson = JSON.stringify(field);
+    const itemsJson = JSON.stringify(itemsField);
     const prevFieldJson = useRef(fieldJson);
     const prevItemsJson = useRef(itemsJson);
 
     if (prevFieldJson.current !== fieldJson) {
         prevFieldJson.current = fieldJson;
-        fieldRef.current = untrackedField;
+        fieldRef.current = field;
     }
     if (prevItemsJson.current !== itemsJson) {
         prevItemsJson.current = itemsJson;
-        itemsRef.current = untrackedItems;
+        itemsRef.current = itemsField;
     }
 
     const combinedField = useMemo<IFieldMultiple>(
@@ -104,12 +100,12 @@ function MultipleFieldPreviewInner({ combinedField, widget, InputWidgetComponent
     widget: any;
     InputWidgetComponent: any;
 }) {
-    const formState = useFormState();
+    const renderedFields = useFormAllFields();
     const fieldPath = combinedField.name;
 
     const fieldValue = useMemo(() => {
         const prefix = fieldPath + '.';
-        const entries = Object.entries(formState.renderedFields)
+        const entries = Object.entries(renderedFields)
             .filter(([key]) => key.startsWith(prefix) && /\.\d+$/.test(key))
             .sort(([a], [b]) => {
                 const ai = parseInt(a.split('.').pop()!);
@@ -118,7 +114,7 @@ function MultipleFieldPreviewInner({ combinedField, widget, InputWidgetComponent
             });
         if (entries.length === 0) return undefined;
         return entries.map(([, field]) => field.value);
-    }, [formState.renderedFields, fieldPath]);
+    }, [renderedFields, fieldPath]);
 
     return (
         <InputWidgetComponent

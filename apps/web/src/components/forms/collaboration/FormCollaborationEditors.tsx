@@ -3,7 +3,7 @@ import { Chip, Grow } from "@mui/material";
 import React, { memo } from "react";
 import UserAvatar from "../../user/UserAvatar";
 import useFormCollaboration from "../../../utils/socket/useFormCollaboration";
-import { useFormState } from "../formContext/FormContext";
+import { useFormAllFields, useFormInitialValues } from "../formContext/FormContext";
 
 type Props = {
     collaborationId: string;
@@ -13,7 +13,8 @@ type Props = {
 export default memo(function FormCollaborationEditors (props: Props) {
     const { collaborationId, formId } = props;
 
-    const {renderedFields, initialValues} = useFormState();
+    const renderedFields = useFormAllFields();
+    const initialValues = useFormInitialValues();
     const { presence } = useFormCollaboration({
         formId: formId.toString(),
         collaborationId,

@@ -1,7 +1,7 @@
 import type { IFieldEnumeration, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import  { useState, useMemo } from 'react';
-import { useFormDispatch } from '../../../forms/formContext/FormContext';
+import { useFormActions } from '../../../forms/formContext/FormContext';
 import Autocomplete from '@mui/material/Autocomplete';
 import Chip from '@mui/material/Chip';
 import T, { useT } from '../../../translation/Translation';
@@ -24,7 +24,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : value, [value]);
     const path = props.path ? props.path : [];
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
-    const setForm = useFormDispatch();
+    const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
@@ -39,30 +39,18 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
 
     const addElement = (value: string) => {
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "ADD_VALUE_TO_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path],
-                 value,
-            });
-            return elementsCount + 1
+            formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value });
+            return elementsCount + 1;
         });
-    }
+    };
 
     const removeElement = (index: number) => {
-        setForm({
-            type: "TOUCHED",
-            fieldPath: path,
-        });
+        formActions.touched(path);
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "REMOVE_VALUE_FROM_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path, index.toString()],
-            });
-            return elementsCount - 1
+            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
+            return elementsCount - 1;
         });
-    }
+    };
 
     const itemField = field.items as IFieldEnumeration;
     const options = Object.entries(itemField.items).map(([key, label]) => ({key, label}));

@@ -9,7 +9,7 @@ import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { useFormDispatch } from '../../../forms/formContext/FormContext';
+import { useFormActions } from '../../../forms/formContext/FormContext';
 import T, { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
 import getFetchPathById from '../../../../utils/getFetchPathById';
@@ -35,7 +35,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
-    const dispatch = useFormDispatch();
+    const formActions = useFormActions();
     const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
     });
@@ -118,19 +118,14 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
 
                 if (!foundOption) {
                     setTimeout(() => {
-                        dispatch({
-                            type: "SET_VALUE", 
-                            source: "local",
-                            fieldPath: path, 
-                            value: null,
-                        });
+                        formActions.setValue({ fieldPath: path, value: null });
                     }, 100);
                 }
             }
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, value, initialValue, optionsList, widget?.configuration.labelField, dispatch, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration.localFilter]);
+    }, [content, value, initialValue, optionsList, widget?.configuration.labelField, formActions, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration.localFilter]);
 
 
 

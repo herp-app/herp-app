@@ -1,10 +1,9 @@
 import type { ILayoutCollapseData } from 'herp-types';
 import { useMemo } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import { LayoutFieldsetRaw } from '../layout/components/LayoutFieldset';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from './LayoutFormInfoContext';
-import { useFormState } from '../forms/formContext/FormContext';
+import { useFormAllFields } from '../forms/formContext/FormContext';
 import LayoutRegion from './LayoutRegion';
 
 type Props = {
@@ -14,8 +13,7 @@ type Props = {
 
 export default function LayoutCollapse({ data, slotMap }: Props) {
     const parentAddPath = useSetAtom(addPathAtom);
-    const untrackedData = getUntrackedObject(data) ?? data;
-    const { title, defaultOpen, region } = untrackedData.props;
+    const { title, defaultOpen, region } = data.props;
 
     return (
         <FormLayoutFormInfoProvider onDispatch={(action) => {
@@ -35,20 +33,17 @@ type CollapseWithErrorsProps = {
 
 function CollapseWithErrors({ title, defaultOpen, region, slotMap }: CollapseWithErrorsProps) {
     const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
-    const formState = useFormState();
+    const renderedFields = useFormAllFields();
 
     const errors: number = useMemo(() => {
-        const renderedFields = getUntrackedObject(formState)?.renderedFields;
         let errors = 0;
-        if (renderedFields) {
-            for (const path of childrenFieldPath) {
-                if (renderedFields[path] && renderedFields[path].error && !renderedFields[path].excluded) {
-                    errors++;
-                }
+        for (const path of childrenFieldPath) {
+            if (renderedFields[path] && renderedFields[path].error && !renderedFields[path].excluded) {
+                errors++;
             }
         }
         return errors;
-    }, [formState, childrenFieldPath]);
+    }, [renderedFields, childrenFieldPath]);
 
     return (
         <LayoutFieldsetRaw _hid="" label={title} collapsed={!defaultOpen} errors={errors} labelComponent="subtitle1">

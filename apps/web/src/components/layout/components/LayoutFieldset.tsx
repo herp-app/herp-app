@@ -8,7 +8,7 @@ import { useEffect,  useMemo,  useState } from "react";
 import T from "../../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from "../LayoutFormInfoContext";
-import { useFormState } from "../../forms/formContext/FormContext";
+import { useFormAllFields } from "../../forms/formContext/FormContext";
 
 interface ExpandMoreProps extends IconButtonProps {
     expand: boolean;
@@ -48,19 +48,16 @@ function Fieldset(props: Props) {
     const {children, label, collapsed} = props;
     
     const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
-    const data = useFormState();
+    const renderedFields = useFormAllFields();
     const errors: number = useMemo(() => {
         let errors = 0;
-        if (data && data.renderedFields) {
-            for (const path of childrenFieldPath) {
-                if (data.renderedFields[path] && data.renderedFields[path].error && !data.renderedFields[path].excluded) {
-                    errors++;
-                }
+        for (const path of childrenFieldPath) {
+            if (renderedFields[path] && renderedFields[path].error && !renderedFields[path].excluded) {
+                errors++;
             }
         }
-
         return errors;
-    }, [data, childrenFieldPath]);
+    }, [renderedFields, childrenFieldPath]);
 
 
 

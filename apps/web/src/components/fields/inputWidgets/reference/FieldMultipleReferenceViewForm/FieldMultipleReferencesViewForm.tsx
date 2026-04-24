@@ -2,7 +2,7 @@ import type { IFieldReferenceViewFormConfiguration } from '../FieldReferenceView
 import type { FieldPath, IField, IFieldMultiple, IFieldReference, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
 import {  InputAdornment, Button, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
 import { useState } from 'react';
-import { useFormDispatch } from '../../../../forms/formContext/FormContext';
+import { useFormActions } from '../../../../forms/formContext/FormContext';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../../translation/Translation';
 import { useCallback } from 'react';
@@ -19,7 +19,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
     const { field, path, value, schemaPath, error, errorShow, overrides, widget, editedUsers } = props;
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
-    const setForm = useFormDispatch();
+    const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = useState(false);
     const [editHid, setEditHid] = useState<string | undefined>(undefined);
@@ -39,37 +39,20 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
         if (value?.find(v => v === hidToAdd)) {
             return;
         }
-
-        setForm({
-            type: "ADD_VALUE_TO_MULTIPLE",
-                schemaPath: schemaPath,
-                fieldPath: [...path],
-                source: "local",
-                value: hidToAdd
-        });
-    }, [schemaPath, path, setForm, value]);
+        formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value: hidToAdd });
+    }, [schemaPath, path, formActions, value]);
 
     const editElement = useCallback((hidToEdit: string) => {
         const index = value?.findIndex(v => v === editHid);
         if (index && index >= 0) {
             setEditHid(undefined);
-            setForm({
-                type: "SET_VALUE",
-                fieldPath: [...path, index.toString()],
-                source: "local",
-                value: hidToEdit
-            });
+            formActions.setValue({ fieldPath: [...path, index.toString()], value: hidToEdit });
         }
-    }, [path, setForm, value, editHid]);
+    }, [path, formActions, value, editHid]);
 
     const removeElement = (path: FieldPath) => {
-            setForm({
-                type: "REMOVE_VALUE_FROM_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: path,
-                 source: "local",
-            });
-    }
+        formActions.removeValueFromMultiple({ schemaPath, fieldPath: path });
+    };
 
     const isItemRemovable = (index: number): boolean => {
         if (field?.options?.min && index < field.options.min) {

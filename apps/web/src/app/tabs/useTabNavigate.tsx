@@ -3,7 +3,6 @@ import { useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
-import { getUntrackedObject } from "react-tracked";
 
 /**
  * Check if targetMenu is a direct child of the menu identified by currentMenuHid.
@@ -26,11 +25,11 @@ export default function useTabNavigate() {
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentId = useDataContextClear("contentId");
 
-    /** Unwrap react-tracked proxy + break immer freeze */
-    const cloneAction = (menu: IMenu) => structuredClone(getUntrackedObject(menu.action) ?? menu.action);
+    /** Clone menu action so it can be safely mutated */
+    const cloneAction = (menu: IMenu) => structuredClone(menu.action);
 
-    /** Get the raw (unproxied) active tab to safely access frozen navStack */
-    const getRawTab = () => activeTab ? (getUntrackedObject(activeTab) ?? activeTab) : null;
+    /** Get the active tab */
+    const getRawTab = () => activeTab ?? null;
 
     /** Run willNavigate hooks for the active tab only */
     const runHooks = (callback: () => void) => {

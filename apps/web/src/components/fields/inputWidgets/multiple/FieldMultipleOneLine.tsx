@@ -2,7 +2,7 @@ import type { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IField
 import { InputAdornment, Button, Grid, FormControl, FormLabel, FormGroup, FormHelperText, Box, Stack } from '@mui/material';
 import React, { useState } from 'react';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import { useFormDispatch } from '../../../forms/formContext/FormContext';
+import { useFormActions } from '../../../forms/formContext/FormContext';
 import RemoveIcon from '@mui/icons-material/Remove';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../translation/Translation';
@@ -42,7 +42,7 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
     const [multipleSchema, setMultipleSchema] = useState<ISchema>({});
-    const setForm = useFormDispatch();
+    const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
@@ -56,20 +56,12 @@ export default function FieldMultipleOneLine (props: IFieldsInputWidgetProps<Arr
     }
 
     const addElement = useCallback(() => {
-            setForm({
-                type: "ADD_VALUE_TO_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path],
-            });
-    }, [schemaPath, path, setForm]);
+        formActions.addValueToMultiple({ schemaPath, fieldPath: [...path] });
+    }, [schemaPath, path, formActions]);
 
     const removeElement = (path: FieldPath) => {
-            setForm({
-                type: "REMOVE_VALUE_FROM_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: path,
-            });
-    }
+        formActions.removeValueFromMultiple({ schemaPath, fieldPath: path });
+    };
 
 
     React.useEffect(() => {

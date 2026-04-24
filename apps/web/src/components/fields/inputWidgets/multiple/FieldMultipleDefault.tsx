@@ -2,7 +2,7 @@ import type { FieldPath, IField, IFieldMultiple, IFieldsInputWidgetProps, IField
 import { InputAdornment, Button, Grid, IconButton, FormControl, FormLabel, FormGroup, FormHelperText } from '@mui/material';
 import red from '@mui/material/colors/red';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import { useFormDispatch } from '../../../forms/formContext/FormContext';
+import { useFormActions } from '../../../forms/formContext/FormContext';
 import RemoveIcon from '@mui/icons-material/Remove';
 import AddIcon from "@mui/icons-material/Add";
 import T,  { useT } from '../../../translation/Translation';
@@ -24,7 +24,7 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
     const { field, path, value, schemaPath, error, errorShow, overrides, widget } = props;
     const items = field.items as IField;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
-    const setForm = useFormDispatch();
+    const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
@@ -40,20 +40,12 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
     const columns = widget?.configuration?.columns ? widget.configuration.columns : 1;
 
     const addElement = useCallback(() => {
-            setForm({
-                type: "ADD_VALUE_TO_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path],
-            });
-    }, [schemaPath, path, setForm]);
+        formActions.addValueToMultiple({ schemaPath, fieldPath: [...path] });
+    }, [schemaPath, path, formActions]);
 
     const removeElement = (path: FieldPath) => {
-            setForm({
-                type: "REMOVE_VALUE_FROM_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: path,
-            });
-    }
+        formActions.removeValueFromMultiple({ schemaPath, fieldPath: path });
+    };
 
     const isItemRemovable = (index: number): boolean => {
         if (field?.options?.min && index < field.options.min) {

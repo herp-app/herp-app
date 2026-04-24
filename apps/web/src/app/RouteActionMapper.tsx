@@ -1,7 +1,6 @@
 import type { IPersona } from "herp-types";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import { getUntrackedObject } from "react-tracked";
 import { useAtomValue, useSetAtom } from "jotai";
 import { menusAtom } from "../components/menus/MenuContext";
 import { getMenusFromPath, getPathFromMenu } from "../components/menus/MenuUtils";
@@ -52,7 +51,7 @@ export default function RouteActionMapper() {
                 const topEntry = navStack[navStack.length - 1];
 
                 // Check if there's an existing tab matching this full navStack
-                const rawTabs = (getUntrackedObject(tabState) ?? tabState).tabs;
+                const rawTabs = tabState.tabs;
                 const matchingTab = rawTabs.find((tab: ITab) => {
                     const tabMenuHid = getTabMenuHid(tab);
                     const tabContentId = getTabContentId(tab);
@@ -85,9 +84,7 @@ export default function RouteActionMapper() {
         if (menus.length === 0) return;
 
         // Derive active tab from raw state inside the effect.
-        // useActiveTab() is react-tracked and won't re-render when navStack changes
-        // because RouteActionMapper never reads tab properties during render.
-        const rawState = getUntrackedObject(tabState) ?? tabState;
+        const rawState = tabState;
         const panel = rawState.panels.find(p => p.id === rawState.activePanelId);
         const rawTab = panel?.activeTabId ? rawState.tabs.find(t => t.id === panel.activeTabId) : undefined;
         if (!rawTab) return;
@@ -156,7 +153,7 @@ function parseUrlToNavStack(path: string[], menus: { _hid: string; name: string;
 
             navStack.push({
                 menuHid: menu._hid,
-                action: structuredClone(getUntrackedObject(menu.action) ?? menu.action),
+                action: structuredClone(menu.action),
                 contentId,
             });
 

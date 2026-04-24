@@ -9,7 +9,7 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import useContent from '../../../../utils/useContent';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { useFormDispatch } from '../../../forms/formContext/FormContext';
+import { useFormActions } from '../../../forms/formContext/FormContext';
 import { useT } from '../../../translation/Translation';
 import UserAvatar from '../../../user/UserAvatar';
 import { useAtomValue } from 'jotai';
@@ -28,7 +28,7 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     const overrideProps = getOverrides("TextField", overrides, path);
     const currentUser = useAtomValue(userAtom);
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
-    const setForm = useFormDispatch();
+    const formActions = useFormActions();
     const {data: options, isLoading} = useContent<IUser>(
         "/content/system/users",
         {
@@ -92,33 +92,19 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     }
 
     const removeElement = (index: number) => {
-        setForm({
-            type: "TOUCHED",
-            fieldPath: path,
-        });
+        formActions.touched(path);
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "REMOVE_VALUE_FROM_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path, index.toString()],
-                 source: "local",
-            });
-            return elementsCount - 1
+            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
+            return elementsCount - 1;
         });
-    }
+    };
 
     const addElement = (value: string) => {
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "ADD_VALUE_TO_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path],
-                 value,
-                 source: "local",
-            });
-            return elementsCount + 1
+            formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value });
+            return elementsCount + 1;
         });
-    }
+    };
 
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
 

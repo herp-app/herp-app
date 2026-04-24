@@ -6,9 +6,8 @@ import type { FieldPath, HerpId, ISchema, LayoutField } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
-import { getUntrackedObject } from "react-tracked";
 import Layout from "../../layout/Layout";
-import { useFormState } from "../formContext/FormContext";
+import { useFormLayouts } from "../formContext/FormContext";
 import { getHid } from "../../../utils/helper";
 import Field from "./Field";
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
@@ -28,19 +27,18 @@ type Props = {
 export default function FieldsLayer (props: Props) {
     const {schema, layoutElementId, widgetLayout, fieldWrapper, listWrapper, overrides} = props;
     const path = props.path ? props.path : [];
-    const {layouts} = useFormState();
+    const layouts = useFormLayouts();
 
     const Wrapper: WrapperComponent = useMemo(() => listWrapper ? listWrapper : (props: {children: React.ReactElement}) => <Box sx={{width: "100%"}}>{props.children}</Box>, [listWrapper]);
 
     const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
 
     Object.entries(schema).forEach(([fieldName, field]) => {
-        const fieldUntracked = (getUntrackedObject(field as object) ?? field) as typeof field;
-        const fieldElement = <Field 
-            path={[...path, fieldName]} 
-            key={[...path, fieldName].join(".")} 
-            fieldName={fieldName} 
-            field={fieldUntracked} 
+        const fieldElement = <Field
+            path={[...path, fieldName]}
+            key={[...path, fieldName].join(".")}
+            fieldName={fieldName}
+            field={field}
             overrides={overrides}
         />;
         let component = fieldElement;
@@ -50,7 +48,7 @@ export default function FieldsLayer (props: Props) {
         }
 
         fields.push({
-            hid: fieldUntracked._hid,
+            hid: field._hid,
             key: [...path, fieldName].join("."),
             component,
         });

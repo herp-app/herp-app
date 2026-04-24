@@ -12,7 +12,6 @@ import FieldsLayer from "./fieldsLayer/FieldsLayer"
 import FormAction from "./FormAction"
 import { FormProvider } from "./formContext/FormContext"
 import FormWindowCloseHandler from "./formHelper/FormWindowCloseHandler"
-import { untrackDeep } from "../../utils/helper"
 
 type Props = {
     schema: ISchema;
@@ -56,7 +55,7 @@ export default function Form(props: Props) {
         layouts={layouts}
         schema={schema}
         values={initialValues}
-        user={untrackDeep(user)}
+        user={user}
         collaborationId={collaborationId}
         formConfiguration={{...configuration, ...(allowDataInput !== undefined ? { allowDataInput } : {})}}
     >

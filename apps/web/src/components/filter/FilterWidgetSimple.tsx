@@ -1,7 +1,6 @@
 import type { FormActionRef } from "../forms/FormAction";
 import type { IFilter, ISchema, IValues } from "herp-types";
 import { memo, useMemo, useRef, useState } from "react";
-import { getUntrackedObject } from "react-tracked";
 import { useDataContextById } from "../../app/dataContext/DataContext";
 import { ToggleButton, ToggleButtonGroup } from "@mui/material";
 import { Box } from "@mui/system";
@@ -28,8 +27,7 @@ function FilterWidgetSimple(props: Props) {
     const values = useMemo(() => {
         if (initialValues.current) return initialValues.current;
 
-        const untracked = getUntrackedObject(contextFilterValues);
-        initialValues.current = untracked ? untracked : {_hid: "", filters: []};
+        initialValues.current = contextFilterValues ? contextFilterValues : {_hid: "", filters: []};
 
         return {
             ...initialValues.current,

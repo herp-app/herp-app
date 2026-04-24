@@ -1,7 +1,7 @@
 import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
 import type { IFormOverrides } from "../FormInterfaces";
 import React, { useCallback, useMemo } from "react";
-import { useFormDispatch, useFormState } from "../formContext/FormContext";
+import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
 import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
 import { useEffect } from "react";
@@ -12,7 +12,6 @@ import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
 import { Box } from "@mui/material";
 import DataInputWrapper from "./DataInputWrapper";
 import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
-import { getUntrackedObject } from "react-tracked";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
@@ -31,11 +30,12 @@ type Props = {
  * @returns 
  */
 function Field (props: Props) {
-    const { renderedFields, debug, formConfiguration } = useFormState();
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const fieldPath = path.join(".");
-    const currentFieldState = renderedFields[fieldPath];
-    const fieldStateSnapshot = currentFieldState ? ((getUntrackedObject(currentFieldState as object) ?? currentFieldState) as IFormFieldState) : undefined;
+    const currentFieldState = useFormField(fieldPath);
+    const debug = useFormDebug();
+    const formConfiguration = useFormConfiguration();
+    const fieldStateSnapshot = currentFieldState ? (currentFieldState as IFormFieldState) : undefined;
 
     // only if everything is available the FieldRenderer will be called. A field can be disappear by removing a multiple document.
     // this can than be lead into data loss of renderedFields and causes errors. Thats why we have to check the data availability here.
@@ -64,16 +64,16 @@ type PropsRenderer = {
  */
  const FieldRenderer = React.memo(function (props: PropsRenderer) {
     const { fieldState, debug, formConfiguration, overrides, widget  } = props;
-    const { schema } = useFormState();
+    const schema = useFormSchema();
     const field = useMemo(
         () => {
             const resolved = getFieldSettingsBySchemaPath(schema, fieldState.schemaPath) ?? props.field;
-            return (getUntrackedObject(resolved as object) ?? resolved) as IField;
+            return resolved as IField;
         },
         [fieldState.schemaPath, props.field, schema],
     );
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
-    const dispatch = useFormDispatch();
+    const formActions = useFormActions();
     const addPath = useSetAtom(addPathAtom);
     const effectiveWidget = widget ?? field.defaultInputWidget;
 
@@ -81,8 +81,7 @@ type PropsRenderer = {
     const onChange = useCallback((value: unknown, pathOverwrite?: FieldPath) => {
         if (field.fieldType === "block") {
             const selectedKey = value && typeof value === "string" ? value : undefined;
-            dispatch({
-                type: "SET_BLOCK",
+            formActions.setBlock({
                 fieldPath: pathOverwrite ? pathOverwrite : path,
                 selectedKey,
             });
@@ -90,30 +89,28 @@ type PropsRenderer = {
             let itemField = field.items;
             if (selectedKey && isOfType<IFieldBlock>(itemField, "fieldType", "block")) {
                 const defaultBlockValues = defaultValuesFromSchema({default: itemField.fields[selectedKey]} as ISchema);
-                dispatch({
-                    type: "SET_VALUE",
+                formActions.setValue({
                     fieldPath: [...pathOverwrite ? pathOverwrite : path, selectedKey],
                     value: defaultBlockValues.default,
-                })
+                });
             }
             return;
         }
-        
-        dispatch({
-            type: "SET_VALUE", 
-            fieldPath: pathOverwrite ? pathOverwrite : path, 
-            value
+
+        formActions.setValue({
+            fieldPath: pathOverwrite ? pathOverwrite : path,
+            value,
         });
-    }, [dispatch, field.fieldType, path, field.items]);
+    }, [formActions, field.fieldType, path, field.items]);
 
     const onBlur = useCallback((value: unknown) => {
-        dispatch({type: "TOUCHED", fieldPath: path});
-        dispatch({type: "SET_FOCUS", fieldPath: []});
-    }, [path, dispatch]);
+        formActions.touched(path);
+        formActions.setFocus([]);
+    }, [path, formActions]);
 
     const onFocus = useCallback(() => {
-        dispatch({type: "SET_FOCUS", fieldPath: path});
-    }, [dispatch, path]);
+        formActions.setFocus(path);
+    }, [formActions, path]);
 
 
     useEffect(() => {

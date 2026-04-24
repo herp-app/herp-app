@@ -1,7 +1,7 @@
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import T from "../../translation/Translation";
-import { useFormState } from "../formContext/FormContext";
+import { useFormAllFields, useFormPresence } from "../formContext/FormContext";
 import { useTabWillNavigate } from "../../../app/tabs/TabContext";
 
 export type FormCloseRef = {
@@ -14,7 +14,8 @@ type Props = {
 
 const FormWindowCloseHandler =  forwardRef((props: Props, ref: React.Ref<FormCloseRef>) => {
 
-    const {renderedFields, presence} = useFormState();
+    const renderedFields = useFormAllFields();
+    const presence = useFormPresence();
     const [open, setOpen] = useState(false);
     const nextFnc = useRef<() => void>();
 

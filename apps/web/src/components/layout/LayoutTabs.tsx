@@ -1,10 +1,9 @@
 import type { ILayoutTabsData } from 'herp-types';
 import React, { useEffect, useState } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import { LayoutTabsRaw } from '../layout/components/LayoutTabs';
 import { useAtomValue, useSetAtom } from 'jotai';
 import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from './LayoutFormInfoContext';
-import { useFormState } from '../forms/formContext/FormContext';
+import { useFormAllFields } from '../forms/formContext/FormContext';
 import LayoutRegion from './LayoutRegion';
 
 type Props = {
@@ -14,15 +13,14 @@ type Props = {
 
 export default function LayoutTabs({ data, slotMap }: Props) {
     const parentAddPath = useSetAtom(addPathAtom);
-    const untrackedData = getUntrackedObject(data) ?? data;
-    const tabs = untrackedData.props.tabs;
+    const tabs = data.props.tabs;
     const [tabButtons, setTabButtons] = useState(() =>
         tabs.map(tab => ({ label: tab.label, errors: 0 }))
     );
 
     return (
         <LayoutTabsRaw
-            label={untrackedData.id}
+            label={data.id}
             tabButtons={tabButtons}
             tabPanels={tabs.map((tab, index) => ({
                 label: tab.label,
@@ -48,17 +46,14 @@ export default function LayoutTabs({ data, slotMap }: Props) {
 
 function ErrorCounter(props: { onChange: (number: number) => void }) {
     const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
-    const formState = useFormState();
+    const renderedFields = useFormAllFields();
     const [errors, setErrors] = useState(-1);
 
     useEffect(() => {
-        const renderedFields = getUntrackedObject(formState)?.renderedFields;
         let newErrors = 0;
-        if (renderedFields) {
-            for (const path of childrenFieldPath) {
-                if (renderedFields[path] && renderedFields[path].error && !renderedFields[path].excluded) {
-                    newErrors++;
-                }
+        for (const path of childrenFieldPath) {
+            if (renderedFields[path] && renderedFields[path].error && !renderedFields[path].excluded) {
+                newErrors++;
             }
         }
 
@@ -68,7 +63,7 @@ function ErrorCounter(props: { onChange: (number: number) => void }) {
 
         setErrors(newErrors);
         props.onChange(newErrors);
-    }, [formState, childrenFieldPath, props, errors]);
+    }, [renderedFields, childrenFieldPath, props, errors]);
 
     return <></>;
 }

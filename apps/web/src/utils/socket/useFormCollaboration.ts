@@ -1,6 +1,6 @@
 import type { IValues, FormFieldStates, ISyncDocumentPresent } from "herp-types";
 import type { IUser } from "herp-types";
-import { useFormDispatch, useFormOnChange } from "../../components/forms/formContext/FormContext";
+import { useFormActions, useFormOnChange } from "../../components/forms/formContext/FormContext";
 import { useSharedDocument } from "../useSharedDocument";
 import { useCallback, useEffect } from "react";
 import useSocketConnection from "./useSocketConnection";
@@ -32,7 +32,7 @@ export default function useFormCollaboration(
     setValues: (values: IValues) => void;
 } {
     const {collaborationId, initialContent} = params;
-    const dispatchForm = useFormDispatch();
+    const formActions = useFormActions();
     const [, emit] = useSocketConnection("/formCollaboration/" + collaborationId);
 
     const { document, updateDocument, presence } = useSharedDocument<IFormCollaborationDocument>({
@@ -43,13 +43,9 @@ export default function useFormCollaboration(
 
     useEffect(() => {
         if (document && document.renderedFields && document.collaborators) {
-            dispatchForm({
-                type: "SET_RENDERED_FIELDS",
-                renderedFields: document.renderedFields,
-                collaborators: document.collaborators,
-            });
+            formActions.setRenderedFields(document.renderedFields, document.collaborators);
         }
-    }, [document, dispatchForm]);
+    }, [document, formActions]);
 
     useFormOnChange((formState) => {
         updateDocument((doc) => {
@@ -59,11 +55,8 @@ export default function useFormCollaboration(
     });
 
     useEffect(() => {
-        dispatchForm({
-            type: "SET_PRESENCE",
-            users: presence,
-        });
-    }, [presence, dispatchForm]);
+        formActions.setPresence(presence);
+    }, [presence, formActions]);
 
     const setValues = useCallback((values: IValues) => {
         emit("set-values", values);

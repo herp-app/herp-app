@@ -7,7 +7,7 @@ import T, { useT } from '../../../../translation/Translation';
 import AddIcon from "@mui/icons-material/Add";
 import ReferenceBackwardsSelectionModal from './ReferenceBackwardsSelectionModal';
 import { getHid, getLabel, isOfType } from '../../../../../utils/helper';
-import { useFormState } from '../../../../forms/formContext/FormContext';
+import { useFormInitialValues, useFormConfiguration } from '../../../../forms/formContext/FormContext';
 import useContent from '../../../../../utils/useContent';
 import ReferenceBackwardsItem from './ReferenceBackwardsItem';
 import Config from '../../../../../Config';
@@ -37,7 +37,8 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     const {field, error, errorShow, widget } = props;
     const [open, setOpen] = useState(false);
     const notify = useSetAtom(addNotificationAtom);
-    const {initialValues, formConfiguration } = useFormState();
+    const initialValues = useFormInitialValues();
+    const formConfiguration = useFormConfiguration();
     const hid = initialValues._hid;
     const multipleField = isOfType<IFieldMultiple>(field, "items") ? field : undefined;
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;

@@ -4,7 +4,6 @@ import T from '../../../translation/Translation';
 import React, { useEffect, useMemo, useRef } from 'react';
 import LayoutEmbedded from '../../../layout/LayoutEmbedded';
 import { getHid } from '../../../../utils/helper';
-import { getUntrackedObject } from 'react-tracked';
 import _ from 'lodash';
 
 type MessageDataChange = {id: string, type: "dataChange", values: [{value: IValues, path: FieldPath}], };
@@ -35,7 +34,7 @@ function FieldDocumentEmbedded (props: Props) {
     }
 
     useEffect(() => {
-        iframe.current?.contentWindow?.postMessage({id: layoutEmbeddedId, type: "data", values: getUntrackedObject(value)}, "*");
+        iframe.current?.contentWindow?.postMessage({id: layoutEmbeddedId, type: "data", values: value}, "*");
     }, [value, layoutEmbeddedId]);
 
     // Listen for events from
@@ -59,7 +58,7 @@ function FieldDocumentEmbedded (props: Props) {
                     break;
 
                 case "dataRequest":
-                    iframe.current?.contentWindow?.postMessage({id: layoutEmbeddedId, type: "data", values: getUntrackedObject(value)}, "*");
+                    iframe.current?.contentWindow?.postMessage({id: layoutEmbeddedId, type: "data", values: value}, "*");
                     break;
             }
             

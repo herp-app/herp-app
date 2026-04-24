@@ -9,7 +9,8 @@ import type { ISyncDocumentPresent } from "herp-types";
 let mockDocument: IFormCollaborationDocument | null;
 let mockPresence: ISyncDocumentPresent[];
 let mockUpdateDocument: ReturnType<typeof vi.fn>;
-let mockDispatchForm: ReturnType<typeof vi.fn>;
+let mockSetRenderedFields: ReturnType<typeof vi.fn>;
+let mockSetPresence: ReturnType<typeof vi.fn>;
 let mockFormOnChangeCallback: Function | null;
 let mockEmit: ReturnType<typeof vi.fn>;
 
@@ -19,7 +20,7 @@ vi.mock("../useSharedDocument", () => ({
 }));
 
 vi.mock("../../components/forms/formContext/FormContext", () => ({
-    useFormDispatch: vi.fn(),
+    useFormActions: vi.fn(),
     useFormOnChange: vi.fn(),
 }));
 
@@ -30,7 +31,7 @@ vi.mock("./useSocketConnection", () => ({
 
 import useFormCollaboration from "./useFormCollaboration";
 import { useSharedDocument } from "../useSharedDocument";
-import { useFormDispatch, useFormOnChange } from "../../components/forms/formContext/FormContext";
+import { useFormActions, useFormOnChange } from "../../components/forms/formContext/FormContext";
 import useSocketConnection from "./useSocketConnection";
 
 
@@ -99,7 +100,8 @@ beforeEach(() => {
     mockDocument = null;
     mockPresence = [];
     mockUpdateDocument = vi.fn();
-    mockDispatchForm = vi.fn();
+    mockSetRenderedFields = vi.fn();
+    mockSetPresence = vi.fn();
     mockFormOnChangeCallback = null;
     mockEmit = vi.fn();
 
@@ -110,7 +112,10 @@ beforeEach(() => {
         version: 0,
     });
 
-    vi.mocked(useFormDispatch).mockReturnValue(mockDispatchForm);
+    vi.mocked(useFormActions).mockReturnValue({
+        setRenderedFields: mockSetRenderedFields,
+        setPresence: mockSetPresence,
+    } as any);
 
     vi.mocked(useFormOnChange).mockImplementation((callback: any) => {
         mockFormOnChangeCallback = callback;
@@ -231,7 +236,7 @@ describe("useFormCollaboration", () => {
     // ────────────────────────────────────────────────────────────────
     describe("Form State Dispatch", () => {
 
-        it("should dispatch SET_RENDERED_FIELDS when document has data", () => {
+        it("should call setRenderedFields when document has data", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: testDocument as any,
                 updateDocument: mockUpdateDocument,
@@ -241,15 +246,14 @@ describe("useFormCollaboration", () => {
 
             renderHook(() => useFormCollaboration(defaultParams));
 
-            expect(mockDispatchForm).toHaveBeenCalledWith({
-                type: "SET_RENDERED_FIELDS",
-                renderedFields: testDocument.renderedFields,
-                collaborators: testDocument.collaborators,
-            });
+            expect(mockSetRenderedFields).toHaveBeenCalledWith(
+                testDocument.renderedFields,
+                testDocument.collaborators,
+            );
         });
 
 
-        it("should not dispatch SET_RENDERED_FIELDS when document is null", () => {
+        it("should not call setRenderedFields when document is null", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
@@ -259,13 +263,11 @@ describe("useFormCollaboration", () => {
 
             renderHook(() => useFormCollaboration(defaultParams));
 
-            expect(mockDispatchForm).not.toHaveBeenCalledWith(
-                expect.objectContaining({ type: "SET_RENDERED_FIELDS" })
-            );
+            expect(mockSetRenderedFields).not.toHaveBeenCalled();
         });
 
 
-        it("should not dispatch SET_RENDERED_FIELDS when renderedFields is missing", () => {
+        it("should not call setRenderedFields when renderedFields is missing", () => {
             const docWithoutFields = {
                 _hid: "Test.1",
                 collaborators: [],
@@ -280,13 +282,11 @@ describe("useFormCollaboration", () => {
 
             renderHook(() => useFormCollaboration(defaultParams));
 
-            expect(mockDispatchForm).not.toHaveBeenCalledWith(
-                expect.objectContaining({ type: "SET_RENDERED_FIELDS" })
-            );
+            expect(mockSetRenderedFields).not.toHaveBeenCalled();
         });
 
 
-        it("should dispatch SET_PRESENCE with presence data", () => {
+        it("should call setPresence with presence data", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
@@ -296,14 +296,11 @@ describe("useFormCollaboration", () => {
 
             renderHook(() => useFormCollaboration(defaultParams));
 
-            expect(mockDispatchForm).toHaveBeenCalledWith({
-                type: "SET_PRESENCE",
-                users: testPresence,
-            });
+            expect(mockSetPresence).toHaveBeenCalledWith(testPresence);
         });
 
 
-        it("should dispatch SET_RENDERED_FIELDS when document updates", () => {
+        it("should call setRenderedFields when document updates", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
@@ -313,9 +310,7 @@ describe("useFormCollaboration", () => {
 
             const { rerender } = renderHook(() => useFormCollaboration(defaultParams));
 
-            expect(mockDispatchForm).not.toHaveBeenCalledWith(
-                expect.objectContaining({ type: "SET_RENDERED_FIELDS" })
-            );
+            expect(mockSetRenderedFields).not.toHaveBeenCalled();
 
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: testDocument as any,
@@ -326,11 +321,10 @@ describe("useFormCollaboration", () => {
 
             rerender();
 
-            expect(mockDispatchForm).toHaveBeenCalledWith({
-                type: "SET_RENDERED_FIELDS",
-                renderedFields: testDocument.renderedFields,
-                collaborators: testDocument.collaborators,
-            });
+            expect(mockSetRenderedFields).toHaveBeenCalledWith(
+                testDocument.renderedFields,
+                testDocument.collaborators,
+            );
         });
 
     });
@@ -451,7 +445,7 @@ describe("useFormCollaboration", () => {
     // ────────────────────────────────────────────────────────────────
     describe("Function Call Counting", () => {
 
-        it("should dispatch SET_RENDERED_FIELDS exactly once per document update", () => {
+        it("should call setRenderedFields exactly once per document update", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: testDocument as any,
                 updateDocument: mockUpdateDocument,
@@ -461,14 +455,11 @@ describe("useFormCollaboration", () => {
 
             renderHook(() => useFormCollaboration(defaultParams));
 
-            const renderedFieldsCalls = mockDispatchForm.mock.calls.filter(
-                (c: any) => c[0]?.type === "SET_RENDERED_FIELDS"
-            );
-            expect(renderedFieldsCalls).toHaveLength(1);
+            expect(mockSetRenderedFields).toHaveBeenCalledTimes(1);
         });
 
 
-        it("should dispatch SET_PRESENCE exactly once per presence update", () => {
+        it("should call setPresence exactly once per presence update", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
@@ -478,10 +469,7 @@ describe("useFormCollaboration", () => {
 
             renderHook(() => useFormCollaboration(defaultParams));
 
-            const presenceCalls = mockDispatchForm.mock.calls.filter(
-                (c: any) => c[0]?.type === "SET_PRESENCE"
-            );
-            expect(presenceCalls).toHaveLength(1);
+            expect(mockSetPresence).toHaveBeenCalledTimes(1);
         });
 
 
