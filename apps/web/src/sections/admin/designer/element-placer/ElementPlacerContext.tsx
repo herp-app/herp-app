@@ -1,11 +1,7 @@
 import type { ILayoutRegion, ISchema } from 'herp-types';
-import React, { useCallback, useContext } from 'react';
-import { createContext as createSelectorContext, useContextSelector } from 'use-context-selector';
-import { createTrackedSelector } from 'react-tracked';
-import { untrackDeep } from '../../../../utils/helper';
+import React, { useContext } from 'react';
 import {
     type ILayoutDesignerContextState,
-    type ElementPath,
     LayoutStateContext,
     LayoutDispatchContext,
 } from '../layouts/LayoutDesignerContext';
@@ -39,23 +35,11 @@ const defaultState: IElementPlacerContextState = {
 
 // ── Contexts ─────────────────────────────────────────────────────────
 
-export const ElementPlacerStateContext = createSelectorContext<IElementPlacerContextState>(defaultState);
+export const ElementPlacerStateContext = React.createContext<IElementPlacerContextState>(defaultState);
 export const ElementPlacerDispatchContext = React.createContext<(action: ElementPlacerAction) => void>(() => {});
 
-// Tracked state hook -- proxy-based, only re-renders when accessed properties change
-const useElementPlacerSelector = <S,>(selector: (state: IElementPlacerContextState) => S): S =>
-    useContextSelector(ElementPlacerStateContext, selector);
-
-const useElementPlacerState = createTrackedSelector(useElementPlacerSelector);
-
-const useElementPlacerDispatch = () => {
-    const dispatch = useContext(ElementPlacerDispatchContext);
-    // Actions may carry react-tracked proxies (read from useElementPlacerState). Strip them
-    // before dispatching so immer's produce gets plain objects.
-    return useCallback((action: ElementPlacerAction) => {
-        dispatch(untrackDeep(action));
-    }, [dispatch]);
-};
+const useElementPlacerState = (): IElementPlacerContextState => useContext(ElementPlacerStateContext);
+const useElementPlacerDispatch = () => useContext(ElementPlacerDispatchContext);
 
 // ── Helper: extract layout view for bridging ────────────────────────
 

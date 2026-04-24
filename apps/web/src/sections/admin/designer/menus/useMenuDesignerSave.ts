@@ -1,6 +1,5 @@
 import type { IMenu, IPersona } from 'herp-types';
 import { useState, useCallback } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import Axios from 'axios';
 import Config from '../../../../Config';
 import { useMenuDesignerState } from './MenuDesignerContext';
@@ -31,9 +30,8 @@ export default function useMenuDesignerSave(
         const errors: string[] = [];
         setSaveState({ status: 'saving', message: t('Preparing changes...'), errors: [] });
 
-        // Get untracked copies of state
-        const personas = (getUntrackedObject(state.personas) ?? state.personas) as IPersona[];
-        const menus = (getUntrackedObject(state.menus) ?? state.menus) as IMenu[];
+        const personas = state.personas as IPersona[];
+        const menus = state.menus as IMenu[];
         const deletedPersonaIds = [...state.deletedPersonaIds];
         const deletedMenuIds = [...state.deletedMenuIds];
 

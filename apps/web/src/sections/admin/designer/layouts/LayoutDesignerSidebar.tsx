@@ -2,7 +2,6 @@ import type { ISchema, IValues } from 'herp-types';
 import { useCallback, useMemo, useRef } from 'react';
 import { Box, Divider, Typography, IconButton, Tooltip } from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
-import { getUntrackedObject } from 'react-tracked';
 import UndoIcon from '@mui/icons-material/Undo';
 import RedoIcon from '@mui/icons-material/Redo';
 import TuneIcon from '@mui/icons-material/Tune';
@@ -147,7 +146,7 @@ function LayoutDesignerGeneralSettings() {
     const actionRef = useRef<FormActionRef>(null);
 
     const schemaForForm: ISchema | null = useMemo(() => {
-        const raw = getUntrackedObject(layoutSchema) ?? layoutSchema;
+        const raw = layoutSchema;
         if (!raw) return null;
         // Only keep name, label, bundle from the layout schema
         const schema: ISchema = {};

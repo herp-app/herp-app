@@ -1,6 +1,5 @@
 import type { ISchema } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
-import { getUntrackedObject } from 'react-tracked';
 import Form from '../../../../components/forms/Form';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -16,7 +15,6 @@ export default function FormDesignerSidebarFormEdit({ actionRef, onSaved }: Prop
     const dispatch = useFormDesignerDispatch();
     const { data: schemaLoaded } = useConfiguration<{ schema: ISchema }>('/forms/schema');
 
-    const form = getUntrackedObject(formConfiguration);
     if (!schemaLoaded) {
         return <LoadingConfiguration />;
     }
@@ -31,7 +29,7 @@ export default function FormDesignerSidebarFormEdit({ actionRef, onSaved }: Prop
     return (
         <Form
             hid="formConfigurationEdit"
-            values={form ? form : formConfiguration}
+            values={formConfiguration}
             key="formConfigurationEdit"
             name="formConfigurationEdit"
             schema={schema}

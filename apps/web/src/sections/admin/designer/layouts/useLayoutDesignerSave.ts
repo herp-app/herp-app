@@ -1,5 +1,4 @@
 import { useState, useCallback } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import Axios from 'axios';
 import Config from '../../../../Config';
 import { useLayoutDesignerState } from './LayoutDesignerContext';
@@ -26,7 +25,7 @@ export default function useLayoutDesignerSave(onComplete?: () => void, onCreated
         const errors: string[] = [];
         setSaveState({ status: 'saving', message: t('Saving layout...'), errors: [] });
 
-        const root = getUntrackedObject(state.root) ?? state.root;
+        const root = state.root;
         const _hid = state._hid;
 
         const payload = {

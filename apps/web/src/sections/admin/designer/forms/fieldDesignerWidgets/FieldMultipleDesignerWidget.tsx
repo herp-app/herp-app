@@ -1,7 +1,6 @@
 import type { IFormDesignerFieldConfiguration } from '../FormDesignerContext';
 import type { IFieldDocument, IFieldMultiple } from 'herp-types';
 import React, { useCallback, useContext, useMemo, useState } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import { Box, Card, CardContent, FormHelperText, IconButton, Tooltip, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
@@ -116,9 +115,8 @@ function CanvasMultiplePreview({ element, itemsElement }: {
 
     // Reconstruct document/block `fields` from designer child elements.
     // resolveElementWithParent only runs at save time, so fields isn't populated during editing.
-    // Use getUntrackedObject throughout to avoid react-tracked proxy issues with spreading.
     const resolvedItemsField = useMemo(() => {
-        const itemsConfig = getUntrackedObject(itemsElement.configuration) ?? itemsElement.configuration;
+        const itemsConfig = itemsElement.configuration;
         if (itemsConfig.fieldType === 'document' || itemsConfig.fieldType === 'block') {
             const itemsHid = itemsConfig._hid.toString();
             const children = elements.filter(
@@ -127,7 +125,7 @@ function CanvasMultiplePreview({ element, itemsElement }: {
             if (children.length > 0) {
                 const fields: IFieldDocument['fields'] = {};
                 for (const child of children) {
-                    const childConfig = getUntrackedObject(child.configuration) ?? child.configuration;
+                    const childConfig = child.configuration;
                     fields[childConfig.name] = childConfig;
                 }
                 return { ...itemsConfig, fields } as typeof itemsConfig;

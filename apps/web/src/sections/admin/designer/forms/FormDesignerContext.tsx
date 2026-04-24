@@ -7,9 +7,6 @@ import type {
     ISchema,
 } from 'herp-types';
 import React, { useCallback, useContext } from 'react';
-import { createContext as createSelectorContext, useContextSelector } from 'use-context-selector';
-import { createTrackedSelector } from 'react-tracked';
-import { untrackDeep } from '../../../../utils/helper';
 import {
     type ILayoutDesignerContextState,
     type LayoutDesignerAction,
@@ -207,21 +204,11 @@ const defaultState: IFormDesignerContextState = {
     canRedo: false,
 };
 
-export const FormDesignerStateContext = createSelectorContext<IFormDesignerContextState>(defaultState);
+export const FormDesignerStateContext = React.createContext<IFormDesignerContextState>(defaultState);
 export const FormDesignerDispatchContext = React.createContext<(action: FormDesignerAction) => void>(() => {});
 
-// Tracked state hook -- proxy-based, only re-renders when accessed properties change
-const useFormDesignerSelector = <S,>(selector: (state: IFormDesignerContextState) => S): S =>
-    useContextSelector(FormDesignerStateContext, selector);
-
-const useFormDesignerState = createTrackedSelector(useFormDesignerSelector);
-
-const useFormDesignerDispatch = () => {
-    const dispatch = useContext(FormDesignerDispatchContext);
-    return useCallback((action: FormDesignerAction) => {
-        dispatch(untrackDeep(action));
-    }, [dispatch]);
-};
+const useFormDesignerState = (): IFormDesignerContextState => useContext(FormDesignerStateContext);
+const useFormDesignerDispatch = () => useContext(FormDesignerDispatchContext);
 
 // ── Helper: extract layout view for bridging ───────────────────────────
 

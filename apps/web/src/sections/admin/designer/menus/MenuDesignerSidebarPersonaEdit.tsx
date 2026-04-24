@@ -1,7 +1,6 @@
 import type { IMenu, ISchema, IValues } from 'herp-types';
 import { useRef } from 'react';
 import { Box, Divider, Typography } from '@mui/material';
-import { getUntrackedObject } from 'react-tracked';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
@@ -16,8 +15,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
     const persona = personas.find(p => p._hid === selectedPersonaId);
     if (!persona || !personaSchema) return null;
 
-    const untrackedSchema = getUntrackedObject(personaSchema);
-    const schema = untrackedSchema ?? personaSchema;
+    const schema = personaSchema;
 
     // Remove system fields from schema - they are managed internally
     const schemaForForm: ISchema = { ...schema };
@@ -26,8 +24,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
     delete schemaForForm.primaryMenu;
     delete schemaForForm.weight;
 
-    const untrackedValues = getUntrackedObject(persona);
-    const values = untrackedValues ?? persona;
+    const values = persona;
 
     const handleChange = (changedValues: IValues) => {
         const { _hid, ...updates } = changedValues;
@@ -40,12 +37,9 @@ export default function MenuDesignerSidebarPersonaEdit() {
 
     // Root menu action form
     const rootMenu = menus.find(m => m._hid === persona.primaryMenu?.toString());
-    const untrackedMenuSchema = menuSchema ? getUntrackedObject(menuSchema) ?? menuSchema : null;
-    const actionSchema: ISchema | null = untrackedMenuSchema?.action
-        ? { action: untrackedMenuSchema.action }
+    const actionSchema: ISchema | null = menuSchema?.action
+        ? { action: menuSchema.action }
         : null;
-
-    const untrackedRootMenu = rootMenu ? getUntrackedObject(rootMenu) ?? rootMenu : null;
 
     const handleRootMenuChange = (changedValues: IValues) => {
         if (!rootMenu) return;
@@ -83,7 +77,7 @@ export default function MenuDesignerSidebarPersonaEdit() {
                         schema={actionSchema}
                         name="rootMenuAction"
                         hid={rootMenu._hid}
-                        values={untrackedRootMenu as unknown as IValues}
+                        values={rootMenu as unknown as IValues}
                         onChange={handleRootMenuChange}
                         actionRef={rootActionRef}
                     />

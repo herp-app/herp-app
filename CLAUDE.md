@@ -31,7 +31,8 @@ paths:
 # Web / UI Development Rules
 
 - Routing is based on IMenu. Actions.
-- Contexts uses always react-tracked and reducer immer.
+- State management uses Jotai. For the atom-design patterns (S: global singleton, P: scoped per instance via keyed atoms + React.createContext, H: history/undo-redo via createHistoryAtomStore). Atom splitting is preferred over reducers. History-designer contexts (FormDesigner, LayoutDesigner, ElementPlacer, MenuDesigner) keep a reducer because they share one dispatch for nested designers.
+- For forms: `useFormField(path)` subscribes to a single field's atom (hot path for typing). `useFormAllFields()` aggregates -- use only where iteration over all fields is required.
 - check /src/utils folder to reuse helper needed allover the code
 
 

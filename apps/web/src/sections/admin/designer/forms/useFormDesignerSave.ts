@@ -1,5 +1,4 @@
 import { useState, useCallback } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import Axios from 'axios';
 import { cloneDeep, camelCase } from 'lodash';
 import Config from '../../../../Config';
@@ -30,16 +29,16 @@ export default function useFormDesignerSave(onComplete?: () => void) {
         setSaveState({ status: 'saving', message: t('Saving...'), errors: [] });
 
         // Snapshot all state to avoid Immer proxy issues in async flow
-        const formSnapshot = cloneDeep(getUntrackedObject(state.formConfiguration) ?? state.formConfiguration);
-        const elementsSnapshot = cloneDeep(getUntrackedObject(state.elements) ?? state.elements);
-        const rootSnapshot = cloneDeep(getUntrackedObject(state.root) ?? state.root);
-        const layoutMeta = cloneDeep(getUntrackedObject(state.layoutMeta) ?? state.layoutMeta);
-        const slotAssignments = cloneDeep(getUntrackedObject(state.slotAssignments) ?? state.slotAssignments);
-        const subLayouts = cloneDeep(getUntrackedObject(state.subLayouts) ?? state.subLayouts);
-        const subSlotAssignments = cloneDeep(getUntrackedObject(state.subSlotAssignments) ?? state.subSlotAssignments);
-        const deletedFieldNames = [...(getUntrackedObject(state.deletedFieldNames) ?? state.deletedFieldNames)];
-        const widgetsSnapshot = cloneDeep(getUntrackedObject(state.widgets) ?? state.widgets);
-        const deletedWidgetHids = [...(getUntrackedObject(state.deletedWidgetHids) ?? state.deletedWidgetHids)];
+        const formSnapshot = cloneDeep(state.formConfiguration);
+        const elementsSnapshot = cloneDeep(state.elements);
+        const rootSnapshot = cloneDeep(state.root);
+        const layoutMeta = cloneDeep(state.layoutMeta);
+        const slotAssignments = cloneDeep(state.slotAssignments);
+        const subLayouts = cloneDeep(state.subLayouts);
+        const subSlotAssignments = cloneDeep(state.subSlotAssignments);
+        const deletedFieldNames = [...state.deletedFieldNames];
+        const widgetsSnapshot = cloneDeep(state.widgets);
+        const deletedWidgetHids = [...state.deletedWidgetHids];
         const templateLayoutHid = state.templateLayoutHid;
 
         // Resolve parent-child relationships (document.fields, multiple.items)

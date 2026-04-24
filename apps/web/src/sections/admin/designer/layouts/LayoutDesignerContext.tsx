@@ -1,10 +1,7 @@
 import type { ILayoutRegion, ILayoutElement, ISchema, LayoutGridSpan } from 'herp-types';
-import React, { useCallback, useContext, useEffect } from 'react';
-import { createContext as createSelectorContext, useContextSelector } from 'use-context-selector';
-import { createTrackedSelector } from 'react-tracked';
+import React, { useContext, useEffect } from 'react';
 import { produce } from 'immer';
 import _ from 'lodash';
-import { untrackDeep } from '../../../../utils/helper';
 import { createHistoryAtomStore, buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
 
 // ── Types ─────────────────────────────────────────────────────────────
@@ -252,24 +249,11 @@ const defaultState: ILayoutDesignerContextState = {
     canRedo: false,
 };
 
-export const LayoutStateContext = createSelectorContext<ILayoutDesignerContextState>(defaultState);
+export const LayoutStateContext = React.createContext<ILayoutDesignerContextState>(defaultState);
 export const LayoutDispatchContext = React.createContext<(action: LayoutDesignerAction) => void>(() => {});
 
-// Tracked state hook -- proxy-based, only re-renders when accessed properties change
-const useLayoutSelector = <S,>(selector: (state: ILayoutDesignerContextState) => S): S =>
-    useContextSelector(LayoutStateContext, selector);
-
-const useLayoutDesignerState = createTrackedSelector(useLayoutSelector);
-
-const useLayoutDesignerDispatch = () => {
-    const dispatch = useContext(LayoutDispatchContext);
-    // Actions may contain react-tracked proxies (read from useLayoutDesignerState).
-    // Strip the proxies before dispatching so immer's produce gets plain objects.
-    // Remove this wrapper in Phase 6 when createTrackedSelector is retired.
-    return useCallback((action: LayoutDesignerAction) => {
-        dispatch(untrackDeep(action));
-    }, [dispatch]);
-};
+const useLayoutDesignerState = (): ILayoutDesignerContextState => useContext(LayoutStateContext);
+const useLayoutDesignerDispatch = () => useContext(LayoutDispatchContext);
 
 // ── Standalone Store + Provider ──────────────────────────────────────
 //

@@ -4,7 +4,6 @@ import type { IFormOverrides } from '../../../../../components/forms/FormInterfa
 import { Box, Divider, IconButton, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { useMemo, useRef } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import { getHid } from '../../../../../utils/helper';
@@ -25,11 +24,9 @@ export default function FieldEditPanel() {
         ? fieldTypes.find(ft => ft.fieldType === fieldToEdit.configuration.fieldType)
         : undefined;
 
-    const untrackedSchema = schemaLoaded ? getUntrackedObject(schemaLoaded.schema) : undefined;
-    const schema = untrackedSchema ? untrackedSchema : schemaLoaded?.schema;
+    const schema = schemaLoaded?.schema;
 
-    const untrackedValues = fieldToEdit ? getUntrackedObject(fieldToEdit.configuration) : undefined;
-    const values = untrackedValues ? untrackedValues : fieldToEdit?.configuration;
+    const values = fieldToEdit?.configuration;
 
     // For multiple fields: find the items child element for inline editing
     const isMultiple = fieldToEdit?.configuration?.fieldType === 'multiple';
@@ -177,11 +174,9 @@ function ItemsFieldEditSection({ itemsElement, fieldTypes, dispatch, isLockedByC
     const element = itemsElement;
     const itemsSchemaLoaded = fieldTypes.find(ft => ft.fieldType === element.configuration.fieldType);
 
-    const untrackedSchema = getUntrackedObject(itemsSchemaLoaded?.schema);
-    const schema = untrackedSchema ? untrackedSchema : itemsSchemaLoaded?.schema;
+    const schema = itemsSchemaLoaded?.schema;
 
-    const untrackedValues = getUntrackedObject(element.configuration);
-    const values = untrackedValues ? untrackedValues : element.configuration;
+    const values = element.configuration;
 
     const isEnumeration = element.configuration.fieldType === 'enumeration';
     const isReference = element.configuration.fieldType === 'reference';

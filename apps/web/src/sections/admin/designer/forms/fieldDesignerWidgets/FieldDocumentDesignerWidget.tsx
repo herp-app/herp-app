@@ -1,7 +1,6 @@
 import type { IFormDesignerFieldConfiguration } from '../FormDesignerContext';
 import type { IField, IFieldDocument, ILayout, ILayoutRegion } from 'herp-types';
 import { useState, useEffect } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import { Box, Card, CardContent, Chip, FormHelperText, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import ViewStreamIcon from '@mui/icons-material/ViewStream';
@@ -34,11 +33,7 @@ const ONE_COLUMN_ROOT: ILayoutRegion = {
 
 type LayoutMode = 'stack' | 'widget' | 'form-override';
 
-export default function FieldDocumentDesignerWidget({ element: trackedElement }: Props) {
-    // Unwrap react-tracked proxy — frozen immer objects cause proxy invariant
-    // violations when react-tracked tries to return tracked sub-properties.
-    // The parent component already tracks the elements array, so re-renders propagate via props.
-    const element = (getUntrackedObject(trackedElement) ?? trackedElement) as typeof trackedElement;
+export default function FieldDocumentDesignerWidget({ element }: Props) {
     const field = element.configuration;
     const fieldHid = field._hid.toString();
     const { subLayouts, subSlotAssignments, elements, widgets } = useFormDesignerState();

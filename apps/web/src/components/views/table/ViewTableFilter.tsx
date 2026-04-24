@@ -5,7 +5,6 @@ import { Badge, Button, Collapse, IconButton, InputAdornment, TextField } from "
 import { Box } from "@mui/system";
 import { omit } from "lodash";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getUntrackedObject } from "react-tracked";
 import FilterWidgetComponent from "../../filter/FilterWidget";
 import { useAtomValue, useSetAtom } from "jotai";
 import { viewQueryAtom, setViewQueryAtom } from "../ViewContext";
@@ -19,7 +18,7 @@ export default function ViewTableFilter(props: Props) {
     const {filterSchema, filterAddons} = props;
     const setQuery = useSetAtom(setViewQueryAtom);
     const query = useAtomValue(viewQueryAtom);
-    const filterDefault = getUntrackedObject(query.filter);
+    const filterDefault = query.filter;
     //@ts-ignore // do not know hot wo proper type this in IFilter
     const [search, setSearch] = useState(filterDefault?.fields?.$text?.$search ? filterDefault.fields.$text.$search : "");
     const changeTimeout = useRef<NodeJS.Timeout>();

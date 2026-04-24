@@ -6,7 +6,7 @@ import T, { useT } from '../../../../../components/translation/Translation';
 import { parseContentType } from '../../../../../utils/helper';
 import useContent from '../../../../../utils/useContent';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { useFormState } from '../../../../../components/forms/formContext/FormContext';
+import { useFormField } from '../../../../../components/forms/formContext/FormContext';
 import FilterWidgetSimple from '../../../../../components/filter/FilterWidgetSimple';
 import { buildFormValuesFromFilter } from '../../../../../components/filter/useFilterState';
 
@@ -21,14 +21,15 @@ interface ReferenceValue {
  */
 export default function ReferenceEditor(props: IFieldsInputWidgetProps<ReferenceValue>) {
     const { onChange, field, path } = props;
-    const { renderedFields } = useFormState();
     const t = useT();
 
     // Read sub-field values from form state (document fields store children separately)
     const typePath = [...path, 'type'].join('.');
     const filterPath = [...path, 'filter'].join('.');
-    const typeValue = (renderedFields[typePath]?.value as string) ?? '';
-    const filterValue = (renderedFields[filterPath]?.value as string) ?? '';
+    const typeField = useFormField(typePath);
+    const filterField = useFormField(filterPath);
+    const typeValue = (typeField?.value as string) ?? '';
+    const filterValue = (filterField?.value as string) ?? '';
 
     const { data: entitiesResponse } = useContent<IEntity>('/entities', {populate: ["bundle"]});
     const entities = useMemo(() => entitiesResponse?.data ?? [], [entitiesResponse]);

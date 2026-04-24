@@ -1,7 +1,6 @@
 import { colors } from "@mui/material";
 import type { HerpId, IBundle, IValues } from "herp-types";
 import _ from "lodash";
-import { getUntrackedObject } from "react-tracked";
 import * as Colors from '@mui/material/colors';
 
 /**
@@ -169,30 +168,6 @@ export function eachValueDeep<T extends IValues>(obj: T, alter: (value: unknown)
     return runner(obj) as T;
 }
 
-
-// eslint-disable-next-line arrow-parens
-export function untrackDeep<T>(obj: T): T {
-
-    const runner = (value: unknown): unknown => {
-        if (Array.isArray(value)) {
-            return _.map(value, (val) => runner(val));
-        }
-
-        if (typeof value === "object" && value?.constructor === Object && value) {
-            const untracked = getUntrackedObject(value);
-            const valueUntracked = untracked ? untracked : value;
-            let output: {[key: string]: unknown} = {};
-            for (const [key, item] of Object.entries(valueUntracked)) {
-                output[key] = runner(item);
-            }
-            return output;
-        }
-
-        return value;
-    }
-
-    return runner(obj) as T;
-}
 
 export async function generateChecksum(object: any) {
     // Convert object to a JSON string

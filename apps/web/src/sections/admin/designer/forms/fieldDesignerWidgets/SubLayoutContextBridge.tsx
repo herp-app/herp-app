@@ -1,6 +1,5 @@
 import type { ILayoutDesignerContextState, LayoutDesignerAction } from '../../layouts/LayoutDesignerContext';
 import { useCallback, useMemo } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import { LayoutStateContext, LayoutDispatchContext } from '../../layouts/LayoutDesignerContext';
 import { CanvasIdPrefixContext } from '../../layouts/LayoutDesignerCanvas';
 import { useFormDesignerState, useFormDesignerDispatch } from '../FormDesignerContext';
@@ -22,7 +21,7 @@ export default function SubLayoutContextBridge({ fieldHid, children }: Props) {
     const subLayout = subLayouts[fieldHid];
 
     const layoutState: ILayoutDesignerContextState = useMemo(() => ({
-        root: (subLayout?.root && getUntrackedObject(subLayout.root)) ?? subLayout?.root ?? { id: 'root', layout: 'stack', elements: [] },
+        root: subLayout?.root ?? { id: 'root', layout: 'stack', elements: [] },
         name: subLayout?.meta.name ?? '',
         label: subLayout?.meta.label ?? '',
         bundle: '',

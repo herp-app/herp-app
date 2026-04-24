@@ -1,6 +1,5 @@
 import type { IValues } from 'herp-types';
 import React, { useMemo, useState } from 'react';
-import { getUntrackedObject } from 'react-tracked';
 import { Typography } from '@mui/material';
 import { getHid } from '../../../../utils/helper';
 import T, { TranslationProvider } from '../../../../components/translation/Translation';
@@ -80,14 +79,12 @@ export default function WidgetPreview({ widgetType, fieldToEdit, itemsConfigurat
 
     // For combined multiple widgets, use the shared MultipleFieldPreview
     if (fieldToEdit?.fieldType === 'multiple' && itemsConfiguration && widgetType.multiple) {
-        const untrackedField = getUntrackedObject(fieldToEdit) ?? fieldToEdit;
-        const untrackedItems = getUntrackedObject(itemsConfiguration) ?? itemsConfiguration;
         return (
             <TranslationProvider enabled={false}>
                 <PreviewErrorBoundary resetKey={resetKey}>
                     <MultipleFieldPreview
-                        field={untrackedField as any}
-                        itemsField={untrackedItems as any}
+                        field={fieldToEdit as any}
+                        itemsField={itemsConfiguration as any}
                         widget={mockWidget}
                     />
                 </PreviewErrorBoundary>

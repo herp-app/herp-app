@@ -15,7 +15,6 @@ import { appMenusAtom, setAppMenuAtom, menuUiAtom } from '../../../app/AppContex
 import useMenuItem from '../useMenuItem';
 import { prefetchConfiguration } from '../../../utils/useConfiguration';
 import useTabNavigate from '../../../app/tabs/useTabNavigate';
-import { getUntrackedObject } from 'react-tracked';
 
 type ItemsProps = {
     menus: Array<IMenu>;
@@ -40,7 +39,7 @@ const MenuItemList = (props: ItemsProps) => {
     const { openInNewTab, openInSplit } = useTabNavigate();
     const iconMode = menuMode === "icon";
     const [tooltipOpen, setTooltipOpen] = useState(false);
-    const rawAction = getUntrackedObject(menuItem.action) ?? menuItem.action;
+    const rawAction = menuItem.action;
     const isLinkMenu = !!rawAction.link;
 
     const match = useMatch("/" + itemPath.join("/"));

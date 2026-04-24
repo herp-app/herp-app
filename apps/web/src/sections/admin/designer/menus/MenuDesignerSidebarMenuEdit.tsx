@@ -1,7 +1,6 @@
 import type { IMenu, ISchema, IValues } from 'herp-types';
 import { useCallback, useEffect, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
-import { getUntrackedObject } from 'react-tracked';
 import type { FormActionRef, FormError } from '../../../../components/forms/FormAction';
 import Form from '../../../../components/forms/Form';
 import { useMenuDesignerDispatch, useMenuDesignerState } from './MenuDesignerContext';
@@ -52,8 +51,7 @@ export default function MenuDesignerSidebarMenuEdit() {
 
     if (!menu || !menuSchema) return null;
 
-    const untrackedSchema = getUntrackedObject(menuSchema);
-    const schema = untrackedSchema ?? menuSchema;
+    const schema = menuSchema;
 
     // Remove system fields and parent (managed via DnD) from schema
     const schemaForForm: ISchema = { ...schema };
@@ -63,8 +61,7 @@ export default function MenuDesignerSidebarMenuEdit() {
     delete schemaForForm.weight;
     delete schemaForForm.hiddenInLeftSidebar;
 
-    const untrackedValues = getUntrackedObject(menu);
-    const values = untrackedValues ?? menu;
+    const values = menu;
 
     const handleChange = (changedValues: IValues) => {
         const { _hid, ...updates } = changedValues;
