@@ -14,7 +14,6 @@ import {
     type ILayoutDesignerContextState,
     type LayoutDesignerAction,
     type ElementPath,
-    type IHistoryState,
     LayoutStateContext,
     LayoutDispatchContext,
 } from '../layouts/LayoutDesignerContext';
@@ -25,7 +24,8 @@ import {
     type ElementPlacerAction,
     type IPlacedElement,
 } from '../element-placer/ElementPlacerContext';
-import { formDesignerHistoryReducer } from './formDesignerReducer';
+import { formDesignerInnerReducer } from './formDesignerReducer';
+import { createHistoryAtomStore, buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
 
 // Re-export for consumers
 export { resolveElementWithParent } from './formDesignerReducer';
@@ -120,6 +120,70 @@ export type FormDesignerAction =
     | { type: 'CLOSE_EDIT_FIELD' }
     | { type: 'SET_ACTIVE_SUB_LAYOUT'; fieldHid?: string };
 
+// ── History config ────────────────────────────────────────────────────
+
+const NON_HISTORY_FORM_ACTIONS = new Set<string>([
+    'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
+    'EDIT_FIELD', 'CLOSE_EDIT_FIELD', 'SET_ACTIVE_SUB_LAYOUT',
+    'SUB_LAYOUT_SELECT', 'SUB_LAYOUT_DESELECT',
+]);
+
+const PRESERVE_ON_UNDO_REDO: (keyof IFormDesignerState)[] = [
+    'selectedPath',
+    'editFieldById',
+    'layoutSchema',
+    'advancedMode',
+    'activeSubLayout',
+    'deletedWidgetHids',
+];
+
+// Rapid UPDATE actions merge into the last history entry so text edits don't
+// flood the undo stack one keystroke per step.
+const getCoalesceKey = (action: FormDesignerAction): string | null => {
+    switch (action.type) {
+        // Layout actions delegated through the inner reducer
+        case 'ELEMENT_UPDATE': return `ELEMENT_UPDATE:${action.path.join('.')}`;
+        case 'REGION_UPDATE': return `REGION_UPDATE:${action.path.join('.')}`;
+        case 'ROOT_UPDATE': return 'ROOT_UPDATE';
+        case 'META_UPDATE': return 'META_UPDATE';
+        // Form-specific
+        case 'FIELD_CONFIG_UPDATE': return `FIELD_CONFIG_UPDATE:${action.id}`;
+        case 'FORM_CONFIGURATION_SET': return 'FORM_CONFIGURATION_SET';
+        case 'SUB_LAYOUT_UPDATE': {
+            const inner = action.action;
+            if (inner.type === 'ELEMENT_UPDATE') return `SUB_ELEMENT_UPDATE:${action.fieldHid}:${inner.path.join('.')}`;
+            if (inner.type === 'REGION_UPDATE') return `SUB_REGION_UPDATE:${action.fieldHid}:${inner.path.join('.')}`;
+            if (inner.type === 'ROOT_UPDATE') return `SUB_ROOT_UPDATE:${action.fieldHid}`;
+            if (inner.type === 'META_UPDATE') return `SUB_META_UPDATE:${action.fieldHid}`;
+            return null;
+        }
+        case 'WIDGET_SET': return `WIDGET_SET:${action.key}`;
+        default: return null;
+    }
+};
+
+// ── History Store ─────────────────────────────────────────────────────
+
+const Store = createHistoryAtomStore<IFormDesignerState, FormDesignerAction>({
+    innerReducer: formDesignerInnerReducer,
+    nonHistoryActions: NON_HISTORY_FORM_ACTIONS,
+    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
+    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+    name: 'FormDesigner',
+});
+
+/** Legacy history reducer, kept for compatibility with any remaining callers.
+ *  Built from the same config as the store so behavior stays in sync. */
+export const formDesignerHistoryReducer = buildHistoryReducer<IFormDesignerState, FormDesignerAction>({
+    innerReducer: formDesignerInnerReducer,
+    nonHistoryActions: NON_HISTORY_FORM_ACTIONS,
+    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
+    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+});
+
+// Re-export type for any external callers that still reference it
+export type { IHistoryStateShared as IHistoryState };
+
 // ── Contexts ──────────────────────────────────────────────────────────
 
 export interface IFormDesignerContextState extends IFormDesignerState {
@@ -146,7 +210,7 @@ const defaultState: IFormDesignerContextState = {
 export const FormDesignerStateContext = createSelectorContext<IFormDesignerContextState>(defaultState);
 export const FormDesignerDispatchContext = React.createContext<(action: FormDesignerAction) => void>(() => {});
 
-// Tracked state hook — proxy-based, only re-renders when accessed properties change
+// Tracked state hook -- proxy-based, only re-renders when accessed properties change
 const useFormDesignerSelector = <S,>(selector: (state: IFormDesignerContextState) => S): S =>
     useContextSelector(FormDesignerStateContext, selector);
 
@@ -206,7 +270,7 @@ function FormDesignerProvider({ children, ...props }: {
         }
     }
 
-    const initialInner: IFormDesignerState = {
+    const initialState: IFormDesignerState = {
         root: props.root,
         layoutMeta: props.layoutMeta,
         subLayouts: props.subLayouts ?? {},
@@ -223,24 +287,23 @@ function FormDesignerProvider({ children, ...props }: {
         templateLayoutLabel: props.templateLayoutLabel,
     };
 
-    const initialHistory: IHistoryState<IFormDesignerState> = {
-        past: [],
-        present: initialInner,
-        future: [],
-    };
+    return (
+        <Store.Provider initialState={initialState}>
+            <FormDesignerBridge>{children}</FormDesignerBridge>
+        </Store.Provider>
+    );
+}
 
-    const [historyState, historyDispatch] = React.useReducer(formDesignerHistoryReducer, initialHistory);
+/** Reads the Jotai store's state + dispatch and forwards them to FormDesigner,
+ *  ElementPlacer, AND LayoutDesigner contexts -- all three designer-tiers share
+ *  the same dispatch and thus the same history. */
+function FormDesignerBridge({ children }: { children: React.ReactNode }) {
+    const state = Store.useState() ?? defaultState;
+    const dispatch = Store.useDispatch();
+    const exposedState = state as IFormDesignerContextState;
 
-    const exposedState: IFormDesignerContextState = {
-        ...historyState.present,
-        canUndo: historyState.past.length > 0,
-        canRedo: historyState.future.length > 0,
-    };
-
-    // Bridge layout contexts so all layout components work unchanged
     const layoutState = extractLayoutView(exposedState);
 
-    // Bridge ElementPlacer contexts so ElementPlacer UI components work inside FormDesigner
     const elementPlacerState: IElementPlacerContextState<IFormDesignerFieldConfiguration> = {
         root: exposedState.root,
         layoutMeta: exposedState.layoutMeta,
@@ -260,35 +323,35 @@ function FormDesignerProvider({ children, ...props }: {
         canRedo: exposedState.canRedo,
     };
 
-    // Translate ElementPlacer actions → FormDesigner actions
+    // Translate ElementPlacer actions → FormDesigner actions before dispatching.
     const elementPlacerDispatch = useCallback((action: ElementPlacerAction<IFormDesignerFieldConfiguration>) => {
         switch (action.type) {
             case 'PLACED_SET':
-                historyDispatch({ type: 'FIELD_SET', field: action.element });
+                dispatch({ type: 'FIELD_SET', field: action.element });
                 break;
             case 'PLACED_UPDATE':
-                historyDispatch({ type: 'FIELD_CONFIG_UPDATE', id: action.id, configuration: action.data as Partial<IField> });
+                dispatch({ type: 'FIELD_CONFIG_UPDATE', id: action.id, configuration: action.data as Partial<IField> });
                 break;
             case 'PLACED_DELETE':
-                historyDispatch({ type: 'FIELD_DELETE', id: action.id });
+                dispatch({ type: 'FIELD_DELETE', id: action.id });
                 break;
             case 'SLOT_ASSIGN':
-                historyDispatch({ type: 'SLOT_ASSIGN', slotId: action.slotId, fieldId: action.elementId, index: action.index });
+                dispatch({ type: 'SLOT_ASSIGN', slotId: action.slotId, fieldId: action.elementId, index: action.index });
                 break;
             case 'SLOT_UNASSIGN':
-                historyDispatch({ type: 'SLOT_UNASSIGN', slotId: action.slotId, fieldId: action.elementId });
+                dispatch({ type: 'SLOT_UNASSIGN', slotId: action.slotId, fieldId: action.elementId });
                 break;
             case 'SLOT_REORDER':
-                historyDispatch({ type: 'SLOT_REORDER', slotId: action.slotId, fieldId: action.elementId, toIndex: action.toIndex });
+                dispatch({ type: 'SLOT_REORDER', slotId: action.slotId, fieldId: action.elementId, toIndex: action.toIndex });
                 break;
             case 'SLOT_MOVE':
-                historyDispatch({ type: 'SLOT_MOVE_FIELD', fieldId: action.elementId, fromSlotId: action.fromSlotId, toSlotId: action.toSlotId, toIndex: action.toIndex });
+                dispatch({ type: 'SLOT_MOVE_FIELD', fieldId: action.elementId, fromSlotId: action.fromSlotId, toSlotId: action.toSlotId, toIndex: action.toIndex });
                 break;
             case 'EDIT_ELEMENT':
-                historyDispatch({ type: 'EDIT_FIELD', id: action.id });
+                dispatch({ type: 'EDIT_FIELD', id: action.id });
                 break;
             case 'CLOSE_EDIT_ELEMENT':
-                historyDispatch({ type: 'CLOSE_EDIT_FIELD' });
+                dispatch({ type: 'CLOSE_EDIT_FIELD' });
                 break;
             // Layout actions pass through directly
             case 'ELEMENT_ADD':
@@ -306,18 +369,18 @@ function FormDesignerProvider({ children, ...props }: {
             case 'REDO':
             case 'SET_LAYOUT_TEMPLATE':
             case 'CLEAR_LAYOUT_TEMPLATE':
-                historyDispatch(action);
+                dispatch(action);
                 break;
         }
-    }, [historyDispatch]);
+    }, [dispatch]);
 
     return (
         <FormDesignerStateContext.Provider value={exposedState}>
-            <FormDesignerDispatchContext.Provider value={historyDispatch}>
+            <FormDesignerDispatchContext.Provider value={dispatch}>
                 <ElementPlacerStateContext.Provider value={elementPlacerState}>
                     <ElementPlacerDispatchContext.Provider value={elementPlacerDispatch as (action: ElementPlacerAction) => void}>
                         <LayoutStateContext.Provider value={layoutState}>
-                            <LayoutDispatchContext.Provider value={historyDispatch as any}>
+                            <LayoutDispatchContext.Provider value={dispatch as any}>
                                 {children}
                             </LayoutDispatchContext.Provider>
                         </LayoutStateContext.Provider>

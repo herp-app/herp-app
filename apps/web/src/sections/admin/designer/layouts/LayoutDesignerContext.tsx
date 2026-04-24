@@ -3,8 +3,9 @@ import React, { useCallback, useContext, useEffect } from 'react';
 import { createContext as createSelectorContext, useContextSelector } from 'use-context-selector';
 import { createTrackedSelector } from 'react-tracked';
 import { produce } from 'immer';
-import { untrackDeep } from '../../../../utils/helper';
 import _ from 'lodash';
+import { untrackDeep } from '../../../../utils/helper';
+import { createHistoryAtomStore, buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -50,6 +51,24 @@ export type LayoutDesignerAction =
 export const NON_HISTORY_ACTIONS = new Set<LayoutDesignerAction['type']>([
     'SELECT', 'DESELECT', 'SET_SCHEMA', 'TOGGLE_ADVANCED', 'UNDO', 'REDO',
 ]);
+
+// Fields preserved from current state when undoing/redoing
+const PRESERVE_ON_UNDO_REDO: (keyof ILayoutDesignerState)[] = [
+    'selectedPath',
+    'layoutSchema',
+];
+
+// Coalescing: repeated UPDATE actions on the same target merge into the last history entry,
+// so text-field edits + rapid slider tweaks don't flood the undo stack.
+const getCoalesceKey = (action: LayoutDesignerAction): string | null => {
+    switch (action.type) {
+        case 'ELEMENT_UPDATE': return `ELEMENT_UPDATE:${action.path.join('.')}`;
+        case 'REGION_UPDATE': return `REGION_UPDATE:${action.path.join('.')}`;
+        case 'ROOT_UPDATE': return 'ROOT_UPDATE';
+        case 'META_UPDATE': return 'META_UPDATE';
+        default: return null;
+    }
+};
 
 // ── Tree Helpers (exported for consumer composition) ─────────────────
 
@@ -192,68 +211,32 @@ export const innerReducer = (state: ILayoutDesignerState, action: LayoutDesigner
 };
 
 // ── History ───────────────────────────────────────────────────────────
+// Re-export IHistoryState shape for consumers that still import it here
+// (ElementPlacer / FormDesigner — migrated later in this phase). The shared
+// type from utils/jotai has additional optional coalesce fields but is
+// structurally compatible.
 
-export interface IHistoryState<S> {
-    past: S[];
-    present: S;
-    future: S[];
-}
+export type IHistoryState<S> = IHistoryStateShared<S>;
 
 export const MAX_HISTORY = 50;
 
-export const historyReducer = (
-    historyState: IHistoryState<ILayoutDesignerState>,
-    action: LayoutDesignerAction,
-): IHistoryState<ILayoutDesignerState> => {
-    switch (action.type) {
-        case 'UNDO': {
-            if (historyState.past.length === 0) return historyState;
-            const previous = historyState.past[historyState.past.length - 1];
-            return {
-                past: historyState.past.slice(0, -1),
-                present: {
-                    ...previous,
-                    selectedPath: historyState.present.selectedPath,
-                    layoutSchema: historyState.present.layoutSchema,
-                },
-                future: [historyState.present, ...historyState.future],
-            };
-        }
-        case 'REDO': {
-            if (historyState.future.length === 0) return historyState;
-            const next = historyState.future[0];
-            return {
-                past: [...historyState.past, historyState.present],
-                present: {
-                    ...next,
-                    selectedPath: historyState.present.selectedPath,
-                    layoutSchema: historyState.present.layoutSchema,
-                },
-                future: historyState.future.slice(1),
-            };
-        }
-        default: {
-            const newPresent = innerReducer(historyState.present, action);
-            if (newPresent === historyState.present) return historyState;
-
-            if (NON_HISTORY_ACTIONS.has(action.type)) {
-                return { ...historyState, present: newPresent };
-            }
-
-            const newPast = [...historyState.past, historyState.present].slice(-MAX_HISTORY);
-            return { past: newPast, present: newPresent, future: [] };
-        }
-    }
-};
+/** Legacy history reducer, exported for ElementPlacer/FormDesigner which still wrap it.
+ *  After those are migrated to createHistoryAtomStore this can be removed. */
+export const historyReducer = buildHistoryReducer<ILayoutDesignerState, LayoutDesignerAction>({
+    innerReducer,
+    nonHistoryActions: NON_HISTORY_ACTIONS,
+    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
+    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+});
 
 // ── Contexts (embeddable API) ────────────────────────────────────────
 //
 // Uses use-context-selector's createContext for state (enables fine-grained
-// proxy tracking via createTrackedSelector — identical to what createContainer
-// does internally). Dispatch uses plain React.createContext (stable ref).
+// proxy tracking via createTrackedSelector -- same ergonomics as react-tracked's
+// createContainer). Dispatch uses plain React.createContext (stable ref).
 //
-// Consumers can provide these contexts from their own unified state to embed
-// layout components without any prop drilling or component changes.
+// Outer designers (ElementPlacer, FormDesigner) provide these contexts from
+// their own unified state, so layout components work without prop drilling.
 
 export interface ILayoutDesignerContextState extends ILayoutDesignerState {
     canUndo: boolean;
@@ -272,7 +255,7 @@ const defaultState: ILayoutDesignerContextState = {
 export const LayoutStateContext = createSelectorContext<ILayoutDesignerContextState>(defaultState);
 export const LayoutDispatchContext = React.createContext<(action: LayoutDesignerAction) => void>(() => {});
 
-// Tracked state hook — proxy-based, only re-renders when accessed properties change
+// Tracked state hook -- proxy-based, only re-renders when accessed properties change
 const useLayoutSelector = <S,>(selector: (state: ILayoutDesignerContextState) => S): S =>
     useContextSelector(LayoutStateContext, selector);
 
@@ -280,18 +263,30 @@ const useLayoutDesignerState = createTrackedSelector(useLayoutSelector);
 
 const useLayoutDesignerDispatch = () => {
     const dispatch = useContext(LayoutDispatchContext);
+    // Actions may contain react-tracked proxies (read from useLayoutDesignerState).
+    // Strip the proxies before dispatching so immer's produce gets plain objects.
+    // Remove this wrapper in Phase 6 when createTrackedSelector is retired.
     return useCallback((action: LayoutDesignerAction) => {
         dispatch(untrackDeep(action));
     }, [dispatch]);
 };
 
-// ── Standalone Provider ──────────────────────────────────────────────
+// ── Standalone Store + Provider ──────────────────────────────────────
 //
-// For the standalone layout designer. Manages its own useReducer + history.
-// Consumers (form designer, view designer) provide their own state via
-// LayoutStateContext.Provider + LayoutDispatchContext.Provider instead.
+// For the standalone layout designer. Uses a Jotai atom + history store.
+// When LayoutDesigner is embedded inside ElementPlacer/FormDesigner, those
+// outer designers provide their own LayoutStateContext / LayoutDispatchContext
+// values -- this standalone store is NOT used in that case.
 
-function LayoutDesignerProvider({ children, ...props }: {
+const Store = createHistoryAtomStore<ILayoutDesignerState, LayoutDesignerAction>({
+    innerReducer,
+    nonHistoryActions: NON_HISTORY_ACTIONS,
+    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
+    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+    name: 'LayoutDesigner',
+});
+
+interface LayoutDesignerProviderProps {
     children: React.ReactNode;
     root: ILayoutRegion;
     name: string;
@@ -300,8 +295,13 @@ function LayoutDesignerProvider({ children, ...props }: {
     template?: boolean;
     _hid?: string;
     layoutSchema?: ISchema;
-}) {
-    const initialInner: ILayoutDesignerState = {
+}
+
+/** Wraps children with the Jotai-backed history store AND the React contexts
+ *  the layout components read from. The contexts forward the atom's state +
+ *  dispatch so downstream components (which only know the contexts) work unchanged. */
+function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
+    const initialState: ILayoutDesignerState = {
         root: props.root,
         name: props.name,
         label: props.label,
@@ -311,30 +311,30 @@ function LayoutDesignerProvider({ children, ...props }: {
         layoutSchema: props.layoutSchema,
     };
 
-    const initialHistory: IHistoryState<ILayoutDesignerState> = {
-        past: [],
-        present: initialInner,
-        future: [],
-    };
-
-    const [historyState, historyDispatch] = React.useReducer(historyReducer, initialHistory);
-
-    const exposedState: ILayoutDesignerContextState = {
-        ...historyState.present,
-        canUndo: historyState.past.length > 0,
-        canRedo: historyState.future.length > 0,
-    };
-
     return (
-        <LayoutStateContext.Provider value={exposedState}>
-            <LayoutDispatchContext.Provider value={historyDispatch}>
+        <Store.Provider initialState={initialState}>
+            <LayoutDesignerBridge>{props.children}</LayoutDesignerBridge>
+        </Store.Provider>
+    );
+}
+
+/** Reads the Jotai store's state + dispatch and forwards them to the React contexts
+ *  that layout components subscribe to. Kept separate so the Store.Provider's instance
+ *  context is already set when this runs. */
+function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
+    const state = Store.useState();
+    const dispatch = Store.useDispatch();
+    return (
+        <LayoutStateContext.Provider value={state ?? defaultState}>
+            <LayoutDispatchContext.Provider value={dispatch}>
                 {children}
             </LayoutDispatchContext.Provider>
         </LayoutStateContext.Provider>
     );
 }
 
-// Keyboard shortcuts
+// ── Keyboard shortcuts ───────────────────────────────────────────────
+
 export const useLayoutDesignerKeyboardShortcuts = () => {
     const dispatch = useLayoutDesignerDispatch();
 

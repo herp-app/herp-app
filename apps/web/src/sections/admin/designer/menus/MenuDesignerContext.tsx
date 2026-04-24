@@ -1,10 +1,9 @@
 import type { IMenu, IPersona, ISchema } from 'herp-types';
 import type { FormError } from '../../../../components/forms/FormAction';
-import React, { useCallback, useEffect } from 'react';
-import { createContainer } from 'react-tracked';
-import { produce } from "immer";
-import { untrackDeep } from '../../../../utils/helper';
+import React, { useEffect } from 'react';
+import { produce } from 'immer';
 import { getDescendantIds } from './menuTreeUtils';
+import { createHistoryAtomStore, buildHistoryReducer } from '../../../../utils/jotai';
 
 // ── State ──────────────────────────────────────────────────────────────────
 
@@ -19,14 +18,6 @@ export interface IMenuDesignerState {
     personaSchema?: ISchema;
     menuErrors: Record<string, FormError[]>;
     newMenuIds: string[];
-}
-
-// ── History wrapper for undo/redo ──────────────────────────────────────────
-
-interface IHistoryState<S> {
-    past: S[];
-    present: S;
-    future: S[];
 }
 
 // ── Actions ────────────────────────────────────────────────────────────────
@@ -68,6 +59,15 @@ const NON_HISTORY_ACTIONS = new Set<MenuDesignerAction["type"]>([
     "UNDO",
     "REDO",
 ]);
+
+// Fields preserved from current state when undoing/redoing (UI, schemas, transient)
+const PRESERVE_ON_UNDO_REDO: (keyof IMenuDesignerState)[] = [
+    "selectedPersonaId",
+    "selectedMenuId",
+    "menuSchema",
+    "personaSchema",
+    "menuErrors",
+];
 
 // ── Inner reducer (operates on IMenuDesignerState) ─────────────────────────
 
@@ -238,73 +238,25 @@ function getMenusForPersonaFromDraft(menus: IMenu[], persona: IPersona): IMenu[]
 }
 
 
-// ── History reducer (wraps innerReducer) ───────────────────────────────────
-
-const MAX_HISTORY = 50;
-
-const historyReducer = (
-    historyState: IHistoryState<IMenuDesignerState>,
-    action: MenuDesignerAction
-): IHistoryState<IMenuDesignerState> => {
+// Coalescing: rapid *_UPDATE actions on the same target merge into the last history entry
+// so text-field edits don't fill the undo stack one keystroke per step.
+const getCoalesceKey = (action: MenuDesignerAction): string | null => {
     switch (action.type) {
-        case "UNDO": {
-            if (historyState.past.length === 0) return historyState;
-            const previous = historyState.past[historyState.past.length - 1];
-            return {
-                past: historyState.past.slice(0, -1),
-                present: {
-                    ...previous,
-                    // Preserve UI selection state from current
-                    selectedPersonaId: historyState.present.selectedPersonaId,
-                    selectedMenuId: historyState.present.selectedMenuId,
-                    menuSchema: historyState.present.menuSchema,
-                    personaSchema: historyState.present.personaSchema,
-                    menuErrors: historyState.present.menuErrors,
-                },
-                future: [historyState.present, ...historyState.future],
-            };
-        }
-        case "REDO": {
-            if (historyState.future.length === 0) return historyState;
-            const next = historyState.future[0];
-            return {
-                past: [...historyState.past, historyState.present],
-                present: {
-                    ...next,
-                    // Preserve UI selection state from current
-                    selectedPersonaId: historyState.present.selectedPersonaId,
-                    selectedMenuId: historyState.present.selectedMenuId,
-                    menuSchema: historyState.present.menuSchema,
-                    personaSchema: historyState.present.personaSchema,
-                    menuErrors: historyState.present.menuErrors,
-                },
-                future: historyState.future.slice(1),
-            };
-        }
-        default: {
-            const newPresent = innerReducer(historyState.present, action);
-
-            // If nothing changed, return same reference
-            if (newPresent === historyState.present) return historyState;
-
-            // Non-history actions don't push to past
-            if (NON_HISTORY_ACTIONS.has(action.type)) {
-                return { ...historyState, present: newPresent };
-            }
-
-            // Push to history
-            const newPast = [...historyState.past, historyState.present].slice(-MAX_HISTORY);
-            return {
-                past: newPast,
-                present: newPresent,
-                future: [], // Clear redo stack on new action
-            };
-        }
+        case "MENU_UPDATE": return `MENU_UPDATE:${action.id}`;
+        case "PERSONA_UPDATE": return `PERSONA_UPDATE:${action.id}`;
+        default: return null;
     }
 };
 
+// ── History Store ───────────────────────────────────────────────────────────
 
-// ── Container ──────────────────────────────────────────────────────────────
+const Store = createHistoryAtomStore<IMenuDesignerState, MenuDesignerAction>({
+    innerReducer,
+    nonHistoryActions: NON_HISTORY_ACTIONS,
+    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
+    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+    name: 'MenuDesigner',
+});
 
 // The outer state exposed to components includes the present state + history metadata
 export interface IMenuDesignerContextState extends IMenuDesignerState {
@@ -312,17 +264,18 @@ export interface IMenuDesignerContextState extends IMenuDesignerState {
     canRedo: boolean;
 }
 
-const {
-    Provider: MenuDesignerProvider,
-    useTrackedState: useMenuDesignerTrackedState,
-    useUpdate: useDispatch,
-} = createContainer<IMenuDesignerContextState, (action: MenuDesignerAction) => any, {
+// ── Provider ───────────────────────────────────────────────────────────────
+
+interface MenuDesignerProviderProps {
     personas: IPersona[];
     menus: IMenu[];
     menuSchema?: ISchema;
     personaSchema?: ISchema;
-}>((props) => {
-    const initialInner: IMenuDesignerState = {
+    children: React.ReactNode;
+}
+
+export function MenuDesignerProvider(props: MenuDesignerProviderProps) {
+    const initialState: IMenuDesignerState = {
         personas: props.personas,
         menus: props.menus,
         deletedPersonaIds: [],
@@ -333,38 +286,41 @@ const {
         newMenuIds: [],
     };
 
-    const initialHistory: IHistoryState<IMenuDesignerState> = {
-        past: [],
-        present: initialInner,
-        future: [],
-    };
+    return <Store.Provider initialState={initialState}>{props.children}</Store.Provider>;
+}
 
-    const [historyState, historyDispatch] = React.useReducer(historyReducer, initialHistory);
+// ── Consumer hooks ─────────────────────────────────────────────────────────
 
-    // Expose a flat state with undo/redo metadata
-    const exposedState: IMenuDesignerContextState = {
-        ...historyState.present,
-        canUndo: historyState.past.length > 0,
-        canRedo: historyState.future.length > 0,
-    };
+/**
+ * Returns the full present state + canUndo/canRedo flags.
+ * NOTE: re-renders whenever ANY field of the present state changes. For hot paths,
+ * prefer reading only the slice you need once we add granular derived-atom hooks.
+ */
+export function useMenuDesignerState(): IMenuDesignerContextState {
+    const state = Store.useState();
+    if (!state) {
+        // Fallback while instance not yet initialized (should not happen given sync init,
+        // but keeps types non-nullable for consumers).
+        return {
+            personas: [],
+            menus: [],
+            deletedPersonaIds: [],
+            deletedMenuIds: [],
+            menuErrors: {},
+            newMenuIds: [],
+            canUndo: false,
+            canRedo: false,
+        };
+    }
+    return state;
+}
 
-    return [exposedState, historyDispatch];
-});
+export function useMenuDesignerDispatch(): (action: MenuDesignerAction) => void {
+    return Store.useDispatch();
+}
 
+// ── Keyboard shortcuts ─────────────────────────────────────────────────────
 
-const useMenuDesignerState = () => {
-    return useMenuDesignerTrackedState();
-};
-
-const useMenuDesignerDispatch = () => {
-    const dispatch = useDispatch();
-    return useCallback((action: MenuDesignerAction) => {
-        const untrackedAction = untrackDeep(action);
-        dispatch(untrackedAction);
-    }, [dispatch]);
-};
-
-// Keyboard shortcuts hook
 export const useMenuDesignerKeyboardShortcuts = () => {
     const dispatch = useMenuDesignerDispatch();
 
@@ -386,11 +342,12 @@ export const useMenuDesignerKeyboardShortcuts = () => {
     }, [dispatch]);
 };
 
+// Re-export reducers for tests
+export { innerReducer as menuDesignerReducer };
 
-export {
-    MenuDesignerProvider,
-    useMenuDesignerState,
-    useMenuDesignerDispatch,
-    innerReducer as menuDesignerReducer,
-    historyReducer as menuDesignerHistoryReducer,
-};
+export const menuDesignerHistoryReducer = buildHistoryReducer<IMenuDesignerState, MenuDesignerAction>({
+    innerReducer,
+    nonHistoryActions: NON_HISTORY_ACTIONS,
+    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
+    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+});
