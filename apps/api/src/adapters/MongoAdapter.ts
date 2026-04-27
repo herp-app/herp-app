@@ -260,6 +260,19 @@ class MongoAdapter {
             if (field.fieldType === "hid") {
                 const id = new HerpId(value as string);
                 const mongoDb = this._convertToMongoId(id.toHexString());
+
+                // Inside a filter operator (e.g. _hid: {$in: [...]}, _hid: {$eq: "..."},
+                // _hid: {$not: {$in: [...]}}) we must rename _hid -> _id at the field-name
+                // segment and write the ObjectId to the original path so array operators
+                // like $in / $nin keep their array shape.
+                const operatorIdx = path.findIndex(seg => typeof seg === "string" && seg.startsWith("$"));
+                if (operatorIdx > 0 && path[operatorIdx - 1] === "_hid") {
+                    const renamedPath = [...path];
+                    renamedPath[operatorIdx - 1] = "_id";
+                    _.set(data, renamedPath, mongoDb);
+                    return;
+                }
+
                 _.set(data, [..._.initial(path), "_id"], mongoDb);
                 _.set(data, [..._.initial(path), "_hid"], id.toString());
                 return;
