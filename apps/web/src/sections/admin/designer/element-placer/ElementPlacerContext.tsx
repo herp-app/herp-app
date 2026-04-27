@@ -146,8 +146,8 @@ function ElementPlacerProvider<T extends IPlacedElement>({ children, ...props }:
  *  ElementPlacer contexts AND the LayoutDesigner contexts. Downstream layout
  *  components thus see THIS store's state/dispatch -- shared history. */
 function ElementPlacerBridge({ children }: { children: React.ReactNode }) {
-    const state = Store.useState() ?? defaultState;
-    const dispatch = Store.useDispatch();
+    const state = Store.useHistoryState() ?? defaultState;
+    const dispatch = Store.useHistoryDispatch();
     const exposedState = state as IElementPlacerContextState;
     const layoutState = extractLayoutView(exposedState);
 

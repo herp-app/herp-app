@@ -306,8 +306,8 @@ function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
  *  that layout components subscribe to. Kept separate so the Store.Provider's instance
  *  context is already set when this runs. */
 function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
-    const state = Store.useState();
-    const dispatch = Store.useDispatch();
+    const state = Store.useHistoryState();
+    const dispatch = Store.useHistoryDispatch();
     return (
         <LayoutStateContext.Provider value={state ?? defaultState}>
             <LayoutDispatchContext.Provider value={dispatch}>

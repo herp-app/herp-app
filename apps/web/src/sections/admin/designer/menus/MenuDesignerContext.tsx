@@ -297,7 +297,7 @@ export function MenuDesignerProvider(props: MenuDesignerProviderProps) {
  * prefer reading only the slice you need once we add granular derived-atom hooks.
  */
 export function useMenuDesignerState(): IMenuDesignerContextState {
-    const state = Store.useState();
+    const state = Store.useHistoryState();
     if (!state) {
         // Fallback while instance not yet initialized (should not happen given sync init,
         // but keeps types non-nullable for consumers).
@@ -316,7 +316,7 @@ export function useMenuDesignerState(): IMenuDesignerContextState {
 }
 
 export function useMenuDesignerDispatch(): (action: MenuDesignerAction) => void {
-    return Store.useDispatch();
+    return Store.useHistoryDispatch();
 }
 
 // ── Keyboard shortcuts ─────────────────────────────────────────────────────

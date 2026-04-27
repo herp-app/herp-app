@@ -34,8 +34,8 @@ interface HistoryAtomStoreOptions<S, A extends { type: string }> extends History
  * <MenuDesignerStore.Provider initialState={initial}>...</MenuDesignerStore.Provider>
  *
  * // In components:
- * const state = MenuDesignerStore.useState();       // { ...present, canUndo, canRedo }
- * const dispatch = MenuDesignerStore.useDispatch();  // dispatch({ type: 'UNDO' })
+ * const state = MenuDesignerStore.useHistoryState();       // { ...present, canUndo, canRedo }
+ * const dispatch = MenuDesignerStore.useHistoryDispatch(); // dispatch({ type: 'UNDO' })
  */
 export function createHistoryAtomStore<S, A extends { type: string }>(
     options: HistoryAtomStoreOptions<S, A>,
@@ -54,7 +54,7 @@ export function createHistoryAtomStore<S, A extends { type: string }>(
      * Subscribe to the current instance's state. Re-renders only when the state
      * for THIS instance changes (derived atom memoized per instanceId).
      */
-    function useState(): (S & { canUndo: boolean; canRedo: boolean }) | undefined {
+    function useHistoryState(): (S & { canUndo: boolean; canRedo: boolean }) | undefined {
         const instanceId = useContext(InstanceContext);
         const stateAtom = useMemo(
             () => atom((get): (S & { canUndo: boolean; canRedo: boolean }) | undefined => {
@@ -76,7 +76,7 @@ export function createHistoryAtomStore<S, A extends { type: string }>(
      * Returns a dispatch function bound to the current instance.
      * Stable reference across renders (only changes when instanceId changes).
      */
-    function useDispatch(): (action: A) => void {
+    function useHistoryDispatch(): (action: A) => void {
         const instanceId = useContext(InstanceContext);
         const setInstances = useSetAtom(historyInstancesAtom);
         return useCallback(
@@ -149,9 +149,9 @@ export function createHistoryAtomStore<S, A extends { type: string }>(
          *  can read the ID when bridging dispatches. */
         InstanceContext,
         /** Hook: current instance's state + canUndo/canRedo. */
-        useState,
+        useHistoryState,
         /** Hook: dispatch fn bound to current instance. */
-        useDispatch,
+        useHistoryDispatch,
         /** Provider -- wrap the designer's subtree with this. */
         Provider,
     };

@@ -285,8 +285,8 @@ function FormDesignerProvider({ children, ...props }: {
  *  ElementPlacer, AND LayoutDesigner contexts -- all three designer-tiers share
  *  the same dispatch and thus the same history. */
 function FormDesignerBridge({ children }: { children: React.ReactNode }) {
-    const state = Store.useState() ?? defaultState;
-    const dispatch = Store.useDispatch();
+    const state = Store.useHistoryState() ?? defaultState;
+    const dispatch = Store.useHistoryDispatch();
     const exposedState = state as IFormDesignerContextState;
 
     const layoutState = extractLayoutView(exposedState);
