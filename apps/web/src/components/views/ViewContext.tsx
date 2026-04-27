@@ -293,7 +293,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     );
 
     // Fetch data on update Event
-    useSystemEvents(["content"], ["update"], (updateEvent) => {
+    useSystemEvents(["content"], ["update", "delete"], (updateEvent) => {
         if (loadedIds.current?.indexOf(updateEvent.payload?.content || "") >= 0) {
             refetch();
         }
