@@ -12,6 +12,7 @@ import * as Generator from 'generate-password';
 import ConfigurationDAO from '../configurations/ConfigurationDAO.js';
 import Axios from 'axios';
 import ServiceError from './ServiceError.js';
+import DataError from '../systemLogMessages/DataError.js';
 import { MicroserviceInstallSchema } from './MicroserviceInstallSchema.js';
 import UserService from '../user/UserService.js';
 import HerpId from '../utils/idProvider/IdProvider.js';
@@ -152,7 +153,11 @@ class MicroserviceService {
             await ConfigurationDAO.getInstance().set(newMicroservice.values);
             return newMicroservice;
         } else {
-            throw new Error(`The microservice ${newMicroservice.name} can not be created. The microservice already exists.`);
+            throw new DataError({
+                message: `The microservice ${newMicroservice.name} can not be created. The microservice already exists.`,
+                readableOnUi: true,
+                variant: "warning",
+            });
         }
     }
 

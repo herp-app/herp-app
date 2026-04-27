@@ -76,8 +76,8 @@ export default class HerpServiceInstance {
         try {
             const result = await this._connector.rest.post("/services/register", registration, {authentication: false});
         } catch (e: any) {
-            if (e.response?.data?.message.match(/already exists/gi)) {
-                console.log("Service is registered");
+            if (e.response?.status === 409) {
+                console.log(`Registration already done for ${registration.name}`);
                 return;
             }
             console.error(`Registration of Microservice ${registration.name} failed`, e);
