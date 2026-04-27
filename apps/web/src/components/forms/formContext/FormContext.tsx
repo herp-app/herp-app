@@ -582,6 +582,8 @@ const setPresenceActionAtom = atom(null, (get, set, p: { formId: FormId; users: 
 });
 
 const setCollaboratorsActionAtom = atom(null, (get, set, p: { formId: FormId; users: IFormState["collaborators"] }) => {
+    const curr = get(collaboratorsAtom)[p.formId] ?? [];
+    if (_.isEqual(curr, p.users)) return;
     set(collaboratorsAtom, { ...get(collaboratorsAtom), [p.formId]: p.users });
 });
 
@@ -780,8 +782,8 @@ export function useFormActions(): FormActions {
     const setRenderedFields = useSetAtom(setRenderedFieldsActionAtom);
 
     return useMemo<FormActions>(() => ({
-        setValue: (p) => { if (formId) setValue({ formId, ...p } as any); },
-        setBlock: (p) => { if (formId) setBlock({ formId, ...p } as any); },
+        setValue: (p) => { if (formId) setValue({ formId, ...p }); },
+        setBlock: (p) => { if (formId) setBlock({ formId, ...p }); },
         setError: (fieldPath, error) => { if (formId) setError({ formId, fieldPath, error }); },
         removeError: (fieldPath) => { if (formId) removeError({ formId, fieldPath }); },
         removeAllErrors: () => { if (formId) removeAllErrors({ formId }); },

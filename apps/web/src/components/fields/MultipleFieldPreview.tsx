@@ -1,5 +1,6 @@
 import type { IField, IFieldMultiple, IFieldWidget, IValues } from 'herp-types';
-import { useRef, useMemo } from 'react';
+import { useMemo } from 'react';
+import { FormValidationModes } from 'herp-types';
 import { FormProvider, useFormAllFields } from '../forms/formContext/FormContext';
 import { useAtomValue } from 'jotai';
 import { userAtom } from '../user/UserContext';
@@ -7,9 +8,7 @@ import fieldInputWidgets, { getInputWidgetById } from './inputWidgets';
 import { capitalizeFirstLetter, getHid } from '../../utils/helper';
 
 interface MultipleFieldPreviewProps {
-    /** The multiple field configuration (may be a tracked proxy). */
     field: IFieldMultiple;
-    /** The items child field configuration (may be a tracked proxy). */
     itemsField: IField;
     /** Optional widget override (from designer state or widget chooser). */
     widget?: IFieldWidget | IValues | null;
@@ -17,40 +16,15 @@ interface MultipleFieldPreviewProps {
 
 /**
  * Generic interactive preview for a multiple field with its items child.
- * Handles:
- * - Untracking react-tracked proxies (with stable references)
- * - Wrapping in FormProvider with proper schema
- * - Resolving the correct combined widget component
- * - Reading values from renderedFields
- *
+ * Wraps in FormProvider with the merged schema and renders the appropriate widget.
  * Use in both the canvas designer preview and the widget chooser dialog.
  */
 export default function MultipleFieldPreview({ field, itemsField, widget }: MultipleFieldPreviewProps) {
     const user = useAtomValue(userAtom);
 
-    // Stabilize references: only update when content actually changes.
-    // This prevents FormProvider from remounting when references change
-    // but the underlying data is the same (which destroys DOM and causes
-    // "Node.removeChild" errors with MUI portals).
-    const fieldRef = useRef(field);
-    const itemsRef = useRef(itemsField);
-    const fieldJson = JSON.stringify(field);
-    const itemsJson = JSON.stringify(itemsField);
-    const prevFieldJson = useRef(fieldJson);
-    const prevItemsJson = useRef(itemsJson);
-
-    if (prevFieldJson.current !== fieldJson) {
-        prevFieldJson.current = fieldJson;
-        fieldRef.current = field;
-    }
-    if (prevItemsJson.current !== itemsJson) {
-        prevItemsJson.current = itemsJson;
-        itemsRef.current = itemsField;
-    }
-
     const combinedField = useMemo<IFieldMultiple>(
-        () => ({ ...fieldRef.current, items: itemsRef.current }),
-        [fieldRef.current, itemsRef.current],
+        () => ({ ...field, items: itemsField }),
+        [field, itemsField],
     );
 
     const schema = useMemo(() => ({
@@ -58,7 +32,7 @@ export default function MultipleFieldPreview({ field, itemsField, widget }: Mult
     }), [combinedField]);
 
     const widgetTypeHid = widget && typeof widget === 'object' && 'widgetType' in widget
-        ? getHid(widget.widgetType) : null;
+        ? getHid((widget as IFieldWidget).widgetType) : null;
 
     const InputWidgetComponent = useMemo(() => {
         // Check explicit widget override first
@@ -82,9 +56,9 @@ export default function MultipleFieldPreview({ field, itemsField, widget }: Mult
             name="multiplePreview"
             _hid="multiplePreview"
             schema={schema}
-            values={{}}
+            values={{ _hid: '' }}
             user={user}
-            formConfiguration={{ mode: 'create' }}
+            formConfiguration={{ mode: FormValidationModes.create }}
         >
             <MultipleFieldPreviewInner
                 combinedField={combinedField}
@@ -128,7 +102,7 @@ function MultipleFieldPreviewInner({ combinedField, widget, InputWidgetComponent
             schemaPath={[combinedField.name]}
             onBlur={() => {}}
             onFocus={() => {}}
-            formConfiguration={{ mode: 'create' }}
+            formConfiguration={{ mode: FormValidationModes.create }}
         />
     );
 }
