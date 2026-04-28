@@ -63,7 +63,17 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
     const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
     const [saving, setSaving] = useState(false);
+    const [resetSignal, setResetSignal] = useState(0);
+    const [isOutOfSync, setIsOutOfSync] = useState(false);
+    const justSavedRef = useRef(false);
     let [searchParams] = useSearchParams();
+
+    // Refetch server values and re-seed the form atoms (discards local edits).
+    const triggerReload = async () => {
+        await reloadValues();
+        setResetSignal(s => s + 1);
+        setIsOutOfSync(false);
+    };
 
     // Prefilling form values via url params
     let prefilledValues: IValues = useMemo(() => {
@@ -83,11 +93,22 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     }, [searchParams, configuration, contentId])
 
 
-    // Reload content when content:update appears
+    // Show a reload prompt when the server signals an external update on this contentId.
+    // Suppress own echo for a short window after a local save so the sender doesn't see it twice.
     useSystemEvents(["content"], ["update"], (updateEvent) => {
-        if (updateEvent && updateEvent.payload?.content === contentId) {
-            reloadValues();
-        }
+        if (!updateEvent || updateEvent.payload?.content !== contentId) return;
+        if (justSavedRef.current) return;
+
+        setIsOutOfSync(true);
+        notify({
+            title: t("Form was updated"),
+            message: t("Another user saved this form. Click reload to load the new data. Your local changes will be lost."),
+            removeAfter: "action",
+            actions: [{
+                label: t("Reload"),
+                onClick: (_id, hide) => { triggerReload(); hide(); },
+            }],
+        });
     });
 
     const collaborationId = !configuration ? undefined
@@ -103,9 +124,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                     <>
                         <LoadingButton
                             startIcon={<SaveIcon />}
-                            onClick={() => { 
-                                if (actionRef.current) { 
-                                    setSaving(true); 
+                            disabled={isOutOfSync}
+                            onClick={() => {
+                                if (actionRef.current) {
+                                    setSaving(true);
                                     actionRef.current.saved((success) => {
                                         setSaving(false);
                                     });
@@ -114,7 +136,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                             loading={saving}
                             loadingPosition="start"
                         >
-                            {contentId ? t("Update") : t("Save")}
+                            {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
                         </LoadingButton>
                     </>
                 }
@@ -151,12 +173,19 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
                                 // update content
                                 if (contentId) {
+                                    // Suppress own echo of the resulting content:update socket event.
+                                    // Set BEFORE the PUT so the event arrives within the suppression window.
+                                    justSavedRef.current = true;
+                                    setTimeout(() => { justSavedRef.current = false; }, 5000);
+
                                     await Axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
+
                                     notify({
                                         title: configuration.entity.label,
-                                        message: `Updated data`,
+                                        message: t("Saved"),
                                     });
-                                    removeValues();
+                                    // The save was the user's own action — reload is the immediate consequence.
+                                    await triggerReload();
                                 }
                             } catch (e: any) {
                                 if (e.response.data.name === "ValidationError") {
@@ -181,6 +210,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                         formCollaborationEditorsWrapper={FormCollaborationEditorsWrapper}
                         contextKey={"formValues"}
                         configuration={{mode: contentId && loadedValues ? FormValidationModes.edit : FormValidationModes.create}}
+                        resetSignal={resetSignal}
                     />
             </div>}
             </SectionContent>

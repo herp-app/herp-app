@@ -17,7 +17,51 @@ interface FormProviderProps {
     user: IUser;
     collaborationId?: string;
     formConfiguration?: Partial<IFormState["formConfiguration"]>;
+    /** Increment to re-seed all field atoms with current `values` — discards local edits. */
+    resetSignal?: number;
     children: React.ReactNode;
+}
+
+/** Build the meta + initial field state from the current props. Used by both
+ *  the synchronous initial seed and the resetSignal-driven re-seed. */
+function buildFormState(props: FormProviderProps) {
+    let formSchema: ISchema = {};
+    const mainLayout = props.layouts?.find((layout) => layout.for === undefined);
+    if (mainLayout) {
+        for (const slot of mainLayout.slots) {
+            if (!slot.element) continue;
+            for (const [fieldName, field] of Object.entries(props.schema)) {
+                const elementHid = typeof slot.element === "object" ? slot.element._hid.toString() : slot.element.toString();
+                if (field._hid === elementHid) {
+                    formSchema[fieldName] = field;
+                }
+            }
+        }
+    }
+    if (!mainLayout) {
+        formSchema = props.schema;
+    }
+
+    const formConfiguration: IFormState["formConfiguration"] = {
+        mode: FormValidationModes.create,
+        ...(props.formConfiguration ?? {}),
+    };
+
+    const meta: IFormMeta = {
+        _hid: props._hid,
+        name: props.name,
+        layouts: props.layouts,
+        schema: formSchema,
+        schemaComplete: props.schema,
+        user: props.user,
+        initialValues: props.values,
+        collaborationId: props.collaborationId,
+        formConfiguration,
+        debug: false,
+    };
+
+    const initialFields = stateValueBuilder(formSchema, props.values, formConfiguration);
+    return { meta, initialFields };
 }
 
 /** Wraps the form's subtree, generates an instance ID, seeds all per-form atoms
@@ -33,46 +77,20 @@ export function FormProvider(props: FormProviderProps) {
     const initRef = useRef(false);
     if (!initRef.current) {
         initRef.current = true;
-
-        // Build schema filtered to layout slots (mirrors pre-migration behavior).
-        let formSchema: ISchema = {};
-        const mainLayout = props.layouts?.find((layout) => layout.for === undefined);
-        if (mainLayout) {
-            for (const slot of mainLayout.slots) {
-                if (!slot.element) continue;
-                for (const [fieldName, field] of Object.entries(props.schema)) {
-                    const elementHid = typeof slot.element === "object" ? slot.element._hid.toString() : slot.element.toString();
-                    if (field._hid === elementHid) {
-                        formSchema[fieldName] = field;
-                    }
-                }
-            }
-        }
-        if (!mainLayout) {
-            formSchema = props.schema;
-        }
-
-        const formConfiguration: IFormState["formConfiguration"] = {
-            mode: FormValidationModes.create,
-            ...(props.formConfiguration ?? {}),
-        };
-
-        const meta: IFormMeta = {
-            _hid: props._hid,
-            name: props.name,
-            layouts: props.layouts,
-            schema: formSchema,
-            schemaComplete: props.schema,
-            user: props.user,
-            initialValues: props.values,
-            collaborationId: props.collaborationId,
-            formConfiguration,
-            debug: false,
-        };
-
-        const initialFields = stateValueBuilder(formSchema, props.values, formConfiguration);
+        const { meta, initialFields } = buildFormState(props);
         seed({ formId: instanceId, meta, fields: initialFields });
     }
+
+    // Re-seed atoms when resetSignal changes (skip first effect run — initial seed already happened above).
+    const skipFirstResetRef = useRef(true);
+    useEffect(() => {
+        if (skipFirstResetRef.current) {
+            skipFirstResetRef.current = false;
+            return;
+        }
+        const { meta, initialFields } = buildFormState(props);
+        seed({ formId: instanceId, meta, fields: initialFields });
+    }, [props.resetSignal]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Cleanup on unmount -- drop this instance's slices and atomFamily entries.
     useEffect(() => {

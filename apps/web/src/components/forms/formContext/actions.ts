@@ -488,8 +488,9 @@ export const setRenderedFieldsActionAtom = atom(null, (get, set, p: { formId: Fo
 export const seedFormActionAtom = atom(null, (_get, set, p: { formId: FormId; meta: IFormMeta; fields: Record<string, IFormFieldState> }) => {
     set(formMetaAtom, (prev) => ({ ...prev, [p.formId]: p.meta }));
     set(fieldPathsAtom, (prev) => ({ ...prev, [p.formId]: Object.keys(p.fields) }));
-    set(collaboratorsAtom, (prev) => ({ ...prev, [p.formId]: [] }));
-    set(presenceAtom, (prev) => ({ ...prev, [p.formId]: [] }));
+    // Initialize collaborators / presence only on first seed — preserve live socket data on re-seed.
+    set(collaboratorsAtom, (prev) => prev[p.formId] !== undefined ? prev : { ...prev, [p.formId]: [] });
+    set(presenceAtom, (prev) => prev[p.formId] !== undefined ? prev : { ...prev, [p.formId]: [] });
     for (const [path, state] of Object.entries(p.fields)) {
         set(fieldStateAtomFamily(fieldKey(p.formId, path)), state);
     }
