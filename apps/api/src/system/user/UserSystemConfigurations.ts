@@ -118,6 +118,85 @@ export default function userSystemConfiguration() {
         protectedFields: [],
     });
 
+    // UserType Item (enumeration of categories)
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__enumeration.69efd80100000000000000a1",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userTypeItem",
+            fieldType: "enumeration",
+            label: "User Type",
+            items: {
+                human: "Human",
+                service: "Service",
+            },
+        },
+        protectedFields: [],
+    });
+
+    // UserType Multiple (collection of categories assigned to a user)
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__multiple.69efd80100000000000000a2",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userType",
+            fieldType: "multiple",
+            label: "User Type",
+            description: "Categorizes the user (Human, Service, ...).",
+            optional: true,
+            defaultValue: ["human"],
+            items: sysConf.getHid("field", "system", "userTypeItem") as any,
+            defaultInputWidget: "FieldWidget.69efd80100000000000000a3",
+            defaultDisplayWidget: "FieldWidget.69efd80100000000000000a4",
+        },
+        protectedFields: [],
+    });
+
+    // UserType Input Widget (Tag-style)
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.69efd80100000000000000a3",
+            type: "fieldWidget",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userTypeInput",
+            label: "User Type Tags Input",
+            forField: "Field__multiple.69efd80100000000000000a2",
+            widgetType: "FieldWidgetType.61ee701cab7c017edfedf4b3",
+            configuration: {
+                _hid: "FieldWidgetConfiguration.69efd80100000000000000b1",
+                colors: {
+                    human: "#2E8BC4",
+                    service: "#C46A2E",
+                },
+            },
+        },
+        protectedFields: [],
+    });
+
+    // UserType Display Widget (Tag-style)
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.69efd80100000000000000a4",
+            type: "fieldWidget",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "userTypeDisplay",
+            label: "User Type Tags Display",
+            forField: "Field__multiple.69efd80100000000000000a2",
+            widgetType: "FieldWidgetType.61ee70a5399d147f6693b1ab",
+            configuration: {
+                _hid: "FieldWidgetConfiguration.69efd80100000000000000b2",
+                hideLabel: true,
+                colors: {
+                    human: "#2E8BC4",
+                    service: "#C46A2E",
+                },
+            },
+        },
+        protectedFields: [],
+    });
+
     // User Entity
     sysConf.setConfiguration({
         configuration: {
@@ -135,6 +214,7 @@ export default function userSystemConfiguration() {
                 roles: sysConf.getHid("field", "system", "userRoles"),
                 language: sysConf.getHid("field", "system", "userLanguage"),
                 avatar: sysConf.getHid("field", "system", "userAvatar"),
+                userType: sysConf.getHid("field", "system", "userType"),
             },
         },
         protectedFields: [
@@ -182,6 +262,11 @@ export default function userSystemConfiguration() {
                             field: "Field__enumeration.60744674d910fa1620a17eb7",
                             sortable: true,
                         },
+                        // userType
+                        {
+                            field: "Field__multiple.69efd80100000000000000a2",
+                            sortable: true,
+                        },
                         // roles
                         {
                             field: "Field__multiple.607445fcb2cf1a15b3ca6daa",
@@ -200,6 +285,7 @@ export default function userSystemConfiguration() {
                     ],
                     rowActions: [
                         "Menu.61360078a81b3f799724cbf1",
+                        "Menu.69efd80100000000000000c1",
                     ]
                 }
             }
@@ -295,6 +381,11 @@ export default function userSystemConfiguration() {
                             element: "Field__enumeration.60744674d910fa1620a17eb7",
                             slotId: "middle"
                         },
+                        // userType
+                        {
+                            element: "Field__multiple.69efd80100000000000000a2",
+                            slotId: "middle"
+                        },
                         // roles
                         {
                             element: "Field__multiple.607445fcb2cf1a15b3ca6daa",
@@ -349,6 +440,29 @@ export default function userSystemConfiguration() {
                 edit: "Form.6135e6083239bb6ee38142c8",
             },
             icon: "edit",
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "link",
+        ],
+    });
+
+    // Menu User Delete (soft-delete via row action)
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Menu.69efd80100000000000000c1",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Delete",
+            name: "usersDelete",
+            parent: "Menu.611bbe7081f74a458fd2deaa",
+            hiddenInLeftSidebar: true,
+            action: {
+                delete: "Entity.60225caf44a0b4492923d4f3",
+            },
+            icon: "delete",
         },
         protectedFields: [
             "type",

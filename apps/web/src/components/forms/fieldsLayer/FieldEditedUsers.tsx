@@ -4,6 +4,9 @@ import { Avatar, AvatarGroup } from "@mui/material";
 import EditIcon from '@mui/icons-material/Edit';
 import { useFormCollaborators, useFormCollaborationId } from "../formContext/FormContext";
 import { styled } from '@mui/material/styles';
+import { useAtomValue } from "jotai";
+import { showOnlyHumanUsersAtom } from "../../../app/AppContext";
+import { isHumanUser } from "../../../utils/userTypes";
 
 const AvatarGroupSmall = styled(AvatarGroup)(({theme}) => ({
     "& > div": {
@@ -24,11 +27,12 @@ export default function FieldEditedUsers (props: Props) {
     const {editors} = props;
     const collaborators = useFormCollaborators();
     const collaborationId = useFormCollaborationId();
+    const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
 
     if (!editors || editors.length <= 0 || !collaborationId) {
         return null;
     }
-    
+
     return <AvatarGroupSmall max={4}>
         <Avatar>
             <EditIcon />
@@ -36,6 +40,7 @@ export default function FieldEditedUsers (props: Props) {
         {editors.map(({userId}, index) => {
             const resolvedUser = collaborators.find((presentUser) => presentUser.user._hid === userId);
             if (resolvedUser) {
+                if (showOnlyHumanUsers && !isHumanUser(resolvedUser.user)) return null;
                 return <UserAvatar key={index} user={resolvedUser.user} />
             }
             return null;

@@ -17,4 +17,5 @@ export interface IUser extends IValues {
     language: string;
     roles: Array<string>;
     avatar?: string;
+    userType?: Array<string>;
 }

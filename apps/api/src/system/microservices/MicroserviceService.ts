@@ -230,6 +230,7 @@ class MicroserviceService {
                     username: microservice.name,
                     language: 'en',
                     roles: [],
+                    userType: ["service"],
                 },
                 {
                     creatorUserId: userId.toString(),

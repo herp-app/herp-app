@@ -72,6 +72,12 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
             fieldForIn = field.items instanceof ReferenceValue ? field : field.items;
         }
 
+        // The $in items are single-valued — propagate field.defaultValue only when
+        // it is itself single (not an Array from a multiple-typed source field).
+        const itemDefault = mode === "form" && !Array.isArray(field.defaultValue)
+            ? field.defaultValue
+            : undefined;
+
         fieldFilters.$in = {
             name: "in",
             label: "one of",
@@ -84,7 +90,7 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
                 name: fieldForIn.name,
                 label: fieldForIn.label,
                 protected: false,
-                defaultValue: mode === "form" ? field.defaultValue : undefined,
+                defaultValue: itemDefault,
             }
         };
     }

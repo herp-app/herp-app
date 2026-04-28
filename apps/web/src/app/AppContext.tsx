@@ -47,6 +47,11 @@ sidebarRightWidthAtom.debugLabel = 'App:sidebarRightWidth';
 export const widgetsAtom = atom<{ [key: string]: unknown }>(initial.widgets);
 widgetsAtom.debugLabel = 'App:widgets';
 
+/** Hide non-human users (services, future bot accounts) from user-facing UI lists.
+ *  Hardcoded to true for now — wire up to a setting later. */
+export const showOnlyHumanUsersAtom = atom<boolean>(true);
+showOnlyHumanUsersAtom.debugLabel = 'App:showOnlyHumanUsers';
+
 // --- localStorage Persistence (write-only atom, call after any state change) ---
 
 const persistAtom = atom(null, (get) => {

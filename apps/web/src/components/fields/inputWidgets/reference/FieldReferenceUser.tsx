@@ -15,6 +15,8 @@ import UserAvatar from '../../../user/UserAvatar';
 import { useAtomValue } from 'jotai';
 import { userAtom } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';
+import { showOnlyHumanUsersAtom } from '../../../../app/AppContext';
+import { isHumanUser } from '../../../../utils/userTypes';
 
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;
@@ -29,12 +31,17 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     const currentUser = useAtomValue(userAtom);
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
     const formActions = useFormActions();
-    const {data: options, isLoading} = useContent<IUser>(
+    const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
+    const {data: rawOptions, isLoading} = useContent<IUser>(
         "/content/system/users",
         {
             populate: ["roles"]
         }
     );
+    const options = React.useMemo(() => {
+        if (!rawOptions || !showOnlyHumanUsers) return rawOptions;
+        return { ...rawOptions, data: rawOptions.data.filter(isHumanUser) };
+    }, [rawOptions, showOnlyHumanUsers]);
 
     // Match value with options to set the fieldValue as full IUser object
     React.useEffect(() => {
