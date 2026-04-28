@@ -13,8 +13,8 @@ export const addNotificationAtom = atom(null, (get, set, notification: INotifica
     const current = get(notificationsAtom);
     const last = current[current.length - 1];
 
-    // prevent spamming of notification with same message!
-    if (last && notification.message === last.message) return;
+    // prevent spamming when the same message is still visible — once hidden/closed, allow it again
+    if (last && !last.hidden && !last.closed && notification.message === last.message) return;
 
     const instance: INotificationInstance = {
         ...notification,
