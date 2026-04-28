@@ -1,6 +1,7 @@
 export { parse, hasExpressions } from './parser.js';
 export { stringify } from './stringifier.js';
-export { resolve, resolveExpressions } from './resolver.js';
+export { resolve, resolveExpressions, resolveDetailed, resolveExpressionsDetailed, resolveExpression, resolveExpressionDetailed } from './resolver.js';
+export type { ResolveResult } from './resolver.js';
 export type {
   Expression,
   ExpressionType,

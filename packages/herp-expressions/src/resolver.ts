@@ -2,6 +2,14 @@ import type { Expression, ResolverContext } from './types.js';
 import { parse } from './parser.js';
 import { format as formatDate } from 'date-fns';
 
+/** Result of a detailed resolve call. `usedFallback` is true when at least one
+ *  context/config expression in the template fell back to its defaultValue
+ *  (or returned undefined because the underlying source was not present). */
+export interface ResolveResult {
+  value: unknown;
+  usedFallback?: boolean;
+}
+
 /**
  * Resolve a template string by replacing all expressions with their values.
  * Returns a string when the template contains mixed text+expressions.
@@ -9,8 +17,17 @@ import { format as formatDate } from 'date-fns';
  * (e.g. "{{context(formValues:/items;)}}" can resolve to an array).
  */
 export function resolve(input: string, context: ResolverContext): unknown {
+  return resolveDetailed(input, context).value;
+}
+
+/**
+ * Like `resolve`, but also reports whether any fallback path was taken.
+ * Useful for callers that want to delay caching/locking until a real
+ * (non-fallback) resolution succeeds.
+ */
+export function resolveDetailed(input: string, context: ResolverContext): ResolveResult {
   const expressions = parse(input);
-  return resolveExpressions(expressions, context);
+  return resolveExpressionsDetailed(expressions, context);
 }
 
 /**
@@ -19,24 +36,31 @@ export function resolve(input: string, context: ResolverContext): unknown {
  * If there are multiple expressions or mixed with text, returns a concatenated string.
  */
 export function resolveExpressions(expressions: Expression[], context: ResolverContext): unknown {
+  return resolveExpressionsDetailed(expressions, context).value;
+}
+
+/** Like `resolveExpressions`, but also reports whether any fallback path was taken. */
+export function resolveExpressionsDetailed(expressions: Expression[], context: ResolverContext): ResolveResult {
   // Single expression (no surrounding text) → return raw value to preserve type
   const nonText = expressions.filter(e => e.type !== 'text');
   const textOnly = expressions.filter(e => e.type === 'text');
   const allTextEmpty = textOnly.every(e => e.type === 'text' && !e.text);
 
   if (nonText.length === 1 && allTextEmpty) {
-    return resolveExpression(nonText[0], context);
+    return resolveExpressionDetailed(nonText[0], context);
   }
 
   // Multiple expressions or mixed with text → concatenate as string
   let output = '';
+  let usedFallback: boolean | undefined;
   for (const expr of expressions) {
-    const resolved = resolveExpression(expr, context);
-    if (resolved !== undefined && resolved !== null) {
-      output += String(resolved);
+    const resolved = resolveExpressionDetailed(expr, context);
+    if (resolved.usedFallback) usedFallback = true;
+    if (resolved.value !== undefined && resolved.value !== null) {
+      output += String(resolved.value);
     }
   }
-  return output;
+  return { value: output, usedFallback };
 }
 
 /**
@@ -44,47 +68,52 @@ export function resolveExpressions(expressions: Expression[], context: ResolverC
  * expressions can resolve to objects, arrays, or primitives.
  */
 export function resolveExpression(expr: Expression, ctx: ResolverContext): unknown {
+  return resolveExpressionDetailed(expr, ctx).value;
+}
+
+/** Like `resolveExpression`, but also reports whether the result came from a fallback. */
+export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext): ResolveResult {
   switch (expr.type) {
     case 'text':
-      return expr.text;
+      return { value: expr.text };
 
     case 'context': {
       if (ctx.resolvePath) {
         const value = ctx.resolvePath(expr.contextKey, expr.path);
-        if (value !== undefined && value !== null) return value;
+        if (value !== undefined && value !== null) return { value };
       }
       if (expr.fallback.startsWith('error:')) {
         throw new Error(expr.fallback.replace('error:', ''));
       }
       if (expr.fallback.startsWith('defaultValue:')) {
-        return expr.fallback.slice('defaultValue:'.length);
+        return { value: expr.fallback.slice('defaultValue:'.length), usedFallback: true };
       }
-      return expr.fallback || undefined;
+      return { value: expr.fallback || undefined, usedFallback: true };
     }
 
     case 'config': {
       if (ctx.serverConfig) {
         const value = getNestedValue(ctx.serverConfig, expr.path);
-        if (value !== undefined && value !== null) return value;
+        if (value !== undefined && value !== null) return { value };
       }
-      return undefined;
+      return { value: undefined, usedFallback: true };
     }
 
     case 'date': {
       const date = ctx.currentDate ?? new Date();
-      return resolveDateType(expr.dateType, date);
+      return { value: resolveDateType(expr.dateType, date) };
     }
 
     case 'index': {
       const current = ctx.indexResolver
         ? ctx.indexResolver(expr.indexName)
         : (ctx.indices?.[expr.indexName] ?? 0);
-      return String(current).padStart(expr.length, '0');
+      return { value: String(current).padStart(expr.length, '0') };
     }
 
     case 'parentIndex': {
       const current = ctx.indices?.['_parent'] ?? 0;
-      return String(current).padStart(expr.length, '0');
+      return { value: String(current).padStart(expr.length, '0') };
     }
 
     case 'generate': {
@@ -92,23 +121,23 @@ export function resolveExpression(expr: Expression, ctx: ResolverContext): unkno
       for (let i = 0; i < expr.length; i++) {
         result += expr.characters.charAt(Math.floor(Math.random() * expr.characters.length));
       }
-      return result;
+      return { value: result };
     }
 
     case 'user': {
-      return ctx.currentUser?.name ?? expr.userId;
+      return { value: ctx.currentUser?.name ?? expr.userId };
     }
 
     case 'link': {
-      return expr.label || expr.url;
+      return { value: expr.label || expr.url };
     }
 
     case 'translation': {
-      return ctx.translations?.[expr.textId] ?? expr.textId;
+      return { value: ctx.translations?.[expr.textId] ?? expr.textId };
     }
 
     case 'depending': {
-      return undefined;
+      return { value: undefined };
     }
   }
 }

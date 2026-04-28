@@ -4,12 +4,18 @@ import { useContext, useEffect, useMemo, useRef } from "react";
 import { isOfType } from "../../utils/helper";
 import { DataContextChainContext, dataContextInstancesAtom, useDataContext } from "./DataContext";
 import Path from "path-browserify";
-import { resolve as resolveTemplate } from "herp-expressions";
+import { resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
 import { atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 
-export function resolveContext(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
+export interface IResolveContextResult {
+    resolved: IValues;
+    usedFallback?: boolean;
+}
+
+export function resolveContextDetailed(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IResolveContextResult {
+    let usedFallback: boolean | undefined;
 
     const resolverContext: ResolverContext = {
         resolvePath(contextKey: string, path: string): unknown {
@@ -62,19 +68,26 @@ export function resolveContext(resolveValues: IValues, context: IDataContextStat
 
         // String Value to resolve
         if (typeof value === "string") {
-            return resolveTemplate(value, resolverContext);
+            const result = resolveTemplateDetailed(value, resolverContext);
+            if (result.usedFallback) usedFallback = true;
+            return result.value;
         }
 
         // Normal single value
         return value;
     };
 
-    return runner(resolveValues) as IValues;
+    return { resolved: runner(resolveValues) as IValues, usedFallback };
+}
+
+export function resolveContext(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
+    return resolveContextDetailed(resolveValues, context, currentPosition).resolved;
 }
 
 interface IResolverResult<T extends IValues> {
     resolved: T | undefined,
     error: string | undefined,
+    usedFallback?: boolean,
 }
 
 interface IResolveOptions {
@@ -118,8 +131,8 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
                     const instance = instances[instanceId];
                     if (!instance) continue;
                     try {
-                        const out = resolveContext(stableResolve, instance, stablePosition);
-                        return { resolved: out as T, error: undefined };
+                        const out = resolveContextDetailed(stableResolve, instance, stablePosition);
+                        return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback };
                     } catch (e: any) {
                         return { resolved: undefined, error: e.message };
                     }

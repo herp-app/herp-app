@@ -93,8 +93,9 @@ export async function refreshToken(): Promise<string | undefined> {
     }
 }
 
-// perform refreshToken once to get accessToken from stored cookie
-refreshToken();
+// perform refreshToken once to get accessToken from stored cookie.
+// Exposed as a promise so the UI can wait for it before deciding between LoginForm and authenticated UI.
+export const initialAuthPromise: Promise<void> = refreshToken().then(() => undefined, () => undefined);
 
 export function getAccessToken() {
     return accessToken;

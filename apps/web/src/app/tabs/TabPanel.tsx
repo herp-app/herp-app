@@ -5,7 +5,7 @@ import { useSetAtom } from "jotai";
 import { tabAtom, useActiveTabForPanel, useTabsForPanel, TabIdProvider } from "./TabContext";
 import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext, useDataContextClear } from "../dataContext/DataContext";
-import { resolveContext } from "../dataContext/useDataContextResolver";
+import { resolveContextDetailed } from "../dataContext/useDataContextResolver";
 import Routing from "../Routing";
 import type { IMenuAction } from "herp-types";
 import type { ITab } from "./ITab";
@@ -86,10 +86,15 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
         if (lockedEntryRef.current === entryKey) return;
 
         try {
-            const resolved = resolveContext({ _hid: "", _label: menu.tabLabel }, contextData);
-            const label = String(resolved._label ?? "");
+            const result = resolveContextDetailed({ _hid: "", _label: menu.tabLabel }, contextData);
+            const label = String(result.resolved._label ?? "");
             if (label) {
-                lockedEntryRef.current = entryKey;
+                // Only lock once we have a real (non-fallback) resolution.
+                // Otherwise the first render — when context sources like formValues
+                // aren't populated yet — would lock the fallback in place forever.
+                if (!result.usedFallback) {
+                    lockedEntryRef.current = entryKey;
+                }
                 if (label !== tab.label) {
                     dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: t(label) });
                 }

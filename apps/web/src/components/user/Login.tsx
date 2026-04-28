@@ -19,7 +19,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { userAtom, authenticatedAtom, loginAtom, logoutAtom, setUserInfoAtom } from "./UserContext";
 import {styled} from "@mui/material/styles"
 import Bowser from "bowser"
-import { login, offTokenInvalidListener, offTokenRefreshListener, onTokenInvalidListener, onTokenRefreshListener } from "../../utils/tokenManager";
+import { initialAuthPromise, login, offTokenInvalidListener, offTokenRefreshListener, onTokenInvalidListener, onTokenRefreshListener } from "../../utils/tokenManager";
 
 export interface IApiError {
     statusCode: number;
@@ -64,6 +64,13 @@ const Login = ({ children }: { children: React.ReactNode }) => {
     const doLogout = useSetAtom(logoutAtom);
     const setUserInfo = useSetAtom(setUserInfoAtom);
     const userDataLoading = useRef(false);
+    const [initialAuthResolved, setInitialAuthResolved] = React.useState(false);
+
+    React.useEffect(() => {
+        let cancelled = false;
+        initialAuthPromise.finally(() => { if (!cancelled) setInitialAuthResolved(true); });
+        return () => { cancelled = true; };
+    }, []);
 
     const loadUserData = useCallback(async () => {
         if (!user._hid && !userDataLoading.current) {
@@ -109,17 +116,8 @@ const Login = ({ children }: { children: React.ReactNode }) => {
 
     // Memoized children to prevent rerender
     const memoizedChildren = useMemo(() => children, [children]);
-    if (user._hid && authenticated) {
-        return <>{memoizedChildren}</>;
-    }
 
-    // Custom Screen for user loading
-    if (authenticated !== undefined && !authenticated) {
-        return <LoginForm />
-    }
-    
-    
-    return (
+    const spinner = (
         <CircularProgress size={48} sx={{
             position: 'absolute',
             top: '50%',
@@ -127,7 +125,23 @@ const Login = ({ children }: { children: React.ReactNode }) => {
             marginTop: "-12px",
             marginLeft: "-12px",
         }} />
-    )
+    );
+
+    // Initial token-refresh in flight — don't flash the LoginForm before we know if the user is signed in.
+    if (!initialAuthResolved) {
+        return spinner;
+    }
+
+    if (user._hid && authenticated) {
+        return <>{memoizedChildren}</>;
+    }
+
+    if (!authenticated) {
+        return <LoginForm />
+    }
+
+    // Authenticated but user data still loading
+    return spinner;
 };
 
 export default memo(Login);
