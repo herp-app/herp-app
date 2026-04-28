@@ -9,12 +9,16 @@ interface SocketConnectionOptions {
     disconnectOnUnmount?: boolean; // This option is off by default cause some multiple renderings cause lot of disconnection. But is needed in FormCollaboration to track leaving collaborators.
 }
 
+// autoConnect:false — sockets only connect when a component actively uses
+// useSocketConnection (which calls s.connect()). Otherwise import-time module
+// load (e.g. via DataContextProvider in unauthenticated flows like /install)
+// would silently open a socket and trigger refresh-token cascades on the server.
 export const manager: Manager = new Manager(Config.wss_uri, {
     reconnectionDelayMax: 10000,
+    autoConnect: false,
 });
-  
 
-// all socket objects for a namespace
+
 let defaultSocket: Socket = manager.socket("/");
 let socketStates: Map<string, Socket> = new Map();
 

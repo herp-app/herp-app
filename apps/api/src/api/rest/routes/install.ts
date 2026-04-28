@@ -3,10 +3,65 @@ import type { IRole } from "../../../system/user/Role.js";
 import type { IUser } from "../../../system/user/User.js";
 import UserService from "../../../system/user/UserService.js";
 import HerpId from "../../../system/utils/idProvider/IdProvider.js";
+import DataError from "../../../system/systemLogMessages/DataError.js";
+import TranslationResolver from "../../../resolvers/TranslationResolver.js";
+import ContentService from "../../../system/content/ContentService.js";
+import MongoAdapter from "../../../adapters/MongoAdapter.js";
+
+async function isInstalled(): Promise<boolean> {
+    const userSchema = ContentService.getInstance().getContentSchemaByName("system", "users");
+    const count = await MongoAdapter.getInstance().countDocuments("system__users", userSchema);
+    return count > 0;
+}
 
 export function routeInstall(fastify: FastifyInstance) {
 
-    fastify.route<{Body: {email: string; password: string; username: string; realName: string; }}>({
+    // Public: report installation state for the install UI to decide what to render.
+    fastify.route({
+        method: 'GET',
+        url: '/api/install',
+        schema: {
+            tags: ['install'],
+            response: 200,
+        },
+        handler: async function (_request, reply) {
+            reply.status(200).send({ installed: await isInstalled() });
+        },
+    });
+
+    // Public: list available languages for the install form's language picker.
+    fastify.route({
+        method: 'GET',
+        url: '/api/install/languages',
+        schema: {
+            tags: ['install'],
+            response: 200,
+        },
+        handler: async function (_request, reply) {
+            reply.status(200).send(TranslationResolver.getInstance().getLanguages());
+        },
+    });
+
+    // Public: translations for a single language so the install form can localize itself.
+    fastify.route<{ Params: { language: string } }>({
+        method: 'GET',
+        url: '/api/install/translations/:language',
+        schema: {
+            tags: ['install'],
+            response: 200,
+            params: {
+                type: 'object',
+                properties: { language: { type: 'string' } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const translation = TranslationResolver.getInstance().getTranslations(request.params.language);
+            reply.status(200).send(translation.values);
+        },
+    });
+
+    fastify.route<{Body: {email: string; password: string; username: string; realName: string; language?: string; }}>({
         method: 'POST',
         url: '/api/install',
         schema: {
@@ -18,12 +73,20 @@ export function routeInstall(fastify: FastifyInstance) {
                     realName: { type: 'string'},
                     email: { type: 'string' },
                     password: { type: 'string'},
+                    language: { type: 'string'},
                 },
                 additionalProperties: false
             },
             response: 200,
         },
         handler: async function (request, reply) {
+            if (await isInstalled()) {
+                throw new DataError({
+                    message: "System is already installed",
+                    readableOnUi: true,
+                    variant: "warning",
+                });
+            }
             const body = request.body;
 
             // generate initial userid to self reference createdBy fields
@@ -191,11 +254,12 @@ export function routeInstall(fastify: FastifyInstance) {
                 const newUser: IUser = {
                     _hid: userId.toString(),
                     ...body,
-                    language: "en",
+                    language: body.language ?? "en",
                     roles: [
                         createdAdminRole.id.toString(),
                         createdUserRole.id.toString(),
                     ],
+                    userType: ["human"],
                 };
                 
                 const result = await UserService.getInstance().createUser(newUser, { creatorUserId: newUser._hid.toString()});

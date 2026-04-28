@@ -166,8 +166,8 @@ function LoginForm() {
             };
 
             onTokenRefreshListener(onSuccess);
-            login({ 
-                email: fieldValues.email, 
+            await login({
+                email: fieldValues.email,
                 password: fieldValues.password,
                 remember: fieldValues.remember,
                 deviceName: `${browser.platform.vendor} ${browser.platform.type} - ${browser.os.name} ${browser.os.version} - ${browser.browser.name} ${browser.browser.version}`,
@@ -180,10 +180,13 @@ function LoginForm() {
                     return;
                 }
 
-                if (e.response?.data) {
-                    setErrorMessage(e.response.data as IApiError);
+                if (e.response?.data?.message) {
+                    setErrorMessage({ statusCode: e.response.status ?? 0, error: "", message: e.response.data.message });
+                    return;
                 }
             }
+            setErrorMessage({ statusCode: 0, error: "", message: "Login failed" });
+            return;
         }
     }
 

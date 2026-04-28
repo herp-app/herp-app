@@ -12,7 +12,8 @@
         "plugins": ["logger", "jwt-auth", "swagger"],
         "consoleLogging": true,
         "version": 2,
-        "logDir": "logs"
+        "logDir": "logs",
+        "dev": true
     },
     "configurationManagement": {
         "path": "configurations"

@@ -133,8 +133,8 @@ export default class FieldPassword extends Field {
             return undefined;
         }
 
-        // Already hashed
-        if (validationResult.value.startsWith("$2a")) {
+        // Already hashed (bcrypt: $2a$, $2b$ — modern bcryptjs default, $2y$ — php variant)
+        if (/^\$2[aby]\$/.test(validationResult.value)) {
             return validationResult.value;
         }
         // plain text so hash value

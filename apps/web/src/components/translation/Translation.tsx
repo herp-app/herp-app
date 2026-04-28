@@ -24,6 +24,14 @@ async function loadTranslation(countryCode: string) {
     }
 }
 
+export type TranslationLoaderFn = (countryCode: string) => Promise<{[key: string]: string}>;
+
+/** Replace the in-memory translation map with a custom-loaded set.
+ *  Used by callers (e.g. install flow) that fetch from a different endpoint. */
+export function setTranslationStrings(strings: {[key: string]: string}) {
+    translation = strings;
+}
+
 function translateInternal(textId: string, replace?: {[key: string]: any}, sendRequests: boolean = true): string {
     if (textId === undefined) {
         return "";
@@ -141,21 +149,38 @@ export default function T (props: {children: string, replace?: {[key: string]: a
 }
 
 
-export function TranslationLoader(props: {children: any}) {
+export function TranslationLoader(props: {
+    children: any;
+    /** Override the country code (otherwise read from userAtom.language). */
+    countryCode?: string;
+    /** Custom loader, e.g. for the install flow that uses a public endpoint.
+     *  When provided, the returned strings replace the translation map. */
+    customLoader?: TranslationLoaderFn;
+}) {
     const [loaded, setLoaded]: [boolean, Function] = React.useState(false);
     const user = useAtomValue(userAtom);
 
-    selectedCountryCode = (user.language) ? user.language : "en";
+    const effectiveCountryCode = props.countryCode ?? (user.language ? user.language : "en");
+    selectedCountryCode = effectiveCountryCode;
 
     const load = async () => {
-        await loadTranslation(selectedCountryCode);
-
+        if (props.customLoader) {
+            try {
+                const strings = await props.customLoader(effectiveCountryCode);
+                setTranslationStrings(strings);
+            } catch (e) {
+                console.error("Could not load the translations via customLoader", e);
+            }
+        } else {
+            await loadTranslation(effectiveCountryCode);
+        }
         setLoaded(true);
     }
 
     React.useEffect(() => {
+            setLoaded(false);
             load();
-    }, [user.language]);
+    }, [effectiveCountryCode, props.customLoader]);
 
     if (!loaded) {
         return <CircularProgress size={60} sx={{ml: "auto", mr: "auto"}} />;

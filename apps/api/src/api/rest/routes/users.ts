@@ -28,8 +28,15 @@ export function routeUsers(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const body = request.body;
-            
-            const user = await UserService.getInstance().getUserByEmail(body.email);
+
+            // Resolve user, but never leak whether the email exists — both unknown email
+            // and wrong password collapse into the same generic 401.
+            let user;
+            try {
+                user = await UserService.getInstance().getUserByEmail(body.email);
+            } catch {
+                return reply.status(401).send({});
+            }
 
             if (Bcrypt.compareSync(body.password, user.password)) {
                 const tokens = await UserService.getInstance().loginAccessToken({

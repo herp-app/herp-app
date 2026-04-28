@@ -111,7 +111,7 @@ class TranslationService {
             // stringId is not translated yet so add this to untranslated
             this._addStringToUntranslated(language, stringId);
         }
-
+        
         return stringId;
     }
 

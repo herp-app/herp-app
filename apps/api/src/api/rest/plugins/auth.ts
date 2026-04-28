@@ -11,7 +11,7 @@ export function pluginAuth(fastify: FastifyInstance) {
         "/api/users/login",
         "/api/users/logout",
         "/api/users/refresh",
-        /^\/install/,
+        /^\/api\/install/,
         "/api/startRunner",
         "/api/services/register",
 

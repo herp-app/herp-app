@@ -46,6 +46,10 @@ export interface IServerConfigurations {
   consoleLogging: boolean;
   version?: number;
   logDir?: string;
+  /** When true, the API server proxies the UI to the Vite dev server instead of
+   *  serving from build/. Independent from NODE_ENV so multiple env profiles
+   *  can opt in/out individually. */
+  dev?: boolean;
 }
 
 export interface IAppConfigurations {

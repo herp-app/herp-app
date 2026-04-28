@@ -95,7 +95,12 @@ export async function refreshToken(): Promise<string | undefined> {
 
 // perform refreshToken once to get accessToken from stored cookie.
 // Exposed as a promise so the UI can wait for it before deciding between LoginForm and authenticated UI.
-export const initialAuthPromise: Promise<void> = refreshToken().then(() => undefined, () => undefined);
+// Skipped on /install — that flow runs unauthenticated and a refresh would only produce noise
+// (failed /users/refresh, error toasts, server errors when the system isn't installed yet).
+const skipInitialRefresh = typeof window !== "undefined" && window.location.pathname === "/install";
+export const initialAuthPromise: Promise<void> = skipInitialRefresh
+    ? Promise.resolve()
+    : refreshToken().then(() => undefined, () => undefined);
 
 export function getAccessToken() {
     return accessToken;

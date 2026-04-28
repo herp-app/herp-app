@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import FastifyProxy from "@fastify/http-proxy";
+import { getServerConfigs } from "../../../serverconfig/index.js";
 
 export async function pluginDevUiProxy(fastify: FastifyInstance) {
-  const isDev = (process.env.NODE_ENV || "dev") === "dev";
-  if (!isDev) return;
+  // Only enabled when the server is explicitly configured for dev.
+  if (!getServerConfigs().dev) return;
 
   const viteUpstream = process.env.VITE_DEV_UPSTREAM ?? "http://127.0.0.1:3000";
   fastify.log.info({ viteUpstream }, "Dev UI proxy enabled");

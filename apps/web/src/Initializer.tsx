@@ -74,12 +74,14 @@ const initialRootContextData: IDataContextData = {
 function Initializer(props: { children: React.ReactNode}) {
   const darkMode = useThemeDetector();
 
-    
+    // /install runs unauthenticated. Keep the root DataContext local-only —
+    // skipping `root` flag avoids opening the auth-protected /context/root socket.
+    const isInstallPath = typeof window !== "undefined" && window.location.pathname === "/install";
 
     return (
         <QueryClientProvider client={queryClient}>
                 <SystemLogMessagesProvider>
-                <DataContextProvider contextName="root" root={true} initialData={initialRootContextData}>
+                <DataContextProvider contextName="root" root={!isInstallPath} initialData={initialRootContextData}>
                         <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
                             <LocalizationProvider dateAdapter={AdapterDateFns} >
                                 <BrowserRouter>
