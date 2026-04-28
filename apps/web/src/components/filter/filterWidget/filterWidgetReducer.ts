@@ -2,6 +2,7 @@ import { produce } from "immer";
 import { createCondition, createGroup, isFilterCondition, isFilterGroup, type FilterAction, type FilterGroup, type FilterNode, type FilterNodeId } from "./types";
 import { buildStateFromIFilter } from "./filterWidgetConverter";
 import type { FilterSchemaInfo } from "./useFilterSchema";
+import { getDefaultOperatorForFieldType } from "./filterDefaults";
 
 /**
  * Find a node and its parent group by ID in the tree.
@@ -68,21 +69,33 @@ export function createFilterWidgetReducer(schemaInfo: FilterSchemaInfo | undefin
                         const oldFieldPath = found.node.fieldPath;
                         found.node.fieldPath = action.fieldPath;
 
-                        if (schemaInfo && found.node.operator) {
+                        if (schemaInfo) {
                             const newOperators = schemaInfo.getOperatorsForField(action.fieldPath);
-                            const operatorStillValid = newOperators.some(op => op.key === found.node.operator);
 
-                            if (operatorStillValid) {
-                                // Check if value field type is compatible
-                                const oldValueField = oldFieldPath ? schemaInfo.getValueField(oldFieldPath, found.node.operator!) : undefined;
-                                const newValueField = schemaInfo.getValueField(action.fieldPath, found.node.operator!);
+                            if (found.node.operator) {
+                                const operatorStillValid = newOperators.some(op => op.key === found.node.operator);
 
-                                if (oldValueField?.fieldType !== newValueField?.fieldType) {
+                                if (operatorStillValid) {
+                                    // Check if value field type is compatible
+                                    const oldValueField = oldFieldPath ? schemaInfo.getValueField(oldFieldPath, found.node.operator!) : undefined;
+                                    const newValueField = schemaInfo.getValueField(action.fieldPath, found.node.operator!);
+
+                                    if (oldValueField?.fieldType !== newValueField?.fieldType) {
+                                        found.node.value = undefined;
+                                    }
+                                } else {
+                                    found.node.operator = null;
                                     found.node.value = undefined;
                                 }
-                            } else {
-                                found.node.operator = null;
-                                found.node.value = undefined;
+                            }
+
+                            // Pre-select default operator on first pick (or after invalidation) when one is configured for the field type.
+                            if (!found.node.operator) {
+                                const fieldType = schemaInfo.fieldOptions.find(f => f.path === action.fieldPath)?.fieldType;
+                                const defaultOp = getDefaultOperatorForFieldType(fieldType);
+                                if (defaultOp && newOperators.some(op => op.key === defaultOp)) {
+                                    found.node.operator = defaultOp;
+                                }
                             }
                         }
                     }

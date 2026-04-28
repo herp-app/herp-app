@@ -48,7 +48,7 @@ export function useFilterSchema(filterSchema: IFilter | undefined): FilterSchema
                 fieldOptions.push({
                     path,
                     label,
-                    fieldType: (field as IField).fieldType ?? "string",
+                    fieldType: extractInnerFieldType(field as IField),
                     group,
                 });
             }
@@ -83,6 +83,23 @@ export function useFilterSchema(filterSchema: IFilter | undefined): FilterSchema
  */
 function resolveLabel(label: string): string {
     return label.replace(/\{\{t\(([^)]+)\)\}\}/g, (_, text) => t(text));
+}
+
+/** The filter form schema wraps each filterable field in a "block" with operator
+ *  sub-fields ($eq, $in, ...). Those sub-fields are spread copies of the source
+ *  field, so they carry the real fieldType — read it from there. */
+function extractInnerFieldType(blockField: IField): string {
+    const subFields = (blockField as any).fields as ISchema | undefined;
+    if (subFields && typeof subFields === "object") {
+        const eq = subFields["$eq"] as IField | undefined;
+        if (eq?.fieldType) return eq.fieldType;
+        for (const [key, sub] of Object.entries(subFields)) {
+            if (key.startsWith("$") && key !== "$not" && (sub as IField)?.fieldType) {
+                return (sub as IField).fieldType;
+            }
+        }
+    }
+    return blockField.fieldType ?? "string";
 }
 
 function getFilterSchemaFields(filterSchema: IFilter | undefined): ISchema | undefined {
