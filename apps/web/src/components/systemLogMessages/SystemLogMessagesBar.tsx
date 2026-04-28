@@ -1,4 +1,4 @@
-import { Snackbar, Alert, AlertTitle, IconButton, Slide } from '@mui/material';
+import { Snackbar, Alert, AlertTitle, IconButton, Slide, Button, Stack } from '@mui/material';
 import type { SlideProps } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import { useEffect, useCallback, useRef } from 'react';
@@ -18,6 +18,7 @@ function variantToSeverity(variant: string): "error" | "warning" | "info" | "suc
         case "error": return "error";
         case "warning": return "warning";
         case "info": return "info";
+        case "success": return "success";
         case "log": return "info";
         default: return "info";
     }
@@ -28,6 +29,7 @@ function variantToTitle(variant: string): string {
         case "error": return "Error";
         case "warning": return "Warning";
         case "info": return "Info";
+        case "success": return "Success";
         case "log": return "Log";
         default: return "Message";
     }
@@ -42,13 +44,15 @@ function SystemLogMessageToast({ entry }: { entry: SystemLogMessageEntry }) {
     }, [closeMessage, entry.id]);
 
     useEffect(() => {
+        // Stay visible until the user acks via close/action when requireAck is set.
+        if (entry.requireAck) return;
         timerRef.current = setTimeout(handleClose, AUTO_DISMISS_MS);
         return () => {
             if (timerRef.current) {
                 clearTimeout(timerRef.current);
             }
         };
-    }, [handleClose]);
+    }, [handleClose, entry.requireAck]);
 
     return (
         <Alert
@@ -60,8 +64,23 @@ function SystemLogMessageToast({ entry }: { entry: SystemLogMessageEntry }) {
                 </IconButton>
             }
         >
-            <AlertTitle>{variantToTitle(entry.variant)}</AlertTitle>
+            <AlertTitle>{entry.title ?? variantToTitle(entry.variant)}</AlertTitle>
             <T>{entry.message}</T>
+            {entry.actions && entry.actions.length > 0 && (
+                <Stack direction="row" spacing={1} sx={{ mt: 1 }}>
+                    {entry.actions.map((action, index) => (
+                        <Button
+                            key={index}
+                            size="small"
+                            color="inherit"
+                            variant="outlined"
+                            onClick={() => action.onClick(entry.id, handleClose)}
+                        >
+                            <T>{action.label}</T>
+                        </Button>
+                    ))}
+                </Stack>
+            )}
         </Alert>
     );
 }

@@ -5,8 +5,8 @@ import { useMemo, useState } from "react";
 import Form from "../../components/forms/Form";
 import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
-import { useSetAtom } from "jotai";
-import { addNotificationAtom } from "../../components/notifications/NotificationContext";
+import { useSystemLogMessage } from "../../components/systemLogMessages/SystemLogMessagesContext";
+import { randomId } from "../../components/systemLogMessages/utils";
 import SectionHeader from "../../ui/section/SectionHeader";
 import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
@@ -56,7 +56,7 @@ const FormCollaborationEditorsWrapper = ({children}: {children: React.ReactNode}
 const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const t = useT();
     const { form, contentId } = props;
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
     const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);
     const actionRef = useRef<FormActionRef>(null);
     const {data: loadedValues, refetch: reloadValues, remove: removeValues } = useContentById(contentId ? contentId.toString() : undefined, undefined);
@@ -100,13 +100,19 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         if (justSavedRef.current) return;
 
         setIsOutOfSync(true);
-        notify({
+        addMessage({
+            id: randomId(),
             title: t("Form was updated"),
             message: t("Another user saved this form. Click reload to load the new data. Your local changes will be lost."),
-            removeAfter: "action",
+            category: "data",
+            variant: "warning",
+            readableOnUi: true,
+            source: "client",
+            timestamp: new Date().toISOString(),
+            requireAck: true,
             actions: [{
                 label: t("Reload"),
-                onClick: (_id, hide) => { triggerReload(); hide(); },
+                onClick: (_id, close) => { triggerReload(); close(); },
             }],
         });
     });
@@ -164,9 +170,15 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                 // Create Content
                                 if (!contentId) {
                                    const result = await Axios.post<IValues>(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}`, valuesToSend);
-                                    notify({
-                                        title: configuration.entity.label,
-                                        message: `Saved a new entry`,
+                                    addMessage({
+                                        id: randomId(),
+                                        title: t(configuration.entity.label),
+                                        message: t("Saved a new entry"),
+                                        category: "data",
+                                        variant: "success",
+                                        readableOnUi: true,
+                                        source: "client",
+                                        timestamp: new Date().toISOString(),
                                     });
                                     setContentId({contentId: result.data._hid.toString()});
                                 }
@@ -180,9 +192,15 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
 
                                     await Axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
 
-                                    notify({
-                                        title: configuration.entity.label,
+                                    addMessage({
+                                        id: randomId(),
+                                        title: t(configuration.entity.label),
                                         message: t("Saved"),
+                                        category: "data",
+                                        variant: "success",
+                                        readableOnUi: true,
+                                        source: "client",
+                                        timestamp: new Date().toISOString(),
                                     });
                                     // The save was the user's own action — reload is the immediate consequence.
                                     await triggerReload();

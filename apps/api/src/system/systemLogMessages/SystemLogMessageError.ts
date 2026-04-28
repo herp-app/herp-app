@@ -1,4 +1,4 @@
-export type SystemLogVariant = "error" | "warning" | "info" | "log";
+export type SystemLogVariant = "error" | "warning" | "info" | "success" | "log";
 
 export type SystemLogErrorCategory = "validation" | "data" | "permission" | "administration";
 
