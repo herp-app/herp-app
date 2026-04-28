@@ -13,6 +13,7 @@ import { useDroppable } from "@dnd-kit/core";
 
 type Props = {
     panelId: string;
+    panelHasFocus: boolean;
 };
 
 const TabBarContainer = styled(Box)(({ theme }) => ({
@@ -35,8 +36,8 @@ const TabBarContainer = styled(Box)(({ theme }) => ({
 }));
 
 const TabStyled = styled(Box, {
-    shouldForwardProp: (prop) => prop !== "active",
-})<{ active?: boolean }>(({ theme, active }) => ({
+    shouldForwardProp: (prop) => prop !== "active" && prop !== "panelHasFocus",
+})<{ active?: boolean; panelHasFocus?: boolean }>(({ theme, active, panelHasFocus }) => ({
     display: "flex",
     alignItems: "center",
     gap: 6,
@@ -50,7 +51,9 @@ const TabStyled = styled(Box, {
     position: "relative",
     borderRight: `1px solid ${theme.palette.divider}`,
     backgroundColor: active ? theme.palette.background.paper : "transparent",
-    borderBottom: active ? `2px solid ${theme.palette.primary.main}` : "2px solid transparent",
+    borderBottom: active
+        ? `2px solid ${panelHasFocus ? theme.palette.primary.main : theme.palette.action.disabled}`
+        : "2px solid transparent",
     color: active ? theme.palette.text.primary : theme.palette.text.secondary,
     "&[data-dragging='true']": {
         opacity: 0.4,
@@ -98,6 +101,7 @@ const TabLabel = styled("span")({
 function DraggableTab({
     tab,
     isActive,
+    panelHasFocus,
     panelId,
     label,
     icon,
@@ -107,6 +111,7 @@ function DraggableTab({
 }: {
     tab: ITab;
     isActive: boolean;
+    panelHasFocus: boolean;
     panelId: string;
     label: string;
     icon?: string;
@@ -129,6 +134,7 @@ function DraggableTab({
         <TabStyled
             ref={setNodeRef}
             active={isActive}
+            panelHasFocus={panelHasFocus}
             data-tab-id={tab.id}
             data-dragging={isDragging || undefined}
             onClick={() => onActivate(tab.id)}
@@ -155,7 +161,7 @@ function DraggableTab({
     );
 }
 
-export default function TabBar({ panelId }: Props) {
+export default function TabBar({ panelId, panelHasFocus }: Props) {
     const tabs = useTabsForPanel(panelId);
     const activeTab = useActiveTabForPanel(panelId);
     const dispatch = useSetAtom(tabAtom);
@@ -204,6 +210,7 @@ export default function TabBar({ panelId }: Props) {
                         key={tab.id}
                         tab={tab}
                         isActive={tab.id === activeTab?.id}
+                        panelHasFocus={panelHasFocus}
                         panelId={panelId}
                         label={getTabLabel(tab)}
                         icon={getTabIcon(tab)}

@@ -169,7 +169,7 @@ export default memo(function TabPanel({ panelId, isActive }: Props) {
 
     return (
         <PanelContainer onClick={onFocus}>
-            <TabBar panelId={panelId} />
+            <TabBar panelId={panelId} panelHasFocus={isActive} />
             {/* Panel-scoped portal target for section header actions */}
             <div ref={portalRef} />
             <PanelContent>
