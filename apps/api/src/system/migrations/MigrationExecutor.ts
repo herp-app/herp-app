@@ -88,7 +88,10 @@ class MigrationExecutor {
         consoleLog(`Executing migration: ${migration._mid} (${migration.label})`);
 
         for (const operation of migration.operations) {
-            const { action, params } = operation;
+            const { action } = operation;
+            // Forward the migration source path so adapters can resolve
+            // relative file references (e.g. databaseScript.scriptPath).
+            const params = { ...operation.params, _sourcePath: migration._sourcePath };
 
             for (const adapter of this._adapters) {
                 if (!adapter.supports(action)) continue;

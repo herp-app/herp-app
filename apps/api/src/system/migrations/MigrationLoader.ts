@@ -91,6 +91,7 @@ class MigrationLoader {
 
             for (const fileData of fileDataList) {
                 if (this._isValidMigration(fileData.data, fileData.fullPath)) {
+                    fileData.data._sourcePath = fileData.fullPath;
                     migrations.push(fileData.data);
                 }
             }

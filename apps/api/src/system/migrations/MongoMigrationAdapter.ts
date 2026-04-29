@@ -1,4 +1,6 @@
 import Mongoose from 'mongoose';
+import * as Path from 'path';
+import { pathToFileURL } from 'node:url';
 import type MigrationAdapter from './MigrationAdapter.js';
 import type { IMigrationOperationParams, MigrationAction } from 'herp-types';
 import { consoleLog } from '../utils/helper.js';
@@ -18,6 +20,7 @@ class MongoMigrationAdapter implements MigrationAdapter {
         'ensureField', 'addField', 'removeField', 'renameField',
         'changeFieldType', 'setDefault',
         'script',
+        'databaseScript',
     ]);
 
 
@@ -163,6 +166,50 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const result = await db.collection(collection).updateMany({}, pipeline);
 
         consoleLog(`Script executed on "${collection}": ${result.modifiedCount} documents modified`);
+    }
+
+
+    // ── Database Script (file-based) ───────────────────────────────────
+
+
+    /**
+     * Runs an external .ts/.js module against the live database.
+     *
+     * The yml entry must declare:
+     *   action: databaseScript
+     *   params:
+     *     scriptPath: ./<relative path to the .ts/.js file>
+     *
+     * The script's default export is awaited and called with the live `Db`:
+     *
+     *   export default async function (db) { ... }
+     */
+    public async databaseScript(params: IMigrationOperationParams): Promise<void> {
+        const scriptPath = params.scriptPath;
+        const sourcePath = params._sourcePath;
+
+        if (!scriptPath) {
+            throw new Error('databaseScript operation requires a "scriptPath" parameter');
+        }
+        if (!sourcePath) {
+            throw new Error('databaseScript operation: migration _sourcePath is missing — the loader must populate it');
+        }
+
+        const resolved = Path.isAbsolute(scriptPath)
+            ? scriptPath
+            : Path.resolve(Path.dirname(sourcePath), scriptPath);
+
+        const moduleUrl = pathToFileURL(resolved).href;
+        const mod = await import(moduleUrl);
+        const fn = mod?.default;
+        if (typeof fn !== 'function') {
+            throw new Error(`databaseScript ${resolved} has no default export function`);
+        }
+
+        const db = this._getDb();
+        await fn(db);
+
+        consoleLog(`databaseScript executed: ${resolved}`);
     }
 
 
