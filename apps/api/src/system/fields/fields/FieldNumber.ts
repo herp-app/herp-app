@@ -10,6 +10,8 @@ import ValidationError from '../../schemas/ValidationError.js';
 import type { IFieldNumber as IFieldNumberBase, IFieldNumberOptions } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
+import { resolve as resolveExpression, hasExpressions } from "herp-expressions";
+import type { ResolverContext } from "herp-expressions";
 
 
 export interface IFieldNumber extends OverrideKeys<IFieldNumberBase, IField<IFieldNumberOptions>> {}
@@ -54,20 +56,25 @@ export default class FieldNumber extends Field {
     }
 
     private _generateDefaultValue(format: string): number {
-        // index token
-        const regexIndex = /%index\((.*?)\)%/gi;
-        format = format.replace(regexIndex, (match: string) => {
-            const [indexName] = new RegExp(regexIndex).exec(match)[1].split(',');
-            IndexProvider.registerIndex(indexName);
-            let index = String(IndexProvider.indexUp(indexName).value);
-            return index;
-        });
+        if (!format) return 1;
 
-        if (format) {
-            return Number(format);
+        // No herp-expression in the string → take it as a literal number.
+        if (!hasExpressions(format)) {
+            const literal = Number(format);
+            return Number.isFinite(literal) ? literal : 1;
         }
-        
-        return 1;
+
+        // Resolve via herp-expressions. {{index(name)}} drives the persistent
+        // IndexProvider counter; other expressions are passed through.
+        const ctx: ResolverContext = {
+            indexResolver: (name: string) => {
+                IndexProvider.registerIndex(name);
+                return IndexProvider.indexUp(name).value;
+            },
+        };
+        const resolved = resolveExpression(format, ctx);
+        const num = Number(resolved as string | number);
+        return Number.isFinite(num) ? num : 1;
     }
 
     /**
