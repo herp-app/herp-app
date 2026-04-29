@@ -6,6 +6,7 @@ import Icon from "../../ui/Icon";
 import useConfiguration from "../../utils/useConfiguration"
 import {grey} from '@mui/material/colors';
 import * as Colors from '@mui/material/colors';
+import { useEffect } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { personaAtom, setPersonaAtom } from "../../app/AppContext";
 import { menusAtom } from "../menus/MenuContext";
@@ -71,6 +72,14 @@ export default function PersonaSwitcher() {
     const menus = useAtomValue(menusAtom);
     const {go} = useTabNavigate();
     const notify = useSetAtom(addNotificationAtom);
+
+    // Auto-select the first persona for fresh users so they see a menu
+    // and can start working instead of staring at an empty UI.
+    useEffect(() => {
+        if (!activePersona && personas && personas.length > 0) {
+            persistPersona(personas[0]);
+        }
+    }, [activePersona, personas, persistPersona]);
 
     if (isLoading) {
         return <Stack direction="row" spacing={1}>

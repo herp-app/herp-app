@@ -32,6 +32,16 @@ export function loadTabState(): ITabState | null {
             return null;
         }
 
+        // Consistency checks — older serialized states may reference panels/tabs
+        // that no longer exist or are orphaned. A bad state here makes the whole
+        // SplitContainer render empty until the user creates a new split.
+        const panelIds = new Set(parsed.panels.map(p => p.id));
+        if (!panelIds.has(parsed.activePanelId)) return null;
+        if (parsed.tabs.some(t => !panelIds.has(t.panelId))) return null;
+
+        const tabIds = new Set(parsed.tabs.map(t => t.id));
+        if (parsed.panels.some(p => p.activeTabId && !tabIds.has(p.activeTabId))) return null;
+
         return parsed;
     } catch {
         return null;
