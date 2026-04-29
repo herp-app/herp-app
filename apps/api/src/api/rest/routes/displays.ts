@@ -1,12 +1,12 @@
 import type { FastifyInstance } from "fastify";
 import type { IDisplay } from "../../../system/displays/Display.js";
 import DisplayResolver from "../../../resolvers/DisplayResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeDisplays(fastify: FastifyInstance) {
 
 
-    // Login
-    fastify.route({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
         url: '/api/displays',
         schema: {
@@ -17,11 +17,37 @@ export function routeDisplays(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ]
+            ],
+            querystring: {
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
-            const displays = await DisplayResolver.getInstance().getDisplays({user: request.User});
-            reply.status(200).send(displays.data);
+            const queryParams = buildQueryParameters({
+                limit: request.query.limit,
+                skip: request.query.skip,
+                sort: request.query.sort,
+                filter: request.query.filter,
+            });
+
+            const displays = await DisplayResolver.getInstance().getDisplays({
+                user: request.User,
+                ...queryParams,
+            });
+
+            reply.status(200).send({
+                data: displays.data,
+                length: displays.length,
+                limit: queryParams.limit,
+                skip: queryParams.skip,
+            });
         }
     });
 
