@@ -33,6 +33,7 @@ export default function userApiKeysSystemConfiguration() {
             name: "userApiKeys",
             label: "User API Keys",
             description: "A list of api keys to access the api of herp.",
+            tenantScoped: false,
             fields: {
                 label: sysConf.getHid("field", "system", "label"),
                 secret: sysConf.getHid("field", "system", "userApiKeysSecret"),

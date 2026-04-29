@@ -43,6 +43,18 @@ class EntityService {
         return EntityService.instance;
     }
 
+    /** Lookup an entity by its bundle name (e.g. "system") and entity name. */
+    public getEntityByName(bundle: string, name: string): Entity | undefined {
+        const bundleHid = (() => {
+            try { return BundleService.getInstance().getBundleByName(bundle)?._hid?.toString(); }
+            catch { return undefined; }
+        })();
+        return this.entities.find(e =>
+            e.name === name
+            && (e.bundle.toString() === bundle || (bundleHid && e.bundle.toString() === bundleHid)),
+        );
+    }
+
     public async init() {
         // Load system entities
         const systemEntities = SystemConfigurationService.getInstance().getConfigurationsByType("entity");

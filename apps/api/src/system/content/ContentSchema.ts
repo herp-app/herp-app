@@ -5,6 +5,7 @@ import Content from "./Content.js";
 import ValidationError from "../schemas/ValidationError.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldService from "../fields/FieldService.js";
+import EntityService from "../entities/EntityService.js";
 
 
 /**
@@ -31,6 +32,15 @@ export default class ContentSchema extends Schema {
             updatedAt: FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "updatedAt")).values,
             deleted: FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "deleted")).values
         };
+
+        // Inject the tenant reference unless this entity opts out via tenantScoped:false.
+        // Default (undefined or true) is on. Falls back to "on" when the entity definition
+        // is not yet loaded so we never silently drop the field.
+        const entityDefinition = EntityService.getInstance().getEntityByName(bundle, entity);
+        const tenantScoped = (entityDefinition?.values as any)?.tenantScoped !== false;
+        if (tenantScoped) {
+            systemFields.tenant = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "tenant")).values;
+        }
 
         // load fields
         this._fields = this.load({

@@ -56,15 +56,16 @@ export function routeContent(fastify: FastifyInstance) {
             }
             
             const contents = await ContentResolver.getInstance().findContent({
-                user: request.User, 
-                bundle: request.params.bundleName, 
-                entity: request.params.entityName, 
-                populate, 
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+                populate,
                 populateLevel,
-                limit, 
-                skip, 
+                limit,
+                skip,
                 sort: sort.value,
                 filter,
+                tenant: request.tenant,
             });
             
             reply.status(200).send({
@@ -111,10 +112,11 @@ export function routeContent(fastify: FastifyInstance) {
             const populate = request.query.populate ? Array.isArray(request.query.populate) ? request.query.populate : [request.query.populate] : undefined;
             const populateLevel = request.query.populateLevel ? request.query.populateLevel : undefined;
             const content = await ContentResolver.getInstance().getContentById({
-                user: request.User,  
-                bundle: request.params.bundleName, 
-                entity: request.params.entityName, 
-                id: request.params.id, 
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+                id: request.params.id,
+                tenant: request.tenant,
                 populate,
                 populateLevel,
             });
@@ -145,7 +147,7 @@ export function routeContent(fastify: FastifyInstance) {
             body: {},
         },
         handler: async function (request, reply) {
-            const content = await ContentResolver.getInstance().createContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, content: request.body as IContent});
+            const content = await ContentResolver.getInstance().createContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, content: request.body as IContent, tenant: request.tenant});
             reply.status(200).send(content);
         }
     });
@@ -175,7 +177,7 @@ export function routeContent(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const content = await ContentResolver.getInstance().updateContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, content: request.body as Partial<IContent>});
+                const content = await ContentResolver.getInstance().updateContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, content: request.body as Partial<IContent>, tenant: request.tenant});
                 reply.status(200).send(content);
             }
         }
@@ -205,7 +207,7 @@ export function routeContent(fastify: FastifyInstance) {
             },
         },
         handler: async function (request, reply) {
-            const content = await ContentResolver.getInstance().deleteContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id});
+            const content = await ContentResolver.getInstance().deleteContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, tenant: request.tenant});
             reply.status(200).send(content);
         }
     });

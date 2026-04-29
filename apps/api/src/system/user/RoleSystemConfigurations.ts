@@ -75,6 +75,7 @@ export default function roleSystemConfiguration() {
             name: "roles",
             label: "Role",
             description: "Roles to manage access rights.",
+            tenantScoped: false,
             fields: {
                 title: sysConf.getHid("field", "system", "roleTitle"),
                 type: sysConf.getHid("field", "system", "roleType"),

@@ -8,6 +8,8 @@ import TranslationResolver from "../../../resolvers/TranslationResolver.js";
 import ContentService from "../../../system/content/ContentService.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
 
+const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+
 async function isInstalled(): Promise<boolean> {
     const userSchema = ContentService.getInstance().getContentSchemaByName("system", "users");
     const count = await MongoAdapter.getInstance().countDocuments("system__users", userSchema);
@@ -91,6 +93,26 @@ export function routeInstall(fastify: FastifyInstance) {
 
             // generate initial userid to self reference createdBy fields
             const userId = new HerpId("Content__system__users");
+            // pre-generate tenant id so the admin user can already reference it
+            const tenantId = new HerpId("Content__system__tenants");
+
+            // Create the default tenant. The admin user is forward-referenced
+            // as creator/updater (same pattern that roles use for createdBy=userId).
+            const now = new Date();
+            const tenantSchema = ContentService.getInstance().getContentSchemaByName(SYSTEM_BUNDLE, "tenants");
+            const newTenant = tenantSchema.build({
+                _hid: tenantId.toString(),
+                name: "default",
+                title: "Default",
+                timezone: "Europe/Berlin",
+                language: body.language ?? "en",
+                baseCurrency: "EUR",
+                createdBy: userId.toString(),
+                createdAt: now,
+                updatedBy: userId.toString(),
+                updatedAt: now,
+            });
+            await ContentService.getInstance().create(newTenant);
 
             try {
                 // Create admin role
@@ -260,6 +282,7 @@ export function routeInstall(fastify: FastifyInstance) {
                         createdUserRole.id.toString(),
                     ],
                     userType: ["human"],
+                    tenant: tenantId.toString(),
                 };
                 
                 const result = await UserService.getInstance().createUser(newUser, { creatorUserId: newUser._hid.toString()});
