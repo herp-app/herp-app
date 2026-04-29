@@ -26,6 +26,7 @@ import FieldWidgetService from "./system/fieldWidgets/FieldWidgetService.js";
 import contentSystemConfiguration from "./system/content/ContentSystemConfigurations.js";
 import layoutSystemConfiguration from "./system/layout/LayoutSystemConfigurations.js";
 import userSystemConfiguration from "./system/user/UserSystemConfigurations.js";
+import tenantSystemConfiguration from "./system/configurations/TenantSystemConfigurations.js";
 import roleSystemConfiguration from "./system/user/RoleSystemConfigurations.js";
 import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations.js";
 import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations.js";
@@ -67,6 +68,7 @@ const start = async ({config, db}) => {
     contentSystemConfiguration();
     layoutSystemConfiguration();
     userSystemConfiguration();
+    tenantSystemConfiguration();
     roleSystemConfiguration();
     userDevicesLoggedInSystemConfiguration();
     userApiKeysSystemConfiguration();
