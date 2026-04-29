@@ -52,6 +52,12 @@ widgetsAtom.debugLabel = 'App:widgets';
 export const showOnlyHumanUsersAtom = atom<boolean>(true);
 showOnlyHumanUsersAtom.debugLabel = 'App:showOnlyHumanUsers';
 
+/** The tenant that scopes all content fetches and creates. Persisted, so a returning
+ *  user keeps their last context. The Axios interceptor mirrors this value into the
+ *  X-Tenant header on every request. */
+export const selectedTenantAtom = atom<string | undefined>(initial.selectedTenant);
+selectedTenantAtom.debugLabel = 'App:selectedTenant';
+
 // --- localStorage Persistence (write-only atom, call after any state change) ---
 
 const persistAtom = atom(null, (get) => {
@@ -65,6 +71,7 @@ const persistAtom = atom(null, (get) => {
             sidebarRightWidth: get(sidebarRightWidthAtom),
         },
         widgets: get(widgetsAtom),
+        selectedTenant: get(selectedTenantAtom),
     };
     localStorage.setItem(localStorageKey, JSON.stringify(state));
 });
@@ -116,3 +123,9 @@ export const setWidgetAtom = atom(null, (get, set, payload: { key: string; value
     set(persistAtom);
 });
 setWidgetAtom.debugLabel = 'App:setWidget';
+
+export const setSelectedTenantAtom = atom(null, (_get, set, tenant: string | undefined) => {
+    set(selectedTenantAtom, tenant);
+    set(persistAtom);
+});
+setSelectedTenantAtom.debugLabel = 'App:setSelectedTenant';

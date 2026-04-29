@@ -43,7 +43,10 @@ export type MigrationAction =
     | 'ensureFieldWidget'
     | 'removeFieldWidget'
     // Free-form
-    | 'script';
+    | 'script'
+    // Custom database script (file-based) — runs an external .ts/.js module
+    // exporting `export default async function(db) {}` against the live DB.
+    | 'databaseScript';
 
 
 /**
@@ -86,6 +89,13 @@ export interface IMigrationOperationParams {
     pipeline?: unknown[];
     /** Target collection name (for script operations) */
     collection?: string;
+    /** Path (relative to the migration .yml file) of an external script module
+     *  for the `databaseScript` action. The module's default export must be
+     *  `async function(db: Db, helpers): Promise<void>`. */
+    scriptPath?: string;
+    /** Set by MigrationExecutor at runtime — absolute path of the migration .yml
+     *  the operation comes from. Used to resolve `scriptPath` relative imports. */
+    _sourcePath?: string;
     /** Additional adapter-specific options */
     [key: string]: unknown;
 }
@@ -109,6 +119,9 @@ export interface IMigration {
     requires?: Record<string, number>;
     /** Ordered list of operations to execute */
     operations: IMigrationOperation[];
+    /** Set by MigrationLoader at runtime — absolute filesystem path of the
+     *  source .yml. Used to resolve script paths in databaseScript operations. */
+    _sourcePath?: string;
 }
 
 

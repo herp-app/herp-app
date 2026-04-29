@@ -7,9 +7,12 @@ import { useAtomValue } from 'jotai';
 import { personaAtom } from './app/AppContext';
 import { useQueryClient } from '@tanstack/react-query';
 import PersonaSwitcher from './components/app/PersonaSwitcher';
+import TenantSwitcher from './components/app/TenantSwitcher';
+import TenantHeaderInterceptor from './components/app/TenantHeaderInterceptor';
 import useSystemEvents from './utils/socket/useSystemEvents';
 import SystemLogMessagesBar from './components/systemLogMessages/SystemLogMessagesBar';
 import SystemLogMessagesInterceptor from './components/systemLogMessages/SystemLogMessagesInterceptor';
+import { Stack } from '@mui/material';
 
 const App = () => {
     const persona = useAtomValue(personaAtom);
@@ -32,8 +35,14 @@ const App = () => {
 
   return (<>
     <SystemLogMessagesInterceptor />
+    <TenantHeaderInterceptor />
     <AppLayout
-        barRight={<UserMenu />}
+        barRight={
+            <Stack direction="row" spacing={1} alignItems="center">
+                <TenantSwitcher />
+                <UserMenu />
+            </Stack>
+        }
         barLeft={<PersonaSwitcher />}
         menuPrimary={
             persona && persona.name === "administration"

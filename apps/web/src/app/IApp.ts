@@ -19,4 +19,5 @@ export default interface IAppState {
     widgets: {
         [key: string]: unknown;
     },
+    selectedTenant?: string;
 }

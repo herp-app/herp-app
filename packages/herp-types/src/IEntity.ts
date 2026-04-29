@@ -10,4 +10,7 @@ export interface IEntity extends IValues {
     label: string;
     description?: string;
     fields: ISchema;
+    /** When false, the system does not inject the `tenant` reference field into
+     *  this entity's content schema. Default (undefined or true): tenant-scoped. */
+    tenantScoped?: boolean;
 }
