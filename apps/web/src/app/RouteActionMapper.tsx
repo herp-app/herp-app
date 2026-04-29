@@ -23,6 +23,11 @@ export default function RouteActionMapper() {
 
     const lastNavigationRef = useRef<string>("");
     const lastTabSyncRef = useRef<string>("");
+    // Set to true while we're applying an external URL change (browser back/forward,
+    // direct entry) into the tab state. The next tab-change effect run must then
+    // skip the URL push, otherwise the back-navigation would push the just-popped
+    // entry right back onto the history stack.
+    const syncingFromUrlRef = useRef(false);
 
     // URL changed externally (browser back/forward, direct URL entry)
     useEffect(() => {
@@ -61,6 +66,9 @@ export default function RouteActionMapper() {
                     return true;
                 });
 
+                // Mark this tab change as URL-driven so the tab→URL effect skips its push.
+                syncingFromUrlRef.current = true;
+
                 if (matchingTab) {
                     tabDispatch({ type: "TAB_ACTIVATE", tabId: matchingTab.id });
                 } else {
@@ -82,6 +90,13 @@ export default function RouteActionMapper() {
     // Active tab changed => update URL
     useEffect(() => {
         if (menus.length === 0) return;
+
+        // Skip the push when this tab change came from applying an external URL —
+        // otherwise browser back/forward would immediately re-push the just-popped path.
+        if (syncingFromUrlRef.current) {
+            syncingFromUrlRef.current = false;
+            return;
+        }
 
         // Derive active tab from raw state inside the effect.
         const rawState = tabState;
@@ -111,11 +126,13 @@ export default function RouteActionMapper() {
             }
         }
 
-        if (itemPath && lastNavigationRef.current !== itemPath) {
+        // Skip if URL already matches (initial mount with restored tab matching the URL).
+        if (itemPath && itemPath !== location.pathname && lastNavigationRef.current !== itemPath) {
             lastNavigationRef.current = itemPath;
-            navigate(itemPath, { replace: true });
+            // Push so the browser back-button walks the user's actual nav history.
+            navigate(itemPath);
         }
-    }, [tabState, menus, navigate]);
+    }, [tabState, menus, navigate, location.pathname]);
 
     return null;
 }
