@@ -355,7 +355,7 @@ function CanvasElement({ element, path, index }: {
                     <Box sx={{ mt: 0.5 }}>
                         <LayoutTabsRaw
                             label="designer-tabs"
-                            tabButtons={data.props.tabs.map((tab: any) => ({ label: tab.label, errors: 0 }))}
+                            tabButtons={data.props.tabs.map((tab: any) => ({ label: tab.label }))}
                             tabPanels={data.props.tabs.map((tab: any, tabIdx: number) => ({
                                 label: tab.label,
                                 children: (

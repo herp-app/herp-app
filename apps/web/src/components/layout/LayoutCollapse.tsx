@@ -1,9 +1,7 @@
 import type { ILayoutCollapseData } from 'herp-types';
-import { useMemo } from 'react';
 import { LayoutFieldsetRaw } from '../layout/components/LayoutFieldset';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from './LayoutFormInfoContext';
-import { useFormAllFields } from '../forms/formContext/FormContext';
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from './LayoutFormInfoContext';
 import LayoutRegion from './LayoutRegion';
 
 type Props = {
@@ -32,21 +30,10 @@ type CollapseWithErrorsProps = {
 };
 
 function CollapseWithErrors({ title, defaultOpen, region, slotMap }: CollapseWithErrorsProps) {
-    const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
-    const renderedFields = useFormAllFields();
-
-    const errors: number = useMemo(() => {
-        let errors = 0;
-        for (const path of childrenFieldPath) {
-            if (renderedFields[path] && renderedFields[path].error && !renderedFields[path].excluded) {
-                errors++;
-            }
-        }
-        return errors;
-    }, [renderedFields, childrenFieldPath]);
+    const meta = useAtomValue(layoutElementMetaAtom);
 
     return (
-        <LayoutFieldsetRaw _hid="" label={title} collapsed={!defaultOpen} errors={errors} labelComponent="subtitle1">
+        <LayoutFieldsetRaw _hid="" label={title} collapsed={!defaultOpen} badge={meta.badge} labelComponent="subtitle1">
             <LayoutRegion region={region} slotMap={slotMap} />
         </LayoutFieldsetRaw>
     );

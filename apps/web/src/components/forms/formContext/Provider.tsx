@@ -5,6 +5,7 @@ import { FormValidationModes } from 'herp-types';
 import { type IFormMeta, FormInstanceContext } from './atoms';
 import { stateValueBuilder } from './validation';
 import { seedFormActionAtom, cleanupFormActionAtom } from './actions';
+import FormLayoutMetaBridge from '../FormLayoutMetaBridge';
 
 let instanceCounter = 0;
 
@@ -99,6 +100,7 @@ export function FormProvider(props: FormProviderProps) {
 
     return (
         <FormInstanceContext.Provider value={instanceId}>
+            <FormLayoutMetaBridge />
             {props.children}
         </FormInstanceContext.Provider>
     );

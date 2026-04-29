@@ -1,9 +1,7 @@
 import type { ILayoutFieldsetData } from 'herp-types';
-import { useMemo } from 'react';
 import { LayoutFieldsetRaw } from '../layout/components/LayoutFieldset';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { FormLayoutFormInfoProvider, layoutFormInfoAtom, addPathAtom } from './LayoutFormInfoContext';
-import { useFormAllFields } from '../forms/formContext/FormContext';
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from './LayoutFormInfoContext';
 import LayoutRegion from './LayoutRegion';
 
 type Props = {
@@ -32,21 +30,10 @@ type FieldsetWithErrorsProps = {
 };
 
 function FieldsetWithErrors({ label, region, slotMap }: FieldsetWithErrorsProps) {
-    const { childrenFieldPath } = useAtomValue(layoutFormInfoAtom);
-    const renderedFields = useFormAllFields();
-
-    const errors: number = useMemo(() => {
-        let errors = 0;
-        for (const path of childrenFieldPath) {
-            if (renderedFields[path] && renderedFields[path].error && !renderedFields[path].excluded) {
-                errors++;
-            }
-        }
-        return errors;
-    }, [renderedFields, childrenFieldPath]);
+    const meta = useAtomValue(layoutElementMetaAtom);
 
     return (
-        <LayoutFieldsetRaw _hid="" label={label} errors={errors}>
+        <LayoutFieldsetRaw _hid="" label={label} badge={meta.badge}>
             <LayoutRegion region={region} slotMap={slotMap} />
         </LayoutFieldsetRaw>
     );
