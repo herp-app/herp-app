@@ -126,5 +126,25 @@ export function routeDisplays(fastify: FastifyInstance) {
         }
     });
 
-    
+
+    fastify.route({
+        method: 'GET',
+        url: '/api/displays/schema',
+        schema: {
+            description: 'Get display schema',
+            tags: ['displays'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+        },
+        handler: async function (request, reply) {
+            const displaySchema = await DisplayResolver.getInstance().getDisplaySchema(request.User);
+            reply.status(200).send(displaySchema);
+        }
+    });
+
+
 }

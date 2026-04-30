@@ -12,6 +12,7 @@ import type { ISchema } from "../system/schemas/ISchema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import DisplaySchema from "../system/displays/DisplaySchema.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -220,6 +221,18 @@ class DisplayResolver {
 
         const populated = await this._populate({data: displayUpdated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
+    }
+
+
+    /**
+     * Returns the Display schema (with widgets populated) so the create form can render its fields.
+     * Mirrors `FormResolver.getFormSchema`.
+     */
+    public async getDisplaySchema(_user: User): Promise<{schema: ISchema}> {
+        const schema = new DisplaySchema();
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+        };
     }
 
 }
