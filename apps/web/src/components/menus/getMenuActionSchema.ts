@@ -64,6 +64,16 @@ export function getMenuActionSchema(): ISchema {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: 'delete',
             label: 'Delete',
+        },
+        display: {
+            _hid: generateTemporaryHid("Field__document"),
+            type: 'field',
+            fieldType: 'document',
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: 'display',
+            label: 'Display',
+            optional: true,
+            fields: menuLinkAction,
         }
 
     }

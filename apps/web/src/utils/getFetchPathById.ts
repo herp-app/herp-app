@@ -18,5 +18,5 @@ export default function getFetchPathById(id: string): string {
         return referenceType[0] === "Content"  && referenceType.length === 3 ? `/content/${referenceType[1]}/${referenceType[2]}` : id.toLowerCase() + "s";
     }
 
-    return id.toLowerCase() + "s"; // auto add plural
+    return "/" + id.toLowerCase() + "s"; // auto add plural
 }

@@ -114,6 +114,17 @@ export default class MenuSchema extends Schema {
                         type: "Form", 
                     },
                 },
+                display: {
+                    type: "field",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "reference",
+                    name: "display",
+                    label: "Display",
+                    description: "This menu leads to display content",
+                    reference: { 
+                        type: "Display", 
+                    },
+                },
                 custom: {
                     type: "field",
                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",

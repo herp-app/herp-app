@@ -9,6 +9,7 @@ export interface IMenuLink extends IValues {
 export interface IMenuAction extends IValues {
     link?: IMenuLink;
     edit?: IMenuLink;
+    display?: IMenuLink;
     delete?: boolean;
     custom?: string;
 }

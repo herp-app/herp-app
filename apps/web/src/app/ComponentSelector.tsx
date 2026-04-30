@@ -1,6 +1,7 @@
 import type { IMenuAction } from 'herp-types';
 import EntitySection from '../sections/user/EntitySection';
 import FormSection from '../sections/user/FormSection';
+import DisplaySection from '../sections/user/DisplaySection';
 import AdminRouting from '../sections/admin/AdminRouting';
 import ViewSection from '../sections/user/ViewSection';
 import HomeSection from '../sections/user/HomeSection';
@@ -38,6 +39,7 @@ export default function ComponentSelector() {
 
     const link = action?.link ? action.link
         : action?.edit ? action.edit
+        : action?.display ? action.display
         : undefined;
 
     // Use this entity link to show menu summary till the dashboard feature is available
@@ -51,6 +53,8 @@ export default function ComponentSelector() {
                 return <EntitySection entity={link as any} />;
             case "form":
                 return <FormSection form={link as any} key={link._hid.toString()} />;
+            case "display":
+                return <DisplaySection display={link as any} key={link._hid.toString()} />;
             case "view":
                 return <ViewSection view={link as any} key={link._hid.toString()} />;
             case "admin":

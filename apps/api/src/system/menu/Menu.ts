@@ -6,6 +6,7 @@ import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import MenuSchema from "./MenuSchema.js";
+import type { IDisplay } from "../displays/Display.js";
 
 // All referable populated data structures
 type ReferencedPopulated = IEntity | IView | IForm;
@@ -17,6 +18,7 @@ export interface IMenu extends OverrideKeys<IMenuBase, {
         link?: string | ReferenceValue | ReferencedPopulated;
         edit?: string | ReferenceValue<"Form"> | IForm;
         delete?: string | ReferenceValue | IEntity;
+        display?: string | ReferenceValue | IDisplay;
     };
 }> {}
 
@@ -50,6 +52,7 @@ export default class Menu extends BaseCollection {
         link?: ReferenceValue;
         edit?: ReferenceValue<"Form">;
         delete?: ReferenceValue;
+        display?: ReferenceValue;
     };
     public readonly hiddenInLeftSidebar?: boolean;
 
@@ -68,6 +71,7 @@ export default class Menu extends BaseCollection {
             link: this.values.action?.link ? this.values.action.link instanceof ReferenceValue ? this.values.action.link : new ReferenceValue(this.values.action.link) : undefined,
             edit: this.values.action?.edit ? this.values.action.edit instanceof ReferenceValue ? this.values.action.edit : new ReferenceValue<"Form">(this.values.action.edit) : undefined,
             delete: this.values.action?.delete ? this.values.action.delete instanceof ReferenceValue ? this.values.action.delete : new ReferenceValue(this.values.action.delete) : undefined,
+            display: this.values.action?.display ? this.values.action.display instanceof ReferenceValue ? this.values.action.display : new ReferenceValue(this.values.action.display) : undefined,
         };
         this.hiddenInLeftSidebar = this.values.hiddenInLeftSidebar;
     }

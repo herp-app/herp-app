@@ -99,7 +99,7 @@ export default function useTabNavigate() {
             return;
         }
 
-        if (action.edit) {
+        if (action.edit || action.display) {
             if (item) {
                 setContentId({ contentId: item._hid.toString() });
             } else {

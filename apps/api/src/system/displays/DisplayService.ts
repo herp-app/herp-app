@@ -84,6 +84,7 @@ class DisplayService {
                     label: values.label,
                     description: values.description,
                     entity: values.entity?.toString(),
+                    layouts: values.layouts,
                 }}],
             );
             return newDisplay;
@@ -120,6 +121,7 @@ class DisplayService {
                     label: values.label,
                     description: values.description,
                     entity: values.entity?.toString(),
+                    layouts: values.layouts,
                 }}],
             );
             return this._displays[existingDisplayArrayIndex];
@@ -149,7 +151,7 @@ class DisplayService {
      * @memberof DisplayService
      */
     getDisplays(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<Display> {
-        if (args) {        
+        if (args) {
             const queryParams = buildQueryParameters({
                 limit: args.limit,
                 skip: args.skip,
@@ -158,13 +160,25 @@ class DisplayService {
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            let cursor = query.find<Display>(this._displays);
-            const count = query.find(this._displays).count();
 
-            const list = cursor.all();
+            // ReferenceValue fields (e.g. `entity`) only $eq-compare against strings if we serialize to raw values first — same pattern as FormService.getForms.
+            const displaysRaw = this._displays.map(d => d.getValuesSave()) as IDisplay[];
+            let cursor = query.find<IDisplay>(displaysRaw);
+            const count = query.find(displaysRaw).count();
+
+            cursor.sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
+
+            const list = cursor.all() as IDisplay[];
+
+            // Map filter result back to real Display instances by _hid.
+            const data = list
+                .map(item => this._displays.find(d => d._hid.toString() === item._hid?.toString()))
+                .filter((d): d is Display => !!d);
 
             return {
-                data: list,
+                data,
                 length: count,
             };
         }

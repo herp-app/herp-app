@@ -67,7 +67,7 @@ export default function MenuBreadcrumb () {
                                 const ancestorMenu = found;
                                 breadcrumbItems.push({
                                     label,
-                                    onClick: ancestorMenu.action?.link || ancestorMenu.action?.edit
+                                    onClick: ancestorMenu.action?.link || ancestorMenu.action?.edit || ancestorMenu.action?.display
                                         ? () => go(ancestorMenu)
                                         : undefined,
                                 });

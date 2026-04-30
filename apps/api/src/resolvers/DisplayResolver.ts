@@ -7,7 +7,8 @@ import DisplayService from "../system/displays/DisplayService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
@@ -66,18 +67,27 @@ class DisplayResolver {
     private async _populate (props: {data: Display}): Promise<IDisplay> {
         const {data} = props;
 
-        let output: IDisplay = await populateByLevel({maxLevel: 5, data, exclude: [["bundle"], ["entity", "bundle"]]}) as IDisplay;
+        // Top-level populate: shallow (matches FormResolver). Going deep here triggers a
+        // ValidationError on Field__multiple's defaultInputWidget — widgets must be populated
+        // separately via populateSchemaWidgets.
+        let output: IDisplay = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]]}) as IDisplay;
 
-        // Populate entity
+        // Populate entity. `noFieldWidgets: true` skips widget refs in the field tree so the
+        // generic populate doesn't try to validate them; populateSchemaWidgets resolves them
+        // properly on the field schemas afterwards.
         const entity = await data.entity.getPopulatedData();
-        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntity;
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
+        (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
 
-        // Populate Layouts2
-        for (const [index, layout] of data.layouts.entries()) {
-            const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
-            const link = await ref.getPopulatedData();
-            output.layouts[index].layout = link.getValuesSave();
+        // Populate Layouts. Newly-created displays may have no layouts yet — guard the loop
+        // so the populate doesn't throw on undefined.
+        if (Array.isArray(data.layouts)) {
+            for (const [index, layout] of data.layouts.entries()) {
+                const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
+                const link = await ref.getPopulatedData();
+                output.layouts[index].layout = link.getValuesSave();
+            }
         }
 
         return output;
