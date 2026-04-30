@@ -4,6 +4,8 @@ import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";
 import FormCreateForm from "./designer/forms/FormCreateForm";
 import FormDesigner from "./designer/forms/FormDesigner";
+import DisplayCreateForm from "./designer/displays/DisplayCreateForm";
+import DisplayDesigner from "./designer/displays/DisplayDesigner";
 import MenuDesigner from "./designer/menus/MenuDesigner";
 import LayoutsListView from "./designer/layouts/LayoutsListView";
 import LayoutDesigner from "./designer/layouts/LayoutDesigner";
@@ -44,6 +46,11 @@ export default function AdminRouting (props: Props) {
             return <FormDesigner />
         case "formCreate":
             return <FormCreateForm />
+
+        case "displayDesigner":
+            return <DisplayDesigner />
+        case "displayCreate":
+            return <DisplayCreateForm />
 
         case "menuDesigner":
             return <MenuDesigner />

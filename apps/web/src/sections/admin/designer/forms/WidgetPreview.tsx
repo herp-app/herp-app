@@ -51,13 +51,15 @@ class PreviewErrorBoundary extends React.Component<
 
 // ── Widget Preview ──────────────────────────────────────────────────
 
-export default function WidgetPreview({ widgetType, fieldToEdit, itemsConfiguration, configuration }: {
+export default function WidgetPreview({ widgetType, fieldToEdit, itemsConfiguration, configuration, initialPreviewValue }: {
     widgetType: WidgetTypeEntry;
     fieldToEdit?: IValues;
     itemsConfiguration?: IValues;
     configuration: IValues;
+    /** Optional initial value for the preview (e.g. real data from a picked preview content). */
+    initialPreviewValue?: unknown;
 }) {
-    const [previewValue, setPreviewValue] = useState<unknown>(null);
+    const [previewValue, setPreviewValue] = useState<unknown>(initialPreviewValue ?? null);
 
     // Use exampleConfiguration as fallback when configuration is empty
     const effectiveConfiguration = useMemo(() => {

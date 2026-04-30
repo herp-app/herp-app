@@ -8,6 +8,7 @@ import T, { useT } from "../../../components/translation/Translation";
 import { Box, Card, CardContent, Grid, Typography } from "@mui/material";
 import EntityManageFieldsOverview from "./EntityManageFieldsOverview";
 import EntityManageFormsOverview from "./EntityManageFormsOverview";
+import EntityManageDisplaysOverview from "./EntityManageDisplaysOverview";
 import { useEffect, useRef } from "react";
 
 type Props = {
@@ -55,17 +56,22 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
                     <Grid item xs={12} sm={6} md={4}>
                         <EntityManageFieldsOverview entity={entity} />
                     </Grid>
-                    <Grid item xs={12} sm={6} md={4}>
-                        <EntityManageFormsOverview entity={entity} />
-                    </Grid>
-                    <Grid item xs={12} sm={6} md={4}>
-                        <Card>
-                            <CardContent>
-                                <Box>
-                                    <Typography variant="h4" component="h1"><T>Views</T></Typography>
-                                </Box>
-                            </CardContent>
-                        </Card>
+                    <Grid item xs={12} sm={6} md={8} spacing={2} container>
+                        <Grid item xs={12} sm={6} md={6}>
+                            <EntityManageFormsOverview entity={entity} />
+                        </Grid>
+                        <Grid item xs={12} sm={6} md={6}>
+                            <EntityManageDisplaysOverview entity={entity} />
+                        </Grid>
+                        <Grid item xs={12} sm={6} md={6}>
+                            <Card>
+                                <CardContent>
+                                    <Box>
+                                        <Typography variant="h4" component="h1"><T>Views</T></Typography>
+                                    </Box>
+                                </CardContent>
+                            </Card>
+                        </Grid>
                     </Grid>
                </Grid>
         </SectionContent>

@@ -1,4 +1,4 @@
-import type { IFieldsInputWidgetProps, ISchema, IValues } from 'herp-types';
+import type { IField, IFieldsInputWidgetProps, ISchema, IValues } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Divider, IconButton, List, ListItemButton, ListItemText, ListSubheader, Typography } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
@@ -26,6 +26,22 @@ export const WidgetChooserFieldContext = React.createContext<string | undefined>
  * is managed from the parent multiple field's edit panel instead.
  */
 export const WidgetChooserLockedContext = React.createContext<boolean>(false);
+
+/**
+ * Fallback for callers that use the chooser OUTSIDE FormDesigner (e.g. DisplayDesigner's
+ * per-placement widget override). Provides the "outer field" — the field whose widget is
+ * being chosen — so the chooser knows the field type to filter widgets, what to preview,
+ * and the widget name/bundle to build. Inside FormDesigner this is unused because the
+ * field info comes from FormDesigner state via `editFieldById`.
+ */
+export const WidgetChooserOuterFieldContext = React.createContext<IField | undefined>(undefined);
+
+/**
+ * Optional preview value to seed the chooser's `WidgetPreview` initial state. DisplayDesigner
+ * passes the value from the user-selected preview content so display widgets render real data
+ * (otherwise they get `null` and most widgets render nothing).
+ */
+export const WidgetChooserPreviewValueContext = React.createContext<unknown>(undefined);
 
 type WidgetChooserMode = 'input' | 'display';
 
@@ -73,10 +89,20 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
     // WidgetChooserFieldContext allows overriding which field we operate on
     // (used when rendering widget choosers for the items field inline)
     const contextFieldId = useContext(WidgetChooserFieldContext);
+    const outerFieldFromContext = useContext(WidgetChooserOuterFieldContext);
+    const previewValueFromContext = useContext(WidgetChooserPreviewValueContext);
     const { editFieldById, elements, subSlotAssignments, widgets } = useFormDesignerState();
     const designerDispatch = useFormDesignerDispatch();
     const effectiveFieldId = contextFieldId ?? editFieldById;
-    const fieldToEdit = elements.find(e => e.id === effectiveFieldId);
+    const fieldToEditFromState = elements.find(e => e.id === effectiveFieldId);
+    // Fallback to the WidgetChooserOuterFieldContext when used outside FormDesigner
+    // (e.g. DisplayDesigner). The shape mirrors a designer element so the rest of the
+    // chooser code can keep using `fieldToEdit.configuration` uniformly.
+    const fieldToEdit = fieldToEditFromState ?? (outerFieldFromContext ? {
+        id: outerFieldFromContext.name,
+        configuration: outerFieldFromContext,
+        parent: '',
+    } : undefined);
     const editingFieldType = fieldToEdit?.configuration?.fieldType;
 
     // For multiple fields: find the items child's field type and configuration
@@ -416,6 +442,7 @@ function WidgetChooserBase(props: IFieldsInputWidgetProps<any> & { mode: WidgetC
                                             fieldToEdit={fieldToEdit?.configuration}
                                             itemsConfiguration={itemsInfo?.configuration}
                                             configuration={selection.configuration}
+                                            initialPreviewValue={previewValueFromContext}
                                         />
                                     </Box>
 

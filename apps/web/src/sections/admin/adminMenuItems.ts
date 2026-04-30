@@ -182,6 +182,24 @@ const adminMenuItems: Array<IMenu> = [
             },
         }
     },
+    {
+        _hid: "Menu.6920a0b1c2d3e4f5a6b7c001",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Display Designer",
+        name: "displayDesigner",
+        parent: "Menu.63beddf01fe140d9202a08f5",
+        hiddenInLeftSidebar: true,
+        action: {
+            _hid: "Field__block__fields.6920a0b1c2d3e4f5a6b7c002",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "displayDesigner",
+            },
+        }
+    },
     // LAYOUTS
     {
         _hid: "Menu.68d1a2b3c4e5f6a7b8c9d001",
@@ -256,6 +274,24 @@ const adminMenuItems: Array<IMenu> = [
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 type: "admin",
                 name: "formCreate",
+            },
+        }
+    },
+    {
+        _hid: "Menu.6920a0b1c2d3e4f5a6b7c003",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Display Create",
+        name: "displayCreate",
+        parent: "Menu.6130bbae3db212cbbdf113c7",
+        hiddenInLeftSidebar: true,
+        action: {
+            _hid: "Field__block__fields.6920a0b1c2d3e4f5a6b7c004",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "displayCreate",
             },
         }
     },
