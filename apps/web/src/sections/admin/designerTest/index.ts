@@ -1,5 +1,7 @@
 import type { ComponentType } from 'react';
 import DesignerSaveSmoke from './DesignerSaveSmoke';
+import LayoutDesignerCase from './LayoutDesignerCase';
+import ElementPlacerCase from './ElementPlacerCase';
 
 export interface DesignerTestCase {
     id: string;
@@ -15,4 +17,6 @@ export interface DesignerTestCase {
  */
 export const DESIGNER_TEST_CASES: DesignerTestCase[] = [
     { id: 'designerSaveSmoke', label: 'Phase 1 — DesignerSave smoke', Component: DesignerSaveSmoke },
+    { id: 'layoutDesigner', label: 'Phase 2 — LayoutDesigner', Component: LayoutDesignerCase },
+    { id: 'elementPlacer', label: 'Phase 3 — LayoutDesigner + ElementPlacer', Component: ElementPlacerCase },
 ];

@@ -1,6 +1,6 @@
 import React, { useRef, useState } from 'react';
 import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material';
-import type { IForm, ILayout, IListResponse } from 'herp-types';
+import type { IForm, ILayout } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
 import {
     DesignerSave,
@@ -8,6 +8,7 @@ import {
     useDesignerSave,
     type DesignerSaveRef,
 } from '../designer/_shared/DesignerSave';
+import { unwrapList, type ListResponse } from './listResponse';
 
 /**
  * Phase-1 smoke test: exercises DesignerSave's change tracking, dependency
@@ -27,10 +28,10 @@ export default function DesignerSaveSmoke() {
 }
 
 function SmokeInner() {
-    const formsQuery = useConfiguration<IListResponse<IForm>>('/forms');
-    const layoutsQuery = useConfiguration<IListResponse<ILayout>>('/layouts');
-    const forms = formsQuery.data?.data ?? [];
-    const layouts = layoutsQuery.data?.data ?? [];
+    const formsQuery = useConfiguration<ListResponse<IForm>>('/forms');
+    const layoutsQuery = useConfiguration<ListResponse<ILayout>>('/layouts');
+    const forms: IForm[] = unwrapList(formsQuery.data);
+    const layouts: ILayout[] = unwrapList(layoutsQuery.data);
 
     const [selectedFormHid, setSelectedFormHid] = useState<string>('');
     const { pushChange } = useDesignerSave();

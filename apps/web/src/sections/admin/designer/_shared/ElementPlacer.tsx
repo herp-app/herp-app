@@ -1,0 +1,414 @@
+import type { ILayoutRegion } from 'herp-types';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { produce } from 'immer';
+import { useDraggable, useDroppable } from '@dnd-kit/core';
+import { Box } from '@mui/material';
+import { createHistoryAtomStore } from '../../../../utils/jotai';
+import { useLayoutDesignerState } from '../layouts/LayoutDesignerContext';
+import { CanvasSlotContext, type CanvasSlotRenderer } from '../layouts/LayoutDesignerCanvas';
+import {
+    collectSlotIds,
+    remapSlotAssignments,
+} from '../element-placer/elementPlacerReducer';
+import { usePlacerRegistryRef } from './useDesignerDnd';
+
+/**
+ * New-architecture ElementPlacer.
+ *
+ * Mounts inside an outer `<LayoutDesignerProvider>` (e.g. via `<LayoutDesigner>`'s
+ * `children` prop) and reads the layout root from there. Maintains its own
+ * placer-only state in a separate scoped jotai history store. No bridge: layout
+ * actions stay in LayoutDesigner; placer actions stay here.
+ *
+ * Drag-and-drop wiring lives in `useDesignerDnd` (one level up). ElementPlacer
+ * exposes its dispatch + onPaletteDrop callback via `ElementPlacerExtensionContext`
+ * so the shared DnD hook can route placer drops without a bridge.
+ *
+ * Slot remapping: when the layout root changes (e.g. user adds/removes slots),
+ * placer state is rebalanced via `remapSlotAssignments`.
+ */
+
+// ── Types ────────────────────────────────────────────────────────────
+
+export interface IPlacedElement {
+    id: string;
+    label?: string;
+    [key: string]: unknown;
+}
+
+export interface IElementPlacerState<T extends IPlacedElement = IPlacedElement> {
+    elements: T[];
+    slotAssignments: Record<string, string[]>;
+    editElementId?: string;
+}
+
+export type ElementPlacerAction<T extends IPlacedElement = IPlacedElement> =
+    | { type: 'PLACED_SET'; element: T }
+    | { type: 'PLACED_UPDATE'; id: string; data: Partial<T> }
+    | { type: 'PLACED_DELETE'; id: string }
+    | { type: 'SLOT_ASSIGN'; slotId: string; elementId: string; index?: number }
+    | { type: 'SLOT_UNASSIGN'; slotId: string; elementId: string }
+    | { type: 'SLOT_REORDER'; slotId: string; elementId: string; toIndex: number }
+    | { type: 'SLOT_MOVE'; elementId: string; fromSlotId: string; toSlotId: string; toIndex?: number }
+    | { type: 'EDIT_ELEMENT'; id: string }
+    | { type: 'CLOSE_EDIT_ELEMENT' }
+    | { type: 'REMAP_SLOTS'; newRoot: ILayoutRegion }
+    | { type: 'UNDO' }
+    | { type: 'REDO' };
+
+// ── Reducer ──────────────────────────────────────────────────────────
+
+const NON_HISTORY_ACTIONS = new Set<string>([
+    'EDIT_ELEMENT',
+    'CLOSE_EDIT_ELEMENT',
+    'REMAP_SLOTS',
+    'UNDO',
+    'REDO',
+]);
+
+const PRESERVE_ON_UNDO_REDO: (keyof IElementPlacerState)[] = ['editElementId'];
+
+const getCoalesceKey = (action: ElementPlacerAction): string | null => {
+    if (action.type === 'PLACED_UPDATE') return `PLACED_UPDATE:${action.id}`;
+    return null;
+};
+
+function placerInnerReducer<T extends IPlacedElement>(
+    state: IElementPlacerState<T>,
+    action: ElementPlacerAction<T>,
+): IElementPlacerState<T> {
+    return produce(state, (draft) => {
+        switch (action.type) {
+            case 'PLACED_SET': {
+                const idx = draft.elements.findIndex((e) => e.id === action.element.id);
+                if (idx >= 0) {
+                    (draft.elements as IPlacedElement[])[idx] = action.element;
+                } else {
+                    (draft.elements as IPlacedElement[]).push(action.element);
+                }
+                break;
+            }
+            case 'PLACED_UPDATE': {
+                const e = draft.elements.find((e) => e.id === action.id);
+                if (e) Object.assign(e, action.data, { id: e.id });
+                break;
+            }
+            case 'PLACED_DELETE': {
+                for (const ids of Object.values(draft.slotAssignments)) {
+                    const i = ids.indexOf(action.id);
+                    if (i >= 0) ids.splice(i, 1);
+                }
+                draft.elements = draft.elements.filter((e) => e.id !== action.id) as typeof draft.elements;
+                if (draft.editElementId === action.id) delete draft.editElementId;
+                break;
+            }
+            case 'SLOT_ASSIGN': {
+                for (const ids of Object.values(draft.slotAssignments)) {
+                    const i = ids.indexOf(action.elementId);
+                    if (i >= 0) ids.splice(i, 1);
+                }
+                if (!draft.slotAssignments[action.slotId]) draft.slotAssignments[action.slotId] = [];
+                const arr = draft.slotAssignments[action.slotId];
+                arr.splice(action.index ?? arr.length, 0, action.elementId);
+                break;
+            }
+            case 'SLOT_UNASSIGN': {
+                const arr = draft.slotAssignments[action.slotId];
+                if (arr) {
+                    const i = arr.indexOf(action.elementId);
+                    if (i >= 0) arr.splice(i, 1);
+                }
+                break;
+            }
+            case 'SLOT_REORDER': {
+                const arr = draft.slotAssignments[action.slotId];
+                if (!arr) break;
+                const f = arr.indexOf(action.elementId);
+                if (f < 0) break;
+                arr.splice(f, 1);
+                arr.splice(Math.min(action.toIndex, arr.length), 0, action.elementId);
+                break;
+            }
+            case 'SLOT_MOVE': {
+                const fromArr = draft.slotAssignments[action.fromSlotId];
+                if (fromArr) {
+                    const i = fromArr.indexOf(action.elementId);
+                    if (i >= 0) fromArr.splice(i, 1);
+                }
+                if (!draft.slotAssignments[action.toSlotId]) draft.slotAssignments[action.toSlotId] = [];
+                const toArr = draft.slotAssignments[action.toSlotId];
+                toArr.splice(action.toIndex ?? toArr.length, 0, action.elementId);
+                break;
+            }
+            case 'EDIT_ELEMENT': {
+                draft.editElementId = action.id;
+                break;
+            }
+            case 'CLOSE_EDIT_ELEMENT': {
+                delete draft.editElementId;
+                break;
+            }
+            case 'REMAP_SLOTS': {
+                draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, action.newRoot);
+                break;
+            }
+        }
+    });
+}
+
+const Store = createHistoryAtomStore<IElementPlacerState, ElementPlacerAction>({
+    innerReducer: placerInnerReducer as (s: IElementPlacerState, a: ElementPlacerAction) => IElementPlacerState,
+    nonHistoryActions: NON_HISTORY_ACTIONS,
+    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
+    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+    name: 'ElementPlacerV2',
+});
+
+// Counter for default-generated placed-element ids when consumer doesn't
+// provide a custom onPaletteDrop.
+let defaultPlacedCounter = 0;
+
+// ── React contexts ───────────────────────────────────────────────────
+
+interface ElementPlacerContextValue<T extends IPlacedElement = IPlacedElement> {
+    state: IElementPlacerState<T>;
+    dispatch: (action: ElementPlacerAction<T>) => void;
+    /** Slot ids derived from the outer LayoutDesigner's current root. */
+    slotIds: string[];
+}
+
+const ElementPlacerCtx = createContext<ElementPlacerContextValue | null>(null);
+
+export function useElementPlacer<T extends IPlacedElement = IPlacedElement>(): ElementPlacerContextValue<T> {
+    const ctx = useContext(ElementPlacerCtx);
+    if (!ctx) throw new Error('useElementPlacer must be used within <ElementPlacer>');
+    return ctx as unknown as ElementPlacerContextValue<T>;
+}
+
+/**
+ * DnD extension exposed by ElementPlacer to the shared `useDesignerDnd` hook.
+ * Returns null when no placer is mounted in the tree.
+ */
+export interface ElementPlacerDndExtension {
+    dispatch: (action: ElementPlacerAction) => void;
+    /**
+     * Called when a palette element (`activeData.type === 'element'`) is dropped
+     * on a slot or slot-gap. The consumer should create a new placed element
+     * and dispatch `PLACED_SET` + `SLOT_ASSIGN`.
+     */
+    onPaletteDrop?: (activeData: Record<string, unknown>, slotId: string, index?: number) => void;
+}
+
+const ElementPlacerExtensionCtx = createContext<ElementPlacerDndExtension | null>(null);
+
+/** Returns the placer DnD extension if an ElementPlacer is mounted in the tree, else null. */
+export function useElementPlacerOptional(): ElementPlacerDndExtension | null {
+    return useContext(ElementPlacerExtensionCtx);
+}
+
+// ── Provider ─────────────────────────────────────────────────────────
+
+export interface ElementPlacerProps<T extends IPlacedElement = IPlacedElement> {
+    /** Initial placed elements (e.g. from preloaded data). */
+    initialElements?: T[];
+    /** Initial slot assignments (slotId → ordered element ids). */
+    initialSlotAssignments?: Record<string, string[]>;
+    /** Renders one placed element inside its slot. Receives the element and slot id. */
+    renderElement?: (element: T, slotId: string) => ReactNode;
+    /**
+     * Called when a palette item (drag data type:'element') is dropped onto a slot.
+     * Should create a new placed element and dispatch `PLACED_SET` + `SLOT_ASSIGN`.
+     * Receives the active drag data, the target slot id, and an optional insert index.
+     */
+    onPaletteDrop?: (activeData: Record<string, unknown>, slotId: string, index?: number) => void;
+    children: ReactNode;
+}
+
+export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>({
+    initialElements,
+    initialSlotAssignments,
+    renderElement,
+    onPaletteDrop,
+    children,
+}: ElementPlacerProps<T>) {
+    const initial = useMemo<IElementPlacerState<T>>(
+        () => ({
+            elements: initialElements ?? [],
+            slotAssignments: initialSlotAssignments ?? {},
+        }),
+        [], // intentional: initial-only
+    );
+
+    return (
+        <Store.Provider initialState={initial as IElementPlacerState}>
+            <ElementPlacerInner<T> renderElement={renderElement} onPaletteDrop={onPaletteDrop}>
+                {children}
+            </ElementPlacerInner>
+        </Store.Provider>
+    );
+}
+
+function ElementPlacerInner<T extends IPlacedElement>({
+    renderElement,
+    onPaletteDrop,
+    children,
+}: {
+    renderElement?: (element: T, slotId: string) => ReactNode;
+    onPaletteDrop?: (activeData: Record<string, unknown>, slotId: string, index?: number) => void;
+    children: ReactNode;
+}) {
+    const state = (Store.useHistoryState() ?? { elements: [], slotAssignments: {} }) as IElementPlacerState<T>;
+    const dispatch = Store.useHistoryDispatch() as (action: ElementPlacerAction<T>) => void;
+
+    const { root: layoutRoot } = useLayoutDesignerState();
+
+    useEffect(() => {
+        dispatch({ type: 'REMAP_SLOTS', newRoot: layoutRoot } as ElementPlacerAction<T>);
+    }, [layoutRoot, dispatch]);
+
+    const slotIds = useMemo(() => collectSlotIds(layoutRoot), [layoutRoot]);
+
+    const ctxValue = useMemo<ElementPlacerContextValue<T>>(
+        () => ({ state, dispatch, slotIds }),
+        [state, dispatch, slotIds],
+    );
+
+    // Extension exposed to the shared DnD hook. If no custom onPaletteDrop is
+    // provided, a default builds an element from the drag's activeData (minus
+    // `type`) and dispatches PLACED_SET + SLOT_ASSIGN.
+    const extension = useMemo<ElementPlacerDndExtension>(
+        () => ({
+            dispatch: dispatch as (action: ElementPlacerAction) => void,
+            onPaletteDrop: onPaletteDrop ?? ((activeData, slotId, index) => {
+                const id = `placed-${++defaultPlacedCounter}`;
+                const { type: _t, ...rest } = activeData;
+                const element = { id, ...(rest as object) } as unknown as T;
+                dispatch({ type: 'PLACED_SET', element } as ElementPlacerAction<T>);
+                dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index } as ElementPlacerAction<T>);
+            }),
+        }),
+        [dispatch, onPaletteDrop],
+    );
+
+    // Register this placer's extension into the registry ref provided by the
+    // outer DesignerDndShell. The DnD handler reads the ref at drop-time,
+    // bypassing the fact that we mount below the shell in the React tree.
+    const registryRef = usePlacerRegistryRef();
+    useEffect(() => {
+        if (!registryRef) return;
+        registryRef.current = extension;
+        return () => {
+            if (registryRef.current === extension) registryRef.current = null;
+        };
+    }, [registryRef, extension]);
+
+    const slotRenderer = useCallback<CanvasSlotRenderer>(
+        (slotData) => {
+            return (
+                <SlotDroppable
+                    slotId={slotData.id}
+                    elementIds={state.slotAssignments[slotData.id] ?? []}
+                    elements={state.elements}
+                    renderElement={renderElement}
+                />
+            );
+        },
+        [state.elements, state.slotAssignments, renderElement],
+    );
+
+    return (
+        <ElementPlacerCtx.Provider value={ctxValue as unknown as ElementPlacerContextValue}>
+            <ElementPlacerExtensionCtx.Provider value={extension}>
+                <CanvasSlotContext.Provider value={slotRenderer}>{children}</CanvasSlotContext.Provider>
+            </ElementPlacerExtensionCtx.Provider>
+        </ElementPlacerCtx.Provider>
+    );
+}
+
+// ── Slot droppable + draggable slot-elements ─────────────────────────
+
+function SlotDroppable<T extends IPlacedElement>({
+    slotId,
+    elementIds,
+    elements,
+    renderElement,
+}: {
+    slotId: string;
+    elementIds: string[];
+    elements: T[];
+    renderElement?: (element: T, slotId: string) => ReactNode;
+}) {
+    const { setNodeRef, isOver } = useDroppable({ id: `slot:${slotId}`, data: { type: 'slot', slotId } });
+    return (
+        <Box
+            ref={setNodeRef}
+            sx={{
+                minHeight: 36,
+                width: '100%',
+                p: 0.5,
+                borderRadius: 1,
+                outline: isOver ? '2px dashed' : '1px dashed',
+                outlineColor: isOver ? 'primary.main' : 'divider',
+                outlineOffset: -1,
+                bgcolor: isOver ? 'action.hover' : 'transparent',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 0.25,
+            }}
+        >
+            {elementIds.length === 0 && (
+                <Box
+                    sx={{
+                        px: 1,
+                        py: 0.5,
+                        fontSize: 12,
+                        color: 'text.disabled',
+                        textAlign: 'center',
+                    }}
+                >
+                    drop here · slot:{slotId}
+                </Box>
+            )}
+            {elementIds.map((id, index) => {
+                const el = elements.find((e) => e.id === id);
+                if (!el) return null;
+                return (
+                    <SlotElementDraggable<T>
+                        key={id}
+                        slotId={slotId}
+                        index={index}
+                        element={el}
+                        renderElement={renderElement}
+                    />
+                );
+            })}
+        </Box>
+    );
+}
+
+function SlotElementDraggable<T extends IPlacedElement>({
+    slotId,
+    index,
+    element,
+    renderElement,
+}: {
+    slotId: string;
+    index: number;
+    element: T;
+    renderElement?: (element: T, slotId: string) => ReactNode;
+}) {
+    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+        id: `slot-element:${slotId}:${element.id}`,
+        data: { type: 'slot-element', slotId, elementId: element.id, index, label: element.label },
+    });
+    return (
+        <Box
+            ref={setNodeRef}
+            {...attributes}
+            {...listeners}
+            sx={{ opacity: isDragging ? 0.4 : 1, cursor: 'grab' }}
+        >
+            {renderElement ? renderElement(element, slotId) : <span data-element-id={element.id}>{element.label ?? element.id}</span>}
+        </Box>
+    );
+}
