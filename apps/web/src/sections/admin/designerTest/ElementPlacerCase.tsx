@@ -1,31 +1,43 @@
 import { useRef, useState } from 'react';
-import { Box, Button, FormControl, InputLabel, MenuItem, Select, Stack, Typography } from '@mui/material';
+import {
+    Box, Button, FormControl, InputLabel, MenuItem, Select, Stack, Tab, Tabs, Typography,
+} from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
 import type { ILayout } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
 import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/DesignerSave';
-import LayoutDesigner, { LayoutDesignerEditor } from '../designer/_shared/LayoutDesigner';
+import { HistoryProvider } from '../designer/_shared/HistoryProvider';
+import LayoutDesigner, {
+    LayoutDesignerCanvas,
+    LayoutDesignerBottomBar,
+    LayoutDesignerSettings,
+} from '../designer/_shared/LayoutDesigner';
+import { LayoutPaletteItems } from '../designer/_shared/LayoutPaletteItems';
+import { DesignerHistoryButtons } from '../designer/_shared/DesignerHistoryButtons';
 import ElementPlacer, { useElementPlacer, type IPlacedElement } from '../designer/_shared/ElementPlacer';
+import SidebarRight from '../../../ui/SidebarRight';
 import { unwrapList, type ListResponse } from './listResponse';
 
 const NEW_OPTION = '__new';
 
 interface DemoElement extends IPlacedElement {
     color: string;
+    paletteLabel?: string;
 }
 
 const COLORS = ['#1976d2', '#9c27b0', '#2e7d32', '#ed6c02', '#d32f2f'];
-let elementCounter = 0;
 
 /**
  * Phase-3 case: ElementPlacer mounted as a CHILD of LayoutDesigner.
  *
- * - LayoutDesigner owns layout state + the DndContext (via DesignerDndShell).
- * - ElementPlacer maintains placer state, exposes a DnD extension via context,
- *   and provides the slot renderer.
- * - The PlacerPalette's items use `useDraggable` (`type: 'element'`) and live
- *   inside the same DndContext as the canvas — drop them onto slots to place.
- * - Placed elements are draggable too: drag to another slot to move.
+ * - LayoutDesigner owns layout state + the DndContext (via DesignerDndShell)
+ *   and Cmd+Z routing (placer-first via `useDesignerHistoryShortcuts`).
+ * - ElementPlacer maintains placer state, registers its DnD extension into
+ *   the shared registry ref, and provides the slot renderer.
+ * - This case mounts the layout palette and placer palette in **tabs** and
+ *   composes the canvas + right settings sidebar directly — demonstrating
+ *   that the editor is a free-form arrangement of small primitives, not a
+ *   monolith.
  */
 export default function ElementPlacerCase() {
     const layoutsQuery = useConfiguration<ListResponse<ILayout>>('/layouts');
@@ -55,7 +67,9 @@ export default function ElementPlacerCase() {
 
     return (
         <DesignerSave dryRun onChange={(c) => console.log('[ElementPlacer] onChange', c)}>
-            <CaseInner selected={selected} onReset={() => setSelected('')} />
+            <HistoryProvider>
+                <CaseInner selected={selected} onReset={() => setSelected('')} />
+            </HistoryProvider>
         </DesignerSave>
     );
 }
@@ -69,30 +83,40 @@ function CaseInner({ selected, onReset }: { selected: string; onReset: () => voi
 
     return (
         <Box display="flex" flexDirection="column" gap={2} sx={{ mt: 2 }}>
-            <Box display="flex" gap={1} alignItems="center">
-                <Button size="small" variant="outlined" onClick={onReset}>← change selection</Button>
-                <Typography variant="body2" color="text.secondary">
-                    {isNew ? 'New layout' : selected} · pending changes: {changes.length}
-                </Typography>
-                <Button
-                    size="small"
-                    variant="contained"
-                    disabled={changes.length === 0}
-                    onClick={() => saveRef.current?.save()}
-                >
-                    Save (dryRun → console)
-                </Button>
-            </Box>
             <Box sx={{ height: 600, border: 1, borderColor: 'divider', borderRadius: 1, overflow: 'hidden' }}>
                 <LayoutDesigner {...(isNew ? { createTemplate: true } : { hid: selected })}>
-                    <PlacerComposition />
+                    <PlacerComposition
+                        toolbarLeft={
+                            <>
+                                <Button size="small" variant="outlined" onClick={onReset}>← change selection</Button>
+                                <Typography variant="body2" color="text.secondary">
+                                    {isNew ? 'New layout' : selected} · pending: {changes.length}
+                                </Typography>
+                            </>
+                        }
+                        toolbarRight={
+                            <Button
+                                size="small"
+                                variant="contained"
+                                disabled={changes.length === 0}
+                                onClick={() => saveRef.current?.save()}
+                            >
+                                Save (dryRun → console)
+                            </Button>
+                        }
+                    />
                 </LayoutDesigner>
             </Box>
         </Box>
     );
 }
 
-function PlacerComposition() {
+interface PlacerCompositionProps {
+    toolbarLeft?: React.ReactNode;
+    toolbarRight?: React.ReactNode;
+}
+
+function PlacerComposition({ toolbarLeft, toolbarRight }: PlacerCompositionProps) {
     return (
         <ElementPlacer<DemoElement>
             renderElement={(el) => (
@@ -111,27 +135,94 @@ function PlacerComposition() {
                 </Box>
             )}
         >
-            <Box sx={{ display: 'flex', height: '100%' }}>
-                <Box sx={{ width: 220, minWidth: 220, borderRight: 1, borderColor: 'divider', p: 1, overflow: 'auto' }}>
-                    <PlacerPalette />
+            <ComposedEditor toolbarLeft={toolbarLeft} toolbarRight={toolbarRight} />
+        </ElementPlacer>
+    );
+}
+
+/**
+ * Manual composition of the editor — instead of `<LayoutDesignerEditor />` we
+ * spell out the parts so the layout palette and placer palette share a Tabs
+ * container, and one unified `<DesignerHistoryButtons>` covers both stores.
+ *
+ * Mounted INSIDE `<ElementPlacer>` so the unified history button can read the
+ * placer's reactive canUndo/canRedo via context.
+ */
+function ComposedEditor({ toolbarLeft, toolbarRight }: PlacerCompositionProps) {
+    const [tab, setTab] = useState<'layout' | 'placer'>('layout');
+
+    return (
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', m: -2 }}>
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 1,
+                    px: 2,
+                    py: 1,
+                    borderBottom: 1,
+                    borderColor: 'divider',
+                    bgcolor: 'background.paper',
+                }}
+                onMouseDown={(e) => e.stopPropagation()}
+            >
+                {toolbarLeft}
+                <Box sx={{ flexGrow: 1 }} />
+                <DesignerHistoryButtons />
+                {toolbarRight}
+            </Box>
+            <Box sx={{ display: 'flex', flexGrow: 1, minHeight: 0 }}>
+                <Box
+                    sx={{
+                        width: 280,
+                        minWidth: 280,
+                        borderRight: 1,
+                        borderColor: 'divider',
+                        bgcolor: 'background.paper',
+                        display: 'flex',
+                        flexDirection: 'column',
+                    }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                >
+                    <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
+                        <Tab value="layout" label="Layout" />
+                        <Tab value="placer" label="Placer" />
+                    </Tabs>
+                    <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                        {tab === 'layout' ? <LayoutPaletteItems /> : <PlacerPalette />}
+                    </Box>
                 </Box>
                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                    <LayoutDesignerEditor />
+                    <SidebarRight
+                        id="elementPlacerCaseSettings"
+                        open={true}
+                        sidebar={
+                            <Box onMouseDown={(e) => e.stopPropagation()}>
+                                <LayoutDesignerSettings />
+                            </Box>
+                        }
+                    >
+                        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
+                            <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                                <LayoutDesignerCanvas />
+                            </Box>
+                            <LayoutDesignerBottomBar />
+                        </Box>
+                    </SidebarRight>
                 </Box>
             </Box>
-        </ElementPlacer>
+        </Box>
     );
 }
 
 interface PaletteItem {
     label: string;
     color: string;
-    /** When true, the item can only be placed once and is hidden/disabled afterwards. */
     singleUse?: boolean;
 }
 
 const PALETTE_ITEMS: PaletteItem[] = [
-    { label: 'Card', color: COLORS[0], singleUse: true }, // demo: only one Card allowed
+    { label: 'Card', color: COLORS[0], singleUse: true },
     { label: 'Chart', color: COLORS[1] },
     { label: 'Table', color: COLORS[2] },
     { label: 'Note', color: COLORS[3] },
@@ -139,13 +230,10 @@ const PALETTE_ITEMS: PaletteItem[] = [
 
 function PlacerPalette() {
     const { state, dispatch, slotIds } = useElementPlacer<DemoElement>();
-
-    // Lookup: which palette labels are already placed?
-    const placedLabels = new Set(state.elements.map((e) => (e as DemoElement & { paletteLabel?: string }).paletteLabel));
+    const placedLabels = new Set(state.elements.map((e) => e.paletteLabel));
 
     return (
-        <Stack spacing={1}>
-            <Typography variant="subtitle2">Placer palette</Typography>
+        <Stack spacing={1} sx={{ p: 1 }}>
             <Typography variant="caption" color="text.secondary">
                 {slotIds.length === 0
                     ? 'Add a slot to the layout to enable placement.'

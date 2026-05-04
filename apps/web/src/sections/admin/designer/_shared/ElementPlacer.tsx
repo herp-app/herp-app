@@ -1,15 +1,17 @@
 import type { ILayoutRegion } from 'herp-types';
-import React, { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { produce } from 'immer';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Box } from '@mui/material';
-import { createHistoryAtomStore } from '../../../../utils/jotai';
 import { useLayoutDesignerState } from '../layouts/LayoutDesignerContext';
 import { CanvasSlotContext, type CanvasSlotRenderer } from '../layouts/LayoutDesignerCanvas';
 import {
     collectSlotIds,
+    computeSlotRenames,
     remapSlotAssignments,
 } from '../element-placer/elementPlacerReducer';
+import { createScopedReducerStore } from './createScopedReducerStore';
+import { useHistory, useHistoryFlags } from './HistoryProvider';
 import { usePlacerRegistryRef } from './useDesignerDnd';
 
 /**
@@ -52,7 +54,13 @@ export type ElementPlacerAction<T extends IPlacedElement = IPlacedElement> =
     | { type: 'SLOT_MOVE'; elementId: string; fromSlotId: string; toSlotId: string; toIndex?: number }
     | { type: 'EDIT_ELEMENT'; id: string }
     | { type: 'CLOSE_EDIT_ELEMENT' }
-    | { type: 'REMAP_SLOTS'; newRoot: ILayoutRegion }
+    | {
+        type: 'REMAP_SLOTS';
+        newRoot: ILayoutRegion;
+        /** Optional `oldId → newId` map for renamed slots; their assignments
+         *  migrate instead of falling back to the last slot. */
+        renames?: Record<string, string>;
+    }
     | { type: 'UNDO' }
     | { type: 'REDO' };
 
@@ -149,20 +157,19 @@ function placerInnerReducer<T extends IPlacedElement>(
                 break;
             }
             case 'REMAP_SLOTS': {
-                draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, action.newRoot);
+                draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, action.newRoot, action.renames);
                 break;
             }
         }
     });
 }
 
-const Store = createHistoryAtomStore<IElementPlacerState, ElementPlacerAction>({
-    innerReducer: placerInnerReducer as (s: IElementPlacerState, a: ElementPlacerAction) => IElementPlacerState,
-    nonHistoryActions: NON_HISTORY_ACTIONS,
-    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
-    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+const Store = createScopedReducerStore<IElementPlacerState, ElementPlacerAction>({
+    reducer: placerInnerReducer as (s: IElementPlacerState, a: ElementPlacerAction) => IElementPlacerState,
     name: 'ElementPlacerV2',
 });
+
+const MODULE_ID = 'placer';
 
 // Counter for default-generated placed-element ids when consumer doesn't
 // provide a custom onPaletteDrop.
@@ -175,6 +182,10 @@ interface ElementPlacerContextValue<T extends IPlacedElement = IPlacedElement> {
     dispatch: (action: ElementPlacerAction<T>) => void;
     /** Slot ids derived from the outer LayoutDesigner's current root. */
     slotIds: string[];
+    /** Reactive: re-renders when the placer's history past changes. */
+    canUndo: boolean;
+    /** Reactive: re-renders when the placer's history future changes. */
+    canRedo: boolean;
 }
 
 const ElementPlacerCtx = createContext<ElementPlacerContextValue | null>(null);
@@ -186,8 +197,20 @@ export function useElementPlacer<T extends IPlacedElement = IPlacedElement>(): E
 }
 
 /**
+ * Null-safe read of the placer context. Returns null when no `<ElementPlacer>`
+ * is mounted in the tree. Use for optional integrations (e.g. unified history
+ * buttons that should also work in layout-only setups).
+ */
+export function useElementPlacerStateOptional<T extends IPlacedElement = IPlacedElement>(): ElementPlacerContextValue<T> | null {
+    const ctx = useContext(ElementPlacerCtx);
+    return ctx as unknown as ElementPlacerContextValue<T> | null;
+}
+
+/**
  * DnD extension exposed by ElementPlacer to the shared `useDesignerDnd` hook.
- * Returns null when no placer is mounted in the tree.
+ * Returns null when no placer is mounted in the tree. History routing is
+ * handled centrally by `<HistoryProvider>`; the extension only carries DnD
+ * concerns now.
  */
 export interface ElementPlacerDndExtension {
     dispatch: (action: ElementPlacerAction) => void;
@@ -257,25 +280,82 @@ function ElementPlacerInner<T extends IPlacedElement>({
     onPaletteDrop?: (activeData: Record<string, unknown>, slotId: string, index?: number) => void;
     children: ReactNode;
 }) {
-    const state = (Store.useHistoryState() ?? { elements: [], slotAssignments: {} }) as IElementPlacerState<T>;
-    const dispatch = Store.useHistoryDispatch() as (action: ElementPlacerAction<T>) => void;
+    const rawState = Store.useState();
+    const state = (rawState ?? { elements: [], slotAssignments: {} }) as IElementPlacerState<T>;
+    const rawDispatch = Store.useDispatch() as (action: ElementPlacerAction<T>) => void;
+    const instanceId = useContext(Store.InstanceContext);
+    const history = useHistory();
+    const flags = useHistoryFlags();
+
+    // Register the state setter for undo/redo restore. UI-only `editElementId`
+    // is preserved against the current state so undoing a value change doesn't
+    // collapse the edit panel.
+    useEffect(() => {
+        if (!instanceId) return;
+        return history.registerSetter(MODULE_ID, (incoming) => {
+            const incomingState = incoming as IElementPlacerState;
+            const current = Store.getCurrentState(instanceId);
+            const merged: IElementPlacerState = {
+                ...incomingState,
+                editElementId: current?.editElementId,
+            };
+            Store.setCurrentState(instanceId, merged);
+        });
+    }, [history, instanceId]);
+
+    // Wrapped dispatch: history-eligible actions get recorded as snapshots.
+    // `EDIT_ELEMENT`, `CLOSE_EDIT_ELEMENT` and `REMAP_SLOTS` (synthetic, fired
+    // from layout updates) pass through unrecorded.
+    const dispatch = useMemo<(action: ElementPlacerAction<T>) => void>(() => {
+        return (action) => {
+            if (!instanceId || NON_HISTORY_ACTIONS.has(action.type)) {
+                rawDispatch(action);
+                return;
+            }
+            const prev = Store.getCurrentState(instanceId);
+            rawDispatch(action);
+            const next = Store.getCurrentState(instanceId);
+            if (!prev || !next || prev === next) return;
+            history.push({
+                moduleId: MODULE_ID,
+                prevState: prev,
+                nextState: next,
+                mergeKey: getCoalesceKey(action as ElementPlacerAction) ?? undefined,
+                debounceMs: 500,
+            });
+        };
+    }, [history, instanceId, rawDispatch]);
 
     const { root: layoutRoot } = useLayoutDesignerState();
 
+    // Track previous root so slot renames can be detected (path-stable id changes)
+    // and migrated explicitly, instead of treating them as delete + add (which
+    // would drop placements into the last slot).
+    const prevRootRef = useRef<typeof layoutRoot | null>(null);
     useEffect(() => {
-        dispatch({ type: 'REMAP_SLOTS', newRoot: layoutRoot } as ElementPlacerAction<T>);
+        const prev = prevRootRef.current;
+        prevRootRef.current = layoutRoot;
+        if (prev === null) {
+            // First mount — sync initial assignments to the layout's slot ids.
+            dispatch({ type: 'REMAP_SLOTS', newRoot: layoutRoot } as ElementPlacerAction<T>);
+            return;
+        }
+        if (prev === layoutRoot) return;
+        const renames = computeSlotRenames(prev, layoutRoot);
+        dispatch({ type: 'REMAP_SLOTS', newRoot: layoutRoot, renames } as ElementPlacerAction<T>);
     }, [layoutRoot, dispatch]);
 
     const slotIds = useMemo(() => collectSlotIds(layoutRoot), [layoutRoot]);
 
     const ctxValue = useMemo<ElementPlacerContextValue<T>>(
-        () => ({ state, dispatch, slotIds }),
-        [state, dispatch, slotIds],
+        () => ({ state, dispatch, slotIds, canUndo: flags.canUndo, canRedo: flags.canRedo }),
+        [state, dispatch, slotIds, flags.canUndo, flags.canRedo],
     );
 
     // Extension exposed to the shared DnD hook. If no custom onPaletteDrop is
     // provided, a default builds an element from the drag's activeData (minus
-    // `type`) and dispatches PLACED_SET + SLOT_ASSIGN.
+    // `type`) and dispatches PLACED_SET + SLOT_ASSIGN. Undo/redo routing now
+    // lives in <HistoryProvider> — the extension no longer carries canUndo/canRedo.
     const extension = useMemo<ElementPlacerDndExtension>(
         () => ({
             dispatch: dispatch as (action: ElementPlacerAction) => void,

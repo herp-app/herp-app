@@ -8,6 +8,7 @@ import ElementPlacer, {
     useElementPlacer,
     type ElementPlacerAction,
 } from './ElementPlacer';
+import { HistoryProvider } from './HistoryProvider';
 import {
     LayoutDesignerProvider,
     useLayoutDesignerDispatch,
@@ -24,10 +25,24 @@ const ROOT_ONE_SLOT: ILayoutRegion = {
     elements: [{ slot: { id: 'main' } }],
 };
 
-const ROOT_RENAMED_SLOT: ILayoutRegion = {
+const ROOT_THREE_SLOTS: ILayoutRegion = {
     id: 'root',
     layout: 'stack',
-    elements: [{ slot: { id: 'renamed' } }],
+    elements: [
+        { slot: { id: 'a' } },
+        { slot: { id: 'b' } },
+        { slot: { id: 'c' } },
+    ],
+};
+
+const ROOT_THREE_RENAMED_FIRST: ILayoutRegion = {
+    id: 'root',
+    layout: 'stack',
+    elements: [
+        { slot: { id: 'renamed-a' } }, // rename of 'a' (NOT the last slot)
+        { slot: { id: 'b' } },
+        { slot: { id: 'c' } },
+    ],
 };
 
 interface ApiHandles {
@@ -52,11 +67,13 @@ function ApiBridge({ apiRef }: { apiRef: { current: ApiHandles | null } }) {
 function setup(initialRoot: ILayoutRegion = ROOT_ONE_SLOT) {
     const apiRef: { current: ApiHandles | null } = { current: null };
     render(
-        <LayoutDesignerProvider root={initialRoot} name="t" label="T" bundle="Bundle.t">
-            <ElementPlacer>
-                <ApiBridge apiRef={apiRef} />
-            </ElementPlacer>
-        </LayoutDesignerProvider>,
+        <HistoryProvider>
+            <LayoutDesignerProvider root={initialRoot} name="t" label="T" bundle="Bundle.t">
+                <ElementPlacer>
+                    <ApiBridge apiRef={apiRef} />
+                </ElementPlacer>
+            </LayoutDesignerProvider>
+        </HistoryProvider>,
     );
     const get = () => {
         if (!apiRef.current) throw new Error('not mounted');
@@ -83,18 +100,18 @@ describe('ElementPlacer', () => {
         expect(s.slotAssignments.main).toEqual(['e1']);
     });
 
-    it('placer state survives a layout swap (orphaned elements move to last slot)', () => {
-        const { placerDispatch, layoutDispatch, getState } = setup();
+    it('renaming a slot keeps placed elements in that slot (not the last)', () => {
+        const { placerDispatch, layoutDispatch, getState } = setup(ROOT_THREE_SLOTS);
         placerDispatch({ type: 'PLACED_SET', element: { id: 'e1', label: 'A' } });
-        placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'main', elementId: 'e1' });
+        placerDispatch({ type: 'SLOT_ASSIGN', slotId: 'a', elementId: 'e1' });
 
-        // Replace the layout root via the outer LayoutDesigner — the slot id changes.
-        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_RENAMED_SLOT });
+        // Rename slot 'a' (the FIRST, not last). Path-based diff detects the
+        // rename; without it the element would fall through to slot 'c' (last).
+        layoutDispatch({ type: 'ROOT_UPDATE', root: ROOT_THREE_RENAMED_FIRST });
 
         const s = getState();
-        // Element still exists; it moved to the (only) remaining slot.
         expect(s.elements.map((e) => e.id)).toEqual(['e1']);
-        expect(s.slotAssignments.renamed).toEqual(['e1']);
-        expect(s.slotAssignments.main ?? []).toEqual([]);
+        expect(s.slotAssignments['renamed-a']).toEqual(['e1']);
+        expect(s.slotAssignments.c ?? []).toEqual([]);
     });
 });

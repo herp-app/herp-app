@@ -100,12 +100,78 @@ export function collectSlotIds(region: ILayoutRegion): string[] {
 }
 
 /**
- * Re-map slot assignments when layout changes.
- * Elements in matching slot IDs stay; unmatched elements go to the last slot.
+ * Recursively collect slot IDs keyed by their structural path. Used to detect
+ * slot renames vs. genuine deletions: a slot at the same path in old and new
+ * root with a different `id` is a rename (not an add+remove).
+ */
+export function collectSlotIdsByPath(region: ILayoutRegion, prefix = 'root'): Map<string, string> {
+    const result = new Map<string, string>();
+    (region.elements ?? []).forEach((el, i) => {
+        const elPath = `${prefix}.elements[${i}]`;
+        if ('slot' in el) {
+            result.set(`${elPath}.slot`, (el as any).slot.id);
+        } else if ('region' in el) {
+            for (const [k, v] of collectSlotIdsByPath((el as any).region, `${elPath}.region`)) {
+                result.set(k, v);
+            }
+        } else if ('tabs' in el) {
+            (el as any).tabs.props.tabs.forEach((tab: any, ti: number) => {
+                for (const [k, v] of collectSlotIdsByPath(tab.region, `${elPath}.tabs.props.tabs[${ti}].region`)) {
+                    result.set(k, v);
+                }
+            });
+        } else if ('collapse' in el) {
+            for (const [k, v] of collectSlotIdsByPath((el as any).collapse.props.region, `${elPath}.collapse.props.region`)) {
+                result.set(k, v);
+            }
+        } else if ('fieldset' in el) {
+            for (const [k, v] of collectSlotIdsByPath((el as any).fieldset.props.region, `${elPath}.fieldset.props.region`)) {
+                result.set(k, v);
+            }
+        } else if ('fixToTop' in el) {
+            for (const [k, v] of collectSlotIdsByPath((el as any).fixToTop.props.region, `${elPath}.fixToTop.props.region`)) {
+                result.set(k, v);
+            }
+        }
+    });
+    return result;
+}
+
+/**
+ * Compute slot renames by diffing path-keyed slot ID maps from prev → next.
+ * For each path present in BOTH trees with a different ID, emit a rename
+ * `oldId → newId`. Returns an empty record if nothing changed.
+ *
+ * Heuristic: stable for plain slot renames. Concurrent rename + reorder of
+ * the same slot is detected as remove+add (the path itself shifts) and falls
+ * back to the "last slot" handling — acceptable for the rare combined-edit case.
+ */
+export function computeSlotRenames(
+    prev: ILayoutRegion,
+    next: ILayoutRegion,
+): Record<string, string> {
+    const prevByPath = collectSlotIdsByPath(prev);
+    const nextByPath = collectSlotIdsByPath(next);
+    const renames: Record<string, string> = {};
+    for (const [path, prevId] of prevByPath) {
+        const nextId = nextByPath.get(path);
+        if (nextId !== undefined && nextId !== prevId) {
+            renames[prevId] = nextId;
+        }
+    }
+    return renames;
+}
+
+/**
+ * Re-map slot assignments when layout changes. With an explicit `renames` map
+ * (typically produced by `computeSlotRenames`), renamed slot IDs are
+ * migrated to their new ID. Slots truly removed from the layout fall back to
+ * the last remaining slot.
  */
 export function remapSlotAssignments(
     oldAssignments: Record<string, string[]>,
     newRoot: ILayoutRegion,
+    renames: Record<string, string> = {},
 ): Record<string, string[]> {
     const newSlotIds = collectSlotIds(newRoot);
     if (newSlotIds.length === 0) return {};
@@ -114,8 +180,9 @@ export function remapSlotAssignments(
     const result: Record<string, string[]> = {};
 
     for (const [oldSlotId, elementIds] of Object.entries(oldAssignments)) {
-        if (newSlotIds.includes(oldSlotId)) {
-            result[oldSlotId] = [...(result[oldSlotId] ?? []), ...elementIds];
+        const targetId = renames[oldSlotId] ?? oldSlotId;
+        if (newSlotIds.includes(targetId)) {
+            result[targetId] = [...(result[targetId] ?? []), ...elementIds];
         } else {
             result[lastSlotId] = [...(result[lastSlotId] ?? []), ...elementIds];
         }

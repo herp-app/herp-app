@@ -2,9 +2,8 @@ import type { ISchema, IValues } from 'herp-types';
 import { useCallback, useMemo, useRef } from 'react';
 import { Box, Divider, Typography, IconButton, Tooltip } from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
-import UndoIcon from '@mui/icons-material/Undo';
-import RedoIcon from '@mui/icons-material/Redo';
 import TuneIcon from '@mui/icons-material/Tune';
+import { DesignerHistoryButtons } from '../_shared/DesignerHistoryButtons';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';
@@ -90,14 +89,14 @@ export function PaletteItem({ item }: { item: IPaletteItem }) {
 // ── Left Sidebar: Palette + Undo/Redo ────────────────────────────────
 
 export function LayoutDesignerPaletteSidebar() {
-    const { canUndo, canRedo, advancedMode } = useLayoutDesignerState();
+    const { advancedMode } = useLayoutDesignerState();
     const dispatch = useLayoutDesignerDispatch();
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1, p: 1.5, height: '100%', overflow: 'auto' }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                 <Typography variant="subtitle2"><T>Layout Elements</T></Typography>
-                <Box>
+                <Box sx={{ display: 'flex', alignItems: 'center' }}>
                     <Tooltip title="Advanced mode">
                         <IconButton
                             size="small"
@@ -107,20 +106,7 @@ export function LayoutDesignerPaletteSidebar() {
                             <TuneIcon fontSize="small" />
                         </IconButton>
                     </Tooltip>
-                    <Tooltip title="Undo (Ctrl+Z)">
-                        <span>
-                            <IconButton size="small" disabled={!canUndo} onClick={() => dispatch({ type: 'UNDO' })}>
-                                <UndoIcon fontSize="small" />
-                            </IconButton>
-                        </span>
-                    </Tooltip>
-                    <Tooltip title="Redo (Ctrl+Shift+Z)">
-                        <span>
-                            <IconButton size="small" disabled={!canRedo} onClick={() => dispatch({ type: 'REDO' })}>
-                                <RedoIcon fontSize="small" />
-                            </IconButton>
-                        </span>
-                    </Tooltip>
+                    <DesignerHistoryButtons />
                 </Box>
             </Box>
 

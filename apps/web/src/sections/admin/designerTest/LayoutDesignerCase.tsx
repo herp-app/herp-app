@@ -3,6 +3,7 @@ import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } fr
 import type { ILayout } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
 import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/DesignerSave';
+import { HistoryProvider } from '../designer/_shared/HistoryProvider';
 import LayoutDesigner from '../designer/_shared/LayoutDesigner';
 import { unwrapList, type ListResponse } from './listResponse';
 
@@ -46,7 +47,9 @@ export default function LayoutDesignerCase() {
 
     return (
         <DesignerSave dryRun onChange={(c) => console.log('[LayoutDesigner] onChange', c)}>
-            <CaseInner selected={selected} onReset={() => setSelected('')} />
+            <HistoryProvider>
+                <CaseInner selected={selected} onReset={() => setSelected('')} />
+            </HistoryProvider>
         </DesignerSave>
     );
 }

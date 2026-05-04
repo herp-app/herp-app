@@ -1,8 +1,10 @@
 import type { ILayoutRegion, ILayoutElement, ISchema, LayoutGridSpan } from 'herp-types';
-import React, { useContext, useEffect } from 'react';
+import React, { useContext, useEffect, useMemo } from 'react';
 import { produce } from 'immer';
 import _ from 'lodash';
-import { createHistoryAtomStore, buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
+import { buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
+import { createScopedReducerStore } from '../_shared/createScopedReducerStore';
+import { useHistory } from '../_shared/HistoryProvider';
 
 // ── Types ─────────────────────────────────────────────────────────────
 
@@ -257,18 +259,21 @@ const useLayoutDesignerDispatch = () => useContext(LayoutDispatchContext);
 
 // ── Standalone Store + Provider ──────────────────────────────────────
 //
-// For the standalone layout designer. Uses a Jotai atom + history store.
-// When LayoutDesigner is embedded inside ElementPlacer/FormDesigner, those
-// outer designers provide their own LayoutStateContext / LayoutDispatchContext
-// values -- this standalone store is NOT used in that case.
+// State-only Pattern-P store; history is managed by the central <HistoryProvider>
+// (see _shared/HistoryProvider). The bridge wraps dispatch to record snapshots
+// into the coordinator and registers a setter for undo/redo restore.
+//
+// When LayoutDesigner is embedded inside ElementPlacer/FormDesigner via the
+// legacy bridge mechanism, those outer designers provide their own
+// LayoutStateContext / LayoutDispatchContext values directly — this Provider
+// is NOT used in that case.
 
-const Store = createHistoryAtomStore<ILayoutDesignerState, LayoutDesignerAction>({
-    innerReducer,
-    nonHistoryActions: NON_HISTORY_ACTIONS,
-    preserveOnUndoRedo: PRESERVE_ON_UNDO_REDO,
-    coalesce: { getKey: getCoalesceKey, debounceMs: 500 },
+const Store = createScopedReducerStore<ILayoutDesignerState, LayoutDesignerAction>({
+    reducer: innerReducer,
     name: 'LayoutDesigner',
 });
+
+const MODULE_ID = 'layout';
 
 interface LayoutDesignerProviderProps {
     children: React.ReactNode;
@@ -281,9 +286,9 @@ interface LayoutDesignerProviderProps {
     layoutSchema?: ISchema;
 }
 
-/** Wraps children with the Jotai-backed history store AND the React contexts
- *  the layout components read from. The contexts forward the atom's state +
- *  dispatch so downstream components (which only know the contexts) work unchanged. */
+/** Wraps children with the state store + the React contexts the layout
+ *  components read from. Must be mounted inside `<HistoryProvider>` — the
+ *  bridge throws via `useHistory()` if absent. */
 function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
     const initialState: ILayoutDesignerState = {
         root: props.root,
@@ -302,14 +307,71 @@ function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
     );
 }
 
-/** Reads the Jotai store's state + dispatch and forwards them to the React contexts
- *  that layout components subscribe to. Kept separate so the Store.Provider's instance
- *  context is already set when this runs. */
+/** Bridge:
+ *  - Reads state via the scoped store and exposes it via LayoutStateContext.
+ *  - Wraps dispatch to record (prevState → action → nextState) snapshots into
+ *    the central HistoryProvider for history-eligible actions.
+ *  - Registers a setter that restores state during undo/redo, preserving
+ *    UI-only fields (selectedPath, layoutSchema, advancedMode) by merging
+ *    them from the current state.
+ */
 function LayoutDesignerBridge({ children }: { children: React.ReactNode }) {
-    const state = Store.useHistoryState();
-    const dispatch = Store.useHistoryDispatch();
+    const state = Store.useState();
+    const rawDispatch = Store.useDispatch();
+    const instanceId = useContext(Store.InstanceContext);
+    const history = useHistory();
+
+    // Register the state setter for undo/redo restore. UI-only fields are
+    // preserved against the current state at restore time so undoing a value
+    // change doesn't yank the user's selection out from under them.
+    useEffect(() => {
+        if (!instanceId) return;
+        return history.registerSetter(MODULE_ID, (incoming) => {
+            const incomingState = incoming as ILayoutDesignerState;
+            const current = Store.getCurrentState(instanceId);
+            const merged: ILayoutDesignerState = {
+                ...incomingState,
+                selectedPath: current?.selectedPath,
+                layoutSchema: current?.layoutSchema ?? incomingState.layoutSchema,
+                advancedMode: current?.advancedMode,
+            };
+            Store.setCurrentState(instanceId, merged);
+        });
+    }, [history, instanceId]);
+
+    // Wrapped dispatch: history-eligible actions get recorded as snapshots.
+    // Non-history actions (selection, schema, advanced toggle, undo/redo) pass
+    // through unrecorded.
+    const dispatch = useMemo<(action: LayoutDesignerAction) => void>(() => {
+        return (action) => {
+            if (!instanceId || NON_HISTORY_ACTIONS.has(action.type)) {
+                rawDispatch(action);
+                return;
+            }
+            const prev = Store.getCurrentState(instanceId);
+            rawDispatch(action);
+            const next = Store.getCurrentState(instanceId);
+            if (!prev || !next || prev === next) return;
+            history.push({
+                moduleId: MODULE_ID,
+                prevState: prev,
+                nextState: next,
+                mergeKey: getCoalesceKey(action) ?? undefined,
+                debounceMs: 500,
+            });
+        };
+    }, [history, instanceId, rawDispatch]);
+
+    // canUndo/canRedo are legacy fields on this context; the central
+    // <DesignerHistoryButtons> reads from `useHistoryFlags()` directly. We keep
+    // them as `false` so any leftover legacy IconButtons render disabled.
+    const exposedState: ILayoutDesignerContextState = useMemo(
+        () => ({ ...(state ?? defaultState), canUndo: false, canRedo: false }),
+        [state],
+    );
+
     return (
-        <LayoutStateContext.Provider value={state ?? defaultState}>
+        <LayoutStateContext.Provider value={exposedState}>
             <LayoutDispatchContext.Provider value={dispatch}>
                 {children}
             </LayoutDispatchContext.Provider>

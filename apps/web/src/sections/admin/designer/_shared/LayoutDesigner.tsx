@@ -7,7 +7,6 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import SidebarRight from '../../../../ui/SidebarRight';
 import {
     LayoutDesignerProvider,
-    useLayoutDesignerKeyboardShortcuts,
     useLayoutDesignerState,
     ELEMENT_TYPE_LABELS,
     type LayoutElementType,
@@ -17,8 +16,14 @@ import LayoutDesignerSidebar, { LayoutDesignerPaletteSidebar } from '../layouts/
 import LayoutDesignerBottomBar from '../layouts/LayoutDesignerBottomBar';
 import { useDesignerSave } from './DesignerSave';
 import { unfreezeForDesigner } from './unfreezeForDesigner';
-import { useDesignerDnd, PlacerRegistryContext } from './useDesignerDnd';
+import { useDesignerDnd, useDesignerHistoryShortcuts, PlacerRegistryContext } from './useDesignerDnd';
 import type { ElementPlacerDndExtension } from './ElementPlacer';
+
+// Re-export composable pieces so consumers can build their own arrangement
+// (e.g. tabs, alternative sidebars) without reaching into legacy folders.
+export { LayoutDesignerCanvas, LayoutDesignerBottomBar };
+export { LayoutDesignerPaletteSidebar as LayoutDesignerPalette };
+export { LayoutDesignerSidebar as LayoutDesignerSettings };
 
 /**
  * New-architecture LayoutDesigner.
@@ -109,6 +114,9 @@ export function DesignerDndShell({ children }: { children: React.ReactNode }) {
 
 function DesignerDndShellInner({ children }: { children: React.ReactNode }) {
     const { sensors, collisionDetection, handleDragStart, handleDragEnd, activeDragData, setActiveDragData } = useDesignerDnd();
+    // Cmd+Z / Cmd+Shift+Z routes to placer first (when mounted + has past),
+    // otherwise to the layout store. Replaces the layout-only shortcut hook.
+    useDesignerHistoryShortcuts();
     return (
         <DndContext
             sensors={sensors}
@@ -189,8 +197,6 @@ const WrapperBox = styled(Box)(({ theme }) => ({
 }));
 
 export function LayoutDesignerEditor() {
-    useLayoutDesignerKeyboardShortcuts();
-
     return (
         <SidebarRight
             id="layoutDesignerSettings"

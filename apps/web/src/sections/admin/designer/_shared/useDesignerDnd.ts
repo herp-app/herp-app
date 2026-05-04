@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type MutableRefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type MutableRefObject } from 'react';
 import {
     PointerSensor,
     KeyboardSensor,
@@ -16,6 +16,7 @@ import {
     type LayoutElementType,
 } from '../layouts/LayoutDesignerContext';
 import type { ElementPlacerDndExtension } from './ElementPlacer';
+import { useHistory } from './HistoryProvider';
 
 /**
  * Registry ref for placer DnD extensions. `DesignerDndShell` creates this ref
@@ -28,6 +29,33 @@ export const PlacerRegistryContext = createContext<MutableRefObject<ElementPlace
 
 export function usePlacerRegistryRef(): MutableRefObject<ElementPlacerDndExtension | null> | null {
     return useContext(PlacerRegistryContext);
+}
+
+/**
+ * Cmd+Z / Cmd+Shift+Z keyboard shortcuts wired to the central `<HistoryProvider>`.
+ * True chronological ordering across all modules — pops the latest entry from
+ * the unified past stack regardless of which module pushed it.
+ */
+export function useDesignerHistoryShortcuts() {
+    const history = useHistory();
+
+    useEffect(() => {
+        const handler = (e: KeyboardEvent) => {
+            const isMod = e.metaKey || e.ctrlKey;
+            if (!isMod) return;
+            if (e.key === 'z' && !e.shiftKey) {
+                e.preventDefault();
+                history.undo();
+                return;
+            }
+            if ((e.key === 'z' && e.shiftKey) || e.key === 'y') {
+                e.preventDefault();
+                history.redo();
+            }
+        };
+        window.addEventListener('keydown', handler);
+        return () => window.removeEventListener('keydown', handler);
+    }, [history]);
 }
 
 /**

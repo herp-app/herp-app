@@ -25,12 +25,13 @@ import T from '../../../../components/translation/Translation';
 import {
     LayoutDesignerProvider,
     useLayoutDesignerDispatch,
-    useLayoutDesignerKeyboardShortcuts,
     createDefaultElement,
     type ElementPath,
     type LayoutElementType,
     ELEMENT_TYPE_LABELS,
 } from './LayoutDesignerContext';
+import { HistoryProvider } from '../_shared/HistoryProvider';
+import { useDesignerHistoryShortcuts } from '../_shared/useDesignerDnd';
 import LayoutDesignerCanvas from './LayoutDesignerCanvas';
 import LayoutDesignerSidebar, { LayoutDesignerPaletteSidebar } from './LayoutDesignerSidebar';
 import LayoutDesignerBottomBar from './LayoutDesignerBottomBar';
@@ -87,20 +88,22 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
             return <LoadingConfiguration />;
         }
         return (
-            <LayoutDesignerProvider
-                key={`new-${reloadKey}`}
-                root={EMPTY_ROOT}
-                name=""
-                label=""
-                bundle=""
-                template={true}
-                layoutSchema={schemaResponse.schema}
-            >
-                <LayoutDesignerUi
-                    onSaveComplete={handleSaveComplete}
-                    onCreated={handleCreated}
-                />
-            </LayoutDesignerProvider>
+            <HistoryProvider>
+                <LayoutDesignerProvider
+                    key={`new-${reloadKey}`}
+                    root={EMPTY_ROOT}
+                    name=""
+                    label=""
+                    bundle=""
+                    template={true}
+                    layoutSchema={schemaResponse.schema}
+                >
+                    <LayoutDesignerUi
+                        onSaveComplete={handleSaveComplete}
+                        onCreated={handleCreated}
+                    />
+                </LayoutDesignerProvider>
+            </HistoryProvider>
         );
     }
 
@@ -109,22 +112,24 @@ export default function LayoutDesigner({ createTemplate }: { createTemplate?: bo
     }
 
     return (
-        <LayoutDesignerProvider
-            key={reloadKey}
-            root={layoutData.root}
-            name={layoutData.name}
-            label={layoutData.label}
-            bundle={layoutData.bundle}
-            template={layoutData.template}
-            _hid={layoutData._hid}
-            layoutSchema={schemaResponse.schema}
-        >
-            <LayoutDesignerUi
-                contentId={contentId!}
-                onSaveComplete={handleSaveComplete}
-                onCreated={handleCreated}
-            />
-        </LayoutDesignerProvider>
+        <HistoryProvider>
+            <LayoutDesignerProvider
+                key={reloadKey}
+                root={layoutData.root}
+                name={layoutData.name}
+                label={layoutData.label}
+                bundle={layoutData.bundle}
+                template={layoutData.template}
+                _hid={layoutData._hid}
+                layoutSchema={schemaResponse.schema}
+            >
+                <LayoutDesignerUi
+                    contentId={contentId!}
+                    onSaveComplete={handleSaveComplete}
+                    onCreated={handleCreated}
+                />
+            </LayoutDesignerProvider>
+        </HistoryProvider>
     );
 }
 
@@ -144,8 +149,8 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
     const [activeDragData, setActiveDragData] = useState<Record<string, unknown> | null>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
 
-    // Keyboard shortcuts
-    useLayoutDesignerKeyboardShortcuts();
+    // Keyboard shortcuts (Cmd+Z / Cmd+Shift+Z) routed through HistoryProvider.
+    useDesignerHistoryShortcuts();
 
     // Save
     const { save, saveState, resetSave } = useLayoutDesignerSave(onSaveComplete, onCreated);

@@ -5,6 +5,7 @@ import { render, act } from '@testing-library/react';
 import type { ILayoutRegion } from 'herp-types';
 
 import { DesignerSave } from './DesignerSave';
+import { HistoryProvider } from './HistoryProvider';
 import { LayoutDesignerSync } from './LayoutDesigner';
 import {
     LayoutDesignerProvider,
@@ -38,10 +39,12 @@ function setup(props: { isNew?: boolean; initialHid?: string; onChange?: (change
     const dispatchRef: React.MutableRefObject<((a: LayoutDesignerAction) => void) | null> = { current: null };
     render(
         <DesignerSave dryRun onChange={props.onChange}>
-            <LayoutDesignerProvider root={ROOT} name="t" label="T" bundle="Bundle.t">
-                <LayoutDesignerSync isNew={!!props.isNew} initialHid={props.initialHid} />
-                <DispatchHarness dispatchRef={dispatchRef} />
-            </LayoutDesignerProvider>
+            <HistoryProvider>
+                <LayoutDesignerProvider root={ROOT} name="t" label="T" bundle="Bundle.t">
+                    <LayoutDesignerSync isNew={!!props.isNew} initialHid={props.initialHid} />
+                    <DispatchHarness dispatchRef={dispatchRef} />
+                </LayoutDesignerProvider>
+            </HistoryProvider>
         </DesignerSave>,
     );
     return {
