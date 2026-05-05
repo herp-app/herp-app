@@ -2,6 +2,8 @@ import type { ComponentType } from 'react';
 import DesignerSaveSmoke from './DesignerSaveSmoke';
 import LayoutDesignerCase from './LayoutDesignerCase';
 import ElementPlacerCase from './ElementPlacerCase';
+import InputWidgetSelectorCase from './InputWidgetSelectorCase';
+import DisplayWidgetSelectorCase from './DisplayWidgetSelectorCase';
 
 export interface DesignerTestCase {
     id: string;
@@ -19,4 +21,6 @@ export const DESIGNER_TEST_CASES: DesignerTestCase[] = [
     { id: 'designerSaveSmoke', label: 'Phase 1 — DesignerSave smoke', Component: DesignerSaveSmoke },
     { id: 'layoutDesigner', label: 'Phase 2 — LayoutDesigner', Component: LayoutDesignerCase },
     { id: 'elementPlacer', label: 'Phase 3 — LayoutDesigner + ElementPlacer', Component: ElementPlacerCase },
+    { id: 'inputWidgetSelector', label: 'Phase 4a — InputWidgetSelector', Component: InputWidgetSelectorCase },
+    { id: 'displayWidgetSelector', label: 'Phase 4b — DisplayWidgetSelector', Component: DisplayWidgetSelectorCase },
 ];

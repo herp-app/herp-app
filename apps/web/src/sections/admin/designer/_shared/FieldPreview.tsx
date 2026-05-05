@@ -1,0 +1,230 @@
+import type { IField, IFieldMultiple, IFieldWidget, ISchema, IValues } from 'herp-types';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Box, Typography } from '@mui/material';
+import { FormValidationModes } from 'herp-types';
+import { capitalizeFirstLetter, getHid, isOfType } from '../../../../utils/helper';
+import fieldDisplayWidgets, { getDisplayWidgetById } from '../../../../components/fields/displayWidgets';
+import { TranslationProvider } from '../../../../components/translation/Translation';
+import Form from '../../../../components/forms/Form';
+
+/**
+ * Reusable single-field preview.
+ *
+ * INPUT mode mounts a real `<Form>` so all widget classes work uniformly:
+ * single widgets (props.onChange), combined-multi widgets (formActions via
+ * FormProvider), wrapper-multi widgets (FieldsLayer-based, e.g.
+ * FieldMultipleDefault). Document/block fields render their default widgets
+ * automatically — no special-casing needed.
+ *
+ * DISPLAY mode mounts the resolved display widget directly (display widgets
+ * are read-only and don't need a Form).
+ *
+ * Pair with `<PreviewSlot>` when the consumer expects to switch the chosen
+ * widget on the same field — see `PreviewSlot` for the unmount/remount race
+ * mitigation.
+ */
+
+export type FieldPreviewMode = 'input' | 'display';
+
+export interface FieldPreviewProps {
+    field: IField;
+    /** Widget override — usually the chosen widget from a chooser. If absent,
+     *  the field's `defaultInputWidget` / `defaultDisplayWidget` is used. */
+    widget?: IFieldWidget | null;
+    mode?: FieldPreviewMode;
+    /** Initial value seeded into the form on mount. */
+    initialValue?: unknown;
+    /** Fires when the in-preview value changes (input mode only). Lift this
+     *  state above any `key`-driven remount so values survive widget switches. */
+    onValueChange?: (value: unknown) => void;
+}
+
+export default function FieldPreview(props: FieldPreviewProps) {
+    const { mode = 'input' } = props;
+    const widgetKey = props.widget?.widgetType ? String(getHid(props.widget.widgetType)) : 'default';
+    const resetKey = `${props.field.name}::${widgetKey}::${mode}`;
+    return (
+        <TranslationProvider enabled={false}>
+            <PreviewErrorBoundary resetKey={resetKey}>
+                {mode === 'input'
+                    ? <FieldPreviewInputForm {...props} />
+                    : <FieldPreviewDisplayDirect {...props} />}
+            </PreviewErrorBoundary>
+        </TranslationProvider>
+    );
+}
+
+/**
+ * Two-Phase-Mount wrapper around `<FieldPreview>`.
+ *
+ * MUI Autocomplete + Popper render to a portal in `document.body`. Switching
+ * widgets unmounts the old widget and mounts the new one in the same tick;
+ * under React 18 strict-mode dev, the Popper portal cleanup races with the
+ * remount and throws `Node.removeChild: not a child`. Splitting unmount and
+ * remount across two animation frames lets MUI's effect cleanup finish before
+ * the new tree mounts.
+ */
+export function PreviewSlot(props: { slotKey: string } & FieldPreviewProps) {
+    const { slotKey, ...rest } = props;
+    const [shownKey, setShownKey] = useState<string>(slotKey);
+
+    useEffect(() => {
+        if (shownKey === slotKey) return;
+        setShownKey('');
+        const raf = requestAnimationFrame(() => setShownKey(slotKey));
+        return () => cancelAnimationFrame(raf);
+    }, [slotKey, shownKey]);
+
+    if (!shownKey) return <Box sx={{ minHeight: 50 }} />;
+    return <FieldPreview key={shownKey} {...rest} />;
+}
+
+// ── Input mode: real <Form> ─────────────────────────────────────────
+
+function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: FieldPreviewProps) {
+    const previewField = useMemo<IField>(() => buildPreviewField(field, widget, 'input'), [field, widget]);
+    const schema = useMemo<ISchema>(() => ({ [field.name]: previewField }), [field.name, previewField]);
+    const values = useMemo<IValues>(
+        () => ({ _hid: '', [field.name]: initialValue === undefined ? null : initialValue }),
+        [field.name, initialValue],
+    );
+    const handleChange = useCallback((vals: IValues) => {
+        onValueChange?.(vals[field.name]);
+    }, [field.name, onValueChange]);
+
+    // Form is schema-initial-only (see Provider.tsx). When the widget config
+    // changes for the *same* widget type (settings form edits), bump the
+    // resetSignal so the FormProvider re-seeds atoms with the new schema —
+    // otherwise live setting edits would never reach the rendered widget.
+    // Widget-type switches don't need this path: PreviewSlot remounts the
+    // whole subtree via slotKey, so this component is fresh.
+    const [resetSignal, setResetSignal] = useState(0);
+    const previousFieldRef = useRef(previewField);
+    useEffect(() => {
+        if (previousFieldRef.current === previewField) return;
+        previousFieldRef.current = previewField;
+        setResetSignal((s) => s + 1);
+    }, [previewField]);
+
+    return (
+        <Form
+            hid="preview"
+            name="fieldPreview"
+            schema={schema}
+            values={values}
+            onChange={handleChange}
+            configuration={{ mode: FormValidationModes.create }}
+            resetSignal={resetSignal}
+        />
+    );
+}
+
+// ── Display mode: direct mount ──────────────────────────────────────
+
+function FieldPreviewDisplayDirect({ field, widget, initialValue }: FieldPreviewProps) {
+    const WidgetComponent = useMemo(
+        () => resolveDisplayWidget(field, widget ?? null),
+        [field, widget],
+    );
+    const displayConfig = (widget && typeof widget === 'object' && 'configuration' in widget)
+        ? (widget.configuration ?? {})
+        : {};
+    return (
+        <WidgetComponent
+            id="preview"
+            field={field}
+            widget={widget ?? undefined}
+            display={displayConfig}
+            value={initialValue ?? null}
+        />
+    );
+}
+
+// ── Helpers ─────────────────────────────────────────────────────────
+
+// Placeholder widget used to bypass the Field.tsx step-4 fallback for multiple
+// hosts. Has a non-existent widgetType so item-level lookup returns undefined,
+// causing item rendering to fall back to default-by-type.
+const ITEMS_PLACEHOLDER_WIDGET = {
+    _hid: '__preview_items_placeholder',
+    type: 'fieldWidget',
+    bundle: '',
+    name: '_preview_placeholder',
+    label: '',
+    widgetType: '__preview_items_placeholder',
+    configuration: {},
+} as unknown as IFieldWidget;
+
+function buildPreviewField(field: IField, widget: IFieldWidget | null | undefined, mode: FieldPreviewMode): IField {
+    if (!widget) return field;
+    const widgetField = mode === 'input' ? 'defaultInputWidget' : 'defaultDisplayWidget';
+    const f = { ...field, [widgetField]: widget } as IField;
+
+    // Field.tsx step 4 (line 146-159) overrides our chosen outer widget when
+    // `field.fieldType === 'multiple' && !field.items.defaultInputWidget`.
+    // Setting items.defaultInputWidget to a placeholder skips that branch
+    // without changing how each item is rendered (the placeholder widgetType
+    // isn't registered → step 3 falls through to default-by-type per item).
+    if (isOfType<IFieldMultiple>(field, 'items') && field.fieldType === 'multiple') {
+        const items = (field as IFieldMultiple).items;
+        if (!items[widgetField]) {
+            (f as IFieldMultiple).items = {
+                ...items,
+                [widgetField]: ITEMS_PLACEHOLDER_WIDGET,
+            } as IField;
+        }
+    }
+
+    return f;
+}
+
+function resolveDisplayWidget(field: IField, widget: IFieldWidget | null) {
+    let component = fieldDisplayWidgets.FieldDefaultDefault as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const widgetPrefix = 'Field';
+    const fieldType = capitalizeFirstLetter(field.fieldType);
+
+    const defaultKey = widgetPrefix + fieldType + 'Default';
+    if (Object.prototype.hasOwnProperty.call(fieldDisplayWidgets, defaultKey)) {
+        component = (fieldDisplayWidgets as Record<string, typeof component>)[defaultKey];
+    }
+
+    const effectiveWidget = widget ?? (field.defaultDisplayWidget as IFieldWidget | undefined);
+    if (effectiveWidget && effectiveWidget.widgetType) {
+        const found = getDisplayWidgetById(getHid(effectiveWidget.widgetType));
+        if (found) component = found;
+    }
+
+    return component;
+}
+
+// ── Error Boundary ──────────────────────────────────────────────────
+
+class PreviewErrorBoundary extends React.Component<
+    { children: React.ReactNode; resetKey: string },
+    { error: string | null }
+> {
+    state = { error: null as string | null };
+
+    static getDerivedStateFromError(error: Error) {
+        return { error: error.message };
+    }
+
+    componentDidUpdate(prevProps: { resetKey: string }) {
+        if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
+            this.setState({ error: null });
+        }
+    }
+
+    render() {
+        if (this.state.error) {
+            return (
+                <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderStyle: 'dashed', borderRadius: 1, bgcolor: 'background.default', textAlign: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">
+                        Preview not available — {this.state.error}
+                    </Typography>
+                </Box>
+            );
+        }
+        return this.props.children;
+    }
+}
