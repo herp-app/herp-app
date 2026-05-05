@@ -43,6 +43,15 @@ export interface WidgetSelectorProps {
     widgetTypes?: WidgetTypeEntry[];
     /** Optional initial value for the preview (real data for display widgets). */
     previewValue?: unknown;
+    /**
+     * When provided, the selector pushes only widget create/update/delete to
+     * DesignerSave; the host (e.g. FieldEdit) is responsible for the
+     * `field:update` that points the field at the chosen widget. The callback
+     * fires with the new widget reference (full IFieldWidget on pick, `null`
+     * on Default). For standalone usage (no host), omit this prop and the
+     * selector pushes both widget and field updates itself.
+     */
+    onWidgetCommit?: (widget: IFieldWidget | null) => void;
 }
 
 export function WidgetSelector({
@@ -51,6 +60,7 @@ export function WidgetSelector({
     field: fieldProp,
     widgetTypes: widgetTypesProp,
     previewValue,
+    onWidgetCommit,
 }: WidgetSelectorProps) {
     // ── Data loading ─────────────────────────────────────────────────
     const fieldQuery = useConfiguration<IField>(fieldProp ? undefined : `/fields/${hid}`);
@@ -188,7 +198,15 @@ export function WidgetSelector({
         return tempHid;
     };
 
-    const pushFieldRef = (widgetHidForField: string | undefined) => {
+    // Notify host of the new field-level widget reference. When `onWidgetCommit`
+    // is provided, the host owns the `field:update` push (e.g. FieldEdit pushes
+    // a full IField snapshot via Form onChange). Otherwise we push the partial
+    // field update ourselves for standalone usage.
+    const commitFieldRef = (widget: IFieldWidget | null, widgetHidForField: string | undefined) => {
+        if (onWidgetCommit) {
+            onWidgetCommit(widget);
+            return;
+        }
         pushChange({
             type: 'field',
             op: { kind: 'update', hid, data: { [widgetField]: widgetHidForField } },
@@ -220,7 +238,7 @@ export function WidgetSelector({
             configuration: config,
         });
         const widgetHid = pushWidget(widgetData);
-        pushFieldRef(widgetHid);
+        commitFieldRef({ ...widgetData, _hid: widgetHid } as IFieldWidget, widgetHid);
     };
 
     const handleSelectDefault = () => {
@@ -228,7 +246,7 @@ export function WidgetSelector({
         setPicked(null);
         // Drop the field's widget reference. If we had a pending create with our
         // temp hid, also push a delete to cancel that create from the change set.
-        pushFieldRef(undefined);
+        commitFieldRef(null, undefined);
         if (!existingWidgetHid && tempHidRef.current) {
             pushChange({
                 type: mode === 'input' ? 'inputWidget' : 'displayWidget',

@@ -4,6 +4,7 @@ import LayoutDesignerCase from './LayoutDesignerCase';
 import ElementPlacerCase from './ElementPlacerCase';
 import InputWidgetSelectorCase from './InputWidgetSelectorCase';
 import DisplayWidgetSelectorCase from './DisplayWidgetSelectorCase';
+import FieldEditCase from './FieldEditCase';
 
 export interface DesignerTestCase {
     id: string;
@@ -23,4 +24,5 @@ export const DESIGNER_TEST_CASES: DesignerTestCase[] = [
     { id: 'elementPlacer', label: 'Phase 3 — LayoutDesigner + ElementPlacer', Component: ElementPlacerCase },
     { id: 'inputWidgetSelector', label: 'Phase 4a — InputWidgetSelector', Component: InputWidgetSelectorCase },
     { id: 'displayWidgetSelector', label: 'Phase 4b — DisplayWidgetSelector', Component: DisplayWidgetSelectorCase },
+    { id: 'fieldEdit', label: 'Phase 4c — FieldEdit', Component: FieldEditCase },
 ];
