@@ -2,7 +2,7 @@ import type { IField, IFieldWidget, IValues } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import WebIcon from '@mui/icons-material/Web';
 import { useMemo } from 'react';
-import { useChange } from '../DesignerSave';
+import { useChange, useSavedSnapshot } from '../DesignerSave';
 import { useLayoutDesignerDispatch } from '../../layouts/LayoutDesignerContext';
 import { useSelection } from '../SelectionContext';
 import FieldPreview from '../FieldPreview';
@@ -64,15 +64,29 @@ export function FieldChip({
     // here so canvas preview reflects label/widget edits live. For brand-new
     // fields (tempHid placements) loadedField is undefined; the create-op
     // carries the full field data and is the only source.
+    //
+    // Post-save fallback: once the change-set is cleared, a freshly-saved
+    // field has neither a pending op nor (until refetch lands) a loadedField
+    // entry. `useSavedSnapshot` returns the just-persisted data keyed by the
+    // realHid so the canvas keeps rendering instead of going to "not found".
     const fieldChange = useChange('field', placement.fieldHid);
+    const savedField = useSavedSnapshot<IField>('field', placement.fieldHid);
     const fieldRaw = useMemo<IField | undefined>(() => {
         if (fieldChange?.kind === 'create') {
             return { ...(fieldChange.data as IField), _hid: fieldChange.tempHid };
         }
-        if (!loadedField) return undefined;
-        if (fieldChange?.kind !== 'update') return loadedField;
-        return { ...loadedField, ...(fieldChange.data as Partial<IField>) } as IField;
-    }, [loadedField, fieldChange]);
+        if (loadedField) {
+            if (fieldChange?.kind !== 'update') return loadedField;
+            return { ...loadedField, ...(fieldChange.data as Partial<IField>) } as IField;
+        }
+        if (fieldChange?.kind === 'update') {
+            return { ...(fieldChange.data as IField), _hid: fieldChange.hid } as IField;
+        }
+        if (savedField) {
+            return { ...savedField, _hid: placement.fieldHid } as IField;
+        }
+        return undefined;
+    }, [loadedField, fieldChange, savedField, placement.fieldHid]);
 
     // Resolve the full input widget object. The form's reference-type
     // validation transforms `defaultInputWidget` to a hid string at edit
@@ -87,6 +101,7 @@ export function FieldChip({
         return undefined;
     }, [fieldRaw]);
     const widgetChange = useChange('inputWidget', widgetHidFromField ?? '');
+    const savedWidget = useSavedSnapshot<IValues>('inputWidget', widgetHidFromField ?? '');
     const resolvedWidget = useMemo<IFieldWidget | undefined>(() => {
         if (widgetChange?.kind === 'create') {
             return { ...(widgetChange.data as IValues), _hid: widgetChange.tempHid } as IFieldWidget;
@@ -99,8 +114,13 @@ export function FieldChip({
         // loaded value is just a hid string).
         const w = fieldRaw?.defaultInputWidget;
         if (w && typeof w === 'object' && 'widgetType' in w) return w as IFieldWidget;
+        // Post-save fallback: widget was just persisted, change-set cleared
+        // and field carries only the hid — recover the data from savedWidget.
+        if (savedWidget && widgetHidFromField) {
+            return { ...savedWidget, _hid: widgetHidFromField } as IFieldWidget;
+        }
         return undefined;
-    }, [widgetChange, fieldRaw]);
+    }, [widgetChange, fieldRaw, savedWidget, widgetHidFromField]);
 
     const field = useMemo<IField | undefined>(() => {
         if (!fieldRaw) return undefined;

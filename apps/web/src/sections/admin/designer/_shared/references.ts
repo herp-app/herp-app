@@ -49,7 +49,16 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'defaultDisplayWidget', refType: 'displayWidget' },
     ],
     layout: [{ path: 'slots[].assignedHid', refType: 'field' }],
-    form: [{ path: 'layoutHid', refType: 'layout' }],
+    form: [
+        { path: 'layoutHid', refType: 'layout' },
+        // Form-level layouts array: each `layout` is the layout doc's hid;
+        // each slot's `element` is a field hid (or embedded layout hid). Both
+        // can be tempHids for newly-created resources and need rewriting.
+        { path: 'layouts[].layout', refType: 'layout' },
+        { path: 'layouts[].slots[].element', refType: 'field' },
+        // Entity reference (sent as hid string by FormSync).
+        { path: 'entity', refType: 'entity' },
+    ],
     display: [{ path: 'layoutHid', refType: 'layout' }],
     entity: [{ path: 'fields[]', refType: 'field' }],
 };
@@ -73,8 +82,10 @@ export const ENDPOINTS: Record<ResourceType, string> = {
     form: '/forms',
     layout: '/layouts',
     display: '/displays',
-    inputWidget: '/inputWidgets',
-    displayWidget: '/displayWidgets',
+    // Both input + display widgets share the `/fieldWidgets` endpoint;
+    // discrimination is via the `widgetType` field on the document itself.
+    inputWidget: '/fieldWidgets',
+    displayWidget: '/fieldWidgets',
     entity: '/entities',
 };
 
@@ -141,8 +152,19 @@ function walkAndReplace(value: unknown, segments: PathSegment[], rewrite: Map<st
     if (value === null || value === undefined) return value;
     const [seg, ...rest] = segments;
     if (seg.kind === 'each') {
-        if (!Array.isArray(value)) return value;
-        return value.map((item) => walkAndReplace(item, rest, rewrite));
+        if (Array.isArray(value)) {
+            return value.map((item) => walkAndReplace(item, rest, rewrite));
+        }
+        // Object records (e.g. `entity.fields` keyed by name) need each-style
+        // descent too so tempHid values get rewritten to real hids on save.
+        if (value && typeof value === 'object') {
+            const out: Record<string, unknown> = {};
+            for (const [k, v] of Object.entries(value)) {
+                out[k] = walkAndReplace(v, rest, rewrite);
+            }
+            return out;
+        }
+        return value;
     }
     if (typeof value !== 'object' || Array.isArray(value)) return value;
     const obj = value as Record<string, unknown>;

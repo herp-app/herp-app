@@ -2,6 +2,7 @@ import type { IForm } from 'herp-types';
 import LoadingConfiguration from '../../../../../ui/loadingIndicators/LoadingConfiguration';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { DesignerSave } from '../DesignerSave';
+import type { SaveAction } from '../DesignerSaveModal';
 import { HistoryProvider } from '../HistoryProvider';
 import { SelectionProvider } from '../SelectionContext';
 import type { DesignerChange } from '../references';
@@ -34,14 +35,19 @@ export interface FormDesignerProps {
     dryRun?: boolean;
     /** Subscribe to all DesignerSave change-set updates. */
     onChange?: (changes: DesignerChange[]) => void;
+    /** Post-save actions offered in the success step of the SaveModal.
+     *  Filtered by each action's own `isAvailable(results)` before display. */
+    saveActions?: SaveAction[];
 }
 
-export default function FormDesigner({ hid, form: formProp, dryRun, onChange }: FormDesignerProps) {
+export default function FormDesigner({
+    hid, form: formProp, dryRun, onChange, saveActions,
+}: FormDesignerProps) {
     return (
         <DesignerSave dryRun={dryRun} onChange={onChange}>
             <HistoryProvider>
                 <SelectionProvider>
-                    <FormDesignerLoader hid={hid} formProp={formProp} />
+                    <FormDesignerLoader hid={hid} formProp={formProp} saveActions={saveActions} />
                 </SelectionProvider>
             </HistoryProvider>
         </DesignerSave>
@@ -50,9 +56,15 @@ export default function FormDesigner({ hid, form: formProp, dryRun, onChange }: 
 
 // ── Data loader ────────────────────────────────────────────────────
 
-function FormDesignerLoader({ hid, formProp }: { hid: string; formProp?: IForm }) {
+function FormDesignerLoader({
+    hid, formProp, saveActions,
+}: {
+    hid: string;
+    formProp?: IForm;
+    saveActions?: SaveAction[];
+}) {
     const formQuery = useConfiguration<IForm>(formProp ? undefined : `/forms/${hid}`);
     const form = formProp ?? formQuery.data;
     if (!form) return <LoadingConfiguration />;
-    return <FormDesignerInner form={form} />;
+    return <FormDesignerInner form={form} saveActions={saveActions} />;
 }

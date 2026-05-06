@@ -3,7 +3,21 @@ import { Autocomplete, Box, Button, TextField, Typography } from '@mui/material'
 import type { IForm } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
 import FormDesigner from '../designer/_shared/FormDesigner';
+import type { SaveAction } from '../designer/_shared/DesignerSaveModal';
 import { unwrapList, type ListResponse } from './listResponse';
+
+const exampleSaveActions: SaveAction[] = [
+    {
+        id: 'alert-summary',
+        label: 'Show alert with save summary',
+        description: 'Pops a browser alert listing every saved resource.',
+        isAvailable: (results) => results.length > 0,
+        run: async (results) => {
+            const lines = results.map((r) => `${r.type}: ${r.hid}${r.tempHid ? ` (was ${r.tempHid})` : ''}`);
+            alert(`Saved ${results.length} item(s):\n\n${lines.join('\n')}`);
+        },
+    },
+];
 
 /**
  * Sandbox for the Phase-F1 `<FormDesigner>` skeleton. Pick a real form, mount
@@ -72,6 +86,7 @@ export default function FormDesignerCase() {
                     hid={selectedHid}
                     dryRun
                     onChange={(c) => console.log('[FormDesigner] onChange', c)}
+                    saveActions={exampleSaveActions}
                 />
             </Box>
         </Box>

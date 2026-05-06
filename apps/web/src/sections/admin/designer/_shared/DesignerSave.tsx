@@ -8,6 +8,10 @@ import React, {
     useRef,
 } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
+import Axios from 'axios';
+import type { IValues } from 'herp-types';
+import Config from '../../../../Config';
+import { getLabel } from '../../../../utils/helper';
 import {
     type ChangeOp,
     type DesignerChange,
@@ -26,6 +30,20 @@ type ChangeStoreSnapshot = Partial<Record<ResourceType, ResourceMap>>;
 const instancesAtom = atom<Record<string, ChangeStoreSnapshot>>({});
 instancesAtom.debugLabel = 'DesignerSave:instances';
 
+/**
+ * Last-saved data per resource, keyed by realHid. Populated on successful
+ * save; survives `clearChanges`. Lets canvas-side resolvers (FieldChip,
+ * FieldEdit) fall back to the just-persisted snapshot when the loaded form
+ * hasn't refetched yet — and in dryRun mode, where nothing actually persists,
+ * this is the only place the saved record lives.
+ *
+ * Data is stored with all references rewritten to realHids (post-save
+ * topology), so consumers can chain lookups (e.g. field → widgetHid → widget).
+ */
+type SavedSnapshotMap = Partial<Record<ResourceType, Record<string, unknown>>>;
+const savedSnapshotsAtom = atom<Record<string, SavedSnapshotMap>>({});
+savedSnapshotsAtom.debugLabel = 'DesignerSave:savedSnapshots';
+
 const InstanceContext = createContext<string | null>(null);
 
 let instanceCounter = 0;
@@ -33,8 +51,28 @@ let simHidCounter = 0;
 
 // ── Public API types ──────────────────────────────────────────────────
 
+export type SaveProgressEvent =
+    | { phase: 'group-start'; type: ResourceType; groupTotal: number; groupDone: 0 }
+    | { phase: 'op-start'; type: ResourceType; op: ChangeOp; label: string }
+    | { phase: 'op-done'; type: ResourceType; op: ChangeOp; label: string; result: SaveResult; groupTotal: number; groupDone: number }
+    | { phase: 'op-error'; type: ResourceType; op: ChangeOp; label: string; error: Error }
+    | { phase: 'group-done'; type: ResourceType; groupTotal: number; groupDone: number }
+    | { phase: 'all-done'; results: SaveResult[] }
+    | { phase: 'aborted'; results: SaveResult[] };
+
+export interface SaveOptions {
+    /** Streaming callback for every save phase. Useful for progress UIs. */
+    onProgress?: (event: SaveProgressEvent) => void;
+    /**
+     * Called when an op fails. Returns 'ignore' to skip + continue, 'stop' to
+     * abort the rest of the save (pending changes stay in the store for retry).
+     * If absent, the error is rethrown and the save terminates.
+     */
+    onError?: (event: { type: ResourceType; op: ChangeOp; label: string; error: Error }) => Promise<'ignore' | 'stop'>;
+}
+
 export interface DesignerSaveRef {
-    save: () => Promise<SaveResult[]>;
+    save: (options?: SaveOptions) => Promise<SaveResult[]>;
     getChanges: () => DesignerChange[];
 }
 
@@ -73,6 +111,7 @@ function keyForOp(op: ChangeOp): string {
 export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: DesignerSaveProps) {
     const instanceId = useMemo(() => `DesignerSave-${instanceCounter++}`, []); // eslint-disable-line react-hooks/exhaustive-deps
     const setInstances = useSetAtom(instancesAtom);
+    const setSavedSnapshots = useSetAtom(savedSnapshotsAtom);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
     const onSaveRef = useRef(onSave);
@@ -94,8 +133,12 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 const { [id]: _drop, ...rest } = all;
                 return rest;
             });
+            setSavedSnapshots((all) => {
+                const { [id]: _drop, ...rest } = all;
+                return rest;
+            });
         };
-    }, [instanceId, setInstances]);
+    }, [instanceId, setInstances, setSavedSnapshots]);
 
     // Stable api closures: read latest state via setter callback, never via stale closure.
     const pushChange = useCallback(
@@ -172,7 +215,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     }, [instanceId, setInstances]);
 
     // save() reads snapshot via setter callback and returns results.
-    const save = useCallback(async (): Promise<SaveResult[]> => {
+    const save = useCallback(async (options?: SaveOptions): Promise<SaveResult[]> => {
         const snap: ChangeStoreSnapshot = await new Promise((resolve) => {
             setInstances((all) => {
                 resolve(all[instanceId] ?? {});
@@ -182,8 +225,11 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
         const isDry = dryRunRef.current ?? false;
         const tempToReal = new Map<string, string>();
         const results: SaveResult[] = [];
+        const onProgress = options?.onProgress;
+        const onError = options?.onError;
+        let aborted = false;
 
-        for (const type of SAVE_ORDER) {
+        outer: for (const type of SAVE_ORDER) {
             const ops = snap[type];
             if (!ops) continue;
             const all = Object.values(ops);
@@ -192,17 +238,77 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 ...all.filter((o) => o.kind === 'update'),
                 ...all.filter((o) => o.kind === 'delete'),
             ];
+            if (ordered.length === 0) continue;
+
+            onProgress?.({ phase: 'group-start', type, groupTotal: ordered.length, groupDone: 0 });
+
+            let groupDone = 0;
             for (const op of ordered) {
-                const result = await sendOp(type, op, tempToReal, isDry);
-                if (op.kind === 'create') tempToReal.set(op.tempHid, result.hid);
-                results.push(result);
+                const label = extractOpLabel(op);
+                onProgress?.({ phase: 'op-start', type, op, label });
+                try {
+                    const result = await sendOp(type, op, tempToReal, isDry);
+                    if (op.kind === 'create') tempToReal.set(op.tempHid, result.hid);
+                    results.push(result);
+                    groupDone++;
+                    onProgress?.({ phase: 'op-done', type, op, label, result, groupTotal: ordered.length, groupDone });
+                } catch (err) {
+                    const error = err instanceof Error ? err : new Error(String(err));
+                    onProgress?.({ phase: 'op-error', type, op, label, error });
+                    if (onError) {
+                        const decision = await onError({ type, op, label, error });
+                        if (decision === 'stop') {
+                            aborted = true;
+                            break outer;
+                        }
+                        // 'ignore' falls through to the next op.
+                    } else {
+                        throw error;
+                    }
+                }
             }
+            onProgress?.({ phase: 'group-done', type, groupTotal: ordered.length, groupDone });
         }
 
-        clearChanges();
+        if (aborted) {
+            onProgress?.({ phase: 'aborted', results });
+        } else {
+            // Capture last-saved data per realHid before clearing the
+            // change-set. References inside each op are rewritten to realHids
+            // so the saved snapshot reflects the post-save topology — chained
+            // resolution (field → defaultInputWidget → widget data) keeps
+            // working even after the change-set is gone.
+            const newSnapshot: SavedSnapshotMap = {};
+            for (const type of SAVE_ORDER) {
+                const ops = snap[type];
+                if (!ops) continue;
+                for (const op of Object.values(ops)) {
+                    if (op.kind === 'delete') continue;
+                    const realHid = op.kind === 'create'
+                        ? tempToReal.get(op.tempHid)
+                        : op.hid;
+                    if (!realHid) continue;
+                    const data = stripHid(rewriteRefs(type, op.data, tempToReal));
+                    if (!newSnapshot[type]) newSnapshot[type] = {};
+                    newSnapshot[type]![realHid] = data;
+                }
+            }
+            setSavedSnapshots((all) => ({
+                ...all,
+                [instanceId]: {
+                    ...(all[instanceId] ?? {}),
+                    ...Object.fromEntries(
+                        (Object.entries(newSnapshot) as [ResourceType, Record<string, unknown>][])
+                            .map(([t, m]) => [t, { ...((all[instanceId] ?? {})[t] ?? {}), ...m }]),
+                    ),
+                },
+            }));
+            clearChanges();
+            onProgress?.({ phase: 'all-done', results });
+        }
         onSaveRef.current?.(results);
         return results;
-    }, [instanceId, setInstances, clearChanges]);
+    }, [instanceId, setInstances, setSavedSnapshots, clearChanges]);
 
     const getChanges = useCallback((): DesignerChange[] => {
         let result: DesignerChange[] = [];
@@ -233,6 +339,16 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
 
 // ── Op dispatch ───────────────────────────────────────────────────────
 
+/** Strip the local `_hid` carrier from a payload — it identifies the resource
+ *  client-side (tempHid for creates) but must never travel in HTTP bodies, or
+ *  the backend will either persist under the tempHid or, on update, conflict
+ *  with the URL-identified resource. */
+function stripHid(data: unknown): unknown {
+    if (data === null || typeof data !== 'object' || Array.isArray(data)) return data;
+    const { _hid: _omit, ...rest } = data as Record<string, unknown>;
+    return rest;
+}
+
 async function sendOp(
     type: ResourceType,
     op: ChangeOp,
@@ -241,24 +357,28 @@ async function sendOp(
 ): Promise<SaveResult> {
     const endpoint = ENDPOINTS[type];
     if (op.kind === 'create') {
-        const data = rewriteRefs(type, op.data, tempToReal);
+        const data = stripHid(rewriteRefs(type, op.data, tempToReal));
         if (dryRun) {
             const simHid = `__sim_${type}_${simHidCounter++}`;
             // eslint-disable-next-line no-console
             console.log('[DesignerSave dryRun] POST', endpoint, { tempHid: op.tempHid, simHid, data });
             return { type, tempHid: op.tempHid, hid: simHid };
         }
-        throw new Error('DesignerSave: real save not yet implemented; use dryRun.');
+        const res = await Axios.post<{ _hid?: unknown }>(`${Config.backend_uri}${endpoint}`, data);
+        const realHid = String((res.data as { _hid?: unknown })?._hid ?? '');
+        if (!realHid) throw new Error(`Backend response for POST ${endpoint} did not include an _hid.`);
+        return { type, tempHid: op.tempHid, hid: realHid };
     }
     if (op.kind === 'update') {
         const realHid = tempToReal.get(op.hid) ?? op.hid;
-        const data = rewriteRefs(type, op.data, tempToReal);
+        const data = stripHid(rewriteRefs(type, op.data, tempToReal));
         if (dryRun) {
             // eslint-disable-next-line no-console
             console.log('[DesignerSave dryRun] PUT', `${endpoint}/${realHid}`, { data });
             return { type, hid: realHid };
         }
-        throw new Error('DesignerSave: real save not yet implemented; use dryRun.');
+        await Axios.put(`${Config.backend_uri}${endpoint}/${realHid}`, data);
+        return { type, hid: realHid };
     }
     // delete
     const realHid = tempToReal.get(op.hid) ?? op.hid;
@@ -267,7 +387,19 @@ async function sendOp(
         console.log('[DesignerSave dryRun] DELETE', `${endpoint}/${realHid}`);
         return { type, hid: realHid };
     }
-    throw new Error('DesignerSave: real save not yet implemented; use dryRun.');
+    await Axios.delete(`${Config.backend_uri}${endpoint}/${realHid}`);
+    return { type, hid: realHid };
+}
+
+/** Best-effort human label for a ChangeOp — used in the SaveModal log. Uses
+ *  `getLabel`'s auto-detect (title → label → name → email → number) and falls
+ *  back to the hid/tempHid. */
+function extractOpLabel(op: ChangeOp): string {
+    if (op.kind !== 'delete' && op.data && typeof op.data === 'object') {
+        const label = getLabel(op.data as IValues);
+        if (label) return label;
+    }
+    return op.kind === 'create' ? op.tempHid : op.hid;
 }
 
 // ── Hooks ─────────────────────────────────────────────────────────────
@@ -276,7 +408,7 @@ interface DesignerSaveApi {
     pushChange: (change: DesignerChange) => void;
     mergeChanges: (changes: DesignerChange[]) => void;
     clearChanges: () => void;
-    save: () => Promise<SaveResult[]>;
+    save: (options?: SaveOptions) => Promise<SaveResult[]>;
     getChanges: () => DesignerChange[];
 }
 
@@ -318,6 +450,25 @@ export function useChange(type: ResourceType, hid: string): ChangeOp | undefined
                 if (!instanceId) return undefined;
                 const snap = get(instancesAtom)[instanceId];
                 return snap?.[type]?.[hid];
+            }),
+        [instanceId, type, hid],
+    );
+    return useAtomValue(selector);
+}
+
+/**
+ * Last-saved data for a resource (keyed by realHid). Returns undefined if the
+ * resource hasn't been saved this session. Use as a fallback when the loaded
+ * fetch hasn't caught up yet (real saves) or never will (dryRun).
+ */
+export function useSavedSnapshot<T = unknown>(type: ResourceType, hid: string): T | undefined {
+    const instanceId = useContext(InstanceContext);
+    const selector = useMemo(
+        () =>
+            atom((get): T | undefined => {
+                if (!instanceId) return undefined;
+                const all = get(savedSnapshotsAtom);
+                return all[instanceId]?.[type]?.[hid] as T | undefined;
             }),
         [instanceId, type, hid],
     );

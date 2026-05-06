@@ -2,7 +2,9 @@ import type { IEntity, IField, IForm, ILayout, ILayoutConfiguration, ISchema, IV
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import { useChange, useDesignerSave } from '../DesignerSave';
+import { isEqual } from 'lodash';
+import { useChange, useChanges, useDesignerSave } from '../DesignerSave';
+import type { SaveAction } from '../DesignerSaveModal';
 import { useHistory } from '../HistoryProvider';
 import getFieldDataEmpty, { type FieldTypes } from '../../../fields/fieldsEmptyData';
 import { useSelection } from '../SelectionContext';
@@ -10,6 +12,7 @@ import LayoutDesigner from '../LayoutDesigner';
 import ElementPlacer, { type ElementPlacerAction } from '../ElementPlacer';
 import { FieldChip } from './FieldChip';
 import { FormDesignerEditor } from './FormDesignerEditor';
+import { FormSync } from './FormSync';
 import type { EmbeddedLayout, PlacedField } from './types';
 
 /** History module id for the layout-choice state. Distinct from
@@ -23,7 +26,12 @@ const LAYOUT_CHOICE_MODULE_ID = 'formDesigner.layoutChoice';
  * embedded-layout drops, and mounts the LayoutDesigner + ElementPlacer
  * stack with FormDesignerEditor as the editor UI.
  */
-export function FormDesignerInner({ form }: { form: IForm }) {
+export function FormDesignerInner({
+    form, saveActions,
+}: {
+    form: IForm;
+    saveActions?: SaveAction[];
+}) {
     const { pushChange } = useDesignerSave();
     const { setSelection } = useSelection();
     const history = useHistory();
@@ -35,7 +43,6 @@ export function FormDesignerInner({ form }: { form: IForm }) {
     }, [form.layouts]);
 
     const mainLayout = mainConfig?.layout;
-    const mainLayoutHid = mainLayout?._hid ? String(mainLayout._hid) : undefined;
 
     // All layouts — used for the LayoutChooser modal (templates filtered
     // client-side via `template === true`).
@@ -115,6 +122,51 @@ export function FormDesignerInner({ form }: { form: IForm }) {
         return (form.entity.fields ?? {}) as ISchema;
     }, [entityChange, form.entity.fields]);
 
+    // Entity-fields auto-sync: keep `entity.fields` keyed by each pending
+    // new field's *current* name. The entity record uses the field's name
+    // as its key; if FieldEdit renames the field (or the machine-name widget
+    // auto-slugs from a label edit), we re-key here so the entity reference
+    // stays in step with the field doc. Without this, the entity record
+    // would still point under the original name (e.g. `newField`) and save
+    // would persist a mismatched reference.
+    const allChanges = useChanges();
+    const newFieldNamesByHid = useMemo<Record<string, string>>(() => {
+        const out: Record<string, string> = {};
+        for (const change of allChanges) {
+            if (change.type !== 'field' || change.op.kind !== 'create') continue;
+            const data = change.op.data as { name?: unknown };
+            const name = typeof data.name === 'string' ? data.name : undefined;
+            if (name) out[change.op.tempHid] = name;
+        }
+        return out;
+    }, [allChanges]);
+    const expectedEntityFields = useMemo<ISchema>(() => {
+        const base = (form.entity.fields ?? {}) as ISchema;
+        const out: ISchema = { ...base };
+        for (const [tempHid, name] of Object.entries(newFieldNamesByHid)) {
+            out[name] = tempHid as unknown as IField;
+        }
+        return out;
+    }, [form.entity.fields, newFieldNamesByHid]);
+    useEffect(() => {
+        const currentFields = entityChange?.kind === 'update'
+            ? ((entityChange.data as IEntity).fields ?? {}) as ISchema
+            : ((form.entity.fields ?? {}) as ISchema);
+        if (isEqual(currentFields, expectedEntityFields)) return;
+        pushChange({
+            type: 'entity',
+            op: {
+                kind: 'update',
+                hid: entityHid,
+                data: {
+                    ...form.entity,
+                    ...(entityChange?.kind === 'update' ? entityChange.data as Partial<IEntity> : {}),
+                    fields: expectedEntityFields,
+                } as unknown as IValues,
+            },
+        });
+    }, [expectedEntityFields, entityChange, entityHid, form.entity, pushChange]);
+
     // Custom palette-drop handler. Three branches:
     //  - Embedded layout: place by real hid, no creates.
     //  - New field (`isNew`): create field + entity update + place + select.
@@ -160,27 +212,15 @@ export function FormDesignerInner({ form }: { form: IForm }) {
                 label: suffix > 1 ? `${baseField.label} ${suffix}` : baseField.label,
             } as IField;
 
-            // 1. Push the new field document.
+            // 1. Push the new field document. The entity-fields auto-sync
+            //    effect picks this up and updates the entity reference under
+            //    the field's current name (so subsequent renames re-key it).
             pushChange({
                 type: 'field',
                 op: { kind: 'create', tempHid, data: newField as unknown as IValues },
             });
 
-            // 2. Append to the entity's `fields` record. Full snapshot push.
-            pushChange({
-                type: 'entity',
-                op: {
-                    kind: 'update',
-                    hid: entityHid,
-                    data: {
-                        ...form.entity,
-                        ...(entityChange?.kind === 'update' ? entityChange.data as Partial<IEntity> : {}),
-                        fields: { ...liveEntityFields, [uniqueName]: tempHid } as ISchema,
-                    } as unknown as IValues,
-                },
-            });
-
-            // 3. Place on the layout slot.
+            // 2. Place on the layout slot.
             const placedId = `placed-new-${++placedCounterRef.current}`;
             dispatch({
                 type: 'PLACED_SET',
@@ -188,7 +228,7 @@ export function FormDesignerInner({ form }: { form: IForm }) {
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
 
-            // 4. Open FieldEdit so the user can configure the new field.
+            // 3. Open FieldEdit so the user can configure the new field.
             setSelection({ fieldHid: tempHid });
             return;
         }
@@ -255,6 +295,12 @@ export function FormDesignerInner({ form }: { form: IForm }) {
                 )}
                 onPaletteDrop={handlePaletteDrop}
             >
+                <FormSync
+                    form={form}
+                    formHid={String(form._hid)}
+                    entityHid={entityHid}
+                    chosenLayoutHid={chosenLayoutHid}
+                />
                 <FormDesignerEditor
                     entityFields={entityFields}
                     bundle={form.bundle}
@@ -264,6 +310,7 @@ export function FormDesignerInner({ form }: { form: IForm }) {
                     currentTemplateHid={chosenIsTemplate ? chosenLayoutHid : undefined}
                     onSelectTemplate={(template) => setChosenLayoutWithHistory(template)}
                     onSelectCustom={() => setChosenLayoutWithHistory(mainLayout)}
+                    saveActions={saveActions}
                 />
             </ElementPlacer>
         </LayoutDesigner>

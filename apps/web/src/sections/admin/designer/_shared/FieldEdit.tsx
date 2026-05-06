@@ -6,7 +6,7 @@ import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { getHid } from '../../../../utils/helper';
-import { useChange, useDesignerSave } from './DesignerSave';
+import { useChange, useDesignerSave, useSavedSnapshot } from './DesignerSave';
 import { FieldEditContext, InputWidgetChooserButton, DisplayWidgetChooserButton } from './WidgetChooserButton';
 import ItemsChooserButton from './ItemsChooserButton';
 import DefaultValueOverride from './DefaultValueOverride';
@@ -66,14 +66,16 @@ const WIDGET_FIELDS = ['defaultInputWidget', 'defaultDisplayWidget'];
 export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWidgets }: FieldEditProps) {
     const { pushChange } = useDesignerSave();
 
-    // Skip backend fetches for tempHids — those fields exist only in the
-    // surrounding DesignerSave's pending changes (brand-new fields just
-    // dragged in), and a `/fields/<tempHid>` lookup would 500.
+    // Skip backend fetches for tempHids and just-saved sim/synthetic hids —
+    // those fields exist only in DesignerSave (pending changes or saved
+    // snapshot), and a `/fields/<...>` lookup would 500/404.
     const isTempHid = !fieldProp && hid.startsWith('__tmp_');
+    const isSimHid = !fieldProp && hid.startsWith('__sim_');
     const fieldQuery = useConfiguration<IField>(
-        fieldProp || isTempHid ? undefined : `/fields/${hid}`,
+        fieldProp || isTempHid || isSimHid ? undefined : `/fields/${hid}`,
     );
-    const loadedField = fieldProp ?? fieldQuery.data;
+    const savedField = useSavedSnapshot<IField>('field', hid);
+    const loadedField = fieldProp ?? fieldQuery.data ?? (savedField as IField | undefined);
 
     // Live merged field — preloaded data + any pending DesignerSave change.
     // Lets the editor reflect type/widget changes pushed via children
@@ -86,9 +88,9 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
             return { ...(fieldChange.data as IField), _hid: fieldChange.tempHid };
         }
         if (!loadedField) return undefined;
-        if (fieldChange?.kind !== 'update') return loadedField;
-        return { ...loadedField, ...(fieldChange.data as Partial<IField>) } as IField;
-    }, [loadedField, fieldChange]);
+        if (fieldChange?.kind !== 'update') return { ...loadedField, _hid: hid } as IField;
+        return { ...loadedField, ...(fieldChange.data as Partial<IField>), _hid: hid } as IField;
+    }, [loadedField, fieldChange, hid]);
 
     const fieldTypesQuery = useConfiguration<IFieldTypeInformation[]>('/fields/types');
     const fieldTypes = fieldTypesQuery.data ?? [];
@@ -205,6 +207,9 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
         // Push the FULL field snapshot — DesignerSave stores snapshots, not
         // patches, and a later push for the same hid replaces an earlier one.
         // Fields not in the editor's allow-list are preserved from `field`.
+        // `name` deliberately flows through from `changedValues` so the
+        // machine-name widget's auto-slug from a renamed label takes effect;
+        // the entity's `fields` record is re-keyed by FormDesignerInner.
         pushChange({
             type: 'field',
             op: {
@@ -217,7 +222,6 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
                     type: 'field',
                     fieldType: field.fieldType,
                     bundle: field.bundle,
-                    name: field.name,
                 } as IValues,
             },
         });

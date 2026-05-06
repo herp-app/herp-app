@@ -1,11 +1,18 @@
 import type { IField, ILayout } from 'herp-types';
-import { Box, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import SaveIcon from '@mui/icons-material/Save';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
+import { queryClient } from '../../../../../Initializer';
 import SidebarRight from '../../../../../ui/SidebarRight';
+import { useChanges } from '../DesignerSave';
 import { useSelection } from '../SelectionContext';
 import { DesignerHistoryButtons } from '../DesignerHistoryButtons';
+import DesignerSaveModal, { type SaveAction } from '../DesignerSaveModal';
+import { useElementPlacer } from '../ElementPlacer';
+import type { SaveResult } from '../references';
+import type { PlacedField } from './types';
 import {
     LayoutDesignerCanvas,
     LayoutDesignerBottomBar,
@@ -30,6 +37,7 @@ import type { EmbeddedLayout } from './types';
 export function FormDesignerEditor({
     entityFields, bundle, formLabel, embeddedItems,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
+    saveActions,
 }: {
     entityFields: IField[];
     bundle: string;
@@ -39,12 +47,42 @@ export function FormDesignerEditor({
     currentTemplateHid?: string;
     onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
+    saveActions?: SaveAction[];
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
     const layoutDispatch = useLayoutDesignerDispatch();
     const [tab, setTab] = useState<'fields' | 'layout'>('fields');
     const [layoutChooserOpen, setLayoutChooserOpen] = useState(false);
+    const [saveModalOpen, setSaveModalOpen] = useState(false);
+    const pendingChanges = useChanges();
+    const hasChanges = pendingChanges.length > 0;
+    const placer = useElementPlacer<PlacedField>();
+
+    // After a successful save: walk the temp→real hid map from the results,
+    // remap any placement still keyed by a tempHid, and invalidate the form
+    // query so the canvas picks up the freshly persisted entity fields.
+    const handleSaveSuccess = useCallback((results: SaveResult[]) => {
+        const tempToReal = new Map<string, string>();
+        for (const r of results) {
+            if (r.tempHid && r.hid) tempToReal.set(r.tempHid, r.hid);
+        }
+        if (tempToReal.size > 0) {
+            for (const el of placer.state.elements) {
+                const realHid = tempToReal.get(el.fieldHid);
+                if (realHid) {
+                    placer.dispatch({
+                        type: 'PLACED_UPDATE',
+                        id: el.id,
+                        data: { fieldHid: realHid },
+                    });
+                }
+            }
+        }
+        // Invalidate the form's React-Query cache so useConfiguration in the
+        // FormDesignerLoader refetches with the persistent entity/layout.
+        queryClient.invalidateQueries();
+    }, [placer]);
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', m: -2 }}>
@@ -73,6 +111,20 @@ export function FormDesignerEditor({
                     </IconButton>
                 </Tooltip>
                 <DesignerHistoryButtons />
+                <Button
+                    size="small"
+                    variant="contained"
+                    startIcon={<SaveIcon />}
+                    disabled={!hasChanges}
+                    onClick={() => setSaveModalOpen(true)}
+                >
+                    Save
+                    {hasChanges && (
+                        <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
+                            ({pendingChanges.length})
+                        </Typography>
+                    )}
+                </Button>
             </Box>
 
             <LayoutChooser
@@ -82,6 +134,13 @@ export function FormDesignerEditor({
                 currentTemplateHid={currentTemplateHid}
                 onSelectTemplate={onSelectTemplate}
                 onSelectCustom={onSelectCustom}
+            />
+
+            <DesignerSaveModal
+                open={saveModalOpen}
+                onClose={() => setSaveModalOpen(false)}
+                actions={saveActions}
+                onSuccess={handleSaveSuccess}
             />
 
             <Box sx={{ display: 'flex', flexGrow: 1, minHeight: 0 }}>
