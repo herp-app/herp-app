@@ -3,8 +3,9 @@ import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton, Typography
 import CloseIcon from '@mui/icons-material/Close';
 import LockIcon from '@mui/icons-material/Lock';
 import WidgetsIcon from '@mui/icons-material/Widgets';
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useMemo, useState } from 'react';
 import T from '../../../../components/translation/Translation';
+import { useChange } from './DesignerSave';
 import { WidgetSelector } from './WidgetSelector';
 
 /**
@@ -44,13 +45,6 @@ type Mode = 'input' | 'display';
 
 type WidgetValue = IFieldWidget | string | null | undefined;
 
-function getWidgetLabel(value: WidgetValue): string | null {
-    if (!value) return null;
-    if (typeof value === 'string') return value;
-    if (typeof value === 'object' && 'label' in value && typeof value.label === 'string') return value.label;
-    return null;
-}
-
 interface Props extends IFieldsInputWidgetProps<WidgetValue> {
     mode: Mode;
 }
@@ -59,6 +53,25 @@ function WidgetChooserButton(props: Props) {
     const { value, onChange, onBlur, field: settingsField, mode } = props;
     const ctx = useContext(FieldEditContext);
     const [open, setOpen] = useState(false);
+
+    // The form atom for `defaultInputWidget` is typed as `string` in the
+    // schema (it stores the chosen widget's hid). Resolve to the full widget
+    // data via the parallel DesignerSave change op so the button can show a
+    // meaningful label instead of just the hid string.
+    const widgetHid = typeof value === 'string'
+        ? value
+        : (value && typeof value === 'object' && '_hid' in value ? String(value._hid) : '');
+    const widgetChange = useChange(mode === 'input' ? 'inputWidget' : 'displayWidget', widgetHid);
+    const resolvedLabel = useMemo<string | null>(() => {
+        if (widgetChange?.kind === 'create' || widgetChange?.kind === 'update') {
+            const data = widgetChange.data as { label?: unknown };
+            if (typeof data.label === 'string') return data.label;
+        }
+        if (value && typeof value === 'object' && 'label' in value && typeof value.label === 'string') {
+            return value.label;
+        }
+        return null;
+    }, [widgetChange, value]);
 
     const handleCommit = (widget: IFieldWidget | null) => {
         onChange(widget);
@@ -105,7 +118,7 @@ function WidgetChooserButton(props: Props) {
                     onClick={() => setOpen(true)}
                     sx={{ textTransform: 'none', justifyContent: 'flex-start', width: '100%' }}
                 >
-                    {getWidgetLabel(value) ?? <T>Default</T>}
+                    {resolvedLabel ?? <T>Default</T>}
                 </Button>
             </Box>
 

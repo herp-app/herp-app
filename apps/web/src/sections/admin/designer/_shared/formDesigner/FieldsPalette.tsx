@@ -1,0 +1,178 @@
+import type { IField, IFieldTypeInformation, IListResponse } from 'herp-types';
+import { Box, InputAdornment, Tab, Tabs, TextField, Typography } from '@mui/material';
+import SearchIcon from '@mui/icons-material/Search';
+import { useMemo, useState } from 'react';
+import useConfiguration from '../../../../../utils/useConfiguration';
+import { useElementPlacer } from '../ElementPlacer';
+import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
+import { matchesSearch, sortByLabel } from './utils';
+import { EmbeddedDraggable, FieldDraggable, NewFieldDraggable } from './FieldDraggables';
+import type { EmbeddedLayout, PlacedField } from './types';
+
+/** Left-sidebar palette: search + Existing/New tabs over draggable cards. */
+export function FieldsPalette({
+    fields, bundle, embeddedItems,
+}: {
+    fields: IField[];
+    bundle: string;
+    embeddedItems: EmbeddedLayout[];
+}) {
+    const [tab, setTab] = useState<0 | 1>(0);
+    const [search, setSearch] = useState('');
+
+    return (
+        <Box sx={{ p: 1 }}>
+            <Tabs
+                value={tab}
+                onChange={(_, v) => setTab(v as 0 | 1)}
+                variant="fullWidth"
+                sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5, fontSize: '0.75rem' } }}
+            >
+                <Tab label="Existing" value={0} />
+                <Tab label="New" value={1} />
+            </Tabs>
+            <TextField
+                size="small"
+                placeholder="Search fields…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                fullWidth
+                InputProps={{
+                    startAdornment: (
+                        <InputAdornment position="start">
+                            <SearchIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
+                        </InputAdornment>
+                    ),
+                    sx: { fontSize: '0.8rem', py: 0 },
+                }}
+                sx={{ mb: 1 }}
+            />
+            {tab === 0
+                ? <ExistingFieldsList fields={fields} bundle={bundle} embeddedItems={embeddedItems} search={search} />
+                : <NewFieldsList search={search} />}
+        </Box>
+    );
+}
+
+/** "Existing" tab: entity fields (always), bundle fields (advanced mode),
+ *  embedded layouts. Already-placed items are filtered out for clarity. */
+function ExistingFieldsList({
+    fields, bundle, embeddedItems, search,
+}: {
+    fields: IField[];
+    bundle: string;
+    embeddedItems: EmbeddedLayout[];
+    search: string;
+}) {
+    const placer = useElementPlacer<PlacedField>();
+    const { advancedMode } = useLayoutDesignerState();
+    const placedHids = useMemo(
+        () => new Set(placer.state.elements.map((e) => e.fieldHid)),
+        [placer.state.elements],
+    );
+
+    // Top-level entity fields, excluding any already placed in the layout.
+    // Sub-fields (document/block subfields, multiple items) are handled by
+    // the widget designer later — not surfaced here.
+    const entityVisible = useMemo(
+        () => sortByLabel(
+            fields
+                .filter((f) => !placedHids.has(String(f._hid)))
+                .filter((f) => matchesSearch(f.label, search)),
+        ),
+        [fields, search, placedHids],
+    );
+
+    // Other fields in the same bundle, not yet on the entity — only fetched
+    // and shown in advanced mode.
+    const bundleFilter = useMemo(
+        () => JSON.stringify({ fields: { bundle: { $eq: bundle } } }),
+        [bundle],
+    );
+    const bundleQuery = useConfiguration<IListResponse<IField>>(
+        advancedMode && bundle ? `/fields?filter=${encodeURIComponent(bundleFilter)}` : undefined,
+    );
+    const entityNames = useMemo(() => new Set(fields.map((f) => f.name)), [fields]);
+    const bundleVisible = useMemo(() => {
+        const list = (bundleQuery.data?.data ?? [])
+            .filter((f) => !entityNames.has(f.name))
+            .filter((f) => !placedHids.has(String(f._hid)))
+            .filter((f) => matchesSearch(f.label, search));
+        return sortByLabel(list);
+    }, [bundleQuery.data, entityNames, placedHids, search]);
+
+    // Embedded layouts available for placement; hide ones already placed.
+    const embeddedVisible = useMemo(() => {
+        return embeddedItems
+            .filter((e) => !placedHids.has(String(e._hid)))
+            .filter((e) => matchesSearch(e.label, search))
+            .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
+    }, [embeddedItems, placedHids, search]);
+
+    return (
+        <Box>
+            <Typography variant="overline" sx={{ px: 0.5, display: 'block' }}>
+                Entity Fields
+            </Typography>
+            {entityVisible.length === 0 && (
+                <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
+                    {search ? 'No matching fields.' : 'Entity has no fields yet.'}
+                </Box>
+            )}
+            {entityVisible.map((field) => {
+                const fHid = String(field._hid);
+                return <FieldDraggable key={fHid} field={field} />;
+            })}
+
+            {advancedMode && (
+                <>
+                    <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+                        Fields in Bundle
+                    </Typography>
+                    {bundleVisible.length === 0 && (
+                        <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
+                            {search ? 'No matching fields.' : 'No additional fields available.'}
+                        </Box>
+                    )}
+                    {bundleVisible.map((field) => {
+                        const fHid = String(field._hid);
+                        return <FieldDraggable key={fHid} field={field} />;
+                    })}
+                </>
+            )}
+
+            {embeddedVisible.length > 0 && (
+                <>
+                    <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+                        Embedded
+                    </Typography>
+                    {embeddedVisible.map((item) => (
+                        <EmbeddedDraggable key={String(item._hid)} item={item} />
+                    ))}
+                </>
+            )}
+        </Box>
+    );
+}
+
+/** "New" tab: field-type cards. Drop creates a fresh IField via getFieldDataEmpty. */
+function NewFieldsList({ search }: { search: string }) {
+    const fieldTypesQuery = useConfiguration<IFieldTypeInformation[]>('/fields/types');
+    const fieldTypes = fieldTypesQuery.data ?? [];
+    const visible = fieldTypes
+        .filter((ft) => matchesSearch(ft.label, search))
+        .sort((a, b) => (a.label ?? '').localeCompare(b.label ?? ''));
+
+    return (
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+            {visible.length === 0 && (
+                <Box sx={{ p: 1, color: 'text.secondary', fontSize: '0.8rem' }}>
+                    {search ? 'No matching field types.' : 'No field types available.'}
+                </Box>
+            )}
+            {visible.map((ft) => (
+                <NewFieldDraggable key={ft.fieldType} fieldTypeInfo={ft} />
+            ))}
+        </Box>
+    );
+}

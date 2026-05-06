@@ -6,6 +6,7 @@ import { capitalizeFirstLetter, getHid, isOfType } from '../../../../utils/helpe
 import fieldDisplayWidgets, { getDisplayWidgetById } from '../../../../components/fields/displayWidgets';
 import { TranslationProvider } from '../../../../components/translation/Translation';
 import Form from '../../../../components/forms/Form';
+import type { FormActionRef } from '../../../../components/forms/FormAction';
 
 /**
  * Reusable single-field preview.
@@ -106,6 +107,11 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
         setResetSignal((s) => s + 1);
     }, [previewField]);
 
+    // Suppress the default Save button — Form's <FormAction> renders nothing
+    // when given an `actionRef`. We never call into the ref; this is a pure
+    // signal to hide the submit affordance for previews.
+    const actionRef = useRef<FormActionRef>(null);
+
     return (
         <Form
             hid="preview"
@@ -115,6 +121,7 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
             onChange={handleChange}
             configuration={{ mode: FormValidationModes.create }}
             resetSignal={resetSignal}
+            actionRef={actionRef}
         />
     );
 }

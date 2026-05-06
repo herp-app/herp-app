@@ -1,5 +1,5 @@
 import type { ILayoutRegion } from 'herp-types';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { produce } from 'immer';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Box } from '@mui/material';
@@ -241,9 +241,16 @@ export interface ElementPlacerProps<T extends IPlacedElement = IPlacedElement> {
     /**
      * Called when a palette item (drag data type:'element') is dropped onto a slot.
      * Should create a new placed element and dispatch `PLACED_SET` + `SLOT_ASSIGN`.
-     * Receives the active drag data, the target slot id, and an optional insert index.
+     * Receives the active drag data, the target slot id, an optional insert
+     * index, and the placer's `dispatch` so the host can mix in side-effects
+     * (e.g. push a `field:create` to DesignerSave) before placing the element.
      */
-    onPaletteDrop?: (activeData: Record<string, unknown>, slotId: string, index?: number) => void;
+    onPaletteDrop?: (
+        activeData: Record<string, unknown>,
+        slotId: string,
+        index: number | undefined,
+        dispatch: (action: ElementPlacerAction) => void,
+    ) => void;
     children: ReactNode;
 }
 
@@ -277,7 +284,12 @@ function ElementPlacerInner<T extends IPlacedElement>({
     children,
 }: {
     renderElement?: (element: T, slotId: string) => ReactNode;
-    onPaletteDrop?: (activeData: Record<string, unknown>, slotId: string, index?: number) => void;
+    onPaletteDrop?: (
+        activeData: Record<string, unknown>,
+        slotId: string,
+        index: number | undefined,
+        dispatch: (action: ElementPlacerAction) => void,
+    ) => void;
     children: ReactNode;
 }) {
     const rawState = Store.useState();
@@ -352,20 +364,25 @@ function ElementPlacerInner<T extends IPlacedElement>({
         [state, dispatch, slotIds, flags.canUndo, flags.canRedo],
     );
 
-    // Extension exposed to the shared DnD hook. If no custom onPaletteDrop is
-    // provided, a default builds an element from the drag's activeData (minus
-    // `type`) and dispatches PLACED_SET + SLOT_ASSIGN. Undo/redo routing now
-    // lives in <HistoryProvider> — the extension no longer carries canUndo/canRedo.
+    // Extension exposed to the shared DnD hook. The hook calls `onPaletteDrop`
+    // with 3 args (activeData/slotId/index); the user-supplied callback gets a
+    // 4th `dispatch` arg so it can mix in side-effects (e.g. push field:create
+    // to DesignerSave) before placing. The default builds an element from the
+    // drag's activeData (minus `type`) and dispatches PLACED_SET + SLOT_ASSIGN.
     const extension = useMemo<ElementPlacerDndExtension>(
         () => ({
             dispatch: dispatch as (action: ElementPlacerAction) => void,
-            onPaletteDrop: onPaletteDrop ?? ((activeData, slotId, index) => {
+            onPaletteDrop: (activeData, slotId, index) => {
+                if (onPaletteDrop) {
+                    onPaletteDrop(activeData, slotId, index, dispatch as (action: ElementPlacerAction) => void);
+                    return;
+                }
                 const id = `placed-${++defaultPlacedCounter}`;
                 const { type: _t, ...rest } = activeData;
                 const element = { id, ...(rest as object) } as unknown as T;
                 dispatch({ type: 'PLACED_SET', element } as ElementPlacerAction<T>);
                 dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index } as ElementPlacerAction<T>);
-            }),
+            },
         }),
         [dispatch, onPaletteDrop],
     );
@@ -433,7 +450,6 @@ function SlotDroppable<T extends IPlacedElement>({
                 bgcolor: isOver ? 'action.hover' : 'transparent',
                 display: 'flex',
                 flexDirection: 'column',
-                gap: 0.25,
             }}
         >
             {elementIds.length === 0 && (
@@ -449,20 +465,48 @@ function SlotDroppable<T extends IPlacedElement>({
                     drop here · slot:{slotId}
                 </Box>
             )}
+            {elementIds.length > 0 && <SlotGapDroppable slotId={slotId} index={0} />}
             {elementIds.map((id, index) => {
                 const el = elements.find((e) => e.id === id);
                 if (!el) return null;
                 return (
-                    <SlotElementDraggable<T>
-                        key={id}
-                        slotId={slotId}
-                        index={index}
-                        element={el}
-                        renderElement={renderElement}
-                    />
+                    <Fragment key={id}>
+                        <SlotElementDraggable<T>
+                            slotId={slotId}
+                            index={index}
+                            element={el}
+                            renderElement={renderElement}
+                        />
+                        <SlotGapDroppable slotId={slotId} index={index + 1} />
+                    </Fragment>
                 );
             })}
         </Box>
+    );
+}
+
+/**
+ * Insert-position droppable rendered between each pair of elements (plus
+ * before the first and after the last). On hover shows a blue line; on drop
+ * the shared DnD handler dispatches SLOT_REORDER (same slot) or SLOT_MOVE
+ * (cross-slot) — see `useDesignerDnd`'s `slot-gap:<slotId>:<index>` branch.
+ */
+function SlotGapDroppable({ slotId, index }: { slotId: string; index: number }) {
+    const { setNodeRef, isOver } = useDroppable({
+        id: `slot-gap:${slotId}:${index}`,
+        data: { type: 'slot-gap', slotId, index },
+    });
+    return (
+        <Box
+            ref={setNodeRef}
+            sx={{
+                height: 6,
+                width: '100%',
+                bgcolor: isOver ? 'primary.main' : 'transparent',
+                borderRadius: 0.5,
+                transition: 'background-color 0.1s',
+            }}
+        />
     );
 }
 

@@ -66,16 +66,27 @@ const WIDGET_FIELDS = ['defaultInputWidget', 'defaultDisplayWidget'];
 export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWidgets }: FieldEditProps) {
     const { pushChange } = useDesignerSave();
 
-    const fieldQuery = useConfiguration<IField>(fieldProp ? undefined : `/fields/${hid}`);
+    // Skip backend fetches for tempHids — those fields exist only in the
+    // surrounding DesignerSave's pending changes (brand-new fields just
+    // dragged in), and a `/fields/<tempHid>` lookup would 500.
+    const isTempHid = !fieldProp && hid.startsWith('__tmp_');
+    const fieldQuery = useConfiguration<IField>(
+        fieldProp || isTempHid ? undefined : `/fields/${hid}`,
+    );
     const loadedField = fieldProp ?? fieldQuery.data;
 
     // Live merged field — preloaded data + any pending DesignerSave change.
     // Lets the editor reflect type/widget changes pushed via children
-    // (e.g. items-fieldType picker) without waiting for a save+reload.
+    // (e.g. items-fieldType picker) without waiting for a save+reload. New
+    // fields (create-op only, no loadedField) source the field entirely from
+    // the change op.
     const fieldChange = useChange('field', hid);
     const field = useMemo<IField | undefined>(() => {
+        if (fieldChange?.kind === 'create') {
+            return { ...(fieldChange.data as IField), _hid: fieldChange.tempHid };
+        }
         if (!loadedField) return undefined;
-        if (fieldChange?.kind !== 'update' && fieldChange?.kind !== 'create') return loadedField;
+        if (fieldChange?.kind !== 'update') return loadedField;
         return { ...loadedField, ...(fieldChange.data as Partial<IField>) } as IField;
     }, [loadedField, fieldChange]);
 
@@ -115,40 +126,41 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
         combinedFilterStr ? `/fieldWidgets/types?filter=${encodeURIComponent(combinedFilterStr)}` : undefined,
     );
 
-    // Resolve the parent's input widget *type* hid. The reference shape varies:
-    //  - just-loaded fields usually carry a hid string;
-    //  - after a chooser pick the form atom holds the full embedded widget.
-    // Compare a widget *type* hid (FieldWidgetType.*) against `combinedHids`,
-    // not the widget's own hid (FieldWidget.*) — those are different resources.
+    // Resolve the parent's input widget. The reference shape varies:
+    //  - schema declares `defaultInputWidget` as a string field, so the form
+    //    atom stores a hid string after a chooser pick;
+    //  - just-loaded fields usually also carry a hid string;
+    //  - rare: an inline embedded widget object (legacy/preloaded shape).
+    // Resolution chain: inline > DesignerSave change op (covers temp hids
+    // from new widgets) > backend fetch (existing widgets only).
     const parentInputRef = field?.defaultInputWidget;
     const parentInputRefHid = parentInputRef ? getHid(parentInputRef as Parameters<typeof getHid>[0]) : '';
     const parentInputRefHasInlineType = !!parentInputRef
         && typeof parentInputRef === 'object'
         && 'widgetType' in parentInputRef
         && !!(parentInputRef as IFieldWidget).widgetType;
+    const inputWidgetChange = useChange('inputWidget', parentInputRefHid);
     const fetchedParentInputWidget = useConfiguration<IFieldWidget>(
-        parentInputRefHid && !parentInputRefHasInlineType
+        // Skip fetch for temp hids — those widgets only exist in DesignerSave.
+        parentInputRefHid && !parentInputRefHasInlineType && !parentInputRefHid.startsWith('__tmp_')
             ? `/fieldWidgets/${parentInputRefHid}`
             : undefined,
     );
-    const parentInputWidgetTypeHid = useMemo(() => {
-        if (parentInputRefHasInlineType) {
-            return getHid((parentInputRef as IFieldWidget).widgetType);
-        }
-        if (fetchedParentInputWidget.data?.widgetType) {
-            return getHid(fetchedParentInputWidget.data.widgetType);
-        }
-        return null;
-    }, [parentInputRef, parentInputRefHasInlineType, fetchedParentInputWidget.data]);
-
-    // Full resolved input widget for re-use by other overrides (e.g. the
-    // `defaultValue` renderer that drives the user-facing widget through the
-    // chosen widget config).
     const resolvedInputWidget = useMemo<IFieldWidget | undefined>(() => {
         if (parentInputRefHasInlineType) return parentInputRef as IFieldWidget;
+        if (inputWidgetChange?.kind === 'create') {
+            return { ...(inputWidgetChange.data as object), _hid: inputWidgetChange.tempHid } as IFieldWidget;
+        }
+        if (inputWidgetChange?.kind === 'update') {
+            return { ...(inputWidgetChange.data as object), _hid: inputWidgetChange.hid } as IFieldWidget;
+        }
         if (fetchedParentInputWidget.data) return fetchedParentInputWidget.data;
         return undefined;
-    }, [parentInputRef, parentInputRefHasInlineType, fetchedParentInputWidget.data]);
+    }, [parentInputRef, parentInputRefHasInlineType, inputWidgetChange, fetchedParentInputWidget.data]);
+    const parentInputWidgetTypeHid = useMemo(() => {
+        if (resolvedInputWidget?.widgetType) return getHid(resolvedInputWidget.widgetType);
+        return null;
+    }, [resolvedInputWidget]);
 
     const lockItemsWidgets = useMemo(() => {
         if (!isMultiple || !parentInputWidgetTypeHid) return false;
@@ -228,7 +240,10 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
                     values={field as IValues}
                     onChange={handleChange}
                     overrides={overrides}
-                    key={field.fieldType}
+                    // Remount on field switch — Form is schema-initial-only, so
+                    // selecting a different field of the same fieldType would
+                    // otherwise keep the previous field's atoms.
+                    key={`${hid}::${field.fieldType}`}
                 />
             </FieldEditContext.Provider>
         </Box>

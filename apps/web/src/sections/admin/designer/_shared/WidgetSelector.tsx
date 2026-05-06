@@ -12,7 +12,7 @@ import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { type WidgetTypeEntry } from '../forms/WidgetPreview';
 import { PreviewSlot } from './FieldPreview';
-import { useDesignerSave } from './DesignerSave';
+import { useChange, useDesignerSave } from './DesignerSave';
 
 /**
  * InputWidgetSelector / DisplayWidgetSelector.
@@ -135,18 +135,40 @@ export function WidgetSelector({
     // Always re-fetch the widget by hid for a single, predictable code path.
     // The field's embedded shape varies across responses; the dedicated
     // `/fieldWidgets/<hid>` endpoint reliably returns the full widget with
-    // widgetType + configuration.
+    // widgetType + configuration. Skip fetches for `__tmp_*` hids — those
+    // widgets exist only in the surrounding DesignerSave's pending changes
+    // (e.g. after the user picks a widget here, the host pushes a tempHid
+    // back into the field), and a fetch would 500.
+    const widgetByHidNeeded = !!existingWidgetHid && !existingWidgetHid.startsWith('__tmp_');
     const widgetByHidQuery = useConfiguration<IFieldWidget>(
-        existingWidgetHid ? `/fieldWidgets/${existingWidgetHid}` : undefined,
+        widgetByHidNeeded ? `/fieldWidgets/${existingWidgetHid}` : undefined,
     );
-    const loadedWidget = widgetByHidQuery.data;
+    // For temp hids (or for any in-flight pending change), fall back to the
+    // surrounding DesignerSave's pending op so reopening the dialog shows the
+    // previously picked widget instead of resetting to "Default".
+    const widgetChangeFromSave = useChange(
+        mode === 'input' ? 'inputWidget' : 'displayWidget',
+        existingWidgetHid ?? '',
+    );
+    const widgetFromSave = useMemo<IFieldWidget | undefined>(() => {
+        if (widgetChangeFromSave?.kind === 'create') {
+            return { ...(widgetChangeFromSave.data as object), _hid: widgetChangeFromSave.tempHid } as IFieldWidget;
+        }
+        if (widgetChangeFromSave?.kind === 'update') {
+            return { ...(widgetChangeFromSave.data as object), _hid: widgetChangeFromSave.hid } as IFieldWidget;
+        }
+        return undefined;
+    }, [widgetChangeFromSave]);
+    const loadedWidget = widgetByHidQuery.data ?? widgetFromSave;
 
     // Gate the preview until all queries finish — avoids unnecessary widget
     // mount/unmount cascades while the chosen widget type is still resolving.
+    // When the widget fetch is skipped (temp hid or no widget set), it counts
+    // as ready immediately.
     const previewReady = !!widgetTypesProp
         || ((!directFilterStr || directQuery.isSuccess || directQuery.isError)
             && (!itemsFilterStr || itemsQuery.isSuccess || itemsQuery.isError)
-            && (!existingWidgetHid || widgetByHidQuery.isSuccess || widgetByHidQuery.isError));
+            && (!widgetByHidNeeded || widgetByHidQuery.isSuccess || widgetByHidQuery.isError));
 
     const initialTypeHid = useMemo(() => {
         return loadedWidget?.widgetType ? getHid(loadedWidget.widgetType) : null;
@@ -271,7 +293,13 @@ export function WidgetSelector({
             widgetTypeHid: currentTypeHid,
             configuration: changedValues,
         });
-        pushWidget(widgetData);
+        const widgetHid = pushWidget(widgetData);
+        // Also notify the host (FieldEdit form) so its `defaultInputWidget`
+        // atom keeps the latest embedded widget object — without this, a
+        // subsequent `field:update` push would carry the stale widget config
+        // and external preview consumers (e.g. FormDesigner canvas) wouldn't
+        // see config edits propagate.
+        commitFieldRef({ ...widgetData, _hid: widgetHid } as IFieldWidget, widgetHid);
     };
 
     // ── Active widget type (for preview + settings on the right) ─────

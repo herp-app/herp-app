@@ -1,4 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useState, type MutableRefObject } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type MutableRefObject } from 'react';
+import type { ILayoutRegion } from 'herp-types';
 import {
     PointerSensor,
     KeyboardSensor,
@@ -12,6 +13,7 @@ import {
 import {
     createDefaultElement,
     useLayoutDesignerDispatch,
+    useLayoutDesignerState,
     type ElementPath,
     type LayoutElementType,
 } from '../layouts/LayoutDesignerContext';
@@ -74,7 +76,13 @@ export function useDesignerHistoryShortcuts() {
  */
 export function useDesignerDnd() {
     const layoutDispatch = useLayoutDesignerDispatch();
+    const layoutState = useLayoutDesignerState();
     const placerRef = usePlacerRegistryRef();
+    // Snapshot the latest root in a ref so the drop callback (memoized for
+    // dnd-kit) can scan it for ID collisions without re-creating the handler
+    // on every layout edit.
+    const rootRef = useRef<ILayoutRegion | undefined>(layoutState.root);
+    rootRef.current = layoutState.root;
 
     const [activeDragData, setActiveDragData] = useState<Record<string, unknown> | null>(null);
 
@@ -264,6 +272,7 @@ export function useDesignerDnd() {
                     const elementType = activeData.elementType as LayoutElementType;
                     const element = createDefaultElement(elementType, {
                         regionLayout: activeData.regionLayout as 'stack' | 'grid' | undefined,
+                        root: rootRef.current,
                     });
                     layoutDispatch({ type: 'ELEMENT_ADD', parentPath: regionPath, element, index: toIndex });
                 } else if (activeData.type === 'canvas-element') {

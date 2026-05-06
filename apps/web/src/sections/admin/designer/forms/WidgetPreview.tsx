@@ -1,11 +1,9 @@
-import type { IValues } from 'herp-types';
-import React, { useMemo, useState } from 'react';
+import type { IField, ISchema, IValues } from 'herp-types';
+import { FormValidationModes } from 'herp-types';
+import React, { useMemo } from 'react';
 import { Typography } from '@mui/material';
-import { getHid } from '../../../../utils/helper';
 import T, { TranslationProvider } from '../../../../components/translation/Translation';
-import { getInputWidgetById } from '../../../../components/fields/inputWidgets';
-import { getDisplayWidgetById } from '../../../../components/fields/displayWidgets';
-import MultipleFieldPreview from '../../../../components/fields/MultipleFieldPreview';
+import Form from '../../../../components/forms/Form';
 
 interface WidgetTypeEntry {
     _hid: string;
@@ -50,90 +48,88 @@ class PreviewErrorBoundary extends React.Component<
 }
 
 // ── Widget Preview ──────────────────────────────────────────────────
+//
+// Renders the chosen widget by spinning up a real `<Form>` with a single-field
+// schema; the form carries `defaultInputWidget` / `defaultDisplayWidget` set to
+// the widget under test, so the regular FormProvider + FieldsLayer pipeline
+// renders the widget the same way it would in production. This way widgets
+// that depend on the form context (e.g. `formActions.addValueToMultiple` for
+// the Tags input) work without preview-specific shims.
 
-export default function WidgetPreview({ widgetType, fieldToEdit, itemsConfiguration, configuration, initialPreviewValue }: {
+export default function WidgetPreview({ widgetType, fieldToEdit, configuration, initialPreviewValue }: {
     widgetType: WidgetTypeEntry;
     fieldToEdit?: IValues;
+    /** Legacy prop, ignored — preserved for binary compatibility with old callers. */
     itemsConfiguration?: IValues;
     configuration: IValues;
-    /** Optional initial value for the preview (e.g. real data from a picked preview content). */
     initialPreviewValue?: unknown;
 }) {
-    const [previewValue, setPreviewValue] = useState<unknown>(initialPreviewValue ?? null);
-
-    // Use exampleConfiguration as fallback when configuration is empty
     const effectiveConfiguration = useMemo(() => {
         if (configuration && Object.keys(configuration).length > 0) return configuration;
         return widgetType.exampleConfiguration ?? {};
     }, [configuration, widgetType.exampleConfiguration]);
 
-    const mockWidget = useMemo(() => ({
-        _hid: 'preview-widget',
-        type: 'fieldWidget' as const,
-        bundle: '',
-        name: widgetType.name,
-        label: widgetType.label,
-        widgetType: widgetType._hid,
-        configuration: effectiveConfiguration,
-    }), [effectiveConfiguration, widgetType]);
+    const widgetField: 'defaultInputWidget' | 'defaultDisplayWidget' =
+        widgetType.widgetType === 'input' ? 'defaultInputWidget' : 'defaultDisplayWidget';
 
-    const resetKey = getHid(widgetType._hid) + JSON.stringify(configuration);
+    const fieldName = 'preview';
 
-    // For combined multiple widgets, use the shared MultipleFieldPreview
-    if (fieldToEdit?.fieldType === 'multiple' && itemsConfiguration && widgetType.multiple) {
-        return (
-            <TranslationProvider enabled={false}>
-                <PreviewErrorBoundary resetKey={resetKey}>
-                    <MultipleFieldPreview
-                        field={fieldToEdit as any}
-                        itemsField={itemsConfiguration as any}
-                        widget={mockWidget}
-                    />
-                </PreviewErrorBoundary>
-            </TranslationProvider>
-        );
-    }
-
-    // Standard (non-multiple) widget preview
-    const mockField = fieldToEdit
-        ? { ...fieldToEdit }
-        : {
+    const previewField: IField = useMemo(() => {
+        const baseField: IField = (fieldToEdit as unknown as IField | undefined) ?? ({
             _hid: 'preview',
-            type: 'field' as const,
+            type: 'field',
             bundle: '',
             name: 'preview',
-            fieldType: 'string' as const,
+            fieldType: 'string',
             label: 'Preview Field',
             description: '',
             optional: true,
+        } as IField);
+        const widgetObj = {
+            _hid: 'preview-widget',
+            type: 'fieldWidget' as const,
+            bundle: '',
+            name: widgetType.name,
+            label: widgetType.label,
+            widgetType: widgetType._hid,
+            configuration: effectiveConfiguration,
         };
+        const next: IField = {
+            ...baseField,
+            _hid: 'preview',
+            name: fieldName,
+            [widgetField]: widgetObj,
+        } as IField;
+        // For multiple-fields the FieldsLayer (`Field.tsx`) overrides the
+        // chosen widget with a hardcoded default-multi-handler whenever
+        // `items.defaultInputWidget` is missing. Mirror our chosen widget
+        // onto the items field so the override is skipped and the user's
+        // selection actually renders.
+        const maybeItems = (next as unknown as { fieldType?: string; items?: IField });
+        if (maybeItems.fieldType === 'multiple' && maybeItems.items) {
+            maybeItems.items = {
+                ...maybeItems.items,
+                [widgetField]: widgetObj,
+            } as IField;
+        }
+        return next;
+    }, [fieldToEdit, widgetType, effectiveConfiguration, widgetField]);
 
-    const WidgetComponent = widgetType.widgetType === 'input'
-        ? getInputWidgetById(getHid(widgetType._hid))
-        : getDisplayWidgetById(getHid(widgetType._hid));
-
-    if (!WidgetComponent) {
-        return (
-            <Typography variant="body2" sx={{ color: 'text.secondary', fontStyle: 'italic' }}>
-                <T>Preview not available</T>
-            </Typography>
-        );
-    }
+    const schema: ISchema = useMemo(() => ({ [fieldName]: previewField }), [previewField]);
+    const initialValues: IValues = useMemo(
+        () => ({ _hid: 'preview-values', [fieldName]: (initialPreviewValue ?? null) as unknown }) as unknown as IValues,
+        [initialPreviewValue],
+    );
 
     return (
         <TranslationProvider enabled={false}>
-            <PreviewErrorBoundary resetKey={resetKey}>
-                <WidgetComponent
-                    id="preview"
-                    field={mockField}
-                    value={previewValue}
-                    initialValue={null}
-                    path={['preview']}
-                    onChange={setPreviewValue}
-                    onBlur={() => {}}
-                    onFocus={() => {}}
-                    formConfiguration={{ mode: 'create' }}
-                    widget={mockWidget}
+            <PreviewErrorBoundary resetKey={fieldName}>
+                <Form
+                    hid="widget-preview"
+                    name="widget-preview"
+                    schema={schema}
+                    values={initialValues}
+                    configuration={{ mode: FormValidationModes.create }}
                 />
             </PreviewErrorBoundary>
         </TranslationProvider>
@@ -141,3 +137,6 @@ export default function WidgetPreview({ widgetType, fieldToEdit, itemsConfigurat
 }
 
 export type { WidgetTypeEntry };
+
+// Suppress unused-T-import warning when only TranslationProvider is read above.
+void T;

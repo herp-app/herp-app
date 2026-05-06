@@ -414,7 +414,10 @@ export function getElementData(element: ILayoutElement): any {
     return (element as any)[key];
 }
 
-/** Rising ID counter per prefix */
+/** Rising ID counter per prefix — module-level fallback when no root is
+ *  provided to `createDefaultElement`. Persists across instances and doesn't
+ *  account for IDs already in a loaded layout, so callers should pass `root`
+ *  whenever possible to get instance-aware, collision-free IDs. */
 const idCounters: Record<string, number> = {};
 
 export function nextId(prefix: string): string {
@@ -422,18 +425,84 @@ export function nextId(prefix: string): string {
     return `${prefix}-${idCounters[prefix]}`;
 }
 
-/** Create a new element of the given type with defaults */
-export function createDefaultElement(type: LayoutElementType, options?: { regionLayout?: 'stack' | 'grid' }): ILayoutElement {
+/** Walk a layout root and collect every element id (including nested
+ *  regions, tabs, etc.) so new IDs can be picked without collisions. */
+function collectExistingIds(root: ILayoutRegion): Set<string> {
+    const ids = new Set<string>();
+    const walkRegion = (region: ILayoutRegion) => {
+        ids.add(region.id);
+        for (const el of region.elements) walkElement(el);
+    };
+    const walkElement = (el: ILayoutElement) => {
+        if ('slot' in el) {
+            ids.add(el.slot.id);
+        } else if ('heading' in el) {
+            ids.add(el.heading.id);
+        } else if ('region' in el) {
+            walkRegion(el.region as ILayoutRegion);
+        } else if ('fieldset' in el) {
+            ids.add(el.fieldset.id);
+            walkRegion(el.fieldset.props.region);
+        } else if ('collapse' in el) {
+            ids.add(el.collapse.id);
+            walkRegion(el.collapse.props.region);
+        } else if ('tabs' in el) {
+            ids.add(el.tabs.id);
+            for (const tab of el.tabs.props.tabs) {
+                ids.add(tab.id);
+                walkRegion(tab.region);
+            }
+        } else if ('fixToTop' in el) {
+            ids.add(el.fixToTop.id);
+            walkRegion(el.fixToTop.props.region);
+        }
+    };
+    walkRegion(root);
+    return ids;
+}
+
+/** Pick the next free numeric-suffix id for a given prefix that isn't yet
+ *  in `used`. e.g. with `slot-1`/`slot-3` used → returns `slot-4`. */
+function nextFreeId(prefix: string, used: Set<string>): string {
+    let max = 0;
+    const re = new RegExp(`^${prefix.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}-(\\d+)$`);
+    for (const id of used) {
+        const m = id.match(re);
+        if (m) {
+            const n = parseInt(m[1], 10);
+            if (n > max) max = n;
+        }
+    }
+    return `${prefix}-${max + 1}`;
+}
+
+/** Create a new element of the given type with defaults. When `root` is
+ *  passed, IDs are picked by scanning the existing tree for collisions —
+ *  prefer this path so a fresh slot lands at e.g. `slot-5` instead of
+ *  re-using `slot-1` and breaking placements. */
+export function createDefaultElement(
+    type: LayoutElementType,
+    options?: { regionLayout?: 'stack' | 'grid'; root?: ILayoutRegion },
+): ILayoutElement {
+    const used = options?.root ? collectExistingIds(options.root) : null;
+    const id = (prefix: string) => {
+        if (used) {
+            const fresh = nextFreeId(prefix, used);
+            used.add(fresh); // reserve so further `id()` calls in this same element don't collide
+            return fresh;
+        }
+        return nextId(prefix);
+    };
     switch (type) {
         case 'slot':
-            return { slot: { id: nextId('slot') } };
+            return { slot: { id: id('slot') } };
         case 'heading':
-            return { heading: { id: nextId('heading'), props: { text: 'New Heading', level: 2 } } };
+            return { heading: { id: id('heading'), props: { text: 'New Heading', level: 2 } } };
         case 'region': {
             const regionLayout = options?.regionLayout ?? 'stack';
             return {
                 region: {
-                    id: nextId('region'),
+                    id: id('region'),
                     layout: regionLayout,
                     ...(regionLayout === 'grid' ? { columns: [{ span: 6 }, { span: 6 }] } : {}),
                     gap: 'sm',
@@ -442,17 +511,17 @@ export function createDefaultElement(type: LayoutElementType, options?: { region
             };
         }
         case 'tabs': {
-            const tabId = nextId('tab');
+            const tabId = id('tab');
             return {
                 tabs: {
-                    id: nextId('tabs'),
+                    id: id('tabs'),
                     props: {
                         defaultTab: tabId,
                         tabs: [
                             {
                                 id: tabId,
                                 label: 'Tab 1',
-                                region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                                region: { id: id('region'), layout: 'stack', gap: 'sm', elements: [] },
                             },
                         ],
                     },
@@ -462,30 +531,30 @@ export function createDefaultElement(type: LayoutElementType, options?: { region
         case 'collapse':
             return {
                 collapse: {
-                    id: nextId('collapse'),
+                    id: id('collapse'),
                     props: {
                         title: 'Collapse',
                         defaultOpen: false,
-                        region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                        region: { id: id('region'), layout: 'stack', gap: 'sm', elements: [] },
                     },
                 },
             };
         case 'fieldset':
             return {
                 fieldset: {
-                    id: nextId('fieldset'),
+                    id: id('fieldset'),
                     props: {
                         label: 'Fieldset',
-                        region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                        region: { id: id('region'), layout: 'stack', gap: 'sm', elements: [] },
                     },
                 },
             };
         case 'fixToTop':
             return {
                 fixToTop: {
-                    id: nextId('fixToTop'),
+                    id: id('fixToTop'),
                     props: {
-                        region: { id: nextId('region'), layout: 'stack', gap: 'sm', elements: [] },
+                        region: { id: id('region'), layout: 'stack', gap: 'sm', elements: [] },
                     },
                 },
             };

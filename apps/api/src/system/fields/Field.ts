@@ -78,8 +78,8 @@ export default abstract class Field extends BaseCollection {
         forbidden: Joi.boolean().optional().label("Forbidden").description("The value of the field is not readable by anyone"),
         defaultValue: Joi.string().optional().label("Default Value"),
         options: Field.schemaOptions,
-        defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget"),
-        defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget"),
+        defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
+        defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
         unique: Joi.boolean().optional().label("Unique Values"),
         expressions: Joi.object({
             mode: Joi.string().valid('store', 'resolve').required(),

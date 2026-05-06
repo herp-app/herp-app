@@ -110,6 +110,21 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                     } else {
                         ops[change.op.hid] = change.op;
                     }
+                } else if (change.op.kind === 'update') {
+                    const existing = ops[change.op.hid];
+                    if (existing?.kind === 'create') {
+                        // Update for a still-pending create (tempHid never reached
+                        // the backend yet) — fold the update's full snapshot into
+                        // the create so save still POSTs and downstream readers
+                        // (`useChange`) keep seeing a create op.
+                        ops[change.op.hid] = {
+                            kind: 'create',
+                            tempHid: existing.tempHid,
+                            data: change.op.data,
+                        };
+                    } else {
+                        ops[change.op.hid] = change.op;
+                    }
                 } else {
                     ops[keyForOp(change.op)] = change.op;
                 }
@@ -131,6 +146,14 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                     const ops: ResourceMap = { ...(next[change.type] ?? {}) };
                     if (change.op.kind === 'delete' && ops[change.op.hid]?.kind === 'create') {
                         delete ops[change.op.hid];
+                    } else if (change.op.kind === 'update' && ops[change.op.hid]?.kind === 'create') {
+                        // Same fold-into-create logic as `pushChange`.
+                        const existing = ops[change.op.hid] as Extract<ChangeOp, { kind: 'create' }>;
+                        ops[change.op.hid] = {
+                            kind: 'create',
+                            tempHid: existing.tempHid,
+                            data: change.op.data,
+                        };
                     } else {
                         ops[keyForOp(change.op)] = change.op;
                     }
