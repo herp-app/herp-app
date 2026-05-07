@@ -50,7 +50,8 @@ export function pluginJwt(fastify: FastifyInstance) {
                     });
             })
             .catch(err => {
-                done(err);
+                reply.code(401).send({ reason: err?.message ?? "unauthorized" });
+                done(new Error("unauthorized"));
             });
       });
 
@@ -82,7 +83,10 @@ export function pluginJwt(fastify: FastifyInstance) {
                 })
                 .catch((err) => done(err));
         })
-        .catch((err) => done(err));
+        .catch((err) => {
+            reply.code(401).send({ reason: err?.message ?? "unauthorized" });
+            done(new Error("unauthorized"));
+        });
     });
 
 }
