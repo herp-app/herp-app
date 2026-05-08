@@ -18,6 +18,8 @@ export function pluginAuth(fastify: FastifyInstance) {
         // Service request authentication
         /^\/api\/services\/[^/]+\/embedded-token$/,
         /^\/services\/[^/]+\/ui(\/|$)/,
+        // Public service-served images (no sensitive data, must be loadable via <img>)
+        /^\/services\/[^/]+\/api\/image\/[^/]+$/,
       ];
 
       const authenticationList: Array<string | RegExp> = [
