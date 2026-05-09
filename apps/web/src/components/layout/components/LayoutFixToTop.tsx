@@ -40,9 +40,9 @@ function FixToTop(props: Props) {
     useEffect(() => {
         if (!enable) return;
         if (!elem.current) return;
-        
+
         const scrollContainer = scrollparent(elem.current);
-        
+
         const listener = () => {
             if (!elem.current) return;
 
@@ -74,6 +74,7 @@ function FixToTop(props: Props) {
                     top,
                     width,
                     bottom: 0,
+                    overflowY: "auto",
                 } : {}
             }}
         >
