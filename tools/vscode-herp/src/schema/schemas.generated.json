@@ -1,0 +1,1537 @@
+{
+  "bundle": {
+    "schemaName": "Bundle",
+    "yamlType": "bundle",
+    "sourceFile": "apps/api/src/system/bundles/BundleSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "icon",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Icon"
+      }
+    ]
+  },
+  "entity": {
+    "schemaName": "Entity",
+    "yamlType": "entity",
+    "sourceFile": "apps/api/src/system/entities/EntitySchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "fields",
+        "optional": true,
+        "fieldType": "keyValue",
+        "label": "Fields",
+        "description": "Add fields to a document",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "references": [
+              "Field__referenceMultiple"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "tenantScoped",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Tenant Scoped",
+        "description": "When false, this entity is excluded from automatic tenant scoping."
+      }
+    ]
+  },
+  "fieldWidget": {
+    "schemaName": "FieldWidget",
+    "yamlType": "fieldWidget",
+    "sourceFile": "apps/api/src/system/fieldWidgets/FieldWidgetSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "forField",
+        "optional": true,
+        "fieldType": "referenceMultiple",
+        "label": "Field",
+        "description": "A Reference to an existing Field",
+        "references": [
+          "Field__boolean",
+          "Field__string",
+          "Field__document",
+          "Field__multiple",
+          "Field__schema",
+          "Field__date",
+          "Field__number",
+          "Field__block",
+          "Field__enumeration",
+          "Field__password",
+          "Field__serial",
+          "Field__hid",
+          "Field__reference",
+          "Field__referenceBackwards",
+          "Field__referenceMultiple",
+          "Field__keyValue",
+          "Field__unknown",
+          "Field__filter"
+        ]
+      },
+      {
+        "key": "widgetType",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Widget Type",
+        "references": [
+          "FieldWidgetType"
+        ]
+      },
+      {
+        "key": "configuration",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Widget Configuration"
+      }
+    ]
+  },
+  "fieldWidgetType": {
+    "schemaName": "FieldWidgetType",
+    "yamlType": "fieldWidgetType",
+    "sourceFile": "apps/api/src/system/fieldWidgets/FieldWidgetTypeSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "widgetType",
+        "optional": false,
+        "fieldType": "enumeration",
+        "label": "Widget Type",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "forFieldsOf",
+        "optional": false,
+        "fieldType": "enumeration",
+        "label": "For Fields of Type",
+        "description": "Set the Field Type this widget can be applied on.",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
+          }
+        ]
+      },
+      {
+        "key": "configurationSchema",
+        "optional": true,
+        "fieldType": "schema",
+        "label": "Configuration"
+      },
+      {
+        "key": "exampleConfiguration",
+        "optional": true,
+        "fieldType": "unknown",
+        "label": "Example Configuration"
+      },
+      {
+        "key": "multiple",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Multiple",
+        "description": "If true this widget is only selectable when the field is a children of a multiple field."
+      }
+    ]
+  },
+  "form": {
+    "schemaName": "Form",
+    "yamlType": "form",
+    "sourceFile": "apps/api/src/system/forms/FormSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "entity",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Entity",
+        "description": "The entity fields displayed with this form",
+        "references": [
+          "Entity"
+        ]
+      },
+      {
+        "key": "layouts",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Layouts",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Layout",
+            "nested": [
+              {
+                "key": "layout",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Layout to use",
+                "references": [
+                  "Layout"
+                ]
+              },
+              {
+                "key": "for",
+                "optional": true,
+                "fieldType": "referenceMultiple",
+                "label": "Element",
+                "references": [
+                  "Field__boolean",
+                  "Field__string",
+                  "Field__document",
+                  "Field__multiple",
+                  "Field__schema",
+                  "Field__date",
+                  "Field__number",
+                  "Field__block",
+                  "Field__enumeration",
+                  "Field__password",
+                  "Field__serial",
+                  "Field__hid",
+                  "Field__reference",
+                  "Field__referenceBackwards",
+                  "Field__referenceMultiple",
+                  "Field__keyValue",
+                  "Field__unknown",
+                  "Field__filter",
+                  "LayoutEmbedded"
+                ]
+              },
+              {
+                "key": "slots",
+                "optional": false,
+                "fieldType": "multiple",
+                "label": "Slots",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Slot",
+                    "nested": [
+                      {
+                        "key": "slotId",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Slot ID"
+                      },
+                      {
+                        "key": "element",
+                        "optional": false,
+                        "fieldType": "referenceMultiple",
+                        "label": "Element",
+                        "references": [
+                          "Field__boolean",
+                          "Field__string",
+                          "Field__document",
+                          "Field__multiple",
+                          "Field__schema",
+                          "Field__date",
+                          "Field__number",
+                          "Field__block",
+                          "Field__enumeration",
+                          "Field__password",
+                          "Field__serial",
+                          "Field__hid",
+                          "Field__reference",
+                          "Field__referenceBackwards",
+                          "Field__referenceMultiple",
+                          "Field__keyValue",
+                          "Field__unknown",
+                          "Field__filter",
+                          "LayoutEmbedded"
+                        ]
+                      },
+                      {
+                        "key": "widget",
+                        "optional": true,
+                        "fieldType": "reference",
+                        "label": "Widget",
+                        "references": [
+                          "FieldWidget"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "view": {
+    "schemaName": "View",
+    "yamlType": "view",
+    "sourceFile": "apps/api/src/system/views/ViewSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "viewType",
+        "optional": false,
+        "fieldType": "block",
+        "label": "View Type",
+        "nested": [
+          {
+            "key": "_hid",
+            "optional": true,
+            "fieldType": "hid",
+            "label": "hERP ID"
+          },
+          {
+            "key": "table",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Table",
+            "nested": [
+              {
+                "key": "columns",
+                "optional": false,
+                "fieldType": "multiple",
+                "label": "Columns",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Column",
+                    "nested": [
+                      {
+                        "key": "sortable",
+                        "optional": false,
+                        "fieldType": "boolean",
+                        "label": "Sortable"
+                      },
+                      {
+                        "key": "field",
+                        "optional": false
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "rowActions",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Actions",
+                "description": "Enables action for each row of content",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "reference",
+                    "label": "Action",
+                    "references": [
+                      "Menu"
+                    ]
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "key": "kanban",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Kanban",
+            "nested": [
+              {
+                "key": "columns",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Field",
+                "description": "A Reference to the enumeration Field that provides the columns",
+                "references": [
+                  "Field__enumeration"
+                ]
+              },
+              {
+                "key": "weight",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Field",
+                "description": "A Reference to a number Field that stores the order",
+                "references": [
+                  "Field__number"
+                ]
+              },
+              {
+                "key": "cardDisplay",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Display for Card",
+                "description": "The display layout to render inside the Cards content",
+                "references": [
+                  "Display"
+                ]
+              },
+              {
+                "key": "itemActions",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Actions",
+                "description": "Enables action for each row of content",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "reference",
+                    "label": "Action",
+                    "references": [
+                      "Menu"
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "editForm",
+                "optional": true,
+                "fieldType": "reference",
+                "label": "Form",
+                "description": "The form that should be used to edit the content of a card.",
+                "references": [
+                  "Form"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "entity",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Entity",
+        "references": [
+          "Entity"
+        ]
+      },
+      {
+        "key": "actions",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Actions",
+        "description": "Add actions to the view. Actions will appear in the section header.",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "reference",
+            "label": "Action",
+            "references": [
+              "Menu"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "display": {
+    "schemaName": "Display",
+    "yamlType": "display",
+    "sourceFile": "apps/api/src/system/displays/DisplaySchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "entity",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Entity",
+        "description": "The entity fields displayed with this display",
+        "references": [
+          "Entity"
+        ]
+      },
+      {
+        "key": "layouts",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Layouts",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Layout",
+            "nested": [
+              {
+                "key": "layout",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Layout to use",
+                "references": [
+                  "Layout"
+                ]
+              },
+              {
+                "key": "for",
+                "optional": true,
+                "fieldType": "referenceMultiple",
+                "label": "Element",
+                "references": [
+                  "Field__boolean",
+                  "Field__string",
+                  "Field__document",
+                  "Field__multiple",
+                  "Field__schema",
+                  "Field__date",
+                  "Field__number",
+                  "Field__block",
+                  "Field__enumeration",
+                  "Field__password",
+                  "Field__serial",
+                  "Field__hid",
+                  "Field__reference",
+                  "Field__referenceBackwards",
+                  "Field__referenceMultiple",
+                  "Field__keyValue",
+                  "Field__unknown",
+                  "Field__filter",
+                  "LayoutEmbedded"
+                ]
+              },
+              {
+                "key": "slots",
+                "optional": false,
+                "fieldType": "multiple",
+                "label": "Slots",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Slot",
+                    "nested": [
+                      {
+                        "key": "slotId",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Slot ID"
+                      },
+                      {
+                        "key": "element",
+                        "optional": false,
+                        "fieldType": "referenceMultiple",
+                        "label": "Element",
+                        "references": [
+                          "Field__boolean",
+                          "Field__string",
+                          "Field__document",
+                          "Field__multiple",
+                          "Field__schema",
+                          "Field__date",
+                          "Field__number",
+                          "Field__block",
+                          "Field__enumeration",
+                          "Field__password",
+                          "Field__serial",
+                          "Field__hid",
+                          "Field__reference",
+                          "Field__referenceBackwards",
+                          "Field__referenceMultiple",
+                          "Field__keyValue",
+                          "Field__unknown",
+                          "Field__filter",
+                          "LayoutEmbedded"
+                        ]
+                      },
+                      {
+                        "key": "widget",
+                        "optional": true,
+                        "fieldType": "reference",
+                        "label": "Widget",
+                        "references": [
+                          "FieldWidget"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "menu": {
+    "schemaName": "Menu",
+    "yamlType": "menu",
+    "sourceFile": "apps/api/src/system/menu/MenuSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "tabLabel",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Tab Label",
+        "description": "Optional label for the tab. Supports data input expressions. Falls back to the menu label if empty."
+      },
+      {
+        "key": "tooltip",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Tooltip",
+        "description": "Text appears in the user interface when hovering over this menu item"
+      },
+      {
+        "key": "icon",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Icon"
+      },
+      {
+        "key": "weight",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Weight"
+      },
+      {
+        "key": "parent",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Parent menu item",
+        "references": [
+          "Menu"
+        ]
+      },
+      {
+        "key": "hiddenInLeftSidebar",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Hidden",
+        "description": "The component is hidden."
+      },
+      {
+        "key": "action",
+        "optional": false,
+        "fieldType": "block",
+        "label": "UI Actions that can be performed in the frontend",
+        "nested": [
+          {
+            "key": "_hid",
+            "optional": false,
+            "fieldType": "hid",
+            "label": "hERP ID"
+          },
+          {
+            "key": "link",
+            "optional": false,
+            "fieldType": "referenceMultiple",
+            "label": "Link",
+            "description": "The component to load when perform this action",
+            "references": [
+              "Entity",
+              "Form",
+              "View"
+            ]
+          },
+          {
+            "key": "edit",
+            "optional": false,
+            "fieldType": "reference",
+            "label": "Edit",
+            "description": "This menu leads to an edit form",
+            "references": [
+              "Form"
+            ]
+          },
+          {
+            "key": "display",
+            "optional": false,
+            "fieldType": "reference",
+            "label": "Display",
+            "description": "This menu leads to display content",
+            "references": [
+              "Display"
+            ]
+          },
+          {
+            "key": "custom",
+            "optional": false,
+            "fieldType": "string",
+            "label": "Custom Integration",
+            "description": "A custom identifier for"
+          },
+          {
+            "key": "delete",
+            "optional": false,
+            "fieldType": "referenceMultiple",
+            "label": "Delete",
+            "description": "Selected Entity can be deleted.",
+            "references": [
+              "Entity"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "layout": {
+    "schemaName": "Layout",
+    "yamlType": "layout",
+    "sourceFile": "apps/api/src/system/layout/LayoutSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "template",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Template"
+      }
+    ]
+  },
+  "layoutEmbedded": {
+    "schemaName": "LayoutEmbedded",
+    "yamlType": "layoutEmbedded",
+    "sourceFile": "apps/api/src/system/layout/embedded/LayoutEmbeddedSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "embeddedType",
+        "optional": false,
+        "fieldType": "block",
+        "label": "Type",
+        "description": "Type of the embedded content",
+        "nested": [
+          {
+            "key": "_hid",
+            "optional": true,
+            "fieldType": "hid",
+            "label": "hERP ID"
+          },
+          {
+            "key": "microservice",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Embedded Microservice",
+            "description": "Content provided by a microservice",
+            "nested": [
+              {
+                "key": "microservice",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Microservice",
+                "references": [
+                  "Microservice"
+                ]
+              },
+              {
+                "key": "endpoint",
+                "optional": false,
+                "fieldType": "string",
+                "label": "Endpoint",
+                "description": "The endpoint of the embedded content on the microservice without the host or ip address"
+              }
+            ]
+          },
+          {
+            "key": "custom",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Custom Embedded Content",
+            "description": "Embeds content from a custom url",
+            "nested": [
+              {
+                "key": "url",
+                "optional": false,
+                "fieldType": "string",
+                "label": "URL",
+                "description": "Hostname and path of the embedded content"
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "persona": {
+    "schemaName": "Persona",
+    "yamlType": "persona",
+    "sourceFile": "apps/api/src/system/personas/PersonaSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "icon",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Icon"
+      },
+      {
+        "key": "color",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Color"
+      },
+      {
+        "key": "weight",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Weight"
+      },
+      {
+        "key": "primaryMenu",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Primary Menu item",
+        "references": [
+          "Menu"
+        ]
+      }
+    ]
+  },
+  "microservice": {
+    "schemaName": "Microservice",
+    "yamlType": "microservice",
+    "sourceFile": "apps/api/src/system/microservices/MicroserviceSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "host",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Host",
+        "description": "Hostname and path to the services endpoints"
+      },
+      {
+        "key": "port",
+        "optional": false,
+        "fieldType": "number",
+        "label": "Port",
+        "description": "Port to the microservices webserver"
+      },
+      {
+        "key": "frontendURI",
+        "optional": true,
+        "fieldType": "string",
+        "label": "URI for the frontend",
+        "description": "Hostname and path for the ui to reach the microservice when different to host uri"
+      },
+      {
+        "key": "installationChecksum",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Installation Checksum",
+        "description": "A Number that is generated on getInstallInfo request of the service and will be used to check if the final installation process is the same"
+      },
+      {
+        "key": "installed",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Installed",
+        "description": "Indicates if the service is installed and usable"
+      },
+      {
+        "key": "version",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Version",
+        "description": "Installed version of the service"
+      },
+      {
+        "key": "endpoints",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Endpoints",
+        "description": "Available endpoints of this service",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "block",
+            "label": "Endpoint",
+            "description": "A single endpoint for different purposes",
+            "nested": [
+              {
+                "key": "_hid",
+                "optional": true,
+                "fieldType": "hid",
+                "label": "hERP ID"
+              },
+              {
+                "key": "task",
+                "optional": false,
+                "fieldType": "document",
+                "label": "Task",
+                "description": "Endpoint for a administrational task",
+                "nested": [
+                  {
+                    "key": "name",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Name",
+                    "description": "Name of the task"
+                  },
+                  {
+                    "key": "title",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Title",
+                    "description": "Title of the task"
+                  },
+                  {
+                    "key": "path",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Endpoint path",
+                    "description": "Endpoint path of the service. Post to start, Get to request status, Delete to cancel task."
+                  },
+                  {
+                    "key": "confirmDialogTitle",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Confirm Dialog Title",
+                    "description": "If filled a dialog appears to confirm the task before running."
+                  },
+                  {
+                    "key": "confirmDialogText",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Confirm Dialog Text",
+                    "description": "If filled a dialog appears to confirm the task before running."
+                  },
+                  {
+                    "key": "confirmDialogButtonText",
+                    "optional": true,
+                    "fieldType": "string",
+                    "label": "Confirm Dialog Button Text",
+                    "description": "Only necessary when title or text is filled. This is the text of the confirm button."
+                  }
+                ]
+              },
+              {
+                "key": "node",
+                "optional": false,
+                "fieldType": "document",
+                "label": "Node",
+                "description": "Endpoint for a workflow node action",
+                "nested": [
+                  {
+                    "key": "path",
+                    "optional": false,
+                    "fieldType": "string",
+                    "label": "Path",
+                    "description": "The path on the host to reach this endpoint"
+                  },
+                  {
+                    "key": "timeout",
+                    "optional": true,
+                    "fieldType": "number",
+                    "label": "timeout"
+                  },
+                  {
+                    "key": "configuration",
+                    "optional": true,
+                    "fieldType": "schema",
+                    "label": "Endpoint Configuration"
+                  },
+                  {
+                    "key": "inputs",
+                    "optional": true,
+                    "fieldType": "keyValue",
+                    "label": "Inputs",
+                    "isList": false,
+                    "nested": [
+                      {
+                        "key": "items",
+                        "optional": false,
+                        "references": [
+                          "Field__schema"
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "key": "outputs",
+                    "optional": true,
+                    "fieldType": "keyValue",
+                    "label": "Outputs",
+                    "isList": false,
+                    "nested": [
+                      {
+                        "key": "items",
+                        "optional": false,
+                        "references": [
+                          "Field__schema"
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "field": {
+    "schemaName": "Field",
+    "yamlType": "field",
+    "sourceFile": "apps/api/src/system/fields/Field.ts (composed from FieldX subclasses)",
+    "fields": [
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "fieldType",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Field type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "optional",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Optional"
+      },
+      {
+        "key": "protected",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Protected"
+      },
+      {
+        "key": "forbidden",
+        "optional": true,
+        "fieldType": "boolean",
+        "label": "Forbidden"
+      },
+      {
+        "key": "defaultValue",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Default value"
+      },
+      {
+        "key": "options",
+        "optional": true,
+        "fieldType": "block",
+        "label": "Options"
+      },
+      {
+        "key": "defaultInputWidget",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Input widget",
+        "references": [
+          "FieldWidget"
+        ]
+      },
+      {
+        "key": "defaultDisplayWidget",
+        "optional": true,
+        "fieldType": "reference",
+        "label": "Display widget",
+        "references": [
+          "FieldWidget"
+        ]
+      },
+      {
+        "key": "expressions",
+        "optional": true,
+        "fieldType": "keyValue",
+        "label": "Expressions",
+        "isList": false,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false
+          }
+        ]
+      }
+    ]
+  }
+}

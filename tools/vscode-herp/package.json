@@ -1,0 +1,97 @@
+{
+  "name": "vscode-herp",
+  "displayName": "Herp Config Tools",
+  "description": "Hover, go-to-definition, autocomplete and _hid generation for Herp YAML configurations",
+  "version": "0.1.0",
+  "private": true,
+  "publisher": "herp",
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/herp-app/herp-app.git",
+    "directory": "tools/vscode-herp"
+  },
+  "categories": ["Programming Languages", "Other"],
+  "icon": "icons/icon.png",
+  "activationEvents": [
+    "workspaceContains:**/configurations/**/*.yml",
+    "onLanguage:yaml"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "herp.generateHid",
+        "title": "Herp: Generate _hid for current file"
+      },
+      {
+        "command": "herp.revealByHid",
+        "title": "Herp: Reveal config by _hid"
+      },
+      {
+        "command": "herp.createConfig",
+        "title": "Herp: Create new config"
+      },
+      {
+        "command": "herp.rebuildIndex",
+        "title": "Herp: Rebuild configuration index"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "herp.generateHid",
+        "key": "cmd+alt+h",
+        "mac": "cmd+alt+h",
+        "win": "ctrl+alt+h",
+        "linux": "ctrl+alt+h",
+        "when": "editorTextFocus && resourceLangId == yaml"
+      },
+      {
+        "command": "herp.revealByHid",
+        "key": "cmd+alt+r",
+        "mac": "cmd+alt+r",
+        "win": "ctrl+alt+r",
+        "linux": "ctrl+alt+r"
+      }
+    ],
+    "configuration": {
+      "title": "Herp",
+      "properties": {
+        "herp.configurationsRoot": {
+          "type": "string",
+          "default": "apps/api/configurations",
+          "description": "Path (relative to workspace root) to the directory containing Herp configuration YAMLs."
+        },
+        "herp.maxPreviewLines": {
+          "type": "number",
+          "default": 12,
+          "description": "Maximum lines of YAML to embed in hover preview."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "build": "tsc -p . --noEmit && node scripts/bundle.mjs",
+    "build:check": "tsc -p . --noEmit",
+    "watch": "tsc -p . --watch",
+    "extract-schemas": "pnpm --filter api dump-schemas",
+    "extract-schemas:ast": "tsx scripts/extractSchemas.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "package": "rm -f vscode-herp-*.vsix && pnpm dlx @vscode/vsce package --no-dependencies",
+    "vscode:prepublish": "pnpm extract-schemas && pnpm build"
+  },
+  "dependencies": {
+    "bson": "^6.10.0",
+    "js-yaml": "^4.1.0"
+  },
+  "devDependencies": {
+    "@types/js-yaml": "^4.0.9",
+    "@types/node": "^20.11.0",
+    "@types/vscode": "^1.85.0",
+    "esbuild": "^0.24.0",
+    "tsx": "^4.20.6",
+    "typescript": "^5.4.0"
+  }
+}
