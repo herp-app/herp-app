@@ -211,5 +211,10 @@ export function useSharedDocument<T extends object>(
   const document = useSyncExternalStore(subscribe, getSnapshot);
   const presence = useSyncExternalStore(subscribePresence, getSnapshotPresence);
 
-  return { document, updateDocument, presence, version: patchVersionRef.current };
+  // Stable getter for the latest (optimistic) version, readable outside render.
+  // Useful for causality tokens that must reflect the most recent updateDocument call,
+  // not the version captured at the previous render.
+  const getVersion = useCallback(() => patchVersionRef.current, []);
+
+  return { document, updateDocument, presence, version: patchVersionRef.current, getVersion };
 }

@@ -4,6 +4,7 @@ import { useFormActions, useFormOnChange } from "../../components/forms/formCont
 import { useSharedDocument } from "../useSharedDocument";
 import { useCallback, useEffect } from "react";
 import useSocketConnection from "./useSocketConnection";
+import { useSharedDocumentVersionPublisher } from "../sharedDocumentVersionContext";
 
 
 /**
@@ -35,11 +36,15 @@ export default function useFormCollaboration(
     const formActions = useFormActions();
     const [, emit] = useSocketConnection("/formCollaboration/" + collaborationId);
 
-    const { document, updateDocument, presence } = useSharedDocument<IFormCollaborationDocument>({
+    const { document, updateDocument, presence, getVersion } = useSharedDocument<IFormCollaborationDocument>({
         namespace: "/formCollaboration/" + collaborationId,
         defaultDocument: initialContent,
         presence: true,
     });
+
+    // Publish the version getter so other parts of the form tree (e.g. LayoutEmbedded)
+    // can attach a causality token to outgoing messages tied to this collaboration.
+    useSharedDocumentVersionPublisher(getVersion);
 
     useEffect(() => {
         if (document && document.renderedFields && document.collaborators) {

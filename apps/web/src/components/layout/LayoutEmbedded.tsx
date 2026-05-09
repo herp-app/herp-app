@@ -5,6 +5,7 @@ import { forwardRef, useCallback, useEffect, useMemo, useRef, useState} from "re
 import useConfiguration from "../../utils/useConfiguration";
 import { useFormOnChange, useFormCollaborationId, useFormInitialValues } from "../forms/formContext/FormContext";
 import HtmlComment from "../../utils/HtmlComment";
+import { useSharedDocumentVersion } from "../../utils/sharedDocumentVersionContext";
 
 type MessageDataChange = {type: "changeHeight", height: number, };
 
@@ -60,12 +61,19 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
     }, [collaborationId, contentId]);
 
 
+    const getSharedDocumentVersion = useSharedDocumentVersion();
+
     const handleFormChange = useCallback((state: Parameters<Parameters<typeof useFormOnChange>[0]>[0]) => {
         if (innerRef.current !== null) {
-            console.log("Send post Message");
-            innerRef.current?.contentWindow?.postMessage({event: "formChange", type: "event", id: configurationId, payload: {formState: state}}, "*");
+            const collaborationVersion = getSharedDocumentVersion();
+            innerRef.current?.contentWindow?.postMessage({
+                event: "formChange",
+                type: "event",
+                id: configurationId,
+                payload: { formState: state, collaborationVersion },
+            }, "*");
         }
-    }, [configurationId]);
+    }, [configurationId, getSharedDocumentVersion]);
 
     useFormOnChange(handleFormChange);
 

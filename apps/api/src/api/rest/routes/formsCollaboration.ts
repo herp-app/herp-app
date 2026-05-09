@@ -41,7 +41,7 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
         }
     });
 
-    fastify.route<{Params: { collaborationId: string;}}>({
+    fastify.route<{Params: { collaborationId: string;}, Querystring: { expectVersion?: string }}>({
         method: 'GET',
         url: '/api/formsCollaboration/:collaborationId/values',
         schema: {
@@ -60,10 +60,47 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
                 },
                 additionalProperties: false
             },
+            querystring: {
+                type: 'object',
+                properties: {
+                    expectVersion: { type: "string" }
+                },
+                required: [],
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             const collaboration = await FormCollaborationResolver.getInstance().getCollaboration({collaborationId: request.params.collaborationId, user: request.User});
             const userDoc = await collaboration.join(request.User);
+
+            const expectVersionRaw = request.query.expectVersion;
+            const expectVersion = expectVersionRaw ? Number(expectVersionRaw) : NaN;
+            if (Number.isFinite(expectVersion) && userDoc.version < expectVersion) {
+                // Wait until the SharedDocument has caught up to the version the caller observed.
+                // Without this, the read can race the WebSocket patch and return stale data.
+                await new Promise<void>((resolve) => {
+                    const timeout = setTimeout(() => {
+                        userDoc.offChange(onChange);
+                        resolve();
+                    }, 1500);
+
+                    const onChange = () => {
+                        if (userDoc.version >= expectVersion) {
+                            clearTimeout(timeout);
+                            userDoc.offChange(onChange);
+                            resolve();
+                        }
+                    };
+
+                    userDoc.onChange(onChange);
+                    if (userDoc.version >= expectVersion) {
+                        clearTimeout(timeout);
+                        userDoc.offChange(onChange);
+                        resolve();
+                    }
+                });
+            }
+
             reply.status(200).send(userDoc.getValues());
         }
     });

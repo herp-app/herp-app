@@ -12,6 +12,7 @@ import FieldsLayer from "./fieldsLayer/FieldsLayer"
 import FormAction from "./FormAction"
 import { FormProvider } from "./formContext/FormContext"
 import FormWindowCloseHandler from "./formHelper/FormWindowCloseHandler"
+import { SharedDocumentVersionProvider } from "../../utils/sharedDocumentVersionContext"
 
 type Props = {
     schema: ISchema;
@@ -66,11 +67,13 @@ export default function Form(props: Props) {
         formConfiguration={{...configuration, ...(allowDataInput !== undefined ? { allowDataInput } : {})}}
         resetSignal={resetSignal}
     >
-        <FormWindowCloseHandler ref={closeRef} />
-        {collaborationId && <FormCollaborationEditorsWrapper>
-            <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
-        </FormCollaborationEditorsWrapper>}
-        <FieldsLayer schema={schema} overrides={overrides} />
-        <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} />
+        <SharedDocumentVersionProvider>
+            <FormWindowCloseHandler ref={closeRef} />
+            {collaborationId && <FormCollaborationEditorsWrapper>
+                <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
+            </FormCollaborationEditorsWrapper>}
+            <FieldsLayer schema={schema} overrides={overrides} />
+            <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} />
+        </SharedDocumentVersionProvider>
     </FormProvider>
 }
