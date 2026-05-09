@@ -8,6 +8,7 @@ import {
     useDesignerSave,
     type DesignerSaveRef,
 } from '../designer/_shared/DesignerSave';
+import { newTempHid } from '../designer/_shared/references';
 import { unwrapList, type ListResponse } from './listResponse';
 
 /**
@@ -76,8 +77,8 @@ function SmokeInner() {
                 <Button
                     variant="outlined"
                     onClick={() => {
-                        const layoutTemp = `__tmp_layout_${Math.floor(Math.random() * 1e6)}`;
-                        const formTemp = `__tmp_form_${Math.floor(Math.random() * 1e6)}`;
+                        const layoutTemp = newTempHid('layout');
+                        const formTemp = newTempHid('form');
                         pushChange({
                             type: 'layout',
                             op: {

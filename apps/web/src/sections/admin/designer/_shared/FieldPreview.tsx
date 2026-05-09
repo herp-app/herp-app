@@ -206,19 +206,52 @@ function resolveDisplayWidget(field: IField, widget: IFieldWidget | null) {
 
 // ── Error Boundary ──────────────────────────────────────────────────
 
+/**
+ * Catches render errors thrown by the preview tree and shows a fallback —
+ * but ALSO auto-retries on the next animation frame for transient errors
+ * like MUI's "Node.removeChild: not a child" portal-cleanup race that
+ * fires when a modal containing the same widget tree just closed.
+ *
+ * Hard errors (real bugs) survive the retry cap and stay in the fallback;
+ * transient ones disappear after one frame.
+ */
+const TRANSIENT_RETRY_CAP = 2;
+
 class PreviewErrorBoundary extends React.Component<
     { children: React.ReactNode; resetKey: string },
-    { error: string | null }
+    { error: string | null; retries: number }
 > {
-    state = { error: null as string | null };
+    state = { error: null as string | null, retries: 0 };
+    private retryTimer: number | null = null;
 
     static getDerivedStateFromError(error: Error) {
         return { error: error.message };
     }
 
+    componentDidCatch() {
+        // Schedule a retry on the next frame. The portal cleanup that races
+        // unmount/remount completes synchronously on its own tick — by the
+        // next frame the DOM is consistent and the remount succeeds.
+        if (this.state.retries >= TRANSIENT_RETRY_CAP) return;
+        if (this.retryTimer !== null) return;
+        this.retryTimer = window.requestAnimationFrame(() => {
+            this.retryTimer = null;
+            this.setState((s) => ({ error: null, retries: s.retries + 1 }));
+        });
+    }
+
     componentDidUpdate(prevProps: { resetKey: string }) {
-        if (prevProps.resetKey !== this.props.resetKey && this.state.error) {
-            this.setState({ error: null });
+        if (prevProps.resetKey !== this.props.resetKey && (this.state.error || this.state.retries)) {
+            // Caller-driven reset — switching widgets / fields counts as a
+            // fresh start, so clear the retry counter too.
+            this.setState({ error: null, retries: 0 });
+        }
+    }
+
+    componentWillUnmount() {
+        if (this.retryTimer !== null) {
+            window.cancelAnimationFrame(this.retryTimer);
+            this.retryTimer = null;
         }
     }
 

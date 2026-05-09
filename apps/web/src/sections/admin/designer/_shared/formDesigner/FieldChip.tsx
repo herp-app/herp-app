@@ -1,11 +1,11 @@
-import type { IField, IFieldWidget, IValues } from 'herp-types';
+import type { IField, IFieldWidget } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import WebIcon from '@mui/icons-material/Web';
 import { useMemo } from 'react';
-import { useChange, useSavedSnapshot } from '../DesignerSave';
+import { useResolvedField, useResolvedWidget, extractWidgetHid } from '../useResolved';
 import { useLayoutDesignerDispatch } from '../../layouts/LayoutDesignerContext';
 import { useSelection } from '../SelectionContext';
-import FieldPreview from '../FieldPreview';
+import { PreviewSlot } from '../FieldPreview';
 import { isEmbeddedHid, type EmbeddedLayout, type PlacedField } from './types';
 
 /**
@@ -59,68 +59,24 @@ export function FieldChip({
         );
     }
 
-    // Live-merge the loaded field with any pending DesignerSave change for it.
-    // FieldEdit pushes a full `field:update` snapshot on every change — read
-    // here so canvas preview reflects label/widget edits live. For brand-new
-    // fields (tempHid placements) loadedField is undefined; the create-op
-    // carries the full field data and is the only source.
-    //
-    // Post-save fallback: once the change-set is cleared, a freshly-saved
-    // field has neither a pending op nor (until refetch lands) a loadedField
-    // entry. `useSavedSnapshot` returns the just-persisted data keyed by the
-    // realHid so the canvas keeps rendering instead of going to "not found".
-    const fieldChange = useChange('field', placement.fieldHid);
-    const savedField = useSavedSnapshot<IField>('field', placement.fieldHid);
-    const fieldRaw = useMemo<IField | undefined>(() => {
-        if (fieldChange?.kind === 'create') {
-            return { ...(fieldChange.data as IField), _hid: fieldChange.tempHid };
-        }
-        if (loadedField) {
-            if (fieldChange?.kind !== 'update') return loadedField;
-            return { ...loadedField, ...(fieldChange.data as Partial<IField>) } as IField;
-        }
-        if (fieldChange?.kind === 'update') {
-            return { ...(fieldChange.data as IField), _hid: fieldChange.hid } as IField;
-        }
-        if (savedField) {
-            return { ...savedField, _hid: placement.fieldHid } as IField;
-        }
-        return undefined;
-    }, [loadedField, fieldChange, savedField, placement.fieldHid]);
+    // Resolve the field via the unified resolver — change-set, saved
+    // snapshot, then the embedded `loadedField` fallback (`useResolved.ts`).
+    const fieldRaw = useResolvedField(placement.fieldHid, loadedField);
 
-    // Resolve the full input widget object. The form's reference-type
-    // validation transforms `defaultInputWidget` to a hid string at edit
-    // time, so a freshly-pushed `field:update` carries only the hid. The
-    // widget data itself lives in the parallel `inputWidget` ChangeOp — read
-    // it here and restore the embedded shape for preview rendering.
-    const widgetHidFromField = useMemo<string | undefined>(() => {
-        const w = fieldRaw?.defaultInputWidget;
-        if (!w) return undefined;
-        if (typeof w === 'string') return w;
-        if (typeof w === 'object' && '_hid' in w && w._hid) return String(w._hid);
-        return undefined;
-    }, [fieldRaw]);
-    const widgetChange = useChange('inputWidget', widgetHidFromField ?? '');
-    const savedWidget = useSavedSnapshot<IValues>('inputWidget', widgetHidFromField ?? '');
-    const resolvedWidget = useMemo<IFieldWidget | undefined>(() => {
-        if (widgetChange?.kind === 'create') {
-            return { ...(widgetChange.data as IValues), _hid: widgetChange.tempHid } as IFieldWidget;
-        }
-        if (widgetChange?.kind === 'update') {
-            return { ...(widgetChange.data as IValues), _hid: widgetChange.hid } as IFieldWidget;
-        }
-        // No pending widget change — keep whatever shape the field already
-        // carries (embedded object on first load, or undefined when the
-        // loaded value is just a hid string).
+    // Resolve the input widget. Yup-reference transform stores
+    // `defaultInputWidget` as a hid string after edit; the widget data
+    // lives in a parallel `inputWidget` ChangeOp. Inline the embedded
+    // shape so `<FieldPreview>` can render the right widget.
+    const widgetHidFromField = useMemo(
+        () => extractWidgetHid(fieldRaw?.defaultInputWidget),
+        [fieldRaw],
+    );
+    const embeddedWidget = useMemo<IFieldWidget | undefined>(() => {
         const w = fieldRaw?.defaultInputWidget;
         if (w && typeof w === 'object' && 'widgetType' in w) return w as IFieldWidget;
-        // Post-save fallback: widget was just persisted, change-set cleared
-        // and field carries only the hid — recover the data from savedWidget.
-        if (savedWidget && widgetHidFromField) {
-            return { ...savedWidget, _hid: widgetHidFromField } as IFieldWidget;
-        }
         return undefined;
-    }, [widgetChange, fieldRaw, savedWidget, widgetHidFromField]);
+    }, [fieldRaw]);
+    const resolvedWidget = useResolvedWidget(widgetHidFromField ?? '', 'input', embeddedWidget);
 
     const field = useMemo<IField | undefined>(() => {
         if (!fieldRaw) return undefined;
@@ -156,7 +112,19 @@ export function FieldChip({
                 transition: 'all 0.15s ease',
             }}
         >
-            <FieldPreview field={field} mode="input" />
+            {/* Use `<PreviewSlot>` (two-phase mount) instead of `<FieldPreview>`
+                directly so the canvas survives heavy re-render cascades like
+                closing the layout-design modal — MUI Autocompletes / Poppers
+                portal into document.body, and a synchronous unmount + remount
+                in the same tick races the portal cleanup ("Node.removeChild:
+                not a child"). The slot key is the placement's fieldHid so a
+                widget swap (different field selected) still triggers the
+                two-phase remount. */}
+            <PreviewSlot
+                slotKey={`canvas::${placement.fieldHid}`}
+                field={field}
+                mode="input"
+            />
         </Box>
     );
 }

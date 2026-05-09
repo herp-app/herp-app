@@ -13,8 +13,9 @@ import {
 } from '../layouts/LayoutDesignerContext';
 import LayoutDesignerCanvas from '../layouts/LayoutDesignerCanvas';
 import LayoutDesignerSidebar, { LayoutDesignerPaletteSidebar } from '../layouts/LayoutDesignerSidebar';
-import LayoutDesignerBottomBar from '../layouts/LayoutDesignerBottomBar';
+import LayoutDesignerBottomBar, { DeleteDropZone } from '../layouts/LayoutDesignerBottomBar';
 import { useDesignerSave } from './DesignerSave';
+import { newTempHid, type TempHid } from './references';
 import { unfreezeForDesigner } from './unfreezeForDesigner';
 import { useDesignerDnd, useDesignerHistoryShortcuts, PlacerRegistryContext } from './useDesignerDnd';
 import type { ElementPlacerDndExtension } from './ElementPlacer';
@@ -57,6 +58,18 @@ export interface LayoutDesignerProps {
     /** Optional preloaded schema (skips fetch). */
     schema?: ISchema;
     /**
+     * Whether structural edits to the layout (root/name/label/bundle) are
+     * allowed. Default `true`. Hosts that reference a *reused* layout
+     * (e.g. a template referenced from a widget configuration) pass
+     * `false` so the user can place placements via `<ElementPlacer>` but
+     * cannot mutate the layout doc itself. When `false`:
+     *   - `<LayoutDesignerSync>` becomes a no-op (no `layout:update` push)
+     *   - `<LayoutDesignerEditor>` hides the structural-elements palette
+     *   - the consumer is responsible for surfacing a "switch to custom"
+     *     affordance when the user hits the locked-state.
+     */
+    editable?: boolean;
+    /**
      * Optional children rendered inside the DndContext in place of the default
      * `<LayoutDesignerEditor />`. Use this to compose ElementPlacer (or other
      * context-providers) around the editor while still sharing one DnD world.
@@ -64,7 +77,9 @@ export interface LayoutDesignerProps {
     children?: React.ReactNode;
 }
 
-export default function LayoutDesigner({ hid, createTemplate, data, schema, children }: LayoutDesignerProps) {
+export default function LayoutDesigner({
+    hid, createTemplate, data, schema, editable = true, children,
+}: LayoutDesignerProps) {
     const layoutQuery = useConfiguration<ILayout>(hid && !data ? `/layouts/${hid}` : undefined);
     const schemaQuery = useConfiguration<{ schema: ISchema }>(schema ? undefined : '/layouts/schema');
 
@@ -78,20 +93,31 @@ export default function LayoutDesigner({ hid, createTemplate, data, schema, chil
     const initial = resolvedData ? unfreezeForDesigner(resolvedData) : undefined;
 
     return (
-        <LayoutDesignerProvider
-            key={hid ?? '__new'}
-            root={initial?.root ?? EMPTY_ROOT}
-            name={initial?.name ?? ''}
-            label={initial?.label ?? ''}
-            bundle={initial?.bundle ?? ''}
-            template={initial?.template ?? createTemplate}
-            _hid={initial?._hid ? String(initial._hid) : undefined}
-            layoutSchema={resolvedSchema}
-        >
-            <LayoutDesignerSync isNew={isNew} initialHid={hid} />
-            <DesignerDndShell>{children ?? <LayoutDesignerEditor />}</DesignerDndShell>
-        </LayoutDesignerProvider>
+        <LayoutDesignerEditableContext.Provider value={editable}>
+            <LayoutDesignerProvider
+                key={hid ?? '__new'}
+                root={initial?.root ?? EMPTY_ROOT}
+                name={initial?.name ?? ''}
+                label={initial?.label ?? ''}
+                bundle={initial?.bundle ?? ''}
+                template={initial?.template ?? createTemplate}
+                _hid={initial?._hid ? String(initial._hid) : undefined}
+                layoutSchema={resolvedSchema}
+            >
+                {editable && <LayoutDesignerSync isNew={isNew} initialHid={hid} />}
+                <DesignerDndShell>{children ?? <LayoutDesignerEditor />}</DesignerDndShell>
+            </LayoutDesignerProvider>
+        </LayoutDesignerEditableContext.Provider>
     );
+}
+
+// Editable mode is read by descendants (palette, sync, drop handlers) via
+// context — saves threading a prop through every level.
+const LayoutDesignerEditableContext = React.createContext<boolean>(true);
+
+/** Whether the surrounding `<LayoutDesigner>` allows structural edits. */
+export function useLayoutDesignerEditable(): boolean {
+    return React.useContext(LayoutDesignerEditableContext);
 }
 
 // ── DnD shell ─────────────────────────────────────────────────────────
@@ -168,8 +194,8 @@ function DesignerDndShellInner({ children }: { children: React.ReactNode }) {
 export function LayoutDesignerSync({ isNew, initialHid }: { isNew: boolean; initialHid?: string }) {
     const { root, name, label, bundle } = useLayoutDesignerState();
     const { pushChange } = useDesignerSave();
-    const tempHidRef = useRef<string>(
-        isNew ? `__tmp_layout_${Math.floor(Math.random() * 1e9).toString(36)}` : '',
+    const tempHidRef = useRef<TempHid>(
+        (isNew ? newTempHid('layout') : '') as TempHid,
     );
     const skipFirstRef = useRef(true);
 
@@ -197,6 +223,11 @@ const WrapperBox = styled(Box)(({ theme }) => ({
 }));
 
 export function LayoutDesignerEditor() {
+    // Hide the structural-elements palette when the layout is locked
+    // (template-reuse mode). Canvas + sidebar still mount; the user can
+    // place sub-fields onto existing slots via a sibling ElementPlacer
+    // but cannot add/remove regions/slots/fieldsets.
+    const editable = useLayoutDesignerEditable();
     return (
         <SidebarRight
             id="layoutDesignerSettings"
@@ -209,24 +240,31 @@ export function LayoutDesignerEditor() {
         >
             <WrapperBox>
                 <Box sx={{ display: 'flex', height: '100%' }}>
-                    <Box
-                        sx={{
-                            width: 260,
-                            minWidth: 260,
-                            borderRight: 1,
-                            borderColor: 'divider',
-                            overflow: 'auto',
-                            bgcolor: 'background.paper',
-                        }}
-                        onMouseDown={(e) => e.stopPropagation()}
-                    >
-                        <LayoutDesignerPaletteSidebar />
-                    </Box>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
-                        <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                            <LayoutDesignerCanvas />
+                    {editable && (
+                        <Box
+                            sx={{
+                                width: 260,
+                                minWidth: 260,
+                                borderRight: 1,
+                                borderColor: 'divider',
+                                bgcolor: 'background.paper',
+                                display: 'flex',
+                                flexDirection: 'column',
+                            }}
+                            onMouseDown={(e) => e.stopPropagation()}
+                        >
+                            <Box sx={{ flexGrow: 1, minHeight: 0, overflow: 'auto' }}>
+                                <LayoutDesignerPaletteSidebar />
+                            </Box>
+                            {/* Delete drop zone — bottom of the palette sidebar.
+                                Compact placement keeps the canvas free for layout work. */}
+                            <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
+                                <DeleteDropZone />
+                            </Box>
                         </Box>
-                        <LayoutDesignerBottomBar />
+                    )}
+                    <Box sx={{ flexGrow: 1, overflow: 'auto', minWidth: 0 }}>
+                        <LayoutDesignerCanvas />
                     </Box>
                 </Box>
             </WrapperBox>

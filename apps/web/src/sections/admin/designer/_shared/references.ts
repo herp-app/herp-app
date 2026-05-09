@@ -17,8 +17,29 @@ export type ResourceType =
     | 'displayWidget'
     | 'entity';
 
+/**
+ * Branded `TempHid` — structurally a `string` at runtime, but tagged so
+ * the compiler can distinguish "freshly-allocated tempHid" from arbitrary
+ * hid strings. The single allocation point is `newTempHid()`; everywhere
+ * else (props, queries, embedded objects) hids stay as `string` and need
+ * no brand. Branding only the *creation* point catches the most common
+ * confusion: passing a real hid where a fresh tempHid is expected on a
+ * `kind: 'create'` op.
+ */
+export type TempHid = string & { readonly __hidBrand: 'temp' };
+
+/** Allocate a fresh tempHid in a stable namespace. */
+export function newTempHid(type: ResourceType): TempHid {
+    return `__tmp_${type}_${Math.floor(Math.random() * 1e9).toString(36)}` as TempHid;
+}
+
+/** Type guard — true when the string lives in our `__tmp_*` namespace. */
+export function isTempHid(hid: string): hid is TempHid {
+    return hid.startsWith('__tmp_');
+}
+
 export type ChangeOp =
-    | { kind: 'create'; tempHid: string; data: unknown }
+    | { kind: 'create'; tempHid: TempHid; data: unknown }
     | { kind: 'update'; hid: string; data: unknown }
     | { kind: 'delete'; hid: string };
 
@@ -35,18 +56,41 @@ export interface SaveResult {
 
 export interface ReferenceLocation {
     /**
-     * Path inside the resource's data. Dot-notation; `[]` enters every array element.
+     * Path inside the resource's data. Dot-notation; `[]` enters every array
+     * element (or every value of an object record).
      * Examples: `'layoutHid'`, `'slots[].assignedHid'`, `'fields[]'`.
-     * Terminal segment may be a HerpId string or an object with `_hid`; both are rewritten.
+     * Terminal segment may be a HerpId string or an object with `_hid`; both
+     * are rewritten.
      */
     path: string;
     refType: ResourceType;
+    /**
+     * When true, the walker recurses into the value at the terminal segment
+     * with `refType`'s OWN reference paths. Lets us declare nested-resource
+     * locations once (`fields[]: field, recursive`) instead of enumerating
+     * every depth × type combination (`fields[].defaultInputWidget`,
+     * `fields[].fields[]`, `fields[].items.defaultInputWidget`, …).
+     *
+     * The recursion is cycle-safe — a per-walk visited-set guards against
+     * embedded objects with mutually-referential `_hid`s.
+     */
+    recursive?: boolean;
 }
 
 export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
     field: [
         { path: 'defaultInputWidget', refType: 'inputWidget' },
         { path: 'defaultDisplayWidget', refType: 'displayWidget' },
+        // FieldDocument / FieldBlock embed sub-fields under `fields` (ISchema,
+        // an Object-record of IField). Sub-fields are first-class field
+        // resources; the embedded copies carry their own widget refs and
+        // (for nested document/multiple) their own sub-field refs. Recursive
+        // descent into `fields[]` covers all of those automatically.
+        { path: 'fields[]', refType: 'field', recursive: true },
+        // FieldMultiple embeds a single nested item field under `items`.
+        // Same persistence model — items is its own field doc and may itself
+        // be a document/multiple, so recurse with the `field` ruleset.
+        { path: 'items', refType: 'field', recursive: true },
     ],
     layout: [{ path: 'slots[].assignedHid', refType: 'field' }],
     form: [
@@ -60,7 +104,7 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'entity', refType: 'entity' },
     ],
     display: [{ path: 'layoutHid', refType: 'layout' }],
-    entity: [{ path: 'fields[]', refType: 'field' }],
+    entity: [{ path: 'fields[]', refType: 'field', recursive: true }],
 };
 
 export const SAVE_ORDER: ResourceType[] = [
@@ -133,34 +177,57 @@ function parsePath(path: string): PathSegment[] {
     return segments;
 }
 
-function walkAndReplace(value: unknown, segments: PathSegment[], rewrite: Map<string, string>): unknown {
+/** Replace at the terminal segment: swap a tempHid string or `_hid` for its
+ *  realHid counterpart. When `recurseAs` is set, the value is *also* walked
+ *  with that type's reference rules — covers nested embedded resources. */
+function rewriteTerminal(
+    value: unknown,
+    rewrite: Map<string, string>,
+    recurseAs: ResourceType | undefined,
+    visited: WeakSet<object>,
+): unknown {
+    let next: unknown = value;
+    if (typeof value === 'string' && rewrite.has(value)) {
+        next = rewrite.get(value);
+    } else if (
+        value !== null
+        && typeof value === 'object'
+        && '_hid' in value
+        && typeof (value as { _hid: unknown })._hid === 'string'
+        && rewrite.has((value as { _hid: string })._hid)
+    ) {
+        next = { ...(value as object), _hid: rewrite.get((value as { _hid: string })._hid) };
+    }
+    if (recurseAs && next !== null && typeof next === 'object' && !Array.isArray(next)) {
+        if (visited.has(next as object)) return next;
+        visited.add(next as object);
+        next = applyRefs(recurseAs, next, rewrite, visited);
+    }
+    return next;
+}
+
+function walkAndReplace(
+    value: unknown,
+    segments: PathSegment[],
+    rewrite: Map<string, string>,
+    recurseAs: ResourceType | undefined,
+    visited: WeakSet<object>,
+): unknown {
     if (segments.length === 0) {
-        if (typeof value === 'string' && rewrite.has(value)) {
-            return rewrite.get(value);
-        }
-        if (
-            value !== null
-            && typeof value === 'object'
-            && '_hid' in value
-            && typeof (value as { _hid: unknown })._hid === 'string'
-            && rewrite.has((value as { _hid: string })._hid)
-        ) {
-            return { ...(value as object), _hid: rewrite.get((value as { _hid: string })._hid) };
-        }
-        return value;
+        return rewriteTerminal(value, rewrite, recurseAs, visited);
     }
     if (value === null || value === undefined) return value;
     const [seg, ...rest] = segments;
     if (seg.kind === 'each') {
         if (Array.isArray(value)) {
-            return value.map((item) => walkAndReplace(item, rest, rewrite));
+            return value.map((item) => walkAndReplace(item, rest, rewrite, recurseAs, visited));
         }
         // Object records (e.g. `entity.fields` keyed by name) need each-style
         // descent too so tempHid values get rewritten to real hids on save.
         if (value && typeof value === 'object') {
             const out: Record<string, unknown> = {};
             for (const [k, v] of Object.entries(value)) {
-                out[k] = walkAndReplace(v, rest, rewrite);
+                out[k] = walkAndReplace(v, rest, rewrite, recurseAs, visited);
             }
             return out;
         }
@@ -169,20 +236,118 @@ function walkAndReplace(value: unknown, segments: PathSegment[], rewrite: Map<st
     if (typeof value !== 'object' || Array.isArray(value)) return value;
     const obj = value as Record<string, unknown>;
     if (!(seg.key in obj)) return value;
-    return { ...obj, [seg.key]: walkAndReplace(obj[seg.key], rest, rewrite) };
+    return { ...obj, [seg.key]: walkAndReplace(obj[seg.key], rest, rewrite, recurseAs, visited) };
 }
 
-/**
- * Apply a `tempHid → realHid` map to all reference locations of a given type.
- * Returns a fresh data object; original is not mutated.
- */
-export function rewriteRefs(type: ResourceType, data: unknown, rewrite: Map<string, string>): unknown {
-    if (rewrite.size === 0) return data;
+function applyRefs(
+    type: ResourceType,
+    data: unknown,
+    rewrite: Map<string, string>,
+    visited: WeakSet<object>,
+): unknown {
     const refs = REFERENCES[type];
     if (!refs || refs.length === 0) return data;
     let next: unknown = data;
     for (const ref of refs) {
-        next = walkAndReplace(next, parsePath(ref.path), rewrite);
+        next = walkAndReplace(
+            next,
+            parsePath(ref.path),
+            rewrite,
+            ref.recursive ? ref.refType : undefined,
+            visited,
+        );
     }
     return next;
+}
+
+/**
+ * Apply a `tempHid → realHid` map to all reference locations of a given type.
+ * Returns a fresh data object; original is not mutated. Recurses into nested
+ * resources when a reference is marked `recursive` (cycle-safe via a per-walk
+ * visited-set).
+ */
+export function rewriteRefs(type: ResourceType, data: unknown, rewrite: Map<string, string>): unknown {
+    if (rewrite.size === 0) return data;
+    return applyRefs(type, data, rewrite, new WeakSet());
+}
+
+// ── Reference collection (for intra-group ordering on save) ──────────
+
+function collectTerminal(
+    value: unknown,
+    out: Set<string>,
+    recurseAs: ResourceType | undefined,
+    visited: WeakSet<object>,
+): void {
+    if (typeof value === 'string' && value) {
+        out.add(value);
+    } else if (value && typeof value === 'object' && '_hid' in value
+        && typeof (value as { _hid: unknown })._hid === 'string') {
+        out.add(String((value as { _hid: string })._hid));
+    }
+    if (recurseAs && value !== null && typeof value === 'object' && !Array.isArray(value)) {
+        if (visited.has(value as object)) return;
+        visited.add(value as object);
+        gatherRefs(recurseAs, value, out, visited);
+    }
+}
+
+function collectAtPath(
+    value: unknown,
+    segments: PathSegment[],
+    out: Set<string>,
+    recurseAs: ResourceType | undefined,
+    visited: WeakSet<object>,
+): void {
+    if (segments.length === 0) {
+        collectTerminal(value, out, recurseAs, visited);
+        return;
+    }
+    if (value === null || value === undefined) return;
+    const [seg, ...rest] = segments;
+    if (seg.kind === 'each') {
+        if (Array.isArray(value)) {
+            for (const item of value) collectAtPath(item, rest, out, recurseAs, visited);
+        } else if (value && typeof value === 'object') {
+            for (const v of Object.values(value)) collectAtPath(v, rest, out, recurseAs, visited);
+        }
+        return;
+    }
+    if (typeof value !== 'object' || Array.isArray(value)) return;
+    const obj = value as Record<string, unknown>;
+    if (!(seg.key in obj)) return;
+    collectAtPath(obj[seg.key], rest, out, recurseAs, visited);
+}
+
+function gatherRefs(
+    type: ResourceType,
+    data: unknown,
+    out: Set<string>,
+    visited: WeakSet<object>,
+): void {
+    const refs = REFERENCES[type];
+    if (!refs || refs.length === 0) return;
+    for (const ref of refs) {
+        collectAtPath(
+            data,
+            parsePath(ref.path),
+            out,
+            ref.recursive ? ref.refType : undefined,
+            visited,
+        );
+    }
+}
+
+/**
+ * Gather every hid referenced by `data` at any of the type's reference
+ * paths (recursing into nested resources for `recursive` refs). Used by the
+ * save loop to topologically order creates within a single resource-group:
+ * e.g. a FieldDocument's `field:create` must run **after** its sub-field
+ * creates so `rewriteRefs` has the real hids available when it sends the
+ * parent's payload.
+ */
+export function collectRefs(type: ResourceType, data: unknown): Set<string> {
+    const out = new Set<string>();
+    gatherRefs(type, data, out, new WeakSet());
+    return out;
 }

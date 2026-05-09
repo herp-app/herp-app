@@ -1,7 +1,7 @@
 import type { IField, IFieldTypeInformation, IListResponse } from 'herp-types';
 import { Box, InputAdornment, Tab, Tabs, TextField, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useElementPlacer } from '../ElementPlacer';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
@@ -17,39 +17,55 @@ export function FieldsPalette({
     bundle: string;
     embeddedItems: EmbeddedLayout[];
 }) {
+    // Default to "Existing" — `useState` initial only fires on first mount,
+    // so the auto-pick rule lives in the effect below to also kick in when
+    // the host re-mounts the palette (outer tab switch) or when fields list
+    // transitions to empty mid-session.
     const [tab, setTab] = useState<0 | 1>(0);
     const [search, setSearch] = useState('');
 
+    // Auto-pick "New" whenever there's nothing actionable on "Existing"
+    // (no entity fields, no embedded layouts). Lets the user land on
+    // something useful instead of an empty list.
+    const isEmptyExisting = fields.length === 0 && embeddedItems.length === 0;
+    useEffect(() => {
+        if (isEmptyExisting) setTab(1);
+    }, [isEmptyExisting]);
+
     return (
-        <Box sx={{ p: 1 }}>
-            <Tabs
-                value={tab}
-                onChange={(_, v) => setTab(v as 0 | 1)}
-                variant="fullWidth"
-                sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5, fontSize: '0.75rem' } }}
-            >
-                <Tab label="Existing" value={0} />
-                <Tab label="New" value={1} />
-            </Tabs>
-            <TextField
-                size="small"
-                placeholder="Search fields…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                fullWidth
-                InputProps={{
-                    startAdornment: (
-                        <InputAdornment position="start">
-                            <SearchIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
-                        </InputAdornment>
-                    ),
-                    sx: { fontSize: '0.8rem', py: 0 },
-                }}
-                sx={{ mb: 1 }}
-            />
-            {tab === 0
-                ? <ExistingFieldsList fields={fields} bundle={bundle} embeddedItems={embeddedItems} search={search} />
-                : <NewFieldsList search={search} />}
+        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
+            <Box sx={{ p: 1, pb: 0, flexShrink: 0, bgcolor: 'background.paper' }}>
+                <Tabs
+                    value={tab}
+                    onChange={(_, v) => setTab(v as 0 | 1)}
+                    variant="fullWidth"
+                    sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5, fontSize: '0.75rem' } }}
+                >
+                    <Tab label="Existing" value={0} />
+                    <Tab label="New" value={1} />
+                </Tabs>
+                <TextField
+                    size="small"
+                    placeholder="Search fields…"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    fullWidth
+                    InputProps={{
+                        startAdornment: (
+                            <InputAdornment position="start">
+                                <SearchIcon sx={{ fontSize: 16, color: 'text.disabled' }} />
+                            </InputAdornment>
+                        ),
+                        sx: { fontSize: '0.8rem', py: 0 },
+                    }}
+                    sx={{ mb: 1 }}
+                />
+            </Box>
+            <Box sx={{ flexGrow: 1, overflow: 'auto', minHeight: 0, p: 1, pt: 0 }}>
+                {tab === 0
+                    ? <ExistingFieldsList fields={fields} bundle={bundle} embeddedItems={embeddedItems} search={search} />
+                    : <NewFieldsList search={search} />}
+            </Box>
         </Box>
     );
 }

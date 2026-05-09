@@ -1,8 +1,12 @@
-import type { IField, IFieldWidget, IListResponse, ISchema, IValues } from 'herp-types';
-import { useMemo, useRef, useState } from 'react';
+import type { IField, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import {
-    Box, Chip, Divider, List, ListItemButton, ListItemText, Typography,
+    Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
+    Divider, IconButton, List, ListItemButton, ListItemText, Typography,
 } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
+import EditIcon from '@mui/icons-material/Edit';
+import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import CheckIcon from '@mui/icons-material/Check';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -12,7 +16,14 @@ import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { type WidgetTypeEntry } from '../forms/WidgetPreview';
 import { PreviewSlot } from './FieldPreview';
-import { useChange, useDesignerSave } from './DesignerSave';
+import { useDesignerSave } from './DesignerSave';
+import { useResolvedWidget } from './useResolved';
+import { newTempHid, type TempHid } from './references';
+import DocumentLayoutPreview, {
+    DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID,
+    DOCUMENT_LAYOUT_FALLBACK_ROOT,
+    defaultSlotsForFields,
+} from './DocumentLayoutPreview';
 
 /**
  * InputWidgetSelector / DisplayWidgetSelector.
@@ -136,30 +147,29 @@ export function WidgetSelector({
     // The field's embedded shape varies across responses; the dedicated
     // `/fieldWidgets/<hid>` endpoint reliably returns the full widget with
     // widgetType + configuration. Skip fetches for `__tmp_*` hids — those
-    // widgets exist only in the surrounding DesignerSave's pending changes
-    // (e.g. after the user picks a widget here, the host pushes a tempHid
-    // back into the field), and a fetch would 500.
+    // widgets exist only in the surrounding DesignerSave's pending changes.
     const widgetByHidNeeded = !!existingWidgetHid && !existingWidgetHid.startsWith('__tmp_');
     const widgetByHidQuery = useConfiguration<IFieldWidget>(
         widgetByHidNeeded ? `/fieldWidgets/${existingWidgetHid}` : undefined,
     );
-    // For temp hids (or for any in-flight pending change), fall back to the
-    // surrounding DesignerSave's pending op so reopening the dialog shows the
-    // previously picked widget instead of resetting to "Default".
-    const widgetChangeFromSave = useChange(
-        mode === 'input' ? 'inputWidget' : 'displayWidget',
-        existingWidgetHid ?? '',
-    );
-    const widgetFromSave = useMemo<IFieldWidget | undefined>(() => {
-        if (widgetChangeFromSave?.kind === 'create') {
-            return { ...(widgetChangeFromSave.data as object), _hid: widgetChangeFromSave.tempHid } as IFieldWidget;
-        }
-        if (widgetChangeFromSave?.kind === 'update') {
-            return { ...(widgetChangeFromSave.data as object), _hid: widgetChangeFromSave.hid } as IFieldWidget;
+    // Embedded widget on the field (e.g. structure modal's auto-sync inlined
+    // it). Used as fallback when fetch + change-set + savedSnapshot are empty.
+    const widgetFromField = useMemo<IFieldWidget | undefined>(() => {
+        const loaded = field?.[widgetField];
+        if (loaded && typeof loaded === 'object' && 'widgetType' in loaded
+            && (loaded as IFieldWidget).widgetType) {
+            return loaded as IFieldWidget;
         }
         return undefined;
-    }, [widgetChangeFromSave]);
-    const loadedWidget = widgetByHidQuery.data ?? widgetFromSave;
+    }, [field, widgetField]);
+    // Unified resolver: change-set → savedSnapshot → embedded fallback.
+    // Backend-fetch result fed in alongside the embedded shape so the chain
+    // resolves whichever lands first.
+    const loadedWidget = useResolvedWidget(
+        existingWidgetHid ?? '',
+        mode,
+        widgetByHidQuery.data ?? widgetFromField,
+    );
 
     // Gate the preview until all queries finish — avoids unnecessary widget
     // mount/unmount cascades while the chosen widget type is still resolving.
@@ -194,6 +204,16 @@ export function WidgetSelector({
     // configs for other types stay local.
     const [configCache, setConfigCache] = useState<Record<string, IValues>>({});
 
+    // Layout-design modal — fullscreen, gives the LayoutDesigner +
+    // ElementPlacer enough room on small displays. Toggled from Col 2 via
+    // "Customize layout" / "Edit". The widget configuration mutates as the
+    // user edits inside the modal; closing keeps the configuration intact.
+    const [layoutModalOpen, setLayoutModalOpen] = useState(false);
+    // Confirm dialog before "Use default layout" — the toggle wipes a
+    // potentially complex slot mapping, so make the destructive action
+    // explicit instead of single-click.
+    const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+
     const currentTypeHid: string | null = picked === undefined
         ? initialTypeHid
         : picked === null ? null : picked.typeHid;
@@ -203,9 +223,11 @@ export function WidgetSelector({
 
     // Stable temp-hid — allocated once on first push, reused across type switches
     // so DesignerSave's change set stays at one widget op per selector instance.
-    const tempHidRef = useRef<string | null>(null);
-    const ensureTempHid = () => {
-        if (!tempHidRef.current) tempHidRef.current = `__tmp_${mode}Widget_${randomToken()}`;
+    const tempHidRef = useRef<TempHid | null>(null);
+    const ensureTempHid = (): TempHid => {
+        if (!tempHidRef.current) {
+            tempHidRef.current = newTempHid(mode === 'input' ? 'inputWidget' : 'displayWidget');
+        }
         return tempHidRef.current;
     };
 
@@ -319,8 +341,183 @@ export function WidgetSelector({
     const isDefault = !activeType && !!defaultPreviewType;
 
     const configActionRef = useRef<FormActionRef>(null);
-    const hasConfigSchema = !!activeType?.configurationSchema
-        && Object.keys(activeType.configurationSchema).length > 0;
+
+    // ── Layout support detection ─────────────────────────────────────
+    //
+    // A widget supports custom layouts when its `configurationSchema` carries
+    // a `layout` document field (the convention used by FieldDocumentDefault
+    // and other layout-aware widgets). The layout config travels in the
+    // widget's `configuration.layout = { layout: <hid>, slots: [...] }`.
+    const supportsLayout = useMemo(() => {
+        const layoutSchemaField = activeType?.configurationSchema?.layout as IField | undefined;
+        return !!(
+            layoutSchemaField
+            && typeof layoutSchemaField === 'object'
+            && 'fieldType' in layoutSchemaField
+            && layoutSchemaField.fieldType === 'document'
+        );
+    }, [activeType]);
+
+    // Strip `layout` from the settings schema/values when present — its
+    // editing happens in Col 2 (DocumentLayoutPreview); rendering it as a
+    // nested form-document in Col 3 produces a redundant + confusing UI.
+    const settingsSchema = useMemo<ISchema | undefined>(() => {
+        if (!activeType?.configurationSchema) return undefined;
+        if (!supportsLayout) return activeType.configurationSchema as ISchema;
+        const { layout: _omit, ...rest } = activeType.configurationSchema as Record<string, IField>;
+        return rest as ISchema;
+    }, [activeType, supportsLayout]);
+    const settingsValues = useMemo<IValues>(() => {
+        if (!supportsLayout) return currentConfig;
+        const { layout: _omit, ...rest } = currentConfig as Record<string, unknown>;
+        return rest as IValues;
+    }, [currentConfig, supportsLayout]);
+    const hasConfigSchema = !!settingsSchema && Object.keys(settingsSchema).length > 0;
+
+    // Read current layout reference from the widget configuration. A non-empty
+    // value means "custom layout active" — toggle is implicit through the
+    // presence of this hid.
+    const currentLayoutHid = useMemo<string | undefined>(() => {
+        const cfg = (currentConfig as { layout?: { layout?: unknown } }).layout;
+        if (!cfg?.layout) return undefined;
+        if (typeof cfg.layout === 'string') return cfg.layout;
+        if (typeof cfg.layout === 'object' && cfg.layout && '_hid' in cfg.layout) {
+            return String((cfg.layout as { _hid: unknown })._hid);
+        }
+        return undefined;
+    }, [currentConfig]);
+
+    // Seed root for the One Column template — fetch eagerly so toggling on
+    // doesn't have to wait. Falls back to a hardcoded stack root.
+    const oneColumnQuery = useConfiguration<ILayout>(
+        supportsLayout ? `/layouts/${DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID}` : undefined,
+    );
+    const seedRoot: ILayoutRegion = oneColumnQuery.data?.root ?? DOCUMENT_LAYOUT_FALLBACK_ROOT;
+    // Full layouts list — used by `handleCustomPick` to look up the source
+    // template's root when forking. Same fetch the LayoutChooser uses
+    // inside DocumentLayoutPreview, but cached at this level too.
+    const allLayoutsQuery = useConfiguration<ILayout[]>(
+        supportsLayout ? '/layouts' : undefined,
+    );
+    const allLayouts = useMemo<ILayout[]>(() => allLayoutsQuery.data ?? [], [allLayoutsQuery.data]);
+    const seedSlotId = useMemo<string>(() => {
+        function findSlot(node: unknown): string | undefined {
+            if (!node || typeof node !== 'object') return undefined;
+            if ('slot' in node) return String(((node as { slot: { id: unknown } }).slot.id) ?? '');
+            const list = (node as { elements?: unknown[] }).elements;
+            if (Array.isArray(list)) {
+                for (const el of list) {
+                    const found = findSlot(el);
+                    if (found) return found;
+                }
+            }
+            return undefined;
+        }
+        return findSlot(seedRoot) ?? 'main';
+    }, [seedRoot]);
+
+    /** Toggle ON — point the widget config at the One Column template and
+     *  open the fullscreen layout-design modal so the user has room to
+     *  arrange placements. A template is a *reusable* layout doc; we don't
+     *  clone it, just reference its hid. The structural elements palette is
+     *  locked while a template is referenced — see DocumentLayoutPreview for
+     *  the "Custom Layout" flow that forks on demand. */
+    const handleCustomizeLayout = useCallback(() => {
+        if (!field) return;
+        // Only seed the layout config on first activation — re-clicks of the
+        // "Edit" button keep the existing configuration and just reopen the
+        // modal.
+        const cfgLayout = (currentConfig as { layout?: { layout?: unknown } }).layout;
+        if (!cfgLayout?.layout) {
+            const subFields = ((field as { fields?: ISchema }).fields ?? {}) as ISchema;
+            const slots = defaultSlotsForFields(subFields, seedSlotId);
+            handleConfigChange({
+                ...currentConfig,
+                layout: { layout: DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID, slots },
+            } as IValues);
+        }
+        setLayoutModalOpen(true);
+    }, [field, seedSlotId, currentConfig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    /** Template chooser pick — swap the referenced template hid in widget
+     *  configuration. Slot mapping travels along (slots reference field
+     *  hids, not layout-specific). The LayoutDesigner inside
+     *  `DocumentLayoutPreview` remounts via `key={hid}` and picks up the
+     *  new template's root automatically. */
+    const handleTemplateChange = useCallback((template: ILayout) => {
+        const cfg = (currentConfig as { layout?: { slots?: ILayoutSlotMapping[] } }).layout;
+        const subFields = ((field as IField & { fields?: ISchema })?.fields ?? {}) as ISchema;
+        const slots = cfg?.slots ?? defaultSlotsForFields(subFields, seedSlotId);
+        handleConfigChange({
+            ...currentConfig,
+            layout: { layout: String(template._hid), slots },
+        } as IValues);
+    }, [currentConfig, field, seedSlotId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    /** "Custom Layout" pick — fork the currently-referenced template into a
+     *  new layout doc owned by this widget. Switches the widget's layout-hid
+     *  to the freshly-created doc's tempHid; LayoutDesigner remounts and is
+     *  now editable (template flag is false). The previous reference (the
+     *  template) stays untouched — that's the whole point. */
+    const handleCustomPick = useCallback(() => {
+        if (!field) return;
+        const cfgLayout = (currentConfig as { layout?: { layout?: string; slots?: ILayoutSlotMapping[] } }).layout;
+        const sourceHid = cfgLayout?.layout;
+        // Find the source template's root in the templates list (or fall
+        // back to the One Column seed root if we somehow can't resolve).
+        const source = sourceHid
+            ? (allLayouts.find((l) => String(l._hid) === sourceHid) ?? null)
+            : null;
+        const sourceRoot = source?.root ?? seedRoot;
+        const newLayoutHid = newTempHid('layout');
+        pushChange({
+            type: 'layout',
+            op: {
+                kind: 'create',
+                tempHid: newLayoutHid,
+                data: {
+                    _hid: newLayoutHid,
+                    type: 'layout',
+                    bundle: field.bundle,
+                    name: `${field.name}Layout`,
+                    label: `${field.label} Layout`,
+                    root: sourceRoot,
+                    template: false,
+                } as unknown as IValues,
+            },
+        });
+        const subFields = ((field as IField & { fields?: ISchema }).fields ?? {}) as ISchema;
+        const slots = cfgLayout?.slots ?? defaultSlotsForFields(subFields, seedSlotId);
+        handleConfigChange({
+            ...currentConfig,
+            layout: { layout: newLayoutHid, slots },
+        } as IValues);
+    }, [field, currentConfig, allLayouts, seedRoot, seedSlotId, pushChange]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    /** Toggle OFF — drop the `layout` key from widget configuration. */
+    const handleResetLayout = useCallback(() => {
+        const { layout: _omit, ...rest } = currentConfig as Record<string, unknown>;
+        handleConfigChange(rest as IValues);
+    }, [currentConfig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    /** Layout editor → widget config slot updates. The layout doc itself is
+     *  managed by `LayoutDesignerSync` inside `DocumentLayoutPreview`. */
+    const handleSlotsChange = useCallback((slots: ILayoutSlotMapping[]) => {
+        if (!currentLayoutHid) return;
+        const layout = { layout: currentLayoutHid, slots };
+        const cfgLayout = (currentConfig as { layout?: unknown }).layout;
+        if (cfgLayout && typeof cfgLayout === 'object'
+            && JSON.stringify(cfgLayout) === JSON.stringify(layout)) {
+            return;
+        }
+        handleConfigChange({ ...currentConfig, layout } as IValues);
+    }, [currentLayoutHid, currentConfig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Stable widget hid for `DocumentLayoutPreview`. Once the user picks a
+    // widget type (or one was already saved), this is set; before that the
+    // layout-mode column simply isn't reachable (you can't have a layout
+    // without a widget that references it).
+    const layoutWidgetHid = existingWidgetHid ?? tempHidRef.current ?? undefined;
 
     // Stable widget reference — recomputed only when type or config actually
     // changes. Keeps `previewField` memoization in `FieldPreview` stable so
@@ -339,7 +536,16 @@ export function WidgetSelector({
     }, [previewType, previewConfig]);
 
     return (
-        <Box sx={{ display: 'grid', gridTemplateColumns: 'minmax(240px, 1fr) 2fr 2fr', gap: 2, minHeight: 400 }}>
+        <Box sx={{
+            display: 'grid',
+            // Layout-capable fields put a full FormDesigner-style layout
+            // editor in Col 2; cap the outer columns at 300px so the canvas
+            // gets the bulk of the dialog width.
+            gridTemplateColumns: supportsLayout
+                ? 'minmax(220px, 300px) 1fr minmax(220px, 300px)'
+                : 'minmax(240px, 1fr) 2fr 2fr',
+            gap: 2, minHeight: 400,
+        }}>
             {/* Col 1: widget type list */}
             <Box sx={{ borderRight: 1, borderColor: 'divider', pr: 2 }}>
                 <Typography variant="subtitle2" sx={{ mb: 1, color: 'text.secondary' }}>
@@ -387,16 +593,50 @@ export function WidgetSelector({
                 </List>
             </Box>
 
-            {/* Col 2: preview */}
-            <Box sx={{ borderRight: 1, borderColor: 'divider', pr: 2 }}>
+            {/* Col 2: preview / layout editor (when active widget supports layout) */}
+            <Box sx={{ borderRight: 1, borderColor: 'divider', pr: 2, display: 'flex', flexDirection: 'column', minHeight: 0 }}>
                 {previewReady && previewType ? (
                     <>
-                        <Typography variant="subtitle2" sx={{ mb: 1 }}>
-                            {isDefault
-                                ? <><T>Default</T> · {previewType.label}</>
-                                : previewType.label}
-                        </Typography>
-                        {previewType.description && (
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                            <Typography variant="subtitle2" sx={{ flexGrow: 1 }}>
+                                {isDefault
+                                    ? <><T>Default</T> · {previewType.label}</>
+                                    : previewType.label}
+                            </Typography>
+                            {supportsLayout && activeType && field && (
+                                currentLayoutHid
+                                    ? (
+                                        <>
+                                            <Button
+                                                size="small"
+                                                variant="outlined"
+                                                startIcon={<EditIcon fontSize="small" />}
+                                                onClick={() => setLayoutModalOpen(true)}
+                                            >
+                                                <T>Edit layout</T>
+                                            </Button>
+                                            <Button
+                                                size="small"
+                                                color="error"
+                                                onClick={() => setResetConfirmOpen(true)}
+                                            >
+                                                <T>Use default layout</T>
+                                            </Button>
+                                        </>
+                                    )
+                                    : (
+                                        <Button
+                                            size="small"
+                                            variant="outlined"
+                                            startIcon={<ViewQuiltIcon fontSize="small" />}
+                                            onClick={handleCustomizeLayout}
+                                        >
+                                            <T>Customize layout</T>
+                                        </Button>
+                                    )
+                            )}
+                        </Box>
+                        {previewType.description && !currentLayoutHid && (
                             <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
                                 {previewType.description}
                             </Typography>
@@ -413,7 +653,7 @@ export function WidgetSelector({
                         <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default' }}>
                             {field && previewWidget && (
                                 <PreviewSlot
-                                    slotKey={`${getHid(previewType._hid)}::${isDefault ? 'default' : 'active'}`}
+                                    slotKey={`${getHid(previewType._hid)}::${isDefault ? 'default' : 'active'}::${currentLayoutHid ?? 'no-layout'}`}
                                     field={field}
                                     widget={previewWidget}
                                     mode={mode}
@@ -423,10 +663,11 @@ export function WidgetSelector({
                             )}
                         </Box>
 
-                        {/* Display mode only: a stable input below the preview so
-                            the user can enter test data. Slot key is fixed so this
-                            input doesn't remount when the display widget switches —
-                            the in-progress value survives every switch. */}
+                        {/* Display mode only: a stable input below the
+                            preview so the user can enter test data. Slot
+                            key is fixed so this input doesn't remount
+                            when the display widget switches — the
+                            in-progress value survives every switch. */}
                         {mode === 'display' && field && (
                             <>
                                 <Divider sx={{ my: 2 }} />
@@ -452,11 +693,79 @@ export function WidgetSelector({
                 ) : (
                     <EmptyColumn />
                 )}
+
+                {/* Fullscreen layout-design modal — the LayoutDesigner +
+                    ElementPlacer stack mounts here so the user has the entire
+                    viewport to work with. Closing the modal keeps the widget's
+                    layout configuration intact; the Edit button reopens it. */}
+                {supportsLayout && currentLayoutHid && layoutWidgetHid && field && (
+                    <Dialog
+                        open={layoutModalOpen}
+                        onClose={() => setLayoutModalOpen(false)}
+                        fullScreen
+                    >
+                        <DialogTitle
+                            sx={{
+                                display: 'flex', alignItems: 'center', gap: 1,
+                                borderBottom: 1, borderColor: 'divider',
+                                py: 1.5,
+                            }}
+                        >
+                            <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
+                                <T>Layout</T>
+                                <Typography component="span" variant="caption" sx={{ ml: 1, color: 'text.secondary' }}>
+                                    · {field.label}
+                                </Typography>
+                            </Typography>
+                            <IconButton size="small" onClick={() => setLayoutModalOpen(false)}>
+                                <CloseIcon />
+                            </IconButton>
+                        </DialogTitle>
+                        <DialogContent sx={{ p: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                            <DocumentLayoutPreview
+                                parentField={field}
+                                widgetHid={layoutWidgetHid}
+                                layoutHid={currentLayoutHid}
+                                onSlotsChange={handleSlotsChange}
+                                // The referenced layout hid IS the active
+                                // template hid (templates are reused, not
+                                // forked). DocumentLayoutPreview filters
+                                // it against the templates list — passes
+                                // through `undefined` for custom layouts.
+                                pickedTemplateHid={currentLayoutHid}
+                                onTemplatePick={handleTemplateChange}
+                                onCustomPick={handleCustomPick}
+                            />
+                        </DialogContent>
+                    </Dialog>
+                )}
+
+                {/* "Use default layout" confirm — the toggle drops the slot
+                    mapping entirely; make it explicit so a misclick doesn't
+                    erase a complex layout. */}
+                <Dialog open={resetConfirmOpen} onClose={() => setResetConfirmOpen(false)} maxWidth="xs">
+                    <DialogTitle><T>Discard custom layout?</T></DialogTitle>
+                    <DialogContent>
+                        <Typography variant="body2">
+                            <T>The current layout selection and slot mapping will be removed. Sub-fields will fall back to the default stacked rendering.</T>
+                        </Typography>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setResetConfirmOpen(false)}><T>Keep layout</T></Button>
+                        <Button
+                            color="error"
+                            variant="contained"
+                            onClick={() => { handleResetLayout(); setResetConfirmOpen(false); }}
+                        >
+                            <T>Discard</T>
+                        </Button>
+                    </DialogActions>
+                </Dialog>
             </Box>
 
             {/* Col 3: settings form (only meaningful for explicit widget pick) */}
             <Box sx={{ pl: 1 }}>
-                {activeType && hasConfigSchema ? (
+                {activeType && hasConfigSchema && settingsSchema ? (
                     <>
                         <Typography variant="subtitle2" sx={{ mb: 1 }}>
                             <T>Widget Settings</T>
@@ -467,10 +776,19 @@ export function WidgetSelector({
                                 key={getHid(activeType._hid)}
                                 hid="widgetConfig"
                                 name="widgetConfig"
-                                schema={activeType.configurationSchema as ISchema}
-                                values={currentConfig}
+                                schema={settingsSchema}
+                                values={settingsValues}
                                 actionRef={configActionRef}
-                                onChange={handleConfigChange}
+                                onChange={(changed) => {
+                                    // Preserve the layout key (managed in Col 2)
+                                    // alongside the form's other settings.
+                                    const cfgLayout = (currentConfig as { layout?: unknown }).layout;
+                                    handleConfigChange(
+                                        cfgLayout
+                                            ? ({ ...changed, layout: cfgLayout } as IValues)
+                                            : changed,
+                                    );
+                                }}
                             />
                         </Box>
                     </>
@@ -534,8 +852,5 @@ function buildWidgetValue(opts: {
     };
 }
 
-function randomToken(): string {
-    return Math.floor(Math.random() * 1e9).toString(36);
-}
 
 export type { WidgetTypeEntry };

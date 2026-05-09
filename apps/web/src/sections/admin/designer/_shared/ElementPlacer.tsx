@@ -251,6 +251,16 @@ export interface ElementPlacerProps<T extends IPlacedElement = IPlacedElement> {
         index: number | undefined,
         dispatch: (action: ElementPlacerAction) => void,
     ) => void;
+    /**
+     * Called BEFORE the placer dispatches `PLACED_DELETE` (e.g. drop on the
+     * delete-zone). Receives the full element so the host can clean up
+     * associated change-set entries — typically cancelling the
+     * `field:create` and any recursive sub-resource creates so a
+     * just-added field can be undone as if it never existed. Existing
+     * (real-hid) placements simply come off the layout; the host's handler
+     * is responsible for that distinction.
+     */
+    onPlacedDelete?: (element: T) => void;
     children: ReactNode;
 }
 
@@ -259,6 +269,7 @@ export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>
     initialSlotAssignments,
     renderElement,
     onPaletteDrop,
+    onPlacedDelete,
     children,
 }: ElementPlacerProps<T>) {
     const initial = useMemo<IElementPlacerState<T>>(
@@ -271,7 +282,11 @@ export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>
 
     return (
         <Store.Provider initialState={initial as IElementPlacerState}>
-            <ElementPlacerInner<T> renderElement={renderElement} onPaletteDrop={onPaletteDrop}>
+            <ElementPlacerInner<T>
+                renderElement={renderElement}
+                onPaletteDrop={onPaletteDrop}
+                onPlacedDelete={onPlacedDelete}
+            >
                 {children}
             </ElementPlacerInner>
         </Store.Provider>
@@ -281,9 +296,11 @@ export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>
 function ElementPlacerInner<T extends IPlacedElement>({
     renderElement,
     onPaletteDrop,
+    onPlacedDelete,
     children,
 }: {
     renderElement?: (element: T, slotId: string) => ReactNode;
+    onPlacedDelete?: (element: T) => void;
     onPaletteDrop?: (
         activeData: Record<string, unknown>,
         slotId: string,
@@ -369,22 +386,39 @@ function ElementPlacerInner<T extends IPlacedElement>({
     // 4th `dispatch` arg so it can mix in side-effects (e.g. push field:create
     // to DesignerSave) before placing. The default builds an element from the
     // drag's activeData (minus `type`) and dispatches PLACED_SET + SLOT_ASSIGN.
+    //
+    // PLACED_DELETE actions are also intercepted: the dispatch wrapper looks
+    // up the element from the latest store snapshot (via instance ref) and
+    // calls `onPlacedDelete(element)` BEFORE the reducer removes the element
+    // from state. Hosts use this to cancel any pending `field:create` (and
+    // recursive sub-resource creates) for the just-deleted placement.
+    const stateRef = useRef(state);
+    stateRef.current = state;
+    const wrappedDispatch = useMemo<(action: ElementPlacerAction<T>) => void>(() => {
+        return (action) => {
+            if (action.type === 'PLACED_DELETE' && onPlacedDelete) {
+                const elem = stateRef.current.elements.find((e) => e.id === action.id);
+                if (elem) onPlacedDelete(elem);
+            }
+            dispatch(action);
+        };
+    }, [dispatch, onPlacedDelete]);
     const extension = useMemo<ElementPlacerDndExtension>(
         () => ({
-            dispatch: dispatch as (action: ElementPlacerAction) => void,
+            dispatch: wrappedDispatch as (action: ElementPlacerAction) => void,
             onPaletteDrop: (activeData, slotId, index) => {
                 if (onPaletteDrop) {
-                    onPaletteDrop(activeData, slotId, index, dispatch as (action: ElementPlacerAction) => void);
+                    onPaletteDrop(activeData, slotId, index, wrappedDispatch as (action: ElementPlacerAction) => void);
                     return;
                 }
                 const id = `placed-${++defaultPlacedCounter}`;
                 const { type: _t, ...rest } = activeData;
                 const element = { id, ...(rest as object) } as unknown as T;
-                dispatch({ type: 'PLACED_SET', element } as ElementPlacerAction<T>);
-                dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index } as ElementPlacerAction<T>);
+                wrappedDispatch({ type: 'PLACED_SET', element } as ElementPlacerAction<T>);
+                wrappedDispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index } as ElementPlacerAction<T>);
             },
         }),
-        [dispatch, onPaletteDrop],
+        [wrappedDispatch, onPaletteDrop],
     );
 
     // Register this placer's extension into the registry ref provided by the

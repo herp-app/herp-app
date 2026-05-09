@@ -1,14 +1,17 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation, IFieldWidget, IListResponse, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
 import type { IFormOverrides } from '../../../../components/forms/FormInterfaces';
-import { useMemo } from 'react';
+import type { FormActionRef } from '../../../../components/forms/FormAction';
+import { useMemo, useRef } from 'react';
 import { Box, Typography } from '@mui/material';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { getHid } from '../../../../utils/helper';
-import { useChange, useDesignerSave, useSavedSnapshot } from './DesignerSave';
+import { useDesignerSave } from './DesignerSave';
+import { useResolvedField, useResolvedWidget } from './useResolved';
 import { FieldEditContext, InputWidgetChooserButton, DisplayWidgetChooserButton } from './WidgetChooserButton';
 import ItemsChooserButton from './ItemsChooserButton';
+import ManageStructureButton from './ManageStructureButton';
 import DefaultValueOverride from './DefaultValueOverride';
 import type { WidgetTypeEntry } from '../forms/WidgetPreview';
 
@@ -51,7 +54,7 @@ export interface FieldEditProps {
 // Subset of field-settings that the editor surfaces. Mirrors the legacy
 // FieldEditPanel's `FIELDSETS` flattened.
 const ALLOWED_FIELDS = [
-    'label', 'description', 'reference', 'items', 'format',
+    'label', 'description', 'reference', 'items', 'fields', 'format',
     'defaultInputWidget', 'defaultDisplayWidget',
     'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique',
 ] as const;
@@ -61,10 +64,16 @@ const ALLOWED_FIELDS = [
 // section. Empty groups (no matching schema fields) are skipped.
 const IDENTITY_FIELDS = ['label', 'description', 'name', 'bundle'];
 const ITEMS_FIELDS = ['items'];
+const STRUCTURE_FIELDS = ['fields'];
 const WIDGET_FIELDS = ['defaultInputWidget', 'defaultDisplayWidget'];
 
 export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWidgets }: FieldEditProps) {
     const { pushChange } = useDesignerSave();
+    // Suppress `<FormAction>`'s default Save button — it has no submit
+    // wiring here (changes flow through `onChange` into DesignerSave) and
+    // would just sit there inert at the bottom of the form. Same pattern as
+    // FieldPreviewInputForm: passing any ref makes FormAction render null.
+    const formActionRef = useRef<FormActionRef>(null);
 
     // Skip backend fetches for tempHids and just-saved sim/synthetic hids —
     // those fields exist only in DesignerSave (pending changes or saved
@@ -74,23 +83,11 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
     const fieldQuery = useConfiguration<IField>(
         fieldProp || isTempHid || isSimHid ? undefined : `/fields/${hid}`,
     );
-    const savedField = useSavedSnapshot<IField>('field', hid);
-    const loadedField = fieldProp ?? fieldQuery.data ?? (savedField as IField | undefined);
-
-    // Live merged field — preloaded data + any pending DesignerSave change.
-    // Lets the editor reflect type/widget changes pushed via children
-    // (e.g. items-fieldType picker) without waiting for a save+reload. New
-    // fields (create-op only, no loadedField) source the field entirely from
-    // the change op.
-    const fieldChange = useChange('field', hid);
-    const field = useMemo<IField | undefined>(() => {
-        if (fieldChange?.kind === 'create') {
-            return { ...(fieldChange.data as IField), _hid: fieldChange.tempHid };
-        }
-        if (!loadedField) return undefined;
-        if (fieldChange?.kind !== 'update') return { ...loadedField, _hid: hid } as IField;
-        return { ...loadedField, ...(fieldChange.data as Partial<IField>), _hid: hid } as IField;
-    }, [loadedField, fieldChange, hid]);
+    const loadedFallback = fieldProp ?? fieldQuery.data;
+    // Single resolution path — change-set → savedSnapshot → loaded fallback.
+    // Builds the live-merged field for type/widget edits pushed via children
+    // (e.g. items-fieldType picker) without waiting for save+reload.
+    const field = useResolvedField(hid, loadedFallback);
 
     const fieldTypesQuery = useConfiguration<IFieldTypeInformation[]>('/fields/types');
     const fieldTypes = fieldTypesQuery.data ?? [];
@@ -100,6 +97,7 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
     }, [field, fieldTypes]);
 
     const isMultiple = field?.fieldType === 'multiple';
+    const hasSubFields = field?.fieldType === 'document' || field?.fieldType === 'block';
     const items: IField | undefined = isMultiple ? (field as IFieldMultiple).items : undefined;
 
     const schemaForForm = useMemo<ISchema>(() => {
@@ -133,32 +131,29 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
     //    atom stores a hid string after a chooser pick;
     //  - just-loaded fields usually also carry a hid string;
     //  - rare: an inline embedded widget object (legacy/preloaded shape).
-    // Resolution chain: inline > DesignerSave change op (covers temp hids
-    // from new widgets) > backend fetch (existing widgets only).
+    // Resolution chain via `useResolvedWidget`: change-set → saved snapshot
+    // → embedded inline shape (passed as fallback) → backend fetch.
     const parentInputRef = field?.defaultInputWidget;
     const parentInputRefHid = parentInputRef ? getHid(parentInputRef as Parameters<typeof getHid>[0]) : '';
-    const parentInputRefHasInlineType = !!parentInputRef
-        && typeof parentInputRef === 'object'
-        && 'widgetType' in parentInputRef
-        && !!(parentInputRef as IFieldWidget).widgetType;
-    const inputWidgetChange = useChange('inputWidget', parentInputRefHid);
+    const parentInputRefInline = useMemo<IFieldWidget | undefined>(() => {
+        if (parentInputRef && typeof parentInputRef === 'object'
+            && 'widgetType' in parentInputRef
+            && (parentInputRef as IFieldWidget).widgetType) {
+            return parentInputRef as IFieldWidget;
+        }
+        return undefined;
+    }, [parentInputRef]);
     const fetchedParentInputWidget = useConfiguration<IFieldWidget>(
         // Skip fetch for temp hids — those widgets only exist in DesignerSave.
-        parentInputRefHid && !parentInputRefHasInlineType && !parentInputRefHid.startsWith('__tmp_')
+        parentInputRefHid && !parentInputRefInline && !parentInputRefHid.startsWith('__tmp_')
             ? `/fieldWidgets/${parentInputRefHid}`
             : undefined,
     );
-    const resolvedInputWidget = useMemo<IFieldWidget | undefined>(() => {
-        if (parentInputRefHasInlineType) return parentInputRef as IFieldWidget;
-        if (inputWidgetChange?.kind === 'create') {
-            return { ...(inputWidgetChange.data as object), _hid: inputWidgetChange.tempHid } as IFieldWidget;
-        }
-        if (inputWidgetChange?.kind === 'update') {
-            return { ...(inputWidgetChange.data as object), _hid: inputWidgetChange.hid } as IFieldWidget;
-        }
-        if (fetchedParentInputWidget.data) return fetchedParentInputWidget.data;
-        return undefined;
-    }, [parentInputRef, parentInputRefHasInlineType, inputWidgetChange, fetchedParentInputWidget.data]);
+    const resolvedInputWidget = useResolvedWidget(
+        parentInputRefHid,
+        'input',
+        parentInputRefInline ?? fetchedParentInputWidget.data ?? undefined,
+    );
     const parentInputWidgetTypeHid = useMemo(() => {
         if (resolvedInputWidget?.widgetType) return getHid(resolvedInputWidget.widgetType);
         return null;
@@ -178,8 +173,11 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
             ...(isMultiple
                 ? ([[/^items$/, ItemsChooserButton]] as IFormOverrides['componentByPath'])!
                 : []),
+            ...(hasSubFields
+                ? ([[/^fields$/, ManageStructureButton]] as IFormOverrides['componentByPath'])!
+                : []),
         ],
-    }), [isMultiple]);
+    }), [isMultiple, hasSubFields]);
 
     const ctxValue = useMemo(() => {
         if (!field) return null;
@@ -244,6 +242,7 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
                     values={field as IValues}
                     onChange={handleChange}
                     overrides={overrides}
+                    actionRef={formActionRef}
                     // Remount on field switch — Form is schema-initial-only, so
                     // selecting a different field of the same fieldType would
                     // otherwise keep the previous field's atoms.
@@ -320,9 +319,12 @@ function buildFieldEditLayout(schema: ISchema): LayoutField {
 
     pushFieldset('identity', 'Identity', IDENTITY_FIELDS);
     pushFieldset('items', 'Items', ITEMS_FIELDS);
+    pushFieldset('structure', 'Structure', STRUCTURE_FIELDS);
     pushFieldset('widgets', 'Widgets', WIDGET_FIELDS);
 
-    const explicit = new Set<string>([...IDENTITY_FIELDS, ...ITEMS_FIELDS, ...WIDGET_FIELDS]);
+    const explicit = new Set<string>([
+        ...IDENTITY_FIELDS, ...ITEMS_FIELDS, ...STRUCTURE_FIELDS, ...WIDGET_FIELDS,
+    ]);
     const advancedNames = Object.keys(schema).filter((n) => !explicit.has(n) && hidByName[n]);
     pushCollapse('advanced', 'Advanced', advancedNames);
 

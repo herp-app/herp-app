@@ -53,6 +53,11 @@ function WidgetChooserButton(props: Props) {
     const { value, onChange, onBlur, field: settingsField, mode } = props;
     const ctx = useContext(FieldEditContext);
     const [open, setOpen] = useState(false);
+    // Layout-capable field types pull in the layout editor (Col 2) which
+    // needs more room. Other field types keep the default `lg` dialog so the
+    // widget chooser stays compact for simple cases.
+    const isLayoutCapableField = ctx?.field?.fieldType === 'document'
+        || ctx?.field?.fieldType === 'block';
 
     // The form atom for `defaultInputWidget` is typed as `string` in the
     // schema (it stores the chosen widget's hid). Resolve to the full widget
@@ -122,14 +127,25 @@ function WidgetChooserButton(props: Props) {
                 </Button>
             </Box>
 
-            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="lg" fullWidth>
+            <Dialog
+                open={open}
+                onClose={() => setOpen(false)}
+                // Document/block widgets pull in a full layout editor in Col 2,
+                // which needs significantly more room than a regular preview.
+                // Other field types stay at the standard `lg` width.
+                maxWidth={isLayoutCapableField ? false : 'lg'}
+                fullWidth={!isLayoutCapableField}
+                PaperProps={isLayoutCapableField
+                    ? { sx: { width: '80vw', height: '80vh', maxHeight: '80vh' } }
+                    : undefined}
+            >
                 <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                     <T>{mode === 'input' ? 'Select Input Widget' : 'Select Display Widget'}</T>
                     <IconButton size="small" onClick={() => setOpen(false)}>
                         <CloseIcon />
                     </IconButton>
                 </DialogTitle>
-                <DialogContent>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                     <WidgetSelector
                         hid={ctx.outerFieldHid}
                         mode={mode}

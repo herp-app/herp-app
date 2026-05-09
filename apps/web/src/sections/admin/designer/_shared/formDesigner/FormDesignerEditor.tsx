@@ -15,9 +15,9 @@ import type { SaveResult } from '../references';
 import type { PlacedField } from './types';
 import {
     LayoutDesignerCanvas,
-    LayoutDesignerBottomBar,
     LayoutDesignerSettings,
 } from '../LayoutDesigner';
+import { DeleteDropZone } from '../../layouts/LayoutDesignerBottomBar';
 import { useLayoutDesignerDispatch, useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
 import { LayoutPaletteItems } from '../LayoutPaletteItems';
 import FieldEdit from '../FieldEdit';
@@ -157,10 +157,19 @@ export function FormDesignerEditor({
                         <Tab value="fields" label="Fields" />
                         <Tab value="layout" label="Layout" />
                     </Tabs>
-                    <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
+                    {/* Tab-content area: FieldsPalette manages its own internal
+                        scroll (sticky sub-tabs + search); LayoutPaletteItems is
+                        a flat list, just wrap with overflow:auto. */}
+                    <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                         {tab === 'fields'
                             ? <FieldsPalette fields={entityFields} bundle={bundle} embeddedItems={embeddedItems} />
-                            : <LayoutPaletteItems />}
+                            : <Box sx={{ flexGrow: 1, overflow: 'auto' }}><LayoutPaletteItems /></Box>}
+                    </Box>
+                    {/* Delete drop zone — sticky at sidebar bottom; previously
+                        a full-width bar under the canvas. Compact placement
+                        keeps the canvas free for layout work. */}
+                    <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
+                        <DeleteDropZone />
                     </Box>
                 </Box>
 
@@ -176,11 +185,8 @@ export function FormDesignerEditor({
                             </Box>
                         }
                     >
-                        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
-                            <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
-                                <LayoutDesignerCanvas />
-                            </Box>
-                            <LayoutDesignerBottomBar />
+                        <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%' }}>
+                            <LayoutDesignerCanvas />
                         </Box>
                     </SidebarRight>
                 </Box>

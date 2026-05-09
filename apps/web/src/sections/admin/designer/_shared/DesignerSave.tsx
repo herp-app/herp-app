@@ -19,6 +19,7 @@ import {
     type SaveResult,
     ENDPOINTS,
     SAVE_ORDER,
+    collectRefs,
     rewriteRefs,
 } from './references';
 
@@ -233,8 +234,13 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
             const ops = snap[type];
             if (!ops) continue;
             const all = Object.values(ops);
+            // Within a group: creates → updates → deletes. Creates also
+            // need a topological pass — a `field:create` for a FieldDocument
+            // references its sub-fields' tempHids via `fields[]`, so those
+            // sub-field creates must POST first (so their realHids are in
+            // `tempToReal` by the time the parent runs through `rewriteRefs`).
             const ordered = [
-                ...all.filter((o) => o.kind === 'create'),
+                ...sortCreatesByDeps(all.filter((o) => o.kind === 'create'), type),
                 ...all.filter((o) => o.kind === 'update'),
                 ...all.filter((o) => o.kind === 'delete'),
             ];
@@ -347,6 +353,51 @@ function stripHid(data: unknown): unknown {
     if (data === null || typeof data !== 'object' || Array.isArray(data)) return data;
     const { _hid: _omit, ...rest } = data as Record<string, unknown>;
     return rest;
+}
+
+/**
+ * Topologically order the create-ops within a resource group so that a
+ * create whose data references another tempHid in the same group runs
+ * **after** the referenced create. Without this, e.g. a FieldDocument's
+ * `field:create` (whose `fields[]` carries sub-field tempHids) would POST
+ * before its sub-fields, leaving stale tempHid refs in the persisted
+ * document. Cycle-safe: any cycle is broken by skipping the back-edge.
+ */
+function sortCreatesByDeps(creates: ChangeOp[], type: ResourceType): ChangeOp[] {
+    if (creates.length <= 1) return creates;
+    const tempHidSet = new Set<string>();
+    for (const op of creates) {
+        if (op.kind === 'create') tempHidSet.add(op.tempHid);
+    }
+    const opByTempHid = new Map<string, ChangeOp>();
+    const depsByTempHid = new Map<string, Set<string>>();
+    for (const op of creates) {
+        if (op.kind !== 'create') continue;
+        opByTempHid.set(op.tempHid, op);
+        const refs = collectRefs(type, op.data);
+        const deps = new Set<string>();
+        for (const r of refs) {
+            if (r !== op.tempHid && tempHidSet.has(r)) deps.add(r);
+        }
+        depsByTempHid.set(op.tempHid, deps);
+    }
+    const sorted: ChangeOp[] = [];
+    const visited = new Set<string>();
+    const visiting = new Set<string>();
+    const visit = (tempHid: string): void => {
+        if (visited.has(tempHid) || visiting.has(tempHid)) return;
+        visiting.add(tempHid);
+        const deps = depsByTempHid.get(tempHid);
+        if (deps) for (const d of deps) visit(d);
+        visiting.delete(tempHid);
+        visited.add(tempHid);
+        const op = opByTempHid.get(tempHid);
+        if (op) sorted.push(op);
+    };
+    for (const op of creates) {
+        if (op.kind === 'create') visit(op.tempHid);
+    }
+    return sorted;
 }
 
 async function sendOp(
