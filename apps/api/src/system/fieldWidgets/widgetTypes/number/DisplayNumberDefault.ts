@@ -10,7 +10,7 @@ const DisplayNumberDefault: IFieldWidgetType = {
     name: "numberDefaultDisplay",
     label: "Number Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
     },
 };

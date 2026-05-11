@@ -11,7 +11,7 @@ const DisplayEnumerationMultipleTags: IFieldWidgetType = {
     label: "Tags",
     multiple: true,
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         colors: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

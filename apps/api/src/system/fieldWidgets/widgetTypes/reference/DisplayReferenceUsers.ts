@@ -11,7 +11,7 @@ const DisplayReferenceUsers: IFieldWidgetType = {
     label: "Reference Users Display",
     multiple: true,
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
         maxAvatars: {
             type: "field",

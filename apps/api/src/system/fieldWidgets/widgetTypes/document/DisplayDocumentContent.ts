@@ -10,7 +10,7 @@ const DisplayDocumentContent: IFieldWidgetType = {
     name: "documentDefaultContent",
     label: "Subfields in a Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
     }
 };
 

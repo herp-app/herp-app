@@ -1,13 +1,13 @@
-import type { FieldDisplayVariant, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import type { DisplayLabelMode, FieldDisplayVariant, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
 import FieldDisplay from '../../FieldDisplay';
-
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldMultipleDefaultConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
+    /** Field-specific: hide the inner item field's labels (cascaded via the
+     *  nested FieldDisplay's `display.displayLabel`). */
     hideItemsLabel?: boolean;
     sortable?: boolean;
     variant?: FieldDisplayVariant;
@@ -15,32 +15,39 @@ interface IFieldMultipleDefaultConfiguration extends IValues {
 
 function FieldMultipleDefault(props: IFieldsDisplayWidgetProps<Array<unknown>, IFieldMultiple, IFieldWidget<IFieldMultipleDefaultConfiguration>>) {
     const { value, field, display, widget } = props;
-    const variant = widget?.configuration?.variant ? widget.configuration.variant : "default";
-    
-    if (!value || (!Array.isArray(value) && !isOfType<IFieldMultiple>(field, "items"))) {
+    const labelMode = resolveDisplayLabel(widget, display);
+
+    if (!Array.isArray(value) && !isOfType<IFieldMultiple>(field, 'items')) {
         return null;
     }
+    const items = Array.isArray(value) ? value : [];
+    const hasValue = items.length > 0;
 
-    return <div>
-        <HtmlComment text="Display Widget: FieldMultipleDefault " />
-        {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <Typography 
-            variant={variant === "default" ? "body1" : variant}
-        >
-            <T>{field.label}</T>
-        </Typography>}
-        {value.map((val, index) =>(
-            <FieldDisplay 
-                key={index} 
-                field={field.items} 
-                display={{
-                    ...display,
-                    hideLabel: widget?.configuration?.hideItemsLabel ? true
-                        : display?.hideItemLabels ? true
-                        : false,
-                }} 
-                value={val}
-            />))}
-    </div>;
+    // Cascade for nested item displays: an explicit widget setting (or the
+    // display-level `hideItemLabels`) forces item labels off via the new
+    // `displayLabel: 'disable'` cascade key. Otherwise let item widgets
+    // resolve their own label modes against the parent display.
+    const hideItems = widget?.configuration?.hideItemsLabel === true
+        || display?.hideItemLabels === true;
+    const childDisplay = hideItems
+        ? { ...display, displayLabel: 'disable' as DisplayLabelMode }
+        : display;
+
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldMultipleDefault " />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                {items.map((val, index) => (
+                    <FieldDisplay
+                        key={index}
+                        field={field.items}
+                        display={childDisplay}
+                        value={val}
+                    />
+                ))}
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldMultipleDefault;

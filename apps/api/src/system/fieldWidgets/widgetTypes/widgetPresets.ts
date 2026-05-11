@@ -4,7 +4,9 @@ import type { IFieldNumber } from "../../fields/fields/FieldNumber.js";
 import type { ISchema } from "../../schemas/ISchema.js";
 
 interface IPresetTypes extends ISchema {
+    /** Boolean toggle for input widgets — display widgets use `displayLabel` instead. */
     hideLabel: IFieldBoolean;
+    displayLabel: IFieldEnumeration;
     displayVariant: IFieldEnumeration;
     maxStringLength: IFieldNumber;
 }
@@ -15,8 +17,24 @@ const widgetPreset: IPresetTypes = {
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         fieldType: "boolean",
         name: "hideLabel",
-        label: "Hide the Documents label?",
+        label: "Hide the label?",
         optional: true,
+    },
+    displayLabel: {
+        type: "field",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        fieldType: "enumeration",
+        name: "displayLabel",
+        label: "Display Label",
+        description: "How to show the label of the field",
+        items: {
+            disable: "Always hide Label",
+            above: "Always show Label above",
+            aboveHide: "Show Label above when value exists",
+            inline: "Always show Label inline",
+            inlineHide: "Show label inline when value exists",
+        },
+        defaultValue: "above",
     },
     displayVariant: {
         type: "field",

@@ -187,7 +187,7 @@ export default function userSystemConfiguration() {
             widgetType: "FieldWidgetType.61ee70a5399d147f6693b1ab",
             configuration: {
                 _hid: "FieldWidgetConfiguration.69efd80100000000000000b2",
-                hideLabel: true,
+                displayLabel: "disable",
                 colors: {
                     human: "#2E8BC4",
                     service: "#C46A2E",

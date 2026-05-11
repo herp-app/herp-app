@@ -1,54 +1,50 @@
-import type {IUser} from 'herp-types';
-import type { FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import type { IUser, DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Skeleton } from '@mui/material';
 import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
 import UserAvatar from '../../../user/UserAvatar';
 import { getHid, isOfType } from '../../../../utils/helper';
 import useContentById from '../../../../utils/useContentById';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldReferenceUserWidgetConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
     variant?: FieldDisplayVariant;
 }
 
 function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFieldReference, IFieldWidget<IFieldReferenceUserWidgetConfiguration>>) {
     const { value, field, display, widget: configuration } = props;
-    const variant = configuration?.configuration.variant ? configuration.configuration.variant : "default";
-    const {data: user} = useContentById<IUser>(value && !isOfType<IUser>(value, "_hid") ? getHid(value) : undefined, undefined, {staleTime: 1000 * 60 * 5});
-    
+    const labelMode = resolveDisplayLabel(configuration, display);
+    const { data: user } = useContentById<IUser>(
+        value && !isOfType<IUser>(value, '_hid') ? getHid(value) : undefined,
+        undefined,
+        { staleTime: 1000 * 60 * 5 },
+    );
+
     const reference = useMemo<IUser | undefined>(() => {
-        if (isOfType<IUser>(value, "_hid")) {
-            return value;
-        }
-        if (user) {
-            return user;
-        }
+        if (isOfType<IUser>(value, '_hid')) return value;
+        if (user) return user;
+        return undefined;
     }, [user, value]);
 
-    if (field.reference.type !== "Content__system__users") {
-        return <>This widget is only for User references</>
+    if (field.reference.type !== 'Content__system__users') {
+        return <>This widget is only for User references</>;
     }
 
-    if (!value) {
-        return null;
+    const hasValue = !!reference;
+
+    if (value && !reference) {
+        return <Skeleton variant="rectangular" width="100%" height={10} />;
     }
 
-    if (!reference) {
-        return <Skeleton variant="rectangular" width="100%" height={10}/>;
-    }
-
-    return <div>
-        <HtmlComment text="Display Widget: FieldReferenceUser " />
-        {!(display.hideLabel === true || configuration?.configuration?.hideLabel === true) && <Typography 
-            variant={variant === "default" ? "body1" : variant}
-        >
-            <T>{field.label}</T>:
-        </Typography>}
-        <UserAvatar user={reference} />
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldReferenceUser " />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                {reference && <UserAvatar user={reference} />}
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldReferenceUser;

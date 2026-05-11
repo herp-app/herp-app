@@ -67,7 +67,7 @@ export default function ViewTableRow(props: Props) {
                                     ? <FieldDisplay 
                                         value={row[entityFieldKey]}
                                         field={column.field}
-                                        display={{_hid: "", hideLabel: true, hideItemLabels: true}}
+                                        display={{_hid: "", displayLabel: "disable", hideItemLabels: true}}
                                         widget={column.field.defaultDisplayWidget}
                                     /> 
                                     : ""

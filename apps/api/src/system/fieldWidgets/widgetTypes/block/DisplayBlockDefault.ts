@@ -11,7 +11,7 @@ const DisplayBlockDefault: IFieldWidgetType = {
     label: "Blocks Label",
     description: "Shows the label of the selected block",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
     }
 };
 

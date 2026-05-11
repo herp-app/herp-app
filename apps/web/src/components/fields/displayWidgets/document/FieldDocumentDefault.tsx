@@ -1,4 +1,4 @@
-import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ILayout, ISchema, IValues, LayoutField } from 'herp-types';
+import type { DisplayLabelMode, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ILayout, ISchema, IValues, LayoutField } from 'herp-types';
 import { Typography } from '@mui/material';
 import React, { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
@@ -8,9 +8,10 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import T from '../../../translation/Translation';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
 import toStringifiedValue from '../toStringifiedValue';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
     layout?: {
         layout: string;
         slots: Array<{ slotId: string; element: string }>;
@@ -20,8 +21,8 @@ interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
 function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const widgets = useAtomValue(widgetsAtom);
+    const labelMode = resolveDisplayLabel(widget, display);
 
-    // Resolve the layout reference — may be a string HID or an already-populated object
     const wLayout = widget?.configuration?.layout;
     const layoutRef = wLayout?.layout;
     const layoutHid = typeof layoutRef === 'string' ? layoutRef
@@ -37,55 +38,51 @@ function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDo
         if (!layoutObj?.root) return undefined;
         return [{
             layout: layoutObj,
-            slots: wLayout.slots.map(s => ({ slotId: s.slotId, element: s.element })),
+            slots: wLayout.slots.map((s) => ({ slotId: s.slotId, element: s.element })),
         }];
     }, [wLayout, layoutRef, fetchedLayout]);
 
-    if (typeof value !== "object") {
+    if (typeof value !== 'object' || value === null) {
         return null;
     }
-
-    const showLabel = !(display.hideLabel === true || widget?.configuration?.hideLabel === true);
+    const hasValue = Object.keys(value).some((k) => !k.startsWith('_'));
 
     // When a layout is configured, render sub-fields via DisplayFieldsLayer
     if (widgetLayout) {
-        return <div>
-            <HtmlComment text="Display Widget: FieldDocumentDefault " />
-            {showLabel && <Typography variant="h6" component="h2">
-                <T>{field.label}</T>
-            </Typography>}
-            <DisplayFieldsLayer
-                schema={field.fields as ISchema}
-                layoutElementId={field._hid}
-                layouts={widgetLayout}
-                values={value}
-                display={display}
-            />
-        </div>;
+        return (
+            <div>
+                <HtmlComment text="Display Widget: FieldDocumentDefault " />
+                <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                    <DisplayFieldsLayer
+                        schema={field.fields as ISchema}
+                        layoutElementId={field._hid}
+                        layouts={widgetLayout}
+                        values={value}
+                        display={display}
+                    />
+                </FieldDisplayLabel>
+            </div>
+        );
     }
 
     // Fallback: render values as a string chain
     const output = Object.entries(value).map(([key, val]) => {
-        if (key.startsWith("_")) {
-            return undefined;
-        }
+        if (key.startsWith('_')) return undefined;
         const label = field.fields[key] && field.fields[key].label ? field.fields[key].label : key;
-        if (typeof val !== "object") {
-            return <React.Fragment key={key}><strong><T>{label}</T></strong>: {toStringifiedValue(val, field.fields[key], {widgets})} </React.Fragment>
+        if (typeof val !== 'object') {
+            return <React.Fragment key={key}><strong><T>{label}</T></strong>: {toStringifiedValue(val, field.fields[key], { widgets })} </React.Fragment>;
         }
-
         return undefined;
-    }).filter(item => item);
+    }).filter((item) => item);
 
-    return <div>
-        <HtmlComment text="Display Widget: FieldDocumentDefault " />
-        {showLabel && <Typography variant="h6" component="h2">
-            <T>{field.label}</T>
-        </Typography>}
-        <Typography variant="body1">
-            {output}
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldDocumentDefault " />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                <Typography variant="body1">{output}</Typography>
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldDocumentDefault;

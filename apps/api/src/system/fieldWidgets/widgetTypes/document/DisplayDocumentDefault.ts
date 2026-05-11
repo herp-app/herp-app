@@ -10,7 +10,7 @@ const DisplayDocumentDefault: IFieldWidgetType = {
     name: "documentDefaultDisplay",
     label: "Subfields as a string chain",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         layout: {
             _hid: "Field__document.627ccec6bfd48e6736526501",
             type: "field",

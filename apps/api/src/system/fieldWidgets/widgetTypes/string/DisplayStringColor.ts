@@ -1,4 +1,5 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayStringColor: IFieldWidgetType = {
     _hid: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e004",
@@ -8,6 +9,8 @@ const DisplayStringColor: IFieldWidgetType = {
     forFieldsOf: "Field__string",
     name: "stringColorDisplay",
     label: "String Color Display",
+    configurationSchema: {
+        displayLabel: widgetPreset.displayLabel,
+    },
 };
-
 export default DisplayStringColor;

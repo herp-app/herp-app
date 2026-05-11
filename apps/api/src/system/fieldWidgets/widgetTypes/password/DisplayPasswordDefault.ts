@@ -10,7 +10,7 @@ const DisplayPasswordDefault: IFieldWidgetType = {
     name: "passwordDefaultDisplay",
     label: "Password Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
     },
 };

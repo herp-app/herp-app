@@ -10,7 +10,7 @@ const DisplayBooleanDefault: IFieldWidgetType = {
     name: "booleanDefaultDisplay",
     label: "Boolean Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
     },
 };

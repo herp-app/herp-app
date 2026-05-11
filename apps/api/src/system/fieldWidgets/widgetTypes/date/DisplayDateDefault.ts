@@ -10,7 +10,7 @@ const DisplayDateDefault: IFieldWidgetType = {
     name: "dateDefaultDisplay",
     label: "Date Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
     },
 };

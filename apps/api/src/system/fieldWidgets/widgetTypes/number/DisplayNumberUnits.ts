@@ -1,4 +1,5 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayNumberUnits: IFieldWidgetType = {
     _hid: "FieldWidgetType.630c8446166a5cab617b5278",
@@ -9,6 +10,8 @@ const DisplayNumberUnits: IFieldWidgetType = {
     name: "units",
     label: "Units",
     configurationSchema: {
+        displayLabel: widgetPreset.displayLabel,
+        variant: widgetPreset.displayVariant,
         default: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

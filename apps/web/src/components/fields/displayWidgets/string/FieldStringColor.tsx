@@ -1,12 +1,12 @@
-import type { IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
+import { Box } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import * as Colors from '@mui/material/colors';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldStringColorDisplayConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
 }
 
 const muiColors = Colors as { [key: string]: { [key: string | number]: string } };
@@ -24,32 +24,33 @@ function resolveColorToHex(color: string | undefined | null, palette: { primary:
 function FieldStringColor(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldStringColorDisplayConfiguration>>) {
     const { value, field, display, widget } = props;
     const theme = useTheme();
-
-    if (!value) {
-        return null;
-    }
+    const labelMode = resolveDisplayLabel(widget, display);
+    const hasValue = !!value;
 
     const resolvedColor = resolveColorToHex(value, theme.palette);
 
-    return <div>
-        <HtmlComment text="Display Widget: FieldStringColor" />
-        <Typography component="span" variant="body1" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-            {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><strong><T>{field.label}</T>: </strong></>}
-            <Box
-                component="span"
-                sx={{
-                    display: 'inline-block',
-                    width: 20,
-                    height: 20,
-                    borderRadius: '50%',
-                    bgcolor: resolvedColor,
-                    border: '1px solid',
-                    borderColor: 'divider',
-                    verticalAlign: 'middle',
-                }}
-            />
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldStringColor" />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                {hasValue && (
+                    <Box
+                        component="span"
+                        sx={{
+                            display: 'inline-block',
+                            width: 20,
+                            height: 20,
+                            borderRadius: '50%',
+                            bgcolor: resolvedColor,
+                            border: '1px solid',
+                            borderColor: 'divider',
+                            verticalAlign: 'middle',
+                        }}
+                    />
+                )}
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldStringColor;

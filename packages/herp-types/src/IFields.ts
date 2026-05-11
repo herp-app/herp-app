@@ -64,8 +64,12 @@ export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, W
     updating?: boolean;
 }
 
+export type DisplayLabelMode = "disable" | "above" | "aboveHide" | "inline" | "inlineHide";
+
 export interface IFieldsDisplayDefaultConfiguration extends IValues {
-    hideLabel?: boolean;
+    /** Cascading default for every widget in this display. A widget's own
+     *  `configuration.displayLabel` (if set) overrides this. */
+    displayLabel?: DisplayLabelMode;
     hideItemLabels?: boolean;
 }
 

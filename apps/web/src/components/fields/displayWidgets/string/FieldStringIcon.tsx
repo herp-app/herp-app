@@ -1,27 +1,25 @@
-import type { IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import type { DisplayLabelMode, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import Icon from '../../../../ui/Icon';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldStringIconDisplayConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
 }
 
 function FieldStringIcon(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldStringIconDisplayConfiguration>>) {
     const { value, field, display, widget } = props;
+    const labelMode = resolveDisplayLabel(widget, display);
+    const hasValue = !!value;
 
-    if (!value) {
-        return null;
-    }
-
-    return <div>
-        <HtmlComment text="Display Widget: FieldStringIcon" />
-        <Typography component="span" variant="body1" sx={{ display: 'inline-flex', alignItems: 'center', gap: 0.5 }}>
-            {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><strong><T>{field.label}</T>: </strong></>}
-            <Icon>{value}</Icon>
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldStringIcon" />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                {hasValue && <Icon>{value}</Icon>}
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldStringIcon;

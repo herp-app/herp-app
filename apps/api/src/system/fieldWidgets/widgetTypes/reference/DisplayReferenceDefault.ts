@@ -10,7 +10,7 @@ const DisplayReferenceDefault: IFieldWidgetType = {
     name: "referenceDefaultDisplay",
     label: "Reference Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
         labelField: {
             type: "field",

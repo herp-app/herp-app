@@ -1,4 +1,5 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayStringIcon: IFieldWidgetType = {
     _hid: "FieldWidgetType.67ce1a01b3f4e7a1c0d5e002",
@@ -8,6 +9,8 @@ const DisplayStringIcon: IFieldWidgetType = {
     forFieldsOf: "Field__string",
     name: "stringIconDisplay",
     label: "String Icon Display",
+    configurationSchema: {
+        displayLabel: widgetPreset.displayLabel,
+    },
 };
-
 export default DisplayStringIcon;

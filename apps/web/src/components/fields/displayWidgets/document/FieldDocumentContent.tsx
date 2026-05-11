@@ -1,30 +1,32 @@
-import type { IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Typography } from '@mui/material';
+import type { DisplayLabelMode, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { useAtomValue } from 'jotai';
 import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
-import T from '../../../translation/Translation';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldDocumentContentWidgetConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
 }
 
 function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentContentWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const { layouts } = useAtomValue(displayStateAtom);
+    const labelMode = resolveDisplayLabel(widget, display);
 
-    if (typeof value !== "object") {
+    if (typeof value !== 'object') {
         return null;
     }
+    const hasValue = !!value && Object.keys(value).some((k) => !k.startsWith('_'));
 
-    return <div>
-        <HtmlComment text="Display Widget: FieldDocumentContent" />
-        {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <Typography variant="h6" component="h2">
-            <T>{field.label}</T>
-        </Typography>}
-        <DisplayFieldsLayer schema={field.fields} values={value} layouts={layouts} layoutElementId={field._hid} />
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldDocumentContent" />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                <DisplayFieldsLayer schema={field.fields} values={value} layouts={layouts} layoutElementId={field._hid} />
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldDocumentContent;

@@ -1,16 +1,19 @@
 import type { Unit } from '../../inputWidgets/number/FieldNumberUnits';
 import type { toStringConversion } from '../toStringifiedValue';
-import type { IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { DisplayLabelMode, FieldDisplayVariant, IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import { useAtomValue } from 'jotai';
 import { widgetsAtom } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T, {t} from '../../../translation/Translation';
+import { t } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldNumberUnitsConfiguration extends IValues {
     default: string;
-    units: Array<Unit>
+    units: Array<Unit>;
+    displayLabel?: DisplayLabelMode;
+    variant?: FieldDisplayVariant;
 }
 
 const toStringUnits: toStringConversion = (value, field, {widgets}) => {
@@ -47,22 +50,27 @@ function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber,
     const { value, field, display, widget } = props;
     const widgets = useAtomValue(widgetsAtom);
 
-    if (!value) {
-        return null;
-    }
-    
-    return <div>
-        <HtmlComment text="Display Widget: FieldNumberUnits" />
-        <Typography >
-            {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><T>{field.label}</T>: </>}
+    const variant = widget?.configuration?.variant ?? 'default';
+    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const labelMode = resolveDisplayLabel(widget, display);
 
-            {field?.options?.prefix && field.options.prefix} 
-             {toStringUnits(value, field, {widgets})}
-
-            {field?.options?.suffix && field.options.suffix} 
-
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldNumberUnits" />
+            <FieldDisplayLabel
+                field={field}
+                hasValue={value !== undefined && value !== null && value !== ''}
+                mode={labelMode}
+                inlineVariant={effectiveVariant}
+            >
+                <Typography variant={effectiveVariant} component="span">
+                    {field?.options?.prefix && field.options.prefix}
+                    {value !== undefined && value !== null && value !== '' ? toStringUnits(value, field, { widgets }) : ''}
+                    {field?.options?.suffix && field.options.suffix}
+                </Typography>
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldNumberUnits;

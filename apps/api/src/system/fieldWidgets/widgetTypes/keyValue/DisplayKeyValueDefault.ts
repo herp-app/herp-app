@@ -11,7 +11,7 @@ const DisplayKeyValueDefault: IFieldWidgetType = {
     label: "Key Value Default Display",
     description: "Displays key-value pairs",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
     },
 };
 
