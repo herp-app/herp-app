@@ -30,8 +30,8 @@ import {
     type LayoutElementType,
     ELEMENT_TYPE_LABELS,
 } from './LayoutDesignerContext';
-import { HistoryProvider } from '../_shared/HistoryProvider';
-import { useDesignerHistoryShortcuts } from '../_shared/useDesignerDnd';
+import { HistoryProvider } from '../_shared/history/HistoryProvider';
+import { useDesignerHistoryShortcuts } from '../_shared/layout/useDesignerDnd';
 import LayoutDesignerCanvas from './LayoutDesignerCanvas';
 import LayoutDesignerSidebar, { LayoutDesignerPaletteSidebar } from './LayoutDesignerSidebar';
 import LayoutDesignerBottomBar from './LayoutDesignerBottomBar';

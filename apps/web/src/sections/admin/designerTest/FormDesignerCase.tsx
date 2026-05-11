@@ -2,8 +2,8 @@ import { useState } from 'react';
 import { Autocomplete, Box, Button, TextField, Typography } from '@mui/material';
 import type { IForm } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
-import FormDesigner from '../designer/_shared/FormDesigner';
-import type { SaveAction } from '../designer/_shared/DesignerSaveModal';
+import FormDesigner from '../designer/forms/FormDesigner';
+import type { SaveAction } from '../designer/_shared/save/DesignerSaveModal';
 import { unwrapList, type ListResponse } from './listResponse';
 
 const exampleSaveActions: SaveAction[] = [

@@ -3,8 +3,8 @@ import React, { useContext, useEffect, useMemo } from 'react';
 import { produce } from 'immer';
 import _ from 'lodash';
 import { buildHistoryReducer, type IHistoryState as IHistoryStateShared } from '../../../../utils/jotai';
-import { createScopedReducerStore } from '../_shared/createScopedReducerStore';
-import { useHistory } from '../_shared/HistoryProvider';
+import { createScopedReducerStore } from '../_shared/history/createScopedReducerStore';
+import { useHistory } from '../_shared/history/HistoryProvider';
 
 // ── Types ─────────────────────────────────────────────────────────────
 

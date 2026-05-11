@@ -7,8 +7,8 @@ import {
     useChanges,
     useDesignerSave,
     type DesignerSaveRef,
-} from '../designer/_shared/DesignerSave';
-import { newTempHid } from '../designer/_shared/references';
+} from '../designer/_shared/save/DesignerSave';
+import { newTempHid } from '../designer/_shared/save/references';
 import { unwrapList, type ListResponse } from './listResponse';
 
 /**

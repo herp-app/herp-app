@@ -2,8 +2,8 @@ import { useRef, useState } from 'react';
 import { Autocomplete, Box, Button, TextField, Typography } from '@mui/material';
 import type { IField } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
-import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/DesignerSave';
-import FieldEdit from '../designer/_shared/FieldEdit';
+import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/save/DesignerSave';
+import FieldEdit from '../designer/_shared/field/FieldEdit';
 import { unwrapList, type ListResponse } from './listResponse';
 
 /**

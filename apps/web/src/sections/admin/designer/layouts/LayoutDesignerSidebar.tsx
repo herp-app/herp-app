@@ -3,7 +3,7 @@ import { useCallback, useMemo, useRef } from 'react';
 import { Box, Divider, Typography, IconButton, Tooltip } from '@mui/material';
 import { useDraggable } from '@dnd-kit/core';
 import TuneIcon from '@mui/icons-material/Tune';
-import { DesignerHistoryButtons } from '../_shared/DesignerHistoryButtons';
+import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';

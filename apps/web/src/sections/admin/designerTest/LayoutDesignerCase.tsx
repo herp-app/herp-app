@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 import { Box, Button, FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material';
 import type { ILayout } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
-import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/DesignerSave';
-import { HistoryProvider } from '../designer/_shared/HistoryProvider';
-import LayoutDesigner from '../designer/_shared/LayoutDesigner';
+import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/save/DesignerSave';
+import { HistoryProvider } from '../designer/_shared/history/HistoryProvider';
+import LayoutDesigner from '../designer/_shared/layout/LayoutDesigner';
 import { unwrapList, type ListResponse } from './listResponse';
 
 const NEW_OPTION = '__new';

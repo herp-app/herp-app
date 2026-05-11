@@ -5,16 +5,16 @@ import {
 import { useDraggable } from '@dnd-kit/core';
 import type { ILayout } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
-import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/DesignerSave';
-import { HistoryProvider } from '../designer/_shared/HistoryProvider';
+import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/save/DesignerSave';
+import { HistoryProvider } from '../designer/_shared/history/HistoryProvider';
 import LayoutDesigner, {
     LayoutDesignerCanvas,
     LayoutDesignerBottomBar,
     LayoutDesignerSettings,
-} from '../designer/_shared/LayoutDesigner';
-import { LayoutPaletteItems } from '../designer/_shared/LayoutPaletteItems';
-import { DesignerHistoryButtons } from '../designer/_shared/DesignerHistoryButtons';
-import ElementPlacer, { useElementPlacer, type IPlacedElement } from '../designer/_shared/ElementPlacer';
+} from '../designer/_shared/layout/LayoutDesigner';
+import { LayoutPaletteItems } from '../designer/_shared/layout/LayoutPaletteItems';
+import { DesignerHistoryButtons } from '../designer/_shared/history/DesignerHistoryButtons';
+import ElementPlacer, { useElementPlacer, type IPlacedElement } from '../designer/_shared/layout/ElementPlacer';
 import SidebarRight from '../../../ui/SidebarRight';
 import { unwrapList, type ListResponse } from './listResponse';
 
