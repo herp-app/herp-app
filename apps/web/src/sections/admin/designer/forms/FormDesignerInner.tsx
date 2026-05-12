@@ -8,6 +8,7 @@ import { useHistory } from '../_shared/history/HistoryProvider';
 import { type FieldTypes } from '../../fields/fieldsEmptyData';
 import { createNewSubField } from '../_shared/save/subFieldFactory';
 import { collectTempCreatesToCancel } from '../_shared/save/cancelTempCreates';
+import { newTempHid } from '../_shared/save/references';
 import { useSelection } from '../_shared/SelectionContext';
 import LayoutDesigner from '../_shared/layout/LayoutDesigner';
 import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
@@ -16,6 +17,7 @@ import { FormDesignerEditor } from './FormDesignerEditor';
 import { FormSync } from './FormSync';
 import { EntityFieldsSync } from './EntityFieldsSync';
 import type { EmbeddedLayout, PlacedField } from '../_shared/layout/placedField';
+import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -57,6 +59,19 @@ export function FormDesignerInner({
     // (its `key` is keyed off `hid`), and ElementPlacer remaps slot
     // assignments to the new slot ids automatically (REMAP_SLOTS).
     const [chosenLayout, setChosenLayout] = useState<ILayout | undefined>(mainLayout);
+    // A freshly-created form has no layouts yet — without seeding the
+    // designer would render the empty "Form has no main layout to edit"
+    // fallback. Auto-pick the One Column template once `/layouts` resolves
+    // so the user lands on a workable canvas. FormSync then emits a
+    // `form:update` ChangeOp tying the form to this layout on the next save.
+    useEffect(() => {
+        if (chosenLayout) return;
+        if (mainLayout) return;
+        if (templates.length === 0) return;
+        const fallback = templates.find((t) => String(t._hid) === DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID)
+            ?? templates[0];
+        if (fallback) setChosenLayout(fallback);
+    }, [chosenLayout, mainLayout, templates]);
     const chosenLayoutHid = chosenLayout?._hid ? String(chosenLayout._hid) : undefined;
     const chosenIsTemplate = !!chosenLayout?.template;
 
@@ -83,6 +98,44 @@ export function FormDesignerInner({
         });
         setChosenLayout(next);
     }, [history]);
+
+    /**
+     * Custom-layout pick from the chooser. When the form already owns a
+     * non-template main layout, just switch back to it. Otherwise fork the
+     * currently-shown template's root into a fresh editable layout doc and
+     * push it as a `layout:create` ChangeOp — FormSync then ties the form
+     * to the new layout on save. Without this fork, "Custom" on a new form
+     * (or on a form referencing a template) would just reset chosenLayout
+     * to `mainLayout` (undefined), the auto-seed effect would re-template
+     * it, and the structural palette in the Layout tab would stay locked.
+     */
+    const handleSelectCustom = useCallback(() => {
+        // Already on a custom layout (template !== true) — nothing to do.
+        if (chosenLayoutRef.current && !chosenLayoutRef.current.template) return;
+        // Form has its own saved custom layout — switch back to it.
+        if (mainLayout && !mainLayout.template) {
+            setChosenLayoutWithHistory(mainLayout);
+            return;
+        }
+        // Fork the current template (or empty fallback) into a new layout doc.
+        const seedRoot = chosenLayoutRef.current?.root
+            ?? { id: 'root', layout: 'stack', gap: 'md', elements: [{ slot: { id: 'main' } }] };
+        const tempHid = newTempHid('layout');
+        const customLayout = {
+            _hid: tempHid,
+            type: 'layout' as const,
+            bundle: form.bundle,
+            name: `${form.name}Layout`,
+            label: `${form.label} Layout`,
+            root: seedRoot,
+            template: false,
+        } as unknown as ILayout;
+        pushChange({
+            type: 'layout',
+            op: { kind: 'create', tempHid, data: customLayout as unknown as IValues },
+        });
+        setChosenLayoutWithHistory(customLayout);
+    }, [mainLayout, setChosenLayoutWithHistory, form.bundle, form.name, form.label, pushChange]);
 
     // Entity fields keyed by hid for lookup. Drives both the palette and the
     // initial placement seed.
@@ -160,9 +213,14 @@ export function FormDesignerInner({
                 new Set(Object.keys(liveEntityFields)),
             );
             if (!made) return;
-            const { tempHid, data: newField } = made;
+            const { tempHid, data: newField, extraChanges } = made;
 
-            // 1. Push the new field document. The entity-fields auto-sync
+            // 1. Push companion creates first (e.g. `items` of a new
+            //    FieldMultiple) so DesignerSave's topo-sort can save them
+            //    before the parent which references them by tempHid.
+            for (const extra of extraChanges) pushChange(extra);
+
+            // 2. Push the new field document. The entity-fields auto-sync
             //    effect picks this up and updates the entity reference under
             //    the field's current name (so subsequent renames re-key it).
             pushChange({
@@ -232,7 +290,7 @@ export function FormDesignerInner({
     }
 
     return (
-        <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout}>
+        <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
@@ -273,7 +331,7 @@ export function FormDesignerInner({
                     templates={templates}
                     currentTemplateHid={chosenIsTemplate ? chosenLayoutHid : undefined}
                     onSelectTemplate={(template) => setChosenLayoutWithHistory(template)}
-                    onSelectCustom={() => setChosenLayoutWithHistory(mainLayout)}
+                    onSelectCustom={handleSelectCustom}
                     saveActions={saveActions}
                 />
             </ElementPlacer>

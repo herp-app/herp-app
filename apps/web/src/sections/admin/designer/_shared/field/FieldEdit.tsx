@@ -50,26 +50,42 @@ export interface FieldEditProps {
      *  with a lock icon. Set by a parent multiple-field whose chosen widget
      *  is a combined-multi (it owns rendering for the items widget). */
     lockWidgets?: boolean;
+    /** Editor context: `'input'` (FormDesigner, default) surfaces the full
+     *  field-settings form. `'display'` (DisplayDesigner) trims the form to
+     *  read-only `name` + `description`, the `items` sub-editor (for multiple
+     *  fields), and only the `defaultDisplayWidget` chooser. */
+    mode?: 'input' | 'display';
 }
 
 // Subset of field-settings that the editor surfaces. Mirrors the legacy
 // FieldEditPanel's `FIELDSETS` flattened.
-const ALLOWED_FIELDS = [
+const ALLOWED_FIELDS_INPUT = [
     'label', 'description', 'reference', 'items', 'fields', 'format',
     'defaultInputWidget', 'defaultDisplayWidget',
     'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique',
+] as const;
+
+// Display mode (DisplayDesigner sidebar): the user can only inspect basic
+// identity + adjust the display widget. `items` survives so multiple-fields
+// keep their item-widget editor.
+const ALLOWED_FIELDS_DISPLAY = [
+    'label', 'description', 'items', 'defaultDisplayWidget',
 ] as const;
 
 // Hardcoded fieldset layout. Identity / Items / Widgets are rendered as
 // fieldsets, in that order; everything else lands in a collapsed "Advanced"
 // section. Empty groups (no matching schema fields) are skipped.
 const IDENTITY_FIELDS = ['label', 'description', 'name', 'bundle'];
+const IDENTITY_FIELDS_DISPLAY = ['label', 'description'];
 const ITEMS_FIELDS = ['items'];
 const STRUCTURE_FIELDS = ['fields'];
 const REFERENCE_FIELDS = ['reference'];
 const WIDGET_FIELDS = ['defaultInputWidget', 'defaultDisplayWidget'];
+const WIDGET_FIELDS_DISPLAY = ['defaultDisplayWidget'];
+// Disabled in display mode — read-only inspection.
+const DISPLAY_DISABLED_FIELDS = new Set<string>(['label', 'description']);
 
-export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWidgets }: FieldEditProps) {
+export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWidgets, mode = 'input' }: FieldEditProps) {
     const { pushChange } = useDesignerSave();
     // Suppress `<FormAction>`'s default Save button — it has no submit
     // wiring here (changes flow through `onChange` into DesignerSave) and
@@ -105,17 +121,25 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
 
     const schemaForForm = useMemo<ISchema>(() => {
         if (!fieldTypeInfo?.schema) return {};
-        const allow = new Set<string>(ALLOWED_FIELDS);
+        const allow = new Set<string>(mode === 'display' ? ALLOWED_FIELDS_DISPLAY : ALLOWED_FIELDS_INPUT);
         const out: ISchema = {};
         for (const [k, sub] of Object.entries(fieldTypeInfo.schema)) {
-            if (allow.has(k)) out[k] = sub;
+            if (!allow.has(k)) continue;
+            // Display mode flags `name` and `description` as read-only —
+            // they're shown for context but the user shouldn't edit them
+            // from the placement-level sidebar.
+            if (mode === 'display' && DISPLAY_DISABLED_FIELDS.has(k)) {
+                out[k] = { ...sub, disabled: true } as IField;
+            } else {
+                out[k] = sub;
+            }
         }
         return out;
-    }, [fieldTypeInfo]);
+    }, [fieldTypeInfo, mode]);
 
     const layouts = useMemo<LayoutField>(
-        () => buildFieldEditLayout(schemaForForm),
-        [schemaForForm],
+        () => buildFieldEditLayout(schemaForForm, mode),
+        [schemaForForm, mode],
     );
 
     // Combined-multi widgets — registered for the items field type with
@@ -273,7 +297,7 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
  * Each group wraps a single slot inside one fieldset (or collapse for the
  * Advanced section); all fields in the group are assigned to that slot.
  */
-function buildFieldEditLayout(schema: ISchema): LayoutField {
+function buildFieldEditLayout(schema: ISchema, mode: 'input' | 'display'): LayoutField {
     const hidByName: Record<string, string> = {};
     for (const [name, f] of Object.entries(schema)) {
         if (f._hid) hidByName[name] = String(f._hid);
@@ -323,18 +347,27 @@ function buildFieldEditLayout(schema: ISchema): LayoutField {
         for (const name of available) slots.push({ slotId, element: hidByName[name] });
     };
 
-    pushFieldset('identity', 'Identity', IDENTITY_FIELDS);
-    pushFieldset('items', 'Items', ITEMS_FIELDS);
-    pushFieldset('structure', 'Structure', STRUCTURE_FIELDS);
-    pushFieldset('reference', 'Reference', REFERENCE_FIELDS);
-    pushFieldset('widgets', 'Widgets', WIDGET_FIELDS);
+    if (mode === 'display') {
+        // Trimmed editor for the DisplayDesigner sidebar: read-only identity,
+        // items sub-editor for multiples, display widget only. No structure /
+        // reference / advanced sections.
+        pushFieldset('identity', 'Identity', IDENTITY_FIELDS_DISPLAY);
+        pushFieldset('items', 'Items', ITEMS_FIELDS);
+        pushFieldset('widgets', 'Widget', WIDGET_FIELDS_DISPLAY);
+    } else {
+        pushFieldset('identity', 'Identity', IDENTITY_FIELDS);
+        pushFieldset('items', 'Items', ITEMS_FIELDS);
+        pushFieldset('structure', 'Structure', STRUCTURE_FIELDS);
+        pushFieldset('reference', 'Reference', REFERENCE_FIELDS);
+        pushFieldset('widgets', 'Widgets', WIDGET_FIELDS);
 
-    const explicit = new Set<string>([
-        ...IDENTITY_FIELDS, ...ITEMS_FIELDS, ...STRUCTURE_FIELDS,
-        ...REFERENCE_FIELDS, ...WIDGET_FIELDS,
-    ]);
-    const advancedNames = Object.keys(schema).filter((n) => !explicit.has(n) && hidByName[n]);
-    pushCollapse('advanced', 'Advanced', advancedNames);
+        const explicit = new Set<string>([
+            ...IDENTITY_FIELDS, ...ITEMS_FIELDS, ...STRUCTURE_FIELDS,
+            ...REFERENCE_FIELDS, ...WIDGET_FIELDS,
+        ]);
+        const advancedNames = Object.keys(schema).filter((n) => !explicit.has(n) && hidByName[n]);
+        pushCollapse('advanced', 'Advanced', advancedNames);
+    }
 
     return [{
         layout: {

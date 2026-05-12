@@ -1,6 +1,6 @@
-import type { IField } from 'herp-types';
+import type { IField, IFieldMultiple, IValues } from 'herp-types';
 import getFieldDataEmpty, { type FieldTypes } from '../../../fields/fieldsEmptyData';
-import { newTempHid, type TempHid } from './references';
+import { newTempHid, type DesignerChange, type TempHid } from './references';
 
 /**
  * Allocate a fresh sub-field IField with a unique key + tempHid. Used
@@ -13,12 +13,20 @@ import { newTempHid, type TempHid } from './references';
  *   factory appends a numeric suffix until the name is unique.
  * - `_hid` is a freshly-generated tempHid in the `__tmp_field_*` namespace
  *   so DesignerSave's reference rewriter can swap it on save.
+ *
+ * `extraChanges`: when the new field embeds a sub-field that must itself
+ * become a separate backend resource (e.g. `multiple.items`), the factory
+ * also returns a `field:create` ChangeOp for that sub-resource. Callers
+ * MUST push these alongside the main create — otherwise the embedded
+ * `items` would be sent with its tempHid on the wire but no matching
+ * field record on the backend, and any later `field:update` against that
+ * hid (from ItemsChooserButton / nested FieldEdit) would 404.
  */
 export function createNewSubField(
     fieldType: FieldTypes,
     bundle: string,
     taken: Set<string>,
-): { tempHid: TempHid; key: string; data: IField } | undefined {
+): { tempHid: TempHid; key: string; data: IField; extraChanges: DesignerChange[] } | undefined {
     const empty = getFieldDataEmpty(fieldType, bundle);
     if (!empty) return undefined;
     let key = empty.name;
@@ -34,5 +42,27 @@ export function createNewSubField(
         name: key,
         label: suffix > 1 ? `${empty.label} ${suffix}` : empty.label,
     } as IField;
-    return { tempHid, key, data };
+
+    const extraChanges: DesignerChange[] = [];
+
+    // FieldMultiple seeds with an embedded `items` IField — getFieldDataEmpty
+    // ships it with a hardcoded `_hid: "multipleString"` that's neither a
+    // real backend hid nor a designer tempHid. Promote it to a real tempHid
+    // and emit a parallel `field:create` so the items becomes a first-class
+    // field record (DesignerSave POSTs it first, then rewrites parent.items
+    // to the resolved real hid via the `items` flatten path).
+    if (fieldType === 'multiple') {
+        const seedItems = (data as IFieldMultiple).items;
+        if (seedItems && typeof seedItems === 'object') {
+            const itemsTempHid = newTempHid('field');
+            const itemsData = { ...(seedItems as IField), _hid: itemsTempHid } as IField;
+            (data as IFieldMultiple).items = itemsData;
+            extraChanges.push({
+                type: 'field',
+                op: { kind: 'create', tempHid: itemsTempHid, data: itemsData as unknown as IValues },
+            });
+        }
+    }
+
+    return { tempHid, key, data, extraChanges };
 }

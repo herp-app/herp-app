@@ -92,8 +92,13 @@ export interface ReferenceLocation {
 
 export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
     field: [
-        { path: 'defaultInputWidget', refType: 'inputWidget' },
-        { path: 'defaultDisplayWidget', refType: 'displayWidget' },
+        // Embedded widget references travel as full IFieldWidget objects in
+        // memory (FieldEdit reads `defaultInputWidget.label` etc. for the
+        // chooser button preview), but the API expects a hid string on
+        // field POST/PUT. `flatten: true` collapses the embedded object to
+        // its `_hid` at the wire boundary.
+        { path: 'defaultInputWidget', refType: 'inputWidget', flatten: true },
+        { path: 'defaultDisplayWidget', refType: 'displayWidget', flatten: true },
         // FieldDocument / FieldBlock embed sub-fields under `fields` (ISchema,
         // an Object-record of IField). Sub-fields are first-class field
         // resources; the embedded copies carry their own widget refs and
@@ -119,7 +124,12 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // Entity reference (sent as hid string by FormSync).
         { path: 'entity', refType: 'entity' },
     ],
-    display: [{ path: 'layoutHid', refType: 'layout' }],
+    display: [
+        { path: 'layoutHid', refType: 'layout' },
+        { path: 'layouts[].layout', refType: 'layout' },
+        { path: 'layouts[].slots[].element', refType: 'field' },
+        { path: 'entity', refType: 'entity' },
+    ],
     entity: [{ path: 'fields[]', refType: 'field', recursive: true, flatten: true }],
 };
 

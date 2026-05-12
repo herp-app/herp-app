@@ -12,18 +12,22 @@ import SectionHeader from "../../../../ui/section/SectionHeader";
 import useConfiguration from "../../../../utils/useConfiguration";
 import Axios from "axios";
 import Config from "../../../../Config";
-import useMenuItem from "../../../../components/menus/useMenuItem";
+import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
-import { useDataContextById, useDataContextSet } from "../../../../app/dataContext/DataContext";
+import { useDataContextById } from "../../../../app/dataContext/DataContext";
 
+/** Create form for a Form. After save, navigates to `formDesigner` for the
+ *  newly created form. Mirrors `DisplayCreateForm`: passes the new form as
+ *  `item` to `go(menu, item)` so `useTabNavigate` sets the contentId
+ *  synchronously with the navigation — calling `go(menu)` first + setting the
+ *  contentId separately would lose it on the route bridge. */
 export default function FormCreateForm() {
     const t = useT();
     const {data: schemaLoaded } = useConfiguration<{schema: ISchema}>("/forms/schema");
     const formRef = useRef<FormActionRef>(null);
-    const {go} = useMenuItem(getAdminMenu("formDesigner"));
-    const [, setContentId] = useDataContextSet("contentId");
+    const { go } = useTabNavigate();
     const adminContext = useDataContextById<IDataContextAdmin>("admin");
-    
+
     if (!schemaLoaded) {
         return <LoadingConfiguration />
     }
@@ -64,9 +68,8 @@ export default function FormCreateForm() {
                     try {
                         const newForm = await Axios.post<IValues>(`${Config.backend_uri}/forms`, formToSave);
 
-                        if (newForm?.data) {
-                            setContentId({contentId: newForm.data._hid});
-                            go();
+                        if (newForm?.data?._hid) {
+                            go(getAdminMenu("formDesigner"), { _hid: newForm.data._hid.toString() });
                         }
                     } catch (e) {
                         console.log("Error creating a form", formToSave);
@@ -76,5 +79,5 @@ export default function FormCreateForm() {
             />
         </SectionContent>
     </Section>
-    
+
 }

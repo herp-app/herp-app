@@ -1,10 +1,14 @@
 import type { IField, ILayout } from 'herp-types';
-import { Box, Button, IconButton, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import { Box, Button, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
+import T from '../../../../components/translation/Translation';
 import SaveIcon from '@mui/icons-material/Save';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import { useCallback, useState } from 'react';
 import { queryClient } from '../../../../Initializer';
+import Section from '../../../../ui/section/Section';
+import SectionHeader from '../../../../ui/section/SectionHeader';
+import SectionContent from '../../../../ui/section/SectionContent';
 import SidebarRight from '../../../../ui/SidebarRight';
 import { useChanges } from '../_shared/save/DesignerSave';
 import { useSelection } from '../_shared/SelectionContext';
@@ -16,6 +20,7 @@ import type { PlacedField, EmbeddedLayout } from '../_shared/layout/placedField'
 import {
     LayoutDesignerCanvas,
     LayoutDesignerSettings,
+    useLayoutDesignerEditable,
 } from '../_shared/layout/LayoutDesigner';
 import { DeleteDropZone } from '../layouts/LayoutDesignerBottomBar';
 import { useLayoutDesignerDispatch, useLayoutDesignerState } from '../layouts/LayoutDesignerContext';
@@ -25,8 +30,9 @@ import { FieldsPalette } from '../_shared/field/FieldsPalette';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
 
 /**
- * Top-bar (form label + advanced toggle + undo/redo) and three-pane editor
- * (left palette tabs · center canvas · right context-aware sidebar).
+ * Form Designer editor UI. Section header with title + actions (layout
+ * chooser / advanced / history / save) plus three-pane body (left palette
+ * tabs · center canvas · right context-aware sidebar).
  *
  * Sidebar resolution: `selectedPath` (LayoutDesigner) wins over
  * `selection.fieldHid` (FormDesigner) — clicking a layout element switches
@@ -50,6 +56,7 @@ export function FormDesignerEditor({
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
+    const layoutEditable = useLayoutDesignerEditable();
     const layoutDispatch = useLayoutDesignerDispatch();
     const [tab, setTab] = useState<'fields' | 'layout'>('fields');
     const [layoutChooserOpen, setLayoutChooserOpen] = useState(false);
@@ -58,9 +65,6 @@ export function FormDesignerEditor({
     const hasChanges = pendingChanges.length > 0;
     const placer = useElementPlacer<PlacedField>();
 
-    // After a successful save: walk the temp→real hid map from the results,
-    // remap any placement still keyed by a tempHid, and invalidate the form
-    // query so the canvas picks up the freshly persisted entity fields.
     const handleSaveSuccess = useCallback((results: SaveResult[]) => {
         const tempToReal = new Map<string, string>();
         for (const r of results) {
@@ -78,118 +82,128 @@ export function FormDesignerEditor({
                 }
             }
         }
-        // Invalidate the form's React-Query cache so useConfiguration in the
-        // FormDesignerLoader refetches with the persistent entity/layout.
         queryClient.invalidateQueries();
     }, [placer]);
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', m: -2 }}>
-            <Box
-                sx={{
-                    display: 'flex', alignItems: 'center', gap: 1,
-                    px: 2, py: 1, borderBottom: 1, borderColor: 'divider',
-                    bgcolor: 'background.paper',
-                }}
-                onMouseDown={(e) => e.stopPropagation()}
-            >
-                <Typography variant="body2">{formLabel}</Typography>
-                <Box sx={{ flexGrow: 1 }} />
-                <Tooltip title="Choose layout">
-                    <IconButton size="small" onClick={() => setLayoutChooserOpen(true)}>
-                        <ViewQuiltIcon fontSize="small" />
-                    </IconButton>
-                </Tooltip>
-                <Tooltip title="Advanced mode">
-                    <IconButton
-                        size="small"
-                        onClick={() => layoutDispatch({ type: 'TOGGLE_ADVANCED' })}
-                        color={advancedMode ? 'primary' : 'default'}
-                    >
-                        <TuneIcon fontSize="small" />
-                    </IconButton>
-                </Tooltip>
-                <DesignerHistoryButtons />
-                <Button
-                    size="small"
-                    variant="contained"
-                    startIcon={<SaveIcon />}
-                    disabled={!hasChanges}
-                    onClick={() => setSaveModalOpen(true)}
-                >
-                    Save
-                    {hasChanges && (
-                        <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
-                            ({pendingChanges.length})
-                        </Typography>
-                    )}
-                </Button>
-            </Box>
-
-            <LayoutChooser
-                open={layoutChooserOpen}
-                onClose={() => setLayoutChooserOpen(false)}
-                templates={templates}
-                currentTemplateHid={currentTemplateHid}
-                onSelectTemplate={onSelectTemplate}
-                onSelectCustom={onSelectCustom}
-            />
-
-            <DesignerSaveModal
-                open={saveModalOpen}
-                onClose={() => setSaveModalOpen(false)}
-                actions={saveActions}
-                onSuccess={handleSaveSuccess}
-            />
-
-            <Box sx={{ display: 'flex', flexGrow: 1, minHeight: 0 }}>
-                <Box
-                    sx={{
-                        width: 280, minWidth: 280,
-                        borderRight: 1, borderColor: 'divider',
-                        bgcolor: 'background.paper',
-                        display: 'flex', flexDirection: 'column',
-                    }}
-                    onMouseDown={(e) => e.stopPropagation()}
-                >
-                    <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
-                        <Tab value="fields" label="Fields" />
-                        <Tab value="layout" label="Layout" />
-                    </Tabs>
-                    {/* Tab-content area: FieldsPalette manages its own internal
-                        scroll (sticky sub-tabs + search); LayoutPaletteItems is
-                        a flat list, just wrap with overflow:auto. */}
-                    <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
-                        {tab === 'fields'
-                            ? <FieldsPalette fields={entityFields} bundle={bundle} embeddedItems={embeddedItems} />
-                            : <Box sx={{ flexGrow: 1, overflow: 'auto' }}><LayoutPaletteItems /></Box>}
+        <Section>
+            <SectionHeader
+                title={formLabel || 'Form Designer'}
+                actions={
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Tooltip title="Choose layout">
+                            <IconButton size="small" onClick={() => setLayoutChooserOpen(true)}>
+                                <ViewQuiltIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Advanced mode">
+                            <IconButton
+                                size="small"
+                                onClick={() => layoutDispatch({ type: 'TOGGLE_ADVANCED' })}
+                                color={advancedMode ? 'primary' : 'default'}
+                            >
+                                <TuneIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                        <DesignerHistoryButtons />
+                        <Button
+                            size="small"
+                            variant="contained"
+                            startIcon={<SaveIcon />}
+                            disabled={!hasChanges}
+                            onClick={() => setSaveModalOpen(true)}
+                            sx={{ ml: 1 }}
+                        >
+                            Save
+                            {hasChanges && (
+                                <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
+                                    ({pendingChanges.length})
+                                </Typography>
+                            )}
+                        </Button>
                     </Box>
-                    {/* Delete drop zone — sticky at sidebar bottom; previously
-                        a full-width bar under the canvas. Compact placement
-                        keeps the canvas free for layout work. */}
-                    <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
-                        <DeleteDropZone />
-                    </Box>
-                </Box>
+                }
+            />
+            <SectionContent>
+                <LayoutChooser
+                    open={layoutChooserOpen}
+                    onClose={() => setLayoutChooserOpen(false)}
+                    templates={templates}
+                    currentTemplateHid={currentTemplateHid}
+                    onSelectTemplate={onSelectTemplate}
+                    onSelectCustom={onSelectCustom}
+                />
 
-                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
-                    <SidebarRight
-                        id="formDesignerSidebar"
-                        open={true}
-                        sidebar={
-                            <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
-                                {selection.fieldHid && !selectedPath
-                                    ? <FieldEdit hid={selection.fieldHid} />
-                                    : <LayoutDesignerSettings />}
-                            </Box>
-                        }
+                <DesignerSaveModal
+                    open={saveModalOpen}
+                    onClose={() => setSaveModalOpen(false)}
+                    actions={saveActions}
+                    onSuccess={handleSaveSuccess}
+                />
+
+                <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
+                    <Box
+                        sx={{
+                            width: 280, minWidth: 280,
+                            borderRight: 1, borderColor: 'divider',
+                            bgcolor: 'background.paper',
+                            display: 'flex', flexDirection: 'column',
+                        }}
+                        onMouseDown={(e) => e.stopPropagation()}
                     >
-                        <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%' }}>
-                            <LayoutDesignerCanvas />
+                        <Tabs value={tab} onChange={(_, v) => setTab(v)} variant="fullWidth">
+                            <Tab value="fields" label="Fields" />
+                            <Tab value="layout" label="Layout" />
+                        </Tabs>
+                        <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
+                            {tab === 'fields' && (
+                                <FieldsPalette fields={entityFields} bundle={bundle} embeddedItems={embeddedItems} />
+                            )}
+                            {tab === 'layout' && layoutEditable && (
+                                <Box sx={{ flexGrow: 1, overflow: 'auto' }}><LayoutPaletteItems /></Box>
+                            )}
+                            {tab === 'layout' && !layoutEditable && (
+                                <Box sx={{ p: 2, overflow: 'auto' }}>
+                                    <Typography variant="body2" color="text.secondary">
+                                        <T>Layout structure is locked while a template is selected.</T>
+                                        {' '}
+                                        <Link
+                                            component="button"
+                                            type="button"
+                                            underline="hover"
+                                            onClick={() => setLayoutChooserOpen(true)}
+                                            sx={{ verticalAlign: 'baseline', cursor: 'pointer' }}
+                                        >
+                                            <T>Click here to change layout</T>
+                                        </Link>
+                                    </Typography>
+                                </Box>
+                            )}
                         </Box>
-                    </SidebarRight>
+                        <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider' }}>
+                            <DeleteDropZone />
+                        </Box>
+                    </Box>
+
+                    <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                        <SidebarRight
+                            id="formDesignerSidebar"
+                            open={true}
+                            sidebar={
+                                <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
+                                    {selection.fieldHid && !selectedPath
+                                        ? <FieldEdit hid={selection.fieldHid} />
+                                        : <LayoutDesignerSettings />}
+                                </Box>
+                            }
+                        >
+                            <Box sx={{ flexGrow: 1, overflow: 'auto', height: '100%' }}>
+                                <LayoutDesignerCanvas />
+                            </Box>
+                        </SidebarRight>
+                    </Box>
                 </Box>
-            </Box>
-        </Box>
+            </SectionContent>
+        </Section>
     );
 }

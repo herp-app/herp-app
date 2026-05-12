@@ -54,7 +54,15 @@ function ItemsChooserButton(props: IFieldsInputWidgetProps<unknown>) {
         // Reset items to a clean snapshot for the new type. Identity (_hid /
         // name / bundle) and label/description are preserved; type-specific
         // config (defaultInputWidget, options, items, …) is dropped because
-        // it likely doesn't apply to the new fieldType.
+        // it likely doesn't apply to the new fieldType. Container types get
+        // their structural slot seeded so downstream editors (FieldStructure
+        // modal, FieldEnumeration items picker) find a real entry to
+        // append into.
+        const typeDefaults: Record<string, Partial<IField>> = {
+            document: { fields: {} },
+            block: { fields: {} },
+            enumeration: { items: {} } as unknown as Partial<IField>,
+        };
         pushChange({
             type: 'field',
             op: {
@@ -69,6 +77,7 @@ function ItemsChooserButton(props: IFieldsInputWidgetProps<unknown>) {
                     label: liveItems.label,
                     description: liveItems.description,
                     optional: liveItems.optional,
+                    ...(typeDefaults[newType] ?? {}),
                 } as IField as unknown as { [k: string]: unknown },
             },
         });

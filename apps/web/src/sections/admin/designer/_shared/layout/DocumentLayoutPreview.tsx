@@ -71,6 +71,16 @@ export interface DocumentLayoutPreviewProps {
     widgetHid: string;
     /** Hid of the layout doc currently referenced by the widget. */
     layoutHid: string;
+    /** Editor context:
+     *    - `'input'`   (default) — FormDesigner sub-flow. Canvas chips
+     *      render the field's input widget preview, right sidebar mounts
+     *      the full FieldEdit, palette offers a `New` tab for creating
+     *      sub-fields.
+     *    - `'display'` — DisplayDesigner sub-flow. Canvas chips render
+     *      the display widget, sidebar mounts the trimmed FieldEdit
+     *      (display mode), palette is existing-only.
+     */
+    mode?: 'input' | 'display';
     /**
      * Called whenever the user moves placements around the canvas. The host
      * is responsible for folding the new slot mapping into the widget's
@@ -104,7 +114,7 @@ export interface DocumentLayoutPreviewProps {
 
 export default function DocumentLayoutPreview({
     parentField, widgetHid, layoutHid, onSlotsChange,
-    pickedTemplateHid, onTemplatePick, onCustomPick,
+    pickedTemplateHid, onTemplatePick, onCustomPick, mode = 'input',
 }: DocumentLayoutPreviewProps) {
     // ── Resolve widget + layout doc from local scopes ────────────────
     //
@@ -112,11 +122,13 @@ export default function DocumentLayoutPreview({
     // editor regardless once a layoutHid is set) — but if the widget
     // disappears mid-flight we fall back to a friendly message.
     const embeddedWidget = useMemo<IFieldWidget | undefined>(() => {
-        const ref = parentField.defaultInputWidget;
+        const ref = mode === 'display'
+            ? parentField.defaultDisplayWidget
+            : parentField.defaultInputWidget;
         if (ref && typeof ref === 'object' && 'widgetType' in ref) return ref as IFieldWidget;
         return undefined;
-    }, [parentField]);
-    const widget = useResolvedWidget(widgetHid, 'input', embeddedWidget);
+    }, [parentField, mode]);
+    const widget = useResolvedWidget(widgetHid, mode, embeddedWidget);
 
     const layoutChange = useChange('layout', layoutHid);
     const layoutSaved = useSavedSnapshot<ILayout>('layout', layoutHid);
@@ -227,6 +239,7 @@ export default function DocumentLayoutPreview({
                 onSlotsChange={onSlotsChange}
                 onTemplatePick={onTemplatePick}
                 onCustomPick={onCustomPick}
+                mode={mode}
             />
         </SelectionProvider>
     );
@@ -240,7 +253,7 @@ function DocumentLayoutPreviewInner({
     parentField, fields, fieldsByHid, subFieldsList,
     templates, currentTemplateHid, layoutHid, layoutData, editable,
     initialElements, initialSlotAssignments,
-    onSlotsChange, onTemplatePick, onCustomPick,
+    onSlotsChange, onTemplatePick, onCustomPick, mode,
 }: {
     parentField: IField;
     fields: ISchema;
@@ -256,6 +269,7 @@ function DocumentLayoutPreviewInner({
     onSlotsChange: (slots: ILayoutSlotMapping[]) => void;
     onTemplatePick?: (template: ILayout) => void;
     onCustomPick?: () => void;
+    mode: 'input' | 'display';
 }) {
     const { pushChange, getChanges } = useDesignerSave();
 
@@ -295,6 +309,10 @@ function DocumentLayoutPreviewInner({
             return;
         }
 
+        // Display-mode never creates new sub-fields (structural edits are
+        // owned by the FormDesigner). Silently ignore `isNew` drops.
+        if (mode === 'display') return;
+
         // New field from the type palette — `NewFieldDraggable` payload.
         if (activeData.isNew && typeof activeData.fieldType === 'string') {
             const made = createNewSubField(
@@ -303,7 +321,12 @@ function DocumentLayoutPreviewInner({
                 new Set(Object.keys(liveFields)),
             );
             if (!made) return;
-            const { tempHid, key, data } = made;
+            const { tempHid, key, data, extraChanges } = made;
+
+            // Companion creates (e.g. items of a new FieldMultiple) must
+            // land in the change-set BEFORE the parent so DesignerSave's
+            // dependency sort saves them first.
+            for (const extra of extraChanges) pushChange(extra);
 
             pushChange({
                 type: 'field',
@@ -331,7 +354,7 @@ function DocumentLayoutPreviewInner({
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
         }
-    }, [pushChange, parentField, parentHid, liveParent, liveFields, fieldsByHid]);
+    }, [pushChange, parentField, parentHid, liveParent, liveFields, fieldsByHid, mode]);
 
     return (
         <LayoutDesigner hid={layoutHid} data={layoutData} editable={editable}>
@@ -342,6 +365,7 @@ function DocumentLayoutPreviewInner({
                     <FieldChip
                         placement={el}
                         field={fieldsByHid[el.fieldHid]}
+                        mode={mode}
                     />
                 )}
                 onPaletteDrop={handlePaletteDrop}
@@ -370,6 +394,7 @@ function DocumentLayoutPreviewInner({
                     editable={editable}
                     onTemplatePick={onTemplatePick}
                     onCustomPick={onCustomPick}
+                    mode={mode}
                 />
             </ElementPlacer>
         </LayoutDesigner>
@@ -381,7 +406,7 @@ function DocumentLayoutPreviewInner({
 
 function DocumentLayoutEditor({
     subFields, bundle, templates, currentTemplateHid, layoutHid: _layoutHid, layoutData,
-    editable, onTemplatePick, onCustomPick,
+    editable, onTemplatePick, onCustomPick, mode,
 }: {
     subFields: IField[];
     bundle: string;
@@ -392,6 +417,7 @@ function DocumentLayoutEditor({
     editable: boolean;
     onTemplatePick?: (template: ILayout) => void;
     onCustomPick?: () => void;
+    mode: 'input' | 'display';
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
@@ -476,7 +502,7 @@ function DocumentLayoutEditor({
                     </Tabs>
                     <Box sx={{ flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column' }}>
                         {tab === 'fields' && (
-                            <FieldsPalette fields={subFields} bundle={bundle} embeddedItems={[]} />
+                            <FieldsPalette fields={subFields} bundle={bundle} embeddedItems={[]} mode={mode} />
                         )}
                         {tab === 'layout' && editable && (
                             <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
@@ -528,7 +554,7 @@ function DocumentLayoutEditor({
                         onMouseDown={(e) => e.stopPropagation()}
                     >
                         {selection.fieldHid && !selectedPath
-                            ? <FieldEdit hid={selection.fieldHid} />
+                            ? <FieldEdit hid={selection.fieldHid} mode={mode} />
                             : <LayoutDesignerSettings />}
                     </Box>
                 </Box>

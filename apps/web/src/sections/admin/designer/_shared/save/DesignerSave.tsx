@@ -261,6 +261,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                     onProgress?.({ phase: 'op-done', type, op, label, result, groupTotal: ordered.length, groupDone });
                 } catch (err) {
                     const error = err instanceof Error ? err : new Error(String(err));
+                    enrichWithBackendMessage(error, err);
                     onProgress?.({ phase: 'op-error', type, op, label, error });
                     if (onError) {
                         const decision = await onError({ type, op, label, error });
@@ -446,6 +447,26 @@ async function sendOp(
     }
     await Axios.delete(`${Config.backend_uri}${endpoint}/${realHid}`);
     return { type, hid: realHid };
+}
+
+/** Axios error responses carry the backend's structured error in
+ *  `response.data` — usually `{ errorText, message, name, … }`. Hoist that
+ *  text onto `error.message` so the SaveModal shows the real validation
+ *  failure ("Default Input Widget must be a string") instead of the generic
+ *  "Request failed with status code 400". Idempotent — safe even if the
+ *  error isn't an Axios error. */
+function enrichWithBackendMessage(error: Error, raw: unknown): void {
+    if (!Axios.isAxiosError(raw)) return;
+    const data = raw.response?.data as
+        | { errorText?: unknown; message?: unknown; name?: unknown }
+        | undefined;
+    if (!data || typeof data !== 'object') return;
+    const text = typeof data.errorText === 'string' ? data.errorText
+        : typeof data.message === 'string' ? data.message
+        : undefined;
+    if (!text) return;
+    const status = raw.response?.status;
+    error.message = status ? `${text} (HTTP ${status})` : text;
 }
 
 /** Best-effort human label for a ChangeOp — used in the SaveModal log. Uses

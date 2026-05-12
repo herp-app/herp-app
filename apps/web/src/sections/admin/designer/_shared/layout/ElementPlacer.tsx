@@ -9,7 +9,7 @@ import {
     collectSlotIds,
     computeSlotRenames,
     remapSlotAssignments,
-} from '../../element-placer/elementPlacerReducer';
+} from './elementPlacerReducer';
 import { createScopedReducerStore } from '../history/createScopedReducerStore';
 import { useHistory, useHistoryFlags } from '../history/HistoryProvider';
 import { usePlacerRegistryRef } from './useDesignerDnd';

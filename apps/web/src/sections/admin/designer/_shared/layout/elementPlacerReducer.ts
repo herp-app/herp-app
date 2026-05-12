@@ -7,7 +7,7 @@ import {
     type ElementPath,
     type IHistoryState,
     MAX_HISTORY,
-} from '../layouts/LayoutDesignerContext';
+} from '../../layouts/LayoutDesignerContext';
 
 // ── Generic Element Interface ────────────────────────────────────────
 

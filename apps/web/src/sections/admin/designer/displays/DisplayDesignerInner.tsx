@@ -1,0 +1,257 @@
+import type { IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues } from 'herp-types';
+import { Box, Typography } from '@mui/material';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { get } from 'lodash';
+import useConfiguration from '../../../../utils/useConfiguration';
+import { useHistory } from '../_shared/history/HistoryProvider';
+import LayoutDesigner from '../_shared/layout/LayoutDesigner';
+import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
+import type { SaveAction } from '../_shared/save/DesignerSaveModal';
+import { useDesignerSave } from '../_shared/save/DesignerSave';
+import { newTempHid } from '../_shared/save/references';
+import { FieldChip } from '../_shared/field/FieldChip';
+import type { PlacedField } from '../_shared/layout/placedField';
+import { DisplayDesignerEditor } from './DisplayDesignerEditor';
+import { DisplaySync } from './DisplaySync';
+import { useDisplayPreview } from './DisplayPreviewContext';
+import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
+
+const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
+
+/**
+ * Loads display-derived data, builds initial placements from the display's
+ * saved layout, and mounts the LayoutDesigner + ElementPlacer stack with
+ * DisplayDesignerEditor as the editor UI. Mirrors `FormDesignerInner` but
+ * for displays (no field-create palette).
+ *
+ * Per-placement widget overrides are intentionally not supported in v1 —
+ * the right-sidebar `FieldEdit` lets the user adjust the field's
+ * `defaultDisplayWidget`, which is shared across placements.
+ */
+export function DisplayDesignerInner({
+    display, saveActions,
+}: {
+    display: IDisplay;
+    saveActions?: SaveAction[];
+}) {
+    const history = useHistory();
+    const { pushChange } = useDesignerSave();
+
+    const mainConfig = useMemo<ILayoutConfiguration | undefined>(() => {
+        if (!display.layouts) return undefined;
+        return display.layouts.find((l) => !l.for);
+    }, [display.layouts]);
+
+    const mainLayout = useMemo<ILayout | undefined>(() => {
+        const raw = mainConfig?.layout;
+        if (!raw) return undefined;
+        if (typeof raw === 'string') return undefined;
+        return raw as ILayout;
+    }, [mainConfig]);
+    const mainLayoutHidFromString = typeof mainConfig?.layout === 'string'
+        ? (mainConfig.layout as unknown as string)
+        : undefined;
+
+    const layoutsQuery = useConfiguration<ILayout[]>('/layouts');
+    const allLayouts = useMemo<ILayout[]>(() => layoutsQuery.data ?? [], [layoutsQuery.data]);
+    const templates = useMemo<ILayout[]>(() => allLayouts.filter((l) => l.template), [allLayouts]);
+
+    const initialLayout = useMemo<ILayout | undefined>(() => {
+        if (mainLayout) return mainLayout;
+        if (mainLayoutHidFromString) {
+            return allLayouts.find((l) => String(l._hid) === mainLayoutHidFromString);
+        }
+        return undefined;
+    }, [mainLayout, mainLayoutHidFromString, allLayouts]);
+
+    const [chosenLayout, setChosenLayout] = useState<ILayout | undefined>(initialLayout);
+    useEffect(() => {
+        if (chosenLayout) return;
+        if (initialLayout) {
+            setChosenLayout(initialLayout);
+            return;
+        }
+        // No initial layout (newly-created display) — fall back to the One
+        // Column template so the canvas isn't stuck on the empty-layout
+        // notice. DisplaySync then ties the display to this layout on save.
+        if (templates.length === 0) return;
+        const fallback = templates.find((t) => String(t._hid) === DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID)
+            ?? templates[0];
+        if (fallback) setChosenLayout(fallback);
+    }, [chosenLayout, initialLayout, templates]);
+
+    const chosenLayoutHid = chosenLayout?._hid ? String(chosenLayout._hid) : undefined;
+    const chosenIsTemplate = !!chosenLayout?.template;
+
+    const chosenLayoutRef = useRef(chosenLayout);
+    chosenLayoutRef.current = chosenLayout;
+    useEffect(() => {
+        return history.registerSetter(LAYOUT_CHOICE_MODULE_ID, (incoming) => {
+            setChosenLayout(incoming as ILayout | undefined);
+        });
+    }, [history]);
+    const setChosenLayoutWithHistory = useCallback((next: ILayout | undefined) => {
+        const prev = chosenLayoutRef.current;
+        if (prev === next) return;
+        history.push({
+            moduleId: LAYOUT_CHOICE_MODULE_ID,
+            prevState: prev,
+            nextState: next,
+            label: next?.label ? `Switch to layout "${next.label}"` : 'Switch layout',
+        });
+        setChosenLayout(next);
+    }, [history]);
+
+    /** Custom-layout pick — mirrors FormDesignerInner.handleSelectCustom.
+     *  Forks the current template's root into a fresh editable layout doc
+     *  via `layout:create` ChangeOp so the structural palette unlocks. */
+    const handleSelectCustom = useCallback(() => {
+        if (chosenLayoutRef.current && !chosenLayoutRef.current.template) return;
+        if (initialLayout && !initialLayout.template) {
+            setChosenLayoutWithHistory(initialLayout);
+            return;
+        }
+        const seedRoot = chosenLayoutRef.current?.root
+            ?? { id: 'root', layout: 'stack', gap: 'md', elements: [{ slot: { id: 'main' } }] };
+        const tempHid = newTempHid('layout');
+        const customLayout = {
+            _hid: tempHid,
+            type: 'layout' as const,
+            bundle: display.bundle,
+            name: `${display.name}Layout`,
+            label: `${display.label} Layout`,
+            root: seedRoot,
+            template: false,
+        } as unknown as ILayout;
+        pushChange({
+            type: 'layout',
+            op: { kind: 'create', tempHid, data: customLayout as unknown as IValues },
+        });
+        setChosenLayoutWithHistory(customLayout);
+    }, [initialLayout, setChosenLayoutWithHistory, display.bundle, display.name, display.label, pushChange]);
+
+    const fieldsByHid = useMemo<Record<string, IField>>(() => {
+        const out: Record<string, IField> = {};
+        const fields = (display.entity?.fields ?? {}) as ISchema;
+        for (const field of Object.values(fields)) {
+            if (!field || typeof field !== 'object') continue;
+            const fHid = String((field as IField)._hid ?? '');
+            if (fHid) out[fHid] = field as IField;
+        }
+        return out;
+    }, [display.entity?.fields]);
+
+    const entityFields = useMemo<IField[]>(() => Object.values(fieldsByHid), [fieldsByHid]);
+    const entityHid = String(display.entity._hid);
+
+    // Preview context: in `preview` mode FieldChip renders the real display
+    // widget with the picked content's value flowing in; in `structure` mode
+    // (default) it shows a compact label · name · type chip. Without a picked
+    // content the canvas falls back to structure even in preview mode.
+    const { mode: previewMode, values: previewValues } = useDisplayPreview();
+    const renderAsPreview = previewMode === 'preview' && !!previewValues;
+    // Build a hid → schema-key lookup so we can read the value by the same
+    // key the runtime renderer uses (entity.fields is keyed by schema-name).
+    const schemaKeyByHid = useMemo<Record<string, string>>(() => {
+        const out: Record<string, string> = {};
+        const fields = (display.entity?.fields ?? {}) as Record<string, IField>;
+        for (const [key, field] of Object.entries(fields)) {
+            if (!field || typeof field !== 'object') continue;
+            const fHid = String((field as IField)._hid ?? '');
+            if (fHid) out[fHid] = key;
+        }
+        return out;
+    }, [display.entity?.fields]);
+
+    const placedCounterRef = useRef(0);
+    const handlePaletteDrop = useCallback((
+        activeData: Record<string, unknown>,
+        slotId: string,
+        index: number | undefined,
+        dispatch: (action: ElementPlacerAction<PlacedField>) => void,
+    ) => {
+        const fieldHid = typeof activeData.fieldHid === 'string' ? activeData.fieldHid : undefined;
+        if (!fieldHid) return;
+        const id = `placed-${++placedCounterRef.current}`;
+        dispatch({
+            type: 'PLACED_SET',
+            element: {
+                id,
+                fieldHid,
+                label: typeof activeData.label === 'string' ? activeData.label : undefined,
+            },
+        });
+        dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index });
+    }, []);
+
+    const { initialElements, initialSlotAssignments } = useMemo(() => {
+        const elements: PlacedField[] = [];
+        const assignments: Record<string, string[]> = {};
+        if (!mainConfig?.slots) return { initialElements: elements, initialSlotAssignments: assignments };
+
+        let counter = 0;
+        for (const slot of mainConfig.slots) {
+            const fieldHid = typeof slot.element === 'object'
+                ? String((slot.element as { _hid?: unknown })._hid ?? '')
+                : String(slot.element ?? '');
+            if (!fieldHid) continue;
+            const field = fieldsByHid[fieldHid];
+            const id = `placed-${++counter}`;
+            elements.push({ id, fieldHid, label: field?.label });
+            (assignments[slot.slotId] ??= []).push(id);
+        }
+        return { initialElements: elements, initialSlotAssignments: assignments };
+    }, [mainConfig, fieldsByHid]);
+
+    if (!chosenLayout) {
+        return (
+            <Box sx={{ p: 4 }}>
+                <Typography variant="body2" color="text.secondary">
+                    Display has no main layout to edit.
+                </Typography>
+            </Box>
+        );
+    }
+
+    return (
+        <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
+            <ElementPlacer<PlacedField>
+                initialElements={initialElements}
+                initialSlotAssignments={initialSlotAssignments}
+                renderElement={(el) => {
+                    const schemaKey = schemaKeyByHid[el.fieldHid];
+                    const value = renderAsPreview && schemaKey && previewValues
+                        ? get(previewValues, schemaKey)
+                        : undefined;
+                    return (
+                        <FieldChip
+                            placement={el}
+                            field={fieldsByHid[el.fieldHid]}
+                            mode="display"
+                            structureMode={!renderAsPreview}
+                            previewValue={value}
+                        />
+                    );
+                }}
+                onPaletteDrop={handlePaletteDrop}
+            >
+                <DisplaySync
+                    display={display}
+                    displayHid={String(display._hid)}
+                    entityHid={entityHid}
+                    chosenLayoutHid={chosenLayoutHid}
+                />
+                <DisplayDesignerEditor
+                    entity={display.entity}
+                    entityFields={entityFields}
+                    displayLabel={display.label}
+                    templates={templates}
+                    currentTemplateHid={chosenIsTemplate ? chosenLayoutHid : undefined}
+                    onSelectTemplate={(template) => setChosenLayoutWithHistory(template)}
+                    onSelectCustom={handleSelectCustom}
+                    saveActions={saveActions}
+                />
+            </ElementPlacer>
+        </LayoutDesigner>
+    );
+}

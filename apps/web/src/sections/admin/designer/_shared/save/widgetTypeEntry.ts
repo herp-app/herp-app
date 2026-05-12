@@ -3,9 +3,7 @@ import type { ISchema, IValues } from 'herp-types';
 /**
  * Backend shape returned by `/fieldWidgets/types` — one entry per registered
  * widget type. Drives the widget chooser list, the live-preview mount, and
- * (for `multiple` widget types) the lock semantics on the items field
- * editor. Lives in `_shared` so widget consumers don't pull in the legacy
- * `forms/WidgetPreview` module.
+ * (for `multiple` widget types) the lock semantics on the items field editor.
  */
 export interface WidgetTypeEntry {
     _hid: string;

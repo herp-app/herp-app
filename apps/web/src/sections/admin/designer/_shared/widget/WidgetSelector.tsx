@@ -667,8 +667,13 @@ export function WidgetSelector({
                             preview so the user can enter test data. Slot
                             key is fixed so this input doesn't remount
                             when the display widget switches — the
-                            in-progress value survives every switch. */}
-                        {mode === 'display' && field && (
+                            in-progress value survives every switch.
+                            Hidden when the host already provided a real
+                            preview value (DisplayDesigner with picked
+                            content) — that value flows in via
+                            `initialValue` above and is what the user
+                            wants to see, no manual test-input needed. */}
+                        {mode === 'display' && field && previewValue === undefined && (
                             <>
                                 <Divider sx={{ my: 2 }} />
                                 <Typography
@@ -735,6 +740,7 @@ export function WidgetSelector({
                                 pickedTemplateHid={currentLayoutHid}
                                 onTemplatePick={handleTemplateChange}
                                 onCustomPick={handleCustomPick}
+                                mode={mode}
                             />
                         </DialogContent>
                     </Dialog>

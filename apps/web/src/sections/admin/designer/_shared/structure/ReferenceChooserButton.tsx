@@ -16,7 +16,6 @@ import { useFormField } from '../../../../../components/forms/formContext/FormCo
  *
  * The persisted contract is different: `reference.type` is a content-type
  * string of shape `Content__<bundleName>__<entityName>` (see
- * `DisplayPreviewContentModal` for the canonical derivation, and
  * `FieldReferenceDefault.tsx` for downstream consumption). This override
  * picks an Entity, derives the content-type string, and writes it to the
  * INNER `reference.type` field via `onChange(value, [...path, 'type'])`.

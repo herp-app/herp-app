@@ -129,18 +129,30 @@ function FieldPreviewInputForm({ field, widget, initialValue, onValueChange }: F
 // ── Display mode: direct mount ──────────────────────────────────────
 
 function FieldPreviewDisplayDirect({ field, widget, initialValue }: FieldPreviewProps) {
+    // Effective widget: explicit prop wins, otherwise fall back to the field's
+    // own `defaultDisplayWidget` if it's an embedded IFieldWidget object. Hid-
+    // string references can't be resolved here — callers that need live
+    // config should pre-resolve via `useResolvedWidget` and pass the widget in.
+    const effectiveWidget = useMemo<IFieldWidget | null>(() => {
+        if (widget && typeof widget === 'object' && 'widgetType' in widget) {
+            return widget as IFieldWidget;
+        }
+        const fallback = field.defaultDisplayWidget;
+        if (fallback && typeof fallback === 'object' && 'widgetType' in fallback) {
+            return fallback as IFieldWidget;
+        }
+        return null;
+    }, [widget, field]);
     const WidgetComponent = useMemo(
-        () => resolveDisplayWidget(field, widget ?? null),
-        [field, widget],
+        () => resolveDisplayWidget(field, effectiveWidget),
+        [field, effectiveWidget],
     );
-    const displayConfig = (widget && typeof widget === 'object' && 'configuration' in widget)
-        ? (widget.configuration ?? {})
-        : {};
+    const displayConfig = effectiveWidget?.configuration ?? {};
     return (
         <WidgetComponent
             id="preview"
             field={field}
-            widget={widget ?? undefined}
+            widget={effectiveWidget ?? undefined}
             display={displayConfig}
             value={initialValue ?? null}
         />

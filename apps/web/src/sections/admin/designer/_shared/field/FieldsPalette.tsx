@@ -9,13 +9,23 @@ import { matchesSearch, sortByLabel } from './paletteHelpers';
 import { EmbeddedDraggable, FieldDraggable, NewFieldDraggable } from './FieldDraggables';
 import type { EmbeddedLayout, PlacedField } from '../layout/placedField';
 
-/** Left-sidebar palette: search + Existing/New tabs over draggable cards. */
+/** Left-sidebar palette: search + Existing/New tabs over draggable cards.
+ *
+ *  `mode`:
+ *    - `'input'`  (default) — Existing + New tabs; lets users add fresh
+ *      fields to a form via the type palette.
+ *    - `'display'` — Existing only; the DisplayDesigner never creates new
+ *      fields, it only places fields that already exist on the entity (or
+ *      sub-fields of a document). Tabs are hidden, layout collapses to a
+ *      single list.
+ */
 export function FieldsPalette({
-    fields, bundle, embeddedItems,
+    fields, bundle, embeddedItems, mode = 'input',
 }: {
     fields: IField[];
     bundle: string;
     embeddedItems: EmbeddedLayout[];
+    mode?: 'input' | 'display';
 }) {
     // Default to "Existing" — `useState` initial only fires on first mount,
     // so the auto-pick rule lives in the effect below to also kick in when
@@ -29,21 +39,26 @@ export function FieldsPalette({
     // something useful instead of an empty list.
     const isEmptyExisting = fields.length === 0 && embeddedItems.length === 0;
     useEffect(() => {
+        if (mode === 'display') return; // no New tab to auto-pick
         if (isEmptyExisting) setTab(1);
-    }, [isEmptyExisting]);
+    }, [isEmptyExisting, mode]);
+
+    const showNewTab = mode !== 'display';
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%', minHeight: 0 }}>
             <Box sx={{ p: 1, pb: 0, flexShrink: 0, bgcolor: 'background.paper' }}>
-                <Tabs
-                    value={tab}
-                    onChange={(_, v) => setTab(v as 0 | 1)}
-                    variant="fullWidth"
-                    sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5, fontSize: '0.75rem' } }}
-                >
-                    <Tab label="Existing" value={0} />
-                    <Tab label="New" value={1} />
-                </Tabs>
+                {showNewTab && (
+                    <Tabs
+                        value={tab}
+                        onChange={(_, v) => setTab(v as 0 | 1)}
+                        variant="fullWidth"
+                        sx={{ minHeight: 32, mb: 1, '& .MuiTab-root': { minHeight: 32, py: 0.5, fontSize: '0.75rem' } }}
+                    >
+                        <Tab label="Existing" value={0} />
+                        <Tab label="New" value={1} />
+                    </Tabs>
+                )}
                 <TextField
                     size="small"
                     placeholder="Search fields…"
@@ -62,7 +77,7 @@ export function FieldsPalette({
                 />
             </Box>
             <Box sx={{ flexGrow: 1, overflow: 'auto', minHeight: 0, p: 1, pt: 0 }}>
-                {tab === 0
+                {(!showNewTab || tab === 0)
                     ? <ExistingFieldsList fields={fields} bundle={bundle} embeddedItems={embeddedItems} search={search} />
                     : <NewFieldsList search={search} />}
             </Box>

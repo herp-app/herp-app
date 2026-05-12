@@ -1,5 +1,5 @@
 import type { IField, IFieldWidget } from 'herp-types';
-import { Box, Typography } from '@mui/material';
+import { Box, Chip, Typography } from '@mui/material';
 import WebIcon from '@mui/icons-material/Web';
 import { useMemo } from 'react';
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from './useResolved';
@@ -9,18 +9,30 @@ import { PreviewSlot } from './FieldPreview';
 import { isEmbeddedHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
 
 /**
- * Canvas rendering of a placed field: real input-widget preview through
+ * Canvas rendering of a placed field: a real widget preview through
  * `<FieldPreview>` so the user sees how the field will look in production.
  * Click selects the field for the right-sidebar `<FieldEdit>`. Embedded-layout
  * placements render a labeled card instead — they aren't entity fields and
  * don't have a widget to preview.
+ *
+ * `mode` switches the preview between the field's `defaultInputWidget`
+ * (FormDesigner) and `defaultDisplayWidget` (DisplayDesigner).
+ *
+ * `structureMode` renders a compact info chip (label · name + fieldType) instead
+ * of the live widget — used by the DisplayDesigner before the user picks a
+ * preview content. `previewValue` is the live value seeded into the widget
+ * preview (DisplayDesigner preview mode).
  */
 export function FieldChip({
-    placement, field: loadedField, embedded,
+    placement, field: loadedField, embedded, mode = 'input',
+    structureMode = false, previewValue,
 }: {
     placement: PlacedField;
     field?: IField;
     embedded?: EmbeddedLayout;
+    mode?: 'input' | 'display';
+    structureMode?: boolean;
+    previewValue?: unknown;
 }) {
     const { selection, setSelection } = useSelection();
     const layoutDispatch = useLayoutDesignerDispatch();
@@ -63,26 +75,28 @@ export function FieldChip({
     // snapshot, then the embedded `loadedField` fallback (`useResolved.ts`).
     const fieldRaw = useResolvedField(placement.fieldHid, loadedField);
 
-    // Resolve the input widget. Yup-reference transform stores
-    // `defaultInputWidget` as a hid string after edit; the widget data
-    // lives in a parallel `inputWidget` ChangeOp. Inline the embedded
+    // Resolve the widget for the current mode. The hid reference may live in
+    // a parallel `inputWidget`/`displayWidget` ChangeOp; inline the embedded
     // shape so `<FieldPreview>` can render the right widget.
+    const widgetField: keyof IField = mode === 'input'
+        ? 'defaultInputWidget'
+        : 'defaultDisplayWidget';
     const widgetHidFromField = useMemo(
-        () => extractWidgetHid(fieldRaw?.defaultInputWidget),
-        [fieldRaw],
+        () => extractWidgetHid(fieldRaw?.[widgetField]),
+        [fieldRaw, widgetField],
     );
     const embeddedWidget = useMemo<IFieldWidget | undefined>(() => {
-        const w = fieldRaw?.defaultInputWidget;
+        const w = fieldRaw?.[widgetField];
         if (w && typeof w === 'object' && 'widgetType' in w) return w as IFieldWidget;
         return undefined;
-    }, [fieldRaw]);
-    const resolvedWidget = useResolvedWidget(widgetHidFromField ?? '', 'input', embeddedWidget);
+    }, [fieldRaw, widgetField]);
+    const resolvedWidget = useResolvedWidget(widgetHidFromField ?? '', mode, embeddedWidget);
 
     const field = useMemo<IField | undefined>(() => {
         if (!fieldRaw) return undefined;
         if (!resolvedWidget) return fieldRaw;
-        return { ...fieldRaw, defaultInputWidget: resolvedWidget } as IField;
-    }, [fieldRaw, resolvedWidget]);
+        return { ...fieldRaw, [widgetField]: resolvedWidget } as IField;
+    }, [fieldRaw, resolvedWidget, widgetField]);
 
     if (!field) {
         return (
@@ -112,19 +126,33 @@ export function FieldChip({
                 transition: 'all 0.15s ease',
             }}
         >
-            {/* Use `<PreviewSlot>` (two-phase mount) instead of `<FieldPreview>`
-                directly so the canvas survives heavy re-render cascades like
-                closing the layout-design modal — MUI Autocompletes / Poppers
-                portal into document.body, and a synchronous unmount + remount
-                in the same tick races the portal cleanup ("Node.removeChild:
-                not a child"). The slot key is the placement's fieldHid so a
-                widget swap (different field selected) still triggers the
-                two-phase remount. */}
-            <PreviewSlot
-                slotKey={`canvas::${placement.fieldHid}`}
-                field={field}
-                mode="input"
-            />
+            {structureMode ? (
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
+                    <Typography variant="body2" sx={{ color: 'text.secondary' }}>
+                        {field.label ?? field.name}
+                        <Box component="span" sx={{ color: 'text.disabled', ml: 0.5 }}>
+                            · {field.name}
+                        </Box>
+                    </Typography>
+                    <Chip size="small" label={field.fieldType} sx={{ height: 18, fontSize: 10 }} />
+                </Box>
+            ) : (
+                /* Use `<PreviewSlot>` (two-phase mount) instead of `<FieldPreview>`
+                   directly so the canvas survives heavy re-render cascades like
+                   closing the layout-design modal — MUI Autocompletes / Poppers
+                   portal into document.body, and a synchronous unmount + remount
+                   in the same tick races the portal cleanup ("Node.removeChild:
+                   not a child"). The slot key is the placement's fieldHid so a
+                   widget swap (different field selected) still triggers the
+                   two-phase remount. */
+                <PreviewSlot
+                    slotKey={`canvas::${placement.fieldHid}::${mode}`}
+                    field={field}
+                    mode={mode}
+                    widget={resolvedWidget ?? undefined}
+                    initialValue={previewValue}
+                />
+            )}
         </Box>
     );
 }

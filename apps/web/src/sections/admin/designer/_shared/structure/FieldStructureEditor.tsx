@@ -12,7 +12,7 @@ import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { type FieldTypes } from '../../../fields/fieldsEmptyData';
 import { createNewSubField } from '../save/subFieldFactory';
-import type { TempHid } from '../save/references';
+import type { DesignerChange, TempHid } from '../save/references';
 import { useDesignerSave } from '../save/DesignerSave';
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from '../field/useResolved';
 import FieldEdit from '../field/FieldEdit';
@@ -252,7 +252,7 @@ function FieldTypePickerDialog({
 }: {
     open: boolean;
     onClose: () => void;
-    onPick: (fieldType: FieldTypes) => { tempHid: TempHid; data: IField } | undefined | void;
+    onPick: (fieldType: FieldTypes) => { tempHid: TempHid; data: IField; extraChanges?: DesignerChange[] } | undefined | void;
     pushCreate?: boolean;
 }) {
     const fieldTypesQuery = useConfiguration<IFieldTypeInformation[]>('/fields/types');
@@ -262,6 +262,10 @@ function FieldTypePickerDialog({
     const handlePick = useCallback((ft: string) => {
         const result = onPick(ft as FieldTypes);
         if (pushCreate && result?.tempHid) {
+            // Companion creates (e.g. items of a new FieldMultiple) first
+            // so DesignerSave saves them before the parent that references
+            // them by tempHid.
+            for (const extra of result.extraChanges ?? []) pushChange(extra);
             pushChange({
                 type: 'field',
                 op: { kind: 'create', tempHid: result.tempHid, data: result.data as unknown as IValues },
@@ -403,9 +407,9 @@ function FieldPreviewSlot({
  */
 function appendField(
     fields: ISchema, fieldType: FieldTypes, bundle: string,
-): { next: ISchema; key: string; tempHid: TempHid; data: IField } | undefined {
+): { next: ISchema; key: string; tempHid: TempHid; data: IField; extraChanges: DesignerChange[] } | undefined {
     const made = createNewSubField(fieldType, bundle, new Set(Object.keys(fields)));
     if (!made) return undefined;
     const next: ISchema = { ...fields, [made.key]: made.data };
-    return { next, key: made.key, tempHid: made.tempHid, data: made.data };
+    return { next, key: made.key, tempHid: made.tempHid, data: made.data, extraChanges: made.extraChanges };
 }

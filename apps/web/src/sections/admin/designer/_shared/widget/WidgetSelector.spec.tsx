@@ -15,10 +15,6 @@ vi.mock('../../../../components/translation/Translation', () => ({
     useT: () => (input: string) => input,
 }));
 
-vi.mock('../forms/WidgetPreview', () => ({
-    default: () => <div data-testid="widget-preview">preview</div>,
-}));
-
 vi.mock('../../../../components/forms/Form', () => ({
     default: () => <div data-testid="settings-form">settings</div>,
 }));

@@ -12,7 +12,8 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Alert, styled } from '@mui/material';
+import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Alert, IconButton, Tooltip, styled } from '@mui/material';
+import TuneIcon from '@mui/icons-material/Tune';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
 import SectionContent from '../../../../ui/section/SectionContent';
@@ -25,15 +26,18 @@ import T from '../../../../components/translation/Translation';
 import {
     LayoutDesignerProvider,
     useLayoutDesignerDispatch,
+    useLayoutDesignerState,
     createDefaultElement,
     type ElementPath,
     type LayoutElementType,
     ELEMENT_TYPE_LABELS,
 } from './LayoutDesignerContext';
 import { HistoryProvider } from '../_shared/history/HistoryProvider';
+import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
 import { useDesignerHistoryShortcuts } from '../_shared/layout/useDesignerDnd';
+import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
 import LayoutDesignerCanvas from './LayoutDesignerCanvas';
-import LayoutDesignerSidebar, { LayoutDesignerPaletteSidebar } from './LayoutDesignerSidebar';
+import LayoutDesignerSidebar from './LayoutDesignerSidebar';
 import LayoutDesignerBottomBar from './LayoutDesignerBottomBar';
 import useLayoutDesignerSave from './useLayoutDesignerSave';
 
@@ -146,6 +150,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
     onCreated?: (hid: string) => void;
 }) {
     const dispatch = useLayoutDesignerDispatch();
+    const { advancedMode, label } = useLayoutDesignerState();
     const [activeDragData, setActiveDragData] = useState<Record<string, unknown> | null>(null);
     const canvasRef = useRef<HTMLDivElement>(null);
 
@@ -315,11 +320,23 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
     return (
         <Section>
             <SectionHeader
-                title="Layout Designer"
+                title={label || 'Layout Designer'}
                 actions={
-                    <Button onClick={save}>
-                        <T>Save</T>
-                    </Button>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                        <Tooltip title="Advanced mode">
+                            <IconButton
+                                size="small"
+                                onClick={() => dispatch({ type: 'TOGGLE_ADVANCED' })}
+                                color={advancedMode ? 'primary' : 'default'}
+                            >
+                                <TuneIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
+                        <DesignerHistoryButtons />
+                        <Button onClick={save} variant="contained" sx={{ ml: 1 }}>
+                            <T>Save</T>
+                        </Button>
+                    </Box>
                 }
             />
             <SectionContent>
@@ -354,7 +371,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                                 }}
                                     onMouseDown={e => e.stopPropagation()}
                                 >
-                                    <LayoutDesignerPaletteSidebar />
+                                    <LayoutPaletteItems />
                                 </Box>
                                 {/* Center: canvas + bottom bar */}
                                 <Box ref={canvasRef} sx={{ display: 'flex', flexDirection: 'column', flexGrow: 1, minWidth: 0 }}>
