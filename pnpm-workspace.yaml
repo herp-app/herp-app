@@ -3,6 +3,7 @@ packages:
   - packages/**
   - apps/*
   - apps/**
+  - tools/*
 
 ignoreScripts: false
 
