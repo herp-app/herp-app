@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasFormChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'form', params, ['label', 'description', 'entity', 'layouts', 'widgetOverrides', 'deleted']);
+    return configHasChanges(ctx, 'form', params, ['label', 'description', 'entity', 'layouts', 'deleted']);
 }
 
 
@@ -29,7 +29,6 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
         if (params.description !== undefined) data.description = params.description;
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
-        if (params.widgetOverrides !== undefined) data.widgetOverrides = params.widgetOverrides;
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -53,7 +52,6 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
     if (params.description) formData.description = params.description;
     if (params.entity) formData.entity = params.entity;
     if (params.layouts) formData.layouts = params.layouts;
-    if (params.widgetOverrides) formData.widgetOverrides = params.widgetOverrides;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('form'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

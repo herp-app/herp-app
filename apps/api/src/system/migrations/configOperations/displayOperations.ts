@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasDisplayChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'display', params, ['label', 'description', 'entity', 'layouts', 'widgetOverrides', 'deleted']);
+    return configHasChanges(ctx, 'display', params, ['label', 'description', 'entity', 'layouts', 'deleted']);
 }
 
 
@@ -29,7 +29,6 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
         if (params.description !== undefined) data.description = params.description;
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
-        if (params.widgetOverrides !== undefined) data.widgetOverrides = params.widgetOverrides;
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -53,7 +52,6 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
     if (params.description) displayData.description = params.description;
     if (params.entity) displayData.entity = params.entity;
     if (params.layouts) displayData.layouts = params.layouts;
-    if (params.widgetOverrides) displayData.widgetOverrides = params.widgetOverrides;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('display'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

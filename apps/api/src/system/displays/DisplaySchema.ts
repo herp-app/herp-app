@@ -41,9 +41,6 @@ export default class DisplaySchema extends Schema {
 
         // loading a configuration like a yml to build schema
         this.setField("layouts", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "layouts")));
-        // Per-host-display widget overrides (flat list keyed by field-hid).
-        // See `notes/WIDGET_OVERRIDES_MIGRATION.md`.
-        this.setField("widgetOverrides", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "widgetOverrides")));
     }
 
     /**

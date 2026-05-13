@@ -104,26 +104,3 @@ export interface ILayoutConfiguration {
 }
 
 export type LayoutField = Array<ILayoutConfiguration>;
-
-/**
- * Per-host-form widget override. A flat list of `{ element, widget }` pairs
- * lives on each Form / Display (`widgetOverrides[]`) and lets the renderer
- * swap which widget renders a given field — keyed by the field's `_hid`,
- * regardless of how deeply nested the field is in the rendered tree.
- *
- * Replaces the older twin mechanisms (`ILayoutConfiguration.for` for
- * per-host sub-layouts, `ILayoutSlotMapping.widget` for per-slot widget
- * overrides). See `notes/WIDGET_OVERRIDES_MIGRATION.md`.
- *
- * The override widget can itself carry `configuration.layout` to bring
- * its own internal layout — that's how sub-layout variation rides along
- * without a separate mechanism.
- */
-export interface IWidgetOverride {
-    /** Hid of the field this override targets. */
-    element: HerpId;
-    /** Hid of the FieldWidget to render `element` with instead of its
-     *  default. May be a tempHid before save; the save flow rewrites it
-     *  to the real hid like any other reference. */
-    widget: HerpId;
-}

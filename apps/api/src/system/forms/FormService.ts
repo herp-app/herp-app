@@ -92,7 +92,6 @@ class FormService {
                     description: values.description,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
-                    widgetOverrides: values.widgetOverrides,
                 }}],
             );
             return newForm;
@@ -130,7 +129,6 @@ class FormService {
                     description: values.description,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
-                    widgetOverrides: values.widgetOverrides,
                 }}],
             );
             return this.forms[existingFormArrayIndex];

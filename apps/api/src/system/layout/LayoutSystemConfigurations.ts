@@ -26,49 +26,6 @@ export default function layoutSystemConfiguration () {
             ],
         };
 
-    // ── Widget Overrides field ──────────────────────────────────────
-    // Per-host-form / per-host-display widget overrides: a flat list of
-    // `{ element, widget }` entries. The renderer consults this list by
-    // field-hid at render time and swaps in the override widget — works
-    // for arbitrarily deep nested fields without forcing a cascade of
-    // wrapper-widget overrides. See `notes/WIDGET_OVERRIDES_MIGRATION.md`
-    // for the migration story replacing `ILayoutConfiguration.for` and
-    // `ILayoutSlotMapping.widget`.
-    sysConf.setSystemRelevantConfiguration({
-        configuration: {
-            _hid: "Field__multiple.7282804812af78c44dbad601",
-            type: "field",
-            fieldType: "multiple",
-            name: "widgetOverrides",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            label: "Widget Overrides",
-            optional: true,
-            items: {
-                _hid: "Field__document.7282804812af78c44dbad602",
-                type: "field",
-                fieldType: "document",
-                name: "widgetOverride",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                label: "Widget Override",
-                fields: {
-                    element,
-                    widget: {
-                        _hid: "Field__reference.7282808c11ce97c4fb9be001",
-                        type: "field",
-                        fieldType: "reference",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "widget",
-                        label: "Widget",
-                        reference: {
-                            type: "FieldWidget",
-                        },
-                    } as IFieldReference,
-                },
-            } as IFieldDocument,
-        } as IFieldMultiple,
-        protectedFields: [],
-    });
-
     // A Layout Field - can be used everywhere a layout is needed
     sysConf.setSystemRelevantConfiguration({
         configuration: {
