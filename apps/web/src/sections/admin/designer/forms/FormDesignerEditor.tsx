@@ -228,7 +228,7 @@ export function FormDesignerEditor({
                             sidebar={
                                 <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
                                     {selection.fieldHid && !selectedPath
-                                        ? <FieldEdit hid={selection.fieldHid} />
+                                        ? <FieldEdit hid={selection.fieldHid} placementId={selection.placementId} />
                                         : selectedPath
                                             ? <LayoutDesignerSettings />
                                             : <FormSettingsSidebar

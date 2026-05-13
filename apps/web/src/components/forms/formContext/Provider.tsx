@@ -27,7 +27,7 @@ interface FormProviderProps {
  *  the synchronous initial seed and the resetSignal-driven re-seed. */
 function buildFormState(props: FormProviderProps) {
     let formSchema: ISchema = {};
-    const mainLayout = props.layouts?.find((layout) => layout.for === undefined);
+    const mainLayout = props.layouts?.[0];
     if (mainLayout) {
         for (const slot of mainLayout.slots) {
             if (!slot.element) continue;

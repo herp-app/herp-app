@@ -56,8 +56,7 @@ export function DisplayDesignerInner({
     }, []);
 
     const mainConfig = useMemo<ILayoutConfiguration | undefined>(() => {
-        if (!display.layouts) return undefined;
-        return display.layouts.find((l) => !l.for);
+        return display.layouts?.[0];
     }, [display.layouts]);
 
     const mainLayout = useMemo<ILayout | undefined>(() => {
@@ -220,7 +219,18 @@ export function DisplayDesignerInner({
             if (!fieldHid) continue;
             const field = fieldsByHid[fieldHid];
             const id = `placed-${++counter}`;
-            elements.push({ id, fieldHid, label: field?.label });
+            const widgetRef = (slot as { widget?: unknown }).widget;
+            const widgetHid = typeof widgetRef === 'string'
+                ? widgetRef
+                : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
+                    ? String((widgetRef as { _hid?: unknown })._hid ?? '')
+                    : undefined;
+            elements.push({
+                id,
+                fieldHid,
+                label: field?.label,
+                ...(widgetHid ? { widget: widgetHid } : {}),
+            });
             (assignments[slot.slotId] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments };

@@ -10,6 +10,7 @@ import { getHid } from '../../../../../utils/helper';
 import { useDesignerSave } from '../save/DesignerSave';
 import { useResolvedField, useResolvedWidget } from './useResolved';
 import { FieldEditContext, InputWidgetChooserButton, DisplayWidgetChooserButton } from '../widget/WidgetChooserButton';
+import { makePlacementWidgetChooserButton } from '../widget/PlacementWidgetChooserButton';
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
@@ -46,6 +47,13 @@ export interface FieldEditProps {
     field?: IField;
     /** Optional real value passed through to the inner display-widget preview. */
     previewValue?: unknown;
+    /** ElementPlacer placement id when the FieldEdit is opened from a
+     *  canvas chip click (FormDesigner / DisplayDesigner). When set, the
+     *  Widgets fieldset gets a third chooser above the two defaults: a
+     *  per-placement widget override (`slot.widget` — see
+     *  `notes/WIDGET_OVERRIDES_MIGRATION.md`). Unset for opens that don't
+     *  come from a placement (no per-placement scope, no button). */
+    placementId?: string;
     /** When true, widget chooser buttons in this editor render as disabled
      *  with a lock icon. Set by a parent multiple-field whose chosen widget
      *  is a combined-multi (it owns rendering for the items widget). */
@@ -56,6 +64,14 @@ export interface FieldEditProps {
      *  fields), and only the `defaultDisplayWidget` chooser. */
     mode?: 'input' | 'display';
 }
+
+// Synthetic schema field key + hid for the per-placement widget chooser.
+// Injected into `schemaForForm` when a `placementId` is in scope so the
+// chooser renders inside the Widgets fieldset as a regular slot (mapped
+// to `PlacementWidgetChooserButton` via `componentByPath`). Not a real
+// field — never persisted, no `field:update` push.
+const PLACEMENT_WIDGET_KEY = 'placementWidget';
+const PLACEMENT_WIDGET_HID = '__placementWidget';
 
 // Subset of field-settings that the editor surfaces. Mirrors the legacy
 // FieldEditPanel's `FIELDSETS` flattened.
@@ -80,12 +96,15 @@ const IDENTITY_FIELDS_DISPLAY = ['label', 'description'];
 const ITEMS_FIELDS = ['items'];
 const STRUCTURE_FIELDS = ['fields'];
 const REFERENCE_FIELDS = ['reference'];
-const WIDGET_FIELDS = ['defaultInputWidget', 'defaultDisplayWidget'];
-const WIDGET_FIELDS_DISPLAY = ['defaultDisplayWidget'];
+// `placementWidget` is the synthetic per-placement override slot (only
+// present when FieldEdit has a `placementId`); it sits at the top of the
+// Widgets fieldset, above the two field-level defaults.
+const WIDGET_FIELDS = [PLACEMENT_WIDGET_KEY, 'defaultInputWidget', 'defaultDisplayWidget'];
+const WIDGET_FIELDS_DISPLAY = [PLACEMENT_WIDGET_KEY, 'defaultDisplayWidget'];
 // Disabled in display mode — read-only inspection.
 const DISPLAY_DISABLED_FIELDS = new Set<string>(['label', 'description']);
 
-export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWidgets, mode = 'input' }: FieldEditProps) {
+export default function FieldEdit({ hid, field: fieldProp, previewValue, placementId, lockWidgets, mode = 'input' }: FieldEditProps) {
     const { pushChange } = useDesignerSave();
     // Suppress `<FormAction>`'s default Save button — it has no submit
     // wiring here (changes flow through `onChange` into DesignerSave) and
@@ -134,8 +153,21 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
                 out[k] = sub;
             }
         }
+        // Inject the synthetic per-placement widget slot when a placement is
+        // in scope. The componentByPath override below renders it as the
+        // PlacementWidgetChooserButton; the form atom value is unused
+        // (placement state lives in ElementPlacer).
+        if (placementId) {
+            out[PLACEMENT_WIDGET_KEY] = {
+                _hid: PLACEMENT_WIDGET_HID,
+                type: 'field',
+                fieldType: 'string',
+                name: PLACEMENT_WIDGET_KEY,
+                label: 'Widget for this placement',
+            } as unknown as IField;
+        }
         return out;
-    }, [fieldTypeInfo, mode]);
+    }, [fieldTypeInfo, mode, placementId]);
 
     const layouts = useMemo<LayoutField>(
         () => buildFieldEditLayout(schemaForForm, mode),
@@ -192,11 +224,22 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
         return combinedHids.includes(parentInputWidgetTypeHid);
     }, [isMultiple, parentInputWidgetTypeHid, combinedQuery.data]);
 
+    // PlacementWidgetChooserButton needs `mode` + `placementId` baked in for
+    // componentByPath (which only passes IFieldsInputWidgetProps). Memo so
+    // the override array identity stays stable across renders.
+    const PlacementWidgetButton = useMemo(() => {
+        if (!placementId) return null;
+        return makePlacementWidgetChooserButton(mode, placementId);
+    }, [mode, placementId]);
+
     const overrides = useMemo<IFormOverrides>(() => ({
         componentByPath: [
             [/^defaultInputWidget$/, InputWidgetChooserButton],
             [/^defaultDisplayWidget$/, DisplayWidgetChooserButton],
             [/^defaultValue$/, DefaultValueOverride],
+            ...(PlacementWidgetButton
+                ? ([[/^placementWidget$/, PlacementWidgetButton]] as IFormOverrides['componentByPath'])!
+                : []),
             ...(isMultiple
                 ? ([[/^items$/, ItemsChooserButton]] as IFormOverrides['componentByPath'])!
                 : []),
@@ -207,7 +250,7 @@ export default function FieldEdit({ hid, field: fieldProp, previewValue, lockWid
                 ? ([[/^reference$/, ReferenceChooserButton]] as IFormOverrides['componentByPath'])!
                 : []),
         ],
-    }), [isMultiple, hasSubFields, isReference]);
+    }), [isMultiple, hasSubFields, isReference, PlacementWidgetButton]);
 
     const ctxValue = useMemo(() => {
         if (!field) return null;

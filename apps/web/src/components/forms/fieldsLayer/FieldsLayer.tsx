@@ -8,14 +8,18 @@ import { Box } from "@mui/material";
 import React, { useMemo } from "react";
 import Layout from "../../layout/Layout";
 import { useFormLayouts } from "../formContext/FormContext";
-import { getHid } from "../../../utils/helper";
 import Field from "./Field";
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
 
 type Props = {
     schema: ISchema;
-    layoutElementId?: HerpId; // Element id to select layout from layout pool
-    /** Widget-level layout for this document field (used when no form-level override exists) */
+    /** When set, this FieldsLayer is rendering a nested document/block/multiple
+     *  and should use the widget-level layout instead of the form's top-level
+     *  one. The hid value itself is no longer used for matching (the `for`
+     *  mechanism is gone); only its presence/absence matters. */
+    layoutElementId?: HerpId;
+    /** Widget-level layout (from `widget.configuration.layout`) — used when
+     *  rendering a nested field. */
     widgetLayout?: LayoutField;
     path?: FieldPath;
     fieldWrapper?: (props: {children: React.ReactElement, path: FieldPath}) => React.ReactElement;
@@ -54,15 +58,15 @@ export default function FieldsLayer (props: Props) {
         });
     });
     
-    // Priority: form-level layout (top-level or override) > widget layout > stack fallback
-    const hasFormLayout = layouts && (!layoutElementId || layouts.some(c => c.for && getHid(c.for) === getHid(layoutElementId)));
-    const layoutConfiguration = hasFormLayout ? layouts : widgetLayout;
-    // Widget layouts don't have a `for` property — don't pass forElement when using them
-    const effectiveForElement = hasFormLayout ? layoutElementId : undefined;
+    // Top-level FieldsLayer (no layoutElementId) → form-level layout.
+    // Nested FieldsLayer (layoutElementId set by FieldDocumentDefault /
+    // FieldBlockDefault / FieldMultipleDefault / FieldMultipleOneLine) →
+    // widget-level layout. Stack fallback if neither is configured.
+    const layoutConfiguration = layoutElementId ? widgetLayout : layouts;
 
     return <Wrapper>
             <>
-                {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} forElement={effectiveForElement} />}
+                {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} />}
                 {!layoutConfiguration && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
             </>
         </Wrapper>

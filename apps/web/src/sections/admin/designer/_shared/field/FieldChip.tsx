@@ -46,7 +46,7 @@ export function FieldChip({
                 onClick={(e) => {
                     e.stopPropagation();
                     layoutDispatch({ type: 'DESELECT' });
-                    setSelection({ fieldHid: placement.fieldHid });
+                    setSelection({ fieldHid: placement.fieldHid, placementId: placement.id });
                 }}
                 sx={{
                     p: 1,
@@ -113,7 +113,7 @@ export function FieldChip({
                 // Clear any layout-element selection so the sidebar switches
                 // back to FieldEdit for this field.
                 layoutDispatch({ type: 'DESELECT' });
-                setSelection({ fieldHid: placement.fieldHid });
+                setSelection({ fieldHid: placement.fieldHid, placementId: placement.id });
             }}
             sx={{
                 p: 1,

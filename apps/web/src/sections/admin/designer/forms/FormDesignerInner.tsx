@@ -57,10 +57,8 @@ export function FormDesignerInner({
         });
     }, []);
 
-    // Resolve the main layout (the one without a `for` qualifier).
     const mainConfig = useMemo<ILayoutConfiguration | undefined>(() => {
-        if (!form.layouts) return undefined;
-        return form.layouts.find((l) => !l.for);
+        return form.layouts?.[0];
     }, [form.layouts]);
 
     const mainLayout = mainConfig?.layout;
@@ -291,10 +289,21 @@ export function FormDesignerInner({
             const field = fieldsByHid[fieldHid];
             const embedded = embeddedByHid[fieldHid];
             const id = `placed-${++counter}`;
+            // Carry the saved `slot.widget` (per-placement override — see
+            // notes/WIDGET_OVERRIDES_MIGRATION.md) onto the placement so the
+            // sidebar's placement-widget chooser sees the current value and
+            // FormSync round-trips it back into the saved layout.
+            const widgetRef = (slot as { widget?: unknown }).widget;
+            const widgetHid = typeof widgetRef === 'string'
+                ? widgetRef
+                : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
+                    ? String((widgetRef as { _hid?: unknown })._hid ?? '')
+                    : undefined;
             elements.push({
                 id,
                 fieldHid,
                 label: field?.label ?? embedded?.label,
+                ...(widgetHid ? { widget: widgetHid } : {}),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }

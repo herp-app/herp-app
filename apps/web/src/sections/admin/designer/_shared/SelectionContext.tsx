@@ -8,6 +8,12 @@ import React, { createContext, useContext, useMemo, useState } from 'react';
 export interface Selection {
     elementPath?: (string | number)[];
     fieldHid?: string;
+    /** ElementPlacer placement id of the currently-selected canvas chip.
+     *  Distinguishes between multiple placements of the same field (so the
+     *  sidebar's per-placement controls — see the placement widget chooser
+     *  in FieldEdit — know which slot.widget to read/write). Unset when
+     *  selection didn't come from a placement click. */
+    placementId?: string;
     layoutHid?: string;
     activeSubLayout?: string;
 }

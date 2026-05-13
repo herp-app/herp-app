@@ -1,4 +1,4 @@
-import type { HerpId, ILayoutConfiguration, ILayoutElement, LayoutField } from 'herp-types';
+import type { ILayoutConfiguration, ILayoutElement, LayoutField } from 'herp-types';
 import React from 'react';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
@@ -8,7 +8,6 @@ import HtmlComment from '../../utils/HtmlComment';
 type Props = {
     elements: Array<ILayoutElement>;
     configuration: LayoutField;
-    forElement?: HerpId;
 };
 
 /** Resolve slot elements: map slotId → component(s) from the elements list */
@@ -48,25 +47,14 @@ function buildSlotMap(
     return result;
 }
 
-export default function Layout({ elements, configuration, forElement }: Props) {
+export default function Layout({ elements, configuration }: Props) {
     if (!configuration || configuration.length === 0) {
         return <>{elements.map(el => <React.Fragment key={el.key}>{el.component}</React.Fragment>)}</>;
     }
 
-    // Select the matching layout config: match forElement against config.for
-    const config = configuration.find(c => {
-        if (forElement && c.for) {
-            return getHid(forElement) === getHid(c.for);
-        }
-        if (!forElement && !c.for) {
-            return true;
-        }
-        return false;
-    });
-
-    if (!config) {
-        return <>{elements.map(el => <React.Fragment key={el.key}>{el.component}</React.Fragment>)}</>;
-    }
+    // After the `for`-removal each form/display carries exactly one layouts
+    // entry; the renderer doesn't need to pick among siblings anymore.
+    const config = configuration[0];
     const root = config.layout.root;
     const slotMap = buildSlotMap(elements, config);
 

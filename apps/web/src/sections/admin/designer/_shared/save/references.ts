@@ -121,6 +121,11 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // can be tempHids for newly-created resources and need rewriting.
         { path: 'layouts[].layout', refType: 'layout' },
         { path: 'layouts[].slots[].element', refType: 'field' },
+        // Per-placement widget override (the surviving `slot.widget` after
+        // the `for` removal). When the user picks a brand-new widget via
+        // the placement chooser, the placement holds the widget's tempHid
+        // until save rewrites it.
+        { path: 'layouts[].slots[].widget', refType: 'inputWidget' },
         // Entity reference (sent as hid string by FormSync).
         { path: 'entity', refType: 'entity' },
     ],
@@ -128,6 +133,7 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layoutHid', refType: 'layout' },
         { path: 'layouts[].layout', refType: 'layout' },
         { path: 'layouts[].slots[].element', refType: 'field' },
+        { path: 'layouts[].slots[].widget', refType: 'displayWidget' },
         { path: 'entity', refType: 'entity' },
     ],
     entity: [{ path: 'fields[]', refType: 'field', recursive: true, flatten: true }],

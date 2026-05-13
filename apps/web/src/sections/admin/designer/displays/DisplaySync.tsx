@@ -34,7 +34,11 @@ export function DisplaySync({
             for (const id of ids) {
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
-                out.push({ slotId, element: el.fieldHid });
+                out.push({
+                    slotId,
+                    element: el.fieldHid,
+                    ...(el.widget ? { widget: el.widget } : {}),
+                });
             }
         }
         return out;

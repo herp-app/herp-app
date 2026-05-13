@@ -45,6 +45,25 @@ import DocumentLayoutPreview, {
 
 export type WidgetMode = 'input' | 'display';
 
+/**
+ * How the auto-generated widget name is shaped.
+ *
+ *  - 'default' (typical): `<fieldName><WidgetTypeName>` — used when the
+ *    widget IS the field's default (FieldEdit's defaultInputWidget /
+ *    defaultDisplayWidget pickers). Widget-type names commonly end in
+ *    "Default" (e.g. `multipleInputDefault`), so this produces names like
+ *    `contentBlocksMultipleInputDefault` — accurate when the widget is
+ *    actually the default.
+ *
+ *  - 'variant': `<fieldName><WidgetTypeName-minus-Default>Variant` — used
+ *    when the widget is a per-placement override (PlacementWidgetChooserButton).
+ *    Strips the misleading "Default" tail of the type name and tags the
+ *    widget as a variant, e.g. `contentBlocksMultipleInputVariant`. Names
+ *    aren't auto-disambiguated across multiple variants of the same field;
+ *    rename in yml if collisions matter.
+ */
+export type WidgetNameMode = 'default' | 'variant';
+
 export interface WidgetSelectorProps {
     /** Hid of the field whose widget is being chosen. */
     hid: string;
@@ -64,6 +83,10 @@ export interface WidgetSelectorProps {
      * selector pushes both widget and field updates itself.
      */
     onWidgetCommit?: (widget: IFieldWidget | null) => void;
+    /** Shape of the auto-generated widget name — see `WidgetNameMode`.
+     *  Defaults to `'default'`. PlacementWidgetChooserButton passes
+     *  `'variant'` so the new widget isn't misnamed `…Default`. */
+    nameMode?: WidgetNameMode;
 }
 
 export function WidgetSelector({
@@ -73,6 +96,7 @@ export function WidgetSelector({
     widgetTypes: widgetTypesProp,
     previewValue,
     onWidgetCommit,
+    nameMode = 'default',
 }: WidgetSelectorProps) {
     // ── Data loading ─────────────────────────────────────────────────
     const fieldQuery = useConfiguration<IField>(fieldProp ? undefined : `/fields/${hid}`);
@@ -305,6 +329,7 @@ export function WidgetSelector({
             widgetTypeLabel: wt.label,
             widgetTypeHid: wtHid,
             configuration: config,
+            nameMode,
         });
         const widgetHid = pushWidget(widgetData);
         commitFieldRef({ ...widgetData, _hid: widgetHid } as IFieldWidget, widgetHid);
@@ -881,8 +906,18 @@ function buildWidgetValue(opts: {
     widgetTypeLabel: string;
     widgetTypeHid: string;
     configuration: IValues;
+    nameMode?: WidgetNameMode;
 }) {
-    const name = `${opts.fieldName}${opts.widgetTypeName.charAt(0).toUpperCase()}${opts.widgetTypeName.slice(1)}`;
+    // Variant naming: widget-type names commonly end in "Default" (e.g.
+    // `multipleInputDefault`), which is misleading when the widget being
+    // created is actually a per-placement override, not the field's default.
+    // Strip the trailing "Default" and tag with "Variant" so the auto-name
+    // reflects its real role: e.g. `contentBlocksMultipleInputVariant`.
+    const typeName = opts.nameMode === 'variant'
+        ? opts.widgetTypeName.replace(/Default$/, '')
+        : opts.widgetTypeName;
+    const tail = opts.nameMode === 'variant' ? 'Variant' : '';
+    const name = `${opts.fieldName}${typeName.charAt(0).toUpperCase()}${typeName.slice(1)}${tail}`;
     return {
         _hid: opts.existingHid ?? '',
         type: 'fieldWidget' as const,

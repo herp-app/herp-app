@@ -10,7 +10,11 @@ import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IV
 
 type Props = {
     schema: ISchema;
-    layoutElementId?: HerpId; // Element id to select layout from layout pool
+    /** Marker that this DisplayFieldsLayer renders a nested field (set by
+     *  the document/reference display widgets). Kept as a prop so callers
+     *  don't need to be touched; not consumed since the `for` mechanism is
+     *  gone. */
+    layoutElementId?: HerpId;
     layouts?: LayoutField;
     path?: FieldPath;
     values: IValues;
@@ -19,7 +23,7 @@ type Props = {
 
 
 export default function DisplayFieldsLayer (props: Props) {
-    const {schema, layoutElementId, layouts, values, display} = props;
+    const {schema, layouts, values, display} = props;
     const path = props.path ? props.path : [];
 
     const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
@@ -42,7 +46,7 @@ export default function DisplayFieldsLayer (props: Props) {
     });
 
     return <>
-        {layouts && <Layout configuration={layouts} elements={fields} forElement={layoutElementId} />}
+        {layouts && <Layout configuration={layouts} elements={fields} />}
         {!layouts && fields.map(field => field.component)}
     </>
 
