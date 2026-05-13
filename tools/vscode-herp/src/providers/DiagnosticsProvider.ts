@@ -2,7 +2,7 @@ import * as vscode from "vscode";
 import * as yaml from "js-yaml";
 import { ConfigIndex, IndexedConfig } from "../index/ConfigIndex";
 import { findHids } from "../index/HidParser";
-import { resolveTargetType } from "../schema/references";
+import { resolveAllTargetTypes } from "../schema/references";
 import { requiredFieldsFor } from "../schema/requiredFields";
 
 const SOURCE = "herp";
@@ -110,10 +110,9 @@ export class DiagnosticsProvider implements vscode.Disposable {
                 if (/^\s*_hid\s*:/.test(lineText)) continue;
 
                 const target = this.index.get(m.hid.raw);
-                const expectedType = inferExpectedTargetType(text, lineIdx, m.start, docsWithRanges);
+                const expectedTypes = inferExpectedTargetTypes(text, lineIdx, m.start, docsWithRanges);
 
                 if (!target) {
-                    // Only warn for types we'd realistically expect to find in YAML.
                     if (this.shouldWarnDangling(m.hid.type)) {
                         diagnostics.push(this.diag(
                             range,
@@ -125,13 +124,19 @@ export class DiagnosticsProvider implements vscode.Disposable {
                     continue;
                 }
 
-                if (expectedType && !typeMatches(target, expectedType)) {
-                    diagnostics.push(this.diag(
-                        range,
-                        `Reference points to ${target.typePrefix} but a ${expectedType} was expected at this position.`,
-                        vscode.DiagnosticSeverity.Warning,
-                        "wrong-target-type",
-                    ));
+                // Mismatch diagnostic only fires when the position has a small, well-defined
+                // set of accepted types AND the actual target matches none of them. Positions
+                // like layout `slots[].element` legitimately accept any Field subtype plus
+                // LayoutEmbedded — we suppress the warning there to avoid false positives.
+                if (expectedTypes.length > 0 && expectedTypes.length <= 3) {
+                    if (!expectedTypes.some((expected) => typeMatches(target, expected))) {
+                        diagnostics.push(this.diag(
+                            range,
+                            `Reference points to ${target.typePrefix} but ${expectedTypes.join(" or ")} was expected at this position.`,
+                            vscode.DiagnosticSeverity.Warning,
+                            "wrong-target-type",
+                        ));
+                    }
                 }
             }
         }
@@ -211,23 +216,19 @@ function computeDocRanges(text: string, docs: unknown[]): DocRange[] {
     return ranges;
 }
 
-function inferExpectedTargetType(
+function inferExpectedTargetTypes(
     text: string,
     line: number,
     column: number,
-    _docRanges: DocRange[],
-): string | undefined {
+    docRanges: DocRange[],
+): string[] {
     const lines = text.split(/\r?\n/);
     const currentLine = lines[line] ?? "";
     const before = currentLine.slice(0, column);
-    // Match `key: <value>` or `- key: <value>` or `key:` then list-item `- <value>` (last case requires walking back).
     const inlineKey = /(?:^|\s|-)\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*$/.exec(before);
     if (inlineKey) {
-        const key = inlineKey[1];
-        const configType = configTypeAtLine(_docRanges, line);
-        return resolveTargetType(key, configType);
+        return resolveAllTargetTypes(inlineKey[1], configTypeAtLine(docRanges, line));
     }
-    // Hyphenated list items: walk back to the parent key with shallower indent.
     const isHyphen = /^\s*-\s*$/.test(before);
     if (isHyphen) {
         const indent = leadingSpaces(currentLine);
@@ -236,11 +237,11 @@ function inferExpectedTargetType(
             const ind = leadingSpaces(t);
             if (ind >= indent) continue;
             const m = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*:\s*$/.exec(t);
-            if (m) return resolveTargetType(m[1], configTypeAtLine(_docRanges, line));
-            return undefined;
+            if (m) return resolveAllTargetTypes(m[1], configTypeAtLine(docRanges, line));
+            return [];
         }
     }
-    return undefined;
+    return [];
 }
 
 function configTypeAtLine(docRanges: DocRange[], line: number): string | undefined {
