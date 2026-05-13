@@ -19,6 +19,15 @@ const DisplayReferenceDisplay: IFieldWidgetType = {
             label: "Display to use",
             reference: {
                 type: "Display",
+                // Restrict the picker to Displays whose entity matches the
+                // host field's `reference.type` (a content-type string of
+                // shape `Content__<bundleName>__<entityName>`). The host
+                // field is the one being configured in FieldEdit, so its
+                // form-values are exposed via the standard `formValues`
+                // context. The filter relies on Entity exposing a
+                // `contentType` value at populate time; entries without
+                // it stay invisible until the backend wires that up.
+                filter: '{"entity.contentType": {"$eq": "{{context(formValues:/reference/type)}}"}}',
             },
             optional: true,
         }

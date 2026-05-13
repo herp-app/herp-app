@@ -7,6 +7,7 @@ import HerpId from "../utils/idProvider/IdProvider.js";
 import BaseCollection from "./BaseCollection.js";
 import ReferenceValue from "./fields/ReferenceValue.js";
 import SchemaBase from "../schemas/SchemaBase.js";
+import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemFieldWidgets.js";
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
     bundle: string | ReferenceValue<"Bundle">;
@@ -59,6 +60,17 @@ export default abstract class Field extends BaseCollection {
         disabled: Joi.boolean().optional().label("Disabled"),
     }).optional().label("Options");
 
+    // The `bundle` and `name` Joi schema entries embed full widget objects
+    // (not just hids) into `meta.defaultInputWidget` to bypass
+    // `populateSchemaWidgets`'s ReferenceValue lookup — which can fail
+    // silently on systems where the matching FieldWidget record hasn't
+    // reached the DB yet — and to guarantee the frontend's WidgetType
+    // registry resolves `widgetType` to `FieldReferenceValueSticky` for
+    // the bundle picker (remembering the last-chosen bundle in
+    // localStorage via `storageKey: "bundle"`). The widget objects
+    // themselves live in `./systemFieldWidgets.ts` so this file and
+    // `SystemConfigurationService` consume one canonical definition.
+
 
     static schemaRaw: Joi.ObjectSchema = Joi.object().keys({
         _hid: Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/).default(() => new HerpId("Field").toString()),
@@ -68,8 +80,8 @@ export default abstract class Field extends BaseCollection {
                 console.log("V before", value, "after", value.toString());
             }
             return value.toString();
-        }).required().label("Bundle").meta({fieldType: "reference", reference: {type: "Bundle"}, defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5f010"}),
-        name: Joi.string().required().label("Name").meta({defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e060"}),
+        }).required().label("Bundle").meta({fieldType: "reference", reference: {type: "Bundle"}, defaultInputWidget: BUNDLE_STICKY_INPUT_WIDGET}),
+        name: Joi.string().required().label("Name").meta({defaultInputWidget: MACHINE_NAME_INPUT_WIDGET}),
         fieldType: Joi.string().required().label("Field Type"),
         label: Joi.string().required().label("Label"),
         description: Joi.string().optional().label("Description"),
