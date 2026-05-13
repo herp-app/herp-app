@@ -20,6 +20,7 @@ import {
     type ElementPath,
 } from './LayoutDesignerContext';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
+import { useSelectionOptional } from '../_shared/SelectionContext';
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
 import _ from 'lodash';
@@ -472,10 +473,22 @@ function CanvasElement({ element, path, index }: {
 export default function LayoutDesignerCanvas() {
     const { root, selectedPath } = useLayoutDesignerState();
     const dispatch = useLayoutDesignerDispatch();
+    // Optional — `LayoutDesigner` is also used standalone (no
+    // SelectionProvider). When mounted inside Form/Display designer it
+    // clears the field selection on canvas click-away too, so a click
+    // on empty canvas actually deselects everything (previously only
+    // the layout-element selection was cleared; the FieldEdit sidebar
+    // stayed open).
+    const selectionCtx = useSelectionOptional();
+
+    const handleCanvasClickAway = useCallback(() => {
+        dispatch({ type: 'DESELECT' });
+        selectionCtx?.setSelection({});
+    }, [dispatch, selectionCtx]);
 
     return (
         <Box
-            onClick={() => dispatch({ type: 'DESELECT' })}
+            onClick={handleCanvasClickAway}
             sx={{ p: 2, height: '100%', overflow: 'auto' }}
         >
             <Box

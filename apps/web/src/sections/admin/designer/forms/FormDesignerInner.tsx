@@ -41,6 +41,22 @@ export function FormDesignerInner({
     const { setSelection } = useSelection();
     const history = useHistory();
 
+    // Form-level metadata edits (label / name / bundle / description) made
+    // through `FormSettingsSidebar`. Held here so the merged result can be
+    // passed to `FormSync`, which owns the single push channel for the
+    // form hid — pushing metadata from a second site would clobber the
+    // sync's `form:update` (latest-update-wins).
+    const [metadataEdits, setMetadataEdits] = useState<Partial<IForm>>({});
+    const editedForm = useMemo<IForm>(() => ({ ...form, ...metadataEdits } as IForm), [form, metadataEdits]);
+    const handleMetadataChange = useCallback((next: IValues) => {
+        setMetadataEdits({
+            label: typeof next.label === 'string' ? next.label : undefined,
+            name: typeof next.name === 'string' ? next.name : undefined,
+            bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
+            description: typeof next.description === 'string' ? next.description : undefined,
+        });
+    }, []);
+
     // Resolve the main layout (the one without a `for` qualifier).
     const mainConfig = useMemo<ILayoutConfiguration | undefined>(() => {
         if (!form.layouts) return undefined;
@@ -320,25 +336,32 @@ export function FormDesignerInner({
                 }}
             >
                 <FormSync
-                    form={form}
+                    form={editedForm}
                     formHid={String(form._hid)}
                     entityHid={entityHid}
                     chosenLayoutHid={chosenLayoutHid}
                 />
                 <EntityFieldsSync
-                    form={form}
+                    form={editedForm}
                     entityHid={entityHid}
                 />
                 <FormDesignerEditor
                     entityFields={entityFields}
-                    bundle={form.bundle}
-                    formLabel={form.label}
+                    bundle={editedForm.bundle}
+                    formLabel={editedForm.label}
                     embeddedItems={embeddedItems}
                     templates={templates}
                     currentTemplateHid={chosenIsTemplate ? chosenLayoutHid : undefined}
                     onSelectTemplate={(template) => setChosenLayoutWithHistory(template)}
                     onSelectCustom={handleSelectCustom}
                     saveActions={saveActions}
+                    formMetadata={{
+                        label: editedForm.label,
+                        name: editedForm.name,
+                        bundle: editedForm.bundle,
+                        description: editedForm.description,
+                    }}
+                    onMetadataChange={handleMetadataChange}
                 />
             </ElementPlacer>
         </LayoutDesigner>

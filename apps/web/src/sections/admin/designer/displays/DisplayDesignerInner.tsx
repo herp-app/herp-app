@@ -38,6 +38,23 @@ export function DisplayDesignerInner({
     const history = useHistory();
     const { pushChange } = useDesignerSave();
 
+    // Display-level metadata edits — held here so the merged result feeds
+    // both `DisplaySync` (single `display:update` push channel) and the
+    // `DisplayDesignerEditor` UI (live label in section header).
+    const [metadataEdits, setMetadataEdits] = useState<Partial<IDisplay>>({});
+    const editedDisplay = useMemo<IDisplay>(
+        () => ({ ...display, ...metadataEdits } as IDisplay),
+        [display, metadataEdits],
+    );
+    const handleMetadataChange = useCallback((next: IValues) => {
+        setMetadataEdits({
+            label: typeof next.label === 'string' ? next.label : undefined,
+            name: typeof next.name === 'string' ? next.name : undefined,
+            bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
+            description: typeof next.description === 'string' ? next.description : undefined,
+        });
+    }, []);
+
     const mainConfig = useMemo<ILayoutConfiguration | undefined>(() => {
         if (!display.layouts) return undefined;
         return display.layouts.find((l) => !l.for);
@@ -242,20 +259,27 @@ export function DisplayDesignerInner({
                 onPaletteDrop={handlePaletteDrop}
             >
                 <DisplaySync
-                    display={display}
+                    display={editedDisplay}
                     displayHid={String(display._hid)}
                     entityHid={entityHid}
                     chosenLayoutHid={chosenLayoutHid}
                 />
                 <DisplayDesignerEditor
-                    entity={display.entity}
+                    entity={editedDisplay.entity}
                     entityFields={entityFields}
-                    displayLabel={display.label}
+                    displayLabel={editedDisplay.label}
                     templates={templates}
                     currentTemplateHid={chosenIsTemplate ? chosenLayoutHid : undefined}
                     onSelectTemplate={(template) => setChosenLayoutWithHistory(template)}
                     onSelectCustom={handleSelectCustom}
                     saveActions={saveActions}
+                    displayMetadata={{
+                        label: editedDisplay.label,
+                        name: editedDisplay.name,
+                        bundle: editedDisplay.bundle,
+                        description: typeof editedDisplay.description === 'string' ? editedDisplay.description : undefined,
+                    }}
+                    onMetadataChange={handleMetadataChange}
                 />
             </ElementPlacer>
         </LayoutDesigner>

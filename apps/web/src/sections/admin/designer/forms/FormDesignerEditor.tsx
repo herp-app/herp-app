@@ -1,4 +1,4 @@
-import type { IField, ILayout } from 'herp-types';
+import type { IField, ILayout, IValues } from 'herp-types';
 import { Box, Button, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
 import SaveIcon from '@mui/icons-material/Save';
@@ -28,6 +28,8 @@ import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
 import FieldEdit from '../_shared/field/FieldEdit';
 import { FieldsPalette } from '../_shared/field/FieldsPalette';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
+import FormSettingsSidebar from './FormSettingsSidebar';
+import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 
 /**
  * Form Designer editor UI. Section header with title + actions (layout
@@ -42,7 +44,7 @@ import LayoutChooser from '../_shared/layout/LayoutChooser';
 export function FormDesignerEditor({
     entityFields, bundle, formLabel, embeddedItems,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
-    saveActions,
+    saveActions, formMetadata, onMetadataChange,
 }: {
     entityFields: IField[];
     bundle: string;
@@ -53,6 +55,8 @@ export function FormDesignerEditor({
     onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
     saveActions?: SaveAction[];
+    formMetadata: { label?: string; name?: string; bundle?: string; description?: string };
+    onMetadataChange: (next: IValues) => void;
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
@@ -84,6 +88,38 @@ export function FormDesignerEditor({
         }
         queryClient.invalidateQueries();
     }, [placer]);
+
+    // ── Keyboard shortcuts ─────────────────────────────────────────────
+    // Cmd+S opens the save modal (only when there's something to save —
+    // otherwise the user expects a no-op, not a hidden "nothing pending"
+    // modal). Delete removes whichever placement / layout-element is
+    // selected. Esc clears both selection contexts.
+    const { setSelection } = useSelection();
+    useDesignerKeyboardShortcuts({
+        onSave: useCallback(() => {
+            if (hasChanges) setSaveModalOpen(true);
+        }, [hasChanges]),
+        onDeleteSelected: useCallback(() => {
+            // Layout element selection takes precedence (it's the more
+            // "visual" selection; clicking a layout element on the canvas
+            // clears any field selection, see FieldChip's onClick).
+            if (selectedPath) {
+                layoutDispatch({ type: 'ELEMENT_REMOVE', path: selectedPath });
+                return;
+            }
+            if (selection.fieldHid) {
+                const target = placer.state.elements.find((e) => e.fieldHid === selection.fieldHid);
+                if (target) {
+                    placer.dispatch({ type: 'PLACED_DELETE', id: target.id });
+                    setSelection({});
+                }
+            }
+        }, [selectedPath, selection.fieldHid, layoutDispatch, placer, setSelection]),
+        onEscape: useCallback(() => {
+            if (selectedPath) layoutDispatch({ type: 'DESELECT' });
+            if (selection.fieldHid) setSelection({});
+        }, [selectedPath, selection.fieldHid, layoutDispatch, setSelection]),
+    });
 
     return (
         <Section>
@@ -193,7 +229,12 @@ export function FormDesignerEditor({
                                 <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
                                     {selection.fieldHid && !selectedPath
                                         ? <FieldEdit hid={selection.fieldHid} />
-                                        : <LayoutDesignerSettings />}
+                                        : selectedPath
+                                            ? <LayoutDesignerSettings />
+                                            : <FormSettingsSidebar
+                                                metadata={formMetadata}
+                                                onMetadataChange={onMetadataChange}
+                                            />}
                                 </Box>
                             }
                         >

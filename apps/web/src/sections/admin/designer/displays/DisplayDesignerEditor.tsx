@@ -1,4 +1,4 @@
-import type { IEntity, IField, ILayout } from 'herp-types';
+import type { IEntity, IField, ILayout, IValues } from 'herp-types';
 import { Box, Button, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
 import SaveIcon from '@mui/icons-material/Save';
@@ -30,6 +30,8 @@ import FieldEdit from '../_shared/field/FieldEdit';
 import { DisplayFieldsPalette } from './DisplayFieldsPalette';
 import { DisplayPreviewControls } from './DisplayPreviewControls';
 import { useDisplayPreview } from './DisplayPreviewContext';
+import DisplaySettingsSidebar from './DisplaySettingsSidebar';
+import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 import { get } from 'lodash';
 
 /**
@@ -46,7 +48,7 @@ import { get } from 'lodash';
 export function DisplayDesignerEditor({
     entity, entityFields, displayLabel,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
-    saveActions,
+    saveActions, displayMetadata, onMetadataChange,
 }: {
     entity: IEntity;
     entityFields: IField[];
@@ -56,6 +58,8 @@ export function DisplayDesignerEditor({
     onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
     saveActions?: SaveAction[];
+    displayMetadata: { label?: string; name?: string; bundle?: string; description?: string };
+    onMetadataChange: (next: IValues) => void;
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
@@ -105,6 +109,34 @@ export function DisplayDesignerEditor({
         }
         queryClient.invalidateQueries();
     }, [placer]);
+
+    // ── Keyboard shortcuts ─────────────────────────────────────────────
+    // Cmd+S → save modal (only when there are pending changes). Delete →
+    // remove selected layout element or placement. Esc → clear all
+    // selection. Mirrors `FormDesignerEditor`.
+    const { setSelection } = useSelection();
+    useDesignerKeyboardShortcuts({
+        onSave: useCallback(() => {
+            if (hasChanges) setSaveModalOpen(true);
+        }, [hasChanges]),
+        onDeleteSelected: useCallback(() => {
+            if (selectedPath) {
+                layoutDispatch({ type: 'ELEMENT_REMOVE', path: selectedPath });
+                return;
+            }
+            if (selection.fieldHid) {
+                const target = placer.state.elements.find((e) => e.fieldHid === selection.fieldHid);
+                if (target) {
+                    placer.dispatch({ type: 'PLACED_DELETE', id: target.id });
+                    setSelection({});
+                }
+            }
+        }, [selectedPath, selection.fieldHid, layoutDispatch, placer, setSelection]),
+        onEscape: useCallback(() => {
+            if (selectedPath) layoutDispatch({ type: 'DESELECT' });
+            if (selection.fieldHid) setSelection({});
+        }, [selectedPath, selection.fieldHid, layoutDispatch, setSelection]),
+    });
 
     return (
         <Section>
@@ -219,7 +251,12 @@ export function DisplayDesignerEditor({
                                             mode="display"
                                             previewValue={selectedPreviewValue}
                                         />
-                                        : <LayoutDesignerSettings />}
+                                        : selectedPath
+                                            ? <LayoutDesignerSettings />
+                                            : <DisplaySettingsSidebar
+                                                metadata={displayMetadata}
+                                                onMetadataChange={onMetadataChange}
+                                            />}
                                 </Box>
                             }
                         >

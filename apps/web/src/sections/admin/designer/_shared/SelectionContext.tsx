@@ -30,3 +30,10 @@ export function useSelection(): SelectionContextValue {
     if (!ctx) throw new Error('useSelection must be used within SelectionProvider');
     return ctx;
 }
+
+/** Null-safe variant for components that can run inside or outside a
+ *  SelectionProvider (e.g. shared layout components that are used
+ *  both by Form/Display designers and standalone LayoutDesigner). */
+export function useSelectionOptional(): SelectionContextValue | null {
+    return useContext(SelectionCtx);
+}
