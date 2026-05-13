@@ -16,6 +16,7 @@
   ],
   "scripts": {
     "dev": "tsx watch src/index.ts",
+    "dump-schemas": "tsx src/scripts/dumpSchemas.ts",
     "build:lint": "tslint -c tslint.json 'src/**/*.ts'",
     "build:configs": "cp src/serverconfig/*.json build/serverconfig",
     "build:compile": "tsc",
