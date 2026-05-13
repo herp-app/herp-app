@@ -33,8 +33,14 @@ export function setTranslationStrings(strings: {[key: string]: string}) {
 }
 
 function translateInternal(textId: string, replace?: {[key: string]: any}, sendRequests: boolean = true): string {
-    if (textId === undefined) {
+    if (textId === undefined || textId === null) {
         return "";
+    }
+    // Defensive: callers occasionally pass non-string values (e.g. a half-
+    // filled enumeration entry where the label is null/number/object). The
+    // string-only `match`/`replace` chain below would crash; coerce to string.
+    if (typeof textId !== "string") {
+        textId = String(textId);
     }
 
     let textToTranslate = textId;
