@@ -3,6 +3,7 @@ import Axios from 'axios';
 import Config from '../../../../Config';
 import { useLayoutDesignerState } from './LayoutDesignerContext';
 import { useT } from '../../../../components/translation/Translation';
+import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 
 export type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
 
@@ -25,7 +26,11 @@ export default function useLayoutDesignerSave(onComplete?: () => void, onCreated
         const errors: string[] = [];
         setSaveState({ status: 'saving', message: t('Saving layout...'), errors: [] });
 
-        const root = state.root;
+        // Normalize so every region carries `elements: []` — the backend
+        // schema's create-mode validation rejects layouts where a region
+        // is missing the key (would silently survive update-mode but break
+        // on the next yml reload).
+        const root = normalizeLayoutRoot(state.root);
         const _hid = state._hid;
 
         const payload = {

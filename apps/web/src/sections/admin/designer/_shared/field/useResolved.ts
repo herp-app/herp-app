@@ -2,6 +2,7 @@ import type { IField, IFieldWidget, IValues } from 'herp-types';
 import { useMemo } from 'react';
 import { useChange, useSavedSnapshot } from '../save/DesignerSave';
 import { useFieldFromResolver, useWidgetFromResolver } from './FieldResolver';
+import { hydrateField, useStoreSnapshot } from './DesignerStore';
 
 /**
  * Single source of truth for "look up the latest version of a designer
@@ -35,20 +36,39 @@ export function useResolvedField(
     const change = useChange('field', hid);
     const saved = useSavedSnapshot<IField>('field', hid);
     const fromResolver = useFieldFromResolver(hid);
+    const snapshot = useStoreSnapshot();
     return useMemo<IField | undefined>(() => {
-        if (change?.kind === 'create') {
-            return { ...(change.data as IField), _hid: change.tempHid };
+        // The store (`fromResolver`) is the single source of truth: every
+        // `pushChange` for fields/widgets forwards into it synchronously, and
+        // `applySetField` rotates parent `.fields[oldName] → .fields[newName]`
+        // when a sub-field is renamed. The change-set's per-op `data` is NOT
+        // rotated, so spreading `change.data` over the store would re-introduce
+        // stale keys. Hence: when the store has the field, use it verbatim;
+        // only fall back to `change`/`loaded`/`saved` when the store doesn't
+        // yet carry an entry for this hid.
+        let result: IField | undefined;
+        if (fromResolver) {
+            result = { ...fromResolver, _hid: hid } as IField;
+        } else if (change?.kind === 'create') {
+            result = { ...(change.data as IField), _hid: change.tempHid };
+        } else if (change?.kind === 'update') {
+            result = loaded
+                ? ({ ...loaded, ...(change.data as Partial<IField>), _hid: hid } as IField)
+                : ({ ...(change.data as IField), _hid: hid });
+        } else if (loaded) {
+            result = { ...loaded, _hid: hid } as IField;
+        } else if (saved) {
+            result = { ...saved, _hid: hid } as IField;
         }
-        if (change?.kind === 'update') {
-            const base = loaded ?? fromResolver;
-            if (base) return { ...base, ...(change.data as Partial<IField>), _hid: hid } as IField;
-            return { ...(change.data as IField), _hid: hid };
-        }
-        if (loaded) return { ...loaded, _hid: hid } as IField;
-        if (saved) return { ...saved, _hid: hid } as IField;
-        if (fromResolver) return { ...fromResolver, _hid: hid } as IField;
-        return undefined;
-    }, [change, saved, loaded, fromResolver, hid]);
+        if (!result) return undefined;
+        // P4: re-embed sub-field/widget hid references from the flat store
+        // so runtime renderers (FieldsLayer / FieldBlockDefault /
+        // FieldMultipleDefault / …) see the embedded shape they expect.
+        // `loaded` is passed as a fallback so missing sub-fields can be
+        // satisfied from the original embedded shape during the initial
+        // render (before `setBaseline` has populated the store).
+        return hydrateField(result, snapshot, loaded);
+    }, [change, saved, loaded, fromResolver, hid, snapshot]);
 }
 
 /** Resolve an input or display widget by hid. Mirrors `useResolvedField`. */

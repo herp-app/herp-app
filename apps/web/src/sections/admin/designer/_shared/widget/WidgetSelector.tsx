@@ -19,6 +19,7 @@ import { PreviewSlot } from '../field/FieldPreview';
 import { useDesignerSave } from '../save/DesignerSave';
 import { useResolvedWidget } from '../field/useResolved';
 import { newTempHid, type TempHid } from '../save/references';
+import { normalizeLayoutRoot } from '../layout/normalizeLayoutRoot';
 import DocumentLayoutPreview, {
     DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID,
     DOCUMENT_LAYOUT_FALLBACK_ROOT,
@@ -84,6 +85,23 @@ export function WidgetSelector({
         return items?.fieldType ?? null;
     }, [fieldType, field]);
 
+    // Reference content-type of the host field — used to gate user-specific
+    // reference widgets (referenceUser*) so they only appear when the field
+    // actually references the user collection. Resolution covers both the
+    // direct case (`field.reference.type`) and the multi case
+    // (`field.items.reference.type`).
+    const referenceContentType = useMemo<string | undefined>(() => {
+        if (!field) return undefined;
+        if (fieldType === 'reference') {
+            return (field as { reference?: { type?: string } }).reference?.type;
+        }
+        if (fieldType === 'multiple') {
+            const items = (field as { items?: { reference?: { type?: string } } }).items;
+            return items?.reference?.type;
+        }
+        return undefined;
+    }, [field, fieldType]);
+
     // Standard fetch — widgets registered for the host field's type.
     const directFilterStr = useMemo(() => {
         if (!fieldType) return null;
@@ -112,14 +130,21 @@ export function WidgetSelector({
     const widgetTypes = useMemo<WidgetTypeEntry[]>(() => {
         if (widgetTypesProp) return widgetTypesProp;
         const direct = directQuery.data?.data ?? [];
-        if (fieldType === 'multiple') {
-            const items = itemsQuery.data?.data ?? [];
-            return [...direct, ...items];
-        }
-        // Defensive: if some `multiple: true` widget slips through the filter
-        // backend-side, drop it client-side too — host isn't multiple here.
-        return direct.filter((wt) => wt.multiple !== true);
-    }, [widgetTypesProp, directQuery.data, itemsQuery.data, fieldType]);
+        const all = fieldType === 'multiple'
+            ? [...direct, ...(itemsQuery.data?.data ?? [])]
+            // Defensive: if some `multiple: true` widget slips through the
+            // backend filter, drop it client-side too — host isn't multiple.
+            : direct.filter((wt) => wt.multiple !== true);
+        // Gate user-specific reference widgets (referenceUser*Display /
+        // referenceUser*Input) so they only appear when the field actually
+        // references the user collection. Outside that scope the widgets
+        // crash at render time ("This widget is only for User references"),
+        // so hiding them avoids the dead choice in the chooser.
+        return all.filter((wt) => {
+            if (!isUserReferenceWidgetName(wt.name)) return true;
+            return referenceContentType === 'Content__system__users';
+        });
+    }, [widgetTypesProp, directQuery.data, itemsQuery.data, fieldType, referenceContentType]);
 
 
     // ── State source of truth ────────────────────────────────────────
@@ -468,7 +493,9 @@ export function WidgetSelector({
         const source = sourceHid
             ? (allLayouts.find((l) => String(l._hid) === sourceHid) ?? null)
             : null;
-        const sourceRoot = source?.root ?? seedRoot;
+        // Normalize the forked root so every region carries `elements: []`
+        // (schema invariant — see normalizeLayoutRoot).
+        const sourceRoot = normalizeLayoutRoot(source?.root ?? seedRoot);
         const newLayoutHid = newTempHid('layout');
         pushChange({
             type: 'layout',
@@ -835,6 +862,15 @@ export function DisplayWidgetSelector(props: Omit<WidgetSelectorProps, 'mode'>) 
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
+
+/** True for widget types backed by the user-specific reference renderer —
+ *  `referenceUserInput`, `referenceUserDisplay`, `referenceUsersInput`,
+ *  `referenceUsersDisplay`. Those crash at render time when the host
+ *  field's `reference.type` is not `Content__system__users`, so they're
+ *  hidden from the chooser outside that scope. */
+function isUserReferenceWidgetName(name: string | undefined): boolean {
+    return !!name && /^referenceUsers?(Input|Display)$/.test(name);
+}
 
 /** Wire format for the widget object sent to the backend. */
 function buildWidgetValue(opts: {

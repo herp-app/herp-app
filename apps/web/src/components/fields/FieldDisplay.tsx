@@ -3,6 +3,7 @@ import fieldDisplayWidgets, { getDisplayWidgetById } from "./displayWidgets";
 import { getHid, isOfType } from "../../utils/helper";
 import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
 import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
+import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../sections/admin/designer/_shared/field/useResolved";
 
 function capitalizeFirstLetter(string: string): string {
     return string.charAt(0).toUpperCase() + string.slice(1);
@@ -14,8 +15,29 @@ type Props = {
 } & IFieldsDisplayWidgetProps<any>;
 
 export default function FieldDisplay (props: Props) {
-    const { field, widget: configuration } = props;
+    const { field: fieldProp, widget: configurationProp } = props;
+    // P4 Live-Overlay: inside a designer (FormDesigner / DisplayDesigner /
+    // FieldEdit preview) the displayed field + widget overlay any pending
+    // `field:update` / `displayWidget:update` from DesignerSave's change-set
+    // so config edits land in the canvas without a save round-trip. Outside
+    // a designer (runtime Display rendering) the hooks fall back to the
+    // embedded `props.field` / `props.widget` — runtime behaviour unchanged.
+    const fieldHid = String(fieldProp._hid ?? '');
+    const resolvedField = useResolvedField(fieldHid, fieldProp);
+    const field = resolvedField ?? fieldProp;
 
+    const widgetHid = configurationProp
+        ? (typeof configurationProp === 'object' ? String((configurationProp as IFieldWidget)._hid ?? '') : '')
+        : (extractWidgetHid(field.defaultDisplayWidget) ?? '');
+    const resolvedWidget = useResolvedWidget(
+        widgetHid,
+        'display',
+        (typeof configurationProp === 'object' ? configurationProp as IFieldWidget | undefined : undefined)
+            ?? (typeof field.defaultDisplayWidget === 'object'
+                ? field.defaultDisplayWidget as IFieldWidget | undefined
+                : undefined),
+    );
+    const configuration = resolvedWidget ?? configurationProp;
 
     let DisplayWidgetComponent = fieldDisplayWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";
@@ -69,6 +91,8 @@ export default function FieldDisplay (props: Props) {
 
     return <DisplayWidgetComponent
         {...props}
+        field={field}
+        widget={configuration}
     />;
 
 

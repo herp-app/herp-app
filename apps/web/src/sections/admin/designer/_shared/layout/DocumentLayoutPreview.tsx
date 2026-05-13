@@ -20,7 +20,6 @@ import {
 import ElementPlacer, { type ElementPlacerAction, useElementPlacer } from './ElementPlacer';
 import { useChange, useDesignerSave, useSavedSnapshot } from '../save/DesignerSave';
 import { useResolvedWidget } from '../field/useResolved';
-import { EmbeddedSubFieldsSync } from '../structure/EmbeddedSubFieldsSync';
 import { SelectionProvider, useSelection } from '../SelectionContext';
 import { type FieldTypes } from '../../../fields/fieldsEmptyData';
 import { createNewSubField } from '../save/subFieldFactory';
@@ -334,7 +333,9 @@ function DocumentLayoutPreviewInner({
             });
             // Parent's embedded `fields` map — spread `liveParent`, not the
             // (possibly stale) prop — so unrelated parent edits (label, etc.)
-            // from the FieldEdit above survive the merge.
+            // from the FieldEdit above survive the merge. P4 keeps the
+            // embedded shape and provides live updates via the change-set
+            // overlay in `useResolvedField`.
             pushChange({
                 type: 'field',
                 op: {
@@ -383,7 +384,6 @@ function DocumentLayoutPreviewInner({
                 }}
             >
                 <DocumentLayoutSync onSlotsChange={onSlotsChange} />
-                <EmbeddedSubFieldsSync parentField={liveParent} parentHid={parentHid} />
                 <DocumentLayoutEditor
                     subFields={subFieldsList}
                     bundle={parentField.bundle}

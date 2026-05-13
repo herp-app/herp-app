@@ -49,8 +49,10 @@ export function createNewSubField(
     // ships it with a hardcoded `_hid: "multipleString"` that's neither a
     // real backend hid nor a designer tempHid. Promote it to a real tempHid
     // and emit a parallel `field:create` so the items becomes a first-class
-    // field record (DesignerSave POSTs it first, then rewrites parent.items
-    // to the resolved real hid via the `items` flatten path).
+    // field record. P4 (Live-Overlay): parent.items stays as the embedded
+    // IField with the real tempHid so render sites keep their shape; live
+    // edits propagate via `useResolvedField(items._hid, embeddedItems)`
+    // resolving against the change-set the `items` create lives in.
     if (fieldType === 'multiple') {
         const seedItems = (data as IFieldMultiple).items;
         if (seedItems && typeof seedItems === 'object') {

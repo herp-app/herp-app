@@ -16,6 +16,7 @@ import LayoutDesignerSidebar, { LayoutDesignerPaletteSidebar } from '../../layou
 import LayoutDesignerBottomBar, { DeleteDropZone } from '../../layouts/LayoutDesignerBottomBar';
 import { useDesignerSave } from '../save/DesignerSave';
 import { newTempHid, type TempHid } from '../save/references';
+import { normalizeLayoutRoot } from './normalizeLayoutRoot';
 import { unfreezeForDesigner } from '../unfreezeForDesigner';
 import { useDesignerDnd, useDesignerHistoryShortcuts, PlacerRegistryContext } from './useDesignerDnd';
 import type { ElementPlacerDndExtension } from './ElementPlacer';
@@ -204,7 +205,11 @@ export function LayoutDesignerSync({ isNew, initialHid }: { isNew: boolean; init
             skipFirstRef.current = false;
             return;
         }
-        const data = { root, name, label, bundle };
+        // Ensure every region carries an `elements` array — the schema marks
+        // it required and a missing key here would silently slip through
+        // the API's update-mode validation only to be rejected by the
+        // create-mode validation when the yml is re-loaded on app restart.
+        const data = { root: normalizeLayoutRoot(root), name, label, bundle };
         if (isNew) {
             pushChange({ type: 'layout', op: { kind: 'create', tempHid: tempHidRef.current, data } });
         } else if (initialHid) {

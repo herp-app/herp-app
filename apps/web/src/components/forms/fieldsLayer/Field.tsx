@@ -12,6 +12,7 @@ import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
 import { Box } from "@mui/material";
 import DataInputWrapper from "./DataInputWrapper";
 import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
+import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../../sections/admin/designer/_shared/field/useResolved";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
@@ -65,17 +66,54 @@ type PropsRenderer = {
  const FieldRenderer = React.memo(function (props: PropsRenderer) {
     const { fieldState, debug, formConfiguration, overrides, widget  } = props;
     const schema = useFormSchema();
-    const field = useMemo(
+    const fieldFromSchema = useMemo(
         () => {
             const resolved = getFieldSettingsBySchemaPath(schema, fieldState.schemaPath) ?? props.field;
             return resolved as IField;
         },
         [fieldState.schemaPath, props.field, schema],
     );
+    // P4 (Live-Overlay): when this Field is being rendered inside a designer
+    // (FormDesigner / DisplayDesigner / FieldEdit preview), `useResolvedField`
+    // overlays the embedded shape with any pending `field:update` from
+    // DesignerSave's change-set. Outside a designer there's no DesignerSave
+    // context and the hook falls back to the embedded `fieldFromSchema` —
+    // so runtime rendering is unaffected. Same idea for the widget below.
+    const resolvedFieldRaw = useResolvedField(String(fieldFromSchema._hid ?? ''), fieldFromSchema);
+    const baseField = resolvedFieldRaw ?? fieldFromSchema;
+    // For FieldMultiple: items is its own field resource with its own
+    // `field:update` entries (e.g. ItemsChooserButton switching the items
+    // type). The parent's embedded items copy stays stale until save, so
+    // resolve items separately and inline the live version on the field —
+    // otherwise the widget-chain below would key off the stale fieldType
+    // (e.g. picking FieldMultipleStringDefault for items that were
+    // switched to "document").
+    const itemsCandidate = (baseField as IFieldMultiple).items;
+    const itemsHidForResolve = (itemsCandidate && typeof itemsCandidate === 'object' && '_hid' in itemsCandidate)
+        ? String((itemsCandidate as IField)._hid ?? '')
+        : '';
+    const itemsLoaded = (itemsCandidate && typeof itemsCandidate === 'object' && '_hid' in itemsCandidate)
+        ? (itemsCandidate as IField)
+        : undefined;
+    const resolvedItems = useResolvedField(itemsHidForResolve, itemsLoaded);
+    const field = useMemo<IField>(() => {
+        if (!resolvedItems || !itemsHidForResolve) return baseField;
+        return { ...baseField, items: resolvedItems } as IField;
+    }, [baseField, resolvedItems, itemsHidForResolve]);
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const formActions = useFormActions();
     const addPath = useSetAtom(addPathAtom);
-    const effectiveWidget = widget ?? field.defaultInputWidget;
+    // Pull the live widget too — config edits via WidgetSelector push an
+    // `inputWidget:update`, and we want them visible in the canvas preview
+    // without a save round-trip.
+    const initialWidget = widget ?? (typeof field.defaultInputWidget === 'object'
+        ? field.defaultInputWidget as IFieldWidget | undefined
+        : undefined);
+    const widgetHidForResolve = widget
+        ? (typeof widget === 'object' ? String((widget as IFieldWidget)._hid ?? '') : '')
+        : (extractWidgetHid(field.defaultInputWidget) ?? '');
+    const resolvedWidget = useResolvedWidget(widgetHidForResolve, 'input', initialWidget);
+    const effectiveWidget = resolvedWidget ?? widget ?? field.defaultInputWidget;
 
     // Send Value Change to Context
     const onChange = useCallback((value: unknown, pathOverwrite?: FieldPath) => {

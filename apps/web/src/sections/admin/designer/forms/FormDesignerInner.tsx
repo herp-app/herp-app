@@ -17,6 +17,7 @@ import { FormDesignerEditor } from './FormDesignerEditor';
 import { FormSync } from './FormSync';
 import { EntityFieldsSync } from './EntityFieldsSync';
 import type { EmbeddedLayout, PlacedField } from '../_shared/layout/placedField';
+import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 
 /** History module id for the layout-choice state. Distinct from
@@ -118,8 +119,13 @@ export function FormDesignerInner({
             return;
         }
         // Fork the current template (or empty fallback) into a new layout doc.
-        const seedRoot = chosenLayoutRef.current?.root
-            ?? { id: 'root', layout: 'stack', gap: 'md', elements: [{ slot: { id: 'main' } }] };
+        // Normalize the seed so every region carries `elements: []` — the
+        // backend schema requires it (create-mode validation rejects layouts
+        // with a region missing the key on reload).
+        const seedRoot = normalizeLayoutRoot(
+            chosenLayoutRef.current?.root
+                ?? { id: 'root', layout: 'stack', gap: 'md', elements: [{ slot: { id: 'main' } }] },
+        );
         const tempHid = newTempHid('layout');
         const customLayout = {
             _hid: tempHid,

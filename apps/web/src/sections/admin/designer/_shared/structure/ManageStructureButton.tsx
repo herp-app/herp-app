@@ -12,9 +12,9 @@ import { FieldEditContext } from '../widget/WidgetChooserButton';
  * click opens the structure modal seeded with the parent field from
  * `FieldEditContext`.
  *
- * Per DESIGNER_STRUCTURE.md the modal mounts its own `<DesignerSave>`, so
- * mutations stay scoped to the modal and only land in the surrounding
- * designer's change-set on Confirm (mergeChanges).
+ * P4: the modal pushes directly into the surrounding (single) designer
+ * scope — no inner DesignerSave, no Apply/Cancel split. Closing the modal
+ * is a UI gesture only.
  */
 export default function ManageStructureButton(_props: IFieldsInputWidgetProps<unknown>) {
     const ctx = useContext(FieldEditContext);

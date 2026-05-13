@@ -1,12 +1,16 @@
 import type { IForm } from 'herp-types';
+import { useEffect, useMemo } from 'react';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useDataContextById } from '../../../../app/dataContext/DataContext';
 import { DesignerSave } from '../_shared/save/DesignerSave';
+import DesignerDebugPanel from '../_shared/save/DesignerDebugPanel';
 import type { SaveAction } from '../_shared/save/DesignerSaveModal';
 import { HistoryProvider } from '../_shared/history/HistoryProvider';
 import { SelectionProvider } from '../_shared/SelectionContext';
 import type { DesignerChange } from '../_shared/save/references';
+import { FieldResolverProvider, useFieldResolver } from '../_shared/field/FieldResolver';
+import { normalizeForResolver } from '../_shared/field/normalizeForResolver';
 import { FormDesignerInner } from './FormDesignerInner';
 
 /**
@@ -17,11 +21,16 @@ import { FormDesignerInner } from './FormDesignerInner';
  *   <DesignerSave>
  *     <HistoryProvider>
  *       <SelectionProvider>
- *         <LayoutDesigner data={form.layouts[main].layout}>
- *           <ElementPlacer initialElements={…} initialSlotAssignments={…}>
- *             <FormDesignerEditor /> // tabs + canvas + sidebar
- *           </ElementPlacer>
- *         </LayoutDesigner>
+ *         <FieldResolverProvider>      // P4 — hid→IField/IFieldWidget map
+ *           <FormDesignerLoader> normalizes the loaded form at the
+ *           DataLoader boundary: embedded sub-fields/widgets register
+ *           into the resolver, the in-memory tree carries hid-strings only.
+ *           <LayoutDesigner data={form.layouts[main].layout}>
+ *             <ElementPlacer initialElements={…} initialSlotAssignments={…}>
+ *               <FormDesignerEditor /> // tabs + canvas + sidebar
+ *             </ElementPlacer>
+ *           </LayoutDesigner>
+ *         </FieldResolverProvider>
  *       </SelectionProvider>
  *     </HistoryProvider>
  *   </DesignerSave>
@@ -50,13 +59,19 @@ export default function FormDesigner({
     const hid = hidProp ?? ctxId;
     if (!hid) return <LoadingConfiguration />;
     return (
-        <DesignerSave dryRun={dryRun} onChange={onChange}>
-            <HistoryProvider>
-                <SelectionProvider>
-                    <FormDesignerLoader hid={hid} formProp={formProp} saveActions={saveActions} />
-                </SelectionProvider>
-            </HistoryProvider>
-        </DesignerSave>
+        // Provider order matters: the DesignerStore must wrap DesignerSave
+        // so the latter can forward field/widget writes into the store.
+        // See DesignerSave.pushChange / .save() for the bridge logic.
+        <FieldResolverProvider>
+            <DesignerSave dryRun={dryRun} onChange={onChange}>
+                <HistoryProvider>
+                    <SelectionProvider>
+                        <FormDesignerLoader hid={hid} formProp={formProp} saveActions={saveActions} />
+                    </SelectionProvider>
+                </HistoryProvider>
+                {import.meta.env.DEV && <DesignerDebugPanel />}
+            </DesignerSave>
+        </FieldResolverProvider>
     );
 }
 
@@ -70,7 +85,26 @@ function FormDesignerLoader({
     saveActions?: SaveAction[];
 }) {
     const formQuery = useConfiguration<IForm>(formProp ? undefined : `/forms/${hid}`);
-    const form = formProp ?? formQuery.data;
-    if (!form) return <LoadingConfiguration />;
-    return <FormDesignerInner form={form} saveActions={saveActions} />;
+    const rawForm = formProp ?? formQuery.data;
+    const resolver = useFieldResolver();
+
+    // P4: walk the loaded form once, extract embedded sub-fields/widgets
+    // into the resolver, and hand the normalized (hid-string) form down to
+    // the rest of the designer. Memoized on the raw form reference so the
+    // walk runs only on initial load / form-prop swap.
+    const normalized = useMemo(() => {
+        if (!rawForm) return undefined;
+        return normalizeForResolver(rawForm);
+    }, [rawForm]);
+
+    useEffect(() => {
+        if (!normalized || !resolver) return;
+        // P4: install the loaded fields/widgets as the BASELINE. Subsequent
+        // edits via setField/setWidget mutate `current`; the diff (current
+        // vs baseline) is the save-plan.
+        resolver.setBaseline(normalized.fields, normalized.widgets);
+    }, [normalized, resolver]);
+
+    if (!normalized) return <LoadingConfiguration />;
+    return <FormDesignerInner form={normalized.value} saveActions={saveActions} />;
 }

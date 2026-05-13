@@ -1,5 +1,5 @@
 import type { ISchema, IUser, IValues, IFormState } from 'herp-types';
-import React, { useEffect, useMemo, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSetAtom } from 'jotai';
 import { FormValidationModes } from 'herp-types';
 import { type IFormMeta, FormInstanceContext } from './atoms';
@@ -66,21 +66,35 @@ function buildFormState(props: FormProviderProps) {
 }
 
 /** Wraps the form's subtree, generates an instance ID, seeds all per-form atoms
- *  synchronously on first render (so children see populated state), and cleans
- *  up on unmount to avoid leaking atomFamily entries. */
+ *  before children mount, and cleans up on unmount to avoid leaking atomFamily
+ *  entries. */
 export function FormProvider(props: FormProviderProps) {
     const instanceId = useMemo(() => `form-${instanceCounter++}`, []); // eslint-disable-line react-hooks/exhaustive-deps
 
     const seed = useSetAtom(seedFormActionAtom);
     const cleanup = useSetAtom(cleanupFormActionAtom);
 
-    // Synchronous initialization on first render so children see populated state on their first render.
+    // Initial seed runs in a useLayoutEffect — NOT during render — to avoid
+    // "Cannot update a component while rendering a different component"
+    // warnings. The seed action writes to several shared atoms
+    // (`formMetaAtom`, `fieldPathsAtom`, etc.), and subscribers in unrelated
+    // form trees would otherwise be flagged as receiving updates mid-render.
+    //
+    // Children render once with `seeded=false` (any consumers of form state
+    // see nothing — `useFormField` returns undefined, `Field` returns null);
+    // useLayoutEffect runs synchronously after the first render and before
+    // paint, then `setSeeded(true)` triggers a second render with the seeded
+    // state. The user sees no intermediate flash.
+    const [seeded, setSeeded] = useState(false);
     const initRef = useRef(false);
-    if (!initRef.current) {
+    useLayoutEffect(() => {
+        if (initRef.current) return;
         initRef.current = true;
         const { meta, initialFields } = buildFormState(props);
         seed({ formId: instanceId, meta, fields: initialFields });
-    }
+        setSeeded(true);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, []);
 
     // Re-seed atoms when resetSignal changes (skip first effect run — initial seed already happened above).
     const skipFirstResetRef = useRef(true);
@@ -100,8 +114,8 @@ export function FormProvider(props: FormProviderProps) {
 
     return (
         <FormInstanceContext.Provider value={instanceId}>
-            <FormLayoutMetaBridge />
-            {props.children}
+            {seeded && <FormLayoutMetaBridge />}
+            {seeded && props.children}
         </FormInstanceContext.Provider>
     );
 }

@@ -11,6 +11,7 @@ import { useDesignerSave } from '../_shared/save/DesignerSave';
 import { newTempHid } from '../_shared/save/references';
 import { FieldChip } from '../_shared/field/FieldChip';
 import type { PlacedField } from '../_shared/layout/placedField';
+import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
@@ -111,8 +112,13 @@ export function DisplayDesignerInner({
             setChosenLayoutWithHistory(initialLayout);
             return;
         }
-        const seedRoot = chosenLayoutRef.current?.root
-            ?? { id: 'root', layout: 'stack', gap: 'md', elements: [{ slot: { id: 'main' } }] };
+        // Normalize the seed so every region carries `elements: []` — the
+        // backend schema requires it (create-mode validation rejects layouts
+        // with a region missing the key on reload).
+        const seedRoot = normalizeLayoutRoot(
+            chosenLayoutRef.current?.root
+                ?? { id: 'root', layout: 'stack', gap: 'md', elements: [{ slot: { id: 'main' } }] },
+        );
         const tempHid = newTempHid('layout');
         const customLayout = {
             _hid: tempHid,

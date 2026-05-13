@@ -230,8 +230,11 @@ function DroppableRegion({ region, path }: {
     const isGrid = region.layout === 'grid';
     const gap = getGap(region.gap);
     const direction = isGrid ? 'horizontal' as const : 'vertical' as const;
-    const lastIdx = region.elements.length - 1;
-    const isEmpty = region.elements.length === 0;
+    // `elements` is optional on ILayoutRegion — a fresh region created
+    // without children leaves it undefined. Treat missing as empty.
+    const elements = region.elements ?? [];
+    const lastIdx = elements.length - 1;
+    const isEmpty = elements.length === 0;
 
     return (
         <Box
@@ -258,7 +261,7 @@ function DroppableRegion({ region, path }: {
                         gap,
                         alignItems: 'start',
                     }}>
-                        {region.elements.map((element, idx) => (
+                        {elements.map((element, idx) => (
                             <ElementWithIndicators
                                 key={`${path.join('.')}.elements.${idx}`}
                                 regionPath={path}
@@ -286,7 +289,7 @@ function DroppableRegion({ region, path }: {
                 </Box>
             ) : (
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap }}>
-                    {region.elements.map((element, idx) => (
+                    {elements.map((element, idx) => (
                         <ElementWithIndicators
                             key={`${path.join('.')}.elements.${idx}`}
                             regionPath={path}
@@ -304,7 +307,7 @@ function DroppableRegion({ region, path }: {
                 </Box>
             )}
 
-            {region.elements.length === 0 && (
+            {isEmpty && (
                 <Box sx={{
                     display: 'flex',
                     alignItems: 'center',

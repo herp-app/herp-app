@@ -9,9 +9,10 @@ import React, {
 } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import Axios from 'axios';
-import type { IValues } from 'herp-types';
+import type { IField, IFieldWidget, IValues } from 'herp-types';
 import Config from '../../../../../Config';
 import { getLabel } from '../../../../../utils/helper';
+import { useFieldResolver } from '../field/FieldResolver';
 import {
     type ChangeOp,
     type DesignerChange,
@@ -121,6 +122,15 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     const dryRunRef = useRef(dryRun);
     dryRunRef.current = dryRun;
 
+    // P4: when a <FieldResolverProvider> (DesignerStore) wraps this save
+    // boundary, forward field / widget writes into it so the store stays
+    // the authoritative source of truth — even inside nested scopes (e.g.
+    // FieldStructureModal's own DesignerSave). Reads via `useField` /
+    // `useResolvedField` then see the latest value across scopes.
+    const store = useFieldResolver();
+    const storeRef = useRef(store);
+    storeRef.current = store;
+
     // Synchronous init so children read the correct (empty) snapshot on first render.
     const initRef = useRef(false);
     if (!initRef.current) {
@@ -145,6 +155,34 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     // Stable api closures: read latest state via setter callback, never via stale closure.
     const pushChange = useCallback(
         (change: DesignerChange) => {
+            // P4: forward field / widget writes to the DesignerStore so the
+            // store is the live source of truth. The store handles
+            // normalize-on-input (extract embedded sub-refs into the flat
+            // map) and re-keying (rotate parent.fields keys on rename).
+            const s = storeRef.current;
+            if (s) {
+                if (change.type === 'field') {
+                    if (change.op.kind === 'create') {
+                        const data = { ...(change.op.data as IField), _hid: change.op.tempHid };
+                        s.setField(data);
+                    } else if (change.op.kind === 'update') {
+                        const data = { ...(change.op.data as IField), _hid: change.op.hid };
+                        s.setField(data);
+                    } else {
+                        s.deleteField(change.op.hid);
+                    }
+                } else if (change.type === 'inputWidget' || change.type === 'displayWidget') {
+                    if (change.op.kind === 'create') {
+                        const data = { ...(change.op.data as IFieldWidget), _hid: change.op.tempHid };
+                        s.setWidget(data);
+                    } else if (change.op.kind === 'update') {
+                        const data = { ...(change.op.data as IFieldWidget), _hid: change.op.hid };
+                        s.setWidget(data);
+                    } else {
+                        s.deleteWidget(change.op.hid);
+                    }
+                }
+            }
             setInstances((all) => {
                 const curr = all[instanceId] ?? {};
                 const ops: ResourceMap = { ...(curr[change.type] ?? {}) };
@@ -182,48 +220,40 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
         [instanceId, setInstances],
     );
 
-    const mergeChanges = useCallback(
-        (changes: DesignerChange[]) => {
-            setInstances((all) => {
-                const curr = all[instanceId] ?? {};
-                const next: ChangeStoreSnapshot = { ...curr };
-                for (const change of changes) {
-                    const ops: ResourceMap = { ...(next[change.type] ?? {}) };
-                    if (change.op.kind === 'delete' && ops[change.op.hid]?.kind === 'create') {
-                        delete ops[change.op.hid];
-                    } else if (change.op.kind === 'update' && ops[change.op.hid]?.kind === 'create') {
-                        // Same fold-into-create logic as `pushChange`.
-                        const existing = ops[change.op.hid] as Extract<ChangeOp, { kind: 'create' }>;
-                        ops[change.op.hid] = {
-                            kind: 'create',
-                            tempHid: existing.tempHid,
-                            data: change.op.data,
-                        };
-                    } else {
-                        ops[keyForOp(change.op)] = change.op;
-                    }
-                    next[change.type] = ops;
-                }
-                const all2 = { ...all, [instanceId]: next };
-                queueMicrotask(() => onChangeRef.current?.(snapshotToList(next)));
-                return all2;
-            });
-        },
-        [instanceId, setInstances],
-    );
-
     const clearChanges = useCallback(() => {
         setInstances((all) => ({ ...all, [instanceId]: {} }));
     }, [instanceId, setInstances]);
 
     // save() reads snapshot via setter callback and returns results.
     const save = useCallback(async (options?: SaveOptions): Promise<SaveResult[]> => {
-        const snap: ChangeStoreSnapshot = await new Promise((resolve) => {
+        const rawSnap: ChangeStoreSnapshot = await new Promise((resolve) => {
             setInstances((all) => {
                 resolve(all[instanceId] ?? {});
                 return all;
             });
         });
+        // P4: for field / inputWidget / displayWidget, the canonical save
+        // plan comes from the DesignerStore diff (current vs baseline) — the
+        // store is the single source of truth. Other resource types (form,
+        // display, layout, element, slotAssignment) keep using the
+        // change-set since they have no store-equivalent yet.
+        const snap: ChangeStoreSnapshot = { ...rawSnap };
+        const storeDiff = storeRef.current?.getDiff() ?? [];
+        if (storeDiff.length > 0) {
+            const buckets: Partial<Record<ResourceType, ResourceMap>> = {};
+            for (const change of storeDiff) {
+                const m = buckets[change.type] ?? {};
+                m[keyForOp(change.op)] = change.op;
+                buckets[change.type] = m;
+            }
+            for (const t of ['field', 'inputWidget', 'displayWidget'] as ResourceType[]) {
+                snap[t] = buckets[t] ?? {};
+            }
+        } else {
+            for (const t of ['field', 'inputWidget', 'displayWidget'] as ResourceType[]) {
+                snap[t] = {};
+            }
+        }
         const isDry = dryRunRef.current ?? false;
         const tempToReal = new Map<string, string>();
         const results: SaveResult[] = [];
@@ -312,6 +342,12 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 },
             }));
             clearChanges();
+            // P4: roll the store's baseline forward so the next getDiff()
+            // starts empty. The store entries already carry the persisted
+            // shape (sub-refs as hid strings); we don't try to swap tempHids
+            // → realHids here because the next setBaseline (on next load) is
+            // the authoritative refresh.
+            storeRef.current?.commitBaseline();
             onProgress?.({ phase: 'all-done', results });
         }
         onSaveRef.current?.(results);
@@ -334,8 +370,8 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     );
 
     const apiValue = useMemo(
-        () => ({ pushChange, mergeChanges, clearChanges, save, getChanges }),
-        [pushChange, mergeChanges, clearChanges, save, getChanges],
+        () => ({ pushChange, clearChanges, save, getChanges }),
+        [pushChange, clearChanges, save, getChanges],
     );
 
     return (
@@ -416,6 +452,7 @@ async function sendOp(
     // embedded shape for rendering; only the wire payload is flattened.
     if (op.kind === 'create') {
         const data = stripHid(flattenRefsForWire(type, rewriteRefs(type, op.data, tempToReal)));
+        assertNoUnresolvedTempHids(type, 'POST', endpoint, data, tempToReal, op);
         if (dryRun) {
             const simHid = `__sim_${type}_${simHidCounter++}`;
             // eslint-disable-next-line no-console
@@ -430,6 +467,7 @@ async function sendOp(
     if (op.kind === 'update') {
         const realHid = tempToReal.get(op.hid) ?? op.hid;
         const data = stripHid(flattenRefsForWire(type, rewriteRefs(type, op.data, tempToReal)));
+        assertNoUnresolvedTempHids(type, 'PUT', `${endpoint}/${realHid}`, data, tempToReal, op);
         if (dryRun) {
             // eslint-disable-next-line no-console
             console.log('[DesignerSave dryRun] PUT', `${endpoint}/${realHid}`, { data });
@@ -447,6 +485,60 @@ async function sendOp(
     }
     await Axios.delete(`${Config.backend_uri}${endpoint}/${realHid}`);
     return { type, hid: realHid };
+}
+
+/**
+ * Save-time invariant: after `rewriteRefs` + `flattenRefsForWire` the
+ * wire payload must NOT contain any unresolved tempHids — every `__tmp_*`
+ * string that survived the rewrite is an orphan reference (an embed at a
+ * path not covered by `REFERENCES`, or a create-op that didn't run before
+ * its consumer). Hitting the backend with one yields a confusing 400; we'd
+ * rather fail loud here with the offending path so the bug is obvious.
+ *
+ * Resolved tempHids in `tempToReal` are OK to ignore — they shouldn't
+ * appear in the rewritten payload anymore, but if a save mid-loop sees
+ * one for a hid that already got a real-hid replacement, that's the
+ * rewriter's contract and not an error.
+ */
+function assertNoUnresolvedTempHids(
+    type: ResourceType,
+    method: string,
+    endpoint: string,
+    data: unknown,
+    tempToReal: Map<string, string>,
+    op: ChangeOp,
+): void {
+    const orphans: Array<{ path: string; tempHid: string }> = [];
+    const walk = (value: unknown, path: string): void => {
+        if (typeof value === 'string') {
+            if (value.startsWith('__tmp_') && !tempToReal.has(value)) {
+                orphans.push({ path, tempHid: value });
+            }
+            return;
+        }
+        if (!value || typeof value !== 'object') return;
+        if (Array.isArray(value)) {
+            for (let i = 0; i < value.length; i++) walk(value[i], `${path}[${i}]`);
+            return;
+        }
+        for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+            walk(v, path ? `${path}.${k}` : k);
+        }
+    };
+    walk(data, '');
+    if (orphans.length === 0) return;
+    const opHid = op.kind === 'create' ? op.tempHid : op.hid;
+    const details = orphans
+        .map((o) => `  ${o.path}: ${o.tempHid}`)
+        .join('\n');
+    throw new Error(
+        `DesignerSave: ${method} ${endpoint} payload still carries unresolved tempHid references after rewrite.\n`
+        + `  type: ${type}\n`
+        + `  op:   ${op.kind} ${opHid}\n`
+        + `  Orphan refs:\n${details}\n\n`
+        + `Likely cause: a sub-resource create was cancelled, never pushed, or the `
+        + `referencing path is missing from REFERENCES (see references.ts).`,
+    );
 }
 
 /** Axios error responses carry the backend's structured error in
@@ -484,7 +576,6 @@ function extractOpLabel(op: ChangeOp): string {
 
 interface DesignerSaveApi {
     pushChange: (change: DesignerChange) => void;
-    mergeChanges: (changes: DesignerChange[]) => void;
     clearChanges: () => void;
     save: (options?: SaveOptions) => Promise<SaveResult[]>;
     getChanges: () => DesignerChange[];

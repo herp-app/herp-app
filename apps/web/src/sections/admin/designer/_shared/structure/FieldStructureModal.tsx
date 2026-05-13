@@ -4,31 +4,19 @@ import {
     IconButton, Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
-import { useCallback, useRef, useState } from 'react';
+import { useCallback } from 'react';
 import T from '../../../../../components/translation/Translation';
-import { DesignerSave, useChange, useDesignerSave, type DesignerSaveRef } from '../save/DesignerSave';
-import { HistoryProvider } from '../history/HistoryProvider';
-import { SelectionProvider } from '../SelectionContext';
+import { useChange, useDesignerSave } from '../save/DesignerSave';
 import FieldStructureEditor from './FieldStructureEditor';
-import { EmbeddedSubFieldsSync } from './EmbeddedSubFieldsSync';
 
 /**
- * Modal-scoped sub-designer for the `fields` schema of a parent FieldDocument /
- * FieldBlock. Per DESIGNER_STRUCTURE.md it mounts its **own**
- * `<DesignerSave>` + `<HistoryProvider>`; on Confirm the modal's pending
- * changes are merged verbatim into the parent designer via
- * `parent.mergeChanges(child.getChanges())` (temp hids preserved). Cancel
- * drops the modal-scoped changes.
- *
- * The parent passes the live parent field — the modal opens a fresh local
- * change-set, seeds the editor with the parent's current `fields`, then
- * pushes a `field:update` for the parent inside the modal as the user
- * mutates the schema. The actual parent update is what flows up on Confirm.
- *
- * UI:
- *   - Big dialog (90vw × 80vh)
- *   - Header breadcrumb shows nesting depth, e.g. "Form › address › phones"
- *   - Confirm dialog on Cancel when the modal scope is dirty
+ * P4: modal is **chrome only**. There is one DesignerSave for the whole
+ * designer (FormDesigner / DisplayDesigner) — every edit inside the modal
+ * pushes directly into that outer scope and is reflected in the global
+ * DesignerStore. Closing the modal therefore does nothing destructive:
+ * the edits are already in the store and can be undone through the
+ * top-level history. No Apply/Cancel split, no mergeChanges, no dirty
+ * tracking.
  */
 
 export interface FieldStructureModalProps {
@@ -44,32 +32,10 @@ export interface FieldStructureModalProps {
 export default function FieldStructureModal({
     open, onClose, parentField, breadcrumb,
 }: FieldStructureModalProps) {
-    // Pull in the surrounding (parent) DesignerSave so we can flush our
-    // child changes into it on Confirm. Captured in a ref so a remount of
-    // children inside the modal doesn't re-bind the closure.
-    const parentSave = useDesignerSave();
-    const childRef = useRef<DesignerSaveRef>(null);
-    const [discardOpen, setDiscardOpen] = useState(false);
-    const [dirty, setDirty] = useState(false);
-
-    const handleConfirm = useCallback(() => {
-        const ref = childRef.current;
-        if (ref) {
-            const changes = ref.getChanges();
-            if (changes.length > 0) parentSave.mergeChanges(changes);
-        }
-        onClose();
-    }, [parentSave, onClose]);
-
-    const handleCancel = useCallback(() => {
-        if (dirty) setDiscardOpen(true);
-        else onClose();
-    }, [dirty, onClose]);
-
     return (
         <Dialog
             open={open}
-            onClose={handleCancel}
+            onClose={onClose}
             // 90vw × 80vh — big enough for 3-pane editing without going
             // fullscreen so the underlying designer stays in peripheral view.
             maxWidth={false}
@@ -93,43 +59,18 @@ export default function FieldStructureModal({
                         </Typography>
                     ))}
                 </Breadcrumbs>
-                <IconButton size="small" onClick={handleCancel}>
+                <IconButton size="small" onClick={onClose}>
                     <CloseIcon />
                 </IconButton>
             </DialogTitle>
 
             <DialogContent sx={{ p: 0, overflow: 'hidden', display: 'flex' }}>
-                <DesignerSave
-                    saveRef={childRef}
-                    onChange={(c) => setDirty(c.length > 0)}
-                >
-                    <HistoryProvider>
-                        <SelectionProvider>
-                            <ModalBody parentField={parentField} breadcrumb={breadcrumb} />
-                        </SelectionProvider>
-                    </HistoryProvider>
-                </DesignerSave>
+                <ModalBody parentField={parentField} />
             </DialogContent>
 
             <DialogActions sx={{ borderTop: 1, borderColor: 'divider' }}>
-                <Button onClick={handleCancel}><T>Cancel</T></Button>
-                <Button variant="contained" onClick={handleConfirm}><T>Apply</T></Button>
+                <Button variant="contained" onClick={onClose}><T>Done</T></Button>
             </DialogActions>
-
-            <Dialog open={discardOpen} onClose={() => setDiscardOpen(false)} maxWidth="xs">
-                <DialogTitle><T>Discard changes?</T></DialogTitle>
-                <DialogContent>
-                    <Typography variant="body2">
-                        <T>Pending changes inside this editor will be lost.</T>
-                    </Typography>
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setDiscardOpen(false)}><T>Keep editing</T></Button>
-                    <Button color="error" variant="contained" onClick={() => { setDiscardOpen(false); onClose(); }}>
-                        <T>Discard</T>
-                    </Button>
-                </DialogActions>
-            </Dialog>
         </Dialog>
     );
 }
@@ -137,25 +78,40 @@ export default function FieldStructureModal({
 // ── Modal body ────────────────────────────────────────────────────────
 
 /**
- * Renders the structure editor inside the modal-scoped DesignerSave. Pushes
- * a `field:update` for the parent every time the schema changes so the
- * fields-map travels up to the parent designer on Confirm via mergeChanges.
+ * Renders the structure editor and pushes a `field:update` for the parent
+ * directly into the outer designer scope on every schema mutation. The
+ * DesignerStore re-keys/normalises sub-fields as the op flows through.
  */
 function ModalBody({
-    parentField, breadcrumb: _breadcrumb,
+    parentField,
 }: {
     parentField: IField & { fields?: ISchema };
-    breadcrumb: string[];
 }) {
     const { pushChange } = useDesignerSave();
     const parentHid = String(parentField._hid);
-    // Live-merge the parent against the modal-scoped change-set: subsequent
-    // schema mutations update the same `field:update` op rather than stacking.
+    // `parentField` was resolved by the surrounding FieldEdit via
+    // `useResolvedField`, which now prefers the DesignerStore over the
+    // change-set's per-op data. The store rotates `parent.fields[oldName]
+    // → parent.fields[newName]` on sub-field rename, but the change-set
+    // entry still carries the un-rotated map — so we must NOT spread
+    // `parentChange.data` over `parentField` (it would clobber the rotated
+    // keys with stale ones, and the left-pane key flag would freeze on
+    // the original name).
+    //
+    // We still read `parentChange` for the live label/description/etc. of
+    // the parent itself, but pick `fields` exclusively from the resolved
+    // parent — which is the store's rotated view.
     const parentChange = useChange('field', parentHid);
     const liveParent = (parentChange?.kind === 'update'
-        ? { ...parentField, ...(parentChange.data as Partial<IField>) }
+        ? {
+            ...parentField,
+            ...(parentChange.data as Partial<IField>),
+            // Override: always take the rotated `.fields` from the resolved
+            // parent (i.e. the store-hydrated view).
+            fields: parentField.fields,
+        }
         : parentField) as IField & { fields?: ISchema };
-    const fields = (liveParent.fields ?? {}) as ISchema;
+    const fields = (parentField.fields ?? {}) as ISchema;
 
     const handleFieldsChange = useCallback((next: ISchema) => {
         pushChange({
@@ -177,7 +133,6 @@ function ModalBody({
 
     return (
         <Box sx={{ display: 'flex', width: '100%', height: '100%' }}>
-            <EmbeddedSubFieldsSync parentField={liveParent} parentHid={parentHid} />
             <FieldStructureEditor
                 parentHid={parentHid}
                 bundle={parentField.bundle}

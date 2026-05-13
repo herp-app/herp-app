@@ -410,6 +410,11 @@ function appendField(
 ): { next: ISchema; key: string; tempHid: TempHid; data: IField; extraChanges: DesignerChange[] } | undefined {
     const made = createNewSubField(fieldType, bundle, new Set(Object.keys(fields)));
     if (!made) return undefined;
+    // P4 (Live-Overlay variant): parent.fields[key] stays as an embedded
+    // IField — that's the "seed" shape the runtime/render layer iterates.
+    // Live edits flow through DesignerSave's change-set; renderers consult
+    // `useResolvedField(sub._hid, embeddedSub)` so change-set overlays the
+    // embedded seed without an explicit sync step (EmbeddedSubFieldsSync).
     const next: ISchema = { ...fields, [made.key]: made.data };
     return { next, key: made.key, tempHid: made.tempHid, data: made.data, extraChanges: made.extraChanges };
 }
