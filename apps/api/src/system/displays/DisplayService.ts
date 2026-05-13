@@ -85,6 +85,7 @@ class DisplayService {
                     description: values.description,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
+                    widgetOverrides: values.widgetOverrides,
                 }}],
             );
             return newDisplay;
@@ -122,6 +123,7 @@ class DisplayService {
                     description: values.description,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
+                    widgetOverrides: values.widgetOverrides,
                 }}],
             );
             return this._displays[existingDisplayArrayIndex];

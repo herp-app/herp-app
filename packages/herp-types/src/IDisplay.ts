@@ -1,5 +1,5 @@
 import { HerpId, IEntity, ISchema, IValues } from "./types.js";
-import { LayoutField } from "./ILayout.js";
+import { LayoutField, type IWidgetOverride } from "./ILayout.js";
 
 export interface IDisplay extends IValues {
     _hid: HerpId;
@@ -10,6 +10,10 @@ export interface IDisplay extends IValues {
     description?: string;
     entity: IEntity;
     layouts?: LayoutField;
+    /** Flat per-host-display widget overrides. See `IWidgetOverride` and
+     *  `notes/WIDGET_OVERRIDES_MIGRATION.md`. Optional — absent / empty
+     *  array means "every field uses its own `defaultDisplayWidget`". */
+    widgetOverrides?: Array<IWidgetOverride>;
 }
 
 export interface IDisplayState {

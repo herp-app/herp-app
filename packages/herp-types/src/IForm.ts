@@ -1,6 +1,6 @@
 import { FieldPath, HerpId, IValues } from "./general.js";
 import { IUser } from "./IUser.js";
-import { LayoutField } from "./ILayout.js";
+import { LayoutField, type IWidgetOverride } from "./ILayout.js";
 import { ISchema } from "./ISchema.js";
 import { IEntity } from "./IEntity.js";
 
@@ -20,6 +20,10 @@ export interface IForm extends IValues {
     description?: string;
     entity: IEntity;
     layouts?: LayoutField;
+    /** Flat per-host-form widget overrides. See `IWidgetOverride` and
+     *  `notes/WIDGET_OVERRIDES_MIGRATION.md`. Optional — absent / empty
+     *  array means "every field uses its own `defaultInputWidget`". */
+    widgetOverrides?: Array<IWidgetOverride>;
 }
 
 export enum FormValidationModes {
