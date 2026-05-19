@@ -1,5 +1,5 @@
-import { IValues } from "./general.js";
-import { IPermission } from "./IPermission.js";
+import type { IValues } from "./general.js";
+import type { IPermission } from "./IPermission.js";
 
 export interface IRole extends IValues {
     title: string;

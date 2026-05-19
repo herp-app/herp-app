@@ -1,5 +1,5 @@
-import { IField, IFieldOptions } from "../IFields.js";
-import { ISchema } from "../ISchema.js";
+import type { IField, IFieldOptions } from "../IFields.js";
+import type { ISchema } from "../ISchema.js";
 
 export interface IFieldDocumentOptions extends IFieldOptions {
     

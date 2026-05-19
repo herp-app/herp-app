@@ -5,27 +5,27 @@
   "dependencies": {
     "herp-expressions": "workspace:*"
   },
-  "types": "./src/types.ts",
+  "types": "./lib/types.d.ts",
   "main": "./lib/types.js",
   "exports": {
     ".": {
-      "types": "./src/types.ts",
-      "import": "./src/types.ts",
-      "require": "./src/types.ts"
+      "types": "./lib/types.d.ts",
+      "import": "./lib/types.js",
+      "require": "./lib/types.js"
     },
     "./bundle": {
-      "types": "./src/bundle.ts",
-      "import": "./src/bundle.ts",
-      "require": "./src/bundle.ts"
+      "types": "./lib/bundle.d.ts",
+      "import": "./lib/bundle.js",
+      "require": "./lib/bundle.js"
     },
     "./utils": {
-      "types": "./src/utils/index.ts",
-      "import": "./src/utils/index.ts",
-      "require": "./src/utils/index.ts"
+      "types": "./lib/utils/index.d.ts",
+      "import": "./lib/utils/index.js",
+      "require": "./lib/utils/index.js"
     }
   },
   "devDependencies": {
-    "typescript": "latest"
+    "typescript": "~5.9.3"
   },
   "scripts": {
     "build": "tsc"

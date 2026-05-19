@@ -1,5 +1,5 @@
-import { IPatchClient, IPatchServer } from "./ISharedDocument.js";
-import { ISyncDocumentPresent } from "./ISharedDocument.js";
+import type { IPatchClient, IPatchServer } from "./ISharedDocument.js";
+import type { ISyncDocumentPresent } from "./ISharedDocument.js";
 
 export type  FormCollaborationEventsClient = {
     "document-default": { document: any };

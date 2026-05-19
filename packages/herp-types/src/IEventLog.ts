@@ -1,5 +1,5 @@
-import { HerpId, IValues } from "./general.js";
-import { IBundle } from "./IBundle.js";
+import type { HerpId, IValues } from "./general.js";
+import type { IBundle } from "./IBundle.js";
 
 export interface IEventLog extends IValues {
     _hid: HerpId;

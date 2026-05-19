@@ -6,6 +6,7 @@
 !**/serverconfig/config.test.json
 **/configuration/*.yml
 **/configuration/*
+**/configurations/*
 
 # Logs
 **/logs

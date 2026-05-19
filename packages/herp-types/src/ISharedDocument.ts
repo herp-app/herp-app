@@ -1,5 +1,5 @@
-import { IValues } from "./general.js";
-import { IUser } from "./IUser.js";
+import type { IValues } from "./general.js";
+import type { IUser } from "./IUser.js";
 
 // Shared Types
 export interface IPatchClient {

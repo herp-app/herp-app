@@ -1,6 +1,6 @@
-import { HerpId, IValues } from "./general.js";
-import { IBundle } from "./IBundle.js";
-import { ISchema } from "./ISchema.js";
+import type { HerpId, IValues } from "./general.js";
+import type { IBundle } from "./IBundle.js";
+import type { ISchema } from "./ISchema.js";
 
 export interface IEntity extends IValues {
     _hid: HerpId;

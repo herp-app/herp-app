@@ -1,4 +1,4 @@
-import { FieldPosition, IValues } from "./general.js";
+import type { FieldPosition, IValues } from "./general.js";
 
 export interface IPermission extends IValues {
     label: string;

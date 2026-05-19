@@ -1,6 +1,6 @@
-import { IValues } from "./general.js";
-import { FormFieldStates } from "./IForm.js";
-import { IUser } from "./IUser.js";
+import type { IValues } from "./general.js";
+import type { FormFieldStates } from "./IForm.js";
+import type { IUser } from "./IUser.js";
 
 // GENERIC HELPER
 

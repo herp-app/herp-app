@@ -1,4 +1,4 @@
-import { HerpId, IPermission, ISchema, IValues } from "./types.js";
+import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 
 
 

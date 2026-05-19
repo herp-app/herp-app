@@ -1,4 +1,4 @@
-import { IField, IFieldOptions } from "../IFields.js";
+import type { IField, IFieldOptions } from "../IFields.js";
 
 
 type KeyValue = {[key: string]: unknown};

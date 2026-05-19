@@ -1,6 +1,6 @@
-import { IUser } from "./IUser.js";
-import { HerpId, IValues } from "./general.js";
-import { ISchema } from "./ISchema.js";
+import type { IUser } from "./IUser.js";
+import type { HerpId, IValues } from "./general.js";
+import type { ISchema } from "./ISchema.js";
 
 export interface IContentContext {
     values: IValues;

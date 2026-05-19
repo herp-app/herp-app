@@ -1,5 +1,5 @@
 import type { FieldPath } from "../general.js";
-import { IField } from "../IFields.js";
+import type { IField } from "../IFields.js";
 
 export interface IFieldReferenceMultiple extends IField {
     fieldType: "referenceMultiple";

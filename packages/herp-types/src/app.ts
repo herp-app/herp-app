@@ -1,4 +1,4 @@
-import { IPersona } from './IPersona.js';
+import type { IPersona } from "./IPersona.js";
 
 export interface IAppStateMenu {
     _hid: string;

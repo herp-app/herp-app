@@ -1,4 +1,4 @@
-import { IValues } from "./general.js";
+import type { IValues } from "./general.js";
 
 export interface IPersona extends IValues {
     type: "persona";

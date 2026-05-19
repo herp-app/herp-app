@@ -1,4 +1,4 @@
-import { IField, IFieldOptions } from "../IFields.js";
+import type { IField, IFieldOptions } from "../IFields.js";
 
 export interface IFieldNumberOptions extends IFieldOptions {
     min?: number;

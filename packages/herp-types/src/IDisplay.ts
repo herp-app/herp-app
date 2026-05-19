@@ -1,5 +1,5 @@
-import { HerpId, IEntity, ISchema, IValues } from "./types.js";
-import { LayoutField } from "./ILayout.js";
+import type { HerpId, IEntity, ISchema, IValues } from "./types.js";
+import type { LayoutField } from "./ILayout.js";
 
 export interface IDisplay extends IValues {
     _hid: HerpId;

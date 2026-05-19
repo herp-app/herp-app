@@ -1,8 +1,8 @@
 import type { ISchema } from "./ISchema.js";
 import type { ExpressionType } from "herp-expressions";
-import { IFieldMultiple } from "./fields/IFieldMultiple.js";
-import { IFormFieldState, IFormState } from "./IForm.js";
-import { FieldPath, HerpId, IValues } from "./general.js";
+import type { IFieldMultiple } from "./fields/IFieldMultiple.js";
+import type { IFormFieldState, IFormState } from "./IForm.js";
+import type { FieldPath, HerpId, IValues } from "./general.js";
 
 export interface IFieldExpressions {
     mode: 'store' | 'resolve';

@@ -1,4 +1,4 @@
-import { ISchema, IUser, IValues } from "./types.js";
+import type { ISchema, IUser, IValues } from "./types.js";
 
 // CONTEXT
 export interface IContextData {
