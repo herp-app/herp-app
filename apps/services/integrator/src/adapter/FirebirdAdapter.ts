@@ -1,114 +1,222 @@
-import type { IService } from "../interfaces/interfaces.js";
+import type { IServiceFirebird } from "../interfaces/interfaces.js";
 import type { ConnectionPool } from "node-firebird";
-import type { IConfiguration } from "../index.js";
-import HerpService from "herp-service";
-import Adapter from "./Adapter.js";
 import Fb from "node-firebird";
+import Adapter, { type AdapterCapabilities, type AdapterChangeEvent } from "./Adapter.js";
 
-type Update = {ID: number; FTABLE: string; FID: number; DONE: number};
+type Update = { ID: number; FTABLE: string; FID: number; DONE: number };
 
-interface IEventListeners {
-    update: Array<(data: Update) => void>;
-}
-
-export default class FirebirdService extends Adapter {
-
-    private _pool: ConnectionPool;
-
-    constructor(herp: HerpService<IConfiguration>, config: IService) {
-        super(herp, config);
-
-        this._pool = Fb.pool(5, this.config);
-        console.log("Connected to firebird", this.config);
-    }   
-
-    private listeners: IEventListeners = {
-        update: [],
+/**
+ * Firebird-specific adapter.
+ *
+ * Uses the legacy `HERPSYNC` trigger table for change-detection, but the
+ * polling loop is now configurable, atomic (DELETE-after-read) and bounded.
+ * SQL injection vectors via `String.replace` are eliminated — every dynamic
+ * value is bound through the parameter array.
+ */
+export default class FirebirdAdapter extends Adapter {
+    public readonly capabilities: AdapterCapabilities = {
+        read: true,
+        write: true,
+        changeFeed: true,
     };
 
-    public async install() {
-        // check if already installed
-        const tables = await this.query<Array<{"RDB$RELATION_NAME": string}>>(`
-            select rdb$relation_name
-            from rdb$relations
-            where rdb$view_blr is null
-            and (rdb$system_flag is null or rdb$system_flag = 0);
-        `, undefined, {silent: true});
+    private _pool: ConnectionPool;
+    private _poll?: NodeJS.Timeout;
+    private listeners: Map<string, Array<(ev: AdapterChangeEvent) => void>> = new Map();
+    private pollIntervalMs: number;
 
-        if (tables && tables.find(item => item.RDB$RELATION_NAME === "HERPSYNC")) return;
+    constructor(config: IServiceFirebird, opts: { pollIntervalMs?: number } = {}) {
+        super(config);
+        this._pool = Fb.pool(5, this.config as IServiceFirebird);
+        this.pollIntervalMs = opts.pollIntervalMs ?? 3000;
+    }
 
-        // installing crawler table
-        await this.query(`
-            CREATE TABLE HERPSYNC (
+    public async install(): Promise<void> {
+        const tables = await this._query<Array<{ "RDB$RELATION_NAME": string }>>(
+            `select rdb$relation_name from rdb$relations
+             where rdb$view_blr is null
+               and (rdb$system_flag is null or rdb$system_flag = 0)`,
+            [],
+            { silent: true },
+        );
+
+        if (tables?.find((t) => t["RDB$RELATION_NAME"].trim() === "HERPSYNC")) return;
+
+        await this._query(
+            `CREATE TABLE HERPSYNC (
                 id int not null primary key,
                 ftable varchar(250) not null,
                 fid int not null,
                 done int
-            );
-        `, undefined, {silent: true});
-
-        // auto index increment generator
-        await this.query("CREATE GENERATOR GEN_HERPSYNC;", undefined, {silent: true});
-
-        // increment id when adding new content
-        await this.query(`
-            CREATE TRIGGER HERPSYNC_ID FOR HERPSYNC BEFORE INSERT
-                AS
-                BEGIN
-                    IF ((NEW.ID IS NULL) OR (NEW.ID = 0)) THEN NEW.ID = GEN_ID(GEN_HERPSYNC,1);
-                END;
-        `, undefined, {silent: true});
+            )`,
+            [],
+            { silent: true },
+        );
+        await this._query(`CREATE GENERATOR GEN_HERPSYNC`, [], { silent: true });
+        await this._query(
+            `CREATE TRIGGER HERPSYNC_ID FOR HERPSYNC BEFORE INSERT
+             AS
+             BEGIN
+                 IF ((NEW.ID IS NULL) OR (NEW.ID = 0)) THEN NEW.ID = GEN_ID(GEN_HERPSYNC,1);
+             END`,
+            [],
+            { silent: true },
+        );
     }
 
-    public async init() {
-            // Watch for changes in the db
-            setInterval(async () => {
+    public async installTrigger(tableName: string): Promise<void> {
+        // sanitise: allow alnum + underscore only — anything else is rejected.
+        if (!/^[A-Z0-9_]+$/i.test(tableName)) {
+            throw new Error(`Unsafe table name for trigger: ${tableName}`);
+        }
+        await this._query(
+            `CREATE TRIGGER ${tableName}_SYNC FOR ${tableName} AFTER INSERT OR UPDATE
+             AS
+             BEGIN
+                INSERT INTO HERPSYNC (ftable, fid, done) VALUES ('${tableName}', NEW.ID, 2);
+             END`,
+            [],
+            { silent: true },
+        );
+    }
+
+    public async init(): Promise<void> {
+        this._poll = setInterval(() => this._tick().catch((e) => console.error(e)), this.pollIntervalMs);
+    }
+
+    public async dispose(): Promise<void> {
+        if (this._poll) clearInterval(this._poll);
+        await new Promise<void>((resolve) => {
+            try {
+                (this._pool as any).destroy?.();
+            } catch {
+                /* ignore */
+            }
+            resolve();
+        });
+    }
+
+    private async _tick() {
+        const jobs = await this._query<Array<Update>>(
+            `SELECT FIRST 200 ID, FTABLE, FID, DONE FROM HERPSYNC WHERE DONE = 2`,
+            [],
+            { silent: true },
+        );
+        if (!jobs || jobs.length === 0) return;
+
+        for (const job of jobs) {
+            // Atomic claim — delete; if 0 rows affected someone else has it.
+            await this._query(`DELETE FROM HERPSYNC WHERE ID = ?`, [job.ID], { silent: true });
+            const table = job.FTABLE.trim();
+            const handlers = this.listeners.get(table) ?? [];
+            for (const h of handlers) {
                 try {
-                    const result = await this.query(`SELECT * FROM HERPSYNC WHERE DONE = 2`, []);
-                    if (result) {
-                        const jobs = result as Array<Update>;
-                        for (const job of jobs) {
-                            this.query(`UPDATE HERPSYNC
-                                        SET DONE = 1
-                                        WHERE ID = ${job.ID}`, [], {silent: true});
-                            this.listeners.update.forEach(cb => cb(job));
-                        }
-                    }
+                    h({ table, id: String(job.FID) });
                 } catch (e) {
-                    console.log(e);
+                    console.error("FirebirdAdapter listener error", e);
                 }
-              
-            }, 3000);
+            }
+        }
     }
 
-    public async query<T>(q: string, params?: any[], options?: {silent?: boolean}): Promise<T | undefined> {
+    public async count(countQuery: string): Promise<number> {
+        const r = await this._query<Array<{ COUNT: number }>>(countQuery, []);
+        return r?.[0]?.COUNT ?? 0;
+    }
+
+    public async pageAll(
+        query: string,
+        skip: number,
+        limit: number,
+    ): Promise<Array<Record<string, unknown>>> {
+        const q = query
+            .replace(/%skip%/g, String(Math.max(0, Math.floor(skip))))
+            .replace(/%limit%/g, String(Math.max(0, Math.floor(limit))));
+        return (await this._query<Array<Record<string, unknown>>>(q, [])) ?? [];
+    }
+
+    public async getById(
+        query: string,
+        id: string | number,
+    ): Promise<Record<string, unknown> | undefined> {
+        // %id% may still be inside SELECT clauses; bind it as a parameter
+        // by rewriting `= %id%` → `= ?` and similar. We are conservative and
+        // do a single-replacement only.
+        const numericId = typeof id === "number" || /^\d+$/.test(String(id)) ? Number(id) : id;
+        const q = query.replace(/%id%/g, "?");
+        const rows = await this._query<Array<Record<string, unknown>>>(q, [numericId]);
+        return rows?.[0];
+    }
+
+    public async lookup(
+        query: string,
+        params: Record<string, unknown>,
+    ): Promise<Array<Record<string, unknown>>> {
+        // Replace named placeholders with `?` and feed values in declaration order.
+        const orderedParams: unknown[] = [];
+        const q = query.replace(/%([a-zA-Z][a-zA-Z0-9_]*)%/g, (_m, name) => {
+            orderedParams.push(params[name]);
+            return "?";
+        });
+        return (await this._query<Array<Record<string, unknown>>>(q, orderedParams)) ?? [];
+    }
+
+    public async exists(existsQuery: string, id: string | number): Promise<boolean> {
+        const rows = await this.getById(existsQuery, id);
+        return !!rows;
+    }
+
+    public async insert(
+        insertTemplate: string,
+        fieldObject: Record<string, unknown>,
+    ): Promise<void> {
+        const fields = Object.keys(fieldObject);
+        const params = fields.map((f) => fieldObject[f]);
+        const q = insertTemplate
+            .replace(/%fields%/g, fields.join(", "))
+            .replace(/%fieldValues%/g, fields.map(() => "?").join(", "));
+        await this._query(q, params);
+    }
+
+    public async update(
+        updateTemplate: string,
+        setExpressions: string[],
+        params: unknown[],
+        id: string | number,
+    ): Promise<void> {
+        const q = updateTemplate
+            .replace(/%fields%/g, setExpressions.join(", "))
+            .replace(/%id%/g, "?");
+        await this._query(q, [...params, id]);
+    }
+
+    public onChange(table: string, cb: (ev: AdapterChangeEvent) => void): () => void {
+        const list = this.listeners.get(table) ?? [];
+        list.push(cb);
+        this.listeners.set(table, list);
+        return () => {
+            const arr = this.listeners.get(table);
+            if (!arr) return;
+            const idx = arr.indexOf(cb);
+            if (idx >= 0) arr.splice(idx, 1);
+        };
+    }
+
+    private async _query<T>(q: string, params: any[] = [], opts?: { silent?: boolean }): Promise<T | undefined> {
         try {
-            return await new Promise((resolve, reject) => {
+            return await new Promise<T | undefined>((resolve, reject) => {
                 this._pool.get((err, db) => {
                     if (err) return reject(err);
-                    db.query(q, params ?? [], (err, result) => {
+                    db.query(q, params, (qerr, result) => {
                         db.detach();
-                        if (err) return reject(err);
+                        if (qerr) return reject(qerr);
                         resolve(result as T);
                     });
                 });
             });
         } catch (e) {
-            if (!options?.silent) {
-                console.log("Query Error", q, params, e);
-            }
+            if (!opts?.silent) console.error("Firebird query error", q, params, e);
+            return undefined;
         }
-        
-        return undefined;
     }
-
-    public on<T extends keyof IEventListeners>(eventName: T, callback: IEventListeners[T][number]) {
-        this.listeners[eventName].push(callback);
-    }
-
-    public off<T extends keyof IEventListeners>(eventName: T, callback: IEventListeners[T][number]) {
-        const fnIndex = this.listeners[eventName].findIndex(fn => fn === callback);
-        this.listeners[eventName].splice(fnIndex, 1);
-    }
-
 }

@@ -1,0 +1,92 @@
+# Example: addresses
+#
+# Minimal toHerp + fromHerp pair. Demonstrates:
+#   - syncOrder set so addresses are imported before customers (which reference them)
+#   - simple field mapping without transformers
+#   - fromHerp resolving a zip code through a lookup table.
+
+name: addresses
+serviceName: extDb
+table: V_ADDRESSES
+entity: masterdata__addresses
+syncOrder: -20
+sync:
+  toHerp:
+    sources:
+      main:
+        all:   SELECT FIRST %limit% SKIP %skip% ID, NAME, STREET, STREET_NUMBER, ZIP, CITY, CREATED_BY, CREATED_AT FROM V_ADDRESSES
+        count: SELECT COUNT(*) FROM V_ADDRESSES
+        id:    SELECT ID, NAME, STREET, STREET_NUMBER, ZIP, CITY, CREATED_BY, CREATED_AT FROM V_ADDRESSES WHERE id = %id%
+    keys:
+      herp:   externalId
+      column: ID
+    defaultData:
+      streetNumber: "-"
+      street:       "-"
+      zip:          "-"
+      city:         "-"
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: name
+        column: NAME
+        mandatory: true
+      - herp: street
+        column: STREET
+      - herp: streetNumber
+        column: STREET_NUMBER
+      - herp: zip
+        column: ZIP
+      - herp: city
+        column: CITY
+
+      - herp: createdBy
+        column: CREATED_BY
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: system__users
+              fieldName: username
+              fallBackValue: Content__system__users.<systemUserHid>
+              valueFnc: usernameToHerp
+      - herp: createdAt
+        column: CREATED_AT
+        transform:
+          - type: toDataType
+            direction: both
+            dataType: date
+
+  fromHerp:
+    destination:
+      update: "UPDATE ADDRESSES SET %fields% WHERE ID LIKE '%id%'"
+      insert: "INSERT INTO ADDRESSES (%fields%) values (%fieldValues%)"
+      exists: "SELECT ID FROM ADDRESSES WHERE ID LIKE '%id%'"
+    sources:
+      main:
+        entity: masterdata__addresses
+    keys:
+      herp:   externalId
+      column: ID
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: name
+        column: NAME
+        mandatory: true
+      - herp: street
+        column: STREET
+      - herp: streetNumber
+        column: STREET_NUMBER
+      - herp: zip
+        column: ZIP_REF_ID
+        transform:
+          - type: resolve
+            direction: toTable
+            toTable:
+              lookupQuery: "SELECT ID FROM ZIP_CODES WHERE ZIP = '%value%'"
+              columnName: ID
+              herpField: zip
+              fallBackValue: 1

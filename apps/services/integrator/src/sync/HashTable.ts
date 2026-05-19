@@ -1,128 +1,227 @@
-import type { ModelStatic, Options } from 'sequelize';
-import type { IConfiguration } from '../index.js';
-import type { IValues } from 'herp-types';
-import { DataTypes, Model, Sequelize } from 'sequelize';
-import Crypto from "crypto";
-import HerpService from 'herp-service';
+import type { ModelStatic, Options } from "sequelize";
+import { DataTypes, Model, Sequelize } from "sequelize";
+import type { HerpValues } from "./HerpClient.js";
+import { stableHash } from "./stableHash.js";
 
-interface IHashTable {
+interface IHashRow {
     id: number;
     syncId: string;
+    /** hash of the herp-side document, last seen */
     herp?: string | null;
+    /** hash of the source-side row, last seen */
     table?: string | null;
+    /** hash of the herp-side document, last seen at sync time (conflict baseline) */
+    herpBase?: string | null;
+    /** hash of the source-side row, last seen at sync time (conflict baseline) */
+    tableBase?: string | null;
+    updatedAt?: Date;
 }
 
-export type HashModel = Model<IHashTable, Omit<IHashTable, "id">>;
+export type HashModel = Model<IHashRow, Omit<IHashRow, "id" | "updatedAt">>;
 
+export interface ChangeCheck {
+    /** True when the source-side hash differs from the last stored hash. */
+    sourceChanged: boolean;
+    /** True when the herp-side hash differs from the last stored hash. */
+    herpChanged: boolean;
+    /**
+     * True when both sides drifted independently from the last successful sync
+     * baseline → caller must decide how to resolve.
+     */
+    conflict: boolean;
+    /** Pre-computed new hashes so the caller can persist them after the write. */
+    newSourceHash?: string;
+    newHerpHash?: string;
+    /** The previously stored row, if any. */
+    previous?: IHashRow;
+}
 
+export interface HashTableOptions {
+    /**
+     * Keys ignored when hashing herp values (e.g. updatedAt / updatedBy that
+     * change without semantic difference).
+     */
+    herpIgnoreKeys?: string[];
+}
+
+/**
+ * Persistent per-table digest store.
+ *
+ * Every row maps a sync-id to two hashes (`table`, `herp`) plus their
+ * baselines from the last completed bi-directional sync. The baselines let us
+ * detect concurrent edits on both sides instead of last-write-wins.
+ */
 export default class HashTable {
-    private _config: IConfiguration;
     private _connection: Sequelize;
-
     private _models: Map<string, ModelStatic<HashModel>> = new Map();
+    private _options: HashTableOptions;
 
     get models() {
         return this._models;
     }
-
     get connection() {
         return this._connection;
     }
 
-    constructor(private _service: HerpService<IConfiguration>) {
-        this._config = this._service.configuration.get().service;
-        this._connection = new Sequelize(this._config.hashTable as Options);
+    constructor(connectionOptions: Options, options: HashTableOptions = {}) {
+        // sequelize logs every statement to console by default — far too noisy.
+        // Callers can re-enable it by passing `logging: console.log`.
+        const opts: Options = { logging: false, ...connectionOptions };
+        this._connection = new Sequelize(opts);
+        this._options = options;
     }
 
     public async init() {
-        console.log("Connected to Hashtable", this._config.hashTable);
         await this._connection.authenticate();
     }
 
+    public async close() {
+        await this._connection.close();
+    }
+
     public async createHashtable(name: string): Promise<ModelStatic<HashModel>> {
-        const model = await this._connection.define<HashModel>(name, {
+        if (this._models.has(name)) return this._models.get(name)!;
+
+        const model = this._connection.define<HashModel>(name, {
             id: {
-              type: DataTypes.INTEGER,
-              allowNull: false,
-              primaryKey: true,
-              autoIncrement: true
-            },
-            syncId: {
-                type: DataTypes.STRING,
+                type: DataTypes.INTEGER,
                 allowNull: false,
+                primaryKey: true,
+                autoIncrement: true,
             },
-            herp: {
-              type: DataTypes.STRING
-            },
-            table: {
-              type: DataTypes.STRING
-            }
-          }, {
-            // Other model options go here
-          });
-
-          await this._connection.sync();
-
-          this._models.set(name, model);
-
-          return model;
-    }
-
-    public async hasTableChanged(db: ModelStatic<HashModel>, id: string, data: {[key: string]: unknown}): Promise<boolean> {
-        // Check if data is changed
-        const hash = await db.findAll({
-            where: {
-                syncId: id
-            },
+            syncId: { type: DataTypes.STRING, allowNull: false, unique: true },
+            herp: { type: DataTypes.STRING },
+            table: { type: DataTypes.STRING },
+            herpBase: { type: DataTypes.STRING },
+            tableBase: { type: DataTypes.STRING },
         });
 
-        const newHash = Crypto.createHash("md5").update(JSON.stringify(data), 'utf8').digest("hex");
-        if (hash && hash.length === 1) {
-            if (hash[0].dataValues?.table && newHash === hash[0].dataValues.table && hash[0].dataValues.herp !== null) {
-                return false;
-            }
-
-            await db.update({ table: newHash }, {
-                where: {
-                    syncId: id,
-                }
-            });
-        }
-
-        if (hash && hash.length === 0) {
-            await db.create({ syncId: id, table: newHash });
-        }
-        return true;
+        await model.sync();
+        await this._addMissingColumns(model);
+        this._models.set(name, model);
+        return model;
     }
 
-    public async hasHerpChanged(db: ModelStatic<HashModel>, id: string, data: IValues): Promise<boolean> {
-         // Check if data is changed
-         const hash = await db.findAll({
-            where: {
-               syncId: id
-            },
+    /**
+     * Lightweight forward-only migration: any attribute that exists on the
+     * model definition but is missing in the on-disk table is added.
+     * Catches the common case where a hash database was created by an older
+     * version of this service (e.g. without `herpBase` / `tableBase`).
+     *
+     * We never drop or retype columns — that is left to the operator.
+     */
+    private async _addMissingColumns(model: ModelStatic<HashModel>): Promise<void> {
+        const qi = this._connection.getQueryInterface();
+        const tableName = model.getTableName() as string;
+        let existing: Record<string, unknown>;
+        try {
+            existing = (await qi.describeTable(tableName)) as Record<string, unknown>;
+        } catch {
+            return; // table didn't exist; sync() above will have just created it
+        }
+        const attrs = (model as any).rawAttributes as Record<string, any>;
+        for (const [attrName, attrDef] of Object.entries(attrs)) {
+            const columnName = attrDef.field ?? attrName;
+            if (existing[columnName] === undefined) {
+                await qi.addColumn(tableName, columnName, attrDef);
+            }
+        }
+    }
+
+    private _hashSource(data: unknown): string {
+        return stableHash(data);
+    }
+
+    private _hashHerp(data: unknown): string {
+        return stableHash(data, this._options.herpIgnoreKeys ?? ["updatedAt", "updatedBy"]);
+    }
+
+    /**
+     * Examine a row from either side and report what changed compared to the
+     * persisted state. Does not write — call {@link recordSourceSync} or
+     * {@link recordHerpSync} afterwards.
+     */
+    public async inspect(
+        db: ModelStatic<HashModel>,
+        syncId: string,
+        opts: { source?: unknown; herp?: HerpValues },
+    ): Promise<ChangeCheck> {
+        const row = await db.findOne({ where: { syncId } });
+        const previous = row?.dataValues;
+
+        const newSourceHash = opts.source !== undefined ? this._hashSource(opts.source) : undefined;
+        const newHerpHash = opts.herp !== undefined ? this._hashHerp(opts.herp) : undefined;
+
+        const sourceChanged =
+            newSourceHash !== undefined && (previous?.table ?? null) !== newSourceHash;
+        const herpChanged =
+            newHerpHash !== undefined && (previous?.herp ?? null) !== newHerpHash;
+
+        // Conflict = both sides drifted away from the agreed baseline.
+        const conflict =
+            !!previous &&
+            !!previous.tableBase &&
+            !!previous.herpBase &&
+            newSourceHash !== undefined &&
+            newHerpHash !== undefined &&
+            newSourceHash !== previous.tableBase &&
+            newHerpHash !== previous.herpBase;
+
+        return { sourceChanged, herpChanged, conflict, newSourceHash, newHerpHash, previous };
+    }
+
+    /** Record that source-side data was synced into herp. */
+    public async recordSourceSync(
+        db: ModelStatic<HashModel>,
+        syncId: string,
+        sourceData: unknown,
+        herpData: HerpValues,
+    ): Promise<void> {
+        const sourceHash = this._hashSource(sourceData);
+        const herpHash = this._hashHerp(herpData);
+        await this._upsert(db, syncId, {
+            table: sourceHash,
+            herp: herpHash,
+            tableBase: sourceHash,
+            herpBase: herpHash,
         });
-
-        const newHash = Crypto.createHash("md5").update(JSON.stringify({...data, updatedBy: "", updatedAt: ""}), 'utf8').digest("hex");
-        if (hash && hash.length === 1) {
-            if (hash[0].dataValues?.herp && newHash === hash[0].dataValues.herp && hash[0].dataValues.table !== null) {
-                return false;
-            }
-
-            await db.update({ herp: newHash }, {
-                where: {
-                  syncId: id,
-                }
-              });
-        }
-
-        if (hash && hash.length === 0) {
-            await db.create({ syncId: id, herp: newHash });
-        }
-        return true;
     }
 
-    
+    /** Record that herp-side data was synced into the source. */
+    public async recordHerpSync(
+        db: ModelStatic<HashModel>,
+        syncId: string,
+        herpData: HerpValues,
+        sourceData: unknown,
+    ): Promise<void> {
+        const sourceHash = this._hashSource(sourceData);
+        const herpHash = this._hashHerp(herpData);
+        await this._upsert(db, syncId, {
+            table: sourceHash,
+            herp: herpHash,
+            tableBase: sourceHash,
+            herpBase: herpHash,
+        });
+    }
 
+    private async _upsert(
+        db: ModelStatic<HashModel>,
+        syncId: string,
+        values: Partial<IHashRow>,
+    ): Promise<void> {
+        const existing = await db.findOne({ where: { syncId } });
+        if (existing) {
+            await existing.update(values);
+        } else {
+            await db.create({ syncId, ...values });
+        }
+    }
 
+    public async clear(): Promise<void> {
+        await Promise.all(
+            Array.from(this._models.values()).map((m) =>
+                m.update({ herp: null, table: null, herpBase: null, tableBase: null }, { where: {} }),
+            ),
+        );
+    }
 }

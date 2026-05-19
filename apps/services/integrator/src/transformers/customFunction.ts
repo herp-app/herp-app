@@ -1,24 +1,19 @@
-import type { ITransformerCustomFunction, SyncDirection } from "../interfaces/interfaces.js";
-import { valueFnc } from "./transformerHelper.js";
+import type { ITransformerCustomFunction } from "../interfaces/interfaces.js";
+import type { TransformContext } from "./index.js";
 
-export default async function customFunction(transformer: ITransformerCustomFunction, options: {direction: SyncDirection},  valueToHandle: unknown, row: unknown) {
-    if (!valueToHandle) {
-        return "";
+export default async function customFunction(
+    transformer: ITransformerCustomFunction,
+    ctx: TransformContext,
+    valueToHandle: unknown,
+    row: unknown,
+): Promise<unknown> {
+    const side = ctx.direction === "toHerp" ? transformer.toHerp : transformer.toTable;
+    if (!side) return valueToHandle;
+
+    if (side.valueFnc && (await ctx.valueFns.has(side.valueFnc))) {
+        const result = await ctx.valueFns.apply(side.valueFnc, valueToHandle, row);
+        if (result !== undefined && result !== null && result !== "") return result;
+        return side.fallBackValue ?? result;
     }
-
-    if (options.direction === "toHerp") {
-        if (transformer.toHerp.valueFnc) {
-            return await valueFnc(transformer.toHerp.valueFnc, valueToHandle, row);
-        }
-
-        return transformer.toHerp.fallBackValue;
-    }
-
-    if (options.direction === "toTable") {
-        if (transformer.toTable.valueFnc) {
-            return await valueFnc(transformer.toTable.valueFnc, valueToHandle, row);
-        }
-
-        return transformer.toTable.fallBackValue;
-    }
+    return side.fallBackValue ?? valueToHandle;
 }

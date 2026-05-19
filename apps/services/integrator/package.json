@@ -7,16 +7,22 @@
     "scripts": {
         "dev": "tsx watch src/index.ts",
         "build": "tsc -p tsconfig.json",
-        "start": "node build/index.js"
+        "start": "node build/index.js",
+        "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
+        "typecheck": "tsc -p tsconfig.jest.json --noEmit"
     },
     "author": "Johannes Hoffmann",
     "license": "",
     "devDependencies": {
+        "@jest/globals": "^30.4.1",
+        "@types/jest": "^30.0.0",
         "@types/js-yaml": "^4.0.9",
         "@types/lodash": "^4.17.20",
         "@types/node": "^24.1.0",
         "fastify-tsconfig": "^3.0.0",
+        "jest": "^30.2.0",
         "nodemon": "^3.1.10",
+        "ts-jest": "^29.4.5",
         "ts-node": "^10.9.2",
         "typescript": "~5.9.2"
     },

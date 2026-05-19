@@ -1,0 +1,45 @@
+{
+    "service": {
+        "connection": {
+            "apiKey":      "<herp-api-key>",
+            "apiSecret":   "<herp-api-secret>",
+            "host":        "http://localhost",
+            "port":        5050,
+            "routePrefix": "/api"
+        },
+        "server": {
+            "port": 6100,
+            "host": "localhost"
+        },
+        "service": {
+            "services": [
+                {
+                    "name":     "extDb",
+                    "adapter":  "firebird",
+                    "host":     "db.example.local",
+                    "port":     3050,
+                    "database": "/path/to/database.gdb",
+                    "user":     "<db-user>",
+                    "password": "<db-password>"
+                },
+                {
+                    "name":      "exportCsv",
+                    "adapter":   "csv",
+                    "location":  "/var/herp/exports",
+                    "delimiter": ",",
+                    "header":    true
+                },
+                {
+                    "name":           "remoteFeed",
+                    "adapter":        "csv",
+                    "location":       "https://feeds.example.com/daily/",
+                    "pollIntervalMs": 60000
+                }
+            ],
+            "hashTable": {
+                "dialect": "sqlite",
+                "storage": "configuration/hashes.sqlite"
+            }
+        }
+    }
+}

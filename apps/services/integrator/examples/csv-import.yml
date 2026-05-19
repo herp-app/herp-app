@@ -1,0 +1,37 @@
+# Example: ingesting a remote CSV feed (read-only)
+#
+# The configured service is a `csv` adapter with `location: https://...`.
+# That makes the adapter read-only — `fromHerp` would be rejected at boot.
+# This file therefore only declares the toHerp direction. Use this pattern
+# for partner price lists, exchange rates, anything you do not own.
+#
+# Note that CSV "queries" are pseudo-SQL: only `FROM <TABLE>` and
+# `WHERE COL = %name%` predicates are interpreted. Everything else is ignored.
+
+name: partner_prices
+serviceName: remoteFeed
+table: PARTNER_PRICES
+entity: masterdata__products
+syncOrder: 5
+sync:
+  toHerp:
+    sources:
+      main:
+        all:   SELECT * FROM PARTNER_PRICES
+        count: SELECT COUNT(*) FROM PARTNER_PRICES
+        id:    SELECT * FROM PARTNER_PRICES WHERE id = %id%
+    keys:
+      column: SKU
+      herp:   sku
+    mapping:
+      - herp: sku
+        column: SKU
+        mandatory: true
+      - herp: price
+        column: LIST_PRICE
+        transform:
+          - type: toDataType
+            direction: toHerp
+            dataType: number
+      - herp: title
+        column: NAME

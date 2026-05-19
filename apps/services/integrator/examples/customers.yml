@@ -1,0 +1,148 @@
+# Example: customers
+#
+# Demonstrates:
+#   - `addStrings` chained over three source columns to build a phone string
+#   - `fallbackColumns` when the primary column may be empty
+#   - `resolve` for one-to-one foreign keys (default billing / shipping address)
+#   - `resolveMultiple` for a 1:n relation (every address linked to the customer)
+#   - a partial `fromHerp` block that only writes back a subset of fields.
+
+name: customers
+serviceName: extDb
+table: V_CUSTOMERS
+entity: masterdata__customers
+syncOrder: -10
+sync:
+  toHerp:
+    sources:
+      main:
+        all:   SELECT FIRST %limit% SKIP %skip% ID, EXTERNAL_KEY, NAME, PHONE_PREFIX, PHONE_LOCAL, PHONE_EXTENSION, EMAIL, WEBSITE, BILLING_ADDRESS_ID, SHIPPING_ADDRESS_ID, CREATED_BY, CREATED_AT FROM V_CUSTOMERS
+        count: SELECT COUNT(*) FROM V_CUSTOMERS
+        id:    SELECT ID, EXTERNAL_KEY, NAME, PHONE_PREFIX, PHONE_LOCAL, PHONE_EXTENSION, EMAIL, WEBSITE, BILLING_ADDRESS_ID, SHIPPING_ADDRESS_ID, CREATED_BY, CREATED_AT FROM V_CUSTOMERS WHERE id = %id%
+    keys:
+      column: ID
+      herp:   externalId
+    defaultData:
+      type: private
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: externalNumber
+        column: EXTERNAL_KEY
+      - herp: name
+        column: NAME
+        mandatory: true
+
+      # Phone number assembled from three columns. Each addStrings reads the
+      # value at `herp: phone` written by the previous entry and appends to it.
+      - herp: phone
+        column: PHONE_PREFIX
+        transform:
+          - type: addStrings
+            direction: toHerp
+            suffix: "/"
+      - herp: phone
+        column: PHONE_LOCAL
+        transform:
+          - type: addStrings
+            direction: toHerp
+      - herp: phone
+        column: PHONE_EXTENSION
+        transform:
+          - type: addStrings
+            direction: toHerp
+            prefix: " - "
+
+      - herp: email
+        column: EMAIL
+      - herp: website
+        column: WEBSITE
+
+      # When billing address is empty, fall back to the shipping address.
+      - herp: defaultBillingAddress
+        column: BILLING_ADDRESS_ID
+        fallbackColumns:
+          - SHIPPING_ADDRESS_ID
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: masterdata__addresses
+              fieldName: externalId
+      - herp: defaultShippingAddress
+        column: SHIPPING_ADDRESS_ID
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: masterdata__addresses
+              fieldName: externalId
+
+      # 1:n addresses through a join table.
+      - herp: addresses
+        column: ID
+        transform:
+          - type: resolveMultiple
+            direction: toHerp
+            toHerp:
+              entity: masterdata__addresses
+              fieldName: externalId
+              query: SELECT ADDRESS_ID FROM V_CUSTOMER_ADDRESSES WHERE CUSTOMER_ID = %columnName%
+              columnName: ADDRESS_ID
+
+      - herp: createdBy
+        column: CREATED_BY
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: system__users
+              fieldName: username
+              fallBackValue: Content__system__users.<systemUserHid>
+              valueFnc: usernameToHerp
+      - herp: createdAt
+        column: CREATED_AT
+        transform:
+          - type: toDataType
+            direction: both
+            dataType: date
+
+  # fromHerp only writes back the address-like fields (use case: a hERP UI lets
+  # the user maintain billing addresses and they should be reflected in the
+  # external system).
+  fromHerp:
+    destination:
+      update: "UPDATE ADDRESSES SET %fields% WHERE ID LIKE '%id%'"
+      insert: "INSERT INTO ADDRESSES (%fields%) values (%fieldValues%)"
+      exists: "SELECT ID FROM ADDRESSES WHERE ID LIKE '%id%'"
+    sources:
+      main:
+        entity: masterdata__addresses
+    keys:
+      herp:   externalId
+      column: ID
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: externalNumber
+        column: EXTERNAL_KEY
+        mandatory: true
+      - herp: name
+        column: NAME
+        mandatory: true
+      - herp: street
+        column: STREET
+      - herp: streetNumber
+        column: STREET_NUMBER
+      - herp: zip
+        column: ZIP_REF_ID
+        transform:
+          - type: resolve
+            direction: toTable
+            toTable:
+              lookupQuery: "SELECT ID FROM ZIP_CODES WHERE ZIP = '%value%'"
+              columnName: ID
+              herpField: zip
+              fallBackValue: 1

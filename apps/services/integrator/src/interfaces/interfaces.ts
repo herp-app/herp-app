@@ -6,68 +6,123 @@ export interface ITransformer {
 }
 
 export interface ITransformerAddStrings extends ITransformer {
-    type: "addStrings",
+    type: "addStrings";
     prefix?: string;
     suffix?: string;
     mode?: "append" | "prepend";
 }
 
 export interface ITransformerCustomFunction extends ITransformer {
-    type: "customFunction",
-    toHerp: {
-        fallBackValue: unknown;
+    type: "customFunction";
+    toHerp?: {
+        fallBackValue?: unknown;
         valueFnc?: string;
     };
-    toTable: {
-        fallBackValue: unknown;
+    toTable?: {
+        fallBackValue?: unknown;
         valueFnc?: string;
     };
 }
 
 export interface ITransformerToDataType extends ITransformer {
-    type: "toDataType",
-    dataType: "number" | "string" | "date"
+    type: "toDataType";
+    dataType: "number" | "string" | "date" | "boolean";
 }
 
 export interface ITransformerResolve extends ITransformer {
-    type: "resolve",
-    toHerp: {
+    type: "resolve";
+    toHerp?: {
         entity: string;
         fieldName: string;
-        fallBackValue: unknown;
+        fallBackValue?: unknown;
         valueFnc?: string;
     };
-    toTable: {
+    toTable?: {
         lookupQuery: string;
         columnName: string;
         herpField: string;
-        fallBackValue: unknown;
+        fallBackValue?: unknown;
         valueFnc?: string;
-    }
+    };
 }
 
 export interface ITransformerResolveMultiple extends ITransformer {
-    type: "resolveMultiple",
-    toHerp: {
+    type: "resolveMultiple";
+    toHerp?: {
         entity: string;
         fieldName: string;
         query: string;
         columnName: string;
         valueFnc?: string;
     };
-    toTable: {
+    toTable?: {
         table: string;
         columnName: string;
         fallBackValue?: unknown;
         valueFnc?: string;
-    }
+    };
 }
 
-export type Transformers =  ITransformerAddStrings
-                            | ITransformerCustomFunction
-                            | ITransformerResolve 
-                            | ITransformerResolveMultiple 
-                            | ITransformerToDataType;
+export type Transformers =
+    | ITransformerAddStrings
+    | ITransformerCustomFunction
+    | ITransformerResolve
+    | ITransformerResolveMultiple
+    | ITransformerToDataType;
+
+export interface IMappingEntry {
+    herp: string;
+    column: string;
+    fallbackColumns?: string[];
+    mandatory?: boolean;
+    sqlCommand?: string;
+    transform?: Array<Transformers>;
+}
+
+export interface ISyncTableToHerp {
+    sources: {
+        main: {
+            all: string;
+            count: string;
+            id: string;
+        };
+        [key: string]: {
+            all?: string;
+            id?: string;
+            count?: string;
+        };
+    };
+    keys: {
+        herp: string;
+        column: string;
+    };
+    defaultData?: { [key: string]: unknown };
+    mapping: Array<IMappingEntry>;
+}
+
+export interface ISyncTableFromHerp {
+    destination: {
+        update: string;
+        exists: string;
+        insert: string;
+    };
+    sources: {
+        main: {
+            entity: string;
+            filter?: string;
+        };
+        [key: string]: {
+            entity: string;
+            filter?: string;
+        };
+    };
+    keys: {
+        herp: string;
+        column: string;
+    };
+    defaultData?: { [key: string]: unknown };
+    mapping: Array<IMappingEntry>;
+}
 
 export interface ISyncTable {
     name: string;
@@ -76,70 +131,43 @@ export interface ISyncTable {
     entity: string;
     syncOrder?: number;
     sync: {
-        toHerp?: {
-            sources: {
-                main: {
-                    all: string;
-                    count: string;
-                    id: string;
-                }
-                [key: string]: {
-                    all?: string;
-                    id?: string;
-                }
-            }
-            keys: {
-                herp: string;
-                column: string;
-            };
-            defaultData?: {[key: string]: unknown};
-            mapping: Array<{
-                herp: string;
-                column: string;
-                fallbackColumns?: string[];
-                mandatory?: boolean;
-                transform?: Array<Transformers>;
-            }>;
-        }
-        fromHerp?: {
-            destination: {
-                update: string;
-                exists: string;
-                insert: string;
-            };
-            sources: {
-                main: {
-                    entity: string;
-                    filter?: string;
-                };
-                [key: string]: {
-                    entity: string;
-                    filter?: string;
-                }
-            }
-            keys: {
-                herp: string;
-                column: string;
-            };
-            defaultData?: {[key: string]: unknown};
-            mapping: Array<{
-                herp: string;
-                column: string;
-                sqlCommand?: string;
-                fallbackColumns?: string[];
-                mandatory?: boolean;
-                transform?: Array<Transformers>;
-            }>;
-        }
+        toHerp?: ISyncTableToHerp;
+        fromHerp?: ISyncTableFromHerp;
     };
 }
 
-export interface IService {
+export type AdapterKind = "firebird" | "mysql" | "csv" | "inMemory";
+
+export interface IServiceFirebird {
     name: string;
+    adapter: "firebird";
     host: string;
     port: number;
     database: string;
     user: string;
     password: string;
-    adapter: "firebird" | "mysql";
 }
+
+export interface IServiceCsv {
+    name: string;
+    adapter: "csv";
+    /**
+     * Either local file path or http(s) URL.
+     * If multiple tables share this source, the table.table value
+     * is appended (e.g. `${url}/${table}.csv`) when this is a directory/url.
+     */
+    location: string;
+    /** csv field delimiter, default `,` */
+    delimiter?: string;
+    /** if true, the first row is treated as the header */
+    header?: boolean;
+    /** poll interval in ms for remote sources (0 = disabled) */
+    pollIntervalMs?: number;
+}
+
+export interface IServiceInMemory {
+    name: string;
+    adapter: "inMemory";
+}
+
+export type IService = IServiceFirebird | IServiceCsv | IServiceInMemory;

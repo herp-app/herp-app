@@ -1,0 +1,124 @@
+# Example: products
+#
+# Mirrors `masterdata__products` in hERP against an external `V_PRODUCTS`
+# table. Demonstrates:
+#   - `defaultData` only on first create
+#   - `addStrings` to combine multiple source columns into one herp field
+#   - `resolve` (both directions) for the tax foreign key
+#   - `toDataType` for date conversion
+#   - `fromHerp` block writing back to the same source table.
+
+name: products
+serviceName: extDb
+table: V_PRODUCTS
+entity: masterdata__products
+syncOrder: 1
+sync:
+  toHerp:
+    sources:
+      main:
+        all:   SELECT FIRST %limit% SKIP %skip% ID, SHORT_NAME, EXTERNAL_KEY, PRODUCT_LABEL, CUSTOMER_DRAWING_NO, MIN_QTY, BASE_PRICE, TAX_RATE, CREATED_BY, CREATED_AT FROM V_PRODUCTS
+        count: SELECT COUNT(*) FROM V_PRODUCTS
+        id:    SELECT ID, SHORT_NAME, EXTERNAL_KEY, PRODUCT_LABEL, CUSTOMER_DRAWING_NO, MIN_QTY, BASE_PRICE, TAX_RATE, CREATED_BY, CREATED_AT FROM V_PRODUCTS WHERE id = %id%
+    keys:
+      column: EXTERNAL_KEY
+      herp:   sku
+    defaultData:
+      tax:         Content__masterdata__taxes.<defaultTaxHid>
+      baseProduct: Content__masterdata__baseProducts.<defaultBaseProductHid>
+      minQty:      1
+      price:       0
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: title
+        column: PRODUCT_LABEL
+        mandatory: true
+      - herp: sku
+        column: EXTERNAL_KEY
+        mandatory: true
+      - herp: skuCustomer
+        column: SHORT_NAME
+      - herp: minQty
+        column: MIN_QTY
+      - herp: price
+        column: BASE_PRICE
+      - herp: description
+        column: CUSTOMER_DRAWING_NO
+        transform:
+          - type: addStrings
+            direction: toHerp
+            prefix: "Customer drawing no.: "
+            suffix: "\n"
+      - herp: tax
+        column: TAX_RATE
+        transform:
+          - type: resolve
+            direction: both
+            toHerp:
+              entity: masterdata__taxes
+              fieldName: value
+              fallBackValue: Content__masterdata__taxes.<defaultTaxHid>
+              valueFnc: taxToHerp
+            toTable:
+              lookupQuery: "SELECT ID FROM V_TAXES WHERE PERCENT = %value%"
+              columnName: ID
+              herpField: value
+              fallBackValue: 0
+              valueFnc: taxToExternal
+      - herp: createdBy
+        column: CREATED_BY
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: system__users
+              fieldName: username
+              fallBackValue: Content__system__users.<systemUserHid>
+              valueFnc: usernameToHerp
+      - herp: createdAt
+        column: CREATED_AT
+        transform:
+          - type: toDataType
+            direction: both
+            dataType: date
+
+  fromHerp:
+    destination:
+      update: "UPDATE PRODUCTS SET %fields% WHERE EXTERNAL_KEY LIKE '%id%'"
+      insert: "INSERT INTO PRODUCTS (%fields%) values (%fieldValues%)"
+      exists: "SELECT ID FROM V_PRODUCTS WHERE EXTERNAL_KEY LIKE '%id%'"
+    sources:
+      main:
+        entity: masterdata__products
+    defaultData:
+      ACTIVE_FLAG: "Y"
+      UNIT_ID:    1
+    keys:
+      herp:   sku
+      column: EXTERNAL_KEY
+    mapping:
+      - herp: title
+        column: PRODUCT_LABEL
+        mandatory: true
+      - herp: sku
+        column: EXTERNAL_KEY
+        mandatory: true
+      - herp: skuCustomer
+        column: SHORT_NAME
+      - herp: minQty
+        column: MIN_QTY
+      - herp: price
+        column: BASE_PRICE
+      - herp: tax
+        column: TAX_ID
+        transform:
+          - type: resolve
+            direction: toTable
+            toTable:
+              lookupQuery: "SELECT ID FROM V_TAXES WHERE PERCENT = %value%"
+              columnName: ID
+              herpField: value
+              fallBackValue: 0
+              valueFnc: taxToExternal

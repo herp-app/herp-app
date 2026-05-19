@@ -1,0 +1,62 @@
+# Example: order status derivation
+#
+# A second yml file targeting the SAME hERP entity as `orders.yml`. It does
+# not duplicate fields — it only updates the `status` based on a few helper
+# columns. Runs after `orders.yml` (syncOrder).
+#
+# Demonstrates:
+#   - splitting an entity across multiple yml files
+#   - `customFunction` deriving a value from the whole row, not just one column.
+
+name: orders_status
+serviceName: extDb
+table: V_ORDER_STATUS
+entity: ordermanagement__order
+syncOrder: 51
+sync:
+  toHerp:
+    sources:
+      main:
+        all: >-
+          SELECT FIRST %limit% SKIP %skip%
+          o.ID,
+          o.EXTERNAL_KEY,
+          inv.INVOICE_NO    HAS_INVOICE,
+          dn.DELIVERY_NOTE  HAS_DELIVERY_NOTE,
+          pos.IN_PRODUCTION IN_PRODUCTION
+          FROM ORDERS o
+          LEFT JOIN INVOICES        inv ON inv.ORDER_ID = o.ID
+          LEFT JOIN DELIVERY_NOTES  dn  ON dn.ORDER_ID  = o.ID
+          LEFT JOIN ORDER_POSITIONS pos ON pos.ORDER_ID = o.ID
+          WHERE o.IS_ORDER = 'Y' AND o.CREATED_AT > '2025-01-01'
+        id: >-
+          SELECT
+          o.ID,
+          o.EXTERNAL_KEY,
+          inv.INVOICE_NO    HAS_INVOICE,
+          dn.DELIVERY_NOTE  HAS_DELIVERY_NOTE,
+          pos.IN_PRODUCTION IN_PRODUCTION
+          FROM ORDERS o
+          LEFT JOIN INVOICES        inv ON inv.ORDER_ID = o.ID
+          LEFT JOIN DELIVERY_NOTES  dn  ON dn.ORDER_ID  = o.ID
+          LEFT JOIN ORDER_POSITIONS pos ON pos.ORDER_ID = o.ID
+          WHERE o.id = %id%
+        count: SELECT COUNT(*) FROM ORDERS WHERE IS_ORDER = 'Y' AND CREATED_AT > '2025-01-01'
+    keys:
+      column: ID
+      herp:   externalId
+    defaultData:
+      status: created
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: status
+        column: ID
+        mandatory: true
+        transform:
+          - type: customFunction
+            direction: toHerp
+            toHerp:
+              fallBackValue: created
+              valueFnc: orderStatusMapping

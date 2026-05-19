@@ -1,22 +1,23 @@
-import type { ITransformerAddStrings, SyncDirection } from "../interfaces/interfaces.js";
+import type { ITransformerAddStrings } from "../interfaces/interfaces.js";
 
-export default async function addStrings(transformer: ITransformerAddStrings, options: {direction: SyncDirection},  valueToHandle: string, valueBefore?: unknown) {
-    if (!valueToHandle && !valueBefore) {
+export default function addStrings(
+    transformer: ITransformerAddStrings,
+    valueToHandle: string,
+    valueBefore?: unknown,
+): string {
+    if (!valueToHandle && (valueBefore === undefined || valueBefore === null || valueBefore === "")) {
         return "";
     }
 
-    const newValue = `${transformer.prefix ? transformer.prefix : ""}${valueToHandle.trim()}${transformer.suffix ? transformer.suffix : ""}`;
+    const prefix = transformer.prefix ?? "";
+    const suffix = transformer.suffix ?? "";
+    const newValue = `${prefix}${(valueToHandle ?? "").trim()}${suffix}`;
 
-    // option for prepend the string
-    if (transformer.mode === "prepend" && valueBefore) {
-        return newValue + valueBefore;
+    if (transformer.mode === "prepend" && valueBefore != null && valueBefore !== "") {
+        return newValue + String(valueBefore);
     }
-
-    // default is append the string
-    if (valueBefore) {
-        return valueBefore + newValue;
+    if (valueBefore != null && valueBefore !== "") {
+        return String(valueBefore) + newValue;
     }
-    
-    // when no valueBefore is given.
     return newValue;
 }
