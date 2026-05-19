@@ -3,6 +3,7 @@ import fieldDisplayWidgets, { getDisplayWidgetById } from "./displayWidgets";
 import { getHid, isOfType } from "../../utils/helper";
 import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
 import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
+import useConfiguration from "../../utils/useConfiguration";
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../sections/admin/designer/_shared/field/useResolved";
 
 function capitalizeFirstLetter(string: string): string {
@@ -26,18 +27,37 @@ export default function FieldDisplay (props: Props) {
     const resolvedField = useResolvedField(fieldHid, fieldProp);
     const field = resolvedField ?? fieldProp;
 
+    // `widget` (configurationProp) may arrive as either an embedded IFieldWidget
+    // object OR a bare hid string — e.g. `FieldBlockContent` injects per-variant
+    // overrides as `defaultDisplayWidget: <hid string>`, and DisplayFieldsLayer
+    // forwards `field.defaultDisplayWidget` straight into `widget`. Resolve
+    // both shapes uniformly via `extractWidgetHid` so the runtime lookup
+    // (`getDisplayWidgetById(widgetType)`) actually fires for a string ref
+    // instead of falling through to the field-type default.
     const widgetHid = configurationProp
-        ? (typeof configurationProp === 'object' ? String((configurationProp as IFieldWidget)._hid ?? '') : '')
+        ? (extractWidgetHid(configurationProp) ?? '')
         : (extractWidgetHid(field.defaultDisplayWidget) ?? '');
-    const resolvedWidget = useResolvedWidget(
-        widgetHid,
-        'display',
-        (typeof configurationProp === 'object' ? configurationProp as IFieldWidget | undefined : undefined)
-            ?? (typeof field.defaultDisplayWidget === 'object'
-                ? field.defaultDisplayWidget as IFieldWidget | undefined
-                : undefined),
+    const embeddedWidget = (typeof configurationProp === 'object'
+        ? configurationProp as IFieldWidget | undefined
+        : undefined)
+        ?? (typeof field.defaultDisplayWidget === 'object'
+            ? field.defaultDisplayWidget as IFieldWidget | undefined
+            : undefined);
+    const resolvedWidget = useResolvedWidget(widgetHid, 'display', embeddedWidget);
+    // Runtime fallback: a per-variant override (or any other path that
+    // forwards just a hid) leaves us with `widgetHid` but no embedded object
+    // and no designer-scope resolution. Fetch the widget so the widgetType
+    // is available for the component lookup below. Skip the fetch when
+    // we've already got an object (the common case from a loaded display).
+    const needsFetch = !!widgetHid
+        && !resolvedWidget
+        && !embeddedWidget
+        && !widgetHid.startsWith('__tmp_')
+        && !widgetHid.startsWith('__sim_');
+    const { data: fetchedWidget } = useConfiguration<IFieldWidget>(
+        needsFetch ? `/fieldWidgets/${widgetHid}` : undefined,
     );
-    const configuration = resolvedWidget ?? configurationProp;
+    const configuration = resolvedWidget ?? fetchedWidget ?? configurationProp;
 
     let DisplayWidgetComponent = fieldDisplayWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";

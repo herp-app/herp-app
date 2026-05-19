@@ -25,17 +25,21 @@ interface FieldEditCtx {
     outerFieldHid: string;
     field: IField;
     previewValue?: unknown;
-    /** When true, the chooser button renders disabled with a lock indicator.
-     *  Set by a parent multiple-field whose chosen widget is a combined-multi
-     *  (the combined widget owns rendering for the items widget too). */
-    lockWidgets?: boolean;
-    /** When the field is a multiple host: pass-through lock for the nested
-     *  items editor. Forwarded as `lockWidgets` to the items `<FieldEdit>`. */
-    lockItemsWidgets?: boolean;
-    /** Parent's input widget resolved to a full embedded `IFieldWidget`. The
-     *  loaded field may carry just a hid string; FieldEdit fetches the widget
-     *  for locking and stashes the result here so other overrides (e.g. the
-     *  default-value renderer) don't have to refetch. */
+    /** Per-chooser-role lock flags for THIS editor's own chooser buttons.
+     *  Each chooser button (`InputWidgetChooserButton` /
+     *  `DisplayWidgetChooserButton`) reads only the flag matching its role;
+     *  the `'all'` designer mode can set both independently. */
+    lockInputWidgets?: boolean;
+    lockDisplayWidgets?: boolean;
+    /** Per-chooser-role locks to forward to the nested items `<FieldEdit>`.
+     *  Computed by the parent FieldEdit from its mode-scoped combined-multi
+     *  queries — a combined INPUT widget locks `lockItemsInputWidgets` only,
+     *  the matching DISPLAY widget locks `lockItemsDisplayWidgets`. */
+    lockItemsInputWidgets?: boolean;
+    lockItemsDisplayWidgets?: boolean;
+    /** Parent's input widget resolved to a full embedded `IFieldWidget`. Only
+     *  populated when the active mode surfaces the input chooser; used by
+     *  `DefaultValueOverride` so it doesn't have to refetch. */
     resolvedInputWidget?: IFieldWidget;
 }
 
@@ -91,7 +95,8 @@ function WidgetChooserButton(props: Props) {
         );
     }
 
-    if (ctx.lockWidgets) {
+    const locked = mode === 'input' ? ctx.lockInputWidgets : ctx.lockDisplayWidgets;
+    if (locked) {
         return (
             <Box sx={{ my: 1 }}>
                 <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>

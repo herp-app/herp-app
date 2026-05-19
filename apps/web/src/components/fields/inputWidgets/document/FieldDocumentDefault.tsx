@@ -5,6 +5,7 @@ import T from '../../../translation/Translation';
 import React, { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
+import { useResolvedLayout } from '../../../../sections/admin/designer/_shared/field/useResolved';
 
 const DocumentWrapperCard = styled(Card)(({theme}) => ({
     mb: 4,
@@ -49,20 +50,28 @@ export default function FieldDocumentDefault (props: Props) {
     const layoutHid = typeof layoutRef === 'string' ? layoutRef
         : (typeof layoutRef === 'object' && layoutRef !== null && '_hid' in (layoutRef as any)) ? (layoutRef as any)._hid?.toString()
         : undefined;
-    const { data: fetchedLayout } = useConfiguration<ILayout>(layoutHid ? `/layouts/${layoutHid}` : undefined);
+    // First consult the designer's change-set / saved-snapshot for the
+    // layout — newly forked custom layouts live there under a tempHid that
+    // can't be fetched from the backend yet. Falls back to the API fetch
+    // for real (saved) hids when no scoped entry exists.
+    const scopedLayout = useResolvedLayout(layoutHid);
+    const fetchNeeded = !!layoutHid && !scopedLayout && !layoutHid.startsWith('__tmp_');
+    const { data: fetchedLayout } = useConfiguration<ILayout>(
+        fetchNeeded ? `/layouts/${layoutHid}` : undefined,
+    );
 
     // Build widget-level layout configuration (if any)
     const widgetLayout = useMemo((): LayoutField | undefined => {
         if (!wLayout?.slots) return undefined;
         const layoutObj = typeof layoutRef === 'object' && layoutRef !== null
             ? layoutRef as ILayout
-            : fetchedLayout ?? undefined;
+            : scopedLayout ?? fetchedLayout ?? undefined;
         if (!layoutObj?.root) return undefined;
         return [{
             layout: layoutObj,
             slots: wLayout.slots.map(s => ({ slotId: s.slotId, element: s.element })),
         }];
-    }, [wLayout, layoutRef, fetchedLayout]);
+    }, [wLayout, layoutRef, scopedLayout, fetchedLayout]);
 
     return <Wrapper>
         {!widget?.configuration?.hideLabel && <Typography><T>{field.label}</T></Typography>}

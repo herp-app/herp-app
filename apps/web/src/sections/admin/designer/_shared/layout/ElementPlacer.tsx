@@ -1,10 +1,11 @@
-import type { ILayoutRegion } from 'herp-types';
+import type { ILayoutRegion, ILayoutSlotData } from 'herp-types';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { produce } from 'immer';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Box } from '@mui/material';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
 import { CanvasSlotContext, type CanvasSlotRenderer } from '../../layouts/LayoutDesignerCanvas';
+import { getGap } from '../../../../../components/layout/layoutUtils';
 import {
     collectSlotIds,
     computeSlotRenames,
@@ -438,6 +439,7 @@ function ElementPlacerInner<T extends IPlacedElement>({
             return (
                 <SlotDroppable
                     slotId={slotData.id}
+                    slotData={slotData as ILayoutSlotData}
                     elementIds={state.slotAssignments[slotData.id] ?? []}
                     elements={state.elements}
                     renderElement={renderElement}
@@ -460,16 +462,24 @@ function ElementPlacerInner<T extends IPlacedElement>({
 
 function SlotDroppable<T extends IPlacedElement>({
     slotId,
+    slotData,
     elementIds,
     elements,
     renderElement,
 }: {
     slotId: string;
+    /** Slot configuration from the layout root — `layout` ('stack' | 'grid'),
+     *  `columns` and `gap`. The canvas must mirror what the runtime
+     *  renderer does in `LayoutElement.tsx`'s `case 'slot'` so users see
+     *  grid configuration take effect immediately. */
+    slotData?: ILayoutSlotData;
     elementIds: string[];
     elements: T[];
     renderElement?: (element: T, slotId: string) => ReactNode;
 }) {
     const { setNodeRef, isOver } = useDroppable({ id: `slot:${slotId}`, data: { type: 'slot', slotId } });
+    const isGrid = slotData?.layout === 'grid' && !!slotData.columns?.length;
+    const gridGap = getGap(slotData?.gap);
     return (
         <Box
             ref={setNodeRef}
@@ -482,8 +492,13 @@ function SlotDroppable<T extends IPlacedElement>({
                 outlineColor: isOver ? 'primary.main' : 'divider',
                 outlineOffset: -1,
                 bgcolor: isOver ? 'action.hover' : 'transparent',
-                display: 'flex',
-                flexDirection: 'column',
+                ...(isGrid
+                    ? {
+                        display: 'grid',
+                        gridTemplateColumns: slotData!.columns!.map((c) => `${c.span}fr`).join(' '),
+                        gap: gridGap,
+                    }
+                    : { display: 'flex', flexDirection: 'column' }),
             }}
         >
             {elementIds.length === 0 && (
@@ -494,12 +509,17 @@ function SlotDroppable<T extends IPlacedElement>({
                         fontSize: 12,
                         color: 'text.disabled',
                         textAlign: 'center',
+                        ...(isGrid ? { gridColumn: '1 / -1' } : {}),
                     }}
                 >
                     drop here · slot:{slotId}
                 </Box>
             )}
-            {elementIds.length > 0 && <SlotGapDroppable slotId={slotId} index={0} />}
+            {/* Grid mode skips the inline gap droppables — they're horizontal
+                bars that would each take a grid cell and break the column
+                layout. Reordering inside a grid slot still works via the
+                element-level drag/drop targets. */}
+            {!isGrid && elementIds.length > 0 && <SlotGapDroppable slotId={slotId} index={0} />}
             {elementIds.map((id, index) => {
                 const el = elements.find((e) => e.id === id);
                 if (!el) return null;
@@ -511,7 +531,7 @@ function SlotDroppable<T extends IPlacedElement>({
                             element={el}
                             renderElement={renderElement}
                         />
-                        <SlotGapDroppable slotId={slotId} index={index + 1} />
+                        {!isGrid && <SlotGapDroppable slotId={slotId} index={index + 1} />}
                     </Fragment>
                 );
             })}

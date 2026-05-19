@@ -249,7 +249,6 @@ export function DisplayDesignerEditor({
                                         ? <FieldEdit
                                             hid={selection.fieldHid}
                                             placementId={selection.placementId}
-                                            mode="display"
                                             previewValue={selectedPreviewValue}
                                         />
                                         : selectedPath

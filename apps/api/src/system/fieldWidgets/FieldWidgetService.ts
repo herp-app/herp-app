@@ -126,32 +126,54 @@ class FieldWidgetService {
         const schema = SchemaService.getInstance().getSchema("fieldWidget");
         const newFieldWidget = schema.build(fieldWidgetConfiguration);
 
-        const existingFieldWidgetArrayIndex = this._widgets.findIndex(fieldWidget => fieldWidget.name === fieldWidgetConfiguration.name && fieldWidget.bundle.toString() === fieldWidgetConfiguration.bundle); // name property has to be unique
+        // name+bundle uniquely identify a fieldWidget. Both sides of the
+        // comparison need `.toString()` because `schema.build()` converts the
+        // bundle reference into a ReferenceValue object — the previous
+        // asymmetric check (`existing.toString() === incoming`) silently
+        // failed against an object on the right-hand side, so every POST
+        // looked like a fresh create even when the widget already existed
+        // on disk. That spawned a new hid per save while `ensureFieldWidget`
+        // keeps the file's original `_hid`, leaving variant[] references
+        // dangling at hids that never get persisted.
+        const bundleHidIncoming = String(fieldWidgetConfiguration.bundle ?? '');
+        const existingFieldWidgetArrayIndex = this._widgets.findIndex(fieldWidget =>
+            fieldWidget.name === fieldWidgetConfiguration.name
+            && fieldWidget.bundle.toString() === bundleHidIncoming,
+        );
 
-        if (existingFieldWidgetArrayIndex < 0) {
-            this._widgets.push(newFieldWidget);
-            const values = newFieldWidget.values;
-            const bundleName = this._getBundleName(values.bundle.toString());
-            await MigrationService.getInstance().createAndApplyMigration(
-                bundleName,
-                source,
-                `Create fieldWidget ${values.name}`,
-                [{ action: 'ensureFieldWidget', params: {
-                    _hid: values._hid.toString(),
-                    name: values.name,
-                    bundle: bundleName,
-                    bundleHid: values.bundle.toString(),
-                    label: values.label,
-                    description: values.description,
-                    widgetType: values.widgetType?.toString(),
-                    forField: values.forField?.toString(),
-                    configuration: values.configuration,
-                }}],
-            );
-            return newFieldWidget;
-        } else {
-            throw new Error(`The FieldWidget ${newFieldWidget.name} can not be created. The fieldWidget already exists.`);
+        if (existingFieldWidgetArrayIndex >= 0) {
+            // Idempotent create-or-update on name+bundle. The frontend's
+            // per-placement / per-variant chooser doesn't track an existing
+            // widget hid (the variant field has no `defaultDisplayWidget` to
+            // anchor to) and naturally POSTs the same name every pick.
+            // Throwing here strands those calls; updating the existing
+            // record keeps the file's `_hid` stable and lets the response
+            // carry that real hid back so the caller stores a reference
+            // that actually resolves on the next load.
+            const existing = this._widgets[existingFieldWidgetArrayIndex];
+            return this.updateFieldWidget(existing._hid.toString(), fieldWidgetConfiguration, source);
         }
+
+        this._widgets.push(newFieldWidget);
+        const values = newFieldWidget.values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName,
+            source,
+            `Create fieldWidget ${values.name}`,
+            [{ action: 'ensureFieldWidget', params: {
+                _hid: values._hid.toString(),
+                name: values.name,
+                bundle: bundleName,
+                bundleHid: values.bundle.toString(),
+                label: values.label,
+                description: values.description,
+                widgetType: values.widgetType?.toString(),
+                forField: values.forField?.toString(),
+                configuration: values.configuration,
+            }}],
+        );
+        return newFieldWidget;
     }
 
 

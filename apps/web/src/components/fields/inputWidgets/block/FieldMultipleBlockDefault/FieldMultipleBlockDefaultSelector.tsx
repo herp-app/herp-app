@@ -33,9 +33,14 @@ const BlockSelector = (props: BlockSelectorProps) => {
         >
             <Typography><T>Select a block</T></Typography>
           <MenuList>
-              {Object.entries(field.fields).map(([blockKey, block]) =><MenuItem key={blockKey} onClick={() => onSelect ? onSelect(blockKey) : null}>
-                    <ListItemText secondary={block.description ? t(block.description) : undefined}><T>{block.label}</T></ListItemText>
-                </MenuItem>)}
+              {Object.entries(field.fields ?? {}).map(([blockKey, block]) => {
+                if (!block || typeof block !== 'object') return null;
+                return (
+                    <MenuItem key={blockKey} onClick={() => onSelect ? onSelect(blockKey) : null}>
+                        <ListItemText secondary={block.description ? t(block.description) : undefined}><T>{block.label}</T></ListItemText>
+                    </MenuItem>
+                );
+              })}
             </MenuList>
         </Paper>
       </Modal>

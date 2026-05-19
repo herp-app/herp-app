@@ -75,13 +75,17 @@ function PlacementWidgetChooserButtonInner(props: PlacementWidgetChooserButtonPr
         // WidgetSelector already pushed the widget create/update via its
         // own `inputWidget`/`displayWidget` channel — we only need to
         // point the placement at the new (or null) widget hid.
+        // Note: do NOT close the dialog here. `handleCommit` fires not just
+        // on widget-type clicks but also on every settings edit (the
+        // settings Form's onChange routes through `commitFieldRef` →
+        // `onWidgetCommit` too), so closing here would dismiss the modal
+        // mid-edit. Leave the close to the user (X button / backdrop).
         const newHid = widget && widget._hid ? String(widget._hid) : undefined;
         placer.dispatch({
             type: 'PLACED_UPDATE',
             id: placementId,
             data: { widget: newHid } as Partial<PlacedField>,
         });
-        setOpen(false);
     };
 
     const handleReset = () => {

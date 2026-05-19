@@ -1,5 +1,5 @@
-import type { IField, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import type { IEntity, IField, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
     Divider, IconButton, List, ListItemButton, ListItemText, Typography,
@@ -25,6 +25,8 @@ import DocumentLayoutPreview, {
     DOCUMENT_LAYOUT_FALLBACK_ROOT,
     defaultSlotsForFields,
 } from '../layout/DocumentLayoutPreview';
+import { BlockVariantsSection, type VariantOverride } from './BlockVariantsSection';
+import { DataContextProvider, useDataContextSet } from '../../../../../app/dataContext/DataContext';
 
 /**
  * InputWidgetSelector / DisplayWidgetSelector.
@@ -408,21 +410,55 @@ export function WidgetSelector({
         );
     }, [activeType]);
 
-    // Strip `layout` from the settings schema/values when present — its
-    // editing happens in Col 2 (DocumentLayoutPreview); rendering it as a
-    // nested form-document in Col 3 produces a redundant + confusing UI.
+    // A widget supports per-variant overrides when its configurationSchema
+    // carries a `variants` multiple field. Used by `DisplayBlockContent`
+    // so the user can pick a display widget per block variant; the
+    // BlockVariantsSection below renders the inline UI for it.
+    const supportsVariants = useMemo(() => {
+        const variantsSchemaField = activeType?.configurationSchema?.variants as IField | undefined;
+        return !!(
+            variantsSchemaField
+            && typeof variantsSchemaField === 'object'
+            && 'fieldType' in variantsSchemaField
+            && variantsSchemaField.fieldType === 'multiple'
+            && field?.fieldType === 'block'
+        );
+    }, [activeType, field]);
+
+    // Strip `layout` (and `variants` when applicable) from the settings
+    // schema/values — both are managed by dedicated UI sections elsewhere
+    // in the chooser; rendering them as nested form fields in the
+    // settings panel would just duplicate the UI and confuse the user.
     const settingsSchema = useMemo<ISchema | undefined>(() => {
         if (!activeType?.configurationSchema) return undefined;
-        if (!supportsLayout) return activeType.configurationSchema as ISchema;
-        const { layout: _omit, ...rest } = activeType.configurationSchema as Record<string, IField>;
+        if (!supportsLayout && !supportsVariants) return activeType.configurationSchema as ISchema;
+        const { layout: _omitL, variants: _omitV, ...rest } = activeType.configurationSchema as Record<string, IField>;
         return rest as ISchema;
-    }, [activeType, supportsLayout]);
+    }, [activeType, supportsLayout, supportsVariants]);
     const settingsValues = useMemo<IValues>(() => {
-        if (!supportsLayout) return currentConfig;
-        const { layout: _omit, ...rest } = currentConfig as Record<string, unknown>;
+        if (!supportsLayout && !supportsVariants) return currentConfig;
+        const { layout: _omitL, variants: _omitV, ...rest } = currentConfig as Record<string, unknown>;
         return rest as IValues;
-    }, [currentConfig, supportsLayout]);
+    }, [currentConfig, supportsLayout, supportsVariants]);
     const hasConfigSchema = !!settingsSchema && Object.keys(settingsSchema).length > 0;
+
+    // Current variants list from configuration. Read fresh per render so
+    // the BlockVariantsSection always reflects the latest change-set.
+    const currentVariants = useMemo<VariantOverride[]>(() => {
+        const raw = (currentConfig as { variants?: unknown }).variants;
+        if (!Array.isArray(raw)) return [];
+        return raw
+            .filter((v): v is { element?: unknown; widget?: unknown } => !!v && typeof v === 'object')
+            .map((v) => ({
+                element: typeof v.element === 'string' ? v.element : getHid(v.element as Parameters<typeof getHid>[0]),
+                widget: typeof v.widget === 'string' ? v.widget : getHid(v.widget as Parameters<typeof getHid>[0]),
+            }))
+            .filter((v) => v.element && v.widget);
+    }, [currentConfig]);
+
+    const handleVariantsChange = useCallback((next: VariantOverride[]) => {
+        handleConfigChange({ ...currentConfig, variants: next } as IValues);
+    }, [currentConfig]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Read current layout reference from the widget configuration. A non-empty
     // value means "custom layout active" — toggle is implicit through the
@@ -823,32 +859,67 @@ export function WidgetSelector({
 
             {/* Col 3: settings form (only meaningful for explicit widget pick) */}
             <Box sx={{ pl: 1 }}>
-                {activeType && hasConfigSchema && settingsSchema ? (
+                {activeType && (hasConfigSchema || supportsVariants) ? (
                     <>
                         <Typography variant="subtitle2" sx={{ mb: 1 }}>
                             <T>Widget Settings</T>
                         </Typography>
                         <Divider sx={{ my: 2 }} />
-                        <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
-                            <Form
-                                key={getHid(activeType._hid)}
-                                hid="widgetConfig"
-                                name="widgetConfig"
-                                schema={settingsSchema}
-                                values={settingsValues}
-                                actionRef={configActionRef}
-                                onChange={(changed) => {
-                                    // Preserve the layout key (managed in Col 2)
-                                    // alongside the form's other settings.
-                                    const cfgLayout = (currentConfig as { layout?: unknown }).layout;
-                                    handleConfigChange(
-                                        cfgLayout
-                                            ? ({ ...changed, layout: cfgLayout } as IValues)
-                                            : changed,
-                                    );
-                                }}
-                            />
-                        </Box>
+                        {hasConfigSchema && settingsSchema && (
+                            <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
+                                {/* DataContextProvider wraps the config form so any
+                                    DataInput pill picker rendered inside it sees the
+                                    outer field's subfields as the `field` context.
+                                    `OuterFieldDataContext` registers the schema +
+                                    preview values; the runtime widget resolves the
+                                    same `field` contextKey against the document's
+                                    own value (see FieldDocumentContent). */}
+                                <DataContextProvider contextName="widgetConfig">
+                                    {field && <OuterFieldDataContext field={field} previewValue={previewValue} />}
+                                    <Form
+                                        key={getHid(activeType._hid)}
+                                        hid="widgetConfig"
+                                        name="widgetConfig"
+                                        schema={settingsSchema}
+                                        values={settingsValues}
+                                        actionRef={configActionRef}
+                                        allowDataInput
+                                        onChange={(changed) => {
+                                            // Preserve `layout` (Col 2) and `variants`
+                                            // (BlockVariantsSection below) alongside
+                                            // the form's other settings — both are
+                                            // managed by dedicated UI and would
+                                            // otherwise be dropped from the next
+                                            // widget op.
+                                            const cfg = currentConfig as { layout?: unknown; variants?: unknown };
+                                            const next = { ...changed } as IValues;
+                                            if (cfg.layout !== undefined) (next as Record<string, unknown>).layout = cfg.layout;
+                                            if (cfg.variants !== undefined) (next as Record<string, unknown>).variants = cfg.variants;
+                                            handleConfigChange(next);
+                                        }}
+                                    />
+                                </DataContextProvider>
+                            </Box>
+                        )}
+                        {supportsVariants && field && (
+                            <Box sx={{ mt: hasConfigSchema ? 2 : 0 }}>
+                                <Typography
+                                    variant="caption"
+                                    sx={{ color: 'text.secondary', textTransform: 'uppercase', fontWeight: 600, display: 'block', mb: 1 }}
+                                >
+                                    <T>Block Variants</T>
+                                </Typography>
+                                <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
+                                    <BlockVariantsSection
+                                        field={field}
+                                        outerWidgetHid={existingWidgetHid ?? tempHidRef.current ?? ''}
+                                        variants={currentVariants}
+                                        onChange={handleVariantsChange}
+                                        mode={mode}
+                                    />
+                                </Box>
+                            </Box>
+                        )}
                     </>
                 ) : (
                     <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', height: '100%', color: 'text.secondary', textAlign: 'center', px: 2 }}>
@@ -884,6 +955,46 @@ export function InputWidgetSelector(props: Omit<WidgetSelectorProps, 'mode'>) {
 
 export function DisplayWidgetSelector(props: Omit<WidgetSelectorProps, 'mode'>) {
     return <WidgetSelector {...props} mode="display" />;
+}
+
+/**
+ * Registers the outer host field as the `field` data context so that
+ * DataInput pill pickers rendered inside the widget config form (e.g. the
+ * `template` option on `DisplayDocumentContent`) can pick the document's
+ * own subfields. The same context key is consumed by the runtime widget,
+ * which resolves expressions against the live `value` instead — see
+ * `FieldDocumentContent`.
+ *
+ * No-op for fields that don't carry a `fields` map (only Document/Block
+ * hosts have subfields worth offering as pills).
+ */
+function OuterFieldDataContext({ field, previewValue }: { field: IField; previewValue?: unknown }) {
+    const [setContext] = useDataContextSet('field');
+    const previewValues = useMemo(
+        () => (previewValue && typeof previewValue === 'object' ? previewValue as IValues : {}),
+        [previewValue],
+    );
+
+    // Document/Block hosts carry `fields` directly; reference hosts point at
+    // a target entity whose schema we have to fetch. We always call the hook
+    // (with a possibly-undefined url) to keep Hook order stable across
+    // fieldType switches inside the chooser.
+    const directSchema = (field as IField & { fields?: ISchema }).fields;
+    const referenceParts = field.fieldType === 'reference'
+        ? ((field as IFieldReference).reference?.type?.split('__') ?? [])
+        : [];
+    const referenceUrl = referenceParts[0] === 'Content' && referenceParts.length === 3
+        ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
+        : undefined;
+    const { data: referencedEntity } = useConfiguration<IEntity>(referenceUrl);
+    const referencedSchema = referencedEntity?.fields as ISchema | undefined;
+
+    const schema = directSchema ?? referencedSchema ?? {};
+    const hasSchema = Object.keys(schema).length > 0;
+    useEffect(() => {
+        if (hasSchema) setContext(previewValues, schema);
+    }, [hasSchema, schema, previewValues, setContext]);
+    return null;
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────

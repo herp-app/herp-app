@@ -172,12 +172,21 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                         s.deleteField(change.op.hid);
                     }
                 } else if (change.type === 'inputWidget' || change.type === 'displayWidget') {
+                    // Tag the widget kind explicitly — `change.type` is the
+                    // authoritative classification (the chooser knew whether
+                    // it was pushing an input or display widget). Without
+                    // this tag, `computeDiff` falls back to a shape-based
+                    // guess that gets `inputWidget` wrong for display widgets
+                    // whose `widgetType` is a hid string (the common loaded
+                    // shape), which leaves `configuration.variants[]` /
+                    // `configuration.layout` paths un-rewritten on save.
+                    const widgetKind = change.type === 'displayWidget' ? 'display' : 'input';
                     if (change.op.kind === 'create') {
                         const data = { ...(change.op.data as IFieldWidget), _hid: change.op.tempHid };
-                        s.setWidget(data);
+                        s.setWidget(data, widgetKind);
                     } else if (change.op.kind === 'update') {
                         const data = { ...(change.op.data as IFieldWidget), _hid: change.op.hid };
-                        s.setWidget(data);
+                        s.setWidget(data, widgetKind);
                     } else {
                         s.deleteWidget(change.op.hid);
                     }
@@ -488,17 +497,25 @@ async function sendOp(
 }
 
 /**
- * Save-time invariant: after `rewriteRefs` + `flattenRefsForWire` the
- * wire payload must NOT contain any unresolved tempHids — every `__tmp_*`
- * string that survived the rewrite is an orphan reference (an embed at a
- * path not covered by `REFERENCES`, or a create-op that didn't run before
- * its consumer). Hitting the backend with one yields a confusing 400; we'd
- * rather fail loud here with the offending path so the bug is obvious.
+ * Save-time invariant: after `rewriteRefs` + `flattenRefsForWire` the wire
+ * payload must NOT contain any `__tmp_*` string. Every `__tmp_*` that
+ * survives the rewrite is a bug — either:
+ *   - the referencing path isn't covered by `REFERENCES` (rewrite never
+ *     visited it), or
+ *   - the sub-resource create was cancelled / never pushed (no realHid in
+ *     `tempToReal`), or
+ *   - the create ran (tempHid IS in `tempToReal`) but the rewrite walker
+ *     didn't reach this occurrence — usually because the wire shape diverges
+ *     from the `REFERENCES` path declaration (e.g. wrapped object, renamed
+ *     key, missing recursive flag).
  *
- * Resolved tempHids in `tempToReal` are OK to ignore — they shouldn't
- * appear in the rewritten payload anymore, but if a save mid-loop sees
- * one for a hid that already got a real-hid replacement, that's the
- * rewriter's contract and not an error.
+ * Earlier this function silently allowed `__tmp_*` strings that had a
+ * realHid mapping in `tempToReal`, on the theory that "the rewriter would
+ * have swapped them, so seeing one here is fine." That was backwards — the
+ * rewriter is the only thing that produces realHids in the payload, so any
+ * `__tmp_*` left over IS a missed rewrite, regardless of whether the create
+ * succeeded. Tightening fixes a class of bugs where the wire payload (and
+ * the persisted yml) silently received tempHids.
  */
 function assertNoUnresolvedTempHids(
     type: ResourceType,
@@ -508,11 +525,12 @@ function assertNoUnresolvedTempHids(
     tempToReal: Map<string, string>,
     op: ChangeOp,
 ): void {
-    const orphans: Array<{ path: string; tempHid: string }> = [];
+    const orphans: Array<{ path: string; tempHid: string; mapped?: string }> = [];
     const walk = (value: unknown, path: string): void => {
         if (typeof value === 'string') {
-            if (value.startsWith('__tmp_') && !tempToReal.has(value)) {
-                orphans.push({ path, tempHid: value });
+            if (value.startsWith('__tmp_')) {
+                const mapped = tempToReal.get(value);
+                orphans.push({ path, tempHid: value, ...(mapped ? { mapped } : {}) });
             }
             return;
         }
@@ -529,14 +547,16 @@ function assertNoUnresolvedTempHids(
     if (orphans.length === 0) return;
     const opHid = op.kind === 'create' ? op.tempHid : op.hid;
     const details = orphans
-        .map((o) => `  ${o.path}: ${o.tempHid}`)
+        .map((o) => o.mapped
+            ? `  ${o.path}: ${o.tempHid}  (create ran → ${o.mapped}; rewrite walker did NOT reach this path — check REFERENCES)`
+            : `  ${o.path}: ${o.tempHid}  (no mapping — create was cancelled or never pushed)`)
         .join('\n');
     throw new Error(
         `DesignerSave: ${method} ${endpoint} payload still carries unresolved tempHid references after rewrite.\n`
         + `  type: ${type}\n`
         + `  op:   ${op.kind} ${opHid}\n`
         + `  Orphan refs:\n${details}\n\n`
-        + `Likely cause: a sub-resource create was cancelled, never pushed, or the `
+        + `Likely cause: a sub-resource create was cancelled / never pushed, OR the `
         + `referencing path is missing from REFERENCES (see references.ts).`,
     );
 }

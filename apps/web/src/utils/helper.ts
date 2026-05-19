@@ -17,7 +17,7 @@ import * as Colors from '@mui/material/colors';
         return propertyToCheckFor(varToBeChecked as T);
     }
 
-    if (varToBeChecked === undefined) {
+    if (varToBeChecked === undefined || varToBeChecked === null) {
         return false;
     }
     if (value === undefined) {

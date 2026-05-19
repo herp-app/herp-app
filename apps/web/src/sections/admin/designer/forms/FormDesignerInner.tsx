@@ -19,6 +19,7 @@ import { EntityFieldsSync } from './EntityFieldsSync';
 import type { EmbeddedLayout, PlacedField } from '../_shared/layout/placedField';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
+import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -257,7 +258,11 @@ export function FormDesignerInner({
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
 
             // 3. Open FieldEdit so the user can configure the new field.
-            setSelection({ fieldHid: tempHid });
+            //    Include the placement id so the FieldEdit sidebar shows
+            //    the "Widget for this placement" chooser straight away;
+            //    without it, the chooser only appears after the user
+            //    deselects and re-selects the placement.
+            setSelection({ fieldHid: tempHid, placementId: placedId });
             return;
         }
 
@@ -321,6 +326,7 @@ export function FormDesignerInner({
     }
 
     return (
+        <DesignerModeBoundary mode="input">
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
@@ -374,5 +380,6 @@ export function FormDesignerInner({
                 />
             </ElementPlacer>
         </LayoutDesigner>
+        </DesignerModeBoundary>
     );
 }

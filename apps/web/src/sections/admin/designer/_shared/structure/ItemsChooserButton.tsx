@@ -1,4 +1,4 @@
-import type { IField, IFieldMultiple, IFieldsInputWidgetProps, IFieldTypeInformation } from 'herp-types';
+import type { IField, IFieldMultiple, IFieldTypeInformation } from 'herp-types';
 import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton, List, ListItemButton, ListItemText, Typography } from '@mui/material';
 import CategoryIcon from '@mui/icons-material/Category';
 import CloseIcon from '@mui/icons-material/Close';
@@ -11,14 +11,17 @@ import FieldEdit from '../field/FieldEdit';
 import { FieldEditContext } from '../widget/WidgetChooserButton';
 
 /**
- * Form-widget for the `items` schema path of a multiple field. Renders a
- * single button styled like the widget chooser; click opens a Dialog
- * containing an items-fieldType picker plus a nested `<FieldEdit>` for the
- * items field itself. Locking for the items widget chooser is forwarded
- * via `FieldEditContext.lockItemsWidgets`.
+ * Button + dialog for editing a FieldMultiple's items: a fieldType picker
+ * plus a nested `<FieldEdit>` for the items field itself. Locking for the
+ * items widget chooser is forwarded via `FieldEditContext.lockItemsWidgets`.
+ *
+ * Rendered inline by `FieldEdit` (NOT via `componentByPath` on the form) —
+ * the previous form-widget integration synced a stale `items` snapshot back
+ * through the parent's form atom, which kept overwriting the store on
+ * every parent edit. The parent field is read from `FieldEditContext`;
+ * type changes push `field:update` directly to DesignerSave.
  */
-function ItemsChooserButton(props: IFieldsInputWidgetProps<unknown>) {
-    const { field: settingsField } = props;
+function ItemsChooserButton() {
     const ctx = useContext(FieldEditContext);
     const { pushChange } = useDesignerSave();
     const [open, setOpen] = useState(false);
@@ -85,10 +88,9 @@ function ItemsChooserButton(props: IFieldsInputWidgetProps<unknown>) {
 
     return (
         <>
+            {/* No outer caption — the caller (FieldEdit) wraps this button
+                in a `LayoutFieldsetRaw` with an "Items" header. */}
             <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
-                    <T>{settingsField.label}</T>
-                </Typography>
                 <Button
                     variant="outlined"
                     size="small"
@@ -118,7 +120,12 @@ function ItemsChooserButton(props: IFieldsInputWidgetProps<unknown>) {
                         fieldTypes={fieldTypes}
                         onChange={handleTypeChange}
                     />
-                    <FieldEdit hid={itemsHid} field={liveItems} lockWidgets={ctx.lockItemsWidgets ?? false} />
+                    <FieldEdit
+                        hid={itemsHid}
+                        field={liveItems}
+                        lockInputWidgets={ctx.lockItemsInputWidgets ?? false}
+                        lockDisplayWidgets={ctx.lockItemsDisplayWidgets ?? false}
+                    />
                 </DialogContent>
             </Dialog>
         </>

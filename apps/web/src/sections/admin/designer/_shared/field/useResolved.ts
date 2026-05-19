@@ -1,4 +1,4 @@
-import type { IField, IFieldWidget, IValues } from 'herp-types';
+import type { IField, IFieldWidget, ILayout, IValues } from 'herp-types';
 import { useMemo } from 'react';
 import { useChange, useSavedSnapshot } from '../save/DesignerSave';
 import { useFieldFromResolver, useWidgetFromResolver } from './FieldResolver';
@@ -96,6 +96,32 @@ export function useResolvedWidget(
         if (fromResolver) return { ...fromResolver, _hid: hid } as IFieldWidget;
         return undefined;
     }, [change, saved, loaded, fromResolver, hid]);
+}
+
+/**
+ * Resolve a layout document by hid against the designer change-set / saved
+ * snapshot. Returns undefined when no scoped data is available — runtime
+ * widgets (e.g. `FieldDocumentDefault`) call this BEFORE falling back to a
+ * `/layouts/<hid>` fetch, so a freshly-forked custom layout (whose tempHid
+ * cannot be fetched from the backend) still renders previews correctly.
+ *
+ * Outside a `<DesignerSave>` scope all reads return undefined; the caller's
+ * `useConfiguration` fetch takes over for real-hid lookups.
+ */
+export function useResolvedLayout(hid: string | undefined): ILayout | undefined {
+    const change = useChange('layout', hid ?? '');
+    const saved = useSavedSnapshot<ILayout>('layout', hid ?? '');
+    return useMemo<ILayout | undefined>(() => {
+        if (!hid) return undefined;
+        if (change?.kind === 'create') {
+            return { ...(change.data as ILayout), _hid: change.tempHid } as ILayout;
+        }
+        if (change?.kind === 'update') {
+            return { ...(change.data as ILayout), _hid: hid } as ILayout;
+        }
+        if (saved) return { ...saved, _hid: hid } as ILayout;
+        return undefined;
+    }, [change, saved, hid]);
 }
 
 /** Pull a field's widget hid out of an embedded ref or a hid string. Common

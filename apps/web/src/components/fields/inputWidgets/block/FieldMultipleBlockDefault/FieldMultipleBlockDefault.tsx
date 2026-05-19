@@ -45,11 +45,14 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
 
         let itemField = field.items;
         if (isOfType<IFieldBlock>(itemField, "fieldType", "block")) {
-            const defaultBlockValues = defaultValuesFromSchema({default: itemField.fields[selectedBlock]} as ISchema);
-            formActions.setValue({
-                fieldPath: [...path, Object.keys(multipleSchema).length.toString(), selectedBlock],
-                value: defaultBlockValues.default,
-            });
+            const blockField = itemField.fields?.[selectedBlock];
+            if (blockField && typeof blockField === 'object') {
+                const defaultBlockValues = defaultValuesFromSchema({default: blockField} as ISchema);
+                formActions.setValue({
+                    fieldPath: [...path, Object.keys(multipleSchema).length.toString(), selectedBlock],
+                    value: defaultBlockValues.default,
+                });
+            }
         }
     };
 
@@ -88,13 +91,16 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
                     >
                         <Masonry columns={columns} spacing={2}>
                             {Object.keys(multipleSchema).map(indexNumber => {
+                                const itemField = multipleSchema[indexNumber];
+                                if (!itemField || typeof itemField !== 'object') return null;
                                 const pathOfItem = [...path, indexNumber].join(".");
+                                const blockSchema = (itemField as IField & { fields?: ISchema }).fields ?? {};
 
                                 return <Box
                                     key={indexNumber}
                                 >
-                                    <FieldMultipleBlockDefaultItem 
-                                        blockSchema={multipleSchema[indexNumber].fields as ISchema}
+                                    <FieldMultipleBlockDefaultItem
+                                        blockSchema={blockSchema}
                                         pathOfItem={pathOfItem}
                                         overrides={overrides}
                                         field={field}

@@ -1,4 +1,4 @@
-import type { IField, IFieldsInputWidgetProps, ISchema } from 'herp-types';
+import type { IField, ISchema } from 'herp-types';
 import { Box, Button, Typography } from '@mui/material';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { useContext, useState } from 'react';
@@ -7,16 +7,16 @@ import FieldStructureModal from './FieldStructureModal';
 import { FieldEditContext } from '../widget/WidgetChooserButton';
 
 /**
- * Form-widget override for the `fields` schema-path of a FieldDocument /
- * FieldBlock. Renders a chip-style button styled like the widget chooser;
- * click opens the structure modal seeded with the parent field from
- * `FieldEditContext`.
+ * Button + structure modal for managing a FieldDocument / FieldBlock's
+ * `fields` schema. Rendered inline by `FieldEdit` (NOT via `componentByPath`
+ * on the form) — the previous form-widget integration synced a stale `fields`
+ * snapshot back through the parent's form atom, which kept overwriting the
+ * store on every parent edit.
  *
- * P4: the modal pushes directly into the surrounding (single) designer
- * scope — no inner DesignerSave, no Apply/Cancel split. Closing the modal
- * is a UI gesture only.
+ * Reads the parent field via `FieldEditContext`; the modal pushes directly
+ * into the surrounding DesignerSave scope, so closing is just chrome.
  */
-export default function ManageStructureButton(_props: IFieldsInputWidgetProps<unknown>) {
+export default function ManageStructureButton() {
     const ctx = useContext(FieldEditContext);
     const [open, setOpen] = useState(false);
 
@@ -26,10 +26,9 @@ export default function ManageStructureButton(_props: IFieldsInputWidgetProps<un
 
     return (
         <>
+            {/* No outer caption — the caller (FieldEdit) wraps this button
+                in a `LayoutFieldsetRaw` with a "Structure" header. */}
             <Box sx={{ my: 1 }}>
-                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
-                    <T>Sub-fields</T>
-                </Typography>
                 <Button
                     variant="outlined"
                     size="small"

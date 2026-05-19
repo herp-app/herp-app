@@ -7,6 +7,7 @@ import { useLayoutDesignerDispatch } from '../../layouts/LayoutDesignerContext';
 import { useSelection } from '../SelectionContext';
 import { PreviewSlot } from './FieldPreview';
 import { isEmbeddedHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
+import { useDesignerMode } from '../state/designerMode.atom';
 
 /**
  * Canvas rendering of a placed field: a real widget preview through
@@ -15,8 +16,10 @@ import { isEmbeddedHid, type EmbeddedLayout, type PlacedField } from '../layout/
  * placements render a labeled card instead — they aren't entity fields and
  * don't have a widget to preview.
  *
- * `mode` switches the preview between the field's `defaultInputWidget`
- * (FormDesigner) and `defaultDisplayWidget` (DisplayDesigner).
+ * The preview side (input vs display) comes from `useDesignerMode()` — the
+ * surrounding designer's `DesignerModeBoundary` sets the atom. `'all'`
+ * defaults to the input widget for the inline preview since FieldPreview
+ * renders one widget at a time.
  *
  * `structureMode` renders a compact info chip (label · name + fieldType) instead
  * of the live widget — used by the DisplayDesigner before the user picks a
@@ -24,16 +27,17 @@ import { isEmbeddedHid, type EmbeddedLayout, type PlacedField } from '../layout/
  * preview (DisplayDesigner preview mode).
  */
 export function FieldChip({
-    placement, field: loadedField, embedded, mode = 'input',
+    placement, field: loadedField, embedded,
     structureMode = false, previewValue,
 }: {
     placement: PlacedField;
     field?: IField;
     embedded?: EmbeddedLayout;
-    mode?: 'input' | 'display';
     structureMode?: boolean;
     previewValue?: unknown;
 }) {
+    const designerMode = useDesignerMode();
+    const mode: 'input' | 'display' = designerMode === 'display' ? 'display' : 'input';
     const { selection, setSelection } = useSelection();
     const layoutDispatch = useLayoutDesignerDispatch();
     const isSelected = selection.fieldHid === placement.fieldHid;

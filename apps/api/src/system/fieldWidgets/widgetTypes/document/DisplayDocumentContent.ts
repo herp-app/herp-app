@@ -8,9 +8,25 @@ const DisplayDocumentContent: IFieldWidgetType = {
     widgetType: "display",
     forFieldsOf: "Field__document",
     name: "documentDefaultContent",
-    label: "Subfields in a Display",
+    label: "Subfields as String",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        // Optional herp-expressions template authored via DataInput. Pills
+        // reference the document's subfields under the "field" data context
+        // (the widget config form registers it from the outer FieldDocument).
+        // At runtime `FieldDocumentContent` resolves this string against the
+        // document's own values. Leave empty to keep the legacy "label: value"
+        // chain rendering.
+        template: {
+            _hid: "Field__string.627cd741d0872e395735d842",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "template",
+            label: "Template",
+            description: "Resolve dynamic values from the document's fields. Leave empty for the default label/value chain.",
+            optional: true,
+        },
     }
 };
 

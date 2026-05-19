@@ -54,9 +54,21 @@ import useConfiguration from '../../../../../utils/useConfiguration';
  * gradual migration doesn't touch every call site at once.
  */
 
+/**
+ * Discriminates input vs display widgets. Carried alongside the widget map
+ * because the wire-loaded shape often has `widget.widgetType` as a bare hid
+ * string — no `.widgetType === 'display'` to inspect — so `computeDiff`
+ * can't reliably guess from data alone. Callers that know the kind (the
+ * chooser push path, BlockVariantsSection, etc.) tag entries explicitly via
+ * `setWidget(widget, kind)`; baseline loads fall back to a shape-based
+ * heuristic, and subsequent pushes correct the tag if it was wrong.
+ */
+export type WidgetKind = 'input' | 'display';
+
 interface DesignerStoreState {
     fields: Record<string, IField>;
     widgets: Record<string, IFieldWidget>;
+    widgetKinds: Record<string, WidgetKind>;
     baselineFields: Record<string, IField>;
     baselineWidgets: Record<string, IFieldWidget>;
     deletedFieldHids: Set<string>;
@@ -66,6 +78,7 @@ interface DesignerStoreState {
 const emptyState: DesignerStoreState = {
     fields: {},
     widgets: {},
+    widgetKinds: {},
     baselineFields: {},
     baselineWidgets: {},
     deletedFieldHids: new Set(),
@@ -77,8 +90,11 @@ export interface DesignerStoreApi {
      *  and rotating any parent's `fields[oldName]` key to `fields[newName]`
      *  when the field's `name` has changed since the previous setField. */
     setField(field: IField): void;
-    /** Set a widget (flat — no recursion needed). */
-    setWidget(widget: IFieldWidget): void;
+    /** Set a widget (flat — no recursion needed). `kind` tags the entry as
+     *  input or display; omit only when the caller genuinely doesn't know
+     *  (legacy fallback paths). When provided it overrides whatever the
+     *  shape-based heuristic in `computeDiff` would have guessed. */
+    setWidget(widget: IFieldWidget, kind?: WidgetKind): void;
     /** Mark a field as deleted; also strips it from any parent that
      *  referenced it via `fields[key]`. */
     deleteField(hid: string): void;
@@ -114,8 +130,8 @@ export function DesignerStoreProvider({ children }: { children: ReactNode }) {
         setField(field) {
             setState((prev) => applySetField(prev, field));
         },
-        setWidget(widget) {
-            setState((prev) => applySetWidget(prev, widget));
+        setWidget(widget, kind) {
+            setState((prev) => applySetWidget(prev, widget, kind));
         },
         deleteField(hid) {
             setState((prev) => applyDeleteField(prev, hid));
@@ -307,7 +323,13 @@ export const useFieldFromResolverLazy = useFieldLazy;
 function applySetField(prev: DesignerStoreState, field: IField): DesignerStoreState {
     const fields = { ...prev.fields };
     const widgets = { ...prev.widgets };
-    const normalized = normalizeFieldRecursive(field, fields, widgets);
+    // Shallow normalize: collapse the field's own embedded refs (widgets,
+    // child-field map, items) into hid-strings, but do NOT recurse and
+    // overwrite child entries in the store. Children are owned by their
+    // own `setField` calls — overwriting them here would let an unrelated
+    // parent edit (rename, widget pick) yank a recently-edited child back
+    // to whatever stale snapshot the parent happens to carry.
+    const normalized = normalizeFieldShallow(field, fields, widgets);
 
     // Re-key every parent's `.fields[*] === childHid` entry so the key
     // tracks the field's current `name`. We match by HID-VALUE (not by
@@ -387,10 +409,23 @@ function mapsShallowEqual<T>(a: Record<string, T>, b: Record<string, T>): boolea
     return true;
 }
 
-function applySetWidget(prev: DesignerStoreState, widget: IFieldWidget): DesignerStoreState {
+function applySetWidget(
+    prev: DesignerStoreState,
+    widget: IFieldWidget,
+    kind?: WidgetKind,
+): DesignerStoreState {
     const hid = String(widget._hid);
-    if (isEqual(prev.widgets[hid], widget)) return prev;
-    return { ...prev, widgets: { ...prev.widgets, [hid]: widget } };
+    const sameWidget = isEqual(prev.widgets[hid], widget);
+    const sameKind = kind === undefined || prev.widgetKinds[hid] === kind;
+    if (sameWidget && sameKind) return prev;
+    const next: DesignerStoreState = {
+        ...prev,
+        widgets: sameWidget ? prev.widgets : { ...prev.widgets, [hid]: widget },
+    };
+    if (kind !== undefined && prev.widgetKinds[hid] !== kind) {
+        next.widgetKinds = { ...prev.widgetKinds, [hid]: kind };
+    }
+    return next;
 }
 
 function applyDeleteField(prev: DesignerStoreState, hid: string): DesignerStoreState {
@@ -495,6 +530,80 @@ function isEmbeddedWidget(value: unknown): value is IFieldWidget {
         && typeof (value as { _hid?: unknown })._hid === 'string';
 }
 
+/**
+ * Shallow variant of {@link normalizeFieldRecursive}: collapses the field's
+ * OWN embedded refs (widgets, child-field map, items) into hid-strings,
+ * but does NOT walk into children to overwrite their store entries.
+ *
+ * Why this exists: an incremental `setField` (`pushChange` field:update)
+ * for a parent field should only update that parent's entry. The fully
+ * recursive variant would also re-overwrite each embedded child in the
+ * accumulators — which means an unrelated parent edit (e.g. renaming the
+ * parent) clobbers in-flight child edits (the child's own pending
+ * setField has already updated the store; the parent push then rolls it
+ * back to whatever stale snapshot the parent carries).
+ *
+ * Brand-new embedded children that aren't yet in the store get seeded
+ * (the "added a new child this session" case); existing entries are left
+ * alone. The recursive variant is still used by {@link applySetBaseline}
+ * at load time, where the walk IS the point.
+ */
+function normalizeFieldShallow(
+    field: IField,
+    fieldsAcc: Record<string, IField>,
+    widgetsAcc: Record<string, IFieldWidget>,
+): IField {
+    let out: IField = { ...field };
+
+    // Widget refs — only seed the accumulators when the store doesn't
+    // already have a richer entry. A widget the user just configured via
+    // a chooser is in the store with its full config; the parent's
+    // embedded copy may be staler.
+    if (isEmbeddedWidget(out.defaultInputWidget)) {
+        const w = out.defaultInputWidget;
+        if (!(String(w._hid) in widgetsAcc)) widgetsAcc[String(w._hid)] = w;
+        out = { ...out, defaultInputWidget: String(w._hid) as unknown as IFieldWidget };
+    }
+    if (isEmbeddedWidget(out.defaultDisplayWidget)) {
+        const w = out.defaultDisplayWidget;
+        if (!(String(w._hid) in widgetsAcc)) widgetsAcc[String(w._hid)] = w;
+        out = { ...out, defaultDisplayWidget: String(w._hid) as unknown as IFieldWidget };
+    }
+
+    // fields[key] — collapse embedded child IFields to hid strings, seed
+    // only first-sighting children into the accumulator.
+    const subSchema = (out as IField & { fields?: ISchema | Record<string, string | IField> }).fields;
+    if (subSchema && typeof subSchema === 'object') {
+        const replaced: Record<string, string> = {};
+        for (const [key, val] of Object.entries(subSchema)) {
+            if (isEmbeddedField(val)) {
+                const child = val as IField;
+                const childHid = String(child._hid);
+                if (!(childHid in fieldsAcc)) {
+                    fieldsAcc[childHid] = normalizeFieldShallow(child, fieldsAcc, widgetsAcc);
+                }
+                replaced[key] = childHid;
+            } else if (typeof val === 'string') {
+                replaced[key] = val;
+            }
+        }
+        out = { ...out, fields: replaced as unknown as ISchema } as IField;
+    }
+
+    // items — same first-sighting rule for the inner item field.
+    const items = (out as IField & { items?: IField | string }).items;
+    if (isEmbeddedField(items)) {
+        const child = items as IField;
+        const childHid = String(child._hid);
+        if (!(childHid in fieldsAcc)) {
+            fieldsAcc[childHid] = normalizeFieldShallow(child, fieldsAcc, widgetsAcc);
+        }
+        out = { ...out, items: childHid } as IField;
+    }
+
+    return out;
+}
+
 function normalizeFieldRecursive(
     field: IField,
     fieldsAcc: Record<string, IField>,
@@ -578,15 +687,21 @@ function computeDiff(state: DesignerStoreState): DesignerChange[] {
     }
 
     // Widgets
+    const classify = (hid: string, widget: IFieldWidget | undefined): 'inputWidget' | 'displayWidget' => {
+        // Explicit tag wins — set by pushChange/setWidget at the call site,
+        // where the resource type is known. The shape-based heuristic is a
+        // fallback for baseline-only entries whose loaded shape exposes
+        // `widget.widgetType.widgetType` (rare; usually a hid string).
+        const tagged = state.widgetKinds[hid];
+        if (tagged === 'display') return 'displayWidget';
+        if (tagged === 'input') return 'inputWidget';
+        return ((widget?.widgetType as unknown as { widgetType?: string })?.widgetType === 'display')
+            ? 'displayWidget'
+            : 'inputWidget';
+    };
     for (const [hid, current] of Object.entries(state.widgets)) {
         const baseline = state.baselineWidgets[hid];
-        // Heuristic: widgets in our schema are either inputWidget or
-        // displayWidget. We look at widgetType.widgetType (when populated)
-        // or default to inputWidget if unknown — the save engine maps both
-        // to /fieldWidgets either way.
-        const type = ((current.widgetType as unknown as { widgetType?: string })?.widgetType === 'display')
-            ? ('displayWidget' as const)
-            : ('inputWidget' as const);
+        const type = classify(hid, current);
         if (!baseline) {
             changes.push({
                 type,
@@ -602,9 +717,7 @@ function computeDiff(state: DesignerStoreState): DesignerChange[] {
     for (const hid of state.deletedWidgetHids) {
         const baseline = state.baselineWidgets[hid];
         if (!baseline) continue;
-        const type = ((baseline.widgetType as unknown as { widgetType?: string })?.widgetType === 'display')
-            ? ('displayWidget' as const)
-            : ('inputWidget' as const);
+        const type = classify(hid, baseline);
         changes.push({ type, op: { kind: 'delete', hid } });
     }
 

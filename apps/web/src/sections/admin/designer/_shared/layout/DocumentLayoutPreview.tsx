@@ -366,7 +366,6 @@ function DocumentLayoutPreviewInner({
                     <FieldChip
                         placement={el}
                         field={fieldsByHid[el.fieldHid]}
-                        mode={mode}
                     />
                 )}
                 onPaletteDrop={handlePaletteDrop}
@@ -554,7 +553,7 @@ function DocumentLayoutEditor({
                         onMouseDown={(e) => e.stopPropagation()}
                     >
                         {selection.fieldHid && !selectedPath
-                            ? <FieldEdit hid={selection.fieldHid} mode={mode} />
+                            ? <FieldEdit hid={selection.fieldHid} />
                             : <LayoutDesignerSettings />}
                     </Box>
                 </Box>

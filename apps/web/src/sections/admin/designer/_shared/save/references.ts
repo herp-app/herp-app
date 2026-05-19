@@ -91,6 +91,38 @@ export interface ReferenceLocation {
 }
 
 export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
+    // Layout-bearing widgets (e.g. FieldDocumentDefault) embed a layout
+    // configuration under `configuration.layout = { layout, slots[] }`.
+    // The layout hid AND every slot's element/widget hid can be tempHids
+    // for resources created in this session — rewrite them at save.
+    // NOTE: input + display widget reference paths are intentionally kept in
+    // sync. Widget-kind classification in `DesignerStore.computeDiff` falls
+    // back to `inputWidget` when the loaded shape leaves `widgetType` as a
+    // hid string (no nested `.widgetType === 'display'` to inspect), so a
+    // display widget can ride through the save loop tagged as input. The
+    // wire endpoint (`/fieldWidgets`) is the same for both, but the rewrite
+    // walker only follows paths registered for the op's resource type — so
+    // any path that ONLY existed under `displayWidget` would leave tempHids
+    // un-rewritten on the misclassified payload. Keeping both lists symmetric
+    // costs nothing (paths missing on an input widget just don't match) and
+    // makes the rewrite resilient to that classification glitch.
+    inputWidget: [
+        { path: 'configuration.layout.layout', refType: 'layout' },
+        { path: 'configuration.layout.slots[].element', refType: 'field' },
+        { path: 'configuration.layout.slots[].widget', refType: 'inputWidget' },
+        { path: 'configuration.variants[].element', refType: 'field' },
+        { path: 'configuration.variants[].widget', refType: 'displayWidget' },
+    ],
+    displayWidget: [
+        { path: 'configuration.layout.layout', refType: 'layout' },
+        { path: 'configuration.layout.slots[].element', refType: 'field' },
+        { path: 'configuration.layout.slots[].widget', refType: 'displayWidget' },
+        // Per-variant widget overrides on DisplayBlockContent — `element`
+        // is a block-variant field hid, `widget` the override widget hid.
+        // Both may be tempHids in flight; both need rewriting at save.
+        { path: 'configuration.variants[].element', refType: 'field' },
+        { path: 'configuration.variants[].widget', refType: 'displayWidget' },
+    ],
     field: [
         // Embedded widget references travel as full IFieldWidget objects in
         // memory (FieldEdit reads `defaultInputWidget.label` etc. for the
@@ -139,12 +171,18 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
     entity: [{ path: 'fields[]', refType: 'field', recursive: true, flatten: true }],
 };
 
+// Layouts go first because widgets can embed a `configuration.layout.layout`
+// hid (FieldDocumentDefault et al.) — the widget's tempHid → real-hid map
+// for that layout must be populated before the widget POST runs. Fields then
+// follow because they can carry widget refs in their `defaultInputWidget` /
+// `defaultDisplayWidget`. Layouts themselves have no outgoing tempHid
+// references in their persisted shape (their `root` region is `id`-keyed).
 export const SAVE_ORDER: ResourceType[] = [
+    'layout',
     'inputWidget',
     'displayWidget',
     'field',
     'entity',
-    'layout',
     'form',
     'display',
 ];

@@ -16,6 +16,7 @@ import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
+import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 
 const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
 
@@ -247,6 +248,7 @@ export function DisplayDesignerInner({
     }
 
     return (
+        <DesignerModeBoundary mode="display">
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
@@ -260,7 +262,6 @@ export function DisplayDesignerInner({
                         <FieldChip
                             placement={el}
                             field={fieldsByHid[el.fieldHid]}
-                            mode="display"
                             structureMode={!renderAsPreview}
                             previewValue={value}
                         />
@@ -293,5 +294,6 @@ export function DisplayDesignerInner({
                 />
             </ElementPlacer>
         </LayoutDesigner>
+        </DesignerModeBoundary>
     );
 }

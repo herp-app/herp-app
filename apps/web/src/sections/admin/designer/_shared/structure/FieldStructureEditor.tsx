@@ -17,6 +17,7 @@ import { useDesignerSave } from '../save/DesignerSave';
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from '../field/useResolved';
 import FieldEdit from '../field/FieldEdit';
 import FieldPreview from '../field/FieldPreview';
+import { useDesignerMode } from '../state/designerMode.atom';
 
 /**
  * Generic 3-pane editor for an `ISchema` (Record<key, IField>):
@@ -69,8 +70,6 @@ export interface FieldStructureEditorProps {
     /** Push the new schema upstream. Caller decides how to persist —
      *  `field:update` for FieldDocument, `entity:update` for Entity, etc. */
     onFieldsChange: (next: ISchema) => void;
-    /** Optional preview mode — defaults to `input`. */
-    previewMode?: 'input' | 'display';
     /**
      * Optional render-prop replacing the default stacked-previews column
      * (incl. its "Add field" footer). The custom preview gets the editor's
@@ -86,9 +85,13 @@ export interface FieldStructureEditorProps {
 }
 
 export default function FieldStructureEditor({
-    parentHid: _parentHid, bundle, fields, onFieldsChange, previewMode = 'input',
+    parentHid: _parentHid, bundle, fields, onFieldsChange,
     renderPreview,
 }: FieldStructureEditorProps) {
+    // Preview side follows the surrounding designer. `'all'` renders only one
+    // preview at a time — pick input, matching FieldChip's same-choice.
+    const designerMode = useDesignerMode();
+    const previewMode: 'input' | 'display' = designerMode === 'display' ? 'display' : 'input';
     // Selection is bound to the sub-field's hid, NOT the schema key. Schema
     // keys are derived from `field.name` and rotate when the user renames a
     // field in the right pane — binding selection to the key would unmount

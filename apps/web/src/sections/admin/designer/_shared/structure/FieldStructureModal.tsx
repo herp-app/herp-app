@@ -1,4 +1,4 @@
-import type { IField, ISchema, IValues } from 'herp-types';
+import type { IField, ISchema } from 'herp-types';
 import {
     Box, Breadcrumbs, Button, Dialog, DialogActions, DialogContent, DialogTitle,
     IconButton, Typography,
@@ -6,7 +6,8 @@ import {
 import CloseIcon from '@mui/icons-material/Close';
 import { useCallback } from 'react';
 import T from '../../../../../components/translation/Translation';
-import { useChange, useDesignerSave } from '../save/DesignerSave';
+import { useChange } from '../save/DesignerSave';
+import { useFieldUpdater } from '../field/useFieldUpdater';
 import FieldStructureEditor from './FieldStructureEditor';
 
 /**
@@ -87,7 +88,7 @@ function ModalBody({
 }: {
     parentField: IField & { fields?: ISchema };
 }) {
-    const { pushChange } = useDesignerSave();
+    const pushFieldUpdate = useFieldUpdater();
     const parentHid = String(parentField._hid);
     // `parentField` was resolved by the surrounding FieldEdit via
     // `useResolvedField`, which now prefers the DesignerStore over the
@@ -114,22 +115,8 @@ function ModalBody({
     const fields = (parentField.fields ?? {}) as ISchema;
 
     const handleFieldsChange = useCallback((next: ISchema) => {
-        pushChange({
-            type: 'field',
-            op: {
-                kind: 'update',
-                hid: parentHid,
-                data: {
-                    ...liveParent,
-                    fields: next,
-                    _hid: parentField._hid,
-                    type: 'field',
-                    fieldType: parentField.fieldType,
-                    bundle: parentField.bundle,
-                } as unknown as IValues,
-            },
-        });
-    }, [pushChange, parentHid, liveParent, parentField]);
+        pushFieldUpdate(liveParent, { fields: next } as Partial<IField>);
+    }, [pushFieldUpdate, liveParent]);
 
     return (
         <Box sx={{ display: 'flex', width: '100%', height: '100%' }}>

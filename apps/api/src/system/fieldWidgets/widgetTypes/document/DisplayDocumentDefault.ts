@@ -8,7 +8,7 @@ const DisplayDocumentDefault: IFieldWidgetType = {
     widgetType: "display",
     forFieldsOf: "Field__document",
     name: "documentDefaultDisplay",
-    label: "Subfields as a string chain",
+    label: "Subfields in a Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
         layout: {

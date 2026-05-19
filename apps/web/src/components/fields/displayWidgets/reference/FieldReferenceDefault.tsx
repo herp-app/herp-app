@@ -1,6 +1,8 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
+import { get as lodashGet } from 'lodash';
+import { resolveDetailed, hasExpressions, type ResolverContext } from 'herp-expressions';
 import { getHid, getLabel } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -10,6 +12,11 @@ interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     labelField?: string;
     variant?: FieldDisplayVariant;
+    /** Optional herp-expressions template authored in the widget config.
+     *  When set and resolvable, replaces the `labelField` lookup with the
+     *  resolved string. Pills reference the linked entity's fields under
+     *  the `field` context key (e.g. `{{context(field:./name;)}}`). */
+    template?: string;
 }
 
 function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceDefaultWidgetConfiguration>>) {
@@ -34,10 +41,27 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
 
+    const template = widget?.configuration?.template;
+    const templateOutput = useMemo<string | null>(() => {
+        if (!template || !hasExpressions(template)) return null;
+        if (!content) return null;
+        const resolverContext: ResolverContext = {
+            resolvePath(contextKey, path) {
+                if (contextKey !== 'field') return undefined;
+                const normalized = path.replace(/^\.?\//, '').replace(/\//g, '.');
+                if (!normalized) return content;
+                return lodashGet(content, normalized);
+            },
+        };
+        const result = resolveDetailed(template, resolverContext);
+        return typeof result.value === 'string' ? result.value : String(result.value ?? '');
+    }, [template, content]);
+
     const referenceLabel = useMemo(() => {
+        if (templateOutput !== null) return templateOutput;
         if (!content) return '';
         return getLabel(content, widget?.configuration?.labelField);
-    }, [content, widget?.configuration?.labelField]);
+    }, [templateOutput, content, widget?.configuration?.labelField]);
 
     const hasValue = !!value && !!referenceLabel;
 
