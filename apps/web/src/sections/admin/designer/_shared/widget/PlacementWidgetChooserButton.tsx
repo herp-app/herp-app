@@ -157,6 +157,15 @@ function PlacementWidgetChooserButtonInner(props: PlacementWidgetChooserButtonPr
                         previewValue={ctx.previewValue}
                         onWidgetCommit={handleCommit}
                         nameMode="variant"
+                        // Bind the selector to THIS placement's widget, not
+                        // the field's `defaultInputWidget`. Without this
+                        // override the selector would UPDATE the field
+                        // default's widget on every placement-level pick,
+                        // silently rewriting the field's default for every
+                        // other placement of the same field. `null` when
+                        // no override exists yet so the next pick CREATEs
+                        // a fresh widget instead of editing the default.
+                        existingWidgetHidOverride={currentWidgetHid ?? null}
                     />
                 </DialogContent>
             </Dialog>

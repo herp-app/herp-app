@@ -23,17 +23,48 @@ interface FormProviderProps {
     children: React.ReactNode;
 }
 
+/** Build a stable signature from the schema + layout hids. Same hids in
+ *  same order → same string; new hid batch → different string. Used to
+ *  decide when the safety-net re-seed should fire (we don't want to wipe
+ *  atom state on every render — only when the underlying hid set has
+ *  actually changed). */
+function computeHidSignature(props: FormProviderProps): string {
+    const hidStr = (v: unknown): string => {
+        if (typeof v === 'string') return v;
+        if (v && typeof v === 'object' && '_hid' in v
+            && (v as { _hid: unknown })._hid != null) {
+            return String((v as { _hid: unknown })._hid);
+        }
+        return v == null ? '' : String(v);
+    };
+    const schemaSig = Object.entries(props.schema)
+        .map(([k, f]) => `${k}:${hidStr(f._hid)}`)
+        .join('|');
+    const layoutSig = (props.layouts?.[0]?.slots ?? [])
+        .map((s) => `${s.slotId}:${hidStr(s.element)}`)
+        .join('|');
+    return `${schemaSig}::${layoutSig}`;
+}
+
 /** Build the meta + initial field state from the current props. Used by both
  *  the synchronous initial seed and the resetSignal-driven re-seed. */
 function buildFormState(props: FormProviderProps) {
     let formSchema: ISchema = {};
     const mainLayout = props.layouts?.[0];
+    const hidKey = (v: unknown): string => {
+        if (typeof v === 'string') return v;
+        if (v && typeof v === 'object' && '_hid' in v
+            && (v as { _hid: unknown })._hid != null) {
+            return String((v as { _hid: unknown })._hid);
+        }
+        return v == null ? '' : String(v);
+    };
     if (mainLayout) {
         for (const slot of mainLayout.slots) {
             if (!slot.element) continue;
+            const elementHid = hidKey(slot.element);
             for (const [fieldName, field] of Object.entries(props.schema)) {
-                const elementHid = typeof slot.element === "object" ? slot.element._hid.toString() : slot.element.toString();
-                if (field._hid === elementHid) {
+                if (hidKey(field._hid) === elementHid) {
                     formSchema[fieldName] = field;
                 }
             }
@@ -106,6 +137,29 @@ export function FormProvider(props: FormProviderProps) {
         const { meta, initialFields } = buildFormState(props);
         seed({ formId: instanceId, meta, fields: initialFields });
     }, [props.resetSignal]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Safety-net re-seed when the schema/layout HID set actually changes
+    // mid-mount. The primary trigger we've seen: `/fields/types` refetches
+    // post-save and returns the same structural schema but with fresh
+    // ObjectIds on each entry — the outer FieldEdit's memoized
+    // `schemaForForm` and `layouts` recompute with the new ids, but the
+    // already-mounted Form's `formMetaAtom.layouts` keeps the previous
+    // batch and `Layout.buildSlotMap` matches nothing. Comparing a
+    // signature derived from the hids (not object identity) avoids a
+    // re-seed every render — that would wipe in-progress local atom
+    // edits — and only triggers when something material has changed.
+    const schemaSigRef = useRef<string | null>(null);
+    useLayoutEffect(() => {
+        const sig = computeHidSignature(props);
+        if (schemaSigRef.current === null) {
+            schemaSigRef.current = sig;
+            return;
+        }
+        if (schemaSigRef.current === sig) return;
+        schemaSigRef.current = sig;
+        const { meta, initialFields } = buildFormState(props);
+        seed({ formId: instanceId, meta, fields: initialFields });
+    }, [props.schema, props.layouts]); // eslint-disable-line react-hooks/exhaustive-deps
 
     // Cleanup on unmount -- drop this instance's slices and atomFamily entries.
     useEffect(() => {

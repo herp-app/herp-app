@@ -61,11 +61,26 @@ export function EntityFieldsSync({
     const expectedEntityFields = useMemo<ISchema>(() => {
         const base = (form.entity.fields ?? {}) as ISchema;
         const out: ISchema = { ...base };
-        // Add new (placed) creates under their current name. Renames of
-        // pre-existing fields are handled by the loaded shape carrying the
-        // updated name — `useChange('field', existingHid)` already merges
-        // them inside the consumers; the entity reference key follows here.
+        // Loaded entity carries embedded `IField` objects on each name key
+        // (API depth-1 population). Plain `out[name] = hid` would override
+        // an existing embedded entry with a hid-string for the SAME field —
+        // turning the next `isEqual(currentFields, out)` check into a
+        // permanent false negative and pushing an `entity:update` that has
+        // no semantic change. Detect "already references this hid under
+        // this name" and skip the override; only mutate for true creates
+        // and true renames.
+        const extractHid = (v: unknown): string | undefined => {
+            if (typeof v === 'string') return v || undefined;
+            if (v && typeof v === 'object' && '_hid' in v
+                && typeof (v as { _hid: unknown })._hid === 'string') {
+                return (v as { _hid: string })._hid;
+            }
+            return undefined;
+        };
         for (const [hid, name] of Object.entries(namesByHid)) {
+            const existingKey = Object.keys(base).find((k) => extractHid(base[k]) === hid);
+            if (existingKey === name) continue; // already under the right name
+            if (existingKey) delete out[existingKey]; // rename: drop old key
             out[name] = hid as unknown as IField;
         }
         return out;

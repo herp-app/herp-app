@@ -96,18 +96,30 @@ export function DisplayDesignerEditor({
             if (r.tempHid && r.hid) tempToReal.set(r.tempHid, r.hid);
         }
         if (tempToReal.size > 0) {
+            // Rotate fieldHid + widget — see FormDesignerEditor for rationale.
+            // The placer's per-placement widget override (`el.widget`) must
+            // be rotated alongside `fieldHid` or the next `displaySync` push
+            // emits a stale tempHid in `layouts[].slots[].widget` and the
+            // save's strict tempHid assert blocks the PUT.
             for (const el of placer.state.elements) {
-                const realHid = tempToReal.get(el.fieldHid);
-                if (realHid) {
-                    placer.dispatch({
-                        type: 'PLACED_UPDATE',
-                        id: el.id,
-                        data: { fieldHid: realHid },
-                    });
+                const patch: Partial<PlacedField> = {};
+                const realFieldHid = tempToReal.get(el.fieldHid);
+                if (realFieldHid) patch.fieldHid = realFieldHid;
+                if (el.widget) {
+                    const realWidgetHid = tempToReal.get(el.widget);
+                    if (realWidgetHid) patch.widget = realWidgetHid;
+                }
+                if (Object.keys(patch).length > 0) {
+                    placer.dispatch({ type: 'PLACED_UPDATE', id: el.id, data: patch });
                 }
             }
         }
-        queryClient.invalidateQueries();
+        // Skip `/fields/types` — see FormDesignerEditor for rationale; the
+        // backend regenerates `_hid` ObjectIds on every call, so invalidating
+        // it desyncs the FieldEdit form's slot-to-element matching.
+        queryClient.invalidateQueries({
+            predicate: (q) => String(q.queryKey?.[0] ?? '') !== '/fields/types',
+        });
     }, [placer]);
 
     // ── Keyboard shortcuts ─────────────────────────────────────────────

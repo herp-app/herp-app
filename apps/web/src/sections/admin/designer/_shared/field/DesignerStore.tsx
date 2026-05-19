@@ -10,6 +10,7 @@ import {
     type ReactNode,
 } from 'react';
 import { isEqual } from 'lodash';
+import { rewriteRefs } from '../save/references';
 import useConfiguration from '../../../../../utils/useConfiguration';
 
 /**
@@ -105,9 +106,15 @@ export interface DesignerStoreApi {
      *  anything in baseline that doesn't appear in current becomes a DELETE;
      *  matching entries with differing data become an UPDATE. */
     setBaseline(fields: IField[], widgets: IFieldWidget[]): void;
-    /** Clear the store (used after a successful save: baseline := current,
-     *  deletes drop, the next diff is empty). */
-    commitBaseline(): void;
+    /** Roll baseline forward after a successful save. Pass the `tempToReal`
+     *  map built during save so the store rotates every freshly-allocated
+     *  tempHid to its persisted realHid — both as map keys AND inside any
+     *  embedded references (`field.defaultInputWidget`, parent `fields[]`,
+     *  widget `configuration.variants[].widget`, …). Without this rotation
+     *  the store keeps tempHid keys, the next API refetch's `setBaseline`
+     *  splits current/baseline at those hids, and a phantom `field:update`
+     *  / `widget:update` op shows up in the very next `getDiff()`. */
+    commitBaseline(tempToReal?: Map<string, string>): void;
     /** Compute the save-plan from baseline vs current. */
     getDiff(): DesignerChange[];
 }
@@ -142,22 +149,8 @@ export function DesignerStoreProvider({ children }: { children: ReactNode }) {
         setBaseline(fields, widgets) {
             setState((prev) => applySetBaseline(prev, fields, widgets));
         },
-        commitBaseline() {
-            setState((prev) => {
-                if (prev.baselineFields === prev.fields
-                    && prev.baselineWidgets === prev.widgets
-                    && prev.deletedFieldHids.size === 0
-                    && prev.deletedWidgetHids.size === 0) {
-                    return prev;
-                }
-                return {
-                    ...prev,
-                    baselineFields: prev.fields,
-                    baselineWidgets: prev.widgets,
-                    deletedFieldHids: new Set(),
-                    deletedWidgetHids: new Set(),
-                };
-            });
+        commitBaseline(tempToReal) {
+            setState((prev) => applyCommitBaseline(prev, tempToReal));
         },
         getDiff() {
             return computeDiff(stateRef.current);
@@ -395,6 +388,84 @@ function applySetBaseline(
         widgets: currentWidgets,
         baselineFields,
         baselineWidgets,
+    };
+}
+
+/**
+ * Roll baseline forward after a successful save. When `tempToReal` is empty
+ * or undefined, this is the classic baseline := current swap (same shape
+ * the store had before this fix). When it carries entries, every freshly-
+ * allocated tempHid is rotated to its persisted realHid: the map keys move
+ * (`fields[tempHid]` → `fields[realHid]`), the entry's own `_hid` is
+ * rewritten, and `rewriteRefs` walks the data so embedded references
+ * (`field.defaultInputWidget`, parent `fields[]`, widget
+ * `configuration.variants[].widget`, …) end up pointing at the realHid too.
+ *
+ * Without this rotation the store keeps tempHid keys + refs forever; the
+ * very next API refetch's `setBaseline` splits current/baseline at those
+ * hids and `getDiff()` surfaces a phantom update op the user didn't make.
+ */
+function applyCommitBaseline(
+    prev: DesignerStoreState,
+    tempToReal?: Map<string, string>,
+): DesignerStoreState {
+    const hasRotation = !!tempToReal && tempToReal.size > 0;
+    const noChange = prev.baselineFields === prev.fields
+        && prev.baselineWidgets === prev.widgets
+        && prev.deletedFieldHids.size === 0
+        && prev.deletedWidgetHids.size === 0
+        && !hasRotation;
+    if (noChange) return prev;
+
+    if (!hasRotation) {
+        return {
+            ...prev,
+            baselineFields: prev.fields,
+            baselineWidgets: prev.widgets,
+            deletedFieldHids: new Set(),
+            deletedWidgetHids: new Set(),
+        };
+    }
+
+    const map = tempToReal as Map<string, string>;
+    // Rotate `fields`: move keys, rewrite each entry's `_hid` and embedded
+    // refs. `rewriteRefs('field', …)` walks the registered paths for
+    // fields (`defaultInputWidget`, `defaultDisplayWidget`, recursive
+    // `fields[]`, `items`) and swaps any tempHid string / `_hid` it finds.
+    const rotateKey = (hid: string): string => map.get(hid) ?? hid;
+    const nextFields: Record<string, IField> = {};
+    for (const [hid, value] of Object.entries(prev.fields)) {
+        const newHid = rotateKey(hid);
+        const rewritten = rewriteRefs('field', { ...value, _hid: newHid }, map) as IField;
+        nextFields[newHid] = rewritten;
+    }
+    const nextWidgets: Record<string, IFieldWidget> = {};
+    const nextWidgetKinds: Record<string, WidgetKind> = {};
+    for (const [hid, value] of Object.entries(prev.widgets)) {
+        const newHid = rotateKey(hid);
+        const kind = prev.widgetKinds[hid];
+        // Use the kind tag to pick the right reference set. Default to
+        // `inputWidget` for untagged entries — matches the existing
+        // shape-based heuristic in `computeDiff`. The two ref sets are
+        // symmetric (see the comment in `references.ts`) so even a wrong
+        // tag would still rewrite the relevant variant/layout paths.
+        const refType = kind === 'display' ? 'displayWidget' : 'inputWidget';
+        const rewritten = rewriteRefs(refType, { ...value, _hid: newHid }, map) as IFieldWidget;
+        nextWidgets[newHid] = rewritten;
+        if (kind) nextWidgetKinds[newHid] = kind;
+    }
+
+    // Baseline mirrors current after rotation — the data we just rewrote
+    // *is* what's now on the server. Subsequent diffs start clean.
+    return {
+        ...prev,
+        fields: nextFields,
+        widgets: nextWidgets,
+        widgetKinds: nextWidgetKinds,
+        baselineFields: nextFields,
+        baselineWidgets: nextWidgets,
+        deletedFieldHids: new Set(),
+        deletedWidgetHids: new Set(),
     };
 }
 

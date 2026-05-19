@@ -17,6 +17,7 @@ import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
 import DefaultValueOverride from '../widget/DefaultValueOverride';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
+import { useSaveVersion } from '../save/DesignerSave';
 import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
 
 /**
@@ -137,6 +138,13 @@ export default function FieldEdit({
     lockDisplayWidgets,
 }: FieldEditProps) {
     const designerMode = useDesignerMode();
+    // Bumps after every successful save. Folded into the Form key below so
+    // the inner `<Form>` remounts and re-seeds its atoms from the post-save
+    // (rotated) field state. Without this remount, chooser-button atoms
+    // keep their pre-save tempHid strings even after the store has been
+    // rotated to realHids, and the chooser-buttons render as "Default"
+    // until the user deselects + reselects the field by hand.
+    const saveVersion = useSaveVersion();
     const pushFieldUpdate = useFieldUpdater();
     // Suppress `<FormAction>`'s default Save button — it has no submit
     // wiring here (changes flow through `onChange` into DesignerSave) and
@@ -173,16 +181,36 @@ export default function FieldEdit({
     const showsInput = designerMode === 'input' || designerMode === 'all';
     const showsDisplay = designerMode === 'display' || designerMode === 'all';
 
+    // A persisted field already has a real `_hid`. Once a field exists on
+    // disk renaming its `name` (the schema key in the parent entity /
+    // document / block) is a multi-step migration: every BaseCollection
+    // record carrying values under the old key has to be re-keyed, and
+    // every reference in forms / displays / layouts has to follow. The
+    // designer doesn't ship that flow yet, and naïve renames produce
+    // duplicate keys in the parent's `fields` map (the old key isn't
+    // removed) and orphaned values in the data. Until we wire a proper
+    // rename migration we omit `name` from the settings form entirely
+    // once a field is persisted — the auto-slug machine-name widget kept
+    // accepting edits even with `disabled: true`, so the only reliable
+    // lock is to drop the slot. tempHid-creates still expose `name` so
+    // the user can pick one before the first save.
+    const isPersistedField = !!hid && !hid.startsWith('__tmp_') && !hid.startsWith('__sim_');
+    const NAME_OMITTED_FIELDS = useMemo(
+        () => new Set<string>(isPersistedField ? ['name'] : []),
+        [isPersistedField],
+    );
+
     const schemaForForm = useMemo<ISchema>(() => {
         if (!fieldTypeInfo?.schema) return {};
         const allow = new Set<string>(getAllowedFields(designerMode));
         const out: ISchema = {};
         for (const [k, sub] of Object.entries(fieldTypeInfo.schema)) {
             if (!allow.has(k)) continue;
-            // Display mode flags `label` and `description` as read-only —
-            // they're shown for context but the user shouldn't edit them
-            // from the placement-level sidebar. In 'all' mode they're
-            // editable so the user can author both sides at once.
+            // Drop `name` outright once the field is on disk — see comment
+            // above on `NAME_OMITTED_FIELDS`. Display mode separately flags
+            // `label` / `description` as read-only context-only inputs; in
+            // 'all' mode those stay editable.
+            if (NAME_OMITTED_FIELDS.has(k)) continue;
             if (designerMode === 'display' && DISPLAY_DISABLED_FIELDS.has(k)) {
                 out[k] = { ...sub, disabled: true } as IField;
             } else {
@@ -214,7 +242,7 @@ export default function FieldEdit({
             }
         }
         return out;
-    }, [fieldTypeInfo, designerMode, placementId, showsInput, showsDisplay]);
+    }, [fieldTypeInfo, designerMode, placementId, showsInput, showsDisplay, NAME_OMITTED_FIELDS]);
 
     const layouts = useMemo<LayoutField>(
         () => buildFieldEditLayout(schemaForForm, designerMode, !!placementId),
@@ -391,8 +419,12 @@ export default function FieldEdit({
                     actionRef={formActionRef}
                     // Remount on field switch — Form is schema-initial-only, so
                     // selecting a different field of the same fieldType would
-                    // otherwise keep the previous field's atoms.
-                    key={`${hid}::${field.fieldType}`}
+                    // otherwise keep the previous field's atoms. The
+                    // `saveVersion` suffix forces the same remount after every
+                    // successful save so chooser atoms re-seed from the now-
+                    // rotated store (otherwise the WidgetChooserButton still
+                    // shows pre-save tempHids and renders as "Default").
+                    key={`${hid}::${field.fieldType}::${saveVersion}`}
                 />
             </FieldEditContext.Provider>
         </Box>

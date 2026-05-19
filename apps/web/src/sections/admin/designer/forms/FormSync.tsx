@@ -4,6 +4,41 @@ import { isEqual } from 'lodash';
 import { useChange, useDesignerSave } from '../_shared/save/DesignerSave';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { PlacedField } from '../_shared/layout/placedField';
+import { getHid } from '../../../../utils/helper';
+
+/** Coerce a loaded form's `layouts` (populated by the backend to depth 1 —
+ *  `layout` is an embedded ILayout object, `slots[].element` / `.widget` may
+ *  also be populated) into the same hid-string wire shape `expectedFormData`
+ *  carries. Without this normalization `isEqual` always returns false on
+ *  initial load and FormSync emits a phantom `form:update` op before the
+ *  user has done anything. */
+function normalizeLoadedFormLayouts(form: IForm): IValues['layouts'] {
+    const layouts = (form as IForm & { layouts?: unknown[] }).layouts ?? [];
+    return layouts.map((entry) => {
+        const e = entry as { layout?: unknown; slots?: unknown[] };
+        return {
+            layout: typeof e.layout === 'string'
+                ? e.layout
+                : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
+            slots: (e.slots ?? []).map((slot) => {
+                const s = slot as { slotId?: string; element?: unknown; widget?: unknown };
+                const element = typeof s.element === 'string'
+                    ? s.element
+                    : (s.element ? getHid(s.element as Parameters<typeof getHid>[0]) : '');
+                const widget = s.widget
+                    ? (typeof s.widget === 'string'
+                        ? s.widget
+                        : getHid(s.widget as Parameters<typeof getHid>[0]))
+                    : undefined;
+                return {
+                    slotId: s.slotId ?? '',
+                    element,
+                    ...(widget ? { widget } : {}),
+                };
+            }),
+        };
+    }) as IValues['layouts'];
+}
 
 /**
  * Side-effect-only sync that watches the active layout choice and the
@@ -77,10 +112,16 @@ export function FormSync({
             // user hasn't changed anything, skip the push so we don't dirty
             // the change-set unnecessarily.
             if (!formChange) {
+                // Compare wire shapes on both sides — `form.layouts` carries
+                // embedded Layout objects from the API's depth-1 population
+                // while `expectedFormData.layouts` carries hid strings.
+                // Without normalization the deep-equal would always be false
+                // on a freshly-loaded form and FormSync would push a phantom
+                // `form:update` before the user has changed anything.
                 const initialFormData = {
                     ...form,
                     entity: entityHid,
-                    layouts: form.layouts ?? [],
+                    layouts: normalizeLoadedFormLayouts(form),
                 } as unknown as IValues;
                 if (isEqual(initialFormData, expectedFormData)) return;
             } else {

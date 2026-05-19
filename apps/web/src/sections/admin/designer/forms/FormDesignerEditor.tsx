@@ -75,18 +75,37 @@ export function FormDesignerEditor({
             if (r.tempHid && r.hid) tempToReal.set(r.tempHid, r.hid);
         }
         if (tempToReal.size > 0) {
+            // Rotate BOTH the placement's field reference AND its per-
+            // placement widget override hid. Without the widget rotation
+            // the placer keeps the just-created tempHid in its state even
+            // though the yml already has the realHid; FormSync's next push
+            // then emits the stale tempHid in `layouts[].slots[].widget`,
+            // and the strict tempHid assert kills the save because the
+            // fresh round's tempToReal doesn't carry it anymore.
             for (const el of placer.state.elements) {
-                const realHid = tempToReal.get(el.fieldHid);
-                if (realHid) {
-                    placer.dispatch({
-                        type: 'PLACED_UPDATE',
-                        id: el.id,
-                        data: { fieldHid: realHid },
-                    });
+                const patch: Partial<PlacedField> = {};
+                const realFieldHid = tempToReal.get(el.fieldHid);
+                if (realFieldHid) patch.fieldHid = realFieldHid;
+                if (el.widget) {
+                    const realWidgetHid = tempToReal.get(el.widget);
+                    if (realWidgetHid) patch.widget = realWidgetHid;
+                }
+                if (Object.keys(patch).length > 0) {
+                    placer.dispatch({ type: 'PLACED_UPDATE', id: el.id, data: patch });
                 }
             }
         }
-        queryClient.invalidateQueries();
+        // Skip the metadata-schema query: the backend's `/fields/types` route
+        // regenerates fresh `_hid` ObjectIds for its inner field-settings
+        // entries on every call, even though the structural schema is
+        // static. Invalidating it produces a hid-shape swap mid-session
+        // that desyncs `<FieldEdit>`'s outer-form schema (from a new
+        // batch) against the inner `<Form>`'s seeded-layouts atom (still
+        // pointing at the previous batch's hids) — and `Layout.buildSlotMap`
+        // matches nothing, leaving the field-settings sidebar empty.
+        queryClient.invalidateQueries({
+            predicate: (q) => String(q.queryKey?.[0] ?? '') !== '/fields/types',
+        });
     }, [placer]);
 
     // ── Keyboard shortcuts ─────────────────────────────────────────────

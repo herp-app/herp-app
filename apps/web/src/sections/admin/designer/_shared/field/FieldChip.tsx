@@ -79,9 +79,15 @@ export function FieldChip({
     // snapshot, then the embedded `loadedField` fallback (`useResolved.ts`).
     const fieldRaw = useResolvedField(placement.fieldHid, loadedField);
 
-    // Resolve the widget for the current mode. The hid reference may live in
-    // a parallel `inputWidget`/`displayWidget` ChangeOp; inline the embedded
-    // shape so `<FieldPreview>` can render the right widget.
+    // Resolve the widget for the current mode. Priority: per-placement
+    // override (`placement.widget`, set via PlacementWidgetChooserButton
+    // and stored in `slot.widget`) > field's own default. Without the
+    // placement-override branch the canvas preview is locked to the
+    // field-level default and a fresh placement pick has no visible
+    // effect — silently making "Replace widget for this position" feel
+    // broken. The hid reference may live in a parallel
+    // `inputWidget`/`displayWidget` ChangeOp; inline the embedded shape
+    // so `<FieldPreview>` can render the right widget.
     const widgetField: keyof IField = mode === 'input'
         ? 'defaultInputWidget'
         : 'defaultDisplayWidget';
@@ -89,12 +95,18 @@ export function FieldChip({
         () => extractWidgetHid(fieldRaw?.[widgetField]),
         [fieldRaw, widgetField],
     );
+    const placementWidgetHid = placement.widget && String(placement.widget) ? String(placement.widget) : undefined;
+    const effectiveWidgetHid = placementWidgetHid ?? widgetHidFromField;
     const embeddedWidget = useMemo<IFieldWidget | undefined>(() => {
+        // Only fall back to the field's embedded widget when no placement
+        // override is active — otherwise we'd seed the resolver with the
+        // wrong widget data and the override would never bind.
+        if (placementWidgetHid) return undefined;
         const w = fieldRaw?.[widgetField];
         if (w && typeof w === 'object' && 'widgetType' in w) return w as IFieldWidget;
         return undefined;
-    }, [fieldRaw, widgetField]);
-    const resolvedWidget = useResolvedWidget(widgetHidFromField ?? '', mode, embeddedWidget);
+    }, [fieldRaw, widgetField, placementWidgetHid]);
+    const resolvedWidget = useResolvedWidget(effectiveWidgetHid ?? '', mode, embeddedWidget);
 
     const field = useMemo<IField | undefined>(() => {
         if (!fieldRaw) return undefined;

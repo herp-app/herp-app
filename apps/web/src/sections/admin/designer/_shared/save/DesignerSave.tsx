@@ -47,6 +47,16 @@ type SavedSnapshotMap = Partial<Record<ResourceType, Record<string, unknown>>>;
 const savedSnapshotsAtom = atom<Record<string, SavedSnapshotMap>>({});
 savedSnapshotsAtom.debugLabel = 'DesignerSave:savedSnapshots';
 
+/**
+ * Monotonic counter per DesignerSave instance, bumped after every successful
+ * save. Consumers that need to invalidate stale local state (e.g. the
+ * `<FieldEdit>` form's atoms still holding pre-save tempHid widget refs) read
+ * this through `useSaveVersion()` and react to changes — typically by
+ * folding the version into a remount-key.
+ */
+const saveVersionAtom = atom<Record<string, number>>({});
+saveVersionAtom.debugLabel = 'DesignerSave:saveVersion';
+
 const InstanceContext = createContext<string | null>(null);
 
 let instanceCounter = 0;
@@ -115,6 +125,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     const instanceId = useMemo(() => `DesignerSave-${instanceCounter++}`, []); // eslint-disable-line react-hooks/exhaustive-deps
     const setInstances = useSetAtom(instancesAtom);
     const setSavedSnapshots = useSetAtom(savedSnapshotsAtom);
+    const setSaveVersion = useSetAtom(saveVersionAtom);
     const onChangeRef = useRef(onChange);
     onChangeRef.current = onChange;
     const onSaveRef = useRef(onSave);
@@ -149,8 +160,12 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 const { [id]: _drop, ...rest } = all;
                 return rest;
             });
+            setSaveVersion((all) => {
+                const { [id]: _drop, ...rest } = all;
+                return rest;
+            });
         };
-    }, [instanceId, setInstances, setSavedSnapshots]);
+    }, [instanceId, setInstances, setSavedSnapshots, setSaveVersion]);
 
     // Stable api closures: read latest state via setter callback, never via stale closure.
     const pushChange = useCallback(
@@ -351,12 +366,20 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 },
             }));
             clearChanges();
-            // P4: roll the store's baseline forward so the next getDiff()
-            // starts empty. The store entries already carry the persisted
-            // shape (sub-refs as hid strings); we don't try to swap tempHids
-            // → realHids here because the next setBaseline (on next load) is
-            // the authoritative refresh.
-            storeRef.current?.commitBaseline();
+            // P4: roll the store's baseline forward AND rotate every freshly
+            // allocated tempHid to its persisted realHid — both as map keys
+            // and inside any embedded references. Without the rotation the
+            // next API refetch's `setBaseline` would split current/baseline
+            // at those tempHids and produce a phantom update op in the very
+            // next `getDiff()`.
+            storeRef.current?.commitBaseline(tempToReal);
+            // Bump the save-version for this instance. Consumers (e.g. the
+            // `<FieldEdit>` form) fold this into a remount-key so their
+            // local atoms re-seed from the rotated store on next render —
+            // necessary because the WidgetChooserButton's form atom still
+            // holds the pre-save tempHid string otherwise, even though the
+            // store now points at the realHid.
+            setSaveVersion((all) => ({ ...all, [instanceId]: (all[instanceId] ?? 0) + 1 }));
             onProgress?.({ phase: 'all-done', results });
         }
         onSaveRef.current?.(results);
@@ -660,6 +683,26 @@ export function useSavedSnapshot<T = unknown>(type: ResourceType, hid: string): 
                 return all[instanceId]?.[type]?.[hid] as T | undefined;
             }),
         [instanceId, type, hid],
+    );
+    return useAtomValue(selector);
+}
+
+/**
+ * Monotonic counter for the surrounding `<DesignerSave>` instance. Starts
+ * at 0 and increments by one after every successful save. Consumers that
+ * cache pre-save form-atom state (`<FieldEdit>`, ad-hoc per-placement form
+ * scopes, …) fold this number into a remount-key so React tears the stale
+ * subtree down and re-seeds atoms from the now-rotated store on the next
+ * render. Returns 0 outside a `<DesignerSave>` scope.
+ */
+export function useSaveVersion(): number {
+    const instanceId = useContext(InstanceContext);
+    const selector = useMemo(
+        () => atom((get): number => {
+            if (!instanceId) return 0;
+            return get(saveVersionAtom)[instanceId] ?? 0;
+        }),
+        [instanceId],
     );
     return useAtomValue(selector);
 }

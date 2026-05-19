@@ -61,6 +61,32 @@ export function useResolvedField(
             result = { ...saved, _hid: hid } as IField;
         }
         if (!result) return undefined;
+        // Preserve explicit widget overlays from `loaded` when the caller
+        // injected an EMBEDDED widget object that the store version doesn't
+        // carry — without this, FieldChip's per-placement override (built
+        // as `{ ...field, defaultInputWidget: overrideWidget }`) would be
+        // silently swapped out for the store's field (which only has the
+        // field-level default, if any). The store wins for field identity /
+        // sub-field structure / renames; `loaded` wins for an inline widget
+        // object that wasn't pushed through `setField`.
+        if (loaded) {
+            const lInput = (loaded as IField).defaultInputWidget;
+            const lDisplay = (loaded as IField).defaultDisplayWidget;
+            if (lInput && typeof lInput === 'object' && '_hid' in lInput) {
+                const storeInput = (result as IField).defaultInputWidget;
+                if (!storeInput || typeof storeInput === 'string'
+                    || String((storeInput as { _hid?: unknown })._hid ?? '') !== String((lInput as { _hid?: unknown })._hid ?? '')) {
+                    result = { ...result, defaultInputWidget: lInput };
+                }
+            }
+            if (lDisplay && typeof lDisplay === 'object' && '_hid' in lDisplay) {
+                const storeDisplay = (result as IField).defaultDisplayWidget;
+                if (!storeDisplay || typeof storeDisplay === 'string'
+                    || String((storeDisplay as { _hid?: unknown })._hid ?? '') !== String((lDisplay as { _hid?: unknown })._hid ?? '')) {
+                    result = { ...result, defaultDisplayWidget: lDisplay };
+                }
+            }
+        }
         // P4: re-embed sub-field/widget hid references from the flat store
         // so runtime renderers (FieldsLayer / FieldBlockDefault /
         // FieldMultipleDefault / …) see the embedded shape they expect.

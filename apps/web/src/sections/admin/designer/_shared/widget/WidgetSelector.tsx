@@ -89,6 +89,17 @@ export interface WidgetSelectorProps {
      *  Defaults to `'default'`. PlacementWidgetChooserButton passes
      *  `'variant'` so the new widget isn't misnamed `…Default`. */
     nameMode?: WidgetNameMode;
+    /** Override the "existing widget" the selector binds to. Without this
+     *  the selector infers it from `field.defaultInputWidget` /
+     *  `defaultDisplayWidget` — correct for the field-default chooser, but
+     *  wrong for callers that manage their own widget slot (e.g.
+     *  PlacementWidgetChooserButton drives `placement.widget`, which is
+     *  independent of the field's defaults). When set to a hid string the
+     *  selector treats that as the existing widget to UPDATE. When set to
+     *  `null` the selector ignores the field-derived hid and always
+     *  CREATEs a fresh widget — necessary so a placement override never
+     *  silently mutates the field's default. */
+    existingWidgetHidOverride?: string | null;
 }
 
 export function WidgetSelector({
@@ -99,6 +110,7 @@ export function WidgetSelector({
     previewValue,
     onWidgetCommit,
     nameMode = 'default',
+    existingWidgetHidOverride,
 }: WidgetSelectorProps) {
     // ── Data loading ─────────────────────────────────────────────────
     const fieldQuery = useConfiguration<IField>(fieldProp ? undefined : `/fields/${hid}`);
@@ -184,15 +196,26 @@ export function WidgetSelector({
     const { pushChange } = useDesignerSave();
     const widgetField: keyof IField = mode === 'input' ? 'defaultInputWidget' : 'defaultDisplayWidget';
 
-    // Real (saved) widget hid from the loaded field. Uniformly extracted via
-    // `getHid` — works whether the field's widget reference is an embedded
-    // IFieldWidget, a bare hid string, or a HerpId-wrapper object.
+    // Real (saved) widget hid this selector binds to. When the caller
+    // passes `existingWidgetHidOverride` it wins outright — that path is
+    // for slots that manage their own widget independently of the field's
+    // defaults (e.g. PlacementWidgetChooserButton, which routes through
+    // `placement.widget` and must NOT mutate the field's default widget
+    // when the user picks a placement-level override). A `null` override
+    // explicitly disables the field-derived fallback so every pick goes
+    // through the CREATE path. Without override, we infer from the field's
+    // `defaultInputWidget` / `defaultDisplayWidget` — correct for the
+    // default-widget chooser. `getHid` handles both string and embedded
+    // shapes uniformly.
     const existingWidgetHid = useMemo<string | undefined>(() => {
+        if (existingWidgetHidOverride !== undefined) {
+            return existingWidgetHidOverride === null ? undefined : existingWidgetHidOverride;
+        }
         const loaded = field?.[widgetField];
         if (!loaded) return undefined;
         const h = getHid(loaded as Parameters<typeof getHid>[0]);
         return h || undefined;
-    }, [field, widgetField]);
+    }, [field, widgetField, existingWidgetHidOverride]);
 
     // Always re-fetch the widget by hid for a single, predictable code path.
     // The field's embedded shape varies across responses; the dedicated
