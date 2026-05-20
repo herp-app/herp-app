@@ -1,60 +1,113 @@
-import type { ILayoutConfiguration, ILayoutElement, LayoutField } from 'herp-types';
+import type { HerpId, ILayoutConfiguration, ILayoutSlotMapping, LayoutField, LayoutSlotElementVariantKey } from 'herp-types';
 import React from 'react';
 import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
+import LayoutText from './LayoutText';
+import LayoutDisplay from './LayoutDisplay';
+import LayoutView from './LayoutView';
 import { getHid } from '../../utils/helper';
 import HtmlComment from '../../utils/HtmlComment';
-import { getSlotElementKind, getSlotEmbeddedHid, getSlotFieldHid } from './elementUtils';
+import { getSlotElementKind } from './elementUtils';
+
+/** A pre-rendered field component the host (`FieldsLayer`,
+ *  `DisplayFieldsLayer`) hands down to the layout dispatcher. NOT to be
+ *  confused with `ILayoutElement` in herp-types — that union describes the
+ *  layout's structural block elements (`{ slot }`, `{ heading }`, …). */
+export interface ILayoutHostElement {
+    hid: HerpId;
+    key?: string;
+    component: React.ReactElement;
+}
 
 type Props = {
-    elements: Array<ILayoutElement>;
+    elements: Array<ILayoutHostElement>;
     configuration: LayoutField;
 };
 
-/** Resolve slot elements: map slotId → component(s) from the elements list */
+/** Context every slot-element renderer receives. `slot` carries the full
+ *  mapping (variant payload + `widget` override); `hostElements` is the
+ *  rendered field-component list the host built — only the `field`
+ *  renderer needs to look up by hid here. */
+type RendererCtx = {
+    slot: ILayoutSlotMapping;
+    hostElements: Array<ILayoutHostElement>;
+};
+
+/** Renderer signature: return the rendered node (will be keyed by the caller)
+ *  or `undefined` to drop the slot silently. */
+type ElementRenderer = (ctx: RendererCtx) => React.ReactNode | undefined;
+
+/**
+ * Single dispatch point for all slot variants. Adding a new Block variant =
+ * adding a herp-types `ILayoutSlotElement` entry + one renderer here. The
+ * map is keyed by `LayoutSlotElementVariantKey`, so a missing entry is a
+ * compile-time error once the union grows.
+ */
+const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRenderer> = {
+    field: ({ slot, hostElements }) => {
+        const fieldHid = slot.element.field?.fieldReference;
+        const fieldHidStr = typeof fieldHid === 'string'
+            ? fieldHid
+            : fieldHid ? getHid(fieldHid) : '';
+        if (!fieldHidStr) return undefined;
+        // Match against the host's pre-rendered field components by hid.
+        // Without a match (field present on the form but not surfaced into
+        // the renderer's element list) the slot drops silently — same as
+        // the legacy behaviour.
+        const match = hostElements.find((el) => getHid(el.hid) === fieldHidStr);
+        if (!match) return undefined;
+        const baseComponent = match.component;
+        const component = slot.widget
+            ? { ...baseComponent, props: { ...baseComponent.props, widget: { ...slot.widget } } }
+            : baseComponent;
+        return component;
+    },
+    embeddedLayout: ({ slot }) => {
+        const ref = slot.element.embeddedLayout?.embeddedReference;
+        const hid = typeof ref === 'string' ? ref : ref ? getHid(ref) : '';
+        if (!hid) return undefined;
+        return <LayoutEmbedded configurationId={hid} />;
+    },
+    text: ({ slot }) => {
+        const text = slot.element.text;
+        if (!text) return undefined;
+        return <LayoutText text={text} />;
+    },
+    display: ({ slot }) => {
+        const display = slot.element.display;
+        if (!display) return undefined;
+        return <LayoutDisplay display={display} />;
+    },
+    view: ({ slot }) => {
+        const view = slot.element.view;
+        if (!view) return undefined;
+        return <LayoutView view={view} />;
+    },
+};
+
+/** Resolve slot elements: map slotId → component(s). Walks the layout's
+ *  slot list and dispatches each `slot.element` to its variant renderer. */
 function buildSlotMap(
-    elements: Array<ILayoutElement>,
+    hostElements: Array<ILayoutHostElement>,
     config: ILayoutConfiguration,
 ): Map<string, React.ReactNode> {
-    const map = new Map<string, React.ReactNode[]>();
+    const slotNodes = new Map<string, React.ReactNode[]>();
 
-    for (const slot of config.slots) {
-        // Normalize to Block shape; legacy hid-string values pass through
-        // `legacySlotElementToBlock` inside the helpers.
+    for (let i = 0; i < config.slots.length; i++) {
+        const slot = config.slots[i];
         const kind = getSlotElementKind(slot.element);
-
-        if (kind === 'embeddedLayout') {
-            const embeddedHid = getSlotEmbeddedHid(slot.element);
-            if (!embeddedHid) continue;
-            const arr = map.get(slot.slotId) ?? [];
-            arr.push(<LayoutEmbedded key={embeddedHid} configurationId={embeddedHid} />);
-            map.set(slot.slotId, arr);
-            continue;
-        }
-
-        if (kind === 'field') {
-            const fieldHid = getSlotFieldHid(slot.element);
-            if (!fieldHid) continue;
-            const match = elements.find(el => getHid(el.hid) === fieldHid);
-            if (match) {
-                const component = slot.widget
-                    ? { ...match.component, props: { ...match.component.props, widget: { ...slot.widget } } }
-                    : match.component;
-                const arr = map.get(slot.slotId) ?? [];
-                arr.push(<React.Fragment key={match.key ?? fieldHid}>{component}</React.Fragment>);
-                map.set(slot.slotId, arr);
-            }
-            continue;
-        }
-
-        // text / display / view kinds: not yet implemented in the renderer.
-        // Empty / unrecognised variants drop the slot silently — matches the
-        // legacy renderer's behaviour when a hid didn't resolve.
+        if (!kind) continue;
+        const renderer = LAYOUT_ELEMENT_RENDERERS[kind];
+        const node = renderer({ slot, hostElements });
+        if (!node) continue;
+        const keyed = <React.Fragment key={`${slot.slotId}-${i}`}>{node}</React.Fragment>;
+        const arr = slotNodes.get(slot.slotId) ?? [];
+        arr.push(keyed);
+        slotNodes.set(slot.slotId, arr);
     }
 
-    // Convert arrays to fragments
     const result = new Map<string, React.ReactNode>();
-    for (const [slotId, nodes] of map) {
+    for (const [slotId, nodes] of slotNodes) {
         result.set(slotId, <>{nodes}</>);
     }
     return result;
@@ -62,7 +115,9 @@ function buildSlotMap(
 
 export default function Layout({ elements, configuration }: Props) {
     if (!configuration || configuration.length === 0) {
-        return <>{elements.map(el => <React.Fragment key={el.key}>{el.component}</React.Fragment>)}</>;
+        return <>{elements.map((el) => (
+            <React.Fragment key={el.key}>{el.component}</React.Fragment>
+        ))}</>;
     }
 
     // After the `for`-removal each form/display carries exactly one layouts
@@ -74,5 +129,5 @@ export default function Layout({ elements, configuration }: Props) {
     return <>
         <HtmlComment text={`Layout -- ${config.layout.label}`} />
         <LayoutRegion region={root} slotMap={slotMap} />
-    </>
+    </>;
 }

@@ -16,7 +16,12 @@ import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButton
 import DesignerSaveModal, { type SaveAction } from '../_shared/save/DesignerSaveModal';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { SaveResult } from '../_shared/save/references';
-import type { PlacedField, EmbeddedLayout } from '../_shared/layout/placedField';
+import {
+    placedReferenceHid,
+    rotateRefInElement,
+    type EmbeddedLayout,
+    type PlacedField,
+} from '../_shared/layout/placedField';
 import {
     LayoutDesignerCanvas,
     LayoutDesignerSettings,
@@ -28,6 +33,7 @@ import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
 import FieldEdit from '../_shared/field/FieldEdit';
 import { FieldsPalette } from '../_shared/field/FieldsPalette';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
+import { PlacementSettings } from '../_shared/layout/PlacementSettings';
 import FormSettingsSidebar from './FormSettingsSidebar';
 import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShortcuts';
 
@@ -84,8 +90,13 @@ export function FormDesignerEditor({
             // fresh round's tempToReal doesn't carry it anymore.
             for (const el of placer.state.elements) {
                 const patch: Partial<PlacedField> = {};
-                const realFieldHid = tempToReal.get(el.fieldHid);
-                if (realFieldHid) patch.fieldHid = realFieldHid;
+                const refHid = placedReferenceHid(el);
+                if (refHid) {
+                    const realRefHid = tempToReal.get(refHid);
+                    if (realRefHid) {
+                        patch.element = rotateRefInElement(el.element, realRefHid);
+                    }
+                }
                 if (el.widget) {
                     const realWidgetHid = tempToReal.get(el.widget);
                     if (realWidgetHid) patch.widget = realWidgetHid;
@@ -127,7 +138,7 @@ export function FormDesignerEditor({
                 return;
             }
             if (selection.fieldHid) {
-                const target = placer.state.elements.find((e) => e.fieldHid === selection.fieldHid);
+                const target = placer.state.elements.find((e) => placedReferenceHid(e) === selection.fieldHid);
                 if (target) {
                     placer.dispatch({ type: 'PLACED_DELETE', id: target.id });
                     setSelection({});
@@ -246,14 +257,26 @@ export function FormDesignerEditor({
                             open={true}
                             sidebar={
                                 <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
+                                    {/*
+                                      * Sidebar dispatch order:
+                                      *   1. `field` / `embeddedLayout` placement selected → FieldEdit.
+                                      *      Both variants carry a `fieldHid` reference, so the
+                                      *      existing FieldEdit pathway covers them.
+                                      *   2. Non-reference placement selected (text / display / view)
+                                      *      → PlacementSettings dispatches to a per-variant panel.
+                                      *   3. Layout-element selection → LayoutDesignerSettings.
+                                      *   4. Nothing selected → FormSettingsSidebar (top-level form metadata).
+                                      */}
                                     {selection.fieldHid && !selectedPath
                                         ? <FieldEdit hid={selection.fieldHid} placementId={selection.placementId} />
-                                        : selectedPath
-                                            ? <LayoutDesignerSettings />
-                                            : <FormSettingsSidebar
-                                                metadata={formMetadata}
-                                                onMetadataChange={onMetadataChange}
-                                            />}
+                                        : selection.placementId && !selectedPath
+                                            ? <PlacementSettings placementId={selection.placementId} />
+                                            : selectedPath
+                                                ? <LayoutDesignerSettings />
+                                                : <FormSettingsSidebar
+                                                    metadata={formMetadata}
+                                                    onMetadataChange={onMetadataChange}
+                                                />}
                                 </Box>
                             }
                         >

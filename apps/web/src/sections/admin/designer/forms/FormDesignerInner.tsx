@@ -16,7 +16,16 @@ import { FieldChip } from '../_shared/field/FieldChip';
 import { FormDesignerEditor } from './FormDesignerEditor';
 import { FormSync } from './FormSync';
 import { EntityFieldsSync } from './EntityFieldsSync';
-import type { EmbeddedLayout, PlacedField } from '../_shared/layout/placedField';
+import {
+    embeddedLayoutPlacementElement,
+    emptyPlacementElement,
+    fieldPlacementElement,
+    placedFieldHid,
+    placedEmbeddedHid,
+    type EmbeddedLayout,
+    type PlacedField,
+} from '../_shared/layout/placedField';
+import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
@@ -221,9 +230,33 @@ export function FormDesignerInner({
             const placedId = `placed-embedded-${++placedCounterRef.current}`;
             dispatch({
                 type: 'PLACED_SET',
-                element: { id: placedId, fieldHid: embeddedHid, label: activeData.label as string | undefined },
+                element: {
+                    id: placedId,
+                    element: embeddedLayoutPlacementElement(embeddedHid),
+                    label: activeData.label as string | undefined,
+                },
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
+            return;
+        }
+
+        // Standalone layout element (text / display / view). The palette drag
+        // carries `layoutElementKind`; we drop a placement with an empty
+        // initial element block and select it so the right-sidebar settings
+        // (Phase 4) opens for first-config. No field-create / entity-update —
+        // these variants don't live in `entity.fields`.
+        const layoutKind = activeData.layoutElementKind;
+        if (layoutKind === 'text' || layoutKind === 'display' || layoutKind === 'view') {
+            const placedId = `placed-${layoutKind}-${++placedCounterRef.current}`;
+            dispatch({
+                type: 'PLACED_SET',
+                element: {
+                    id: placedId,
+                    element: emptyPlacementElement(layoutKind),
+                },
+            } as ElementPlacerAction);
+            dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
+            setSelection({ placementId: placedId });
             return;
         }
 
@@ -253,7 +286,12 @@ export function FormDesignerInner({
             const placedId = `placed-new-${++placedCounterRef.current}`;
             dispatch({
                 type: 'PLACED_SET',
-                element: { id: placedId, fieldHid: tempHid, fieldName: newField.name, label: newField.label },
+                element: {
+                    id: placedId,
+                    element: fieldPlacementElement(tempHid),
+                    fieldName: newField.name,
+                    label: newField.label,
+                },
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
 
@@ -279,10 +317,18 @@ export function FormDesignerInner({
         // PLACED_SET upserts it out of state — silently deleting the
         // already-placed field.
         const id = `placed-existing-${++placedCounterRef.current}`;
-        const { type: _t, isNew: _n, fieldType: _ft, isEmbedded: _ie, embeddedHid: _eh, ...rest } = activeData;
+        const droppedHid = typeof activeData.fieldHid === 'string' ? activeData.fieldHid : '';
+        if (!droppedHid) return;
+        const droppedFieldName = typeof activeData.fieldName === 'string' ? activeData.fieldName : undefined;
+        const droppedLabel = typeof activeData.label === 'string' ? activeData.label : undefined;
         dispatch({
             type: 'PLACED_SET',
-            element: { id, ...(rest as object) },
+            element: {
+                id,
+                element: fieldPlacementElement(droppedHid),
+                ...(droppedFieldName ? { fieldName: droppedFieldName } : {}),
+                ...(droppedLabel ? { label: droppedLabel } : {}),
+            },
         } as ElementPlacerAction);
         dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index });
     }, [form.bundle, form.entity, entityHid, entityChange, liveEntityFields, pushChange, setSelection]);
@@ -297,37 +343,33 @@ export function FormDesignerInner({
 
         let counter = 0;
         for (const slot of mainConfig.slots) {
-            // Block shape. Field placements use `.field.fieldReference`;
-            // embedded-layout placements use `.embeddedLayout.embeddedReference`
-            // (still keyed into the placer state by hid for now — see
-            // PlacedField type). Anything unrecognised (text/display/view, or
-            // empty) drops the slot — matches the renderer's behaviour.
-            // `*Reference` arrives as a hid string OR a depth-1-populated
-            // `{_hid, …}` object from the API; handle both.
-            const ref = slot.element.field?.fieldReference
-                ?? slot.element.embeddedLayout?.embeddedReference;
-            const fieldHid = typeof ref === 'string'
-                ? ref
-                : ref && typeof ref === 'object' && '_hid' in ref
-                    ? String((ref as { _hid?: unknown })._hid ?? '')
-                    : '';
-            if (!fieldHid) continue;
-            const field = fieldsByHid[fieldHid];
-            const embedded = embeddedByHid[fieldHid];
-            const id = `placed-${++counter}`;
+            // Normalize depth-1-populated `*Reference` values back to bare hid
+            // strings so the placer carries the same wire shape FormSync emits.
+            const normalized = normalizeSlotElementRefs(slot.element);
+            const kind = getSlotElementKind(normalized);
+            if (!kind) continue;
+
+            // Resolve label / fieldName for field & embedded variants from the
+            // entity's populated info. Other variants render their own label
+            // out of their payload.
+            const fieldHid = normalized.field?.fieldReference as string | undefined;
+            const embeddedHid = normalized.embeddedLayout?.embeddedReference as string | undefined;
+            const field = fieldHid ? fieldsByHid[fieldHid] : undefined;
+            const embedded = embeddedHid ? embeddedByHid[embeddedHid] : undefined;
+
             // Carry the saved `slot.widget` (per-placement override — see
-            // notes/WIDGET_OVERRIDES_MIGRATION.md) onto the placement so the
-            // sidebar's placement-widget chooser sees the current value and
-            // FormSync round-trips it back into the saved layout.
+            // notes/WIDGET_OVERRIDES_MIGRATION.md).
             const widgetRef = (slot as { widget?: unknown }).widget;
             const widgetHid = typeof widgetRef === 'string'
                 ? widgetRef
                 : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
+
+            const id = `placed-${++counter}`;
             elements.push({
                 id,
-                fieldHid,
+                element: normalized,
                 ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label ?? embedded?.label,
                 ...(widgetHid ? { widget: widgetHid } : {}),
@@ -353,20 +395,27 @@ export function FormDesignerInner({
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
-                renderElement={(el) => (
-                    <FieldChip
-                        placement={el}
-                        field={fieldsByHid[el.fieldHid]}
-                        embedded={embeddedByHid[el.fieldHid]}
-                    />
-                )}
+                renderElement={(el) => {
+                    const fHid = placedFieldHid(el);
+                    const eHid = placedEmbeddedHid(el);
+                    return (
+                        <FieldChip
+                            placement={el}
+                            field={fHid ? fieldsByHid[fHid] : undefined}
+                            embedded={eHid ? embeddedByHid[eHid] : undefined}
+                        />
+                    );
+                }}
                 onPaletteDrop={handlePaletteDrop}
                 onPlacedDelete={(element) => {
                     // Cancel a *new* field's create (and any embedded
                     // sub-resource creates) when the placement is dropped on
                     // the delete-zone. Existing (real-hid) fields aren't
                     // touched — `collectTempCreatesToCancel` no-ops on them.
-                    const toCancel = collectTempCreatesToCancel('field', element.fieldHid, getChanges());
+                    // Only `field` variants can carry a tempHid create here.
+                    const fHid = placedFieldHid(element);
+                    if (!fHid) return;
+                    const toCancel = collectTempCreatesToCancel('field', fHid, getChanges());
                     for (const { type, hid } of toCancel) {
                         pushChange({ type, op: { kind: 'delete', hid } });
                     }

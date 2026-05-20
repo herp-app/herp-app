@@ -10,7 +10,14 @@ import type { SaveAction } from '../_shared/save/DesignerSaveModal';
 import { useDesignerSave } from '../_shared/save/DesignerSave';
 import { newTempHid } from '../_shared/save/references';
 import { FieldChip } from '../_shared/field/FieldChip';
-import type { PlacedField } from '../_shared/layout/placedField';
+import {
+    emptyPlacementElement,
+    fieldPlacementElement,
+    placedEmbeddedHid,
+    placedFieldHid,
+    type PlacedField,
+} from '../_shared/layout/placedField';
+import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
@@ -193,18 +200,36 @@ export function DisplayDesignerInner({
         index: number | undefined,
         dispatch: (action: ElementPlacerAction<PlacedField>) => void,
     ) => {
+        // Standalone layout element (text / display / view). Same shape as the
+        // FormDesigner branch — see FormDesignerInner.handlePaletteDrop.
+        const layoutKind = activeData.layoutElementKind;
+        if (layoutKind === 'text' || layoutKind === 'display' || layoutKind === 'view') {
+            const placedId = `placed-${layoutKind}-${++placedCounterRef.current}`;
+            dispatch({
+                type: 'PLACED_SET',
+                element: {
+                    id: placedId,
+                    element: emptyPlacementElement(layoutKind),
+                },
+            });
+            dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
+            return;
+        }
+
         const fieldHid = typeof activeData.fieldHid === 'string' ? activeData.fieldHid : undefined;
         if (!fieldHid) return;
-        // Prefix to avoid id collision with the saved-layout seed loop below
-        // (which also produces `placed-N` ids). See FormDesignerInner for the
-        // longer note.
+        // Prefix to avoid id collision with the saved-layout seed loop below.
+        // See FormDesignerInner for the longer note.
         const id = `placed-existing-${++placedCounterRef.current}`;
+        const fieldName = typeof activeData.fieldName === 'string' ? activeData.fieldName : undefined;
+        const label = typeof activeData.label === 'string' ? activeData.label : undefined;
         dispatch({
             type: 'PLACED_SET',
             element: {
                 id,
-                fieldHid,
-                label: typeof activeData.label === 'string' ? activeData.label : undefined,
+                element: fieldPlacementElement(fieldHid),
+                ...(fieldName ? { fieldName } : {}),
+                ...(label ? { label } : {}),
             },
         });
         dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index });
@@ -217,27 +242,22 @@ export function DisplayDesignerInner({
 
         let counter = 0;
         for (const slot of mainConfig.slots) {
-            // Block shape — same handling as FormDesignerInner. `*Reference`
-            // may arrive as a hid string or as a depth-1-populated object.
-            const ref = slot.element.field?.fieldReference
-                ?? slot.element.embeddedLayout?.embeddedReference;
-            const fieldHid = typeof ref === 'string'
-                ? ref
-                : ref && typeof ref === 'object' && '_hid' in ref
-                    ? String((ref as { _hid?: unknown })._hid ?? '')
-                    : '';
-            if (!fieldHid) continue;
-            const field = fieldsByHid[fieldHid];
-            const id = `placed-${++counter}`;
+            const normalized = normalizeSlotElementRefs(slot.element);
+            const kind = getSlotElementKind(normalized);
+            if (!kind) continue;
+            const fieldHidStr = normalized.field?.fieldReference as string | undefined;
+            const field = fieldHidStr ? fieldsByHid[fieldHidStr] : undefined;
             const widgetRef = (slot as { widget?: unknown }).widget;
             const widgetHid = typeof widgetRef === 'string'
                 ? widgetRef
                 : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
+            const id = `placed-${++counter}`;
             elements.push({
                 id,
-                fieldHid,
+                element: normalized,
+                ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label,
                 ...(widgetHid ? { widget: widgetHid } : {}),
             });
@@ -263,14 +283,15 @@ export function DisplayDesignerInner({
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
                 renderElement={(el) => {
-                    const schemaKey = schemaKeyByHid[el.fieldHid];
+                    const fHid = placedFieldHid(el);
+                    const schemaKey = fHid ? schemaKeyByHid[fHid] : undefined;
                     const value = renderAsPreview && schemaKey && previewValues
                         ? get(previewValues, schemaKey)
                         : undefined;
                     return (
                         <FieldChip
                             placement={el}
-                            field={fieldsByHid[el.fieldHid]}
+                            field={fHid ? fieldsByHid[fHid] : undefined}
                             structureMode={!renderAsPreview}
                             previewValue={value}
                         />

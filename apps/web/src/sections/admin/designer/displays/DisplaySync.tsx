@@ -114,12 +114,9 @@ export function DisplaySync({
             for (const id of ids) {
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
-                const element: ILayoutSlotElement = el.fieldHid.startsWith('LayoutEmbedded.')
-                    ? { embeddedLayout: { embeddedReference: el.fieldHid } }
-                    : { field: { fieldReference: el.fieldHid } };
                 out.push({
                     slotId,
-                    element,
+                    element: el.element,
                     ...(el.widget ? { widget: el.widget } : {}),
                 });
             }

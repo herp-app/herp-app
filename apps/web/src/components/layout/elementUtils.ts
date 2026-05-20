@@ -78,3 +78,45 @@ export function fieldBlock(fieldHid: string): ILayoutSlotElement {
 export function embeddedLayoutBlock(embeddedHid: string): ILayoutSlotElement {
     return { embeddedLayout: { embeddedReference: embeddedHid } };
 }
+
+/**
+ * Coerce a loaded slot.element into the wire/placer shape: every variant's
+ * `*Reference` becomes a bare hid string. The API populates references to
+ * depth 1, so a freshly-loaded element can carry `{ fieldReference: { _hid,
+ * label, … } }` — we strip the populate layer here so FormSync deep-equals,
+ * initial-seeding, and the renderer all see the same bare-string shape.
+ *
+ * `text` has no reference; its payload passes through unchanged.
+ */
+export function normalizeSlotElementRefs(element: ILayoutSlotElement | undefined): ILayoutSlotElement {
+    const block = asSlotElementBlock(element);
+    const out: ILayoutSlotElement = {};
+    if (block.field) {
+        out.field = { ...block.field, fieldReference: refToHidStr(block.field.fieldReference) };
+    }
+    if (block.embeddedLayout) {
+        out.embeddedLayout = {
+            ...block.embeddedLayout,
+            embeddedReference: refToHidStr(block.embeddedLayout.embeddedReference),
+        };
+    }
+    if (block.text) out.text = block.text;
+    if (block.display) {
+        out.display = {
+            ...block.display,
+            displayReference: refToHidStr(block.display.displayReference),
+        };
+    }
+    if (block.view) {
+        out.view = {
+            ...block.view,
+            viewReference: refToHidStr(block.view.viewReference),
+        };
+    }
+    return out;
+}
+
+function refToHidStr(ref: HerpId): string {
+    if (typeof ref === 'string') return ref;
+    return getHid(ref);
+}

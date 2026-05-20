@@ -3,7 +3,7 @@ import { isEqual } from 'lodash';
 import { useEffect, useMemo } from 'react';
 import { useChange, useChanges, useDesignerSave } from '../_shared/save/DesignerSave';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
-import type { PlacedField } from '../_shared/layout/placedField';
+import { placedFieldHid, type PlacedField } from '../_shared/layout/placedField';
 
 /**
  * Side-effect-only sync that keeps `entity.fields` keyed by each pending
@@ -35,10 +35,14 @@ export function EntityFieldsSync({
     // Set of field hids placed on the form's canvas. Sub-field placements
     // live in nested designers (e.g. document widget's own ElementPlacer)
     // and are NOT in this set — exactly what we want to exclude.
-    const placedHids = useMemo<Set<string>>(
-        () => new Set(placer.state.elements.map((e) => e.fieldHid)),
-        [placer.state.elements],
-    );
+    const placedHids = useMemo<Set<string>>(() => {
+        const out = new Set<string>();
+        for (const el of placer.state.elements) {
+            const h = placedFieldHid(el);
+            if (h) out.add(h);
+        }
+        return out;
+    }, [placer.state.elements]);
 
     // Latest name per top-level placed field. Three sources, in priority:
     //  1. `field:update` change op (live rename of an existing field).
@@ -54,10 +58,12 @@ export function EntityFieldsSync({
     const namesByHid = useMemo<Record<string, string>>(() => {
         const out: Record<string, string> = {};
         // 3 first — placement-carried names. Lower-priority sources below
-        // overwrite where they have fresher data.
+        // overwrite where they have fresher data. Only `field` variants
+        // contribute (non-field placements don't belong in `entity.fields`).
         for (const el of placer.state.elements) {
-            if (!el.fieldHid || !el.fieldName) continue;
-            out[el.fieldHid] = el.fieldName;
+            const h = placedFieldHid(el);
+            if (!h || !el.fieldName) continue;
+            out[h] = el.fieldName;
         }
         for (const change of allChanges) {
             if (change.type !== 'field') continue;

@@ -6,8 +6,8 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { useElementPlacer } from '../layout/ElementPlacer';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
 import { matchesSearch, sortByLabel } from './paletteHelpers';
-import { EmbeddedDraggable, FieldDraggable, NewFieldDraggable } from './FieldDraggables';
-import type { EmbeddedLayout, PlacedField } from '../layout/placedField';
+import { EmbeddedDraggable, FieldDraggable, LayoutElementDraggable, NewFieldDraggable } from './FieldDraggables';
+import { placedReferenceHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
 
 /** Left-sidebar palette: search + Existing/New tabs over draggable cards.
  *
@@ -97,10 +97,17 @@ function ExistingFieldsList({
 }) {
     const placer = useElementPlacer<PlacedField>();
     const { advancedMode } = useLayoutDesignerState();
-    const placedHids = useMemo(
-        () => new Set(placer.state.elements.map((e) => e.fieldHid)),
-        [placer.state.elements],
-    );
+    // Set of all placement reference-hids (field / embeddedLayout / display /
+    // view) — used to grey out palette cards that already live on the canvas.
+    // `text` placements have no reference and don't appear in the set.
+    const placedHids = useMemo(() => {
+        const out = new Set<string>();
+        for (const e of placer.state.elements) {
+            const h = placedReferenceHid(e);
+            if (h) out.add(h);
+        }
+        return out;
+    }, [placer.state.elements]);
 
     // Top-level entity fields, excluding any already placed in the layout.
     // Sub-fields (document/block subfields, multiple items) are handled by
@@ -182,6 +189,17 @@ function ExistingFieldsList({
                     ))}
                 </>
             )}
+
+            {/* Standalone layout elements — text / display / view. These are
+                always available (independent of entity / bundle context) and
+                placed by `kind` rather than by a hid reference. See
+                notes/STANDALONE_LAYOUT_ELEMENTS.md. */}
+            <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+                Layout Elements
+            </Typography>
+            <LayoutElementDraggable kind="text" />
+            <LayoutElementDraggable kind="display" />
+            <LayoutElementDraggable kind="view" />
         </Box>
     );
 }

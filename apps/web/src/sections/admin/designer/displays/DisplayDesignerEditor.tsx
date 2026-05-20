@@ -16,7 +16,11 @@ import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButton
 import DesignerSaveModal, { type SaveAction } from '../_shared/save/DesignerSaveModal';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { SaveResult } from '../_shared/save/references';
-import type { PlacedField } from '../_shared/layout/placedField';
+import {
+    placedReferenceHid,
+    rotateRefInElement,
+    type PlacedField,
+} from '../_shared/layout/placedField';
 import { useLayoutDesignerDispatch, useLayoutDesignerState } from '../layouts/LayoutDesignerContext';
 import { DeleteDropZone } from '../layouts/LayoutDesignerBottomBar';
 import {
@@ -27,6 +31,7 @@ import {
 import { LayoutPaletteItems } from '../_shared/layout/LayoutPaletteItems';
 import LayoutChooser from '../_shared/layout/LayoutChooser';
 import FieldEdit from '../_shared/field/FieldEdit';
+import { PlacementSettings } from '../_shared/layout/PlacementSettings';
 import { DisplayFieldsPalette } from './DisplayFieldsPalette';
 import { DisplayPreviewControls } from './DisplayPreviewControls';
 import { useDisplayPreview } from './DisplayPreviewContext';
@@ -103,8 +108,13 @@ export function DisplayDesignerEditor({
             // save's strict tempHid assert blocks the PUT.
             for (const el of placer.state.elements) {
                 const patch: Partial<PlacedField> = {};
-                const realFieldHid = tempToReal.get(el.fieldHid);
-                if (realFieldHid) patch.fieldHid = realFieldHid;
+                const refHid = placedReferenceHid(el);
+                if (refHid) {
+                    const realRefHid = tempToReal.get(refHid);
+                    if (realRefHid) {
+                        patch.element = rotateRefInElement(el.element, realRefHid);
+                    }
+                }
                 if (el.widget) {
                     const realWidgetHid = tempToReal.get(el.widget);
                     if (realWidgetHid) patch.widget = realWidgetHid;
@@ -137,7 +147,7 @@ export function DisplayDesignerEditor({
                 return;
             }
             if (selection.fieldHid) {
-                const target = placer.state.elements.find((e) => e.fieldHid === selection.fieldHid);
+                const target = placer.state.elements.find((e) => placedReferenceHid(e) === selection.fieldHid);
                 if (target) {
                     placer.dispatch({ type: 'PLACED_DELETE', id: target.id });
                     setSelection({});
@@ -257,18 +267,24 @@ export function DisplayDesignerEditor({
                             open={true}
                             sidebar={
                                 <Box onMouseDown={(e) => e.stopPropagation()} sx={{ p: 1 }}>
+                                    {/* Sidebar dispatch — see FormDesignerEditor for the
+                                        ordering rationale (field/embedded → FieldEdit;
+                                        text/display/view → PlacementSettings; layout-element
+                                        → LayoutDesignerSettings; nothing → DisplaySettingsSidebar). */}
                                     {selection.fieldHid && !selectedPath
                                         ? <FieldEdit
                                             hid={selection.fieldHid}
                                             placementId={selection.placementId}
                                             previewValue={selectedPreviewValue}
                                         />
-                                        : selectedPath
-                                            ? <LayoutDesignerSettings />
-                                            : <DisplaySettingsSidebar
-                                                metadata={displayMetadata}
-                                                onMetadataChange={onMetadataChange}
-                                            />}
+                                        : selection.placementId && !selectedPath
+                                            ? <PlacementSettings placementId={selection.placementId} />
+                                            : selectedPath
+                                                ? <LayoutDesignerSettings />
+                                                : <DisplaySettingsSidebar
+                                                    metadata={displayMetadata}
+                                                    onMetadataChange={onMetadataChange}
+                                                />}
                                 </Box>
                             }
                         >

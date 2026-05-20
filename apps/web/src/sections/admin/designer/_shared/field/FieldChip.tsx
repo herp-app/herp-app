@@ -6,26 +6,37 @@ import { useResolvedField, useResolvedWidget, extractWidgetHid } from './useReso
 import { useLayoutDesignerDispatch } from '../../layouts/LayoutDesignerContext';
 import { useSelection } from '../SelectionContext';
 import { PreviewSlot } from './FieldPreview';
-import { isEmbeddedHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
+import {
+    placedElementKind,
+    placedEmbeddedHid,
+    placedFieldHid,
+    placedReferenceHid,
+    type EmbeddedLayout,
+    type PlacedField,
+} from '../layout/placedField';
 import { useDesignerMode } from '../state/designerMode.atom';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import LayoutText from '../../../../../components/layout/LayoutText';
+import LayoutView from '../../../../../components/layout/LayoutView';
+import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
 
 /**
- * Canvas rendering of a placed field: a real widget preview through
- * `<FieldPreview>` so the user sees how the field will look in production.
- * Click selects the field for the right-sidebar `<FieldEdit>`. Embedded-layout
- * placements render a labeled card instead — they aren't entity fields and
- * don't have a widget to preview.
+ * Canvas rendering of a placed Block-variant element. Acts as a dispatcher
+ * over `slot.element`'s variant key:
+ *   - `field`           → `<FieldVariantChip>` (with the field-fetch + widget
+ *                          resolution machinery).
+ *   - `embeddedLayout`  → labelled info card.
+ *   - `text`/`display`/`view` → runtime renderer with empty-state placeholder.
  *
- * The preview side (input vs display) comes from `useDesignerMode()` — the
- * surrounding designer's `DesignerModeBoundary` sets the atom. `'all'`
- * defaults to the input widget for the inline preview since FieldPreview
- * renders one widget at a time.
+ * Each branch is its own component so React's rules-of-hooks stay satisfied —
+ * hooks below the dispatch only run when the matching variant is active.
  *
- * `structureMode` renders a compact info chip (label · name + fieldType) instead
- * of the live widget — used by the DisplayDesigner before the user picks a
- * preview content. `previewValue` is the live value seeded into the widget
- * preview (DisplayDesigner preview mode).
+ * Selection contract:
+ *   - `field` / `embeddedLayout` populate `selection.fieldHid` (existing
+ *     contract; FieldEdit / future EmbeddedEdit consume it).
+ *   - `text` / `display` / `view` populate only `selection.placementId` — the
+ *     non-reference hids would otherwise route into FieldEdit and trigger a
+ *     `/fields/<hid>` fetch that 500s for non-field hid prefixes.
  */
 export function FieldChip({
     placement, field: loadedField, embedded,
@@ -37,76 +48,112 @@ export function FieldChip({
     structureMode?: boolean;
     previewValue?: unknown;
 }) {
-    const designerMode = useDesignerMode();
-    const mode: 'input' | 'display' = designerMode === 'display' ? 'display' : 'input';
     const { selection, setSelection } = useSelection();
     const layoutDispatch = useLayoutDesignerDispatch();
-    const isSelected = selection.fieldHid === placement.fieldHid;
+    const kind = placedElementKind(placement);
+    const referenceHid = placedReferenceHid(placement);
+    const usesFieldHidSelection = kind === 'field' || kind === 'embeddedLayout';
+    const isSelected = usesFieldHidSelection
+        ? selection.fieldHid === referenceHid
+        : selection.placementId === placement.id && !selection.fieldHid;
 
-    // Embedded layouts render as a labeled card. Click selects so future
-    // EmbeddedEdit panels can plug in via the sidebar.
-    if (isEmbeddedHid(placement.fieldHid)) {
+    const selectPlacement = () => {
+        layoutDispatch({ type: 'DESELECT' });
+        setSelection({
+            ...(usesFieldHidSelection && referenceHid ? { fieldHid: referenceHid } : {}),
+            placementId: placement.id,
+        });
+    };
+
+    if (kind === 'embeddedLayout') {
+        const embeddedHid = placedEmbeddedHid(placement);
         return (
             <Box
-                onClick={(e) => {
-                    e.stopPropagation();
-                    layoutDispatch({ type: 'DESELECT' });
-                    setSelection({ fieldHid: placement.fieldHid, placementId: placement.id });
-                }}
+                onClick={(e) => { e.stopPropagation(); selectPlacement(); }}
                 sx={{
-                    p: 1,
-                    borderRadius: 1,
-                    cursor: 'pointer',
-                    border: '1px solid',
+                    p: 1, borderRadius: 1, cursor: 'pointer', border: '1px solid',
                     borderColor: isSelected ? 'primary.main' : 'divider',
                     bgcolor: isSelected ? 'action.selected' : 'background.paper',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1,
+                    display: 'flex', alignItems: 'center', gap: 1,
                     '&:hover': { borderColor: 'primary.light', bgcolor: 'action.hover' },
                     transition: 'all 0.15s ease',
                 }}
             >
                 <WebIcon sx={{ fontSize: 18, color: 'info.main' }} />
                 <Typography variant="body2" sx={{ color: 'info.main', flexGrow: 1 }}>
-                    {embedded?.label ?? placement.label ?? placement.fieldHid}
+                    {embedded?.label ?? placement.label ?? embeddedHid ?? ''}
                 </Typography>
                 <Typography variant="caption" sx={{ color: 'text.disabled' }}>embedded</Typography>
             </Box>
         );
     }
 
+    if (kind === 'text' || kind === 'display' || kind === 'view') {
+        return (
+            <StandaloneVariantChip
+                placement={placement}
+                kind={kind}
+                isSelected={isSelected}
+                onClick={selectPlacement}
+            />
+        );
+    }
+
+    if (kind === 'field') {
+        return (
+            <FieldVariantChip
+                placement={placement}
+                loadedField={loadedField}
+                structureMode={structureMode}
+                previewValue={previewValue}
+                isSelected={isSelected}
+                onClick={selectPlacement}
+            />
+        );
+    }
+
+    // Unknown / empty variant — drop silently.
+    return null;
+}
+
+/** Field-variant render path. Owns the field-fetch + widget-resolve hooks so
+ *  they only run when the placement actually targets a field. */
+function FieldVariantChip({
+    placement, loadedField, structureMode, previewValue, isSelected, onClick,
+}: {
+    placement: PlacedField;
+    loadedField?: IField;
+    structureMode: boolean;
+    previewValue: unknown;
+    isSelected: boolean;
+    onClick: () => void;
+}) {
+    const designerMode = useDesignerMode();
+    const mode: 'input' | 'display' = designerMode === 'display' ? 'display' : 'input';
+    const fieldHid = placedFieldHid(placement);
+
     // Cross-entity reuse path: when a field is dropped from the advanced
     // palette and belongs to a different entity, the host's `fieldsByHid`
     // (built from the current `form.entity.fields`) has no entry for it
-    // until the entity-update lands AND a save+reload happens. To keep the
-    // canvas chip useful in flight, fetch the field directly when no
-    // `loadedField` was provided. Skipped for tempHids / sim-hids — those
-    // only exist in DesignerSave and `useResolvedField` resolves them via
-    // the change-set anyway.
+    // until the entity-update lands AND a save+reload happens. Fetch the
+    // field directly when no `loadedField` was provided. Skipped for
+    // tempHids / sim-hids — those only exist in DesignerSave and
+    // `useResolvedField` resolves them via the change-set anyway.
     const shouldFetchField = !loadedField
-        && !!placement.fieldHid
-        && !placement.fieldHid.startsWith('__tmp_')
-        && !placement.fieldHid.startsWith('__sim_')
-        && !isEmbeddedHid(placement.fieldHid);
+        && !!fieldHid
+        && !fieldHid.startsWith('__tmp_')
+        && !fieldHid.startsWith('__sim_');
     const fetchedField = useConfiguration<IField>(
-        shouldFetchField ? `/fields/${placement.fieldHid}` : undefined,
+        shouldFetchField && fieldHid ? `/fields/${fieldHid}` : undefined,
     );
     const loadedFallback = loadedField ?? fetchedField.data ?? undefined;
 
-    // Resolve the field via the unified resolver — change-set, saved
-    // snapshot, then the embedded `loadedFallback` (`useResolved.ts`).
-    const fieldRaw = useResolvedField(placement.fieldHid, loadedFallback);
+    const fieldRaw = useResolvedField(fieldHid ?? '', loadedFallback);
 
     // Resolve the widget for the current mode. Priority: per-placement
-    // override (`placement.widget`, set via PlacementWidgetChooserButton
-    // and stored in `slot.widget`) > field's own default. Without the
-    // placement-override branch the canvas preview is locked to the
-    // field-level default and a fresh placement pick has no visible
-    // effect — silently making "Replace widget for this position" feel
-    // broken. The hid reference may live in a parallel
-    // `inputWidget`/`displayWidget` ChangeOp; inline the embedded shape
-    // so `<FieldPreview>` can render the right widget.
+    // override (`placement.widget`) > field's own default. The hid reference
+    // may live in a parallel `inputWidget`/`displayWidget` ChangeOp; inline
+    // the embedded shape so `<FieldPreview>` can render the right widget.
     const widgetField: keyof IField = mode === 'input'
         ? 'defaultInputWidget'
         : 'defaultDisplayWidget';
@@ -136,20 +183,14 @@ export function FieldChip({
     if (!field) {
         return (
             <Box sx={{ p: 1, color: 'text.secondary', fontStyle: 'italic', fontSize: 13 }}>
-                Field {placement.fieldHid} not found in entity.
+                Field {fieldHid ?? '(no reference)'} not found in entity.
             </Box>
         );
     }
 
     return (
         <Box
-            onClick={(e) => {
-                e.stopPropagation();
-                // Clear any layout-element selection so the sidebar switches
-                // back to FieldEdit for this field.
-                layoutDispatch({ type: 'DESELECT' });
-                setSelection({ fieldHid: placement.fieldHid, placementId: placement.id });
-            }}
+            onClick={(e) => { e.stopPropagation(); onClick(); }}
             sx={{
                 p: 1,
                 borderRadius: 1,
@@ -172,22 +213,64 @@ export function FieldChip({
                     <Chip size="small" label={field.fieldType} sx={{ height: 18, fontSize: 10 }} />
                 </Box>
             ) : (
-                /* Use `<PreviewSlot>` (two-phase mount) instead of `<FieldPreview>`
-                   directly so the canvas survives heavy re-render cascades like
-                   closing the layout-design modal — MUI Autocompletes / Poppers
-                   portal into document.body, and a synchronous unmount + remount
-                   in the same tick races the portal cleanup ("Node.removeChild:
-                   not a child"). The slot key is the placement's fieldHid so a
-                   widget swap (different field selected) still triggers the
-                   two-phase remount. */
+                /* `<PreviewSlot>` instead of `<FieldPreview>` directly: the
+                   canvas survives heavy re-render cascades (e.g. closing the
+                   layout-design modal) — MUI Autocompletes / Poppers portal
+                   into document.body, and a synchronous unmount + remount in
+                   the same tick races the portal cleanup. Slot key includes
+                   placement.id so multiple placements of the same field each
+                   get their own remount cycle. */
                 <PreviewSlot
-                    slotKey={`canvas::${placement.fieldHid}::${mode}`}
+                    slotKey={`canvas::${fieldHid ?? placement.id}::${mode}`}
                     field={field}
                     mode={mode}
                     widget={resolvedWidget ?? undefined}
                     initialValue={previewValue}
                 />
             )}
+        </Box>
+    );
+}
+
+/** Render path for `text` / `display` / `view`. Renders the runtime component
+ *  inline, with a placeholder card for empty (unconfigured) placements. */
+function StandaloneVariantChip({
+    placement, kind, isSelected, onClick,
+}: {
+    placement: PlacedField;
+    kind: 'text' | 'display' | 'view';
+    isSelected: boolean;
+    onClick: () => void;
+}) {
+    const isEmpty = kind === 'text'
+        ? !placement.element.text?.body
+        : kind === 'display'
+            ? !placement.element.display?.displayReference || !placement.element.display?.contentId
+            : !placement.element.view?.viewReference;
+    const placeholderLabel = kind === 'text' ? 'Text — click to edit body'
+        : kind === 'display' ? 'Display — pick a display + content'
+        : 'View — pick a view';
+    const inner = isEmpty ? (
+        <Box sx={{ p: 1, color: 'text.secondary', fontStyle: 'italic', fontSize: 13 }}>
+            {placeholderLabel}
+        </Box>
+    ) : kind === 'text'
+        ? <LayoutText text={placement.element.text!} />
+        : kind === 'display'
+            ? <LayoutDisplay display={placement.element.display!} />
+            : <LayoutView view={placement.element.view!} />;
+    return (
+        <Box
+            onClick={(e) => { e.stopPropagation(); onClick(); }}
+            sx={{
+                p: 1, borderRadius: 1, cursor: 'pointer', border: '1px solid',
+                borderColor: isSelected ? 'primary.main' : isEmpty ? 'divider' : 'transparent',
+                bgcolor: isSelected ? 'action.selected' : 'transparent',
+                '&:hover': { borderColor: isSelected ? 'primary.main' : 'divider', bgcolor: 'action.hover' },
+                transition: 'all 0.15s ease',
+            }}
+        >
+            {inner}
         </Box>
     );
 }

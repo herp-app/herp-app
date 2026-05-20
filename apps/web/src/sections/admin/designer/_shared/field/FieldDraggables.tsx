@@ -1,6 +1,9 @@
-import type { IField, IFieldTypeInformation } from 'herp-types';
+import type { IField, IFieldTypeInformation, LayoutSlotElementVariantKey } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import WebIcon from '@mui/icons-material/Web';
+import TextFieldsIcon from '@mui/icons-material/TextFields';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import TableChartIcon from '@mui/icons-material/TableChart';
 import { useDraggable } from '@dnd-kit/core';
 import type { EmbeddedLayout } from '../layout/placedField';
 
@@ -117,6 +120,56 @@ export function EmbeddedDraggable({ item }: { item: EmbeddedLayout }) {
             <Box>
                 <Typography variant="subtitle2" sx={{ fontSize: '0.8rem' }}>{item.label}</Typography>
                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>embedded</Typography>
+            </Box>
+        </Box>
+    );
+}
+
+/** Drag-card for a standalone layout element variant (text / display / view).
+ *  Drag data carries `kind: 'text' | 'display' | 'view'`; the drop handler
+ *  routes to a branch that creates a placement with an empty initial element
+ *  block of that variant. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */
+const LAYOUT_ELEMENT_META: Record<'text' | 'display' | 'view', { label: string; description: string; Icon: typeof WebIcon }> = {
+    text: { label: 'Text', description: 'Inline markdown block', Icon: TextFieldsIcon },
+    display: { label: 'Display', description: 'Embedded display of a content record', Icon: VisibilityIcon },
+    view: { label: 'View', description: 'Embedded list / table / kanban', Icon: TableChartIcon },
+};
+
+export function LayoutElementDraggable({ kind }: { kind: 'text' | 'display' | 'view' }) {
+    const meta = LAYOUT_ELEMENT_META[kind];
+    const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
+        id: `layout-element-${kind}`,
+        // Mark the payload kind so `handlePaletteDrop` can dispatch:
+        // - `type: 'element'` keeps the existing palette-element drop path.
+        // - `layoutElementKind` is the new branch discriminator.
+        data: { type: 'element', layoutElementKind: kind satisfies LayoutSlotElementVariantKey },
+    });
+    const { Icon, label, description } = meta;
+    return (
+        <Box
+            ref={setNodeRef}
+            {...attributes}
+            {...listeners}
+            sx={{
+                p: 1,
+                mb: 0.5,
+                border: '1px solid',
+                borderColor: 'divider',
+                borderRadius: 1,
+                cursor: 'grab',
+                opacity: isDragging ? 0.3 : 1,
+                bgcolor: 'background.paper',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1,
+                '&:hover': { borderColor: 'primary.light', bgcolor: 'action.hover' },
+                transition: 'all 0.15s ease',
+            }}
+        >
+            <Icon sx={{ fontSize: 16, color: 'text.secondary' }} />
+            <Box>
+                <Typography variant="subtitle2" sx={{ fontSize: '0.8rem' }}>{label}</Typography>
+                <Typography variant="caption" sx={{ color: 'text.secondary' }}>{description}</Typography>
             </Box>
         </Box>
     );

@@ -127,18 +127,11 @@ export function FormSync({
             for (const id of ids) {
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
-                // Emit Block shape. `el.fieldHid` is the placement target;
-                // ordinary fields use the `field` variant. Embedded-layout
-                // placements (hid starts with `LayoutEmbedded.`) re-route
-                // into the `embeddedLayout` variant so save / yml see the
-                // right path. Other variants (text/display/view) ride along
-                // once the placer surface emits them.
-                const element: ILayoutSlotElement = el.fieldHid.startsWith('LayoutEmbedded.')
-                    ? { embeddedLayout: { embeddedReference: el.fieldHid } }
-                    : { field: { fieldReference: el.fieldHid } };
+                // Placement carries the Block-shape element directly — same
+                // shape as `slot.element` on the wire. Pass through.
                 out.push({
                     slotId,
-                    element,
+                    element: el.element,
                     ...(el.widget ? { widget: el.widget } : {}),
                 });
             }

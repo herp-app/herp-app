@@ -27,7 +27,12 @@ import { collectTempCreatesToCancel } from '../save/cancelTempCreates';
 import LayoutChooser from './LayoutChooser';
 import { FieldsPalette } from '../field/FieldsPalette';
 import { FieldChip } from '../field/FieldChip';
-import type { PlacedField } from './placedField';
+import {
+    fieldPlacementElement,
+    placedFieldHid,
+    type PlacedField,
+} from './placedField';
+import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../../components/layout/elementUtils';
 import FieldEdit from '../field/FieldEdit';
 import { asSlotElementBlock } from '../../../../../components/layout/elementUtils';
 
@@ -214,7 +219,12 @@ export default function DocumentLayoutPreview({
         for (const slot of widgetSlots) {
             const sub = fieldsByHid[slot.element];
             const id = `placed-${++counter}`;
-            elements.push({ id, fieldHid: slot.element, label: sub?.label });
+            elements.push({
+                id,
+                element: fieldPlacementElement(slot.element),
+                ...(sub?.name ? { fieldName: sub.name } : {}),
+                label: sub?.label,
+            });
             (assignments[slot.slotId] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments };
@@ -309,9 +319,15 @@ function DocumentLayoutPreviewInner({
             : undefined;
         if (existingHid && fieldsByHid[existingHid]) {
             const placedId = `placed-${Math.floor(Math.random() * 1e9).toString(36)}`;
+            const field = fieldsByHid[existingHid];
             dispatch({
                 type: 'PLACED_SET',
-                element: { id: placedId, fieldHid: existingHid, label: fieldsByHid[existingHid].label },
+                element: {
+                    id: placedId,
+                    element: fieldPlacementElement(existingHid),
+                    ...(field?.name ? { fieldName: field.name } : {}),
+                    label: field?.label,
+                },
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
             return;
@@ -360,7 +376,12 @@ function DocumentLayoutPreviewInner({
             const placedId = `placed-${Math.floor(Math.random() * 1e9).toString(36)}`;
             dispatch({
                 type: 'PLACED_SET',
-                element: { id: placedId, fieldHid: tempHid, label: data.label },
+                element: {
+                    id: placedId,
+                    element: fieldPlacementElement(tempHid),
+                    fieldName: key,
+                    label: data.label,
+                },
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
         }
@@ -371,12 +392,15 @@ function DocumentLayoutPreviewInner({
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
-                renderElement={(el) => (
-                    <FieldChip
-                        placement={el}
-                        field={fieldsByHid[el.fieldHid]}
-                    />
-                )}
+                renderElement={(el) => {
+                    const fHid = placedFieldHid(el);
+                    return (
+                        <FieldChip
+                            placement={el}
+                            field={fHid ? fieldsByHid[fHid] : undefined}
+                        />
+                    );
+                }}
                 onPaletteDrop={handlePaletteDrop}
                 onPlacedDelete={(element) => {
                     // Cancel a *new* sub-field's create + any nested sub-resource
@@ -384,8 +408,11 @@ function DocumentLayoutPreviewInner({
                     // Existing (real-hid) fields aren't touched. The
                     // EmbeddedSubFieldsSync below picks up the cancellation on
                     // its next pass and removes the orphan entry from
-                    // `parent.fields[key]`.
-                    const toCancel = collectTempCreatesToCancel('field', element.fieldHid, getChanges());
+                    // `parent.fields[key]`. Only `field` variants can carry a
+                    // tempHid create here.
+                    const fHid = placedFieldHid(element);
+                    if (!fHid) return;
+                    const toCancel = collectTempCreatesToCancel('field', fHid, getChanges());
                     for (const { type, hid } of toCancel) {
                         pushChange({ type, op: { kind: 'delete', hid } });
                     }
@@ -587,7 +614,7 @@ function DocumentLayoutSync({
             for (const id of ids) {
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
-                out.push({ slotId, element: el.fieldHid });
+                out.push({ slotId, element: el.element });
             }
         }
         return out;

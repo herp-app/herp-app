@@ -179,6 +179,15 @@ export default function tenantSystemConfiguration() {
                 {
                     layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
                     slots: [
+                        {
+                            element: {
+                                text: {
+                                    body: "## About tenants\n\nA **tenant** is the top-level account container in herp. Every record — entities, fields, forms, displays, content — lives under exactly one tenant. Use the fields on the right to set the tenant's identifier, display name, timezone, language, and base currency. Most of these are referenced by reports, exports, and locale-aware widgets across the system.",
+                                    wrapper: "card",
+                                },
+                            },
+                            slotId: "left",
+                        },
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a1" } }, slotId: "middle" },
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a2" } }, slotId: "middle" },
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a3" } }, slotId: "middle" },

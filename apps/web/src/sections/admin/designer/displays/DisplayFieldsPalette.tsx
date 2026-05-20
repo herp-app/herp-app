@@ -3,9 +3,9 @@ import { Box, InputAdornment, TextField, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useMemo, useState } from 'react';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
-import { FieldDraggable } from '../_shared/field/FieldDraggables';
+import { FieldDraggable, LayoutElementDraggable } from '../_shared/field/FieldDraggables';
 import { matchesSearch, sortByLabel } from '../_shared/field/paletteHelpers';
-import type { PlacedField } from '../_shared/layout/placedField';
+import { placedReferenceHid, type PlacedField } from '../_shared/layout/placedField';
 
 /** Left-sidebar palette for the DisplayDesigner. Only existing entity fields —
  *  displays don't create new fields. Filters out fields already placed in the
@@ -13,10 +13,14 @@ import type { PlacedField } from '../_shared/layout/placedField';
 export function DisplayFieldsPalette({ fields }: { fields: IField[] }) {
     const [search, setSearch] = useState('');
     const placer = useElementPlacer<PlacedField>();
-    const placedHids = useMemo(
-        () => new Set(placer.state.elements.map((e) => e.fieldHid)),
-        [placer.state.elements],
-    );
+    const placedHids = useMemo(() => {
+        const out = new Set<string>();
+        for (const e of placer.state.elements) {
+            const h = placedReferenceHid(e);
+            if (h) out.add(h);
+        }
+        return out;
+    }, [placer.state.elements]);
     const visible = useMemo(
         () => sortByLabel(
             fields
@@ -59,6 +63,15 @@ export function DisplayFieldsPalette({ fields }: { fields: IField[] }) {
                     const fHid = String(field._hid);
                     return <FieldDraggable key={fHid} field={field} />;
                 })}
+
+                {/* Standalone layout elements — always available regardless
+                    of entity context. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */}
+                <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
+                    Layout Elements
+                </Typography>
+                <LayoutElementDraggable kind="text" />
+                <LayoutElementDraggable kind="display" />
+                <LayoutElementDraggable kind="view" />
             </Box>
         </Box>
     );
