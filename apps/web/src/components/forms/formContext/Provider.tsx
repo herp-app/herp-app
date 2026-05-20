@@ -41,11 +41,11 @@ function computeHidSignature(props: FormProviderProps): string {
     const schemaSig = Object.entries(props.schema)
         .map(([k, f]) => `${k}:${hidStr(f._hid)}`)
         .join('|');
-    // `slot.element` is now a Block (one variant key set). Use the
-    // reference-hid getter to extract the placement target across variants;
-    // legacy hid-string / `{_hid}` shapes route through the same helper.
+    // `slot.element` is a Block (one variant key set). The helper extracts
+    // the placement target's reference hid regardless of which variant is
+    // active.
     const layoutSig = (props.layouts?.[0]?.slots ?? [])
-        .map((s) => `${s.slotId}:${getSlotReferenceHid(s.element) ?? hidStr(s.element)}`)
+        .map((s) => `${s.slotId}:${getSlotReferenceHid(s.element) ?? ''}`)
         .join('|');
     return `${schemaSig}::${layoutSig}`;
 }
@@ -67,9 +67,8 @@ function buildFormState(props: FormProviderProps) {
         for (const slot of mainLayout.slots) {
             if (!slot.element) continue;
             // Block shape: pull the placement target's reference-hid out via
-            // the variant-aware helper. Falls back to the raw `hidKey` for
-            // not-yet-migrated legacy values so the cut-over stays safe.
-            const elementHid = getSlotReferenceHid(slot.element) ?? hidKey(slot.element);
+            // the variant-aware helper.
+            const elementHid = getSlotReferenceHid(slot.element);
             if (!elementHid) continue;
             for (const [fieldName, field] of Object.entries(props.schema)) {
                 if (hidKey(field._hid) === elementHid) {

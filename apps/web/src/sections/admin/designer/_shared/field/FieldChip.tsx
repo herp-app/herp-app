@@ -8,6 +8,7 @@ import { useSelection } from '../SelectionContext';
 import { PreviewSlot } from './FieldPreview';
 import { isEmbeddedHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
 import { useDesignerMode } from '../state/designerMode.atom';
+import useConfiguration from '../../../../../utils/useConfiguration';
 
 /**
  * Canvas rendering of a placed field: a real widget preview through
@@ -75,9 +76,27 @@ export function FieldChip({
         );
     }
 
+    // Cross-entity reuse path: when a field is dropped from the advanced
+    // palette and belongs to a different entity, the host's `fieldsByHid`
+    // (built from the current `form.entity.fields`) has no entry for it
+    // until the entity-update lands AND a save+reload happens. To keep the
+    // canvas chip useful in flight, fetch the field directly when no
+    // `loadedField` was provided. Skipped for tempHids / sim-hids — those
+    // only exist in DesignerSave and `useResolvedField` resolves them via
+    // the change-set anyway.
+    const shouldFetchField = !loadedField
+        && !!placement.fieldHid
+        && !placement.fieldHid.startsWith('__tmp_')
+        && !placement.fieldHid.startsWith('__sim_')
+        && !isEmbeddedHid(placement.fieldHid);
+    const fetchedField = useConfiguration<IField>(
+        shouldFetchField ? `/fields/${placement.fieldHid}` : undefined,
+    );
+    const loadedFallback = loadedField ?? fetchedField.data ?? undefined;
+
     // Resolve the field via the unified resolver — change-set, saved
-    // snapshot, then the embedded `loadedField` fallback (`useResolved.ts`).
-    const fieldRaw = useResolvedField(placement.fieldHid, loadedField);
+    // snapshot, then the embedded `loadedFallback` (`useResolved.ts`).
+    const fieldRaw = useResolvedField(placement.fieldHid, loadedFallback);
 
     // Resolve the widget for the current mode. Priority: per-placement
     // override (`placement.widget`, set via PlacementWidgetChooserButton

@@ -1,5 +1,4 @@
 import {
-    legacySlotElementToBlock,
     slotElementVariantKey,
     type HerpId,
     type ILayoutSlotElement,
@@ -18,22 +17,19 @@ function refToHid(ref: HerpId | undefined): string | undefined {
 }
 
 /**
- * Block-shape access helpers for `ILayoutSlotMapping.element`. Every read site
- * goes through here so the legacy hid-string / `{ _hid }` shapes stay confined
- * to a single normalization layer — the rest of the code only ever sees an
- * `ILayoutSlotElement` (one variant key set). When the yml migration ships,
- * the fallback inside `legacySlotElementToBlock` becomes a no-op and these
- * helpers stay unchanged.
+ * Block-shape access helpers for `ILayoutSlotMapping.element`. After the
+ * cut-over (notes/STANDALONE_LAYOUT_ELEMENTS.md § Migration plan) `element`
+ * is always already in Block shape, so this is now a thin type-narrowed
+ * pass-through. Kept as a single read entry-point so future enrichments
+ * (extra defensive coercion, telemetry, …) only need one touch point.
  */
 export function asSlotElementBlock(
     element: ILayoutSlotMapping['element'] | undefined,
 ): ILayoutSlotElement {
-    if (!element) return {};
-    return legacySlotElementToBlock(element);
+    return element ?? {};
 }
 
-/** Variant key of a slot element, or `undefined` for an empty / unrecognised
- *  shape. Reads through `asSlotElementBlock` so legacy values resolve too. */
+/** Variant key of a slot element, or `undefined` for an empty shape. */
 export function getSlotElementKind(
     element: ILayoutSlotMapping['element'] | undefined,
 ): LayoutSlotElementVariantKey | undefined {
@@ -60,7 +56,7 @@ export function getSlotEmbeddedHid(
  * regardless of variant: `fieldReference` / `embeddedReference` /
  * `displayReference` / `viewReference`. Text variants have no reference and
  * return `undefined`. Used by code paths that only need "what hid identifies
- * this slot" (e.g. legacy save-path reference collection, slot-id dedupe).
+ * this slot" (e.g. slot-id dedupe, form-schema computation from layout).
  */
 export function getSlotReferenceHid(
     element: ILayoutSlotMapping['element'] | undefined,

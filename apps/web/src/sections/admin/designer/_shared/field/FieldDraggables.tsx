@@ -4,8 +4,10 @@ import WebIcon from '@mui/icons-material/Web';
 import { useDraggable } from '@dnd-kit/core';
 import type { EmbeddedLayout } from '../layout/placedField';
 
-/** Existing entity-field card. Drag data: `{ type:'element', fieldHid, label }`.
- *  Default placement path in `FormDesigner.handlePaletteDrop` consumes it. */
+/** Existing entity-field card. Drag data: `{ type:'element', fieldHid,
+ *  fieldName, label }`. Default placement path in `FormDesigner.handlePaletteDrop`
+ *  consumes it. `fieldName` is needed to key the field into `entity.fields`
+ *  when the drop targets a form whose entity doesn't yet reference it. */
 export function FieldDraggable({ field, disabled = false }: {
     field: IField;
     disabled?: boolean;
@@ -13,7 +15,7 @@ export function FieldDraggable({ field, disabled = false }: {
     const fHid = String(field._hid);
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
         id: `existing-field-${fHid}`,
-        data: { type: 'element', fieldHid: fHid, label: field.label },
+        data: { type: 'element', fieldHid: fHid, fieldName: field.name, label: field.label },
         disabled,
     });
     return (

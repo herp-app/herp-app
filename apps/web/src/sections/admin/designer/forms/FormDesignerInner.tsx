@@ -20,7 +20,6 @@ import type { EmbeddedLayout, PlacedField } from '../_shared/layout/placedField'
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
-import { asSlotElementBlock as slotElementBlock } from '../../../../components/layout/elementUtils';
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -254,7 +253,7 @@ export function FormDesignerInner({
             const placedId = `placed-new-${++placedCounterRef.current}`;
             dispatch({
                 type: 'PLACED_SET',
-                element: { id: placedId, fieldHid: tempHid, label: newField.label },
+                element: { id: placedId, fieldHid: tempHid, fieldName: newField.name, label: newField.label },
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });
 
@@ -267,9 +266,19 @@ export function FormDesignerInner({
             return;
         }
 
-        // Existing field — default placement (create new placed element from
-        // activeData payload, assign to slot at the given index).
-        const id = `placed-${++placedCounterRef.current}`;
+        // Existing field — default placement. The entity-fields sync runs as
+        // a side effect (EntityFieldsSync) and ensures `entity.fields` is
+        // keyed by every placed field's name, including cross-entity reuses
+        // dropped via advanced mode. We just attach `fieldName` to the
+        // placement so the sync has it without needing a separate lookup.
+        //
+        // Prefix `placed-existing-` to avoid id collisions with the saved-
+        // layout seed loop (which also produces `placed-N` ids from its own
+        // counter). Without this disambiguation the first existing-field
+        // drop's `placed-1` collides with the first seeded placement and
+        // PLACED_SET upserts it out of state — silently deleting the
+        // already-placed field.
+        const id = `placed-existing-${++placedCounterRef.current}`;
         const { type: _t, isNew: _n, fieldType: _ft, isEmbedded: _ie, embeddedHid: _eh, ...rest } = activeData;
         dispatch({
             type: 'PLACED_SET',
@@ -288,15 +297,15 @@ export function FormDesignerInner({
 
         let counter = 0;
         for (const slot of mainConfig.slots) {
-            // Block shape with legacy hid-string fallback. Field placements
-            // use `.field.fieldReference`; embedded-layout placements use
-            // `.embeddedLayout.embeddedReference` (still keyed into the
-            // placer state by hid for now — see PlacedField type). Anything
-            // unrecognised (text/display/view, or empty) drops the slot —
-            // matches the renderer's behaviour.
-            const block = slotElementBlock(slot.element);
-            const ref = block.field?.fieldReference
-                ?? block.embeddedLayout?.embeddedReference;
+            // Block shape. Field placements use `.field.fieldReference`;
+            // embedded-layout placements use `.embeddedLayout.embeddedReference`
+            // (still keyed into the placer state by hid for now — see
+            // PlacedField type). Anything unrecognised (text/display/view, or
+            // empty) drops the slot — matches the renderer's behaviour.
+            // `*Reference` arrives as a hid string OR a depth-1-populated
+            // `{_hid, …}` object from the API; handle both.
+            const ref = slot.element.field?.fieldReference
+                ?? slot.element.embeddedLayout?.embeddedReference;
             const fieldHid = typeof ref === 'string'
                 ? ref
                 : ref && typeof ref === 'object' && '_hid' in ref
@@ -319,6 +328,7 @@ export function FormDesignerInner({
             elements.push({
                 id,
                 fieldHid,
+                ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label ?? embedded?.label,
                 ...(widgetHid ? { widget: widgetHid } : {}),
             });

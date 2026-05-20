@@ -471,7 +471,9 @@ function buildFieldEditLayout(schema: ISchema, designerMode: DesignerMode, hasPl
                 },
             },
         });
-        for (const name of available) slots.push({ slotId, element: hidByName[name] });
+        for (const name of available) {
+            slots.push({ slotId, element: { field: { fieldReference: hidByName[name] } } });
+        }
     };
 
     const pushCollapse = (slotId: string, title: string, fieldNames: readonly string[]) => {
@@ -492,7 +494,9 @@ function buildFieldEditLayout(schema: ISchema, designerMode: DesignerMode, hasPl
                 },
             },
         });
-        for (const name of available) slots.push({ slotId, element: hidByName[name] });
+        for (const name of available) {
+            slots.push({ slotId, element: { field: { fieldReference: hidByName[name] } } });
+        }
     };
 
     const identityFields = getIdentityFields(designerMode);

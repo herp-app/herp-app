@@ -116,14 +116,22 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
     // makes the rewrite resilient to that classification glitch.
     inputWidget: [
         { path: 'configuration.layout.layout', refType: 'layout' },
-        { path: 'configuration.layout.slots[].element', refType: 'field' },
+        // Block-shape slot element — one variant key set per slot. Same
+        // path scheme as the top-level form/display layouts (see below).
+        { path: 'configuration.layout.slots[].element.field.fieldReference', refType: 'field' },
+        { path: 'configuration.layout.slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
+        { path: 'configuration.layout.slots[].element.display.displayReference', refType: 'display' },
+        { path: 'configuration.layout.slots[].element.view.viewReference', refType: 'view' },
         { path: 'configuration.layout.slots[].widget', refType: 'inputWidget' },
         { path: 'configuration.variants[].element', refType: 'field' },
         { path: 'configuration.variants[].widget', refType: 'displayWidget' },
     ],
     displayWidget: [
         { path: 'configuration.layout.layout', refType: 'layout' },
-        { path: 'configuration.layout.slots[].element', refType: 'field' },
+        { path: 'configuration.layout.slots[].element.field.fieldReference', refType: 'field' },
+        { path: 'configuration.layout.slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
+        { path: 'configuration.layout.slots[].element.display.displayReference', refType: 'display' },
+        { path: 'configuration.layout.slots[].element.view.viewReference', refType: 'view' },
         { path: 'configuration.layout.slots[].widget', refType: 'displayWidget' },
         // Per-variant widget overrides on DisplayBlockContent — `element`
         // is a block-variant field hid, `widget` the override widget hid.
@@ -158,13 +166,8 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layoutHid', refType: 'layout' },
         // Form-level layouts array: each `layout` is the layout doc's hid.
         { path: 'layouts[].layout', refType: 'layout' },
-        // Slot element references — new Block shape (one variant key sets
-        // its `*Reference` hid). The legacy `slots[].element` string-hid
-        // path stays as a transitional fallback so any not-yet-migrated
-        // yml still flows through tempHid rewriting; the yml migration
-        // (tools/migrate-layout-slot-elements.ts) drops the legacy path
-        // once all configs are converted. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
-        { path: 'layouts[].slots[].element', refType: 'field' },
+        // Block-shape slot element — one variant key sets its `*Reference`
+        // hid. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
         { path: 'layouts[].slots[].element.field.fieldReference', refType: 'field' },
         { path: 'layouts[].slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
         { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },
@@ -180,8 +183,6 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
     display: [
         { path: 'layoutHid', refType: 'layout' },
         { path: 'layouts[].layout', refType: 'layout' },
-        // Legacy + per-variant slot element refs — same rationale as for `form`.
-        { path: 'layouts[].slots[].element', refType: 'field' },
         { path: 'layouts[].slots[].element.field.fieldReference', refType: 'field' },
         { path: 'layouts[].slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
         { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },

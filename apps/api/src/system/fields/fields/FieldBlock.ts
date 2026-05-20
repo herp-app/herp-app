@@ -247,7 +247,6 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
             if (blockKey) {
                 if (!this._fields.fields[blockKey]) {
-                    console.log(this.path);
                     throw new ValidationError({
                         path: this._path, 
                         message: `The block ${blockKey} is not an option.`,

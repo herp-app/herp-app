@@ -1,4 +1,4 @@
-import type { IFieldDocument, IFieldsInputWidgetProps, IFieldWidget, ILayout, ISchema, IValues, LayoutField } from 'herp-types';
+import type { IFieldDocument, IFieldsInputWidgetProps, IFieldWidget, ILayout, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
 import { InputAdornment, Typography, Card, CardContent, Box, FormHelperText, styled } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import T from '../../../translation/Translation';
@@ -17,7 +17,7 @@ interface IFieldDocumentDefaultConfiguration extends IValues {
     disableCard?: boolean;
     layout?: {
         layout: string;
-        slots: Array<{ slotId: string; element: string }>;
+        slots: Array<ILayoutSlotMapping>;
     };
 }
 

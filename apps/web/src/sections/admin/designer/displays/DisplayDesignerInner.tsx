@@ -17,7 +17,6 @@ import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
-import { asSlotElementBlock as slotElementBlock } from '../../../../components/layout/elementUtils';
 
 const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
 
@@ -196,7 +195,10 @@ export function DisplayDesignerInner({
     ) => {
         const fieldHid = typeof activeData.fieldHid === 'string' ? activeData.fieldHid : undefined;
         if (!fieldHid) return;
-        const id = `placed-${++placedCounterRef.current}`;
+        // Prefix to avoid id collision with the saved-layout seed loop below
+        // (which also produces `placed-N` ids). See FormDesignerInner for the
+        // longer note.
+        const id = `placed-existing-${++placedCounterRef.current}`;
         dispatch({
             type: 'PLACED_SET',
             element: {
@@ -215,12 +217,10 @@ export function DisplayDesignerInner({
 
         let counter = 0;
         for (const slot of mainConfig.slots) {
-            // Block shape with legacy hid-string fallback. Display designer
-            // only renders `field` placements today; the renderer drops
-            // unrecognised variants. Mirrors FormDesignerInner.
-            const block = slotElementBlock(slot.element);
-            const ref = block.field?.fieldReference
-                ?? block.embeddedLayout?.embeddedReference;
+            // Block shape — same handling as FormDesignerInner. `*Reference`
+            // may arrive as a hid string or as a depth-1-populated object.
+            const ref = slot.element.field?.fieldReference
+                ?? slot.element.embeddedLayout?.embeddedReference;
             const fieldHid = typeof ref === 'string'
                 ? ref
                 : ref && typeof ref === 'object' && '_hid' in ref

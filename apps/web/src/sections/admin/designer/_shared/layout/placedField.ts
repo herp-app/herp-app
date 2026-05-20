@@ -3,6 +3,11 @@ import type { IPlacedElement } from './ElementPlacer';
 export interface PlacedField extends IPlacedElement {
     /** Hid of the entity field (or embedded layout) this placement references. */
     fieldHid: string;
+    /** The field's `name` at placement time. Used by `EntityFieldsSync` to
+     *  key the field into `entity.fields` for cross-entity reuse (advanced
+     *  mode drag of an existing field that belongs to a different entity)
+     *  and for resolving renames against the current entity mapping. */
+    fieldName?: string;
     /** Per-placement widget override (the surviving `slot.widget` mechanism
      *  after the `for` removal — see `notes/WIDGET_OVERRIDES_MIGRATION.md`).
      *  When set, the renderer uses this widget instead of the field's

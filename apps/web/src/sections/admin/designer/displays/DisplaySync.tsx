@@ -37,6 +37,10 @@ function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
     }) as IValues['layouts'];
 }
 
+/** Mirror of FormSync's element normalizer. The API populates each variant's
+ *  `*Reference` to depth 1 (embedded `{_hid, …}` object); collapse those back
+ *  to a bare hid string so the wire-shape compare against the in-memory
+ *  snapshot succeeds. */
 function normalizeElement(raw: unknown): ILayoutSlotElement {
     const block = asSlotElementBlock(raw as ILayoutSlotMapping['element']);
     const out: ILayoutSlotElement = {};

@@ -40,11 +40,25 @@ export function EntityFieldsSync({
         [placer.state.elements],
     );
 
-    // Latest name per top-level placed field-create. We keep the entity
-    // mapping in sync with the in-flight name; renames flow through the
-    // standalone `field:update` op which we collapse into the same map.
+    // Latest name per top-level placed field. Three sources, in priority:
+    //  1. `field:update` change op (live rename of an existing field).
+    //  2. `field:create` change op (a newly-dropped field that hasn't been
+    //     saved yet — its name lives only in the create op's data).
+    //  3. The placement's own `fieldName` (set by the palette drop handler
+    //     for cross-entity reuses where no field-change op exists, and by
+    //     the saved-layout seeder so existing entries keep their key when
+    //     unrelated field-change ops fire).
+    // Without (3), advanced-mode drops of an existing field never made it
+    // into `entity.fields` — the renderer then failed with "Field … not
+    // found in entity" and the save couldn't key the placement.
     const namesByHid = useMemo<Record<string, string>>(() => {
         const out: Record<string, string> = {};
+        // 3 first — placement-carried names. Lower-priority sources below
+        // overwrite where they have fresher data.
+        for (const el of placer.state.elements) {
+            if (!el.fieldHid || !el.fieldName) continue;
+            out[el.fieldHid] = el.fieldName;
+        }
         for (const change of allChanges) {
             if (change.type !== 'field') continue;
             const hid = change.op.kind === 'create'
@@ -56,7 +70,7 @@ export function EntityFieldsSync({
             if (name) out[hid] = name;
         }
         return out;
-    }, [allChanges, placedHids]);
+    }, [allChanges, placedHids, placer.state.elements]);
 
     const expectedEntityFields = useMemo<ISchema>(() => {
         const base = (form.entity.fields ?? {}) as ISchema;

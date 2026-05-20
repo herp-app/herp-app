@@ -45,8 +45,10 @@ function normalizeLoadedFormLayouts(form: IForm): IValues['layouts'] {
 }
 
 /** Normalize a single loaded `slot.element` into the wire Block shape used
- *  by `expectedFormData`. Each variant's `*Reference` is collapsed to a hid
- *  string so deep-equal against the in-memory snapshot succeeds. */
+ *  by `expectedFormData`. The API populates `*Reference` fields to depth 1,
+ *  so each variant's reference can arrive as an embedded `{_hid, label, …}`
+ *  object — collapse those back to a bare hid string so deep-equal against
+ *  the in-memory snapshot succeeds. */
 function normalizeElement(raw: unknown): ILayoutSlotElement {
     const block = asSlotElementBlock(raw as ILayoutSlotMapping['element']);
     const out: ILayoutSlotElement = {};

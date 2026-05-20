@@ -143,70 +143,38 @@ export interface ILayoutSlotElement {
 export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
 
 /**
- * Slot mapping. `element` accepts both shapes during the cut-over:
- *  - **New (target)**: `ILayoutSlotElement` — one variant key set.
- *  - **Legacy (transitional)**: a bare hid string (or hid-wrapper object).
- *    Readers should normalize via `legacySlotElementToBlock()` so the rest
- *    of the pipeline only sees the Block shape. The transitional union
- *    drops after the auto-promote phase finishes (see STANDALONE_LAYOUT_ELEMENTS.md
- *    § Migration plan).
+ * Slot mapping. `element` is the Block-shape discriminated union — exactly
+ * one variant key set (`field` / `embeddedLayout` / `text` / `display` /
+ * `view`). The legacy hid-string / `{ _hid }` shape was supported during the
+ * cut-over but dropped once all ymls finished migration (see
+ * notes/STANDALONE_LAYOUT_ELEMENTS.md § Migration plan).
+ *
+ * Note: each variant's `*Reference` field can still arrive as a populated
+ * object (`{ _hid, label, ... }`) when the API populates references to
+ * depth 1 — that's normal runtime behaviour, not legacy. Readers should
+ * coerce via `getHid()` / equivalent at the point of use.
  *
  * `widget` is the orthogonal per-placement widget override (only meaningful
  * when `element.field` is set).
  */
 export interface ILayoutSlotMapping {
     slotId: string;
-    element: ILayoutSlotElement | HerpId | IValues;
+    element: ILayoutSlotElement;
     widget?: any;
 }
 
 /** Inspect a slot-mapping element value and return its variant key. Returns
- *  undefined for the legacy hid-string shape — caller is responsible for
- *  routing legacy values through `legacySlotElementToBlock` first. */
+ *  undefined for an empty / unrecognised shape. */
 export function slotElementVariantKey(
-    element: ILayoutSlotMapping["element"],
+    element: ILayoutSlotMapping["element"] | undefined,
 ): LayoutSlotElementVariantKey | undefined {
     if (!element || typeof element !== "object") return undefined;
-    if ((element as ILayoutSlotElement).field) return "field";
-    if ((element as ILayoutSlotElement).embeddedLayout) return "embeddedLayout";
-    if ((element as ILayoutSlotElement).text) return "text";
-    if ((element as ILayoutSlotElement).display) return "display";
-    if ((element as ILayoutSlotElement).view) return "view";
+    if (element.field) return "field";
+    if (element.embeddedLayout) return "embeddedLayout";
+    if (element.text) return "text";
+    if (element.display) return "display";
+    if (element.view) return "view";
     return undefined;
-}
-
-/**
- * Migrate a legacy `slot.element` value (string hid or `{ _hid }` wrapper)
- * into the new Block shape. The dispatch follows the historical prefix
- * scheme: `LayoutEmbedded.*` → `embeddedLayout` variant, anything else
- * (`Field__*` and the rest) → `field` variant. Used by both the one-shot
- * yml transformation script and the time-boxed backwards-compat reader
- * layer in the yml loader.
- */
-export function legacySlotElementToBlock(
-    element: ILayoutSlotMapping["element"],
-): ILayoutSlotElement {
-    // Already migrated — short-circuit. Pass-through preserves any
-    // already-typed extras (wrapper config etc.).
-    if (slotElementVariantKey(element)) {
-        return element as ILayoutSlotElement;
-    }
-    let hid: string | undefined;
-    if (typeof element === "string") {
-        hid = element;
-    } else if (element && typeof element === "object" && "_hid" in element) {
-        const inner = (element as { _hid: unknown })._hid;
-        hid = typeof inner === "string" ? inner : inner != null ? String(inner) : undefined;
-    }
-    if (!hid) {
-        // Unrecognized shape — emit an empty block; the renderer will skip
-        // the slot. Caller logs / surfaces this if it cares.
-        return {};
-    }
-    if (hid.startsWith("LayoutEmbedded.")) {
-        return { embeddedLayout: { embeddedReference: hid } };
-    }
-    return { field: { fieldReference: hid } };
 }
 
 export interface ILayoutConfiguration {

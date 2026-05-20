@@ -1,4 +1,4 @@
-import type { DisplayLabelMode, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ILayout, ISchema, IValues, LayoutField } from 'herp-types';
+import type { DisplayLabelMode, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ILayout, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
 import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -10,7 +10,7 @@ interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     layout?: {
         layout: string;
-        slots: Array<{ slotId: string; element: string }>;
+        slots: Array<ILayoutSlotMapping>;
     };
 }
 
