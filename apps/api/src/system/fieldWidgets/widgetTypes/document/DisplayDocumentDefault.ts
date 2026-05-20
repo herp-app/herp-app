@@ -1,5 +1,6 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 import widgetPreset from "../widgetPresets.js";
+import { buildSlotElementField } from "../../../layout/slotElementSchema.js";
 
 const DisplayDocumentDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.627ccec6bfd48e67365264fe",
@@ -54,13 +55,18 @@ const DisplayDocumentDefault: IFieldWidgetType = {
                                 name: "slotId",
                                 label: "Slot ID",
                             },
-                            element: {
-                                _hid: "Field__string.627ccec6bfd48e6736526506",
+                            // Block-shape element (`field`/`embeddedLayout`/…).
+                            // Same schema as top-level layouts; see notes/STANDALONE_LAYOUT_ELEMENTS.md.
+                            element: buildSlotElementField({ hid: "Field__block.627ccec6bfd48e6736526506" }),
+                            widget: {
+                                _hid: "Field__reference.627ccec6bfd48e6736526507",
                                 type: "field",
-                                fieldType: "string",
+                                fieldType: "reference",
                                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: "element",
-                                label: "Element",
+                                name: "widget",
+                                label: "Widget",
+                                optional: true,
+                                reference: { type: "FieldWidget" },
                             },
                         },
                     },

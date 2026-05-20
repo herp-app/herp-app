@@ -1,0 +1,126 @@
+import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
+import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
+import type { IFieldReference } from "../fields/fields/FieldReference.js";
+import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
+import type { IFieldString } from "../fields/fields/FieldString.js";
+
+/**
+ * The set of `Field__*` polymorphic targets accepted by the `field` variant's
+ * `fieldReference`. Mirrors the field implementations exported from
+ * `fields/fields/index.ts`.
+ *
+ * Inlined deliberately: this module is imported at module-init time by
+ * `DisplayDocumentDefault` / `InputDocumentDefault` (their widget configs are
+ * top-level consts), and importing the runtime `fields` array creates a
+ * circular dependency through the Field*.ts class chain that leaves the array
+ * `undefined` when `buildSlotElementField()` runs. Hardcoding sidesteps the
+ * bootstrap ordering entirely. If a new field type is added, append it here.
+ */
+const FIELD_TYPES = [
+    "boolean", "string", "document", "multiple", "schema", "date", "number",
+    "block", "enumeration", "password", "serial", "hid", "reference",
+    "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
+] as const;
+
+/**
+ * Shared schema factory for `ILayoutSlotElement` — the Block-shape discriminated
+ * union (`field` / `embeddedLayout` / `text` / `display` / `view`) introduced
+ * by notes/STANDALONE_LAYOUT_ELEMENTS.md.
+ *
+ * Three call sites need the same shape:
+ *   1. LayoutSystemConfigurations — the top-level `layouts[].slots[].element`
+ *      consumed by Form / Display documents.
+ *   2. InputDocumentDefault — widget configuration for FieldDocument inputs
+ *      that carry a nested layout (`configuration.layout.slots[].element`).
+ *   3. DisplayDocumentDefault — same as (2) for display widgets.
+ *
+ * Co-locating the definition prevents the three from drifting and ensures any
+ * future variant addition (text/display/view enrichments) lands everywhere at
+ * once. Each call site passes an explicit `_hid` so re-running the schema build
+ * stays deterministic across restarts.
+ */
+const B = "Bundle.60225c7f7b6d3248e45a5f00";
+
+const wrapperField = {
+    type: "field" as const, fieldType: "enumeration" as const, bundle: B,
+    name: "wrapper", label: "Wrapper", optional: true,
+    items: { card: "Card", plain: "Plain", none: "None" },
+};
+
+export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
+    const anyFieldReference: IFieldReferenceMultiple = {
+        type: "field",
+        fieldType: "referenceMultiple",
+        bundle: B,
+        name: "fieldReference",
+        label: "Field",
+        references: FIELD_TYPES.map(t => ({ type: "Field__" + t })),
+    };
+    return {
+        _hid: opts.hid,
+        type: "field",
+        fieldType: "block",
+        bundle: B,
+        name: "element",
+        label: "Element",
+        fields: {
+            field: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementField", label: "Field placement",
+                fields: {
+                    fieldReference: { ...anyFieldReference },
+                    wrapper: { ...wrapperField },
+                },
+            } as IFieldDocument,
+            embeddedLayout: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementEmbeddedLayout", label: "Embedded layout",
+                fields: {
+                    embeddedReference: {
+                        type: "field", fieldType: "reference", bundle: B,
+                        name: "embeddedReference", label: "Embedded layout",
+                        reference: { type: "LayoutEmbedded" },
+                    } as IFieldReference,
+                },
+            } as IFieldDocument,
+            text: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementText", label: "Text",
+                fields: {
+                    body: {
+                        type: "field", fieldType: "string", bundle: B,
+                        name: "body", label: "Body",
+                    } as IFieldString,
+                    wrapper: { ...wrapperField },
+                },
+            } as IFieldDocument,
+            display: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementDisplay", label: "Display reference",
+                fields: {
+                    displayReference: {
+                        type: "field", fieldType: "reference", bundle: B,
+                        name: "displayReference", label: "Display",
+                        reference: { type: "Display" },
+                    } as IFieldReference,
+                    contentId: {
+                        type: "field", fieldType: "string", bundle: B,
+                        name: "contentId", label: "Content ID",
+                    } as IFieldString,
+                    wrapper: { ...wrapperField },
+                },
+            } as IFieldDocument,
+            view: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementView", label: "View reference",
+                fields: {
+                    viewReference: {
+                        type: "field", fieldType: "reference", bundle: B,
+                        name: "viewReference", label: "View",
+                        reference: { type: "View" },
+                    } as IFieldReference,
+                },
+            } as IFieldDocument,
+        },
+    };
+}

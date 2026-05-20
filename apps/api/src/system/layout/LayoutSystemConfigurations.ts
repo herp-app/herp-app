@@ -1,30 +1,19 @@
 import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
-import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
-import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { ILayout } from "./Layout.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import fields from "../fields/fields/index.js";
+import { buildSlotElementField } from "./slotElementSchema.js";
 
 
 export default function layoutSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();
 
-    // A Element Field to reference all elements that can be placed into slots
-    const element: IFieldReferenceMultiple = {
-            _hid: "Field__referenceMultiple.708297ce48c577cbe7afae02",
-            type: "field",
-            fieldType: "referenceMultiple",
-            name: "element",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            label: "Element",
-            references: [
-                ...fields.map(instance => ({type: "Field__" + instance.fieldType})),
-                {type: "LayoutEmbedded"},
-            ],
-        };
+    // The slot element — see notes/STANDALONE_LAYOUT_ELEMENTS.md. Shared
+    // factory keeps the InputDocumentDefault / DisplayDocumentDefault widget
+    // schemas in lock-step with the form/display `layouts[].slots[].element`.
+    const element = buildSlotElementField({ hid: "Field__block.708297ce48c577cbe7afae02" });
 
     // A Layout Field - can be used everywhere a layout is needed
     sysConf.setSystemRelevantConfiguration({
@@ -55,10 +44,6 @@ export default function layoutSystemConfiguration () {
                             type: "Layout",
                         }
                     } as IFieldReference,
-                    for: {
-                        ...element,
-                        optional: true,
-                    },
                     slots: {
                         _hid: "Field__multiple.708280a576cf9ac510a5b035",
                         type: "field",

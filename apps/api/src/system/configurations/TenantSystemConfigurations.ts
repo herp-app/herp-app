@@ -179,11 +179,11 @@ export default function tenantSystemConfiguration() {
                 {
                     layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
                     slots: [
-                        { element: "Field__string.69f0e00100000000000000a1", slotId: "middle" },
-                        { element: "Field__string.69f0e00100000000000000a2", slotId: "middle" },
-                        { element: "Field__string.69f0e00100000000000000a3", slotId: "middle" },
-                        { element: "Field__string.69f0e00100000000000000a4", slotId: "middle" },
-                        { element: "Field__string.69f0e00100000000000000a5", slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a1" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a2" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a3" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a4" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a5" } }, slotId: "middle" },
                     ],
                 },
             ],

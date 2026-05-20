@@ -170,17 +170,17 @@ export default function userApiKeysSystemConfiguration() {
                     slots: [
                         // label field
                         {
-                            element: sysConf.getHid("field", "system", "label"),
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "label") } },
                             slotId: "middle"
                         },
                         // secret
                         {
-                            element: sysConf.getHid("field", "system", "userApiKeysSecret"),
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "userApiKeysSecret") } },
                             slotId: "middle"
                         },
                         // user field
                         {
-                            element: "Field__reference.6075957b7867c07d94d7c841",
+                            element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } },
                             slotId: "middle"
                         }
                     ]

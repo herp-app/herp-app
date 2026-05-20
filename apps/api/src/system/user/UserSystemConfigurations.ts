@@ -359,37 +359,37 @@ export default function userSystemConfiguration() {
                     slots: [
                         // real name field
                         {
-                            element: "Field__string.613731682a4f572e33758d22",
+                            element: { field: { fieldReference: "Field__string.613731682a4f572e33758d22" } },
                             slotId: "middle"
                         },
                         // username field
                         {
-                            element: "Field__string.61372d863a3ab42bcec801a5",
+                            element: { field: { fieldReference: "Field__string.61372d863a3ab42bcec801a5" } },
                             slotId: "middle"
                         },
                         // email field
                         {
-                            element: "Field__string.607440215a461512f98b1a3c",
+                            element: { field: { fieldReference: "Field__string.607440215a461512f98b1a3c" } },
                             slotId: "middle"
                         },
                         // email password
                         {
-                            element: "Field__password.60744519c1ee1614c73199e6",
+                            element: { field: { fieldReference: "Field__password.60744519c1ee1614c73199e6" } },
                             slotId: "middle"
                         },
                         // language
                         {
-                            element: "Field__enumeration.60744674d910fa1620a17eb7",
+                            element: { field: { fieldReference: "Field__enumeration.60744674d910fa1620a17eb7" } },
                             slotId: "middle"
                         },
                         // userType
                         {
-                            element: "Field__multiple.69efd80100000000000000a2",
+                            element: { field: { fieldReference: "Field__multiple.69efd80100000000000000a2" } },
                             slotId: "middle"
                         },
                         // roles
                         {
-                            element: "Field__multiple.607445fcb2cf1a15b3ca6daa",
+                            element: { field: { fieldReference: "Field__multiple.607445fcb2cf1a15b3ca6daa" } },
                             slotId: "middle"
                         },
                     ]
