@@ -17,6 +17,7 @@ import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
+import { asSlotElementBlock as slotElementBlock } from '../../../../components/layout/elementUtils';
 
 const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
 
@@ -214,9 +215,17 @@ export function DisplayDesignerInner({
 
         let counter = 0;
         for (const slot of mainConfig.slots) {
-            const fieldHid = typeof slot.element === 'object'
-                ? String((slot.element as { _hid?: unknown })._hid ?? '')
-                : String(slot.element ?? '');
+            // Block shape with legacy hid-string fallback. Display designer
+            // only renders `field` placements today; the renderer drops
+            // unrecognised variants. Mirrors FormDesignerInner.
+            const block = slotElementBlock(slot.element);
+            const ref = block.field?.fieldReference
+                ?? block.embeddedLayout?.embeddedReference;
+            const fieldHid = typeof ref === 'string'
+                ? ref
+                : ref && typeof ref === 'object' && '_hid' in ref
+                    ? String((ref as { _hid?: unknown })._hid ?? '')
+                    : '';
             if (!fieldHid) continue;
             const field = fieldsByHid[fieldHid];
             const id = `placed-${++counter}`;

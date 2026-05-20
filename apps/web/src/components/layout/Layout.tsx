@@ -4,6 +4,7 @@ import LayoutRegion from './LayoutRegion';
 import LayoutEmbedded from '../layout/LayoutEmbedded';
 import { getHid } from '../../utils/helper';
 import HtmlComment from '../../utils/HtmlComment';
+import { getSlotElementKind, getSlotEmbeddedHid, getSlotFieldHid } from './elementUtils';
 
 type Props = {
     elements: Array<ILayoutElement>;
@@ -18,25 +19,37 @@ function buildSlotMap(
     const map = new Map<string, React.ReactNode[]>();
 
     for (const slot of config.slots) {
-        const slotHid = getHid(slot.element);
+        // Normalize to Block shape; legacy hid-string values pass through
+        // `legacySlotElementToBlock` inside the helpers.
+        const kind = getSlotElementKind(slot.element);
 
-        // Embedded layouts
-        if (slotHid.startsWith('LayoutEmbedded')) {
+        if (kind === 'embeddedLayout') {
+            const embeddedHid = getSlotEmbeddedHid(slot.element);
+            if (!embeddedHid) continue;
             const arr = map.get(slot.slotId) ?? [];
-            arr.push(<LayoutEmbedded key={slotHid} configurationId={slotHid} />);
+            arr.push(<LayoutEmbedded key={embeddedHid} configurationId={embeddedHid} />);
             map.set(slot.slotId, arr);
             continue;
         }
 
-        const match = elements.find(el => getHid(el.hid) === slotHid);
-        if (match) {
-            const component = slot.widget
-                ? { ...match.component, props: { ...match.component.props, widget: { ...slot.widget } } }
-                : match.component;
-            const arr = map.get(slot.slotId) ?? [];
-            arr.push(<React.Fragment key={match.key ?? slotHid}>{component}</React.Fragment>);
-            map.set(slot.slotId, arr);
+        if (kind === 'field') {
+            const fieldHid = getSlotFieldHid(slot.element);
+            if (!fieldHid) continue;
+            const match = elements.find(el => getHid(el.hid) === fieldHid);
+            if (match) {
+                const component = slot.widget
+                    ? { ...match.component, props: { ...match.component.props, widget: { ...slot.widget } } }
+                    : match.component;
+                const arr = map.get(slot.slotId) ?? [];
+                arr.push(<React.Fragment key={match.key ?? fieldHid}>{component}</React.Fragment>);
+                map.set(slot.slotId, arr);
+            }
+            continue;
         }
+
+        // text / display / view kinds: not yet implemented in the renderer.
+        // Empty / unrecognised variants drop the slot silently — matches the
+        // legacy renderer's behaviour when a hid didn't resolve.
     }
 
     // Convert arrays to fragments

@@ -20,6 +20,7 @@ import type { EmbeddedLayout, PlacedField } from '../_shared/layout/placedField'
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
+import { asSlotElementBlock as slotElementBlock } from '../../../../components/layout/elementUtils';
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -287,9 +288,20 @@ export function FormDesignerInner({
 
         let counter = 0;
         for (const slot of mainConfig.slots) {
-            const fieldHid = typeof slot.element === 'object'
-                ? String((slot.element as { _hid?: unknown })._hid ?? '')
-                : String(slot.element ?? '');
+            // Block shape with legacy hid-string fallback. Field placements
+            // use `.field.fieldReference`; embedded-layout placements use
+            // `.embeddedLayout.embeddedReference` (still keyed into the
+            // placer state by hid for now — see PlacedField type). Anything
+            // unrecognised (text/display/view, or empty) drops the slot —
+            // matches the renderer's behaviour.
+            const block = slotElementBlock(slot.element);
+            const ref = block.field?.fieldReference
+                ?? block.embeddedLayout?.embeddedReference;
+            const fieldHid = typeof ref === 'string'
+                ? ref
+                : ref && typeof ref === 'object' && '_hid' in ref
+                    ? String((ref as { _hid?: unknown })._hid ?? '')
+                    : '';
             if (!fieldHid) continue;
             const field = fieldsByHid[fieldHid];
             const embedded = embeddedByHid[fieldHid];

@@ -29,6 +29,7 @@ import { FieldsPalette } from '../field/FieldsPalette';
 import { FieldChip } from '../field/FieldChip';
 import type { PlacedField } from './placedField';
 import FieldEdit from '../field/FieldEdit';
+import { asSlotElementBlock } from '../../../../../components/layout/elementUtils';
 
 /**
  * Layout-aware preview for layout-capable widgets (FieldDocumentDefault and
@@ -185,16 +186,24 @@ export default function DocumentLayoutPreview({
     }, [subFieldsList]);
 
     // Seed placer state from current widget slot config — `widget.configuration.layout.slots`.
+    // `slot.element` may be a Block (post-migration) or a legacy hid string;
+    // `asSlotElementBlock` normalizes both. Widget configs only carry `field`
+    // and `embeddedLayout` placements today.
     const widgetSlots = useMemo<Array<{ slotId: string; element: string }>>(() => {
         const cfg = widget?.configuration as { layout?: { slots?: Array<{ slotId: string; element: unknown }> } } | undefined;
         const raw = cfg?.layout?.slots ?? [];
         return raw
-            .map((s) => ({
-                slotId: String(s.slotId),
-                element: typeof s.element === 'string'
-                    ? s.element
-                    : getHid(s.element as Parameters<typeof getHid>[0]),
-            }))
+            .map((s) => {
+                const block = asSlotElementBlock(s.element as ILayoutSlotMapping['element']);
+                const ref = block.field?.fieldReference
+                    ?? block.embeddedLayout?.embeddedReference;
+                const element = typeof ref === 'string'
+                    ? ref
+                    : ref
+                        ? getHid(ref as Parameters<typeof getHid>[0])
+                        : '';
+                return { slotId: String(s.slotId), element };
+            })
             .filter((s) => s.slotId && s.element);
     }, [widget]);
 

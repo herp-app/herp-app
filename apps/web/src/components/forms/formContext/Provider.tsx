@@ -6,6 +6,7 @@ import { type IFormMeta, FormInstanceContext } from './atoms';
 import { stateValueBuilder } from './validation';
 import { seedFormActionAtom, cleanupFormActionAtom } from './actions';
 import FormLayoutMetaBridge from '../FormLayoutMetaBridge';
+import { getSlotReferenceHid } from '../../layout/elementUtils';
 
 let instanceCounter = 0;
 
@@ -40,8 +41,11 @@ function computeHidSignature(props: FormProviderProps): string {
     const schemaSig = Object.entries(props.schema)
         .map(([k, f]) => `${k}:${hidStr(f._hid)}`)
         .join('|');
+    // `slot.element` is now a Block (one variant key set). Use the
+    // reference-hid getter to extract the placement target across variants;
+    // legacy hid-string / `{_hid}` shapes route through the same helper.
     const layoutSig = (props.layouts?.[0]?.slots ?? [])
-        .map((s) => `${s.slotId}:${hidStr(s.element)}`)
+        .map((s) => `${s.slotId}:${getSlotReferenceHid(s.element) ?? hidStr(s.element)}`)
         .join('|');
     return `${schemaSig}::${layoutSig}`;
 }
@@ -62,7 +66,11 @@ function buildFormState(props: FormProviderProps) {
     if (mainLayout) {
         for (const slot of mainLayout.slots) {
             if (!slot.element) continue;
-            const elementHid = hidKey(slot.element);
+            // Block shape: pull the placement target's reference-hid out via
+            // the variant-aware helper. Falls back to the raw `hidKey` for
+            // not-yet-migrated legacy values so the cut-over stays safe.
+            const elementHid = getSlotReferenceHid(slot.element) ?? hidKey(slot.element);
+            if (!elementHid) continue;
             for (const [fieldName, field] of Object.entries(props.schema)) {
                 if (hidKey(field._hid) === elementHid) {
                     formSchema[fieldName] = field;

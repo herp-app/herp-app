@@ -15,7 +15,15 @@ export type ResourceType =
     | 'display'
     | 'inputWidget'
     | 'displayWidget'
-    | 'entity';
+    | 'entity'
+    // Leaf resource types that show up as `refType` targets in the
+    // per-variant `slots[].element.<variant>.*Reference` paths introduced
+    // by notes/STANDALONE_LAYOUT_ELEMENTS.md. They're not (yet) created
+    // through the designer — currently loaded from yml — but the path
+    // declarations need a type tag so the rewriter's path-walker has a
+    // homogeneous registry. `validateSaveOrder` treats them as leaves.
+    | 'layoutEmbedded'
+    | 'view';
 
 /**
  * Branded `TempHid` — structurally a `string` at runtime, but tagged so
@@ -148,11 +156,19 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
     layout: [{ path: 'slots[].assignedHid', refType: 'field' }],
     form: [
         { path: 'layoutHid', refType: 'layout' },
-        // Form-level layouts array: each `layout` is the layout doc's hid;
-        // each slot's `element` is a field hid (or embedded layout hid). Both
-        // can be tempHids for newly-created resources and need rewriting.
+        // Form-level layouts array: each `layout` is the layout doc's hid.
         { path: 'layouts[].layout', refType: 'layout' },
+        // Slot element references — new Block shape (one variant key sets
+        // its `*Reference` hid). The legacy `slots[].element` string-hid
+        // path stays as a transitional fallback so any not-yet-migrated
+        // yml still flows through tempHid rewriting; the yml migration
+        // (tools/migrate-layout-slot-elements.ts) drops the legacy path
+        // once all configs are converted. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
         { path: 'layouts[].slots[].element', refType: 'field' },
+        { path: 'layouts[].slots[].element.field.fieldReference', refType: 'field' },
+        { path: 'layouts[].slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
+        { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },
+        { path: 'layouts[].slots[].element.view.viewReference', refType: 'view' },
         // Per-placement widget override (the surviving `slot.widget` after
         // the `for` removal). When the user picks a brand-new widget via
         // the placement chooser, the placement holds the widget's tempHid
@@ -164,7 +180,12 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
     display: [
         { path: 'layoutHid', refType: 'layout' },
         { path: 'layouts[].layout', refType: 'layout' },
+        // Legacy + per-variant slot element refs — same rationale as for `form`.
         { path: 'layouts[].slots[].element', refType: 'field' },
+        { path: 'layouts[].slots[].element.field.fieldReference', refType: 'field' },
+        { path: 'layouts[].slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
+        { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },
+        { path: 'layouts[].slots[].element.view.viewReference', refType: 'view' },
         { path: 'layouts[].slots[].widget', refType: 'displayWidget' },
         { path: 'entity', refType: 'entity' },
     ],
@@ -183,6 +204,11 @@ export const SAVE_ORDER: ResourceType[] = [
     'displayWidget',
     'field',
     'entity',
+    // Leaf types referenced from form/display slot variants. No outgoing
+    // tempHid refs of their own today; placed before `form`/`display` so
+    // `validateSaveOrder` sees them as already-saved when those resolve.
+    'layoutEmbedded',
+    'view',
     'form',
     'display',
 ];
@@ -201,6 +227,11 @@ export const ENDPOINTS: Record<ResourceType, string> = {
     inputWidget: '/fieldWidgets',
     displayWidget: '/fieldWidgets',
     entity: '/entities',
+    // Leaves — referenced from slot-variant paths but not (yet) written by
+    // DesignerSave. Endpoints kept here for completeness so the rewriter's
+    // dryRun log can label them if one ever shows up as a `kind: 'create'`.
+    layoutEmbedded: '/layoutEmbeddeds',
+    view: '/views',
 };
 
 /**
