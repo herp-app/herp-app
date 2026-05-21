@@ -1,17 +1,36 @@
 import type { IMenu, IPersona } from 'herp-types';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useRef } from 'react';
 import Axios from 'axios';
 import Config from '../../../../Config';
 import { useMenuDesignerState } from './MenuDesignerContext';
 import { useT } from '../../../../components/translation/Translation';
 
-export type SaveStatus = 'idle' | 'saving' | 'success' | 'error';
+export type SavePhase = 'idle' | 'running' | 'done' | 'aborted';
 
-interface SaveState {
-    status: SaveStatus;
-    message: string;
+export type SaveGroupName = 'persona' | 'menu';
+
+export interface SaveGroupState {
+    name: SaveGroupName;
+    label: string;
+    total: number;
+    done: number;
+    status: 'pending' | 'in-progress' | 'done' | 'error';
+}
+
+export interface SaveLogEntry {
+    id: number;
+    text: string;
+    kind: 'info' | 'done' | 'error';
+}
+
+export interface SaveState {
+    phase: SavePhase;
+    groups: SaveGroupState[];
+    log: SaveLogEntry[];
     errors: string[];
 }
+
+const initialState: SaveState = { phase: 'idle', groups: [], log: [], errors: [] };
 
 export default function useMenuDesignerSave(
     originalPersonas: IPersona[],
@@ -20,26 +39,20 @@ export default function useMenuDesignerSave(
 ) {
     const t = useT();
     const state = useMenuDesignerState();
-    const [saveState, setSaveState] = useState<SaveState>({
-        status: 'idle',
-        message: '',
-        errors: [],
-    });
+    const [saveState, setSaveState] = useState<SaveState>(initialState);
+    const logIdRef = useRef(0);
 
     const save = useCallback(async () => {
-        const errors: string[] = [];
-        setSaveState({ status: 'saving', message: t('Preparing changes...'), errors: [] });
+        logIdRef.current = 0;
 
         const personas = state.personas as IPersona[];
         const menus = state.menus as IMenu[];
         const deletedPersonaIds = [...state.deletedPersonaIds];
         const deletedMenuIds = [...state.deletedMenuIds];
 
-        // Diff: find new, updated, deleted
         const originalPersonaMap = new Map(originalPersonas.map(p => [p._hid, p]));
         const originalMenuMap = new Map(originalMenus.map(m => [m._hid, m]));
 
-        // Temporary ID → real backend ID mapping
         const idMap = new Map<string, string>();
         const remap = (id: string | undefined): string | undefined => {
             if (!id) return id;
@@ -47,120 +60,201 @@ export default function useMenuDesignerSave(
             return idMap.get(str) ?? str;
         };
 
+        // Precompute diffs so the modal can render the per-group totals up
+        // front (matching DesignerSaveModal's layout).
         const newPersonas = personas.filter(p => !originalPersonaMap.has(p._hid));
-
-        // 1. Create root menus for new personas
-        //    New personas reference a temporary primaryMenu ID (e.g. "Menu.new-xxx")
-        //    that doesn't exist as a real menu entry. Create it first.
-        for (const persona of newPersonas) {
-            const primaryMenu = persona.primaryMenu?.toString();
-            if (primaryMenu && !originalMenuMap.has(primaryMenu)) {
-                try {
-                    setSaveState(s => ({ ...s, message: t('Creating root menu for %name%', { '%name%': persona.label }) }));
-                } catch (e) {
-                    errors.push(`Error creating root menu for persona "${persona.label}"`);
-                    console.error(e);
-                }
-            }
-        }
-
-        // 2. New Menus (create parents first by sorting by depth, remap parent IDs)
         const newMenus = menus.filter(m => !originalMenuMap.has(m._hid));
         const sortedNewMenus = sortByParentFirst(newMenus, menus);
-        for (const menu of sortedNewMenus) {
-            try {
-                setSaveState(s => ({ ...s, message: t('Creating menu %name%', { '%name%': menu.label }) }));
-                const { _hid, ...data } = menu;
-                if (data.parent) {
-                    data.parent = remap(data.parent.toString()) as any;
-                }
-                const response = await Axios.post(`${Config.backend_uri}/menus`, { ...data, type: "menu" });
-                idMap.set(_hid, response.data._hid);
-            } catch (e) {
-                errors.push(`Error creating menu "${menu.label}"`);
-                console.error(e);
-            }
-        }
-
-        // 3. New Personas (create, remap primaryMenu to real ID)
-        for (const persona of newPersonas) {
-            try {
-                setSaveState(s => ({ ...s, message: t('Creating persona %name%', { '%name%': persona.label }) }));
-                const { _hid, ...data } = persona;
-                if (data.primaryMenu) {
-                    data.primaryMenu = remap(data.primaryMenu.toString()) as any;
-                }
-                await Axios.post(`${Config.backend_uri}/personas`, { ...data, type: "persona" });
-            } catch (e) {
-                errors.push(`Error creating persona "${persona.label}"`);
-                console.error(e);
-            }
-        }
-
-        // 4. Updated Personas
         const updatedPersonas = personas.filter(p => {
             const orig = originalPersonaMap.get(p._hid);
             return orig && JSON.stringify(orig) !== JSON.stringify(p);
         });
-        for (const persona of updatedPersonas) {
-            try {
-                setSaveState(s => ({ ...s, message: t('Updating persona %name%', { '%name%': persona.label }) }));
-                await Axios.put(`${Config.backend_uri}/personas/${persona._hid}`, persona);
-            } catch (e) {
-                errors.push(`Error updating persona "${persona.label}"`);
-                console.error(e);
-            }
-        }
-
-        // 5. Updated Menus
         const updatedMenus = menus.filter(m => {
             const orig = originalMenuMap.get(m._hid);
             return orig && JSON.stringify(orig) !== JSON.stringify(m);
         });
-        for (const menu of updatedMenus) {
-            try {
-                setSaveState(s => ({ ...s, message: t('Updating menu %name%', { '%name%': menu.label }) }));
-                await Axios.put(`${Config.backend_uri}/menus/${menu._hid}`, menu);
-            } catch (e) {
-                errors.push(`Error updating menu "${menu.label}"`);
-                console.error(e);
-            }
-        }
-
-        // 6. Delete Menus (children first)
         const menusToDelete = deletedMenuIds.filter(id => originalMenuMap.has(id));
-        for (const id of menusToDelete.reverse()) {
-            try {
-                setSaveState(s => ({ ...s, message: t('Deleting menu...') }));
-                await Axios.delete(`${Config.backend_uri}/menus/${id}`);
-            } catch (e) {
-                errors.push(`Error deleting menu ${id}`);
-                console.error(e);
+        const personasToDelete = deletedPersonaIds.filter(id => originalPersonaMap.has(id));
+
+        const personaTotal = newPersonas.length + updatedPersonas.length + personasToDelete.length;
+        const menuTotal = sortedNewMenus.length + updatedMenus.length + menusToDelete.length;
+
+        const groups: SaveGroupState[] = [];
+        if (menuTotal > 0) groups.push({ name: 'menu', label: t('Menus'), total: menuTotal, done: 0, status: 'pending' });
+        if (personaTotal > 0) groups.push({ name: 'persona', label: t('Personas'), total: personaTotal, done: 0, status: 'pending' });
+
+        setSaveState({ phase: 'running', groups, log: [], errors: [] });
+
+        const errors: string[] = [];
+
+        const pushLog = (text: string, kind: SaveLogEntry['kind']) => {
+            setSaveState(prev => ({
+                ...prev,
+                log: [...prev.log, { id: ++logIdRef.current, text, kind }],
+            }));
+        };
+
+        const markGroupStart = (name: SaveGroupName) => {
+            setSaveState(prev => ({
+                ...prev,
+                groups: prev.groups.map(g => g.name === name ? { ...g, status: 'in-progress' } : g),
+            }));
+        };
+
+        const tickGroupDone = (name: SaveGroupName) => {
+            setSaveState(prev => ({
+                ...prev,
+                groups: prev.groups.map(g => g.name === name ? { ...g, done: g.done + 1 } : g),
+            }));
+        };
+
+        const markGroupError = (name: SaveGroupName) => {
+            setSaveState(prev => ({
+                ...prev,
+                groups: prev.groups.map(g => g.name === name ? { ...g, status: 'error' } : g),
+            }));
+        };
+
+        const markGroupFinished = (name: SaveGroupName) => {
+            setSaveState(prev => ({
+                ...prev,
+                groups: prev.groups.map(g => {
+                    if (g.name !== name) return g;
+                    if (g.status === 'error') return g;
+                    return { ...g, status: 'done' };
+                }),
+            }));
+        };
+
+        // ── Menus ──────────────────────────────────────────────
+        if (menuTotal > 0) {
+            markGroupStart('menu');
+
+            // 1. New menus (parents first; remap temp parent IDs).
+            for (const menu of sortedNewMenus) {
+                pushLog(t('Creating menu "%name%"…', { '%name%': menu.label }), 'info');
+                try {
+                    const { _hid, ...data } = menu;
+                    if (data.parent) {
+                        data.parent = remap(data.parent.toString()) as any;
+                    }
+                    const response = await Axios.post(`${Config.backend_uri}/menus`, { ...data, type: 'menu' });
+                    idMap.set(_hid, response.data._hid);
+                    pushLog('  → done', 'done');
+                    tickGroupDone('menu');
+                } catch (e) {
+                    const msg = `Error creating menu "${menu.label}"`;
+                    errors.push(msg);
+                    pushLog(`  ✕ ${msg}`, 'error');
+                    markGroupError('menu');
+                    console.error(e);
+                }
             }
+
+            // 2. Updated menus.
+            for (const menu of updatedMenus) {
+                pushLog(t('Updating menu "%name%"…', { '%name%': menu.label }), 'info');
+                try {
+                    await Axios.put(`${Config.backend_uri}/menus/${menu._hid}`, menu);
+                    pushLog('  → done', 'done');
+                    tickGroupDone('menu');
+                } catch (e) {
+                    const msg = `Error updating menu "${menu.label}"`;
+                    errors.push(msg);
+                    pushLog(`  ✕ ${msg}`, 'error');
+                    markGroupError('menu');
+                    console.error(e);
+                }
+            }
+
+            // 3. Delete menus (children first — reverse the recorded order).
+            for (const id of [...menusToDelete].reverse()) {
+                pushLog(t('Deleting menu %id%…', { '%id%': id }), 'info');
+                try {
+                    await Axios.delete(`${Config.backend_uri}/menus/${id}`);
+                    pushLog('  → done', 'done');
+                    tickGroupDone('menu');
+                } catch (e) {
+                    const msg = `Error deleting menu ${id}`;
+                    errors.push(msg);
+                    pushLog(`  ✕ ${msg}`, 'error');
+                    markGroupError('menu');
+                    console.error(e);
+                }
+            }
+
+            markGroupFinished('menu');
         }
 
-        // 7. Delete Personas
-        const personasToDelete = deletedPersonaIds.filter(id => originalPersonaMap.has(id));
-        for (const id of personasToDelete) {
-            try {
-                setSaveState(s => ({ ...s, message: t('Deleting persona...') }));
-                await Axios.delete(`${Config.backend_uri}/personas/${id}`);
-            } catch (e) {
-                errors.push(`Error deleting persona ${id}`);
-                console.error(e);
+        // ── Personas ───────────────────────────────────────────
+        if (personaTotal > 0) {
+            markGroupStart('persona');
+
+            // 4. New personas (remap primaryMenu to real id).
+            for (const persona of newPersonas) {
+                pushLog(t('Creating persona "%name%"…', { '%name%': persona.label }), 'info');
+                try {
+                    const { _hid, ...data } = persona;
+                    if (data.primaryMenu) {
+                        data.primaryMenu = remap(data.primaryMenu.toString()) as any;
+                    }
+                    await Axios.post(`${Config.backend_uri}/personas`, { ...data, type: 'persona' });
+                    pushLog('  → done', 'done');
+                    tickGroupDone('persona');
+                } catch (e) {
+                    const msg = `Error creating persona "${persona.label}"`;
+                    errors.push(msg);
+                    pushLog(`  ✕ ${msg}`, 'error');
+                    markGroupError('persona');
+                    console.error(e);
+                }
             }
+
+            // 5. Updated personas.
+            for (const persona of updatedPersonas) {
+                pushLog(t('Updating persona "%name%"…', { '%name%': persona.label }), 'info');
+                try {
+                    await Axios.put(`${Config.backend_uri}/personas/${persona._hid}`, persona);
+                    pushLog('  → done', 'done');
+                    tickGroupDone('persona');
+                } catch (e) {
+                    const msg = `Error updating persona "${persona.label}"`;
+                    errors.push(msg);
+                    pushLog(`  ✕ ${msg}`, 'error');
+                    markGroupError('persona');
+                    console.error(e);
+                }
+            }
+
+            // 6. Delete personas.
+            for (const id of personasToDelete) {
+                pushLog(t('Deleting persona %id%…', { '%id%': id }), 'info');
+                try {
+                    await Axios.delete(`${Config.backend_uri}/personas/${id}`);
+                    pushLog('  → done', 'done');
+                    tickGroupDone('persona');
+                } catch (e) {
+                    const msg = `Error deleting persona ${id}`;
+                    errors.push(msg);
+                    pushLog(`  ✕ ${msg}`, 'error');
+                    markGroupError('persona');
+                    console.error(e);
+                }
+            }
+
+            markGroupFinished('persona');
         }
 
         if (errors.length > 0) {
-            setSaveState({ status: 'error', message: t('Some changes could not be saved'), errors });
+            setSaveState(prev => ({ ...prev, phase: 'aborted', errors }));
         } else {
-            setSaveState({ status: 'success', message: t('Saved your changes successfully'), errors: [] });
+            setSaveState(prev => ({ ...prev, phase: 'done' }));
             onComplete?.();
         }
-    }, [state, originalPersonas, originalMenus, onComplete]);
+    }, [state, originalPersonas, originalMenus, onComplete, t]);
 
     const reset = useCallback(() => {
-        setSaveState({ status: 'idle', message: '', errors: [] });
+        setSaveState(initialState);
     }, []);
 
     return { save, saveState, resetSave: reset };
@@ -168,7 +262,6 @@ export default function useMenuDesignerSave(
 
 
 function sortByParentFirst(newMenus: IMenu[], allMenus: IMenu[]): IMenu[] {
-    // Calculate depth for each new menu
     const getDepth = (menu: IMenu, visited = new Set<string>()): number => {
         if (!menu.parent || visited.has(menu._hid)) return 0;
         visited.add(menu._hid);

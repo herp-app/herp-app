@@ -41,6 +41,14 @@ export function TextElementSettings({
             name: 'body',
             label: 'Body (markdown)',
             optional: true,
+            // Use the Markdown editor widget (InputStringMarkdown). The
+            // `defaultInputWidget` is read as a populated widget object by
+            // Field.tsx; Field uses `widgetType._hid` to look up the React
+            // component in `WidgetsById`, so a minimal `{ widgetType }` is
+            // enough here.
+            defaultInputWidget: {
+                widgetType: 'FieldWidgetType.61e53d8783cb2a7fa58547c1',
+            },
         } as unknown as ISchema[string],
         wrapper: {
             _hid: generateTemporaryHid('Field__enumeration'),

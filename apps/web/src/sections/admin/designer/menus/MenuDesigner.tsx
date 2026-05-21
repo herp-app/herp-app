@@ -1,5 +1,5 @@
 import type { IMenu, IPersona, ISchema } from 'herp-types';
-import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle } from '@mui/material';
+import { Box, Button } from '@mui/material';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
     DndContext,
@@ -37,6 +37,7 @@ import MenuDesignerActions from './MenuDesignerActions';
 import MenuDesignerBottomBar from './MenuDesignerBottomBar';
 import MenuDesignerSidebar from './MenuDesignerSidebar';
 import useMenuDesignerSave from './useMenuDesignerSave';
+import MenuDesignerSaveModal from './MenuDesignerSaveModal';
 import T from '../../../../components/translation/Translation';
 
 type Props = {
@@ -366,26 +367,11 @@ function MenuDesignerUi({
                 </DndContext>
             </SectionContent>
 
-            <Dialog open={saveState.status !== 'idle'} sx={{ '& .MuiDialogContent-root': { minWidth: 400 } }}>
-                <DialogTitle>
-                    <T>Saving Menus</T>
-                </DialogTitle>
-                <DialogContent>
-                    {saveState.message}
-                    {saveState.errors.length > 0 && (
-                        <Alert severity="error" sx={{ mt: 2 }}>
-                            {saveState.errors.map((err, i) => <div key={i}>{err}</div>)}
-                        </Alert>
-                    )}
-                </DialogContent>
-                {(saveState.status === 'success' || saveState.status === 'error') && (
-                    <DialogActions>
-                        <Button onClick={resetSave}>
-                            <T>Continue Editing</T>
-                        </Button>
-                    </DialogActions>
-                )}
-            </Dialog>
+            <MenuDesignerSaveModal
+                open={saveState.phase !== 'idle'}
+                saveState={saveState}
+                onClose={resetSave}
+            />
         </Section>
     );
 }

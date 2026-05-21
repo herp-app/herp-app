@@ -24,6 +24,7 @@ import FieldDocumentEmbedded from "./document/FieldDocumentEmbedded";
 import FieldBlockButtonGroup from "./block/FieldBlockButtonGroup";
 import FieldMultipleReferencesViewForm from "./reference/FieldMultipleReferenceViewForm/FieldMultipleReferencesViewForm";
 import FieldReferenceMultipleDefault from "./referenceMultiple/FieldReferenceMultipleDefault";
+import FieldReferenceMultipleModal from "./referenceMultiple/FieldReferenceMultipleModal";
 import FieldReferenceValueSticky from "./reference/FieldReferenceValueSticky";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
@@ -88,6 +89,7 @@ const WidgetsById: {[key: string]: any} = {
 
     //Field__referenceMultiple
     "FieldWidgetType.6283aff62eafe453b57be8a1": FieldReferenceMultipleDefault,
+    "FieldWidgetType.6920eef100000000000000a1": FieldReferenceMultipleModal,
 
     //Field__referenceBackwards
     "FieldWidgetType.62bab7138aa7ae27d6c61e85": FieldReferenceBackwardsDefault,
