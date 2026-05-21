@@ -40,6 +40,7 @@ import DisplayReferenceBackwardsDefault from "./referenceBackwards/DisplayRefere
 import InputReferenceBackwardsDefault from "./referenceBackwards/InputReferenceBackwardsDefault.js";
 import DisplayReferenceMultipleDefault from "./referenceMultiple/DisplayReferenceMultipleDefault.js";
 import InputReferenceMultipleDefault from "./referenceMultiple/InputReferenceMultipleDefault.js";
+import InputReferenceMultipleModal from "./referenceMultiple/InputReferenceMultipleModal.js";
 import DisplaySerialDefault from "./serial/DisplaySerialDefault.js";
 import InputSerialDefault from "./serial/InputSerialDefault.js";
 import DisplayStringDefault from "./string/DisplayStringDefault.js";
@@ -125,6 +126,7 @@ const widgetList: Array<IFieldWidgetType> = [
     // Reference Multiple
     DisplayReferenceMultipleDefault,
     InputReferenceMultipleDefault,
+    InputReferenceMultipleModal,
     InputReferenceMultipleViewForm,
 
     // enumeration

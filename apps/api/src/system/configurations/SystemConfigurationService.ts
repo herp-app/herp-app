@@ -328,6 +328,27 @@ class SystemConfigurationService {
         this._systemConfigurations.push(colorDisplayWidget);
 
 
+        // Modal picker for referenceMultiple — generally available widget
+        // used by e.g. MenuSchema.action.link. See
+        // apps/web/src/components/fields/inputWidgets/referenceMultiple/FieldReferenceMultipleModal.tsx
+        const referenceMultipleModalWidget = {
+            configuration: {
+                _hid: "FieldWidget.6920eef100000000000000a2",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "referenceMultipleModalWidget",
+                label: "Reference Multiple Modal Picker",
+                widgetType: "FieldWidgetType.6920eef100000000000000a1",
+                configuration: {},
+            },
+            protectedFields: [
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(referenceMultipleModalWidget);
+
+
         // Primary Menu
         this._systemConfigurations.push({
             configuration: {

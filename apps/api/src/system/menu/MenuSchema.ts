@@ -97,6 +97,7 @@ export default class MenuSchema extends Schema {
                     name: "link",
                     label: "Link",
                     description: "The component to load when perform this action",
+                    defaultInputWidget: "FieldWidget.6920eef100000000000000a2",
                     references: [
                         { type: "Entity", },
                         { type: "Form", },

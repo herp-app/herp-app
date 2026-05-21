@@ -77,7 +77,15 @@ const generateFieldState = (props: Props) => {
        case "block":
            if (field.fields) {
                const blockSchema = field.fields as ISchema;
-               const selectedBlock: string | undefined = value && typeof value === "object" ? Object.keys(value).find(key => blockSchema[key] !== undefined) : field.defaultValue ? field.defaultValue as string : undefined;
+               // Skip schema-system keys when inferring the selected variant.
+               // `Schema` auto-adds `_hid` (and `type` is set by some collections)
+               // to every sub-schema, so they end up in `blockSchema`. The persisted
+               // value also carries `_hid`, which would otherwise be picked as the
+               // variant ahead of the real payload key.
+               const RESERVED_BLOCK_KEYS = new Set(['_hid', 'type']);
+               const selectedBlock: string | undefined = value && typeof value === "object"
+                   ? Object.keys(value).find(key => !RESERVED_BLOCK_KEYS.has(key) && blockSchema[key] !== undefined)
+                   : field.defaultValue ? field.defaultValue as string : undefined;
                const fieldValue = {
                    changed: false,
                    edits: [],
