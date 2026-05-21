@@ -21,7 +21,7 @@ import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
-import { useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
+import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 
@@ -178,32 +178,8 @@ export function DisplayDesignerInner({
     // widget with the picked content's value flowing in; in `structure` mode
     // (default) it shows a compact label · name · type chip. Without a picked
     // content the canvas falls back to structure even in preview mode.
-    const { mode: previewMode, values: previewValues } = useDisplayPreview();
+    const { mode: previewMode, contentId: previewContentId, values: previewValues } = useDisplayPreview();
     const renderAsPreview = previewMode === 'preview' && !!previewValues;
-
-    // Mirror runtime: publish `contentValues` so layout-element templates
-    // resolve correctly. Two-step setup so the pill picker has useful paths
-    // BEFORE the user picks a preview sample:
-    //   1. On mount (whenever the entity schema is known) publish the
-    //      schema with empty values — the picker's autocomplete uses the
-    //      schema to suggest `contentValues:/<field>` paths.
-    //   2. When preview-mode flips on with a sample, write the values into
-    //      the same context key (`setValues`, NOT `setContext`, so the
-    //      schema we set in step 1 isn't churned).
-    const [setContentValuesContext, setContentValues] = useDataContextSet("contentValues");
-    const clearContentValuesContext = useDataContextClear("contentValues");
-    useEffect(() => {
-        const schema = (display.entity?.fields ?? {}) as Record<string, IField>;
-        setContentValuesContext({} as IValues, schema);
-        // Microtask-defer the cleanup — see `Display.tsx` for the rationale
-        // (synchronous atom-writes during unmount race with MUI portal
-        // cleanup in the layout subtree).
-        return () => { queueMicrotask(clearContentValuesContext); };
-    }, [display.entity?.fields]);
-    useEffect(() => {
-        if (!renderAsPreview || !previewValues) return;
-        setContentValues(previewValues as unknown as IValues);
-    }, [renderAsPreview, previewValues]);
     // Build a hid → schema-key lookup so we can read the value by the same
     // key the runtime renderer uses (entity.fields is keyed by schema-name).
     const schemaKeyByHid = useMemo<Record<string, string>>(() => {
@@ -302,6 +278,14 @@ export function DisplayDesignerInner({
 
     return (
         <DesignerModeBoundary mode="display">
+        <DataContextProvider contextName="displayDesignerScope">
+        <DisplayDesignerScopePublisher
+            entityFields={(display.entity?.fields ?? {}) as ISchema}
+            entityBundle={display.entity?.bundle}
+            entityName={display.entity?.name}
+            previewValues={renderAsPreview ? previewValues : undefined}
+            previewContentId={renderAsPreview ? previewContentId : undefined}
+        />
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
@@ -348,6 +332,89 @@ export function DisplayDesignerInner({
                 />
             </ElementPlacer>
         </LayoutDesigner>
+        </DataContextProvider>
         </DesignerModeBoundary>
     );
+}
+
+/**
+ * Publishes the designer-time `contentValues` + `contentId` keys into the
+ * surrounding `displayDesignerScope` DataContext instance. Mirrors what the
+ * runtime page-navigation does at the route level, but scoped to the
+ * designer so we don't clobber the outer navigation context:
+ *
+ *  - `contentValues`: schema = picked display's entity.fields; values =
+ *    preview sample's values (or empty until the user picks one). Empty
+ *    schema-only publishing is enough for the pill picker's autocomplete
+ *    to suggest `contentValues:/<field>` paths.
+ *  - `contentId`: schema = synthetic `{ contentId: FieldReference }` so
+ *    the picker can offer the `contentId:/contentId` path; values =
+ *    `{ contentId: previewContentId }`. The reference type is built from
+ *    the entity (`Content__<bundle>__<entity>`) so type-narrowed reference
+ *    pickers downstream match against it.
+ *
+ * Sits inside `<DataContextProvider contextName="displayDesignerScope">`
+ * so its writes land on the inner instance and don't leak into the outer
+ * page-navigation context.
+ */
+function DisplayDesignerScopePublisher({
+    entityFields,
+    entityBundle,
+    entityName,
+    previewValues,
+    previewContentId,
+}: {
+    entityFields: ISchema;
+    entityBundle?: unknown;
+    entityName?: string;
+    previewValues?: IValues;
+    previewContentId?: string;
+}) {
+    const [setContentValuesContext, setContentValues] = useDataContextSet("contentValues");
+    const clearContentValuesContext = useDataContextClear("contentValues");
+    const [setContentIdContext, setContentIdValues] = useDataContextSet<{ contentId: string }>("contentId");
+    const clearContentIdContext = useDataContextClear("contentId");
+
+    const contentReferenceType = useMemo(() => {
+        if (!entityName) return 'Content';
+        const bundleStr = typeof entityBundle === 'string'
+            ? entityBundle
+            : entityBundle && typeof entityBundle === 'object' && '_hid' in (entityBundle as object)
+                ? String((entityBundle as { _hid?: unknown })._hid ?? '')
+                : '';
+        if (!bundleStr) return 'Content';
+        return `Content__${bundleStr}__${entityName}`;
+    }, [entityBundle, entityName]);
+
+    const contentIdSchema = useMemo<ISchema>(() => ({
+        contentId: {
+            _hid: '__designerContentIdField__',
+            type: 'field',
+            fieldType: 'reference',
+            name: 'contentId',
+            label: 'Content ID',
+            reference: { type: contentReferenceType },
+        } as unknown as ISchema[string],
+    }), [contentReferenceType]);
+
+    useEffect(() => {
+        setContentValuesContext({} as IValues, entityFields as Record<string, IField>);
+        return () => { queueMicrotask(clearContentValuesContext); };
+    }, [entityFields]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        setContentIdContext({ contentId: '' }, contentIdSchema);
+        return () => { queueMicrotask(clearContentIdContext); };
+    }, [contentIdSchema]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        if (!previewValues) return;
+        setContentValues(previewValues);
+    }, [previewValues]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    useEffect(() => {
+        setContentIdValues({ contentId: previewContentId ?? '' });
+    }, [previewContentId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    return null;
 }

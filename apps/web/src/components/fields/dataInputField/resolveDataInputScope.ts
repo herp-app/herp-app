@@ -18,7 +18,6 @@ function mergeScope(base: IDataInputScope, patch: IDataInputScope): IDataInputSc
             ? [...(base.excludeContextKeys ?? []), ...(patch.excludeContextKeys ?? [])]
             : undefined,
         pillTypes: patch.pillTypes ?? base.pillTypes,
-        referenceType: patch.referenceType ?? base.referenceType,
     };
 }
 

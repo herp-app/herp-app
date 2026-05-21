@@ -29,7 +29,7 @@ import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../compon
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
-import { useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
+import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -214,22 +214,6 @@ export function FormDesignerInner({
     // DocumentLayoutPreview pushes `field:create` for sub-fields too — those
     // must NOT land in `entity.fields`, only top-level placements do).
 
-    // Publish the entity's schema as `formValues` so the data-input pill
-    // picker inside layout-element settings (`TextElementSettings`,
-    // `DisplayElementSettings`, …) can offer `formValues:/<field>` paths
-    // without waiting for runtime values. Values stay empty in the
-    // designer — resolution against actual data happens at runtime, where
-    // `Form.tsx` writes the values into the same context key.
-    const [setFormValuesContext] = useDataContextSet("formValues");
-    const clearFormValuesContext = useDataContextClear("formValues");
-    useEffect(() => {
-        setFormValuesContext({} as IValues, liveEntityFields);
-        // Microtask-defer the clear so the atom write doesn't fire inside
-        // the commit phase of an unmounting layout subtree — same rationale
-        // as Display.tsx's data-context cleanup.
-        return () => { queueMicrotask(clearFormValuesContext); };
-    }, [liveEntityFields]);
-
     // Custom palette-drop handler. Three branches:
     //  - Embedded layout: place by real hid, no creates.
     //  - New field (`isNew`): create field + entity update + place + select.
@@ -408,6 +392,8 @@ export function FormDesignerInner({
 
     return (
         <DesignerModeBoundary mode="input">
+        <DataContextProvider contextName="formDesignerScope">
+        <FormDesignerScopePublisher entityFields={liveEntityFields} />
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
@@ -468,6 +454,27 @@ export function FormDesignerInner({
                 />
             </ElementPlacer>
         </LayoutDesigner>
+        </DataContextProvider>
         </DesignerModeBoundary>
     );
+}
+
+/**
+ * Publishes the designer-time `formValues` key into the surrounding
+ * `formDesignerScope` DataContext instance. Schema-only (empty values) so
+ * the data-input pill picker inside layout-element settings can offer
+ * `formValues:/<field>` paths without waiting for runtime values.
+ *
+ * Sits inside `<DataContextProvider contextName="formDesignerScope">` so
+ * its writes land on the inner instance and don't leak into the outer
+ * page-navigation context.
+ */
+function FormDesignerScopePublisher({ entityFields }: { entityFields: ISchema }) {
+    const [setFormValuesContext] = useDataContextSet("formValues");
+    const clearFormValuesContext = useDataContextClear("formValues");
+    useEffect(() => {
+        setFormValuesContext({} as IValues, entityFields);
+        return () => { queueMicrotask(clearFormValuesContext); };
+    }, [entityFields]); // eslint-disable-line react-hooks/exhaustive-deps
+    return null;
 }
