@@ -6,6 +6,7 @@ export { ensurePersona, removePersona, hasPersonaChanges } from './personaOperat
 export { ensureLayout, removeLayout, hasLayoutChanges } from './layoutOperations.js';
 export { ensureFieldWidget, removeFieldWidget, hasFieldWidgetChanges } from './fieldWidgetOperations.js';
 export { ensureDisplay, removeDisplay, hasDisplayChanges } from './displayOperations.js';
+export { ensureDashboard, removeDashboard, hasDashboardChanges } from './dashboardOperations.js';
 export { ensureView, removeView, hasViewChanges } from './viewOperations.js';
 export { ensureForm, removeForm, hasFormChanges } from './formOperations.js';
 export type { ConfigOperationContext } from './types.js';

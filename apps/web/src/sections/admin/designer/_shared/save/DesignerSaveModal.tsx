@@ -41,6 +41,9 @@ const GROUP_LABELS: Record<ResourceType, string> = {
     layout: 'Layouts',
     form: 'Forms',
     display: 'Displays',
+    dashboard: 'Dashboards',
+    view: 'Views',
+    layoutEmbedded: 'Embedded Layouts',
 };
 
 interface GroupState {

@@ -32,6 +32,7 @@ import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLog
 import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations.js";
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService.js";
 import DisplayService from "./system/displays/DisplayService.js";
+import DashboardService from "./system/dashboards/DashboardService.js";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
@@ -105,6 +106,7 @@ const start = async ({config, db}) => {
     await TranslationService.getInstance().init();
     await FormService.getInstance().init();
     await DisplayService.getInstance().init();
+    await DashboardService.getInstance().init();
     await LayoutService.getInstance().init();
     await ViewService.getInstance().init();
     
@@ -117,6 +119,7 @@ const start = async ({config, db}) => {
     const workflows = WorkflowService.getInstance().getWorkflows();
     const forms = FormService.getInstance().getForms();
     const displays = DisplayService.getInstance().getDisplays();
+    const dashboards = DashboardService.getInstance().getDashboards();
     const layouts = LayoutService.getInstance().getLayouts();
     const layoutEmbedded = LayoutService.getInstance().getLayoutEmbedded();
     const fields = FieldService.getInstance().getFields();
@@ -136,7 +139,8 @@ FieldWidgetTypes(${fieldWidgetTypes.length}),
 FieldWidgets(${fieldWidgets.length}), 
 Bundles(${bundles.length}), 
 Entities(${entities.length}), 
-Displays(${displays.length}), 
+Displays(${displays.length}),
+Dashboards(${dashboards.length}),
 Forms(${forms.length}), 
 Layouts(${layouts.length}),
 LayoutEmbedded(${layoutEmbedded.length}), 

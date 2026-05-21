@@ -19,6 +19,7 @@ const HAS_CHANGES_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     ensureForm: ops.hasFormChanges,
     ensureView: ops.hasViewChanges,
     ensureDisplay: ops.hasDisplayChanges,
+    ensureDashboard: ops.hasDashboardChanges,
     ensureMenu: ops.hasMenuChanges,
     ensurePersona: ops.hasPersonaChanges,
     ensureLayout: ops.hasLayoutChanges,
@@ -47,6 +48,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureForm', 'removeForm',
         'ensureView', 'removeView',
         'ensureDisplay', 'removeDisplay',
+        'ensureDashboard', 'removeDashboard',
         'ensureFieldWidget', 'removeFieldWidget',
     ]);
 
@@ -201,6 +203,17 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     public async removeDisplay(params: IMigrationOperationParams): Promise<void> {
         return ops.removeDisplay(this._ctx, params);
+    }
+
+
+    // ── Dashboard Operations ──────────────────────────────────────────
+
+    public async ensureDashboard(params: IMigrationOperationParams): Promise<void> {
+        return ops.ensureDashboard(this._ctx, params);
+    }
+
+    public async removeDashboard(params: IMigrationOperationParams): Promise<void> {
+        return ops.removeDashboard(this._ctx, params);
     }
 
 

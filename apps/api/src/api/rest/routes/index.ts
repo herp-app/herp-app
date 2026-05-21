@@ -17,6 +17,7 @@ import { routeViews } from "./views.js";
 import { routeWorkflows } from "./workflows.js";
 import { routeFieldWidgets } from "./fieldWidgets.js";
 import { routeDisplays } from "./displays.js";
+import { routeDashboards } from "./dashboards.js";
 import { routeContexts } from "./contexts.js";
 import { routePersonas } from "./personas.js";
 import { routeCollaboration } from "./collaboration.js";
@@ -41,6 +42,7 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeLayouts(fastify);
     routeForms(fastify);
     routeDisplays(fastify);
+    routeDashboards(fastify);
     routeViews(fastify);
     routeFormsCollaboration(fastify);
     routeWorkflows(fastify);

@@ -1,5 +1,6 @@
 import BundleSchema from "../bundles/BundleSchema.js";
 import ContextSchema from "../contexts/ContextSchema.js";
+import DashboardSchema from "../dashboards/DashboardSchema.js";
 import DisplaySchema from "../displays/DisplaySchema.js";
 import EntitySchema from "../entities/EntitySchema.js";
 import EventLogSchema from "../eventLogs/EventLogSchema.js";
@@ -32,6 +33,7 @@ type SchemaRegistry = {
     workflow?: WorkflowSchema;
     microservice?: MicroserviceSchema;
     display?: DisplaySchema;
+    dashboard?: DashboardSchema;
     context?: ContextSchema;
     permission?: PermissionSchema;
     eventLog?: EventLogSchema;
@@ -133,6 +135,9 @@ class SchemaService {
                     break;
                 case "display":
                     this._registry.display = new DisplaySchema();
+                    break;
+                case "dashboard":
+                    this._registry.dashboard = new DashboardSchema();
                     break;
                 case "context":
                     this._registry.context = new ContextSchema();

@@ -13,6 +13,7 @@ export type ResourceType =
     | 'form'
     | 'layout'
     | 'display'
+    | 'dashboard'
     | 'inputWidget'
     | 'displayWidget'
     | 'entity'
@@ -190,6 +191,20 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layouts[].slots[].widget', refType: 'displayWidget' },
         { path: 'entity', refType: 'entity' },
     ],
+    // Dashboards mirror displays minus the entity binding — they host
+    // standalone elements only. The `field` slot variant remains in the
+    // reference list because the slot-element schema is shared; if an
+    // admin hand-mogels a field into a dashboard yml it round-trips
+    // through the rewriter (the runtime renderer just drops the slot).
+    dashboard: [
+        { path: 'layoutHid', refType: 'layout' },
+        { path: 'layouts[].layout', refType: 'layout' },
+        { path: 'layouts[].slots[].element.field.fieldReference', refType: 'field' },
+        { path: 'layouts[].slots[].element.embeddedLayout.embeddedReference', refType: 'layoutEmbedded' },
+        { path: 'layouts[].slots[].element.display.displayReference', refType: 'display' },
+        { path: 'layouts[].slots[].element.view.viewReference', refType: 'view' },
+        { path: 'layouts[].slots[].widget', refType: 'displayWidget' },
+    ],
     entity: [{ path: 'fields[]', refType: 'field', recursive: true, flatten: true }],
 };
 
@@ -212,6 +227,11 @@ export const SAVE_ORDER: ResourceType[] = [
     'view',
     'form',
     'display',
+    // Dashboards reference layouts + leaf resources (display / view /
+    // layoutEmbedded), no outgoing refs from anything else into them.
+    // Placed after `display` so the topo-sort sees its dependencies
+    // (layouts, displays, views) saved first.
+    'dashboard',
 ];
 
 /**
@@ -223,6 +243,7 @@ export const ENDPOINTS: Record<ResourceType, string> = {
     form: '/forms',
     layout: '/layouts',
     display: '/displays',
+    dashboard: '/dashboards',
     // Both input + display widgets share the `/fieldWidgets` endpoint;
     // discrimination is via the `widgetType` field on the document itself.
     inputWidget: '/fieldWidgets',
