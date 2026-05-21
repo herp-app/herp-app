@@ -258,6 +258,64 @@ const adminMenuItems: Array<IMenu> = [
         }
     },
 
+    // DASHBOARDS
+    {
+        _hid: "Menu.6920d1a2b3c4e5f6a7b8c001",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Dashboards",
+        name: "dashboards",
+        icon: "space_dashboard",
+        parent: "Menu.639830ae97358f8ef3d26835",
+        action: {
+            _hid: "Field__block__fields.6920d1a2b3c4e5f6a7b8c002",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "dashboards",
+            },
+        }
+    },
+    {
+        _hid: "Menu.6920d1a2b3c4e5f6a7b8c003",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Edit",
+        name: "dashboardDesigner",
+        parent: "Menu.6920d1a2b3c4e5f6a7b8c001",
+        hiddenInLeftSidebar: true,
+        icon: "edit",
+        action: {
+            _hid: "Field__block__fields.6920d1a2b3c4e5f6a7b8c004",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "dashboardDesigner",
+            },
+        }
+    },
+    {
+        _hid: "Menu.6920d1a2b3c4e5f6a7b8c005",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Create Dashboard",
+        name: "dashboardCreate",
+        parent: "Menu.6920d1a2b3c4e5f6a7b8c001",
+        hiddenInLeftSidebar: true,
+        icon: "add",
+        action: {
+            _hid: "Field__block__fields.6920d1a2b3c4e5f6a7b8c006",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "dashboardCreate",
+            },
+        }
+    },
+
     
     {
         _hid: "Menu.63f4e694f9e2a9da42ba5c20",

@@ -22,6 +22,7 @@ export * from './IMenu.js';
 export * from './INotifications.js';
 export * from './IPersona.js';
 export * from './IDisplay.js';
+export * from './IDashboard.js';
 export * from './IDataContext.js';
 export * from './IContext.js';
 export * from './IPermission.js';

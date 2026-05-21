@@ -2,6 +2,7 @@ import type { IMenuAction } from 'herp-types';
 import EntitySection from '../sections/user/EntitySection';
 import FormSection from '../sections/user/FormSection';
 import DisplaySection from '../sections/user/DisplaySection';
+import DashboardSection from '../sections/user/DashboardSection';
 import AdminRouting from '../sections/admin/AdminRouting';
 import ViewSection from '../sections/user/ViewSection';
 import HomeSection from '../sections/user/HomeSection';
@@ -55,6 +56,8 @@ export default function ComponentSelector() {
                 return <FormSection form={link as any} key={link._hid.toString()} />;
             case "display":
                 return <DisplaySection display={link as any} key={link._hid.toString()} />;
+            case "dashboard":
+                return <DashboardSection dashboard={link as any} key={link._hid.toString()} />;
             case "view":
                 return <ViewSection view={link as any} key={link._hid.toString()} />;
             case "admin":

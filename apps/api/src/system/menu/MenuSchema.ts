@@ -101,6 +101,7 @@ export default class MenuSchema extends Schema {
                         { type: "Entity", },
                         { type: "Form", },
                         { type: "View", },
+                        { type: "Dashboard", },
                     ]
                 },
                 edit: {

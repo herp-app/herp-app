@@ -39,6 +39,9 @@ export type MigrationAction =
     // Display operations
     | 'ensureDisplay'
     | 'removeDisplay'
+    // Dashboard operations
+    | 'ensureDashboard'
+    | 'removeDashboard'
     // FieldWidget operations
     | 'ensureFieldWidget'
     | 'removeFieldWidget'

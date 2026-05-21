@@ -10,7 +10,6 @@ export interface IDataInputScope {
     contextKeys?: RegExp[];
     excludeContextKeys?: RegExp[];
     pillTypes?: ExpressionType[];
-    referenceType?: string;
 }
 
 

@@ -258,6 +258,9 @@ export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> 
                     case 'display':
                         this._schema = SchemaLoader.default.getInstance().getSchema("display");
                         break;
+                    case 'dashboard':
+                        this._schema = SchemaLoader.default.getInstance().getSchema("dashboard");
+                        break;
                     default:
                         if (baseCollectionType.startsWith("Field__")) {
                                 const FieldService = await import('../FieldService.js');
@@ -422,6 +425,13 @@ export default class ReferenceValue<T extends keyof Outputs = "BaseCollection"> 
                     throw new Error(`The Display ${this.toString()} could not be resolved. This reference does not exist`);
                 }
                 return display;
+            case 'dashboard':
+                const DashboardService = await import('../../dashboards/DashboardService.js');
+                const dashboard = DashboardService.default.getInstance().getDashboardById(this.toString());
+                if (!dashboard) {
+                    throw new Error(`The Dashboard ${this.toString()} could not be resolved. This reference does not exist`);
+                }
+                return dashboard;
 
             default:
                 if (baseCollectionType.startsWith("Field__")) {
