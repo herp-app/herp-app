@@ -52,6 +52,10 @@ export function ViewElementSettings({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
+                dataInputScope={{
+                    contextKeys: [/^formValues$/, /^contentValues$/, /^contentId$/, /^action$/],
+                    excludeContextKeys: [/^__/],
+                }}
                 // Editor-internal — see TextElementSettings for the longer note.
                 publishContext={false}
                 onChange={(next) => {

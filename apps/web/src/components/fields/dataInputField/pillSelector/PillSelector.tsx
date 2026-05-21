@@ -1,4 +1,4 @@
-import type { IField, IFieldExpressions, ISchema } from "herp-types";
+import type { IDataInputScope, IField, IFieldExpressions, ISchema } from "herp-types";
 import type { ExpressionType } from "herp-expressions";
 import { Box, Tab, Tabs, Typography } from "@mui/material";
 import { useMemo, useState } from "react";
@@ -28,11 +28,22 @@ export type PillSelectorProps = {
     acceptData: ISchema | IField;
     expressions?: IFieldExpressions;
     query?: string;
+    scope?: IDataInputScope;
 }
 
 export default function PillSelector(props: PillSelectorProps) {
-    const { expressions, query } = props;
-    const allowed = expressions?.allowed;
+    const { expressions, query, scope } = props;
+    const fieldAllowed = expressions?.allowed;
+    const scopeAllowed = scope?.pillTypes;
+    // Field-level and scope-level allowlists AND together. Undefined on either
+    // side means "no restriction from this layer".
+    const allowed = useMemo<ExpressionType[] | undefined>(() => {
+        if (!fieldAllowed && !scopeAllowed) return undefined;
+        if (fieldAllowed && scopeAllowed) {
+            return fieldAllowed.filter(t => scopeAllowed.includes(t));
+        }
+        return fieldAllowed ?? scopeAllowed;
+    }, [fieldAllowed, scopeAllowed]);
     const hasQuery = query !== undefined && query.length > 0;
 
     const showDataTab = useMemo(() => !allowed || DATA_TAB_TYPES.some(t => allowed.includes(t)), [allowed]);

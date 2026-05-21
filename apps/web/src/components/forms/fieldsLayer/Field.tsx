@@ -13,6 +13,7 @@ import { Box } from "@mui/material";
 import DataInputWrapper from "./DataInputWrapper";
 import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../../sections/admin/designer/_shared/field/useResolved";
+import resolveDataInputScope from "../../fields/dataInputField/resolveDataInputScope";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
@@ -237,11 +238,16 @@ type PropsRenderer = {
         overrides={overrides}
     />;
 
-    const useWrapper = formConfiguration.allowDataInput && !InputWidgetComponent.hasDataInput;
+    const { allowDataInput: dataInputEnabled, scope: dataInputScope } = resolveDataInputScope(
+        formConfiguration,
+        overrides,
+        path.join("."),
+    );
+    const useWrapper = dataInputEnabled && !InputWidgetComponent.hasDataInput;
 
     return <Box>
         {useWrapper
-            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange}>
+            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope}>
                 {inputWidget}
             </DataInputWrapper>
             : inputWidget

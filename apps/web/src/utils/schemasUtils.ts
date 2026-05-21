@@ -3,6 +3,28 @@ import { isEqual } from "lodash";
 import { isOfType } from "./helper";
 
 
+/**
+ * Reference-type compatibility with prefix-wildcard semantics. Reference
+ * type names follow the convention `<Base>__<bundle>__<entity>` (e.g.
+ * `Content__his_website__product`). The bare `<Base>` form (e.g.
+ * `Content`) is treated as a wildcard that matches any specialised type
+ * sharing the base prefix.
+ *
+ * Examples:
+ *   - `Content` ↔ `Content`                                → true (exact)
+ *   - `Content` ↔ `Content__his_website__product`          → true (wildcard)
+ *   - `Content__his_website__product` ↔ `Content`          → true (wildcard, reverse)
+ *   - `Content__his_website__product` ↔ `Content__other__x` → false (different specialisations)
+ *   - `Display` ↔ `Content`                                → false
+ */
+function referenceTypeMatches(a: string, b: string): boolean {
+    if (a === b) return true;
+    if (b.startsWith(`${a}__`)) return true;
+    if (a.startsWith(`${b}__`)) return true;
+    return false;
+}
+
+
 
 
 export function eachFieldDeep (schema: ISchema, adjuster: (path: FieldPath, fieldName: string, field: IField, schemaPath: FieldPath ) => void) {
@@ -63,7 +85,13 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
             case "block":
                 return isOfType<IFieldBlock>(sourceField, "fieldType", "block") && isOfType<IFieldBlock>(targetField, "fieldType", "block")  && schemaCompare(sourceField.fields, targetField.fields);
             case "string":
-                return ["string", "boolean", "date", "enumeration", "number", "password", "serial"].includes(sourceField.fieldType);
+                // A `string` target accepts any pill whose value renders to a
+                // string at runtime. `reference` + `hid` pills carry a hid
+                // string and so are valid — useful when embedding a hid
+                // inside a free-text template body (`"Customer #
+                // {{context(formValues:./customerId;)}}"`). Strict matching
+                // would block these despite the runtime value being a string.
+                return ["string", "boolean", "date", "enumeration", "number", "password", "serial", "reference", "hid"].includes(sourceField.fieldType);
             case "unknown":
                 return true;
             case "number":
@@ -73,8 +101,8 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
             case "enumeration":
                 return isOfType<IFieldEnumeration>(sourceField, "fieldType", "enumeration") && isOfType<IFieldEnumeration>(targetField, "fieldType", "enumeration") && isEqual(sourceField.items, targetField.items);
             case "reference":
-                return (isOfType<IFieldReference>(sourceField, "fieldType", "reference") && isOfType<IFieldReference>(targetField, "fieldType", "reference")  && isEqual(sourceField.reference.type, targetField.reference.type))
-                            || (isOfType<IFieldHid>(sourceField, "fieldType", "hid") && isOfType<IFieldReference>(targetField, "fieldType", "reference")  && isEqual(sourceField.idType, targetField.reference.type));
+                return (isOfType<IFieldReference>(sourceField, "fieldType", "reference") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.reference.type, targetField.reference.type))
+                            || (isOfType<IFieldHid>(sourceField, "fieldType", "hid") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.idType, targetField.reference.type));
             case "multiple":
                 return isOfType<IFieldMultiple>(sourceField, "fieldType", "multiple") && isOfType<IFieldMultiple>(targetField, "fieldType", "multiple")  && fieldCompare(sourceField.items, targetField.items);
         }

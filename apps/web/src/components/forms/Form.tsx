@@ -1,6 +1,6 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { HerpId, IFormState, ISchema, IValues, LayoutField } from "herp-types"
+import type { HerpId, IDataInputScope, IFormState, ISchema, IValues, LayoutField } from "herp-types"
 import type { IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
@@ -31,6 +31,7 @@ type Props = {
     onErrors?: (errors: FormError[]) => void;
     contextKey?: string;
     allowDataInput?: boolean;
+    dataInputScope?: IDataInputScope;
     /**
      * When `false`, the Form does NOT publish its values + schema into the
      * global `useDataContextSet` chain. Used by settings sub-forms (e.g.
@@ -46,7 +47,7 @@ type Props = {
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, publishContext = true, resetSignal} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -74,7 +75,11 @@ export default function Form(props: Props) {
         values={initialValues}
         user={user}
         collaborationId={collaborationId}
-        formConfiguration={{...configuration, ...(allowDataInput !== undefined ? { allowDataInput } : {})}}
+        formConfiguration={{
+            ...configuration,
+            ...(allowDataInput !== undefined ? { allowDataInput } : {}),
+            ...(dataInputScope !== undefined ? { dataInputScope } : {}),
+        }}
         resetSignal={resetSignal}
     >
         <SharedDocumentVersionProvider>

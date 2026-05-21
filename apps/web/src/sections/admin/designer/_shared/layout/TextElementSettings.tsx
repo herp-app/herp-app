@@ -70,6 +70,13 @@ export function TextElementSettings({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
+                // Restrict the pill picker to the surrounding runtime contexts
+                // (`formValues` of the host form, `contentValues` of the host
+                // display) and hide any editor-internal `__`-prefixed contexts.
+                dataInputScope={{
+                    contextKeys: [/^formValues$/, /^contentValues$/, /^contentId$/, /^action$/],
+                    excludeContextKeys: [/^__/],
+                }}
                 // Editor-internal — don't pollute the global data-context
                 // chain. Otherwise the pill picker in this same form would
                 // see its own body/wrapper values under `formValues`.

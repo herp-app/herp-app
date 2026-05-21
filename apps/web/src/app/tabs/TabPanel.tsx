@@ -7,7 +7,8 @@ import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext, useDataContextClear } from "../dataContext/DataContext";
 import { resolveContextDetailed } from "../dataContext/useDataContextResolver";
 import Routing from "../Routing";
-import type { IMenuAction } from "herp-types";
+import type { IMenuAction, ISchema } from "herp-types";
+import generateTemporaryHid from "../../utils/generateTemporaryHid";
 import type { ITab } from "./ITab";
 import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
 import { useAtomValue } from "jotai";
@@ -115,6 +116,29 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
     const action = getTabAction(tab);
     const contentId = getTabContentId(tab);
 
+    // Schema for the `contentId` context so the pill picker has a leaf to
+    // insert. Without it, `eachFieldDeep` walks an empty object and the
+    // parent TreeItem becomes a folder with no clickable children — clicking
+    // it silently does nothing.
+    //
+    // `hid` (with `idType: 'Content'`) — `isDataCompatible` accepts a hid
+    // source against a `reference` target when `idType === reference.type`,
+    // so this leaf inserts cleanly into a contentId reference field. For
+    // typed reference targets (e.g. `Content__bundle__entity`) the strict
+    // comparator still rejects — relaxing that is part of the broader
+    // reference-type-guard work (step #4).
+    const contentIdSchema: ISchema = {
+        contentId: {
+            _hid: generateTemporaryHid('Field__hid'),
+            type: 'field',
+            fieldType: 'hid',
+            idType: 'Content',
+            bundle: '',
+            name: 'contentId',
+            label: 'Content ID',
+        } as unknown as ISchema[string],
+    };
+
     const initialData = {
         action: {
             values: structuredClone(action),
@@ -123,7 +147,7 @@ function TabContent({ tab, isActive, portalContainer }: { tab: ITab; isActive: b
         ...(contentId ? {
             contentId: {
                 values: { contentId, _hid: "" },
-                schema: {},
+                schema: contentIdSchema,
             },
         } : {}),
     };

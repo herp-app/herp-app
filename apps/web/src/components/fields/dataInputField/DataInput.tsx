@@ -1,5 +1,5 @@
 import type { EditorState } from 'lexical';
-import type { IField, IFieldExpressions, ISchema } from 'herp-types';
+import type { IDataInputScope, IField, IFieldExpressions, ISchema } from 'herp-types';
 import {LexicalComposer} from '@lexical/react/LexicalComposer';
 import {RichTextPlugin} from '@lexical/react/LexicalRichTextPlugin';
 import {ContentEditable as ContentEditableUnstyled} from '@lexical/react/LexicalContentEditable';
@@ -77,9 +77,10 @@ type DataInputProps = {
     required?: boolean;
     disabled?: boolean;
     endAdornment?: React.ReactNode;
+    scope?: IDataInputScope;
 };
 
-export default function DataInput({onChange, value, label, helperText, acceptData, placeholder, expressions, error, required, disabled, endAdornment}: DataInputProps) {
+export default function DataInput({onChange, value, label, helperText, acceptData, placeholder, expressions, error, required, disabled, endAdornment, scope}: DataInputProps) {
     const initialConfig = {
         namespace: 'MyEditor',
         theme: {},
@@ -174,7 +175,7 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
                     disableRestoreFocus
                 >
                     <Box sx={{ p: 1, minWidth: 250 }}>
-                        <PillSelector acceptData={acceptData} expressions={expressions} query={query} />
+                        <PillSelector acceptData={acceptData} expressions={expressions} query={query} scope={scope} />
                     </Box>
                 </Popover>
 

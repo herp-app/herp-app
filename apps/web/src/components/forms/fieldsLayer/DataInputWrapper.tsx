@@ -1,4 +1,4 @@
-import type { IField } from "herp-types";
+import type { IDataInputScope, IField } from "herp-types";
 import React, { useState } from "react";
 import { Box, styled } from "@mui/material";
 import DataObjectIcon from '@mui/icons-material/DataObject';
@@ -37,9 +37,10 @@ type DataInputWrapperProps = {
     value: string | null;
     onChange: (value: unknown) => void;
     children: React.ReactNode;
+    scope?: IDataInputScope;
 };
 
-export default function DataInputWrapper({ field, value, onChange, children }: DataInputWrapperProps) {
+export default function DataInputWrapper({ field, value, onChange, children, scope }: DataInputWrapperProps) {
     const t = useT();
     const [dataInputMode, setDataInputMode] = useState(
         !!field.expressions || hasExpressions(String(value ?? ""))
@@ -56,6 +57,7 @@ export default function DataInputWrapper({ field, value, onChange, children }: D
                     label={t(field.label)}
                     helperText={field.description}
                     expressions={field.expressions}
+                    scope={scope}
                 />
             )}
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: '-8px', mr: 1.5 }}>

@@ -20,10 +20,18 @@ type UtilOptionDef = {
 };
 
 export default function PillUtilsSelect(props: PillSelectorProps) {
-    const { query, expressions } = props;
+    const { query, expressions, scope } = props;
     const [editor] = useLexicalComposerContext();
     const queryLower = query?.toLowerCase() ?? '';
-    const allowed = expressions?.allowed;
+    const fieldAllowed = expressions?.allowed;
+    const scopeAllowed = scope?.pillTypes;
+    // Field-level and scope-level allowlists AND together; either being
+    // undefined means "no restriction from that layer".
+    const allowed: ExpressionType[] | undefined = (!fieldAllowed && !scopeAllowed)
+        ? undefined
+        : fieldAllowed && scopeAllowed
+            ? fieldAllowed.filter(t => scopeAllowed.includes(t))
+            : (fieldAllowed ?? scopeAllowed);
 
     const options: UtilOptionDef[] = [];
 

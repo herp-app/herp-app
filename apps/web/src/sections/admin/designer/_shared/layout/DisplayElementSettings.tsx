@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
+import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../../../../utils/helper';
@@ -111,6 +112,26 @@ export function DisplayElementSettings({
         wrapper: value.wrapper ?? 'plain',
     } as unknown as IValues), [value.displayReference, value.contentId, value.wrapper]);
 
+    // Per-field DataInput opt-in: only `contentId` accepts pills. Globally
+    // off (no `allowDataInput` on the Form) so `displayReference` and
+    // `wrapper` stay plain pickers without a pill toggle. Scope locked to
+    // the two runtime contexts that can produce a content hid (the
+    // surrounding form/display content + the navigation `contentId` key),
+    // and pill types restricted to `context` — no Date / Util pills for a
+    // record reference.
+    const overrides = useMemo<IFormOverrides>(() => ({
+        dataInputByPath: [
+            [/^contentId$/, {
+                allowDataInput: true,
+                scopeMerge: 'replace',
+                scope: {
+                    contextKeys: [/^contentValues$/, /^contentId$/],
+                    pillTypes: ['context'],
+                },
+            }],
+        ],
+    }), []);
+
     return (
         <Box sx={{ p: 1 }}>
             <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Display Element</Typography>
@@ -120,7 +141,10 @@ export function DisplayElementSettings({
                 schema={schema}
                 values={initialValues}
                 actionRef={actionRef}
-                allowDataInput
+                // DataInput globally off — only `contentId` opts in via
+                // `overrides.dataInputByPath` below. `displayReference` and
+                // `wrapper` render as plain pickers (no Static/Dynamic toggle).
+                overrides={overrides}
                 // Editor-internal — see TextElementSettings for the longer note.
                 publishContext={false}
                 onChange={(next) => {

@@ -1,5 +1,7 @@
 import type { ExpressionType } from "herp-expressions";
 import { Box, Tooltip, styled } from '@mui/material';
+import { useState } from "react";
+import SettingsIcon from '@mui/icons-material/Settings';
 import pillConfig from "../pillConfig";
 
 export type PillParams = Record<string, string | number>;
@@ -60,12 +62,22 @@ type PillComponentProps = {
     paramDefs?: PillParamDef[];
     params?: PillParams;
     onUpdate?: (values: PillParams) => void;
+    /**
+     * When true, the inline param editors are hidden behind a gear toggle —
+     * the pill renders as `<icon> <label> <gear>` by default, and clicking
+     * the gear reveals the editors (`<icon> <params> <gear>`).
+     * Used by the context pill where the configurable fallback is a power
+     * user / debug concern; not the primary surface.
+     */
+    collapsible?: boolean;
 };
 
-export default function PillComponent({ expressionType, label, paramDefs, params, onUpdate }: PillComponentProps) {
+export default function PillComponent({ expressionType, label, paramDefs, params, onUpdate, collapsible }: PillComponentProps) {
     const config = pillConfig[expressionType];
     const Icon = config.icon;
-    const editable = paramDefs && params && onUpdate;
+    const editable = !!(paramDefs && params && onUpdate);
+    const [expanded, setExpanded] = useState(false);
+    const showParams = editable && (!collapsible || expanded);
 
     const handleChange = (key: string, value: string, def: PillParamDef) => {
         if (!params || !onUpdate) return;
@@ -94,41 +106,61 @@ export default function PillComponent({ expressionType, label, paramDefs, params
             }}
         >
             <Icon sx={{ fontSize: '1em' }} />
-            {editable ? (
-                paramDefs.map((def, i) => (
-                    <span key={def.key}>
-                        {i > 0 && <span style={{ opacity: 0.6, margin: '0 2px' }}>;</span>}
-                        <Tooltip title={def.tooltip} placement="top" arrow>
-                            {def.type === 'select' ? (
-                                <InlineSelect
-                                    value={String(params[def.key] ?? '')}
-                                    onChange={e => handleChange(def.key, e.target.value, def)}
-                                    onClick={e => e.stopPropagation()}
-                                    onMouseDown={e => e.stopPropagation()}
-                                >
-                                    {def.options?.map(opt => (
-                                        <option key={opt.value} value={opt.value}>{opt.label}</option>
-                                    ))}
-                                </InlineSelect>
-                            ) : (
-                                <InlineInput
-                                    type={def.type}
-                                    value={String(params[def.key] ?? '')}
-                                    onChange={e => handleChange(def.key, e.target.value, def)}
-                                    onClick={e => e.stopPropagation()}
-                                    onMouseDown={e => e.stopPropagation()}
-                                    placeholder={def.placeholder}
-                                    min={def.min}
-                                    max={def.max}
-                                    style={{ width: `${(def.width ?? 6)}ch` }}
-                                />
-                            )}
-                        </Tooltip>
-                    </span>
-                ))
-            ) : (
-                label
+            {/* Collapsible pills (e.g. context) always show the label — gear and
+                inline editors live to the right. Non-collapsible pills
+                (Index/Generate/...) keep the legacy behaviour of replacing the
+                label with the inline editors. */}
+            {collapsible
+                ? <span>{label}</span>
+                : (editable && params
+                    ? null
+                    : <span>{label}</span>)}
+            {editable && collapsible && (
+                <Tooltip title={expanded ? 'Hide settings' : 'Configure'} placement="top" arrow>
+                    <SettingsIcon
+                        onClick={(e) => { e.stopPropagation(); setExpanded(v => !v); }}
+                        onMouseDown={e => e.stopPropagation()}
+                        sx={{
+                            fontSize: '1em',
+                            ml: 0.3,
+                            cursor: 'pointer',
+                            opacity: expanded ? 1 : 0.7,
+                            '&:hover': { opacity: 1 },
+                        }}
+                    />
+                </Tooltip>
             )}
+            {showParams && params && paramDefs!.map((def, i) => (
+                <span key={def.key}>
+                    {i > 0 && <span style={{ opacity: 0.6, margin: '0 2px' }}>;</span>}
+                    <Tooltip title={def.tooltip} placement="top" arrow>
+                        {def.type === 'select' ? (
+                            <InlineSelect
+                                value={String(params[def.key] ?? '')}
+                                onChange={e => handleChange(def.key, e.target.value, def)}
+                                onClick={e => e.stopPropagation()}
+                                onMouseDown={e => e.stopPropagation()}
+                            >
+                                {def.options?.map(opt => (
+                                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                                ))}
+                            </InlineSelect>
+                        ) : (
+                            <InlineInput
+                                type={def.type}
+                                value={String(params[def.key] ?? '')}
+                                onChange={e => handleChange(def.key, e.target.value, def)}
+                                onClick={e => e.stopPropagation()}
+                                onMouseDown={e => e.stopPropagation()}
+                                placeholder={def.placeholder}
+                                min={def.min}
+                                max={def.max}
+                                style={{ width: `${(def.width ?? 6)}ch` }}
+                            />
+                        )}
+                    </Tooltip>
+                </span>
+            ))}
         </Box>
     );
 }

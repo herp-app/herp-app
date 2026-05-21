@@ -1,8 +1,17 @@
+import type { ExpressionType } from "herp-expressions";
 import type { FieldPath, HerpId, IValues } from "./general.js";
 import type { IUser } from "./IUser.js";
 import type { LayoutField } from "./ILayout.js";
 import type { ISchema } from "./ISchema.js";
 import type { IEntity } from "./IEntity.js";
+
+
+export interface IDataInputScope {
+    contextKeys?: RegExp[];
+    excludeContextKeys?: RegExp[];
+    pillTypes?: ExpressionType[];
+    referenceType?: string;
+}
 
 
 export interface IFormEditor {
@@ -62,6 +71,7 @@ export interface IFormState {
     formConfiguration: {
         mode: FormValidationModes;
         allowDataInput?: boolean;
+        dataInputScope?: IDataInputScope;
         showErrors?: boolean;
         validateOnLoad?: boolean;
     }
