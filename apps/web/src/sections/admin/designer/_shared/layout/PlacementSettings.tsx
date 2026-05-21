@@ -1,6 +1,6 @@
 import type { ILayoutSlotElement } from 'herp-types';
 import { Box, Typography } from '@mui/material';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
 import { placedElementKind, type PlacedField } from './placedField';
 import { TextElementSettings } from './TextElementSettings';
@@ -24,12 +24,31 @@ export function PlacementSettings({ placementId }: { placementId: string }) {
         [placer.state.elements, placementId],
     );
 
+    // Defer the dispatch by one animation frame so the settings-form's own
+    // re-render (e.g. the Lexical pill editor refreshing after a value change)
+    // commits before the canvas re-renders. Without this defer, both subtrees
+    // mutate document.body portals in the same React commit batch and the
+    // resulting cleanup race surfaces as `Node.removeChild: not a child` when
+    // the canvas chip's LayoutDisplay (or similar) unmounts due to the new
+    // empty value. `pendingRef` collapses rapid typing into a single dispatch
+    // per frame.
+    const pendingRef = useRef<{ raf: number; next: ILayoutSlotElement } | null>(null);
+    useEffect(() => () => {
+        // Cancel any in-flight RAF on unmount to avoid dispatching against a
+        // torn-down placer instance.
+        if (pendingRef.current) cancelAnimationFrame(pendingRef.current.raf);
+    }, []);
     const updateElement = useCallback((next: ILayoutSlotElement) => {
-        placer.dispatch({
-            type: 'PLACED_UPDATE',
-            id: placementId,
-            data: { element: next } as Partial<PlacedField>,
+        if (pendingRef.current) cancelAnimationFrame(pendingRef.current.raf);
+        const raf = requestAnimationFrame(() => {
+            pendingRef.current = null;
+            placer.dispatch({
+                type: 'PLACED_UPDATE',
+                id: placementId,
+                data: { element: next } as Partial<PlacedField>,
+            });
         });
+        pendingRef.current = { raf, next };
     }, [placer, placementId]);
 
     if (!placement) {

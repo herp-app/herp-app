@@ -13,7 +13,6 @@ import { FieldChip } from '../_shared/field/FieldChip';
 import {
     emptyPlacementElement,
     fieldPlacementElement,
-    placedEmbeddedHid,
     placedFieldHid,
     type PlacedField,
 } from '../_shared/layout/placedField';
@@ -22,6 +21,7 @@ import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
+import { useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 
@@ -180,6 +180,30 @@ export function DisplayDesignerInner({
     // content the canvas falls back to structure even in preview mode.
     const { mode: previewMode, values: previewValues } = useDisplayPreview();
     const renderAsPreview = previewMode === 'preview' && !!previewValues;
+
+    // Mirror runtime: publish `contentValues` so layout-element templates
+    // resolve correctly. Two-step setup so the pill picker has useful paths
+    // BEFORE the user picks a preview sample:
+    //   1. On mount (whenever the entity schema is known) publish the
+    //      schema with empty values — the picker's autocomplete uses the
+    //      schema to suggest `contentValues:/<field>` paths.
+    //   2. When preview-mode flips on with a sample, write the values into
+    //      the same context key (`setValues`, NOT `setContext`, so the
+    //      schema we set in step 1 isn't churned).
+    const [setContentValuesContext, setContentValues] = useDataContextSet("contentValues");
+    const clearContentValuesContext = useDataContextClear("contentValues");
+    useEffect(() => {
+        const schema = (display.entity?.fields ?? {}) as Record<string, IField>;
+        setContentValuesContext({} as IValues, schema);
+        // Microtask-defer the cleanup — see `Display.tsx` for the rationale
+        // (synchronous atom-writes during unmount race with MUI portal
+        // cleanup in the layout subtree).
+        return () => { queueMicrotask(clearContentValuesContext); };
+    }, [display.entity?.fields]);
+    useEffect(() => {
+        if (!renderAsPreview || !previewValues) return;
+        setContentValues(previewValues as unknown as IValues);
+    }, [renderAsPreview, previewValues]);
     // Build a hid → schema-key lookup so we can read the value by the same
     // key the runtime renderer uses (entity.fields is keyed by schema-name).
     const schemaKeyByHid = useMemo<Record<string, string>>(() => {

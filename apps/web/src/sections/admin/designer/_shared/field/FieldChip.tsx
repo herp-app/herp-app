@@ -1,7 +1,7 @@
 import type { IField, IFieldWidget } from 'herp-types';
 import { Box, Chip, Typography } from '@mui/material';
 import WebIcon from '@mui/icons-material/Web';
-import { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from './useResolved';
 import { useLayoutDesignerDispatch } from '../../layouts/LayoutDesignerContext';
 import { useSelection } from '../SelectionContext';
@@ -19,6 +19,7 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import LayoutText from '../../../../../components/layout/LayoutText';
 import LayoutView from '../../../../../components/layout/LayoutView';
 import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
+import { DiagnosticBoundary } from './DiagnosticBoundary';
 
 /**
  * Canvas rendering of a placed Block-variant element. Acts as a dispatcher
@@ -233,7 +234,16 @@ function FieldVariantChip({
 }
 
 /** Render path for `text` / `display` / `view`. Renders the runtime component
- *  inline, with a placeholder card for empty (unconfigured) placements. */
+ *  inline, with a placeholder card for empty (unconfigured) placements.
+ *
+ *  Toggles between "empty placeholder" and "live renderer" go through a
+ *  two-phase RAF defer (`stableInner`): when isEmpty flips, we first render
+ *  an empty Box, then on the next animation frame render the new content.
+ *  Without this, transitions like clearing `display.contentId` would unmount
+ *  the LayoutDisplay's Form + MUI Autocompletes + Lexical pill editors all
+ *  in one commit; the portal cleanups race with the surrounding DOM
+ *  mutations and React throws `Node.removeChild: not a child`. Same trick
+ *  PreviewSlot uses for the field-variant chip. */
 function StandaloneVariantChip({
     placement, kind, isSelected, onClick,
 }: {
@@ -250,15 +260,23 @@ function StandaloneVariantChip({
     const placeholderLabel = kind === 'text' ? 'Text — click to edit body'
         : kind === 'display' ? 'Display — pick a display + content'
         : 'View — pick a view';
-    const inner = isEmpty ? (
+    const inner = (
         <Box sx={{ p: 1, color: 'text.secondary', fontStyle: 'italic', fontSize: 13 }}>
             {placeholderLabel}
         </Box>
-    ) : kind === 'text'
-        ? <LayoutText text={placement.element.text!} />
-        : kind === 'display'
-            ? <LayoutDisplay display={placement.element.display!} />
-            : <LayoutView view={placement.element.view!} />;
+    );
+    const live = isEmpty
+        ? null
+        : (
+            <DiagnosticBoundary label={`StandaloneChip:${kind}:${placement.id}`}>
+                {kind === 'text'
+                    ? <LayoutText text={placement.element.text!} />
+                    : kind === 'display'
+                        ? <LayoutDisplay display={placement.element.display!} />
+                        : <LayoutView view={placement.element.view!} />}
+            </DiagnosticBoundary>
+        );
+    const stableInner = useTwoPhaseMount(isEmpty ? 'empty' : 'live', isEmpty ? inner : live ?? inner);
     return (
         <Box
             onClick={(e) => { e.stopPropagation(); onClick(); }}
@@ -270,7 +288,52 @@ function StandaloneVariantChip({
                 transition: 'all 0.15s ease',
             }}
         >
-            {inner}
+            {stableInner}
         </Box>
     );
+}
+
+/**
+ * Three-phase deferred mount. When `key` changes, the old subtree stays
+ * rendered through the synchronous prop-change render commit; only in a
+ * follow-up commit (state-driven, triggered by `useEffect`) does it
+ * unmount, into a transient empty placeholder; finally, after one
+ * animation frame, the new node mounts.
+ *
+ * Why three phases:
+ *   - Render 1 (prop changes): keep showing the old node. This commit
+ *     mutates ONLY the parent's other concerns (e.g. settings-sidebar
+ *     Form state). The heavy subtree (LayoutDisplay → Display → Form →
+ *     Lexical / MUI portals) stays in DOM.
+ *   - Render 2 (useEffect → setPhase('transit')): swap in `<Box/>`. The
+ *     heavy subtree unmounts here, alone in its commit cycle — no racing
+ *     with the settings-form portal cleanups.
+ *   - Render 3 (RAF → setPhase('stable') + new key): mount the new node.
+ *
+ * This is the same staging PreviewSlot uses for field chips. Without all
+ * three phases, the unmount races with concurrent commits and React
+ * throws `Node.removeChild: not a child`.
+ */
+function useTwoPhaseMount(key: string, node: React.ReactNode): React.ReactNode {
+    const [phase, setPhase] = useState<'stable' | 'transit'>('stable');
+    const [committedKey, setCommittedKey] = useState(key);
+    const lastNodeRef = useRef(node);
+    if (phase === 'stable' && key === committedKey) {
+        lastNodeRef.current = node;
+    }
+    useEffect(() => {
+        if (phase === 'stable' && key === committedKey) return;
+        if (phase === 'stable' && key !== committedKey) {
+            setPhase('transit');
+            return;
+        }
+        const raf = requestAnimationFrame(() => {
+            setCommittedKey(key);
+            setPhase('stable');
+        });
+        return () => cancelAnimationFrame(raf);
+    }, [phase, key, committedKey]);
+
+    if (phase === 'transit') return <Box sx={{ minHeight: 32 }} />;
+    return lastNodeRef.current;
 }

@@ -31,13 +31,22 @@ type Props = {
     onErrors?: (errors: FormError[]) => void;
     contextKey?: string;
     allowDataInput?: boolean;
+    /**
+     * When `false`, the Form does NOT publish its values + schema into the
+     * global `useDataContextSet` chain. Used by settings sub-forms (e.g.
+     * `TextElementSettings`, `DisplayElementSettings`) — their values are
+     * editor-internal and would otherwise leak into the data-input pill
+     * picker under the same `formValues` key the surrounding runtime form
+     * uses. Defaults to `true` for compatibility.
+     */
+    publishContext?: boolean;
     resetSignal?: number;
 }
 
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, resetSignal} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, publishContext = true, resetSignal} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -49,12 +58,13 @@ export default function Form(props: Props) {
     }, [values, schema])
 
     useEffect(() => {
+        if (!publishContext) return;
         setContext(initialValues, schema);
         // Clear on unmount / when initialValues change so a stale snapshot from a
         // previous form (e.g. previous tab navigation entry) doesn't bleed into
         // consumers like TabLabelResolver.
         return () => clearContext();
-    }, [initialValues]);
+    }, [initialValues, publishContext]);
 
     return <FormProvider
         name={name}

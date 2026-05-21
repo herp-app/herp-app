@@ -1,18 +1,21 @@
-import type { IElementViewVariant, IListResponse, IView } from 'herp-types';
-import { Autocomplete, Box, TextField, Typography } from '@mui/material';
-import { useMemo } from 'react';
-import useConfiguration from '../../../../../utils/useConfiguration';
-import { getHid } from '../../../../../utils/helper';
+import type { IElementViewVariant, ISchema, IValues } from 'herp-types';
+import { Box, Typography } from '@mui/material';
+import { useMemo, useRef } from 'react';
+import Form from '../../../../../components/forms/Form';
+import type { FormActionRef } from '../../../../../components/forms/FormAction';
+import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
+
+const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /**
- * Settings panel for the `view` slot-element variant. One control today —
- * the View reference picker. `filterOverride` is intentionally left out of
- * the UI for now; once we land a real filter-builder it slots in below the
- * picker without changing the variant payload shape.
+ * Settings panel for the `view` slot-element variant. Renders a single
+ * `FieldReference` for the View pick — going through the regular Form
+ * pipeline gives the standard reference-picker UI (View & Form widget,
+ * filter-by-bundle, etc.) for free.
  *
- * The picker pulls `/views` and feeds the resulting list into an
- * `Autocomplete`. Backend list endpoints return `{ data, length }`, so we
- * use the standard `IListResponse<IView>` shape.
+ * `filterOverride` is intentionally left out for now; a richer
+ * filter-builder slots in once we land it without touching the variant's
+ * persistence shape.
  */
 export function ViewElementSettings({
     value, onChange,
@@ -20,33 +23,46 @@ export function ViewElementSettings({
     value: IElementViewVariant;
     onChange: (next: IElementViewVariant) => void;
 }) {
-    const { data } = useConfiguration<IListResponse<IView>>('/views');
-    const options = useMemo<IView[]>(() => data?.data ?? [], [data]);
+    const actionRef = useRef<FormActionRef>(null);
 
-    const currentHid = typeof value.viewReference === 'string'
-        ? value.viewReference
-        : value.viewReference ? getHid(value.viewReference) : '';
-    const selected = useMemo(
-        () => options.find((v) => getHid(v._hid) === currentHid) ?? null,
-        [options, currentHid],
-    );
+    const schema = useMemo<ISchema>(() => ({
+        viewReference: {
+            _hid: generateTemporaryHid('Field__reference'),
+            type: 'field',
+            fieldType: 'reference',
+            bundle: BUNDLE,
+            name: 'viewReference',
+            label: 'View',
+            reference: { type: 'View' },
+        } as unknown as ISchema[string],
+    }), []);
+
+    const initialValues = useMemo<IValues>(() => ({
+        _hid: '__ViewElementSettings__' as unknown as IValues['_hid'],
+        viewReference: value.viewReference ?? '',
+    } as unknown as IValues), [value.viewReference]);
 
     return (
-        <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography variant="subtitle2">View Element</Typography>
-            <Autocomplete<IView>
-                options={options}
-                value={selected}
-                onChange={(_, next) => {
-                    if (!next) return;
-                    onChange({ ...value, viewReference: String(next._hid) });
+        <Box sx={{ p: 1 }}>
+            <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>View Element</Typography>
+            <Form
+                hid={'viewElementSettings'}
+                name="viewElementSettings"
+                schema={schema}
+                values={initialValues}
+                actionRef={actionRef}
+                allowDataInput
+                // Editor-internal — see TextElementSettings for the longer note.
+                publishContext={false}
+                onChange={(next) => {
+                    const ref = next.viewReference;
+                    const viewReference = typeof ref === 'string'
+                        ? ref
+                        : ref && typeof ref === 'object' && '_hid' in (ref as object)
+                            ? String((ref as { _hid?: unknown })._hid ?? '')
+                            : '';
+                    onChange({ ...value, viewReference });
                 }}
-                getOptionLabel={(o) => o?.label ?? String(o?._hid ?? '')}
-                isOptionEqualToValue={(o, v) => String(o._hid) === String(v._hid)}
-                renderInput={(params) => (
-                    <TextField {...params} label="View" size="small" />
-                )}
-                size="small"
             />
         </Box>
     );

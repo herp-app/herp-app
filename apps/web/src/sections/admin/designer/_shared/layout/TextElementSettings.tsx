@@ -1,15 +1,28 @@
-import type { IElementTextVariant } from 'herp-types';
-import { Box, FormControl, InputLabel, MenuItem, Select, TextField, Typography } from '@mui/material';
+import type { IElementTextVariant, ISchema, IValues } from 'herp-types';
+import { Box, Typography } from '@mui/material';
+import { useMemo, useRef } from 'react';
+import Form from '../../../../../components/forms/Form';
+import type { FormActionRef } from '../../../../../components/forms/FormAction';
+import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
+
+const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /**
- * Settings panel for the `text` slot-element variant. Two controls today:
- *   - body: multi-line markdown source
- *   - wrapper: `card` / `plain` / `none` (defaults to `plain` at render time)
+ * Settings panel for the `text` slot-element variant. Renders an inner
+ * `<Form>` over a synthetic schema so the standard data-input / pill-picker
+ * pipeline applies — users get the same `{{context(<key>:<path>)}}` pill UI
+ * as anywhere else in the app, instead of having to type the syntax by hand.
  *
- * `onChange` receives the full updated variant payload — the parent
- * (`PlacementSettings`) wraps it back into `{ text: … }` and dispatches a
- * `PLACED_UPDATE` so FormSync / DisplaySync pick the new shape up on the
- * next render.
+ * Schema:
+ *   - body: `string` field (data-input enabled). The pill picker writes
+ *     herp-expression templates into the value.
+ *   - wrapper: `enumeration` with card / plain / none.
+ *
+ * Two `onChange` hops:
+ *   1. The Form fires `onChange(values)` whenever any sub-field changes.
+ *   2. We rebuild the variant payload and forward via `props.onChange`.
+ * The parent (`PlacementSettings`) wraps that into `{ text: … }` and
+ * dispatches `PLACED_UPDATE`.
  */
 export function TextElementSettings({
     value, onChange,
@@ -17,33 +30,60 @@ export function TextElementSettings({
     value: IElementTextVariant;
     onChange: (next: IElementTextVariant) => void;
 }) {
-    const wrapper = value.wrapper ?? 'plain';
+    const actionRef = useRef<FormActionRef>(null);
+
+    const schema = useMemo<ISchema>(() => ({
+        body: {
+            _hid: generateTemporaryHid('Field__string'),
+            type: 'field',
+            fieldType: 'string',
+            bundle: BUNDLE,
+            name: 'body',
+            label: 'Body (markdown)',
+            optional: true,
+        } as unknown as ISchema[string],
+        wrapper: {
+            _hid: generateTemporaryHid('Field__enumeration'),
+            type: 'field',
+            fieldType: 'enumeration',
+            bundle: BUNDLE,
+            name: 'wrapper',
+            label: 'Wrapper',
+            optional: true,
+            items: { card: 'Card', plain: 'Plain', none: 'None' },
+        } as unknown as ISchema[string],
+    }), []);
+
+    const initialValues = useMemo<IValues>(() => ({
+        _hid: '__TextElementSettings__' as unknown as IValues['_hid'],
+        body: value.body ?? '',
+        wrapper: value.wrapper ?? 'plain',
+    } as unknown as IValues), [value.body, value.wrapper]);
+
     return (
-        <Box sx={{ p: 2, display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <Typography variant="subtitle2">Text Element</Typography>
-            <TextField
-                label="Body (markdown)"
-                value={value.body ?? ''}
-                onChange={(e) => onChange({ ...value, body: e.target.value })}
-                multiline
-                minRows={6}
-                fullWidth
-                size="small"
-                placeholder="**Heading**&#10;Inline text body — supports markdown headings, paragraphs, links, lists."
+        <Box sx={{ p: 1 }}>
+            <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Text Element</Typography>
+            <Form
+                hid={'textElementSettings'}
+                name="textElementSettings"
+                schema={schema}
+                values={initialValues}
+                actionRef={actionRef}
+                allowDataInput
+                // Editor-internal — don't pollute the global data-context
+                // chain. Otherwise the pill picker in this same form would
+                // see its own body/wrapper values under `formValues`.
+                publishContext={false}
+                onChange={(next) => {
+                    const body = typeof next.body === 'string' ? next.body : '';
+                    const wrapper = next.wrapper as IElementTextVariant['wrapper'] | undefined;
+                    onChange({
+                        ...value,
+                        body,
+                        ...(wrapper ? { wrapper } : {}),
+                    });
+                }}
             />
-            <FormControl size="small" fullWidth>
-                <InputLabel id="text-wrapper-label">Wrapper</InputLabel>
-                <Select
-                    labelId="text-wrapper-label"
-                    label="Wrapper"
-                    value={wrapper}
-                    onChange={(e) => onChange({ ...value, wrapper: e.target.value as IElementTextVariant['wrapper'] })}
-                >
-                    <MenuItem value="card">Card</MenuItem>
-                    <MenuItem value="plain">Plain</MenuItem>
-                    <MenuItem value="none">None</MenuItem>
-                </Select>
-            </FormControl>
         </Box>
     );
 }

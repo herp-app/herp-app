@@ -1,10 +1,10 @@
 import type { IElementViewVariant, IView } from 'herp-types';
 import { Box, Grid, Skeleton } from '@mui/material';
+import { useRef } from 'react';
 import { ViewProvider } from '../views/ViewContext';
 import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
-import HtmlComment from '../../utils/HtmlComment';
-import { getHid } from '../../utils/helper';
+import { getHid, isValidHid } from '../../utils/helper';
 
 /**
  * Renderer for `slot.element = { view: { viewReference, filterOverride? } }`.
@@ -15,8 +15,18 @@ import { getHid } from '../../utils/helper';
  *
  * `filterOverride` (when set) lands on the ViewProvider's initial `query`
  * — the same channel the URL / settings layers feed query filters through.
- * Phase 1 treats this as a starting query; Phase 2 will likely decide on
- * merge-with-saved-filter semantics once a settings UI is in place.
+ *
+ * **Stability invariants** (canvas-editing experience):
+ *   - Only fetch against fully-formed hids (`isValidHid`). Half-typed
+ *     `viewReference` values produce 500s and worse — toggle `viewDoc`
+ *     between defined / undefined, cycling the View subtree's mount state.
+ *   - Hold a `lastGoodRef` so the View stays mounted across re-fetches
+ *     instead of unmounting on every keystroke.
+ *   - `HtmlComment` is intentionally NOT used. The utility imperatively
+ *     rewrites a `<div>` placeholder into a `<!-- … -->` node via
+ *     `outerHTML` in a useEffect, leaving React's fiber tree pointing at
+ *     a node that no longer exists. On heavy unmount cascades that throws
+ *     `Node.removeChild: not a child` and takes the root down.
  */
 export default function LayoutView({ view: variant }: { view: IElementViewVariant }) {
     const viewHid = typeof variant.viewReference === 'string'
@@ -25,12 +35,18 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
             ? getHid(variant.viewReference)
             : '';
     const { data: viewDoc } = useConfiguration<IView>(
-        viewHid ? `/views/${viewHid}` : undefined,
+        isValidHid(viewHid) ? `/views/${viewHid}` : undefined,
     );
+
+    const lastGoodRef = useRef<IView | null>(null);
+    if (viewDoc) lastGoodRef.current = viewDoc;
+    if (!viewHid) lastGoodRef.current = null;
+
+    const showDoc = viewDoc ?? lastGoodRef.current ?? undefined;
 
     if (!viewHid) return null;
 
-    if (!viewDoc) {
+    if (!showDoc) {
         return (
             <Grid container spacing={1}>
                 {Array.from(Array(6).keys()).map((i) => (
@@ -42,19 +58,15 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
         );
     }
 
-    const requestPath = `content/${viewDoc.entity.bundle}/${viewDoc.entity.name}`;
-    // Hand the override through as initial query. Cast through `unknown` —
-    // `filterOverride` is declared as `IValues` in herp-types so the renderer
-    // doesn't lock callers into a specific filter dialect.
+    const requestPath = `content/${showDoc.entity.bundle}/${showDoc.entity.name}`;
     const initialQuery = variant.filterOverride
         ? (variant.filterOverride as unknown as Parameters<typeof ViewProvider>[0]['query'])
         : undefined;
 
     return (
         <Box sx={{ width: '100%' }}>
-            <HtmlComment text="Layout Element: view" />
-            <ViewProvider configuration={viewDoc} requestPath={requestPath} query={initialQuery}>
-                <View view={viewDoc} disableActions={false} />
+            <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery}>
+                <View view={showDoc} disableActions={false} />
             </ViewProvider>
         </Box>
     );

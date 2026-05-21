@@ -1,9 +1,11 @@
 import type { IElementDisplayVariant, IDisplay, IValues } from 'herp-types';
 import { Box, Card, CardContent, Grid, Skeleton, styled } from '@mui/material';
+import { hasExpressions } from 'herp-expressions';
+import { useMemo, useRef } from 'react';
 import Display from '../displays/Display';
 import useConfiguration from '../../utils/useConfiguration';
-import HtmlComment from '../../utils/HtmlComment';
-import { getHid } from '../../utils/helper';
+import { getHid, isValidHid } from '../../utils/helper';
+import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 
 const DisplayCard = styled(Card)(() => ({
     backgroundColor: 'inherit',
@@ -12,18 +14,30 @@ const DisplayCard = styled(Card)(() => ({
 /**
  * Renderer for `slot.element = { display: { displayReference, contentId, wrapper? } }`.
  *
- * `displayReference` resolves to a Display configuration; `contentId` is the
- * hid of the entity-content record to render against that Display. The
- * Phase 1 implementation treats `contentId` as a literal hid string — the
- * resolved content is fetched via `/content/<bundle>/<entity>/<hid>` and
- * fed into the Display's layouts/schema.
+ * Resolution model:
+ *   - `displayReference` → `/displays/<hid>` → Display document.
+ *   - `contentId` → optional herp-expressions template, resolved against the
+ *     surrounding data-context chain (`formValues`, `contentValues`, …) before
+ *     fetching the content record.
+ *   - The resolved content arrives at `/content/<bundle>/<entity>/<hid>`.
  *
- * Phase 2 will allow `contentId` to be a herp-expressions template
- * resolved against the surrounding form/display context (e.g.
- * `{{context(field:./customerId;)}}` to display the customer linked from
- * the current record). The shape of `slot.element.display.contentId` is
- * already `string`, so promoting that to expression-aware doesn't change
- * the data shape.
+ * **Stability invariants** (critical for the canvas-typing experience):
+ *
+ * 1. **Always the same outer JSX shape.** Loading, loaded, and empty states
+ *    share one Fragment + HtmlComment + wrapper Box. Only the inner content
+ *    swaps. Without this, transitioning loaded → loading on keystroke-driven
+ *    re-fetches would change the React tree shape and the unmount of
+ *    Display's MUI portals / Lexical editors races with HtmlComment's
+ *    DOM-comment-node mutation, producing `Node.removeChild: not a child`
+ *    in commit phase.
+ *
+ * 2. **Keep last-good Display data mounted across re-fetches.** When the
+ *    user types in the contentId field upstream, the new query key returns
+ *    `contentValues = undefined` until the new fetch lands. Without a
+ *    fallback we'd unmount Display on every keystroke. `lastGoodRef`
+ *    preserves the previously-rendered doc + values so Display stays
+ *    mounted with stale data until the new content arrives (or contentId is
+ *    truly cleared, in which case we fall back to a Skeleton placeholder).
  */
 export default function LayoutDisplay({ display: variant }: { display: IElementDisplayVariant }) {
     const wrapper = variant.wrapper ?? 'plain';
@@ -33,47 +47,86 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
         : variant.displayReference
             ? getHid(variant.displayReference)
             : '';
-    const contentId = variant.contentId ?? '';
 
-    const { data: displayDoc } = useConfiguration<IDisplay>(
-        displayHid ? `/displays/${displayHid}` : undefined,
+    const rawContentId = variant.contentId ?? '';
+    const resolveInput = useMemo<IValues | undefined>(
+        () => (hasExpressions(rawContentId)
+            ? ({ _hid: '__LayoutDisplay__', contentId: rawContentId } as IValues)
+            : undefined),
+        [rawContentId],
     );
+    const { resolved } = useDataContextResolver<IValues & { contentId?: string }>(resolveInput);
+    const contentId = (typeof resolved?.contentId === 'string' ? resolved.contentId : undefined) ?? rawContentId;
 
-    // Once we know the Display's entity we can fetch the record. The entity
-    // info ships with the populated Display document.
-    const contentPath = displayDoc && contentId
+    // Only fire fetches against fully-formed hids. The settings form lets
+    // the user type / clear the reference one char at a time; firing every
+    // intermediate keystroke against the backend pumps 404/500 noise and —
+    // worse — toggles `contentValues` between defined / undefined on each
+    // re-fetch, which used to cycle the Display subtree's mount state.
+    const { data: displayDoc } = useConfiguration<IDisplay>(
+        isValidHid(displayHid) ? `/displays/${displayHid}` : undefined,
+    );
+    const contentPath = displayDoc && isValidHid(contentId)
         ? `/content/${displayDoc.entity.bundle}/${displayDoc.entity.name}/${contentId}`
         : undefined;
     const { data: contentValues } = useConfiguration<IValues>(contentPath);
 
-    if (!displayHid || !contentId) return null;
-
-    if (!displayDoc || !contentValues) {
-        return (
-            <Grid container spacing={1}>
-                {Array.from(Array(3).keys()).map((i) => (
-                    <Grid item xs={4} key={i}>
-                        <Skeleton variant="rectangular" height={32} />
-                    </Grid>
-                ))}
-            </Grid>
-        );
+    // Keep the last-good doc+values so we can hold Display mounted across
+    // re-fetches. Cleared only when the user truly clears displayHid /
+    // contentId (the placement is empty), so React unmounts the Display
+    // tree in a single, predictable commit instead of on each keystroke.
+    const lastGoodRef = useRef<{ doc: IDisplay; vals: IValues } | null>(null);
+    if (displayDoc && contentValues) {
+        lastGoodRef.current = { doc: displayDoc, vals: contentValues };
+    }
+    const truly_empty = !displayHid || !contentId;
+    if (truly_empty) {
+        lastGoodRef.current = null;
     }
 
-    const inner = (
-        <Display
-            schema={displayDoc.entity.fields}
-            values={contentValues}
-            layouts={displayDoc.layouts}
-        />
-    );
+    const showDoc = displayDoc ?? lastGoodRef.current?.doc;
+    const showVals = contentValues ?? lastGoodRef.current?.vals;
+    const haveContent = !!showDoc && !!showVals;
 
-    return (
-        <>
-            <HtmlComment text="Layout Element: display" />
-            {wrapper === 'card' && <DisplayCard><CardContent>{inner}</CardContent></DisplayCard>}
-            {wrapper === 'plain' && <Box sx={{ width: '100%' }}>{inner}</Box>}
-            {wrapper === 'none' && inner}
-        </>
-    );
+    // Compose the inner content once. Single switch per render: empty /
+    // loading-without-prior-content / live (possibly stale during re-fetch).
+    const inner = truly_empty
+        ? null
+        : haveContent && showDoc && showVals
+            ? (
+                <Display
+                    schema={showDoc.entity.fields}
+                    values={showVals}
+                    layouts={showDoc.layouts}
+                />
+            )
+            : (
+                <Grid container spacing={1}>
+                    {Array.from(Array(3).keys()).map((i) => (
+                        <Grid item xs={4} key={i}>
+                            <Skeleton variant="rectangular" height={32} />
+                        </Grid>
+                    ))}
+                </Grid>
+            );
+
+    // Stable outer JSX — never returns a different shape so React doesn't
+    // have to reconcile different top-level structures. The inner content
+    // can swap freely because it's nested in the same Box.
+    //
+    // Important: `HtmlComment` is intentionally NOT used here. That helper
+    // imperatively rewrites a `<div>` into a `<!-- … -->` node via
+    // `outerHTML` in a useEffect, which leaves React's fiber tree pointing
+    // at a `<div>` that no longer exists. On heavy unmount cascades (this
+    // Display's subtree includes a full Form + MUI portals + Lexical
+    // editors) React tries to remove the imagined `<div>` and throws
+    // `Node.removeChild: not a child of this node`, taking down the root.
+    // The debug-only comment is not worth that risk.
+    if (wrapper === 'card') {
+        return <DisplayCard><CardContent>{inner}</CardContent></DisplayCard>;
+    }
+    if (wrapper === 'none') {
+        return <>{inner}</>;
+    }
+    return <Box sx={{ width: '100%' }}>{inner}</Box>;
 }

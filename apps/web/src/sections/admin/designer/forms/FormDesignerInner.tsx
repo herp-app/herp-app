@@ -29,6 +29,7 @@ import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../compon
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
+import { useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -212,6 +213,22 @@ export function FormDesignerInner({
     // out sub-field creates that originate from a nested designer (e.g.
     // DocumentLayoutPreview pushes `field:create` for sub-fields too — those
     // must NOT land in `entity.fields`, only top-level placements do).
+
+    // Publish the entity's schema as `formValues` so the data-input pill
+    // picker inside layout-element settings (`TextElementSettings`,
+    // `DisplayElementSettings`, …) can offer `formValues:/<field>` paths
+    // without waiting for runtime values. Values stay empty in the
+    // designer — resolution against actual data happens at runtime, where
+    // `Form.tsx` writes the values into the same context key.
+    const [setFormValuesContext] = useDataContextSet("formValues");
+    const clearFormValuesContext = useDataContextClear("formValues");
+    useEffect(() => {
+        setFormValuesContext({} as IValues, liveEntityFields);
+        // Microtask-defer the clear so the atom write doesn't fire inside
+        // the commit phase of an unmounting layout subtree — same rationale
+        // as Display.tsx's data-context cleanup.
+        return () => { queueMicrotask(clearFormValuesContext); };
+    }, [liveEntityFields]);
 
     // Custom palette-drop handler. Three branches:
     //  - Embedded layout: place by real hid, no creates.
