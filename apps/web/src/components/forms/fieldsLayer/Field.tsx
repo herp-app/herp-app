@@ -157,6 +157,14 @@ type PropsRenderer = {
     });
 
 
+    // Defensive guard (after all hooks have run): a parent renderer can
+    // hand down an incomplete field descriptor — see FieldDisplay's note.
+    // Without this, `capitalizeFirstLetter(undefined)` below crashes the
+    // subtree and React's error-boundary retries cascade.
+    if (!field || typeof field !== 'object' || !field.fieldType) {
+        return null;
+    }
+
     // Load the default widget
     let InputWidgetComponent: FieldWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";
@@ -182,7 +190,7 @@ type PropsRenderer = {
     }
 
     // If field is a mutliple field try to find a multiple field input widget based on the items fieldType
-    if (isOfType<IFieldMultiple>(field, "items") && field.fieldType === "multiple" && !field.items.defaultInputWidget) {
+    if (isOfType<IFieldMultiple>(field, "items") && field.fieldType === "multiple" && typeof field.items === "object" && !field.items.defaultInputWidget) {
         const itemFieldType = capitalizeFirstLetter(field.items.fieldType);
 
         if (fieldInputWidgets.hasOwnProperty(widgetPrefix + fieldType + itemFieldType + "Default")) {

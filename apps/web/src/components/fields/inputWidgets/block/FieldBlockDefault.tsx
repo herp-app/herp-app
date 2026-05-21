@@ -52,9 +52,11 @@ export default function FieldBlockDefault (props: Props) {
                     onFocus={onFocus}
                     label={label}
                 >
-                    {Object.entries(field.fields).map(([fieldName, blockField]) => (
-                        <MenuItem key={fieldName} value={fieldName}><T>{blockField.label}</T></MenuItem>
-                    ))}
+                    {Object.entries(field.fields)
+                        .filter(([fieldName]) => fieldName !== '_hid')
+                        .map(([fieldName, blockField]) => (
+                            <MenuItem key={fieldName} value={fieldName}><T>{blockField.label}</T></MenuItem>
+                        ))}
                 </Select>
                 { errorShow && <FormHelperText error={!!error}>{error ? <T>{error}</T>  : field.description ? <T>{field.description}</T> : ""}</FormHelperText>}
             </FormControl>

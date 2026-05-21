@@ -89,6 +89,25 @@ export function getHid (object: IValues | HerpId): string {
             : object.toString();
 }
 
+/**
+ * Is `value` a fully-formed herp content hid? Hids look like
+ * `<TypePrefix>.<24-char hex objectId>` — e.g. `Field__string.6179165c20…`
+ * or `Content__bundle__entity.68d521ab…`. Partial / typed-in-progress
+ * strings (`Field__string.abc`, `Content`) come back `false`.
+ *
+ * Used by network-fetch sites that don't want to fire requests against
+ * half-typed hids (results in 500 / 404 noise + risks unmount races when
+ * the briefly-returned `undefined` from the query toggles the renderer's
+ * tree shape).
+ */
+export function isValidHid(value: unknown): value is string {
+    if (typeof value !== 'string' || !value) return false;
+    // Allow tempHids the designer uses (`__tmp_…` / `__sim_…`) — those go
+    // through their own resolution path, not REST.
+    if (value.startsWith('__tmp_') || value.startsWith('__sim_')) return true;
+    return /^[A-Za-z][A-Za-z0-9_]*\.[a-f0-9]{24}$/.test(value);
+}
+
 
 export function getBundleName (object: string | IBundle): string {
     return isOfType<IBundle>(object, "_hid") ? object.name

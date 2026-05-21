@@ -57,9 +57,11 @@ export default function FieldBlockDropDown (props: Props) {
                         {...overrideProps ? overrideProps : {}}
                     >
                         {overrideProps?.placeholder && <MenuItem disabled value={overrideProps.placeholder} ><em><T>{overrideProps.placeholder}</T></em></MenuItem>}
-                        {Object.entries(field.fields).map(([fieldName, blockField]) => (
-                            <MenuItem key={fieldName} value={fieldName}><T>{blockField.label}</T></MenuItem>
-                        ))}
+                        {Object.entries(field.fields)
+                            .filter(([fieldName]) => fieldName !== '_hid')
+                            .map(([fieldName, blockField]) => (
+                                <MenuItem key={fieldName} value={fieldName}><T>{blockField.label}</T></MenuItem>
+                            ))}
                     </Select>
                     {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
                     { errorShow && <FormHelperText error={!!error}>{error ? <T>{error}</T> : ""}</FormHelperText>}

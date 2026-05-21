@@ -44,11 +44,13 @@ export default function FieldBlockButtonGroup (props: Props) {
                         onChange={changeSelectedBlock}
                         size="small"
                     >
-                        {Object.entries(field.fields).map(([fieldName, blockField]) => (
-                            <TooltipToggleButton key={fieldName} value={fieldName} TooltipProps={{title: blockField.description ? t(blockField.description) : ""}}>
-                                    <T>{blockField.label}</T>
-                            </TooltipToggleButton>
-                        ))}
+                        {Object.entries(field.fields)
+                            .filter(([fieldName]) => fieldName !== '_hid')
+                            .map(([fieldName, blockField]) => (
+                                <TooltipToggleButton key={fieldName} value={fieldName} TooltipProps={{title: blockField.description ? t(blockField.description) : ""}}>
+                                        <T>{blockField.label}</T>
+                                </TooltipToggleButton>
+                            ))}
                     </ToggleButtonGroup>
                     <FieldEditedUsers editors={editedUsers} />
                 </Box>
