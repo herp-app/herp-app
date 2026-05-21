@@ -23,7 +23,7 @@ export default function FieldDisplay (props: Props) {
     // so config edits land in the canvas without a save round-trip. Outside
     // a designer (runtime Display rendering) the hooks fall back to the
     // embedded `props.field` / `props.widget` — runtime behaviour unchanged.
-    const fieldHid = String(fieldProp._hid ?? '');
+    const fieldHid = String(fieldProp?._hid ?? '');
     const resolvedField = useResolvedField(fieldHid, fieldProp);
     const field = resolvedField ?? fieldProp;
 
@@ -36,11 +36,11 @@ export default function FieldDisplay (props: Props) {
     // instead of falling through to the field-type default.
     const widgetHid = configurationProp
         ? (extractWidgetHid(configurationProp) ?? '')
-        : (extractWidgetHid(field.defaultDisplayWidget) ?? '');
+        : (extractWidgetHid(field?.defaultDisplayWidget) ?? '');
     const embeddedWidget = (typeof configurationProp === 'object'
         ? configurationProp as IFieldWidget | undefined
         : undefined)
-        ?? (typeof field.defaultDisplayWidget === 'object'
+        ?? (typeof field?.defaultDisplayWidget === 'object'
             ? field.defaultDisplayWidget as IFieldWidget | undefined
             : undefined);
     const resolvedWidget = useResolvedWidget(widgetHid, 'display', embeddedWidget);
@@ -58,6 +58,16 @@ export default function FieldDisplay (props: Props) {
         needsFetch ? `/fieldWidgets/${widgetHid}` : undefined,
     );
     const configuration = resolvedWidget ?? fetchedWidget ?? configurationProp;
+
+    // Defensive guard (after all hooks have run): a parent renderer can hand
+    // down an incomplete field descriptor — `FieldMultipleDefault` passes
+    // `field.items` straight through, which during a shallow populate or a
+    // mid-fetch tick can be `undefined` or a bare hid string. Accessing
+    // `field.fieldType` then crashes `capitalizeFirstLetter` below, the
+    // subtree errors, React retries → cascade of identical errors.
+    if (!field || typeof field !== 'object' || !field.fieldType) {
+        return null;
+    }
 
     let DisplayWidgetComponent = fieldDisplayWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";
