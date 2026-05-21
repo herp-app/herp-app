@@ -6,6 +6,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import CasinoIcon from '@mui/icons-material/Casino';
 import PersonIcon from '@mui/icons-material/Person';
 import LinkIcon from '@mui/icons-material/Link';
+import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import TranslateIcon from '@mui/icons-material/Translate';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import type { SvgIconComponent } from "@mui/icons-material";
@@ -25,6 +26,7 @@ const pillConfig: Record<Exclude<ExpressionType, 'text' | 'depending'>, PillStyl
     generate:    { color: '#e65100', icon: CasinoIcon,         label: 'Generate' },
     user:        { color: '#c62828', icon: PersonIcon,          label: 'User' },
     link:        { color: '#0277bd', icon: LinkIcon,            label: 'Link' },
+    menuLink:    { color: '#00838f', icon: MenuOpenIcon,        label: 'Menu Link' },
     translation: { color: '#4527a0', icon: TranslateIcon,      label: 'Translation' },
 };
 

@@ -12,6 +12,7 @@ import type { DesignerChange } from '../_shared/save/references';
 import { FieldResolverProvider, useFieldResolver } from '../_shared/field/FieldResolver';
 import { normalizeForResolver } from '../_shared/field/normalizeForResolver';
 import { FormDesignerInner } from './FormDesignerInner';
+import useMenuQuickCreateAction from '../menus/useMenuQuickCreateAction';
 
 /**
  * New-architecture FormDesigner (per DESIGNER_STRUCTURE.md).
@@ -105,6 +106,23 @@ function FormDesignerLoader({
         resolver.setBaseline(normalized.fields, normalized.widgets);
     }, [normalized, resolver]);
 
+    // Always offer "Create menu entry" after a successful save. Forms are
+    // typically referenced via the `edit` action arm (menu opens the form
+    // in edit mode for the content record carried by the route).
+    const { saveAction: menuQuickCreateAction, modal: menuQuickCreateModal } = useMenuQuickCreateAction({
+        linkHid: normalized ? String(normalized.value._hid) : '',
+        actionKind: 'edit',
+        bundle: String(normalized?.value.bundle ?? ''),
+        suggestedLabel: normalized?.value.label,
+    });
+    const mergedActions = [
+        ...(saveActions ?? []),
+        menuQuickCreateAction,
+    ];
+
     if (!normalized) return <LoadingConfiguration />;
-    return <FormDesignerInner form={normalized.value} saveActions={saveActions} />;
+    return <>
+        <FormDesignerInner form={normalized.value} saveActions={mergedActions} />
+        {menuQuickCreateModal}
+    </>;
 }

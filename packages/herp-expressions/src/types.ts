@@ -11,6 +11,7 @@ export type ExpressionType =
   | 'generate'
   | 'user'
   | 'link'
+  | 'menuLink'
   | 'translation'
   | 'text';
 
@@ -28,6 +29,7 @@ export type Expression =
   | GenerateExpression
   | UserExpression
   | LinkExpression
+  | MenuLinkExpression
   | TranslationExpression
   | TextExpression;
 
@@ -80,6 +82,18 @@ export interface LinkExpression {
   type: 'link';
   url: string;
   label: string;
+}
+
+/**
+ * A pointer to a saved menu entry. Renders at runtime as either an inline
+ * link or a button depending on `style`. The text shown is `text` when
+ * provided, otherwise the menu's own label (resolved by the renderer).
+ */
+export interface MenuLinkExpression {
+  type: 'menuLink';
+  menuHid: string;
+  text: string;
+  style: 'link' | 'button';
 }
 
 export interface TranslationExpression {

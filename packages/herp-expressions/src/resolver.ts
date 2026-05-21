@@ -132,6 +132,17 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
       return { value: expr.label || expr.url };
     }
 
+    case 'menuLink': {
+      // Emit markdown link syntax with the `herp-menu://` URL scheme so
+      // downstream markdown renderers can detect the special URL and
+      // render either a navigation link or a Button depending on
+      // `expr.style`. Frontends without an override fall back to a plain
+      // anchor — the scheme is then visible but the text is still
+      // readable.
+      const text = expr.text || expr.menuHid;
+      return { value: `[${text}](herp-menu://${expr.menuHid}?style=${expr.style})` };
+    }
+
     case 'translation': {
       return { value: ctx.translations?.[expr.textId] ?? expr.textId };
     }

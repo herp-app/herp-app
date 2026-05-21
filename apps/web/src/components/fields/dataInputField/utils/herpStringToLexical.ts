@@ -46,6 +46,14 @@ function expressionToLexicalNode(expr: Expression) {
                 type: "parentIndex" as const,
                 version: 1,
             };
+        case 'menuLink':
+            return {
+                menuHid: expr.menuHid,
+                text: expr.text,
+                style: expr.style,
+                type: "menuLink" as const,
+                version: 1,
+            };
         default:
             return {
                 detail: 0,

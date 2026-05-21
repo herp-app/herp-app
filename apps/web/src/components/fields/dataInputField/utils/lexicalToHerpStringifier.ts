@@ -5,6 +5,7 @@ import type { SerializedIndexNode } from "../nodes/IndexNode";
 import type { SerializedConfigNode } from "../nodes/ConfigNode";
 import type { SerializedGenerateNode } from "../nodes/GenerateNode";
 import type { SerializedParentIndexNode } from "../nodes/ParentIndexNode";
+import type { SerializedMenuLinkNode } from "../nodes/MenuLinkNode";
 import { stringify } from "herp-expressions";
 import type { Expression } from "herp-expressions";
 import { isOfType } from "../../../../utils/helper";
@@ -29,6 +30,9 @@ function lexicalNodeToExpression(node: SerializedNodes): Expression | null {
     }
     if (isOfType<SerializedParentIndexNode>(node, "type", "parentIndex")) {
         return { type: 'parentIndex', length: node.length };
+    }
+    if (isOfType<SerializedMenuLinkNode>(node, "type", "menuLink")) {
+        return { type: 'menuLink', menuHid: node.menuHid, text: node.text, style: node.style };
     }
     if (isOfType<SerializedTextNode>(node, "type", "text")) {
         return { type: 'text', text: node.text };

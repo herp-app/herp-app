@@ -11,6 +11,7 @@ import type { DesignerChange } from '../_shared/save/references';
 import { FieldResolverProvider } from '../_shared/field/FieldResolver';
 import { DashboardDesignerInner } from './DashboardDesignerInner';
 import { DashboardPreviewProvider } from './DashboardPreviewContext';
+import useMenuQuickCreateAction from '../menus/useMenuQuickCreateAction';
 
 /**
  * Composition wrapper for the DashboardDesigner. Mirrors `DisplayDesigner`
@@ -61,6 +62,23 @@ function DashboardDesignerLoader({
     const dashboardQuery = useConfiguration<IDashboard>(dashboardProp ? undefined : `/dashboards/${hid}`);
     const dashboard = dashboardProp ?? dashboardQuery.data;
 
+    // Always offer "Create menu entry" after a successful save (in addition
+    // to any caller-provided actions). Linked target is the dashboard hid;
+    // bundle + suggested label come straight from the loaded dashboard.
+    const { saveAction: menuQuickCreateAction, modal: menuQuickCreateModal } = useMenuQuickCreateAction({
+        linkHid: dashboard ? String(dashboard._hid) : '',
+        bundle: dashboard?.bundle ?? '',
+        suggestedLabel: dashboard?.label,
+        suggestedIcon: 'space_dashboard',
+    });
+    const mergedActions = [
+        ...(saveActions ?? []),
+        menuQuickCreateAction,
+    ];
+
     if (!dashboard) return <LoadingConfiguration />;
-    return <DashboardDesignerInner dashboard={dashboard} saveActions={saveActions} />;
+    return <>
+        <DashboardDesignerInner dashboard={dashboard} saveActions={mergedActions} />
+        {menuQuickCreateModal}
+    </>;
 }

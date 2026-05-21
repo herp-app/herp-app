@@ -9,6 +9,7 @@ import type {
   GenerateExpression,
   UserExpression,
   LinkExpression,
+  MenuLinkExpression,
   TranslationExpression,
 } from './types.js';
 
@@ -62,6 +63,14 @@ const expressionParsers: Record<string, (paramString: string) => Expression> = {
   link(paramString: string): LinkExpression {
     const [url, label = ''] = paramString.split(';');
     return { type: 'link', url, label: label.trim() };
+  },
+
+  menuLink(paramString: string): MenuLinkExpression {
+    // Syntax: menuLink(<menuHid>;<text>;<style>)
+    // Trailing args are optional. `style` falls back to 'link'.
+    const [menuHid = '', text = '', style = 'link'] = paramString.split(';');
+    const styleSafe: MenuLinkExpression['style'] = style === 'button' ? 'button' : 'link';
+    return { type: 'menuLink', menuHid: menuHid.trim(), text: text.trim(), style: styleSafe };
   },
 
   t(paramString: string): TranslationExpression {

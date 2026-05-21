@@ -2,15 +2,21 @@ import type { PillSelectorProps } from "./PillSelector";
 import type { ExpressionType } from "herp-expressions";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { Box, Typography } from "@mui/material";
+import { useState } from "react";
 import CasinoIcon from '@mui/icons-material/Casino';
 import TagIcon from '@mui/icons-material/Tag';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import SettingsIcon from '@mui/icons-material/Settings';
+import MenuOpenIcon from '@mui/icons-material/MenuOpen';
 import { INSERT_INDEX_COMMAND } from "../plugins/IndexPlugin";
 import { INSERT_CONFIG_COMMAND } from "../plugins/ConfigPlugin";
 import { INSERT_GENERATE_COMMAND } from "../plugins/GeneratePlugin";
 import { INSERT_PARENT_INDEX_COMMAND } from "../plugins/ParentIndexPlugin";
+import { INSERT_MENU_LINK_COMMAND } from "../plugins/MenuLinkPlugin";
 import pillConfig from "../pillConfig";
+import MenuChooser from "../../../menus/MenuChooser";
+import useConfiguration from "../../../../utils/useConfiguration";
+import type { IMenu } from "herp-types";
 
 type UtilOptionDef = {
     label: string;
@@ -22,6 +28,8 @@ type UtilOptionDef = {
 export default function PillUtilsSelect(props: PillSelectorProps) {
     const { query, expressions, scope } = props;
     const [editor] = useLexicalComposerContext();
+    const [chooserOpen, setChooserOpen] = useState(false);
+    const { data: menus } = useConfiguration<IMenu[]>(chooserOpen ? '/menus' : undefined);
     const queryLower = query?.toLowerCase() ?? '';
     const fieldAllowed = expressions?.allowed;
     const scopeAllowed = scope?.pillTypes;
@@ -32,6 +40,20 @@ export default function PillUtilsSelect(props: PillSelectorProps) {
         : fieldAllowed && scopeAllowed
             ? fieldAllowed.filter(t => scopeAllowed.includes(t))
             : (fieldAllowed ?? scopeAllowed);
+
+    const handleMenuPick = (menuHid: string) => {
+        // Default text = the menu's label so the inserted pill is
+        // self-explanatory. The user can edit it inline via the pill's
+        // gear toggle. Style defaults to 'link' (inline text link).
+        const picked = (menus ?? []).find(m => m._hid.toString() === menuHid);
+        const text = picked?.label ?? '';
+        editor.dispatchCommand(INSERT_MENU_LINK_COMMAND, {
+            menuHid,
+            text,
+            style: 'link',
+        });
+        setChooserOpen(false);
+    };
 
     const options: UtilOptionDef[] = [];
 
@@ -67,6 +89,16 @@ export default function PillUtilsSelect(props: PillSelectorProps) {
             action: () => editor.dispatchCommand(INSERT_CONFIG_COMMAND, { path: 'key' }),
         });
     }
+    if (!allowed || allowed.includes('menuLink')) {
+        options.push({
+            label: 'Menu link',
+            expressionType: 'menuLink',
+            icon: MenuOpenIcon,
+            // Opens MenuChooser; INSERT_MENU_LINK_COMMAND fires on Apply
+            // via the chooser's `onSelect` callback (`handleMenuPick`).
+            action: () => setChooserOpen(true),
+        });
+    }
 
     const filtered = queryLower
         ? options.filter(({ label, expressionType }) => label.toLowerCase().includes(queryLower) || expressionType.toLowerCase().includes(queryLower))
@@ -98,6 +130,12 @@ export default function PillUtilsSelect(props: PillSelectorProps) {
                     </Box>
                 );
             })}
+            <MenuChooser
+                open={chooserOpen}
+                onClose={() => setChooserOpen(false)}
+                onSelect={handleMenuPick}
+                title="Pick menu to link"
+            />
         </Box>
     );
 }

@@ -13,6 +13,7 @@ import { FieldResolverProvider, useFieldResolver } from '../_shared/field/FieldR
 import { normalizeForResolver } from '../_shared/field/normalizeForResolver';
 import { DisplayDesignerInner } from './DisplayDesignerInner';
 import { DisplayPreviewProvider } from './DisplayPreviewContext';
+import useMenuQuickCreateAction from '../menus/useMenuQuickCreateAction';
 
 /**
  * New-architecture DisplayDesigner. Mirrors `FormDesigner`'s composition
@@ -83,6 +84,22 @@ function DisplayDesignerLoader({
         resolver.setBaseline(normalized.fields, normalized.widgets);
     }, [normalized, resolver]);
 
+    // Always offer "Create menu entry" after a successful save. Displays
+    // route via the `display` action arm (menu's `action.display = <hid>`).
+    const { saveAction: menuQuickCreateAction, modal: menuQuickCreateModal } = useMenuQuickCreateAction({
+        linkHid: normalized ? String(normalized.value._hid) : '',
+        actionKind: 'display',
+        bundle: String(normalized?.value.bundle ?? ''),
+        suggestedLabel: normalized?.value.label,
+    });
+    const mergedActions = [
+        ...(saveActions ?? []),
+        menuQuickCreateAction,
+    ];
+
     if (!normalized) return <LoadingConfiguration />;
-    return <DisplayDesignerInner display={normalized.value} saveActions={saveActions} />;
+    return <>
+        <DisplayDesignerInner display={normalized.value} saveActions={mergedActions} />
+        {menuQuickCreateModal}
+    </>;
 }

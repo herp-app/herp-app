@@ -22,7 +22,7 @@ const DATA_TAB_TYPES: ExpressionType[] = ['context'];
 const DATES_TAB_TYPES: ExpressionType[] = ['date'];
 
 /** Expression types that map to the "utils" tab */
-const UTILS_TAB_TYPES: ExpressionType[] = ['index', 'parentIndex', 'generate', 'config', 'user', 'link', 'translation'];
+const UTILS_TAB_TYPES: ExpressionType[] = ['index', 'parentIndex', 'generate', 'config', 'user', 'link', 'menuLink', 'translation'];
 
 export type PillSelectorProps = {
     acceptData: ISchema | IField;

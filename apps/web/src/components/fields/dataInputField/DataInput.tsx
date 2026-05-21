@@ -14,12 +14,14 @@ import { IndexNode } from './nodes/IndexNode';
 import { ConfigNode } from './nodes/ConfigNode';
 import { GenerateNode } from './nodes/GenerateNode';
 import { ParentIndexNode } from './nodes/ParentIndexNode';
+import { MenuLinkNode } from './nodes/MenuLinkNode';
 import DataPlugin from './plugins/DataPlugin';
 import DatePlugin from './plugins/DatePlugin';
 import IndexPlugin from './plugins/IndexPlugin';
 import ConfigPlugin from './plugins/ConfigPlugin';
 import GeneratePlugin from './plugins/GeneratePlugin';
 import ParentIndexPlugin from './plugins/ParentIndexPlugin';
+import MenuLinkPlugin from './plugins/MenuLinkPlugin';
 import SlashCommandPlugin from './plugins/SlashCommandPlugin';
 import NotchedOutline from "@mui/material/OutlinedInput/NotchedOutline";
 import PillSelector from './pillSelector/PillSelector';
@@ -92,6 +94,7 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
             ConfigNode,
             GenerateNode,
             ParentIndexNode,
+            MenuLinkNode,
         ],
         editorState: herpStringToLexical(value),
       };
@@ -129,6 +132,7 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
                 <ConfigPlugin />
                 <GeneratePlugin />
                 <ParentIndexPlugin />
+                <MenuLinkPlugin />
                 <SlashCommandPlugin onOpen={handleOpen} onClose={handleClose} onQueryChange={handleQueryChange} isOpen={open} />
 
                 <FormControl

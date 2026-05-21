@@ -210,45 +210,11 @@ export default function DesignerSaveModal({
             </DialogTitle>
 
             <DialogContent dividers>
-                {/* Success + post-save action picker stays ABOVE the
-                    progress + logs so the user can still scroll the trace
-                    and understand exactly what was persisted. The progress
-                    UI is intentionally not hidden on success — closing the
-                    modal happens via the explicit Done button. */}
                 {phase === 'done' && (
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mb: 2 }}>
+                    <Box sx={{ mb: 2 }}>
                         <Typography variant="body2" color="success.main">
                             <T>Everything saved successfully.</T>
                         </Typography>
-                        {availableActions.length > 0 && (
-                            <Box>
-                                <Typography variant="subtitle2" sx={{ mb: 1 }}><T>Next steps</T></Typography>
-                                <RadioGroup value={chosenActionId} onChange={(_, v) => setChosenActionId(v)}>
-                                    <FormControlLabel
-                                        value="__none__"
-                                        control={<Radio size="small" />}
-                                        label={<T>No action</T>}
-                                    />
-                                    {availableActions.map((a) => (
-                                        <FormControlLabel
-                                            key={a.id}
-                                            value={a.id}
-                                            control={<Radio size="small" />}
-                                            label={
-                                                <Box>
-                                                    <Typography variant="body2">{a.label}</Typography>
-                                                    {a.description && (
-                                                        <Typography variant="caption" color="text.secondary">
-                                                            {a.description}
-                                                        </Typography>
-                                                    )}
-                                                </Box>
-                                            }
-                                        />
-                                    ))}
-                                </RadioGroup>
-                            </Box>
-                        )}
                     </Box>
                 )}
 
@@ -311,6 +277,39 @@ export default function DesignerSaveModal({
                         <div ref={logEnd} />
                     </Box>
                 </Box>
+
+                {/* Post-save action picker. Sits BELOW the progress grid +
+                    log stream so the user can review the trace and then
+                    decide what to do next. */}
+                {phase === 'done' && availableActions.length > 0 && (
+                    <Box sx={{ mt: 2 }}>
+                        <Typography variant="subtitle2" sx={{ mb: 1 }}><T>Next steps</T></Typography>
+                        <RadioGroup value={chosenActionId} onChange={(_, v) => setChosenActionId(v)}>
+                            <FormControlLabel
+                                value="__none__"
+                                control={<Radio size="small" />}
+                                label={<T>No action</T>}
+                            />
+                            {availableActions.map((a) => (
+                                <FormControlLabel
+                                    key={a.id}
+                                    value={a.id}
+                                    control={<Radio size="small" />}
+                                    label={
+                                        <Box>
+                                            <Typography variant="body2">{a.label}</Typography>
+                                            {a.description && (
+                                                <Typography variant="caption" color="text.secondary">
+                                                    {a.description}
+                                                </Typography>
+                                            )}
+                                        </Box>
+                                    }
+                                />
+                            ))}
+                        </RadioGroup>
+                    </Box>
+                )}
 
                 {/* Inline error prompt — only Ignore/Stop are actionable here */}
                 {errorPrompt && (
