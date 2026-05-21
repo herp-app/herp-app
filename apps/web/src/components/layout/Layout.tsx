@@ -6,8 +6,8 @@ import LayoutText from './LayoutText';
 import LayoutDisplay from './LayoutDisplay';
 import LayoutView from './LayoutView';
 import { getHid } from '../../utils/helper';
-import HtmlComment from '../../utils/HtmlComment';
 import { getSlotElementKind } from './elementUtils';
+import HtmlComment from '../../utils/HtmlComment';
 
 /** A pre-rendered field component the host (`FieldsLayer`,
  *  `DisplayFieldsLayer`) hands down to the layout dispatcher. NOT to be
@@ -115,9 +115,12 @@ function buildSlotMap(
 
 export default function Layout({ elements, configuration }: Props) {
     if (!configuration || configuration.length === 0) {
-        return <>{elements.map((el) => (
-            <React.Fragment key={el.key}>{el.component}</React.Fragment>
-        ))}</>;
+        return <>
+            <HtmlComment text="LAYOUT: no-configuration (raw elements)" />
+            {elements.map((el) => (
+                <React.Fragment key={el.key}>{el.component}</React.Fragment>
+            ))}
+        </>;
     }
 
     // After the `for`-removal each form/display carries exactly one layouts
@@ -127,7 +130,7 @@ export default function Layout({ elements, configuration }: Props) {
     const slotMap = buildSlotMap(elements, config);
 
     return <>
-        <HtmlComment text={`Layout -- ${config.layout.label}`} />
+        <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
         <LayoutRegion region={root} slotMap={slotMap} />
     </>;
 }

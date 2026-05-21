@@ -20,7 +20,7 @@ export default function LayoutRegion({ region, slotMap }: Props) {
                 gridTemplateColumns: region.columns.map(c => `${c.span}fr`).join(' '),
                 gap,
             }}>
-                <HtmlComment text='Region Grid' />
+                <HtmlComment text={`REGION: grid ${region.columns.length} col(s)`} />
                 {(region.elements ?? []).map((element, idx) => (
                     <LayoutElement key={idx} element={element} slotMap={slotMap} />
                 ))}
@@ -30,7 +30,7 @@ export default function LayoutRegion({ region, slotMap }: Props) {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', gap }}>
-            <HtmlComment text='Region Stack' />
+            <HtmlComment text={`REGION: ${region.layout ?? 'flex'}`} />
             {(region.elements ?? []).map((element, idx) => (
                 <LayoutElement key={idx} element={element} slotMap={slotMap} />
             ))}

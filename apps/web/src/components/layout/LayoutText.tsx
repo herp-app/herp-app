@@ -4,6 +4,7 @@ import { hasExpressions } from 'herp-expressions';
 import { useMemo } from 'react';
 import { MarkdownRenderer } from '../fields/displayWidgets/string/FieldStringMarkdown';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
+import HtmlComment from '../../utils/HtmlComment';
 
 const TextCard = styled(Card)(() => ({
     backgroundColor: 'inherit',
@@ -39,16 +40,12 @@ export default function LayoutText({ text }: { text: IElementTextVariant }) {
     const body = (typeof resolved?.body === 'string' ? resolved.body : undefined) ?? rawBody;
 
     const inner = <MarkdownRenderer>{body}</MarkdownRenderer>;
-    // No `HtmlComment` here — see `LayoutDisplay` for the longer note. The
-    // utility rewrites a `<div>` into a comment node via `outerHTML` in a
-    // useEffect, leaving React's fiber tree pointing at a node that no
-    // longer exists. On heavy unmount cascades that throws
-    // `Node.removeChild: not a child` and takes the root down.
+    const marker = <HtmlComment text="ELEMENT: LayoutText" />;
     if (wrapper === 'card') {
-        return <TextCard><CardContent>{inner}</CardContent></TextCard>;
+        return <TextCard>{marker}<CardContent>{inner}</CardContent></TextCard>;
     }
     if (wrapper === 'none') {
-        return <>{inner}</>;
+        return <>{marker}{inner}</>;
     }
-    return <Box sx={{ width: '100%' }}>{inner}</Box>;
+    return <Box sx={{ width: '100%' }}>{marker}{inner}</Box>;
 }

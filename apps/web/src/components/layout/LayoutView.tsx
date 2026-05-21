@@ -5,6 +5,7 @@ import { ViewProvider } from '../views/ViewContext';
 import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../utils/helper';
+import HtmlComment from '../../utils/HtmlComment';
 
 /**
  * Renderer for `slot.element = { view: { viewReference, filterOverride? } }`.
@@ -22,11 +23,6 @@ import { getHid, isValidHid } from '../../utils/helper';
  *     between defined / undefined, cycling the View subtree's mount state.
  *   - Hold a `lastGoodRef` so the View stays mounted across re-fetches
  *     instead of unmounting on every keystroke.
- *   - `HtmlComment` is intentionally NOT used. The utility imperatively
- *     rewrites a `<div>` placeholder into a `<!-- … -->` node via
- *     `outerHTML` in a useEffect, leaving React's fiber tree pointing at
- *     a node that no longer exists. On heavy unmount cascades that throws
- *     `Node.removeChild: not a child` and takes the root down.
  */
 export default function LayoutView({ view: variant }: { view: IElementViewVariant }) {
     const viewHid = typeof variant.viewReference === 'string'
@@ -46,9 +42,12 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
 
     if (!viewHid) return null;
 
+    const marker = <HtmlComment text={`ELEMENT: LayoutView: ${viewHid}`} />;
+
     if (!showDoc) {
         return (
             <Grid container spacing={1}>
+                {marker}
                 {Array.from(Array(6).keys()).map((i) => (
                     <Grid item xs={4} key={i}>
                         <Skeleton variant="rectangular" height={28} />
@@ -65,6 +64,7 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
 
     return (
         <Box sx={{ width: '100%' }}>
+            {marker}
             <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery}>
                 <View view={showDoc} disableActions={false} />
             </ViewProvider>

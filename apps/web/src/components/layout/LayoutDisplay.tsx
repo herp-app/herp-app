@@ -6,6 +6,7 @@ import Display from '../displays/Display';
 import useConfiguration from '../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../utils/helper';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
+import HtmlComment from '../../utils/HtmlComment';
 
 const DisplayCard = styled(Card)(() => ({
     backgroundColor: 'inherit',
@@ -24,12 +25,10 @@ const DisplayCard = styled(Card)(() => ({
  * **Stability invariants** (critical for the canvas-typing experience):
  *
  * 1. **Always the same outer JSX shape.** Loading, loaded, and empty states
- *    share one Fragment + HtmlComment + wrapper Box. Only the inner content
- *    swaps. Without this, transitioning loaded → loading on keystroke-driven
- *    re-fetches would change the React tree shape and the unmount of
- *    Display's MUI portals / Lexical editors races with HtmlComment's
- *    DOM-comment-node mutation, producing `Node.removeChild: not a child`
- *    in commit phase.
+ *    share one wrapper Box. Only the inner content swaps. Without this,
+ *    transitioning loaded → loading on keystroke-driven re-fetches would
+ *    change the React tree shape and force an unmount of Display's MUI
+ *    portals / Lexical editors on every keystroke.
  *
  * 2. **Keep last-good Display data mounted across re-fetches.** When the
  *    user types in the contentId field upstream, the new query key returns
@@ -113,20 +112,12 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
     // Stable outer JSX — never returns a different shape so React doesn't
     // have to reconcile different top-level structures. The inner content
     // can swap freely because it's nested in the same Box.
-    //
-    // Important: `HtmlComment` is intentionally NOT used here. That helper
-    // imperatively rewrites a `<div>` into a `<!-- … -->` node via
-    // `outerHTML` in a useEffect, which leaves React's fiber tree pointing
-    // at a `<div>` that no longer exists. On heavy unmount cascades (this
-    // Display's subtree includes a full Form + MUI portals + Lexical
-    // editors) React tries to remove the imagined `<div>` and throws
-    // `Node.removeChild: not a child of this node`, taking down the root.
-    // The debug-only comment is not worth that risk.
+    const marker = <HtmlComment text={`ELEMENT: LayoutDisplay: ${displayHid || '∅'} contentId=${contentId || '∅'}`} />;
     if (wrapper === 'card') {
-        return <DisplayCard><CardContent>{inner}</CardContent></DisplayCard>;
+        return <DisplayCard>{marker}<CardContent>{inner}</CardContent></DisplayCard>;
     }
     if (wrapper === 'none') {
-        return <>{inner}</>;
+        return <>{marker}{inner}</>;
     }
-    return <Box sx={{ width: '100%' }}>{inner}</Box>;
+    return <Box sx={{ width: '100%' }}>{marker}{inner}</Box>;
 }
