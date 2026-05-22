@@ -12,17 +12,20 @@ import {
     ListItemButton,
     ListItemText,
     TextField,
+    Tooltip,
     Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import VisibilityIcon from '@mui/icons-material/Visibility';
+import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import { useEffect, useMemo, useState } from 'react';
 import useConfiguration from '../../utils/useConfiguration';
 import Icon from '../../ui/Icon';
 import LoadingConfiguration from '../../ui/loadingIndicators/LoadingConfiguration';
-import { useT } from '../translation/Translation';
+import T, { useT } from '../translation/Translation';
 import { getMenuTree, type IMenuTreeNode } from '../../sections/admin/designer/menus/menuTreeUtils';
 
 /**
@@ -69,18 +72,25 @@ export default function MenuChooser({
     const { data: personas } = useConfiguration<IPersona[]>(open ? '/personas' : undefined);
     const [search, setSearch] = useState('');
     const [staged, setStaged] = useState<string | undefined>(value);
+    // Local toggle for hidden / action menus. Initialised from the
+    // `includeHidden` prop so a host that opens the chooser with
+    // actions visible by default still gets that — the user just
+    // controls it from inside the modal afterwards.
+    const [showActions, setShowActions] = useState(includeHidden);
 
-    // Re-stage when the modal opens or the controlled value changes.
+    // Re-stage + reset visibility toggle when the modal (re)opens or the
+    // controlled value/prop changes.
     useEffect(() => { setStaged(value); }, [value, open]);
+    useEffect(() => { setShowActions(includeHidden); }, [includeHidden, open]);
 
     const filteredMenus = useMemo(() => {
         if (!menus) return [];
         return menus.filter((m) => {
-            if (!includeHidden && m.hiddenInLeftSidebar) return false;
+            if (!showActions && m.hiddenInLeftSidebar) return false;
             if (filter && !filter(m)) return false;
             return true;
         });
-    }, [menus, filter, includeHidden]);
+    }, [menus, filter, showActions]);
 
     // Build one tree per persona (rooted at `persona.primaryMenu`).
     // The admin persona is excluded by default — see the component header.
@@ -125,7 +135,7 @@ export default function MenuChooser({
                 </IconButton>
             </DialogTitle>
             <DialogContent dividers sx={{ p: 0, display: 'flex', flexDirection: 'column', height: 480 }}>
-                <Box sx={{ p: 1, borderBottom: 1, borderColor: 'divider' }}>
+                <Box sx={{ p: 1, borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <TextField
                         size="small"
                         fullWidth
@@ -141,6 +151,20 @@ export default function MenuChooser({
                         }}
                         autoFocus
                     />
+                    {/* Toggle visibility of `hiddenInLeftSidebar` menus —
+                        usually edit/create actions paired with a parent
+                        listing. Hidden by default so the picker stays
+                        focussed on navigation targets; users with a
+                        more specialised pick can opt in. */}
+                    <Tooltip title={showActions ? t('Hide actions') : t('Show actions')}>
+                        <IconButton
+                            size="small"
+                            onClick={() => setShowActions((v) => !v)}
+                            color={showActions ? 'primary' : 'default'}
+                        >
+                            {showActions ? <VisibilityIcon fontSize="small" /> : <VisibilityOffIcon fontSize="small" />}
+                        </IconButton>
+                    </Tooltip>
                 </Box>
                 <Box sx={{ flexGrow: 1, overflow: 'auto' }}>
                     {loading && <LoadingConfiguration />}
@@ -195,7 +219,7 @@ function PersonaSection({
             >
                 {persona.icon && <Icon>{persona.icon}</Icon>}
                 <Typography variant="caption" sx={{ fontWeight: 600 }}>
-                    {persona.label}
+                    <T>{persona.label}</T>
                 </Typography>
             </Box>
             <List dense disablePadding>
@@ -259,8 +283,8 @@ function TreeRow({
                     </Box>
                 )}
                 <ListItemText
-                    primary={node.menu.label}
-                    secondary={node.menu.hiddenInLeftSidebar ? 'hidden' : undefined}
+                    primary={<T>{node.menu.label}</T>}
+                    secondary={node.menu.hiddenInLeftSidebar ? <T>hidden</T> : undefined}
                     primaryTypographyProps={{ variant: 'body2' }}
                     secondaryTypographyProps={{ variant: 'caption' }}
                 />
