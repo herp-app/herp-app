@@ -8,6 +8,7 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import PillContextDataSelect from "./PillContextDataSelect";
 import PillDateSelect from "./PillDateSelect";
 import PillUtilsSelect from "./PillUtilsSelect";
+import { useDataContext } from "../../../../app/dataContext/DataContext";
 
 enum TabValues {
     data = 0,
@@ -33,6 +34,7 @@ export type PillSelectorProps = {
 
 export default function PillSelector(props: PillSelectorProps) {
     const { expressions, query, scope } = props;
+    const { data: contextData } = useDataContext();
     const fieldAllowed = expressions?.allowed;
     const scopeAllowed = scope?.pillTypes;
     // Field-level and scope-level allowlists AND together. Undefined on either
@@ -46,7 +48,33 @@ export default function PillSelector(props: PillSelectorProps) {
     }, [fieldAllowed, scopeAllowed]);
     const hasQuery = query !== undefined && query.length > 0;
 
-    const showDataTab = useMemo(() => !allowed || DATA_TAB_TYPES.some(t => allowed.includes(t)), [allowed]);
+    // Whether the data tab has anything to show after the scope's context-key
+    // filter and the schema/values emptiness check. On a dashboard with no
+    // published context (or one where the scope masks everything out) the
+    // tab would otherwise render an empty `{}` placeholder — collapse it
+    // and let the dates/utils tabs render as the default instead.
+    const hasContextData = useMemo(() => {
+        const contextKeys = scope?.contextKeys;
+        const excludeKeys = scope?.excludeContextKeys;
+        const allowKey = (key: string): boolean => {
+            if (key.startsWith('_')) return false;
+            if (contextKeys && contextKeys.length > 0 && !contextKeys.some(re => re.test(key))) return false;
+            if (excludeKeys && excludeKeys.some(re => re.test(key))) return false;
+            return true;
+        };
+        for (const [key, entry] of Object.entries(contextData ?? {})) {
+            if (!allowKey(key)) continue;
+            const schemaKeys = entry?.schema ? Object.keys(entry.schema) : [];
+            const valueKeys = entry?.values ? Object.keys(entry.values).filter(k => k !== '_hid') : [];
+            if (schemaKeys.length > 0 || valueKeys.length > 0) return true;
+        }
+        return false;
+    }, [contextData, scope?.contextKeys, scope?.excludeContextKeys]);
+
+    const showDataTab = useMemo(
+        () => (!allowed || DATA_TAB_TYPES.some(t => allowed.includes(t))) && hasContextData,
+        [allowed, hasContextData],
+    );
     const showDatesTab = useMemo(() => !allowed || DATES_TAB_TYPES.some(t => allowed.includes(t)), [allowed]);
     const showUtilsTab = useMemo(() => !allowed || UTILS_TAB_TYPES.some(t => allowed.includes(t)), [allowed]);
 
