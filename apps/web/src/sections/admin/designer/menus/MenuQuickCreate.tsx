@@ -46,6 +46,13 @@ export interface MenuQuickCreateProps {
     suggestedLabel?: string;
     /** Suggested icon hint, e.g. "dashboard". */
     suggestedIcon?: string;
+    /**
+     * Default value for the `hiddenInLeftSidebar` toggle. `true` is the
+     * right pick for action menus (they don't appear in the navigation
+     * sidebar) — used by the MenuChooser's "Create action" hook. Stays
+     * editable in the form so the rare opposite case is still reachable.
+     */
+    defaultHiddenInLeftSidebar?: boolean;
     /** Called once the menu has been created. The hid is the real backend hid. */
     onCreated?: (menuHid: string) => void;
 }
@@ -54,11 +61,13 @@ interface FormValues extends IValues {
     label?: string;
     name?: string;
     icon?: string;
+    hiddenInLeftSidebar?: boolean;
 }
 
 export default function MenuQuickCreate({
     open, onClose, linkHid, actionKind = 'link',
     bundle, suggestedLabel = '', suggestedIcon = '',
+    defaultHiddenInLeftSidebar = false,
     onCreated,
 }: MenuQuickCreateProps) {
     const t = useT();
@@ -67,6 +76,7 @@ export default function MenuQuickCreate({
         label: suggestedLabel,
         name: '',
         icon: suggestedIcon,
+        hiddenInLeftSidebar: defaultHiddenInLeftSidebar,
     }));
     const [parent, setParent] = useState<string | undefined>(undefined);
     const [chooserOpen, setChooserOpen] = useState(false);
@@ -113,6 +123,16 @@ export default function MenuQuickCreate({
                 widgetType: 'FieldWidgetType.67ce1a01b3f4e7a1c0d5e001',
             },
         } as unknown as ISchema[string],
+        hiddenInLeftSidebar: {
+            _hid: '__menuQuickCreate__hidden__',
+            type: 'field',
+            fieldType: 'boolean',
+            bundle: BUNDLE_SYSTEM,
+            name: 'hiddenInLeftSidebar',
+            label: 'Hide from sidebar (action only)',
+            description: 'Action menus point at an existing resource without surfacing as navigation items.',
+            optional: true,
+        } as unknown as ISchema[string],
     }), []);
 
     const initialFormValues = useMemo<IValues>(() => ({
@@ -120,7 +140,8 @@ export default function MenuQuickCreate({
         label: suggestedLabel,
         name: '',
         icon: suggestedIcon,
-    } as unknown as IValues), [suggestedLabel, suggestedIcon]);
+        hiddenInLeftSidebar: defaultHiddenInLeftSidebar,
+    } as unknown as IValues), [suggestedLabel, suggestedIcon, defaultHiddenInLeftSidebar]);
 
     const handleFormChange = useCallback((next: IValues) => {
         setFormValues(next as FormValues);
@@ -143,6 +164,7 @@ export default function MenuQuickCreate({
                 name,
                 label,
                 ...(icon ? { icon } : {}),
+                ...(formValues.hiddenInLeftSidebar ? { hiddenInLeftSidebar: true } : {}),
                 parent,
                 action: {
                     [actionKind]: linkHid,

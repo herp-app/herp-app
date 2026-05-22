@@ -21,12 +21,14 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
+import AddIcon from '@mui/icons-material/Add';
 import { useEffect, useMemo, useState } from 'react';
 import useConfiguration from '../../utils/useConfiguration';
 import Icon from '../../ui/Icon';
 import LoadingConfiguration from '../../ui/loadingIndicators/LoadingConfiguration';
 import T, { useT } from '../translation/Translation';
 import { getMenuTree, type IMenuTreeNode } from '../../sections/admin/designer/menus/menuTreeUtils';
+import MenuQuickCreate from '../../sections/admin/designer/menus/MenuQuickCreate';
 
 /**
  * Reusable modal menu picker. Browses all personas' menu trees and lets the
@@ -46,6 +48,42 @@ import { getMenuTree, type IMenuTreeNode } from '../../sections/admin/designer/m
  *   - The "admin" persona is excluded entirely. Admin tree entries
  *     aren't valid menu-link targets for the user-facing flow.
  */
+/**
+ * Inline-create configuration. When set on the chooser, a "Create
+ * action" footer button mounts a `MenuQuickCreate` dialog with these
+ * defaults — the usual flow when the user is wiring an action menu
+ * to a resource but doesn't have a matching menu yet.
+ *
+ * On successful create, the new menu's hid is auto-staged so the
+ * user only needs to click Apply (or the chooser closes itself
+ * when `autoApplyOnCreate` is true).
+ */
+export interface MenuChooserCreateConfig {
+    /** Pre-bound link target — what the new menu's action points at. */
+    linkHid: string;
+    /** Which action arm the link goes into. Defaults to `'link'`. */
+    actionKind?: 'link' | 'edit' | 'display';
+    /** Bundle for the new menu — typically the source resource's bundle. */
+    bundle: string;
+    /** Label suggestion (e.g. the source resource's label). */
+    suggestedLabel?: string;
+    /** Icon suggestion. */
+    suggestedIcon?: string;
+    /**
+     * Sensible default for action menus. `true` keeps the new menu
+     * out of the navigation sidebar — almost always what you want
+     * when adding a Create / Edit / Delete-style action.
+     */
+    defaultHiddenInLeftSidebar?: boolean;
+    /**
+     * When true, after `MenuQuickCreate` finishes the chooser
+     * applies the new menu and closes immediately — saves a click
+     * since the user already committed to the new menu by going
+     * through the create flow.
+     */
+    autoApplyOnCreate?: boolean;
+}
+
 export interface MenuChooserProps {
     open: boolean;
     onClose: () => void;
@@ -61,11 +99,15 @@ export interface MenuChooserProps {
     includeHidden?: boolean;
     /** Show the admin persona's tree. Defaults to false. */
     includeAdmin?: boolean;
+    /** When set, renders a "Create action" footer button that opens
+     *  `MenuQuickCreate` pre-filled from this config. */
+    createConfig?: MenuChooserCreateConfig;
 }
 
 export default function MenuChooser({
     open, onClose, value, onSelect, title, filter,
     includeHidden = false, includeAdmin = false,
+    createConfig,
 }: MenuChooserProps) {
     const t = useT();
     const { data: menus } = useConfiguration<IMenu[]>(open ? '/menus' : undefined);
@@ -77,11 +119,13 @@ export default function MenuChooser({
     // actions visible by default still gets that — the user just
     // controls it from inside the modal afterwards.
     const [showActions, setShowActions] = useState(includeHidden);
+    const [createOpen, setCreateOpen] = useState(false);
 
     // Re-stage + reset visibility toggle when the modal (re)opens or the
     // controlled value/prop changes.
     useEffect(() => { setStaged(value); }, [value, open]);
     useEffect(() => { setShowActions(includeHidden); }, [includeHidden, open]);
+    useEffect(() => { if (!open) setCreateOpen(false); }, [open]);
 
     const filteredMenus = useMemo(() => {
         if (!menus) return [];
@@ -187,11 +231,45 @@ export default function MenuChooser({
                 </Box>
             </DialogContent>
             <DialogActions>
+                {createConfig && (
+                    <Button
+                        startIcon={<AddIcon />}
+                        onClick={() => setCreateOpen(true)}
+                        sx={{ mr: 'auto' }}
+                    >
+                        {t('Create action')}
+                    </Button>
+                )}
                 <Button onClick={onClose}>{t('Cancel')}</Button>
                 <Button onClick={handleApply} variant="contained" disabled={!staged}>
                     {t('Apply')}
                 </Button>
             </DialogActions>
+            {createConfig && (
+                <MenuQuickCreate
+                    open={createOpen}
+                    onClose={() => setCreateOpen(false)}
+                    linkHid={createConfig.linkHid}
+                    actionKind={createConfig.actionKind}
+                    bundle={createConfig.bundle}
+                    suggestedLabel={createConfig.suggestedLabel}
+                    suggestedIcon={createConfig.suggestedIcon}
+                    defaultHiddenInLeftSidebar={createConfig.defaultHiddenInLeftSidebar ?? true}
+                    onCreated={(newHid) => {
+                        // QuickCreate already invalidates `/menus`, so
+                        // the chooser's `useConfiguration` will refetch
+                        // and the new entry shows up in the tree on the
+                        // next render. Stage the new hid so the user
+                        // doesn't have to find it in the freshly-updated
+                        // tree — and optionally auto-apply.
+                        setStaged(newHid);
+                        if (createConfig.autoApplyOnCreate) {
+                            onSelect(newHid);
+                            onClose();
+                        }
+                    }}
+                />
+            )}
         </Dialog>
     );
 }
