@@ -8,12 +8,29 @@ import type { IFieldEnumeration } from "./fields/IFieldEnumeration.js";
 import type { IFieldNumber } from "./fields/IFieldNumber.js";
 import type { IValues } from "./general.js";
 
+/**
+ * Type-agnostic block settings carried on every viewType variant.
+ * The runtime view shell honours each flag — `disableFilter` hides the
+ * filter bar, `disableSorting` hides per-column sort affordances,
+ * `disablePagination` hides the pager.
+ *
+ * v1 is just these three booleans. Type-specific extensions (e.g.
+ * `groupBy` for table, `predefinedFilter` for any) land alongside as
+ * additive optional keys — existing ymls round-trip clean.
+ */
+export interface IViewBlockSettings {
+    disableFilter?: boolean;
+    disableSorting?: boolean;
+    disablePagination?: boolean;
+}
+
 export interface IViewTable {
     columns: Array<{
         field: IField;
         sortable?: boolean;
     }>;
     rowActions?: Array<IMenu>;
+    settings?: IViewBlockSettings;
 }
 
 export interface IViewTableSettings {
@@ -26,6 +43,7 @@ export interface IViewKanban {
     cardDisplay: IDisplay;
     itemActions?: Array<IMenu>;
     editForm?: IForm;
+    settings?: IViewBlockSettings;
 }
 
 export interface IViewKanbanSettings {

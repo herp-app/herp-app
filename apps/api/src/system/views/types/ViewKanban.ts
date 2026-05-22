@@ -2,6 +2,7 @@ import type { IViewKanban as IViewKanbanBase } from "herp-types";
 import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import ReferenceValue from "../../fields/fields/ReferenceValue.js";
+import { viewBlockSettingsField } from "./viewBlockSettings.js";
 
 export interface IViewKanban extends OverrideKeys<IViewKanbanBase, {
     columns: ReferenceValue<"Field">; // Enumeration field
@@ -81,8 +82,9 @@ const kanbanSchema: IFieldDocument = {
             },
             optional: true,
         },
+        settings: viewBlockSettingsField,
     },
-    
+
 };
 
 export {kanbanSchema};

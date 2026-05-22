@@ -12,10 +12,15 @@ import { viewQueryAtom, setViewQueryAtom } from "../ViewContext";
 type Props = {
     filterSchema: IFilter;
     filterAddons?: React.ReactNode;
+    /** When true, hide the search input + filter-toggle button but
+     *  still render any `filterAddons`. Lets a host (e.g. kanban) keep
+     *  sort/pagination toggles visible while honouring the view's
+     *  `disableFilter` block setting. */
+    disableFilter?: boolean;
 }
 
 export default function ViewTableFilter(props: Props) {
-    const {filterSchema, filterAddons} = props;
+    const {filterSchema, filterAddons, disableFilter} = props;
     const setQuery = useSetAtom(setViewQueryAtom);
     const query = useAtomValue(viewQueryAtom);
     const filterDefault = query.filter;
@@ -97,9 +102,9 @@ export default function ViewTableFilter(props: Props) {
                 gap: 2,
             }}
         >
-            <TextField 
-                id="fulltextSearch" 
-                variant="outlined" 
+            {!disableFilter && <TextField
+                id="fulltextSearch"
+                variant="outlined"
                 value={search}
                 onChange={onSearchChange}
                 sx={{
@@ -111,10 +116,10 @@ export default function ViewTableFilter(props: Props) {
                     endAdornment: search ? <InputAdornment position="end"><IconButton onClick={resetSearch}><Close /></IconButton></InputAdornment> : null,
                 }}
                 size="small"
-            />
+            />}
 
-            <Badge badgeContent={filter ? Object.keys(filter.fields).filter(key => key !== "$text").length : 0} color="error">
-                <Button 
+            {!disableFilter && <Badge badgeContent={filter ? Object.keys(filter.fields).filter(key => key !== "$text").length : 0} color="error">
+                <Button
                     aria-label="search"
                     sx={{
                         backgroundColor: filtersOpen ? "primary.main" : "inherit",
@@ -128,14 +133,14 @@ export default function ViewTableFilter(props: Props) {
                 >
                     <FilterList />
                 </Button>
-            </Badge>
+            </Badge>}
 
             {filterAddons}
         </Box>
 
-        
+
         <Collapse
-            in={filtersOpen}
+            in={filtersOpen && !disableFilter}
             sx={{
                 marginTop: 2,
                 marginBottom: 2,

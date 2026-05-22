@@ -2,6 +2,7 @@ import type { IViewTable as IViewTableBase } from "herp-types";
 import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import ReferenceValue from "../../fields/fields/ReferenceValue.js";
+import { viewBlockSettingsField } from "./viewBlockSettings.js";
 
 export interface IViewTable extends OverrideKeys<IViewTableBase, {
     columns: Array<{
@@ -61,9 +62,10 @@ const tableSchema: IFieldDocument = {
                     type: "Menu",
                 }
             }
-        }
+        },
+        settings: viewBlockSettingsField,
     },
-    
+
 };
 
 export {tableSchema};

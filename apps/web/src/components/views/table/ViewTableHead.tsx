@@ -40,6 +40,9 @@ export default function ViewTableHead (props: Props) {
     const configuration = useAtomValue(viewConfigAtom);
     const setQuery = useSetAtom(setViewQueryAtom);
     const sort = query.sort ? query.sort : {};
+    // Block-level disable kills sorting for ALL columns (per-column
+    // `sortable` flag still applies on top once that's wired).
+    const disableSorting = !!table.settings?.disableSorting;
 
     const createSortHandler = (property: string, direction: string) => (event: React.MouseEvent<unknown>) => {
         setQuery({
@@ -71,20 +74,22 @@ export default function ViewTableHead (props: Props) {
             const direction = sort.hasOwnProperty(fieldName) && sort[fieldName] === 1 ? 'desc' : 'asc';
 
             return <StyledTableCell key={column.field._hid.toString()}>
-                <TableSortLabel
-                    active={active}
-                    direction={direction}
-                    onClick={createSortHandler(fieldName, direction)}
-                >
+                {disableSorting ? (
                     <T>{column.field.label}</T>
-                    {active ? (
-                        <VisuallyHidden>
-                            {direction === 'desc' ? 'sorted descending' : 'sorted ascending'}
-                        </VisuallyHidden>
-                    ) : null}
-                </TableSortLabel>
-
-                
+                ) : (
+                    <TableSortLabel
+                        active={active}
+                        direction={direction}
+                        onClick={createSortHandler(fieldName, direction)}
+                    >
+                        <T>{column.field.label}</T>
+                        {active ? (
+                            <VisuallyHidden>
+                                {direction === 'desc' ? 'sorted descending' : 'sorted ascending'}
+                            </VisuallyHidden>
+                        ) : null}
+                    </TableSortLabel>
+                )}
             </StyledTableCell>
         })}
 
