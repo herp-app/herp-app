@@ -4,7 +4,6 @@ import type { FieldPath, IFieldWithSubFields, ISchema, ISchemaValidationOptions 
 import { isOfType } from "../utils/helper.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import Field from "../fields/Field.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import Resolver from "../resolver/Resolver.js";
 import SchemaBase from "./SchemaBase.js";
 import _ from 'lodash';
@@ -128,6 +127,22 @@ export function partialSchema<S extends Schema>(schema: S): S {
  * @param {{populate: string[], data: BaseCollection, validationOptions?: ISchemaValidationOptions}} props
  * @return {*}  {Promise<IValues>}
  */
+/**
+ * Hid string pattern. References are stored as primitive strings of the
+ * form `<TypePrefix>.<24-hex-char ObjectId>`. The prefix may include
+ * underscores for compound types (Field__string, Content__bundle__entity).
+ *
+ * This is the post-refactor replacement for `value instanceof ReferenceValue`.
+ * It accepts the same set of values the validators produce, and crucially
+ * does *not* match arbitrary user-supplied strings (those won't end in
+ * 24 hex chars).
+ */
+const HID_PATTERN = /^[A-Z][A-Za-z0-9_]*\.[a-f0-9]{24}$/;
+
+function isHidString(value: unknown): value is string {
+    return typeof value === "string" && HID_PATTERN.test(value);
+}
+
 export async function populateByPath (props: {populate: string[], data: BaseCollection, validationOptions?: ISchemaValidationOptions}): Promise<IValues> {
     const {populate, data, validationOptions} = props;
     let output: IValues = data.getValuesSave();
@@ -139,26 +154,20 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                     if (_.has(data.values, path)) {
                         const referenceValue = _.get(data.values, path);
 
-                        if (referenceValue instanceof ReferenceValue) {
+                        if (isHidString(referenceValue)) {
+                            const refType = referenceValue.split(".")[0];
                             populationJobs.push(
-                                new Promise((resolve) => {
-                                    // No schema already in cache so load this schema
-                                        referenceValue.getPopulatedData().then(async (populatedData) => {
-                                            // Populate data when path is availalble
-                                            let output2 = populatedData.getValuesSave();
+                                Resolver.resolve(refType as "BaseCollection", referenceValue).then(async (populatedData) => {
+                                    let output2 = populatedData.getValuesSave();
 
-                                                // extract all paths that contains this path. This paths are siblings of the current path and need to run a separate population
-                                            const subPopulationPath = populate.filter(pathItem => pathItem.startsWith(pathToPopulate) && pathItem !== pathToPopulate);
-                                            if (subPopulationPath.length >= 1) {
-                                                output2 = await populateByPath({populate: subPopulationPath.map(item => item.replace(pathToPopulate + ".", "")), data: populatedData, validationOptions});
-                                            }
+                                    // extract all paths that contains this path. This paths are siblings of the current path and need to run a separate population
+                                    const subPopulationPath = populate.filter(pathItem => pathItem.startsWith(pathToPopulate) && pathItem !== pathToPopulate);
+                                    if (subPopulationPath.length >= 1) {
+                                        output2 = await populateByPath({populate: subPopulationPath.map(item => item.replace(pathToPopulate + ".", "")), data: populatedData, validationOptions});
+                                    }
 
-                                            output = _.set(output, path, output2);
-                                            resolve();
-                                        });
-                                        
-                                    
-                                })
+                                    output = _.set(output, path, output2);
+                                }).catch(() => { /* unresolvable hid — leave as primitive in output */ })
                             );
                         }
                     }
@@ -190,12 +199,20 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
             return;
         }
 
-        if (value && value instanceof ReferenceValue) {
-            let populatedData = await value.getPopulatedData();
-            _.set(output, path, populatedData.getValuesSave());
+        // References are stored as primitive hid strings post-refactor.
+        // Pattern-match and resolve via the Resolver. Random user strings
+        // can't match (they don't end in 24 hex chars).
+        if (isHidString(value)) {
+            try {
+                const refType = value.split(".")[0];
+                const populatedData = await Resolver.resolve(refType as "BaseCollection", value);
+                _.set(output, path, populatedData.getValuesSave());
 
-            if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
-                await runObject(populatedData.values, path, level + 1);
+                if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
+                    await runObject(populatedData.values, path, level + 1);
+                }
+            } catch {
+                // unresolvable hid — leave primitive in output
             }
             return;
         }
