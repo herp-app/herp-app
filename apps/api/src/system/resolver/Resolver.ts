@@ -112,6 +112,13 @@ class ResolverImpl {
 
     private async _ensureListener() {
         if (this._listenerRegistered) return;
+        // Mark registered eagerly. Even if the listener registration below
+        // throws (circular import in isolated test contexts), we do NOT
+        // reset the flag — the old ReferenceValue._ensureListener had the
+        // same semantics. Resetting on failure caused the import chain to
+        // be retried on every `resolve()`, which under config-load
+        // walked the entire reference graph and turned a transient init-
+        // order error into a sustained hang.
         this._listenerRegistered = true;
 
         try {
@@ -123,13 +130,10 @@ class ResolverImpl {
                     this.invalidate(id);
                 }
             });
-        } catch (e) {
-            // Isolated test contexts (no TestSetup) hit a circular-import
-            // path through Schema/PermissionSchema when EventLogService is
-            // loaded first. Don't fail resolution — invalidation falls
-            // back to explicit `Resolver.invalidate(hid)` calls. The
-            // listener registers once the module chain is warm.
-            this._listenerRegistered = false;
+        } catch {
+            // Best-effort: no listener, but resolution still works.
+            // Callers can hit `Resolver.invalidate(hid)` directly if they
+            // need explicit cache eviction.
         }
     }
 

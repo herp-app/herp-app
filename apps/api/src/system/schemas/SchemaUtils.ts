@@ -132,10 +132,10 @@ export function partialSchema<S extends Schema>(schema: S): S {
  * form `<TypePrefix>.<24-hex-char ObjectId>`. The prefix may include
  * underscores for compound types (Field__string, Content__bundle__entity).
  *
- * This is the post-refactor replacement for `value instanceof ReferenceValue`.
- * It accepts the same set of values the validators produce, and crucially
- * does *not* match arbitrary user-supplied strings (those won't end in
- * 24 hex chars).
+ * Used as a cheap sanity check before resolving — even when the schema
+ * says a field is a reference, the runtime value could be empty/invalid
+ * and `Resolver.resolve` would throw. The dispatch itself is schema-
+ * driven (see `isReferenceField` below).
  */
 const HID_PATTERN = /^[A-Z][A-Za-z0-9_]*\.[a-f0-9]{24}$/;
 
@@ -143,10 +143,73 @@ function isHidString(value: unknown): value is string {
     return typeof value === "string" && HID_PATTERN.test(value);
 }
 
+/**
+ * Whether `field` is one of the reference field types whose validate()
+ * produces a Hid string (or array of Hids). Replaces `value instanceof
+ * ReferenceValue` — the post-refactor data shape doesn't carry runtime
+ * type info on the value itself, so the schema is the source of truth.
+ */
+function isReferenceField(field: Field | undefined): boolean {
+    if (!field) return false;
+    const ft = (field as unknown as { fieldType?: string }).fieldType;
+    return ft === "reference" || ft === "referenceMultiple" || ft === "referenceBackwards";
+}
+
+/**
+ * Navigate from a parent Field to the Field for one of its child values.
+ * Handles the four sub-schema-bearing field types:
+ *
+ *   - FieldDocument / FieldBlock: child fields live on `parent.fields`
+ *     (a Schema). The child's name is the key.
+ *   - FieldMultiple / FieldKeyValue: every child shares the same
+ *     `items` field inside `parent._itemsSchema`. The key (array index
+ *     or object key) is irrelevant — both map to the same Field.
+ *
+ * Returns `undefined` for primitive fields or when the navigation isn't
+ * representable (which simply means "don't recurse into a typed sub-
+ * schema here" — the walk continues as opaque object/array).
+ */
+function getChildField(parent: Field | undefined, key: string | number): Field | undefined {
+    if (!parent) return undefined;
+
+    // FieldDocument / FieldBlock expose `fields` as a Schema with its
+    // own `_fields`. The child Field for `key` lives there.
+    const nested = (parent as unknown as { fields?: unknown }).fields;
+    if (nested && typeof nested === "object" && "fields" in nested) {
+        const subFields = (nested as { fields: { [k: string]: Field } }).fields;
+        if (subFields && typeof subFields === "object") {
+            const sub = subFields[String(key)];
+            if (sub) return sub;
+        }
+    }
+
+    // FieldMultiple / FieldKeyValue expose `_itemsSchema` (private but
+    // accessible). Every child shares the same `items` Field.
+    const itemsSchema = (parent as unknown as { _itemsSchema?: { fields?: { items?: Field } } })._itemsSchema;
+    if (itemsSchema && itemsSchema.fields && itemsSchema.fields.items) {
+        return itemsSchema.fields.items;
+    }
+
+    return undefined;
+}
+
+async function resolveReference(hid: string): Promise<BaseCollection | undefined> {
+    if (!isHidString(hid)) return undefined;
+    const refType = hid.split(".")[0];
+    try {
+        return await Resolver.resolve(refType as "BaseCollection", hid);
+    } catch {
+        return undefined;
+    }
+}
+
 export async function populateByPath (props: {populate: string[], data: BaseCollection, validationOptions?: ISchemaValidationOptions}): Promise<IValues> {
     const {populate, data, validationOptions} = props;
     let output: IValues = data.getValuesSave();
 
+    // populateByPath is explicitly asked to resolve specific paths, so
+    // the schema-driven gate doesn't apply here — the caller is the
+    // authority on what to populate.
     let populationJobs: Array<Promise<void>> = [];
     eachFieldValueDeep(data, async (path) => {
         for (const pathToPopulate of populate) {
@@ -155,9 +218,9 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                         const referenceValue = _.get(data.values, path);
 
                         if (isHidString(referenceValue)) {
-                            const refType = referenceValue.split(".")[0];
                             populationJobs.push(
-                                Resolver.resolve(refType as "BaseCollection", referenceValue).then(async (populatedData) => {
+                                resolveReference(referenceValue).then(async (populatedData) => {
+                                    if (!populatedData) return;
                                     let output2 = populatedData.getValuesSave();
 
                                     // extract all paths that contains this path. This paths are siblings of the current path and need to run a separate population
@@ -167,7 +230,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                                     }
 
                                     output = _.set(output, path, output2);
-                                }).catch(() => { /* unresolvable hid — leave as primitive in output */ })
+                                })
                             );
                         }
                     }
@@ -183,6 +246,21 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
 /**
  * populates all references of content by hierarchical level.
  *
+ * Schema-driven walk: at each step we keep a reference to the Field
+ * matching the current value position. Only when that Field is one of
+ * the reference types (`reference`, `referenceMultiple`,
+ * `referenceBackwards`) do we resolve the hid. Strings in non-reference
+ * fields — even when they happen to be hid-shaped (Joi.string-typed
+ * `defaultInputWidget`, `bundle` on FieldString etc.) — are walked
+ * past unchanged.
+ *
+ * This restores the pre-refactor semantics, where the old
+ * `value instanceof ReferenceValue` check only fired on values that
+ * the three reference validators had wrapped. A naive hid-pattern-only
+ * dispatch would chase every reference-shaped string in the tree
+ * (incl. widgets, widget types, their bundles, etc.) and turn a normal
+ * `ContentService.init` into a multi-minute hang.
+ *
  * @export
  * @param {{populate: string[], data: BaseCollection}} props
  */
@@ -192,49 +270,78 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
     let output: IValues = data.getValuesSave();
     const exclusions = exclude ? exclude.map(paths => paths.join(".")) : [];
 
-    const runObject = async (value: unknown, path: FieldPath = [], level: number = 0) => {
-        // excluded pathes
+    const runValue = async (
+        value: unknown,
+        field: Field | undefined,
+        path: FieldPath,
+        level: number,
+    ) => {
         if (exclusions.indexOf(path.join(".")) !== -1) {
             _.set(output, path, value);
             return;
         }
 
-        // References are stored as primitive hid strings post-refactor.
-        // Pattern-match and resolve via the Resolver. Random user strings
-        // can't match (they don't end in 24 hex chars).
-        if (isHidString(value)) {
-            try {
-                const refType = value.split(".")[0];
-                const populatedData = await Resolver.resolve(refType as "BaseCollection", value);
-                _.set(output, path, populatedData.getValuesSave());
-
-                if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
-                    await runObject(populatedData.values, path, level + 1);
+        // Schema says this is a reference; the value should be a hid
+        // string (or for `referenceMultiple` on a non-array, a single
+        // hid). Resolve via Resolver.
+        if (isReferenceField(field) && typeof value !== "object") {
+            const hid = String(value ?? "");
+            if (isHidString(hid)) {
+                const populated = await resolveReference(hid);
+                if (populated) {
+                    _.set(output, path, populated.getValuesSave());
+                    if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
+                        await runValuesObject(populated.values, populated.schema, path, level + 1);
+                    }
                 }
-            } catch {
-                // unresolvable hid — leave primitive in output
             }
             return;
         }
 
-        if (value && Array.isArray(value)) {
-            let index = 0;
-            for (const item of value) {
-                    await runObject(item, [...path, index.toString()], level);
-                index++;
+        // Array — iterate using the items field. For
+        // `referenceMultiple`/`referenceBackwards`, each entry is itself
+        // a reference; for arrays inside a FieldMultiple the items are
+        // the actual sub-field. The recursive `runValue` handles both.
+        if (Array.isArray(value)) {
+            const fieldType = (field as unknown as { fieldType?: string })?.fieldType;
+            if (fieldType === "referenceMultiple" || fieldType === "referenceBackwards") {
+                // Each array entry is a reference of the parent type.
+                // Treat each entry as if it were a single-reference value
+                // by passing the parent field unchanged.
+                for (let i = 0; i < value.length; i++) {
+                    const hid = String(value[i] ?? "");
+                    if (!isHidString(hid)) continue;
+                    const populated = await resolveReference(hid);
+                    if (populated) {
+                        _.set(output, [...path, String(i)], populated.getValuesSave());
+                        if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
+                            await runValuesObject(populated.values, populated.schema, [...path, String(i)], level + 1);
+                        }
+                    }
+                }
+                return;
+            }
+            const itemsField = getChildField(field, 0);
+            for (let i = 0; i < value.length; i++) {
+                await runValue(value[i], itemsField, [...path, String(i)], level);
             }
             return;
         }
 
+        // Object — descend. For each property, look up the sub-field via
+        // the parent (document/block keyed by name; multiple/keyValue
+        // shares the same items field).
         if (value && typeof value === "object") {
             for (const [key, val] of Object.entries(value)) {
-                await runObject(val, [...path, key], level);
+                const subField = getChildField(field, key);
+                await runValue(val, subField, [...path, key], level);
             }
 
-            // Resolve field default widgets for fields manually here.
-            // Field schemas use SchemaStarter and don't carry their widget
-            // references through the regular reference-field machinery,
-            // so populateByLevel would otherwise skip them.
+            // Field-widget special block. Field._values.defaultInputWidget
+            // / defaultDisplayWidget are Joi.string-typed hid pointers
+            // (NOT reference fields per the schema), so the gate above
+            // won't resolve them. Keep the explicit lookup, gated on the
+            // forFieldsOf-prefix check.
             if (!noFieldWidgets) {
                 if (isOfType<IField>(value, "defaultInputWidget") && value.defaultInputWidget) {
                     try {
@@ -264,12 +371,23 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                 }
             }
         }
-
-                        
-
     };
-    await runObject(data.values);
 
+    const runValuesObject = async (
+        values: unknown,
+        schema: SchemaBase | undefined,
+        path: FieldPath,
+        level: number,
+    ) => {
+        if (values && typeof values === "object") {
+            for (const [key, val] of Object.entries(values)) {
+                const field = schema?.fields?.[key];
+                await runValue(val, field, [...path, key], level);
+            }
+        }
+    };
+
+    await runValuesObject(data.values, data.schema, [], 0);
     return output;
 }
 
