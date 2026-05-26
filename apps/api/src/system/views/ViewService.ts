@@ -11,7 +11,6 @@ import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import _ from "lodash";
 
 class ViewService {
     private static instance: ViewService;
@@ -74,20 +73,27 @@ class ViewService {
             // shape flattens those to hid strings, which is what callers
             // filter by. Mirrors `FormService.getForms`.
             const viewsRaw = this._views.map(v => v.getValuesSave());
-            let cursor = query.find<IView>(viewsRaw);
-
             const count = query.find(viewsRaw).count();
 
-            cursor.sort(queryParams.sort)
+            // Lookup-after-sort: hid-keyed map preserves the cursor's
+            // sort order (intersectionWith would lose it AND scan O(n²)).
+            const byHid = new Map<string, View>();
+            for (const v of this._views) byHid.set(v._hid.toString(), v);
+
+            const sorted = query.find<IView>(viewsRaw)
+                .sort(queryParams.sort)
                 .skip(queryParams.skip)
-                .limit(queryParams.limit);
+                .limit(queryParams.limit)
+                .all();
 
-            const list = cursor.all();
+            const data: View[] = [];
+            for (const raw of sorted) {
+                if (!raw?._hid) continue;
+                const v = byHid.get(raw._hid.toString());
+                if (v) data.push(v);
+            }
 
-            return {
-                data: _.intersectionWith(this._views, list, (a, b) => a._hid.toString() === b._hid.toString()),
-                length: count,
-            };
+            return { data, length: count };
         }
 
         return {

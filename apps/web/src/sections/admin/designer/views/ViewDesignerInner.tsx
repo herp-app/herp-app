@@ -66,6 +66,10 @@ export function ViewDesignerInner({
     }>({});
 
     // ── Top-level actions edits ───────────────────────────────────────
+    // `undefined` = no edit yet (fall back to `loadedView.actions`);
+    // `[]` = user explicitly cleared the list. The `!== undefined`
+    // check below preserves this distinction so a cleared list isn't
+    // silently re-populated from the loaded view.
     const [actionsEdits, setActionsEdits] = useState<string[] | undefined>(undefined);
 
     const editedView = useMemo<IView>(() => {
@@ -140,8 +144,16 @@ export function ViewDesignerInner({
             // brand-new; otherwise the existing entity already has the
             // right shape.
             const newFieldAdded = !existingColumns || !existingWeight;
+            // Hand the *resolved* fields (existing-or-factory) to the
+            // appender — passing the raw factory would clobber an
+            // existing real-hid field with a fresh tempHid one in the
+            // partial-recovery path (scenario #1 above).
             const nextEntity = newFieldAdded
-                ? appendKanbanFieldsToEntity(editedView.entity, factory)
+                ? appendKanbanFieldsToEntity(
+                    editedView.entity,
+                    columnsField as unknown as { name: string } & Record<string, unknown>,
+                    weightField as unknown as { name: string } & Record<string, unknown>,
+                )
                 : editedView.entity;
             // Push an entity:update so the new fields actually land on
             // the entity's `fields` map server-side. Without this the

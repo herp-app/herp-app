@@ -1,8 +1,8 @@
 import type { FormActionRef } from "../../../../components/forms/FormAction";
 import type IDataContextAdmin from "../../IDataContextAdmin";
 import type { ISchema, IValues } from "herp-types";
-import { Button } from "@mui/material";
-import { useRef } from "react";
+import { Alert, Box, Button } from "@mui/material";
+import { useRef, useState } from "react";
 import Form from "../../../../components/forms/Form";
 import T, { useT } from "../../../../components/translation/Translation";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
@@ -26,6 +26,7 @@ export default function ViewCreateForm() {
     const formRef = useRef<FormActionRef>(null);
     const { go } = useTabNavigate();
     const adminContext = useDataContextById<IDataContextAdmin>("admin");
+    const [submitError, setSubmitError] = useState<string | undefined>(undefined);
 
     if (!schemaLoaded) {
         return <LoadingConfiguration />;
@@ -56,6 +57,13 @@ export default function ViewCreateForm() {
             </>}
         />
         <SectionContent>
+            {submitError && (
+                <Box sx={{ mb: 2 }}>
+                    <Alert severity="error" onClose={() => setSubmitError(undefined)}>
+                        {submitError}
+                    </Alert>
+                </Box>
+            )}
             <Form
                 hid={"viewConfigurationCreate"}
                 key={"viewConfigurationCreate"}
@@ -69,13 +77,20 @@ export default function ViewCreateForm() {
                         viewType: {},
                     };
                     try {
+                        setSubmitError(undefined);
                         const newView = await Axios.post<IValues>(`${Config.backend_uri}/views`, viewToSave);
 
                         if (newView?.data?._hid) {
                             go(getAdminMenu("viewDesigner"), { _hid: newView.data._hid.toString() });
                         }
                     } catch (e) {
-                        console.log("Error creating a view", viewToSave);
+                        // Surface the server's explanation when available
+                        // (e.g. "view already exists", missing entity, …);
+                        // fall back to a generic message otherwise.
+                        const serverMsg = (e as { response?: { data?: { message?: string } } })
+                            ?.response?.data?.message;
+                        const fallback = (e as { message?: string })?.message;
+                        setSubmitError(serverMsg || fallback || t('Failed to create the view.'));
                     }
                 }}
                 actionRef={formRef}

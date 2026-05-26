@@ -4,7 +4,6 @@ import MenuSchema from "./MenuSchema.js";
 import Menu from "./Menu.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import _ from 'lodash';
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
@@ -208,17 +207,29 @@ class MenuService {
                 filter: args.filter,
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-                        let query = new Query(filter.fields);
+            let query = new Query(filter.fields);
             const menusRaw = this.menus.map(m => m.getValuesSave()); // To get filter work we need extracted raw values
-            let cursor = query.find<IMenu>(menusRaw);
             const count = query.find(menusRaw).count();
 
-            const list = cursor.all();
+            // Lookup-after-sort: hid-keyed map preserves the cursor's
+            // sort order (intersectionWith would lose it AND scan O(n²)).
+            const byHid = new Map<string, Menu>();
+            for (const m of this.menus) byHid.set(m._hid.toString(), m);
 
-            return {
-                data: _.intersectionWith(this.menus, list, (a, b) => a._hid.toString() === b._hid.toString()),  // filter from result to return real instance
-                length: count,
-            };
+            const sorted = query.find<IMenu>(menusRaw)
+                .sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit)
+                .all();
+
+            const data: Menu[] = [];
+            for (const raw of sorted) {
+                if (!raw?._hid) continue;
+                const m = byHid.get(raw._hid.toString());
+                if (m) data.push(m);
+            }
+
+            return { data, length: count };
         }
 
         return {

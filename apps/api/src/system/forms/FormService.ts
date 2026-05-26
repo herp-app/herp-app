@@ -5,7 +5,6 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import Form from "./Form.js";
 import FormSchema from "./FormSchema.js";
-import _ from 'lodash';
 import SchemaService from "../schemas/SchemaService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
@@ -175,20 +174,27 @@ class FormService {
             let query = new Query(filter.fields);
 
             const formsRaw = this.forms.map(f => f.getValuesSave()); // To get filter work we need extracted raw values
-            let cursor = query.find<IForm>(formsRaw);
-
             const count = query.find(formsRaw).count();
 
-            cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
-            
-            const list = cursor.all();
+            // Lookup-after-sort: hid-keyed map preserves the cursor's
+            // sort order (intersectionWith would lose it AND scan O(n²)).
+            const byHid = new Map<string, Form>();
+            for (const f of this.forms) byHid.set(f._hid.toString(), f);
 
-            return {
-                data: _.intersectionWith(this.forms, list, (a, b) => a._hid.toString() === b._hid.toString()), // filter from result to return real instance
-                length: count,
-            };
+            const sorted = query.find<IForm>(formsRaw)
+                .sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit)
+                .all();
+
+            const data: Form[] = [];
+            for (const raw of sorted) {
+                if (!raw?._hid) continue;
+                const f = byHid.get(raw._hid.toString());
+                if (f) data.push(f);
+            }
+
+            return { data, length: count };
         }
 
         return {

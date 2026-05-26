@@ -73,13 +73,18 @@ export function buildKanbanFields(
 /** Append the two fields onto the entity's `fields` map so the kanban
  *  view's references resolve when the runtime renders the preview. The
  *  entity object is treated as immutable; a fresh shallow copy is
- *  returned. */
+ *  returned.
+ *
+ *  Accepts already-resolved field documents (factory-fresh OR existing
+ *  ones loaded from the entity) so a partial-recovery path doesn't
+ *  overwrite a real-hid field with a factory tempHid one. */
 export function appendKanbanFieldsToEntity(
     entity: IEntity,
-    factory: KanbanFieldFactoryResult,
+    columnsField: { name: string } & Record<string, unknown>,
+    weightField: { name: string } & Record<string, unknown>,
 ): IEntity {
     const fields = { ...(entity.fields as unknown as Record<string, IValues>) };
-    fields[factory.columnsField.name] = factory.columnsField as unknown as IValues;
-    fields[factory.weightField.name] = factory.weightField as unknown as IValues;
+    fields[columnsField.name] = columnsField as unknown as IValues;
+    fields[weightField.name] = weightField as unknown as IValues;
     return { ...entity, fields: fields as unknown as IEntity['fields'] };
 }

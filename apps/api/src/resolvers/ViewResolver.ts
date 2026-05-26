@@ -14,7 +14,7 @@ import _ from 'lodash';
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import ViewSchema from "../system/views/ViewSchema.js";
 import FilterService from "../system/filters/FilterService.js";
-import { isOfType } from "../system/utils/helper.js";
+import { consoleLog, isOfType } from "../system/utils/helper.js";
 import ContentService from "../system/content/ContentService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
@@ -176,7 +176,11 @@ class ViewResolver {
                     const filterBC = filterSchemaSchema.build({structure: filterSchemaStructure});
                     populatedView.filterSchema = (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema;
                 } catch (e) {
-                    // Missing content schema — skip filterSchema population.
+                    // Missing content schema — skip filterSchema population
+                    // (the designer must still load so the user can finish
+                    // configuring the view). Log so operational silence
+                    // doesn't hide a deeper FilterService / Schema issue.
+                    consoleLog("ViewResolver._populate: filterSchema population skipped for view", populatedView._hid?.toString(), e);
                 }
             }
 
