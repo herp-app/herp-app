@@ -148,10 +148,24 @@ function isHidString(value: unknown): value is string {
  * produces a Hid string (or array of Hids). Replaces `value instanceof
  * ReferenceValue` — the post-refactor data shape doesn't carry runtime
  * type info on the value itself, so the schema is the source of truth.
+ *
+ * `fieldType` is a **static** class property on Field subclasses (e.g.
+ * `FieldReference.fieldType = "reference"`), so we look it up via
+ * `field.constructor.fieldType`. Instance-level `fieldType` would
+ * resolve to `undefined`. The `values.fieldType` fallback covers
+ * dynamically-typed field configurations.
  */
+function getFieldType(field: Field | undefined): string | undefined {
+    if (!field) return undefined;
+    const ctor = (field as unknown as { constructor?: { fieldType?: string } }).constructor;
+    if (ctor && typeof ctor.fieldType === "string") return ctor.fieldType;
+    const values = (field as unknown as { values?: { fieldType?: string } }).values;
+    if (values && typeof values.fieldType === "string") return values.fieldType;
+    return undefined;
+}
+
 function isReferenceField(field: Field | undefined): boolean {
-    if (!field) return false;
-    const ft = (field as unknown as { fieldType?: string }).fieldType;
+    const ft = getFieldType(field);
     return ft === "reference" || ft === "referenceMultiple" || ft === "referenceBackwards";
 }
 
@@ -303,7 +317,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
         // a reference; for arrays inside a FieldMultiple the items are
         // the actual sub-field. The recursive `runValue` handles both.
         if (Array.isArray(value)) {
-            const fieldType = (field as unknown as { fieldType?: string })?.fieldType;
+            const fieldType = getFieldType(field);
             if (fieldType === "referenceMultiple" || fieldType === "referenceBackwards") {
                 // Each array entry is a reference of the parent type.
                 // Treat each entry as if it were a single-reference value
