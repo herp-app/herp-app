@@ -393,10 +393,54 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
         path: FieldPath,
         level: number,
     ) => {
-        if (values && typeof values === "object") {
-            for (const [key, val] of Object.entries(values)) {
-                const field = schema?.fields?.[key];
-                await runValue(val, field, [...path, key], level);
+        if (!values || typeof values !== "object") return;
+        for (const [key, val] of Object.entries(values)) {
+            const field = schema?.fields?.[key];
+            await runValue(val, field, [...path, key], level);
+        }
+        // Field-internal sub-references — Fields use SchemaStarter, whose
+        // `_fields` is empty, so the schema-driven loop above can't see
+        // their sub-field hooks. Recover the pre-refactor behavior where
+        // populating a Field also populated its `items` (multiple,
+        // keyValue) or `fields[name]` (document, block) child references.
+        await walkFieldShape(values as IValues, path, level);
+    };
+
+    const walkFieldShape = async (
+        values: IValues,
+        path: FieldPath,
+        level: number,
+    ) => {
+        const ft = (values as { fieldType?: string }).fieldType;
+        if (!ft) return;
+
+        const canRecurse = (maxLevel && level + 1 < maxLevel) || !maxLevel;
+
+        if (ft === "multiple" || ft === "keyValue") {
+            const items = (values as { items?: unknown }).items;
+            if (typeof items === "string" && isHidString(items)) {
+                const populated = await resolveReference(items);
+                if (populated) {
+                    _.set(output, [...path, "items"], populated.getValuesSave());
+                    if (canRecurse) {
+                        await runValuesObject(populated.values, populated.schema, [...path, "items"], level + 1);
+                    }
+                }
+            }
+        }
+
+        if (ft === "document" || ft === "block") {
+            const fields = (values as { fields?: unknown }).fields;
+            if (fields && typeof fields === "object" && !Array.isArray(fields)) {
+                for (const [key, val] of Object.entries(fields as Record<string, unknown>)) {
+                    if (typeof val !== "string" || !isHidString(val)) continue;
+                    const populated = await resolveReference(val);
+                    if (!populated) continue;
+                    _.set(output, [...path, "fields", key], populated.getValuesSave());
+                    if (canRecurse) {
+                        await runValuesObject(populated.values, populated.schema, [...path, "fields", key], level + 1);
+                    }
+                }
             }
         }
     };
