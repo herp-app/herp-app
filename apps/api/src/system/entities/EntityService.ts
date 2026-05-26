@@ -1,6 +1,6 @@
 import type { IEntity } from "./Entity.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
-import type { IMigrationOperation } from "herp-types";
+import type { IMigrationOperation, Hid } from "herp-types";
 import EntitySchema from "./EntitySchema.js";
 import Entity from "./Entity.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -9,7 +9,6 @@ import _ from 'lodash';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import ValidationError from "../schemas/ValidationError.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 import SchemaService from "../schemas/SchemaService.js";
@@ -28,11 +27,11 @@ class EntityService {
 
     private entities: Array<Entity> = [];
     private _systemFields: IEntity["fields"] = {
-        createdBy: new ReferenceValue(SystemConfigurationService.getInstance().getHid("field", "system", "createdBy")),
-        createdAt: new ReferenceValue(SystemConfigurationService.getInstance().getHid("field", "system", "createdAt")),
-        updatedBy: new ReferenceValue(SystemConfigurationService.getInstance().getHid("field", "system", "updatedBy")),
-        updatedAt: new ReferenceValue(SystemConfigurationService.getInstance().getHid("field", "system", "updatedAt")),
-        deleted: new ReferenceValue(SystemConfigurationService.getInstance().getHid("field", "system", "deleted")),
+        createdBy: SystemConfigurationService.getInstance().getHid("field", "system", "createdBy") as Hid<"Field">,
+        createdAt: SystemConfigurationService.getInstance().getHid("field", "system", "createdAt") as Hid<"Field">,
+        updatedBy: SystemConfigurationService.getInstance().getHid("field", "system", "updatedBy") as Hid<"Field">,
+        updatedAt: SystemConfigurationService.getInstance().getHid("field", "system", "updatedAt") as Hid<"Field">,
+        deleted: SystemConfigurationService.getInstance().getHid("field", "system", "deleted") as Hid<"Field">,
     };
 
     public static getInstance(): EntityService {

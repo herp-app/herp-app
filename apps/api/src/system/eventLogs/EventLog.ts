@@ -1,13 +1,12 @@
-import type { IEventLog as IEventLogBase } from "herp-types";
+import type { IEventLog as IEventLogBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import EventLogSchema from "./EventLogSchema.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 
 export interface IEventLog extends OverrideKeys<IEventLogBase, {
     payload: {
-        content: string  | ReferenceValue<"Bundle">;
-    } 
+        content: string  | Hid<"Bundle">;
+    }
 }> {}
 /**
  * An EventLog that contains data and the schema

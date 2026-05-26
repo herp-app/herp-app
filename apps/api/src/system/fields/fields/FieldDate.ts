@@ -1,5 +1,5 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
-import type { IFieldDate as IFieldDateBase } from 'herp-types';
+import type { IFieldDate as IFieldDateBase, Hid } from 'herp-types';
 import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
@@ -8,10 +8,10 @@ import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
-import ReferenceValue from './ReferenceValue.js';
+
 
 export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultValue: Date | string;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;

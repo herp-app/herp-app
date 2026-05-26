@@ -9,7 +9,7 @@ import MigrationService from "../migrations/MigrationService.js";
 import { Query } from "mingo";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import SchemaService from "../schemas/SchemaService.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import type { Hid } from "herp-types";
 import Filter from "../filters/Filter.js";
 
 /**
@@ -218,7 +218,7 @@ class BundleService {
      * @return {*}  {Array<Bundle>}
      * @memberof BundleService
      */
-    getBundleById(id: string | ReferenceValue<"Bundle">): Bundle {
+    getBundleById(id: string | Hid<"Bundle">): Bundle {
         return this.bundles.find(bundle => bundle._hid.toString() === id.toString());
     }
 

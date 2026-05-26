@@ -18,7 +18,6 @@ jest.unstable_mockModule('../../../../workflowsExecution/job/Job', () => {
 
 const { createNodeType } = await import("./index.js");
 const { default: TestSetup } = await import("../../../../../../test/TestSetup.js");
-const { default: ReferenceValue } = await import("../../../../fields/fields/ReferenceValue.js");
 const { default: Job } = await import("../../../../workflowsExecution/job/Job.js");
 const { default: NodeConfiguration } = await import("../../nodeConfiguration/NodeConfiguration.js");
 const { default: NodeConfigurationSchema } = await import("../../nodeConfiguration/NodeConfigurationSchema.js");
@@ -41,7 +40,7 @@ describe("Tests for nodeTypes", () => {
         positionAbsolute: { x: 0, y: 0 },
         type: "utility",
         data: {
-            nodeReference: new ReferenceValue("NodeTypeMeta.60bed8d698467391d6105d01"),
+            nodeReference: ("NodeTypeMeta.60bed8d698467391d6105d01"),
             configurationData: {
                 verbose: false,
             },

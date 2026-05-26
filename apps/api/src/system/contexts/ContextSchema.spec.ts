@@ -1,6 +1,5 @@
 import ContentGenerator from "../../../test/ContentGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import Context from "./Context.js";
 import type { IContext } from "./Context.js";
@@ -35,14 +34,14 @@ describe("ContextSchema Tests", () => {
         const owner = await test.createUser(ContentGenerator.users.user());
         const values: IContext = {
             _hid: new HerpId("Context").toString(),
-           owner: new ReferenceValue<"User">(owner),
+           owner: (owner),
            data: {
 
            },
            createdAt: new Date(),
            updatedAt: new Date(),
-           createdBy:  new ReferenceValue<"User">(owner),
-           updatedBy:  new ReferenceValue<"User">(owner),
+           createdBy:  (owner),
+           updatedBy:  (owner),
         };
 
         const data = schema.build(values);

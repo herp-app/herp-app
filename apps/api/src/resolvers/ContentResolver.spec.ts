@@ -8,7 +8,6 @@ import MongoAdapter from "../adapters/MongoAdapter.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
 import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
 import SocketService from "../api/websocket/SocketService.js";
-import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
 import UserService from "../system/user/UserService.js";
@@ -71,7 +70,7 @@ describe("Test ContentResolver", () => {
         } as any));
 
         const author = test.createUser(ContentGenerator.users.user());
-        const authorReference = new ReferenceValue(author._hid);
+        const authorReference = (author._hid);
         authorReference.setPopulatedDataRaw(author.values);
 
         systemFieldsValues   = {

@@ -1,5 +1,5 @@
 import type { IValidationOptions } from "../../schemas/ISchema.js";
-import type { IFieldString as IFieldStringBase } from "herp-types";
+import type { IFieldString as IFieldStringBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
@@ -7,11 +7,11 @@ import Field from "../Field.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
-import ReferenceValue from "./ReferenceValue.js";
+
 
 
 export interface IFieldString extends OverrideKeys<IFieldStringBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}

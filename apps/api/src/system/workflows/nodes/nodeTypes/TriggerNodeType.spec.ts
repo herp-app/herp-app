@@ -19,7 +19,6 @@ jest.unstable_mockModule('../../../workflowsExecution/job/Job', () => {
 const { default: ConfigurationGenerator } = await import("../../../../../test/ConfigurationGenerator.js");
 const { default: TestSetup } = await import("../../../../../test/TestSetup.js");
 const { default: BaseCollection } = await import("../../../fields/BaseCollection.js");
-const { default: ReferenceValue } = await import("../../../fields/fields/ReferenceValue.js");
 const { default: Schema } = await import("../../../schemas/Schema.js");
 const { deepOmit } = await import("../../../utils/helper.js");
 const { default: Job } = await import("../../../workflowsExecution/job/Job.js");
@@ -45,7 +44,7 @@ const nodeConfigurationValues: INodeConfiguration = {
     positionAbsolute: { x: 0, y: 0 },
     type: "output",
     data: {
-        nodeReference: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844'"), // id does not matter because of mocks
+        nodeReference: ("NodeTypeMeta.60bebe3cbe2e9d6da93ce844'"), // id does not matter because of mocks
         configurationData: {},
     },
 };

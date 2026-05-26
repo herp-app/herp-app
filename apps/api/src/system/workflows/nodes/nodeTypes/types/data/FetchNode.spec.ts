@@ -34,7 +34,6 @@ const { default: Job } = await import('../../../../../workflowsExecution/job/Job
 const { default: Scope } = await import('../../../../../workflowsExecution/scope/Scope.js');
 const { default: ConfigurationGenerator } = await import('../../../../../../../test/ConfigurationGenerator.js');
 const { default: TestSetup } = await import('../../../../../../../test/TestSetup.js');
-const { default: ReferenceValue } = await import('../../../../../fields/fields/ReferenceValue.js');
 const { default: Schema } = await import('../../../../../schemas/Schema.js');
 const { default: NodeConfiguration } = await import('../../../nodeConfiguration/NodeConfiguration.js');
 const { default: NodeConfigurationSchema } = await import('../../../nodeConfiguration/NodeConfigurationSchema.js');
@@ -51,7 +50,7 @@ describe.skip("Tests FetchNode", () => {
         positionAbsolute: { x: 0, y: 0 },
         type: "action",
         data: {
-            nodeReference: new ReferenceValue("NodeTypeMeta.611a1662f66d33d7b937e69a'"),
+            nodeReference: ("NodeTypeMeta.611a1662f66d33d7b937e69a'"),
             configurationData: {
                 url: "http://localhost/endpoint"
             },

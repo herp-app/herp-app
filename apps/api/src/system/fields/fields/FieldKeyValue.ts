@@ -1,6 +1,6 @@
 import type { IField } from "../Field.js";
 import type { FieldPosition, IFieldWithSubFields, IValidationOptions } from "../../schemas/ISchema.js";
-import type { IFieldKeyValue as IFieldKeyValueBase } from "herp-types";
+import type { IFieldKeyValue as IFieldKeyValueBase, Hid } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import Field from "../Field.js";
@@ -11,13 +11,13 @@ import ValidationError from "../../schemas/ValidationError.js";
 import _ from 'lodash';
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
-import ReferenceValue from "./ReferenceValue.js";
+
 import HerpId from "../../utils/idProvider/IdProvider.js";
 
 type KeyValue = {[key: string]: unknown};
 
 export interface IFieldKeyValue extends OverrideKeys<MakeHidOptional<IFieldKeyValueBase>, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
     items: string | IField;

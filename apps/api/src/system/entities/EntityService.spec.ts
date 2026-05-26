@@ -4,7 +4,6 @@ import type { IEntity } from "./Entity.js";
 import EntityService from "./EntityService.js";
 import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FilterService from "../filters/FilterService.js";
@@ -184,7 +183,7 @@ describe("Entity Service Tests", () => {
             bundle: bundle._hid.toString(),
             type: "entity",
             fields: {
-                text: new ReferenceValue("Field__string.6075a0dfae814b8a7ea7cbe1")
+                text: ("Field__string.6075a0dfae814b8a7ea7cbe1")
             }
         });
 
@@ -225,7 +224,7 @@ describe("Entity Service Tests", () => {
                 type: "entity",
                 bundle: "myEntity",
                 fields: {
-                    text: new ReferenceValue("Field__string.6075a0dfae814b8a7ea7cbe1")
+                    text: ("Field__string.6075a0dfae814b8a7ea7cbe1")
                 }
             }
         );
@@ -254,7 +253,7 @@ describe("Entity Service Tests", () => {
                     type: "entity",
                     bundle: "myEntity",
                     fields: {
-                        text: new ReferenceValue("Field__string.6075a0dfae814b8a7ea7cbe1"),
+                        text: ("Field__string.6075a0dfae814b8a7ea7cbe1"),
                     }
                 }
             );

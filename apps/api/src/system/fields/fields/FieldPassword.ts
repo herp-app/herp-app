@@ -1,5 +1,5 @@
 import type { IValidationOptions } from '../../schemas/ISchema.js';
-import type { IFieldPassword as IFieldPasswordBase } from 'herp-types';
+import type { IFieldPassword as IFieldPasswordBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import Field from '../Field.js';
@@ -8,10 +8,10 @@ import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
 import Bcrypt from 'bcryptjs';
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
-import ReferenceValue from './ReferenceValue.js';
+
 
 export interface IFieldPassword extends OverrideKeys<IFieldPasswordBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}

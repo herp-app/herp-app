@@ -1,13 +1,12 @@
-import type { IViewKanban as IViewKanbanBase } from "herp-types";
+import type { IViewKanban as IViewKanbanBase, Hid } from "herp-types";
 import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
-import ReferenceValue from "../../fields/fields/ReferenceValue.js";
 import { viewBlockSettingsField } from "./viewBlockSettings.js";
 
 export interface IViewKanban extends OverrideKeys<IViewKanbanBase, {
-    columns: ReferenceValue<"Field">; // Enumeration field
-    weight: ReferenceValue<"Field">; // Number field
-    cardDisplay: ReferenceValue<"Display">; // Number field
+    columns: Hid<"Field">; // Enumeration field
+    weight: Hid<"Field">; // Number field
+    cardDisplay: Hid<"Display">; // Number field
 }> {}
 
 

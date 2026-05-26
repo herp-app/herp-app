@@ -31,7 +31,6 @@ const { default: Job } = await import('../../../../../workflowsExecution/job/Job
 const { default: Scope } = await import('../../../../../workflowsExecution/scope/Scope.js');
 const { default: ConfigurationGenerator } = await import('../../../../../../../test/ConfigurationGenerator.js');
 const { default: TestSetup } = await import('../../../../../../../test/TestSetup.js');
-const { default: ReferenceValue } = await import('../../../../../fields/fields/ReferenceValue.js');
 const { default: Schema } = await import('../../../../../schemas/Schema.js');
 const { default: NodeConfiguration } = await import('../../../nodeConfiguration/NodeConfiguration.js');
 const { default: NodeConfigurationSchema } = await import('../../../nodeConfiguration/NodeConfigurationSchema.js');
@@ -47,7 +46,7 @@ describe.skip("Tests TriggerNodeType", () => {
         positionAbsolute: { x: 0, y: 0 },
         type: "output",
         data: {
-            nodeReference: new ReferenceValue("NodeTypeMeta.60bebe3cbe2e9d6da93ce844'"),
+            nodeReference: ("NodeTypeMeta.60bebe3cbe2e9d6da93ce844'"),
             configurationData: {},
         },
     };

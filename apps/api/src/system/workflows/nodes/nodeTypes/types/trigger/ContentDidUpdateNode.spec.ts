@@ -36,7 +36,6 @@ const { default: ContentGenerator } = await import('../../../../../../../test/Co
 const { default: TestSetup } = await import('../../../../../../../test/TestSetup.js');
 const { default: Content } = await import('../../../../../content/Content.js');
 const { default: BaseCollection } = await import('../../../../../fields/BaseCollection.js');
-const { default: ReferenceValue } = await import('../../../../../fields/fields/ReferenceValue.js');
 const { default: NodeConfiguration } = await import('../../../nodeConfiguration/NodeConfiguration.js');
 const { default: NodeConfigurationSchema } = await import('../../../nodeConfiguration/NodeConfigurationSchema.js');
 const { default: NodeTypeService } = await import('../../NodeTypeService.js');
@@ -51,7 +50,7 @@ describe.skip("Tests ContentDidUpdateNode", () => {
         positionAbsolute: { x: 0, y: 0 },
         type: "trigger",
         data: {
-            nodeReference: new ReferenceValue("NodeTypeMeta.61265a3fadae805b7bb9a852'"),
+            nodeReference: ("NodeTypeMeta.61265a3fadae805b7bb9a852'"),
             configurationData: {
                 entity: "Entity.60225caf44a0b4492923d4f3", // Ref to the user entity
             },
@@ -109,7 +108,7 @@ describe.skip("Tests ContentDidUpdateNode", () => {
         const node = new ContentDidUpdateNode(nodeConfiguration, job);
         node.scope = new Scope(null, null);
 
-        const output = await node.onTriggerCheck({content: user, user}, {entity: new ReferenceValue(nodeConfigurationValues.data.configurationData.entity)});
+        const output = await node.onTriggerCheck({content: user, user}, {entity: (nodeConfigurationValues.data.configurationData.entity)});
 
         expect(output).toBeTruthy();
     });
@@ -122,7 +121,7 @@ describe.skip("Tests ContentDidUpdateNode", () => {
         const node = new ContentDidUpdateNode(nodeConfiguration, job);
         node.scope = new Scope(null, null);
 
-        const output = await node.onTriggerCheck({content: role, user}, {entity: new ReferenceValue(nodeConfigurationValues.data.configurationData.entity)});
+        const output = await node.onTriggerCheck({content: role, user}, {entity: (nodeConfigurationValues.data.configurationData.entity)});
 
         expect(output).toBeFalsy();
     });
@@ -171,7 +170,7 @@ describe.skip("Tests ContentDidUpdateNode", () => {
         await node.onInit();
         node.scope = new Scope(null, null);
 
-        const output = await node.onTriggerCheck({content: user, user}, {entity: new ReferenceValue(nodeConfigurationValues.data.configurationData.entity), excludeTriggerBy: [new ReferenceValue<"User">(user._hid)]});
+        const output = await node.onTriggerCheck({content: user, user}, {entity: (nodeConfigurationValues.data.configurationData.entity), excludeTriggerBy: [(user._hid)]});
 
         expect(output).toBeFalsy();
     });

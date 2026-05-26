@@ -5,7 +5,6 @@ import DisplayService from "./DisplayService.js";
 import _ from 'lodash';
 import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import LayoutService from "../layout/LayoutService.js";
 import layoutSystemConfiguration from "../layout/LayoutSystemConfigurations.js";
 import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";

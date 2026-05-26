@@ -33,7 +33,6 @@ jest.unstable_mockModule('../../../../../workflowsExecution/scope/Scope', () => 
 
 const { default: ConfigurationGenerator } = await import("../../../../../../../test/ConfigurationGenerator.js");
 const { default: TestSetup } = await import("../../../../../../../test/TestSetup.js");
-const { default: ReferenceValue } = await import("../../../../../fields/fields/ReferenceValue.js");
 const { default: Schema } = await import("../../../../../schemas/Schema.js");
 const { default: Job } = await import("../../../../../workflowsExecution/job/Job.js");
 const { default: Scope } = await import("../../../../../workflowsExecution/scope/Scope.js");
@@ -51,7 +50,7 @@ describe.skip("Tests DelayNode", () => {
         positionAbsolute: { x: 0, y: 0 },
         type: "utility",
         data: {
-            nodeReference: new ReferenceValue("NodeTypeMeta.60bed8d698467391d6105d01'"),
+            nodeReference: ("NodeTypeMeta.60bed8d698467391d6105d01'"),
             configurationData: {
                 delay: 500,
             },

@@ -9,7 +9,6 @@ import SystemConfigurationService from "../system/configurations/SystemConfigura
 import ContentSchema from "../system/content/ContentSchema.js";
 import ContentService from "../system/content/ContentService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
-import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import Role from "../system/user/Role.js";
@@ -76,7 +75,7 @@ describe("Test BundleResolver", () => {
             realName: "John Doe",
             username: "johnDoe",
             language: "de",
-            roles: [new ReferenceValue("myRole")],
+            roles: [("myRole")],
         }, userSchema);
     });
 

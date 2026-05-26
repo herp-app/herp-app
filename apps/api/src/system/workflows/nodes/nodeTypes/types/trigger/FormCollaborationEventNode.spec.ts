@@ -38,7 +38,6 @@ const { default: TestSetup } = await import('../../../../../../../test/TestSetup
 const { default: FormCollaborationResolver } = await import('../../../../../../resolvers/FormCollaborationResolver.js');
 const { default: Content } = await import('../../../../../content/Content.js');
 const { default: BaseCollection } = await import('../../../../../fields/BaseCollection.js');
-const { default: ReferenceValue } = await import('../../../../../fields/fields/ReferenceValue.js');
 const { default: Schema } = await import('../../../../../schemas/Schema.js');
 const { default: FormService } = await import('../../../../../forms/FormService.js');
 const { default: User } = await import('../../../../../user/User.js');
@@ -56,7 +55,7 @@ describe.skip("Tests FormCollaborationEventNode", () => {
         positionAbsolute: { x: 0, y: 0 },
         type: "trigger",
         data: {
-            nodeReference: new ReferenceValue("NodeTypeMeta.6111155fe791ec17d464df45"),
+            nodeReference: ("NodeTypeMeta.6111155fe791ec17d464df45"),
             configurationData: {
                 form: "Form.6135e6083239bb6ee38142c8", // Ref to the user edit form
             },
@@ -119,7 +118,7 @@ describe.skip("Tests FormCollaborationEventNode", () => {
 
         const formId = new Schema("formId").load(node.metaData.staticInputs.formId).build({formId: nodeConfigurationValues.data.configurationData.form, collaborationId: "myCollaborationId"});
 
-        const output = await node.onTriggerCheck({changed: user, formId}, {form: new ReferenceValue(nodeConfigurationValues.data.configurationData.form)});
+        const output = await node.onTriggerCheck({changed: user, formId}, {form: (nodeConfigurationValues.data.configurationData.form)});
 
         expect(output).toBeTruthy();
     });
@@ -134,7 +133,7 @@ describe.skip("Tests FormCollaborationEventNode", () => {
         const formId = new Schema("formId").load(node.metaData.staticInputs.formId).build({formId: "Form.6111155fe791ec17d464df45", collaborationId: "myCollaborationId"});
 
 
-        const output = await node.onTriggerCheck({changed: role, formId}, {form: new ReferenceValue(nodeConfigurationValues.data.configurationData.form)});
+        const output = await node.onTriggerCheck({changed: role, formId}, {form: (nodeConfigurationValues.data.configurationData.form)});
 
         expect(output).toBeFalsy();
     });

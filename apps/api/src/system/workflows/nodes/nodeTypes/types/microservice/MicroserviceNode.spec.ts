@@ -36,7 +36,6 @@ jest.unstable_mockModule('../../../../../workflowsExecution/scope/Scope', () => 
 const { default: ConfigurationGenerator } = await import("../../../../../../../test/ConfigurationGenerator.js");
 const { default: TestSetup } = await import("../../../../../../../test/TestSetup.js");
 const { default: FormCollaborationResolver } = await import("../../../../../../resolvers/FormCollaborationResolver.js");
-const { default: ReferenceValue } = await import("../../../../../fields/fields/ReferenceValue.js");
 const { default: Schema } = await import("../../../../../schemas/Schema.js");
 const { default: Job } = await import("../../../../../workflowsExecution/job/Job.js");
 const { default: Scope } = await import("../../../../../workflowsExecution/scope/Scope.js");
@@ -116,15 +115,15 @@ describe.skip("Tests MicroserviceNode", () => {
             positionAbsolute: { x: 0, y: 0 },
             type: "service",
             data: {
-                nodeReference: new ReferenceValue("NodeTypeMeta.61923fb7341d098c5ea2ede9'"),
+                nodeReference: ("NodeTypeMeta.61923fb7341d098c5ea2ede9'"),
                 configurationData: {
-                    microservice: new ReferenceValue(microservice1._hid),
+                    microservice: (microservice1._hid),
                     endpointId: "endpoint-0",
                 },
             },
             from: [],
             to: [{
-                address: new ReferenceValue("NodeTypeMeta.61923fb7341d098c5ea2edef"),
+                address: ("NodeTypeMeta.61923fb7341d098c5ea2edef"),
                 source: "portOut",
                 destination: "content",
             }],
@@ -197,7 +196,7 @@ describe.skip("Tests MicroserviceNode", () => {
             data: {
                 ...nodeConfigurationValues.data,
                 configurationData: {
-                    microservice: new ReferenceValue(microservice2._hid),
+                    microservice: (microservice2._hid),
                     endpointId: "endpoint-0",
                 },
             },
@@ -228,7 +227,7 @@ describe.skip("Tests MicroserviceNode", () => {
             data: {
                 ...nodeConfigurationValues.data,
                 configurationData: {
-                    microservice: new ReferenceValue(microservice1._hid),
+                    microservice: (microservice1._hid),
                     endpointId: "endpoint-0",
                     configuration: {
                         text: "hello World",

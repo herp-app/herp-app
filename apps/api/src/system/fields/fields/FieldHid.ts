@@ -1,5 +1,5 @@
 import type { IValidationOptions } from "../../schemas/ISchema.js";
-import type { IFieldHid as IFieldHidBase } from "herp-types";
+import type { IFieldHid as IFieldHidBase, Hid } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
@@ -8,10 +8,10 @@ import Field from "../Field.js";
 import { ValidationMode } from "../../schemas/ISchema.js";
 import SchemaStarter from "../../schemas/SchemaStarter.js";
 import ValidationError from "../../schemas/ValidationError.js";
-import ReferenceValue from "./ReferenceValue.js";
+
 
 export interface IFieldHid extends OverrideKeys<MakeHidOptional<IFieldHidBase>, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
