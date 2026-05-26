@@ -1,7 +1,7 @@
 import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
-import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase } from 'herp-types';
+import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase, Hid } from 'herp-types';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
 import { consoleError, isOfType } from '../../utils/helper.js';
@@ -10,10 +10,10 @@ import Field from '../Field.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
-import ReferenceValue from './ReferenceValue.js';
+import Resolver from '../../resolver/Resolver.js';
 
 export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBackwardsBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
     reference: {
@@ -150,42 +150,36 @@ export default class FieldReferenceBackwards extends Field {
             return undefined;
         }
 
-        // validate data
-        // extracting id
-        let id: ReferenceValue;
-        if (value && typeof value === "string") {
-            const hid = new HerpId(this._type, value);
-            id = new ReferenceValue(hid.toString());
-        } else if (value && value instanceof ReferenceValue) {
-            id = value;
+        // validate data — output is a primitive Hid string. Populated
+        // embedded objects are forwarded to the Resolver cache.
+        let hidString: string;
+        if (value && (typeof value === "string" || value instanceof String)) {
+            // Accept primitive hid strings and legacy String-wrapper
+            // instances (the old ReferenceValue shape).
+            const hid = new HerpId(this._type, String(value));
+            hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
-            // we got the populated data to validate. So create the Reference type and set data
-            id = new ReferenceValue(value._hid as string);
-            try {
-                id.setPopulatedDataRaw(value);
-            } catch (e) {
-                consoleError(e);
-            }
+            hidString = String(value._hid);
+            void Resolver.primeCache(hidString, value).catch((e) => consoleError(e));
         } else if (Array.isArray(value) && this._multiple && value.length === 1) {
             // 1:n backwards relationships are not implemented yet. See issue https://github.com/herp-app/herp-server/issues/220
             throw new ValidationError({
-                path: this._path, 
+                path: this._path,
                 message: "Backwards reference field works only inside a multiple field. Pleas fix your configuration",
                 value,
             });
         } else if (typeof value === "object") {
-            // case it is a ObjectID type
             const hid = new HerpId(this._type, value.toString());
-            id = new ReferenceValue(hid.toString());
+            hidString = hid.toString();
         } else {
             throw new ValidationError({
-                path: this._path, 
+                path: this._path,
                 message: "This value is not an id or the populated content of the reference",
                 value,
             });
         }
 
-        return id;
+        return hidString;
     }
 
     public getDefinition(): IFieldReferenceBackwards {

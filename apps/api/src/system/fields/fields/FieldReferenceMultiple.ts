@@ -9,7 +9,7 @@ import HerpId from '../../utils/idProvider/IdProvider.js';
 import Field from '../Field.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
-import ReferenceValue from './ReferenceValue.js';
+import Resolver from '../../resolver/Resolver.js';
 
 export interface IFieldReferenceMultiple extends IField {
     defaultValue?: string;
@@ -136,50 +136,49 @@ export default class FieldReferenceMultiple extends Field {
         });
 
 
-        // validate data
-        let id: ReferenceValue;
-        if (value && typeof value === "string") {
-            const hid = new HerpId(value);
-            id = new ReferenceValue(hid.toString());
-        } else if (value && value instanceof ReferenceValue) {
-            // Already a ReferencedValue
-            id = value;
+        // validate data — output is a primitive Hid string
+        let hidString: string;
+        if (value && (typeof value === "string" || value instanceof String)) {
+            // Accept primitive hid strings and legacy String-wrapper
+            // instances (the old ReferenceValue shape).
+            const hid = new HerpId(String(value));
+            hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
-            // populated data. So create the Reference type and set data
-            id = new ReferenceValue(value._hid as string);
-            id.setPopulatedDataRaw(value);
+            hidString = String(value._hid);
+            void Resolver.primeCache(hidString, value).catch((e) => consoleError(e));
         } else if (value instanceof HerpId) {
-            // A herp id
-            id = new ReferenceValue(value.toString());
+            hidString = value.toString();
         } else if (typeof value === "object") {
             const validate = idObjectValidator.validate(value);
             if (!validate.error) {
-                // a special id object
-                id = new ReferenceValue(new HerpId(value["_type"], value["_objectId"]).toString());
-                if (value["_document"] && typeof value["_document"] === "object" && value["_document"].constructor.name === "Object") {
-                    try {
-                        id.setPopulatedDataRaw(value["_document"]);
-                    } catch (e) {
-                        consoleError(e);
-                    }
+                hidString = new HerpId(value["_type"], value["_objectId"]).toString();
+                const doc = value["_document"];
+                if (doc && typeof doc === "object" && doc.constructor.name === "Object") {
+                    void Resolver.primeCache(hidString, doc).catch((e) => consoleError(e));
                 }
             } else {
                 throw new ValidationError({
-                    path: this._path, 
+                    path: this._path,
                     message: "This value is not an id or the populated content of the reference - " + validate.error.message,
                 });
             }
-        }
-
-        // Validate if Type is in references list
-        if (!this._references.some((ref => ref.type === new HerpId(id.toString()).getType()))) {
+        } else {
             throw new ValidationError({
-                path: this._path, 
-                message:`The reference to the type ${id.toString()} is not allowed.`,
+                path: this._path,
+                message: `The value "${String(value)}" is not an id or the populated content of the reference`,
+                value,
             });
         }
 
-        return id;
+        // Validate if Type is in references list
+        if (!this._references.some((ref => ref.type === new HerpId(hidString).getType()))) {
+            throw new ValidationError({
+                path: this._path,
+                message:`The reference to the type ${hidString} is not allowed.`,
+            });
+        }
+
+        return hidString;
     }
 
     public getDefinition(): IFieldReferenceMultiple {

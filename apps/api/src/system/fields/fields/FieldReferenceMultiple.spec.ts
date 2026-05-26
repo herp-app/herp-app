@@ -8,7 +8,7 @@ import HerpId, { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldReferenceMultiple, { type IFieldReferenceMultiple } from './FieldReferenceMultiple.js';
-import ReferenceValue from './ReferenceValue.js';
+import Resolver from '../../resolver/Resolver.js';
 
 describe('FieldReferenceMultiple Tests', () => {
     const mockId = generateNewId('Entity');
@@ -52,24 +52,24 @@ describe('FieldReferenceMultiple Tests', () => {
         const field = new FieldReferenceMultiple(fieldConfiguration);
         const valid = field.validate({validationMode: ValidationMode.create}, mockId);
 
-        expect(valid).toBeInstanceOf(ReferenceValue);
-        expect(valid.toString()).toBe(mockId.toString());
+        expect(typeof valid).toBe("string");
+        expect(valid).toBe(mockId.toString());
     });
 
     it('should validate a hid object', async () => {
         const field = new FieldReferenceMultiple(fieldConfiguration);
         const valid = field.validate({validationMode: ValidationMode.create}, {_type: mockId.getType(), _objectId: mockId.toHexString()});
 
-        expect(valid).toBeInstanceOf(ReferenceValue);
-        expect(valid.toString()).toBe(mockId.toString());
+        expect(typeof valid).toBe("string");
+        expect(valid).toBe(mockId.toString());
     });
 
     it('should validate a hid as string', async () => {
         const field = new FieldReferenceMultiple(fieldConfiguration);
         const valid = field.validate({validationMode: ValidationMode.create}, mockId.toString());
 
-        expect(valid).toBeInstanceOf(ReferenceValue);
-        expect(valid.toString()).toBe(mockId.toString());
+        expect(typeof valid).toBe("string");
+        expect(valid).toBe(mockId.toString());
     });
 
 
@@ -156,8 +156,8 @@ describe('FieldReferenceMultiple Tests', () => {
         test.addConfiguration(tasksBundle);
 
         const systemFieldsValues = {
-            createdBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
-            updatedBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
+            createdBy: "Content__system__users.60225da27a5b7d4bff0bf776",
+            updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -218,14 +218,12 @@ describe('FieldReferenceMultiple Tests', () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, task);
 
-            expect(value).toBeInstanceOf(ReferenceValue);
-            if (value instanceof ReferenceValue) {
-                expect(value.toString()).toBe(task._hid);
-                const tasks = await value.getPopulatedData();
-                expect(tasks.values._hid).toBe(task._hid);
-                expect(tasks.values.title).toBe(task.title);
-                expect(tasks.values.done).toBeFalsy();
-            }
+            expect(typeof value).toBe("string");
+            expect(value).toBe(task._hid);
+            const tasks = await Resolver.resolve("BaseCollection", value as string);
+            expect(tasks.values._hid).toBe(task._hid);
+            expect(tasks.values.title).toBe(task.title);
+            expect(tasks.values.done).toBeFalsy();
             expect(contentServiceMockGetContent).not.toHaveBeenCalled();
         });
 
@@ -234,14 +232,12 @@ describe('FieldReferenceMultiple Tests', () => {
             const field = new FieldReferenceMultiple(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, "Content__tasks__task.5e46457051e6aab371ec6667");
 
-            expect(value).toBeInstanceOf(ReferenceValue);
-            if (value instanceof ReferenceValue) {
-                expect(value.toString()).toBe(task._hid);
-                const tasks = await value.getPopulatedData();
-                expect(tasks.values._hid).toBe(task._hid);
-                expect(tasks.values.title).toBe(task.title);
-                expect(tasks.values.done).toBeFalsy();
-            }
+            expect(typeof value).toBe("string");
+            expect(value).toBe(task._hid);
+            const tasks = await Resolver.resolve("BaseCollection", value as string);
+            expect(tasks.values._hid).toBe(task._hid);
+            expect(tasks.values.title).toBe(task.title);
+            expect(tasks.values.done).toBeFalsy();
         });
 
 
@@ -252,10 +248,8 @@ describe('FieldReferenceMultiple Tests', () => {
                 _type: new HerpId(task._hid as string).getType(),
             });
 
-            expect(value).toBeInstanceOf(ReferenceValue);
-            if (value instanceof ReferenceValue) {
-                expect(value.toString()).toBe(task._hid);
-            }
+            expect(typeof value).toBe("string");
+            expect(value).toBe(task._hid);
             expect(contentServiceMockGetContent).not.toHaveBeenCalled();
         });
 
@@ -267,14 +261,12 @@ describe('FieldReferenceMultiple Tests', () => {
                 _document: task,
             });
 
-            expect(value).toBeInstanceOf(ReferenceValue);
-            if (value instanceof ReferenceValue) {
-                expect(value.toString()).toBe(task._hid);
-                const tasks = await value.getPopulatedData();
-                expect(tasks.values._hid).toBe(task._hid);
-                expect(tasks.values.title).toBe(task.title);
-                expect(tasks.values.done).toBeFalsy();
-            }
+            expect(typeof value).toBe("string");
+            expect(value).toBe(task._hid);
+            const tasks = await Resolver.resolve("BaseCollection", value as string);
+            expect(tasks.values._hid).toBe(task._hid);
+            expect(tasks.values.title).toBe(task.title);
+            expect(tasks.values.done).toBeFalsy();
             expect(contentServiceMockGetContent).not.toHaveBeenCalled();
         });
 

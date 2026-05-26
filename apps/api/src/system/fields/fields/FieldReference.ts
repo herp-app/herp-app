@@ -1,6 +1,6 @@
 import type { IValues } from '../BaseCollection.js';
 import type { IValidationOptions } from '../../schemas/ISchema.js';
-import type { IFieldReference as IFieldReferenceBase } from 'herp-types';
+import type { IFieldReference as IFieldReferenceBase, Hid } from 'herp-types';
 import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
 import Joi from "joi";
 import { StorageTypes } from '../../../adapters/MongoAdapter.js';
@@ -10,11 +10,11 @@ import Field from '../Field.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import SchemaStarter from '../../schemas/SchemaStarter.js';
 import ValidationError from '../../schemas/ValidationError.js';
-import ReferenceValue from './ReferenceValue.js';
+import Resolver from '../../resolver/Resolver.js';
 
 
 export interface IFieldReference extends OverrideKeys<IFieldReferenceBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
     reference: {
@@ -151,36 +151,32 @@ export default class FieldReference extends Field {
             return undefined;
         }
 
-        // validate data
-        // extracting id
-        let id: ReferenceValue;
-        if (value && typeof value === "string") {
-            const hid = new HerpId(this._type, value);
-            id = new ReferenceValue(hid.toString());
-        } else if (value && value instanceof ReferenceValue) {
-            id = value;
+        // validate data — output is a primitive Hid<T> string. When an
+        // embedded {_hid, ...} object is passed, the populated raw is
+        // forwarded to the Resolver cache so downstream code that calls
+        // `Resolver.resolve(type, hid)` doesn't have to re-fetch.
+        let hidString: string;
+        if (value && (typeof value === "string" || value instanceof String)) {
+            // Accept primitive hid strings and legacy String-wrapper
+            // instances (the old ReferenceValue shape).
+            const hid = new HerpId(this._type, String(value));
+            hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
-            // we got the populated data to validate. So create the Reference type and set data
-            id = new ReferenceValue(value._hid as string);
-            try {
-                id.setPopulatedDataRaw(value);
-            } catch (e) {
-                consoleError(e);
-            }
-            
+            hidString = String(value._hid);
+            void Resolver.primeCache(hidString, value).catch((e) => consoleError(e));
         } else if (typeof value === "object") {
-            // case it is a ObjectID type
+            // case it is an ObjectID-like type with a toString
             const hid = new HerpId(this._type, value.toString());
-            id = new ReferenceValue(hid.toString());
+            hidString = hid.toString();
         } else {
             throw new ValidationError({
-                path: this._path, 
+                path: this._path,
                 message: `The value "${String(value)}" is not an id or the populated content of the reference`,
                 value,
             });
         }
 
-        return id;
+        return hidString;
     }
 
     public getDefinition(): IFieldReference {

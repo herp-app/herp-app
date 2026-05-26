@@ -8,7 +8,7 @@ import { generateNewId } from '../../utils/idProvider/IdProvider.js';
 import type { IValues } from '../BaseCollection.js';
 import { ValidationMode } from '../../schemas/ISchema.js';
 import FieldReference, { type IFieldReference } from './FieldReference.js';
-import ReferenceValue from './ReferenceValue.js';
+import Resolver from '../../resolver/Resolver.js';
 
 describe('FieldReference Tests', () => {
     const mockId = generateNewId('Entity').toString();
@@ -114,8 +114,8 @@ describe('FieldReference Tests', () => {
         const test = new TestSetup();
 
         const systemFieldsValues = {
-            createdBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
-            updatedBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
+            createdBy: "Content__system__users.60225da27a5b7d4bff0bf776",
+            updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
             createdAt: new Date(),
             updatedAt: new Date(),
         };
@@ -178,14 +178,12 @@ describe('FieldReference Tests', () => {
             const field = new FieldReference(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, task);
 
-            expect(value).toBeInstanceOf(ReferenceValue);
-            if (value instanceof ReferenceValue) {
-                expect(value.toString()).toBe(task._hid);
-                const tasks = await value.getPopulatedData();
-                expect(tasks.values._hid).toBe(task._hid);
-                expect(tasks.values.title).toBe(task.title);
-                expect(tasks.values.done).toBeFalsy();
-            }
+            expect(typeof value).toBe("string");
+            expect(value).toBe(task._hid);
+            const tasks = await Resolver.resolve("BaseCollection", value as string);
+            expect(tasks.values._hid).toBe(task._hid);
+            expect(tasks.values.title).toBe(task.title);
+            expect(tasks.values.done).toBeFalsy();
             expect(contentServiceMockGetContent).not.toHaveBeenCalled();
         });
 
@@ -194,14 +192,12 @@ describe('FieldReference Tests', () => {
             const field = new FieldReference(fieldConfigurationContent);
             const value = field.validate({validationMode: ValidationMode.create}, "Content_tasks_task.5e46457051e6aab371ec6667");
 
-            expect(value).toBeInstanceOf(ReferenceValue);
-            if (value instanceof ReferenceValue) {
-                expect(value.toString()).toBe(task._hid);
-                const tasks = await value.getPopulatedData();
-                expect(tasks.values._hid).toBe(task._hid);
-                expect(tasks.values.title).toBe(task.title);
-                expect(tasks.values.done).toBeFalsy();
-            }
+            expect(typeof value).toBe("string");
+            expect(value).toBe(task._hid);
+            const tasks = await Resolver.resolve("BaseCollection", value as string);
+            expect(tasks.values._hid).toBe(task._hid);
+            expect(tasks.values.title).toBe(task.title);
+            expect(tasks.values.done).toBeFalsy();
         });
 
     });
