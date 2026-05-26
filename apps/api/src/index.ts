@@ -154,4 +154,8 @@ Microservices(${microservices.length})`);
 
 
 // Start the server
-start({ config: serverConfigs, db: dbConfigs });
+start({ config: serverConfigs, db: dbConfigs }).catch((e) => {
+    // eslint-disable-next-line no-console
+    console.error("FATAL during start:", e?.message, "\n", e?.stack ?? e);
+    process.exit(1);
+});
