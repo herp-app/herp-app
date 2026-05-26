@@ -1,6 +1,7 @@
 import type { MakeHidOptional } from "../utils/TypescriptHelpers.js";
 import type { IValues as IValuesBase } from "herp-types";
 import type SchemaBase from "../schemas/SchemaBase.js";
+import type { ResolverOutputs } from "../resolver/Resolver.js";
 import HerpId  from "../utils/idProvider/IdProvider.js";
 import _ from "lodash";
 
@@ -77,6 +78,68 @@ export default class BaseCollection {
     public getValuesSave(): IValues {
         const saveValues: {[key: string]: unknown} = JSON.parse(JSON.stringify(this._values));
         return Object.keys(saveValues).length > 0 ? saveValues : undefined;
+    }
+
+
+    /**
+     * Resolve a top-level reference field on this collection's values
+     * to its populated BaseCollection. Looks up the field on the schema,
+     * derives the referenced type from `FieldReference.referenceTo`, and
+     * dispatches through the central `Resolver`.
+     *
+     * Replaces the `view.entity.getPopulatedData()` pattern from the
+     * old ReferenceValue API. For complex paths into sub-schemas (e.g.
+     * `entity.fields.someField.defaultInputWidget`) callers should use
+     * `Resolver.resolve(type, hid)` directly or wait for the
+     * schema-driven traversal helpers in Phase 5.
+     *
+     * Throws when the path is not a reference field on this schema, or
+     * when the value at the path is not a string hid.
+     */
+    public async resolve<T extends keyof ResolverOutputs = "BaseCollection">(path: string): Promise<ResolverOutputs[T]["value"]> {
+        const { default: Resolver } = await import("../resolver/Resolver.js");
+        const field = this._schema?.fields?.[path];
+        const hid = (this._values as Record<string, unknown>)[path];
+        if (!field) {
+            throw new Error(`BaseCollection.resolve: no field "${path}" on schema "${this._schema?.name ?? "?"}"`);
+        }
+        if (typeof hid !== "string") {
+            throw new Error(`BaseCollection.resolve: value at "${path}" is not a hid string (got ${typeof hid})`);
+        }
+        const refType = (field as unknown as { referenceTo?: string }).referenceTo;
+        if (!refType) {
+            throw new Error(`BaseCollection.resolve: field "${path}" on schema "${this._schema?.name ?? "?"}" is not a reference field`);
+        }
+        return Resolver.resolve(refType as T, hid);
+    }
+
+
+    /**
+     * Resolve a `referenceMultiple` field on this collection's values to
+     * its populated BaseCollections, preserving order. The field on the
+     * schema must expose its allowed types via `referenceTo` (an array
+     * of `{ type }` entries for `FieldReferenceMultiple`); for a plain
+     * `reference` field this falls back to the single declared type.
+     */
+    public async resolveAll<T extends keyof ResolverOutputs = "BaseCollection">(path: string): Promise<Array<ResolverOutputs[T]["value"]>> {
+        const { default: Resolver } = await import("../resolver/Resolver.js");
+        const field = this._schema?.fields?.[path];
+        const hids = (this._values as Record<string, unknown>)[path];
+        if (!field) {
+            throw new Error(`BaseCollection.resolveAll: no field "${path}" on schema "${this._schema?.name ?? "?"}"`);
+        }
+        if (!Array.isArray(hids)) {
+            throw new Error(`BaseCollection.resolveAll: value at "${path}" is not an array (got ${typeof hids})`);
+        }
+        return Promise.all(
+            hids.map((hid) => {
+                if (typeof hid !== "string") {
+                    throw new Error(`BaseCollection.resolveAll: array entry at "${path}" is not a hid string`);
+                }
+                const refType = hid.split(".")[0];
+                return Resolver.resolve(refType as T, hid);
+            }),
+        );
     }
 
 }

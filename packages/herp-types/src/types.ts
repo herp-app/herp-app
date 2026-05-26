@@ -6,6 +6,7 @@ function Test () {
 export default Test;
 
 
+export * from './Hid.js';
 export * from './general.js';
 export * from './app.js';
 export * from './IMicroservice.js';
