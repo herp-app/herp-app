@@ -350,39 +350,44 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                 const subField = getChildField(field, key);
                 await runValue(val, subField, [...path, key], level);
             }
+        }
+    };
 
-            // Field-widget special block. Field._values.defaultInputWidget
-            // / defaultDisplayWidget are Joi.string-typed hid pointers
-            // (NOT reference fields per the schema), so the gate above
-            // won't resolve them. Keep the explicit lookup, gated on the
-            // forFieldsOf-prefix check.
-            if (!noFieldWidgets) {
-                if (isOfType<IField>(value, "defaultInputWidget") && value.defaultInputWidget) {
-                    try {
-                        const widget = await Resolver.resolve("FieldWidget", value.defaultInputWidget as string);
-                        const widgetValues = widget.getValuesSave();
-                        const widgetType = await Resolver.resolve("FieldWidgetType", widget.widgetType);
-                        const forFieldsOf = widgetType.forFieldsOf;
-                        if (!widgetValues.forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues.forField === value._hid.toString()) {
-                            _.set(output, [...path, "defaultInputWidget"], widgetValues);
-                        }
-                    } catch (e) {
-                        console.warn(`[populateByLevel] Failed to resolve defaultInputWidget "${value.defaultInputWidget}" for field "${value.name ?? value._hid}": ${e instanceof Error ? e.message : e}`);
-                    }
+    const walkFieldWidgets = async (
+        values: IValues,
+        path: FieldPath,
+    ) => {
+        if (noFieldWidgets) return;
+        // Field._values.defaultInputWidget / defaultDisplayWidget are
+        // Joi.string-typed hid pointers (NOT reference fields per the
+        // SchemaStarter schema), so the schema-driven walk can't see
+        // them. Resolve them explicitly here, gated on the forFieldsOf
+        // prefix check that was already present pre-refactor.
+        const fieldHid = values._hid ? String(values._hid) : "";
+        if (isOfType<IField>(values, "defaultInputWidget") && values.defaultInputWidget) {
+            try {
+                const widget = await Resolver.resolve("FieldWidget", values.defaultInputWidget as string);
+                const widgetValues = widget.getValuesSave();
+                const widgetType = await Resolver.resolve("FieldWidgetType", widget.widgetType as string);
+                const forFieldsOf = String(widgetType.forFieldsOf ?? "");
+                if (!widgetValues.forField && fieldHid.startsWith(forFieldsOf) || widgetValues.forField === fieldHid) {
+                    _.set(output, [...path, "defaultInputWidget"], widgetValues);
                 }
-                if (isOfType<IField>(value, "defaultDisplayWidget") && value.defaultDisplayWidget) {
-                    try {
-                        const widget = await Resolver.resolve("FieldWidget", value.defaultDisplayWidget as string);
-                        const widgetValues = widget.getValuesSave();
-                        const widgetType = await Resolver.resolve("FieldWidgetType", widget.widgetType);
-                        const forFieldsOf = widgetType.forFieldsOf;
-                        if (!widgetValues.forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues.forField === value._hid.toString()) {
-                            _.set(output, [...path, "defaultDisplayWidget"], widgetValues);
-                        }
-                    } catch (e) {
-                        console.warn(`[populateByLevel] Failed to resolve defaultDisplayWidget "${value.defaultDisplayWidget}" for field "${value.name ?? value._hid}": ${e instanceof Error ? e.message : e}`);
-                    }
+            } catch (e) {
+                console.warn(`[populateByLevel] Failed to resolve defaultInputWidget "${values.defaultInputWidget}" for field "${values.name ?? fieldHid}": ${e instanceof Error ? e.message : e}`);
+            }
+        }
+        if (isOfType<IField>(values, "defaultDisplayWidget") && values.defaultDisplayWidget) {
+            try {
+                const widget = await Resolver.resolve("FieldWidget", values.defaultDisplayWidget as string);
+                const widgetValues = widget.getValuesSave();
+                const widgetType = await Resolver.resolve("FieldWidgetType", widget.widgetType as string);
+                const forFieldsOf = String(widgetType.forFieldsOf ?? "");
+                if (!widgetValues.forField && fieldHid.startsWith(forFieldsOf) || widgetValues.forField === fieldHid) {
+                    _.set(output, [...path, "defaultDisplayWidget"], widgetValues);
                 }
+            } catch (e) {
+                console.warn(`[populateByLevel] Failed to resolve defaultDisplayWidget "${values.defaultDisplayWidget}" for field "${values.name ?? fieldHid}": ${e instanceof Error ? e.message : e}`);
             }
         }
     };
@@ -404,6 +409,8 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
         // populating a Field also populated its `items` (multiple,
         // keyValue) or `fields[name]` (document, block) child references.
         await walkFieldShape(values as IValues, path, level);
+        // And the field-widget hooks (Joi.string-typed hid pointers).
+        await walkFieldWidgets(values as IValues, path);
     };
 
     const walkFieldShape = async (
