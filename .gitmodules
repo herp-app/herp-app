@@ -1,7 +1,3 @@
 [submodule "apps/services-internal"]
 	path = apps/services-internal
 	url = git@github.com:herp-app/services-internal.git
-[submodule "apps/api/configurations"]
-	path = apps/api/configurations/his
-	url = git@github.com:herp-app/herp-configurations.git
-	branch = his
