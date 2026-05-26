@@ -1,7 +1,6 @@
 import type { IField } from "../fields/Field.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { ISchema } from "../schemas/ISchema.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import { isOfType } from "../utils/helper.js";
 
 const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex" | "$gt" | "$gte" | "$lt" | "$lte" | "$exists">} = {
@@ -69,7 +68,10 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
         let fieldForIn = field;
 
         if (field.fieldType === "multiple" && isOfType<IFieldMultiple>(field, "items")) {
-            fieldForIn = field.items instanceof ReferenceValue ? field : field.items;
+            // After the Hid-string refactor, `field.items` is either a hid
+            // string (the new persisted shape — keep the outer multiple as
+            // the filter target) or a populated IField object (drill in).
+            fieldForIn = typeof field.items === "string" ? field : field.items;
         }
 
         // The $in items are single-valued — propagate field.defaultValue only when

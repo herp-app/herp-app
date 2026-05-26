@@ -1,4 +1,5 @@
 import type { INodeConfiguration } from './NodeConfiguration.js';
+import type { INodeTypeMeta } from '../nodeTypes/NodeTypeMeta.js';
 import type { IValues } from "../../../fields/BaseCollection.js";
 import _ from 'lodash';
 import NodeConfiguration from './NodeConfiguration.js';
@@ -6,7 +7,6 @@ import Schema from "../../../schemas/Schema.js";
 import FieldString from "../../../fields/fields/FieldString.js";
 import FieldDocument from "../../../fields/fields/FieldDocument.js";
 import NodeTypeService from "../nodeTypes/NodeTypeService.js";
-import ReferenceValue from '../../../fields/fields/ReferenceValue.js';
 
 /**
  * A Schema that handles the NodeConfiguration
@@ -104,7 +104,14 @@ export default class NodeConfigurationSchema extends Schema {
      * @memberof NodeTypeMetaSchema
      */
     build(data: INodeConfiguration, dataBeforeUpdate?: IValues): NodeConfiguration {
-        const configuration = NodeTypeService.getInstance().getNodeTypeMetaById(data.data.nodeReference instanceof ReferenceValue ? data.data.nodeReference.toString() : data.data.nodeReference._hid.toString());
+        // nodeReference is now a primitive hid string after the
+        // Hid-string refactor, but legacy code paths may still pass a
+        // populated INodeTypeMeta object — handle both.
+        const nodeRef = data.data.nodeReference;
+        const hid = (typeof nodeRef === "string" || nodeRef instanceof String)
+            ? String(nodeRef)
+            : String((nodeRef as INodeTypeMeta)._hid ?? "");
+        const configuration = NodeTypeService.getInstance().getNodeTypeMetaById(hid);
 
         this.setField(
             'data',

@@ -103,7 +103,7 @@ describe("View Service Tests", () => {
 
         expect(viewService.getViews()).toHaveLength(1);
         expect(viewService.getViews().data[0].label).toEqual("View Foobar");
-        expect(viewService.getViews().data[0].entity).toBeInstanceOf(ReferenceValue);
+        expect(typeof viewService.getViews().data[0].entity).toBe("string");
     });
 
 

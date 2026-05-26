@@ -1,10 +1,9 @@
-import type { IMenu as IMenuBase } from "herp-types";
+import type { IMenu as IMenuBase, Hid } from "herp-types";
 import type { IEntity } from "../entities/Entity.js";
 import type { IForm } from "../forms/Form.js";
 import type { IView } from "../views/View.js";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import MenuSchema from "./MenuSchema.js";
 import type { IDisplay } from "../displays/Display.js";
 
@@ -12,13 +11,13 @@ import type { IDisplay } from "../displays/Display.js";
 type ReferencedPopulated = IEntity | IView | IForm;
 
 export interface IMenu extends OverrideKeys<IMenuBase, {
-    bundle: string | ReferenceValue<"Bundle">;
-    parent?: string | ReferenceValue<"Menu"> | IMenu;
+    bundle: string | Hid<"Bundle">;
+    parent?: string | Hid<"Menu"> | IMenu;
     action: {
-        link?: string | ReferenceValue | ReferencedPopulated;
-        edit?: string | ReferenceValue<"Form"> | IForm;
-        delete?: string | ReferenceValue | IEntity;
-        display?: string | ReferenceValue | IDisplay;
+        link?: string | Hid | ReferencedPopulated;
+        edit?: string | Hid<"Form"> | IForm;
+        delete?: string | Hid | IEntity;
+        display?: string | Hid | IDisplay;
     };
 }> {}
 
@@ -42,17 +41,17 @@ export default class Menu extends BaseCollection {
 
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly tooltip?: string;
     public readonly icon?: string;
     public readonly weight: number = 0;
-    public readonly parent?: ReferenceValue<"Menu">;
+    public readonly parent?: Hid<"Menu">;
     public readonly action: {
-        link?: ReferenceValue;
-        edit?: ReferenceValue<"Form">;
-        delete?: ReferenceValue;
-        display?: ReferenceValue;
+        link?: Hid;
+        edit?: Hid<"Form">;
+        delete?: Hid;
+        display?: Hid;
     };
     public readonly hiddenInLeftSidebar?: boolean;
 
@@ -60,18 +59,18 @@ export default class Menu extends BaseCollection {
     constructor(values: IMenu, schema: MenuSchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.tooltip = this.values.tooltip;
         this.icon = this.values.tooltip;
         this.weight = this.values.weight ? this.values.weight : 0;
-        this.parent = this.values.parent ? (this.values.parent instanceof ReferenceValue ? this.values.parent : new ReferenceValue(this.values.parent)) : undefined;
+        this.parent = this.values.parent ? String(this.values.parent) as Hid<"Menu"> : undefined;
         this.action = {
-            link: this.values.action?.link ? this.values.action.link instanceof ReferenceValue ? this.values.action.link : new ReferenceValue(this.values.action.link) : undefined,
-            edit: this.values.action?.edit ? this.values.action.edit instanceof ReferenceValue ? this.values.action.edit : new ReferenceValue<"Form">(this.values.action.edit) : undefined,
-            delete: this.values.action?.delete ? this.values.action.delete instanceof ReferenceValue ? this.values.action.delete : new ReferenceValue(this.values.action.delete) : undefined,
-            display: this.values.action?.display ? this.values.action.display instanceof ReferenceValue ? this.values.action.display : new ReferenceValue(this.values.action.display) : undefined,
+            link: this.values.action?.link ? String(this.values.action.link) as Hid : undefined,
+            edit: this.values.action?.edit ? String(this.values.action.edit) as Hid<"Form"> : undefined,
+            delete: this.values.action?.delete ? String(this.values.action.delete) as Hid : undefined,
+            display: this.values.action?.display ? String(this.values.action.display) as Hid : undefined,
         };
         this.hiddenInLeftSidebar = this.values.hiddenInLeftSidebar;
     }

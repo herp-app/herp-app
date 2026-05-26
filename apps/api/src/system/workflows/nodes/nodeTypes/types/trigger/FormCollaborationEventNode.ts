@@ -6,12 +6,13 @@ import type { IFieldString } from '../../../../../fields/fields/FieldString.js';
 import type { IPortsData } from '../../../../IWorkflow.js';
 import type { JobStartPayload } from '../../../../../workflowsExecution/job/JobService.js';
 import type { IFieldDocument } from '../../../../../fields/fields/FieldDocument.js';
+import type { Hid } from 'herp-types';
 import NodeTypeMeta from '../../NodeTypeMeta.js';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
 import TriggerNodeType from '../../TriggerNodeType.js';
 import ContentService from '../../../../../content/ContentService.js';
 import EntityService from '../../../../../entities/EntityService.js';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import Resolver from '../../../../../resolver/Resolver.js';
 import FormService from '../../../../../forms/FormService.js';
 import { partialSchema } from '../../../../../schemas/SchemaUtils.js';
 import Schema from '../../../../../schemas/Schema.js';
@@ -133,10 +134,10 @@ export default class FormCollaborationEventNode extends TriggerNodeType {
     public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(FormCollaborationEventNode.meta);
 
     async onInit() {
-        const formId = this.nodeConfiguration.data.configurationData['form'] as ReferenceValue<"Form">;
-        const form = FormService.getInstance().getFormById(formId.toString());
-        const entityId = form.entity;
-        const entity = EntityService.getInstance().getEntityById(entityId.toString());
+        const formId = String(this.nodeConfiguration.data.configurationData['form']);
+        const form = FormService.getInstance().getFormById(formId);
+        const entityId = String(form.entity);
+        const entity = EntityService.getInstance().getEntityById(entityId);
         const contentSchema = ContentService.getInstance().getContentSchemaByName(entity.bundle, entity.name);
 
         const newMetaData = {
@@ -150,8 +151,8 @@ export default class FormCollaborationEventNode extends TriggerNodeType {
         this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
     }
 
-    public async onTriggerCheck(input, configuration: { form: ReferenceValue<"Form"> }) {
-        const form = await configuration.form.getPopulatedData();
+    public async onTriggerCheck(input, configuration: { form: Hid<"Form"> }) {
+        const form = await Resolver.resolve("Form", configuration.form);
         if (form._hid.toString() === input.formId.getValuesSave().formId) {
             return true;
         }
@@ -174,7 +175,7 @@ export default class FormCollaborationEventNode extends TriggerNodeType {
         return data;
     }
 
-    public async process(input, configuration: { form: ReferenceValue<"Form"> }) {
+    public async process(input, configuration: { form: Hid<"Form"> }) {
         return { changed: input.changed, unchanged: input.unchanged, formId: input.formId, };
     }
 }

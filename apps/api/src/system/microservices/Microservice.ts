@@ -1,12 +1,11 @@
 
-import type { IMicroservice as IMicroserviceBase } from "herp-types";
+import type { IMicroservice as IMicroserviceBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import MicroserviceSchema from "./MicroserviceSchema.js";
 
 export interface IMicroservice extends OverrideKeys<IMicroserviceBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
 }> {}
 
 
@@ -30,7 +29,7 @@ export default class Microservice extends BaseCollection {
 
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly host: string;
     public readonly port: number;
@@ -44,7 +43,7 @@ export default class Microservice extends BaseCollection {
     constructor(values: IMicroservice, schema: MicroserviceSchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.host = this.values.host;

@@ -9,7 +9,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import FormSchema from "../system/forms/FormSchema.js";
-import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import Resolver from "../system/resolver/Resolver.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
@@ -74,15 +74,14 @@ class FormResolver {
         let output: IForm = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]]}) as IForm;
 
         // Populate Entitiy
-        const entity = await data.entity.getPopulatedData();
+        const entity = await Resolver.resolve("Entity", data.entity);
         const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
         (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
 
          // Populate Layouts
          for (const [index, layout] of data.layouts.entries()) {
-            const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
-            const link = await ref.getPopulatedData();
+            const link = await Resolver.resolve("Layout", layout.layout as string);
             output.layouts[index].layout = link.getValuesSave();
         }
 

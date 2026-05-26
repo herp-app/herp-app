@@ -6,6 +6,7 @@ import type { IPortsData } from '../../../../IWorkflow.js';
 import type { IFieldMultiple } from '../../../../../fields/fields/FieldMultiple.js';
 import type { IFieldDocument } from '../../../../../fields/fields/FieldDocument.js';
 import type { IValues } from '../../../../../fields/BaseCollection.js';
+import type { Hid } from 'herp-types';
 import NodeTypeMeta from '../../NodeTypeMeta.js';
 import Entity from '../../../../../entities/Entity.js';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
@@ -13,7 +14,7 @@ import Content from '../../../../../content/Content.js';
 import TriggerNodeType from '../../TriggerNodeType.js';
 import ContentService from '../../../../../content/ContentService.js';
 import EntityService from '../../../../../entities/EntityService.js';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import Resolver from '../../../../../resolver/Resolver.js';
 import User from '../../../../../user/User.js';
 import Schema from '../../../../../schemas/Schema.js';
 
@@ -85,8 +86,8 @@ export default class ContentDidCreateNode extends TriggerNodeType {
     public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(ContentDidCreateNode.meta);
 
     async onInit() {
-        const entityId = this.nodeConfiguration.data.configurationData['entity'] as ReferenceValue;
-        const entity = EntityService.getInstance().getEntityById(entityId.toString());
+        const entityId = String(this.nodeConfiguration.data.configurationData['entity']);
+        const entity = EntityService.getInstance().getEntityById(entityId);
         const contentSchema = ContentService.getInstance().getContentSchemaByName(entity.bundle, entity.name);
 
         const newMetaData = {
@@ -98,15 +99,15 @@ export default class ContentDidCreateNode extends TriggerNodeType {
         this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
     }
 
-    public async onTriggerCheck(input: { content: Content, user: User}, configuration: { entity: ReferenceValue, excludeTriggerBy?: ReferenceValue<"User">[] }) {
-        if (configuration.excludeTriggerBy && configuration.excludeTriggerBy.find(user => user.toString() === input.user._hid.toString())) {
+    public async onTriggerCheck(input: { content: Content, user: User}, configuration: { entity: Hid<"Entity">, excludeTriggerBy?: Hid<"User">[] }) {
+        if (configuration.excludeTriggerBy && configuration.excludeTriggerBy.find(user => String(user) === input.user._hid.toString())) {
             return false;
         }
         const contentId = input.content._hid.getType().split('__');
         const contentBundle: string = contentId[1];
         const contentEntity: string = contentId[2];
-        const entity = await configuration.entity.getPopulatedData() as Entity;
-        const bundle = await entity.bundle.getPopulatedData();
+        const entity = await Resolver.resolve("Entity", configuration.entity);
+        const bundle = await Resolver.resolve("Bundle", entity.bundle);
         if (bundle.name === contentBundle && entity.name === contentEntity) {
             return true;
         }
@@ -130,7 +131,7 @@ export default class ContentDidCreateNode extends TriggerNodeType {
         return data;
     }
 
-    public async process(input: { content: Content, user: User }, configuration: { entity: ReferenceValue, excludeTriggerBy?: ReferenceValue<"User">[]  }) {
+    public async process(input: { content: Content, user: User }, configuration: { entity: Hid<"Entity">, excludeTriggerBy?: Hid<"User">[] }) {
         return { content: input.content };
     }
 }

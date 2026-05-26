@@ -3,6 +3,7 @@ import NodeTypeService from "../../workflows/nodes/nodeTypes/NodeTypeService.js"
 import TriggerNodeType from "../../workflows/nodes/nodeTypes/TriggerNodeType.js";
 import Workflow from "../../workflows/Workflow.js";
 import JobService from "../job/JobService.js";
+import Resolver from "../../resolver/Resolver.js";
 import Runner from "./Runner.js";
 
 /**
@@ -32,7 +33,7 @@ class RunnerService {
     public async execute() {
         const pendingJobs = await JobService.getInstance().getAllPendingJobs();
         for (const job of pendingJobs) {
-            const workflow = await job.values.workflowId.getPopulatedData() as Workflow;
+            const workflow = await Resolver.resolve("Workflow", job.values.workflowId);
             
             const runner = new Runner(workflow.scope, job, { timeout: workflow.timeout});
             await runner.init();

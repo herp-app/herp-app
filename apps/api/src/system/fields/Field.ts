@@ -1,22 +1,21 @@
 import type { FieldPath, FieldPosition, IValidationOptions } from "../schemas/ISchema.js";
-import type { IField as IFieldBase, IFieldExpressions, IFieldOptions } from "herp-types";
+import type { IField as IFieldBase, IFieldExpressions, IFieldOptions, Hid } from "herp-types";
 import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
 import Joi from "joi";
 import { StorageTypes } from "../../adapters/MongoAdapter.js";
 import HerpId from "../utils/idProvider/IdProvider.js";
 import BaseCollection from "./BaseCollection.js";
-import ReferenceValue from "./fields/ReferenceValue.js";
 import SchemaBase from "../schemas/SchemaBase.js";
 import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemFieldWidgets.js";
 
 export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
 }> {}
 
 export interface IFieldPopulated<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
 }> {}
 
 
@@ -33,7 +32,7 @@ export default abstract class Field extends BaseCollection {
     static fieldType: string;
     static fieldInformation: { label: string; description: string };
     public abstract readonly storageType: StorageTypes;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly name: string;
     public readonly optional: boolean = false;
     public readonly  label: string;
@@ -76,10 +75,10 @@ export default abstract class Field extends BaseCollection {
         _hid: Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/).default(() => new HerpId("Field").toString()),
         type: Joi.string().required().label("Type"),
         bundle: Joi.custom((value) => {
-            if (typeof value === "object" && !(value instanceof ReferenceValue)) {
-                console.log("V before", value, "after", value.toString());
-            }
-            return value.toString();
+            // Bundle is stored as a primitive hid string. Both strings and
+            // legacy String-wrapper objects (e.g. the old ReferenceValue)
+            // collapse via `String(value)` to the canonical primitive form.
+            return String(value);
         }).required().label("Bundle").meta({fieldType: "reference", reference: {type: "Bundle"}, defaultInputWidget: BUNDLE_STICKY_INPUT_WIDGET}),
         name: Joi.string().required().label("Name").meta({defaultInputWidget: MACHINE_NAME_INPUT_WIDGET}),
         fieldType: Joi.string().required().label("Field Type"),
@@ -115,7 +114,7 @@ export default abstract class Field extends BaseCollection {
         schema.protectField("fieldType");
         const data = this.schema.build(field).values;
         this._hid = new HerpId(data._hid as string);
-        this.bundle = field.bundle instanceof ReferenceValue ? field.bundle : new ReferenceValue(field.bundle);
+        this.bundle = String(field.bundle ?? "") as Hid<"Bundle">;
         this.name = field.name;
         this.optional = data?.optional ? data.optional as boolean : this.optional;
         this.label = data.label as string;

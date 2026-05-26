@@ -1,14 +1,13 @@
-import type { INodeTypeMeta as INodeTypeMetaBase, NodeMetaType } from "herp-types";
+import type { INodeTypeMeta as INodeTypeMetaBase, NodeMetaType, Hid } from "herp-types";
 import type { ISchema } from "../../../schemas/ISchema.js";
 import type { OverrideKeys } from "../../../utils/TypescriptHelpers.js";
-import type ReferenceValue from "../../../fields/fields/ReferenceValue.js";
 import BaseCollection from "../../../fields/BaseCollection.js";
 import NodeTypeMetaSchema from "./NodeTypeMetaSchema.js";
 
 
 
 export interface INodeTypeMeta extends OverrideKeys<INodeTypeMetaBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     configurationSchema: ISchema;
     staticInputs?: ISchema;
     staticOutputs?: ISchema;

@@ -1,17 +1,16 @@
 
-import type { IFieldWidget as IFieldWidgetBase } from "herp-types";
+import type { IFieldWidget as IFieldWidgetBase, Hid } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFields } from "../fields/fields/index.js";
 import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
 import type { IFieldWidgetType } from "./FieldWidgetType.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import FieldWidgetSchema from "./FieldWidgetSchema.js";
 
 export interface IFieldWidget<C extends MakeHidOptional<IValues> = MakeHidOptional<IValues>> extends OverrideKeys<IFieldWidgetBase, {
-    bundle: string | ReferenceValue<"Bundle">;
-    widgetType: ReferenceValue<"FieldWidgetType"> | string | IFieldWidgetType;
-    forField?: ReferenceValue<"Field"> | string | IFields;
+    bundle: string | Hid<"Bundle">;
+    widgetType: Hid<"FieldWidgetType"> | string | IFieldWidgetType;
+    forField?: Hid<"Field"> | string | IFields;
     configuration: C;
 }> {}
 
@@ -33,24 +32,24 @@ export default class FieldWidget extends BaseCollection {
 
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly description: string;
-    public readonly widgetType: ReferenceValue<"FieldWidgetType">;
+    public readonly widgetType: Hid<"FieldWidgetType">;
     public readonly configuration: IFieldWidget["configuration"];
-    public readonly forField: ReferenceValue<"Field">;
+    public readonly forField: Hid<"Field">;
 
 
 
     constructor(values: IFieldWidget, schema: FieldWidgetSchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.description = this.values.description;
-        this.widgetType = this.values.widgetType ? this.values.widgetType instanceof ReferenceValue ? this.values.widgetType : new ReferenceValue(this.values.widgetType) : undefined;
-        this.forField = this.values.forField ? this.values.forField instanceof ReferenceValue ? this.values.forField : new ReferenceValue(this.values.forField) : undefined;
+        this.widgetType = this.values.widgetType ? String(this.values.widgetType) as Hid<"FieldWidgetType"> : undefined;
+        this.forField = this.values.forField ? String(this.values.forField) as Hid<"Field"> : undefined;
         this.configuration = this.values.configuration;
     }
 

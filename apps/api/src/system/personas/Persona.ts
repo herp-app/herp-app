@@ -1,14 +1,13 @@
-import type { IPersona as IPersonaBase } from "herp-types";
+import type { IPersona as IPersonaBase, Hid } from "herp-types";
 import type { IMenu } from "../menu/Menu.js";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import PersonaSchema from "./PersonaSchema.js";
 
 // All referable populated data structures
 export interface IPersona extends OverrideKeys<IPersonaBase, {
-    bundle: string | ReferenceValue<"Bundle">;
-    primaryMenu: string | ReferenceValue<"Menu"> | IMenu;
+    bundle: string | Hid<"Bundle">;
+    primaryMenu: string | Hid<"Menu"> | IMenu;
 }> {}
 
 
@@ -31,20 +30,20 @@ export default class Persona extends BaseCollection {
 
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly icon: string;
-    public readonly primaryMenu: ReferenceValue<"Menu">;
+    public readonly primaryMenu: Hid<"Menu">;
 
 
     constructor(values: IPersona, schema: PersonaSchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.icon = this.values.tooltip;
-        this.primaryMenu = this.values.primaryMenu ? this.values.primaryMenu instanceof ReferenceValue ? this.values.primaryMenu : new ReferenceValue(this.values.primaryMenu) : undefined;
+        this.primaryMenu = this.values.primaryMenu ? String(this.values.primaryMenu) as Hid<"Menu"> : undefined;
     }
 
 

@@ -23,12 +23,12 @@ import FieldKeyValue from './FieldKeyValue.js';
 import { getFieldServiceInstance } from '../fieldServiceAccessor.js';
 import FieldReference from './FieldReference.js';
 import FieldReferenceMultiple from './FieldReferenceMultiple.js';
-import ReferenceValue from './ReferenceValue.js';
 import HerpId from '../../utils/idProvider/IdProvider.js';
 import Schema from '../../schemas/Schema.js';
+import type { Hid } from "herp-types";
 
 export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
     fields: ISchema;
@@ -117,24 +117,26 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
             }
             let schemaDefinitionToLoad: ISchema = {};
             for (const [fieldName, fieldConfiguration] of Object.entries(field.fields)) {
-                if (typeof fieldConfiguration === "object" && !(fieldConfiguration instanceof ReferenceValue)) {
+                // Populated IField object (typeof object, not a String wrapper).
+                if (fieldConfiguration && typeof fieldConfiguration === "object" && !(fieldConfiguration instanceof String)) {
                     schemaDefinitionToLoad[fieldName] = fieldConfiguration;
                     continue;
                 }
 
-                const fieldInstance = getFieldServiceInstance().getFieldById(field.fields[fieldName].toString());
+                const hid = String(field.fields[fieldName]);
+                const fieldInstance = getFieldServiceInstance().getFieldById(hid);
                 if (!fieldInstance) {
-                    throw Error(`The field ${fieldName} with reference to ${field.fields[fieldName].toString()} is not available. Maybe this field does not exist or the loading order is wrong.`);
+                    throw Error(`The field ${fieldName} with reference to ${hid} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }
 
                 schemaDefinitionToLoad[fieldName] = fieldInstance.values;
             }
- 
+
             this._fields = new Schema(schemaName, schemaOptions).load(schemaDefinitionToLoad);
         } catch (e) {
             if (e instanceof ValidationError) {
                 throw new ValidationError({
-                    path: this._path, 
+                    path: this._path,
                     message: e.message,
                     schemaName: e.schemaName,
                 });
@@ -142,9 +144,12 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
             throw e;
         }
 
+        // Normalize any String-wrapper sub-field references down to
+        // primitives. Plain hid strings stay as-is; populated objects
+        // remain untouched.
         for (const [fieldName, id] of Object.entries(this.values.fields)) {
-            if (typeof id === "string") {
-                this.values.fields[fieldName] = new ReferenceValue(id.toString());
+            if (id != null && (typeof id === "string" || id instanceof String)) {
+                this.values.fields[fieldName] = String(id);
             }
         }
     }

@@ -10,6 +10,7 @@ import EventLogService from "../system/eventLogs/EventLogService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import EntityService from "../system/entities/EntityService.js";
 import ContentService from "../system/content/ContentService.js";
+import Resolver from "../system/resolver/Resolver.js";
 
 export interface IFormEditor {
     userId: HerpId;
@@ -96,8 +97,8 @@ class FormCollaborationResolver {
         if (!collaboration) {
             const [formId] = collaborationId.split("__");
             const form = FormService.getInstance().getFormById(formId);
-            const formBundle = await form.bundle.getPopulatedData();
-            const formEntity = await form.entity.getPopulatedData();
+            const formBundle = await Resolver.resolve("Bundle", form.bundle);
+            const formEntity = await Resolver.resolve("Entity", form.entity);
             collaboration = FormCollaborationService.getInstance().createCollaboration(collaborationId, formBundle._hid, formEntity._hid);
             isNew = true;
         }
@@ -111,8 +112,8 @@ class FormCollaborationResolver {
         }
 
         // get permissions for content of collaboration
-        const formEntity = await collaboration.entity.getPopulatedData();
-        const formBundle = await collaboration.bundle.getPopulatedData();
+        const formEntity = await Resolver.resolve("Entity", collaboration.entity);
+        const formBundle = await Resolver.resolve("Bundle", collaboration.bundle);
 
         if (!collaboration.permissionContentRead) {
             const contentReadPermission  = PermissionService.getInstance().createPermission({

@@ -1,25 +1,24 @@
-import type { ILayout as ILayoutBase } from "herp-types";
+import type { ILayout as ILayoutBase, Hid } from "herp-types";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import type { ILayoutRegion, ILayoutConfiguration as ILayoutConfigurationBase } from "herp-types";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import LayoutSchema from "./LayoutSchema.js";
 
 export interface ILayout extends IValues {
     type: "layout";
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     name: string;
     label: string;
     root: ILayoutRegion;
 }
 
 export interface ILayoutConfiguration extends OverrideKeys<ILayoutConfigurationBase, {
-    layout: string | ReferenceValue<"Layout"> | ILayout;
-    for?: string | ReferenceValue<"Layout"> | ILayout;
+    layout: string | Hid<"Layout"> | ILayout;
+    for?: string | Hid<"Layout"> | ILayout;
     slots: Array<{
         slotId: string;
-        element: string | ReferenceValue<"Layout">;
+        element: string | Hid<"Layout">;
         widget?: any;
     }>
 }> {}
@@ -44,14 +43,14 @@ export default class Layout extends BaseCollection {
     }
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly root: ILayoutRegion;
 
     constructor(values: ILayout, schema: LayoutSchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.root = this.values.root;

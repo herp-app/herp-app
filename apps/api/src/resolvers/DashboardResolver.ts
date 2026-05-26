@@ -10,7 +10,7 @@ import { populateByLevel, populateSchemaWidgets } from "../system/schemas/Schema
 import type { ISchema } from "../system/schemas/ISchema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
-import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import Resolver from "../system/resolver/Resolver.js";
 import DashboardSchema from "../system/dashboards/DashboardSchema.js";
 
 
@@ -69,8 +69,7 @@ class DashboardResolver {
         // Populate Layouts. New dashboards may have no layouts yet — guard.
         if (Array.isArray(data.layouts)) {
             for (const [index, layout] of data.layouts.entries()) {
-                const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
-                const link = await ref.getPopulatedData();
+                const link = await Resolver.resolve("Layout", layout.layout as string);
                 output.layouts[index].layout = link.getValuesSave();
             }
         }

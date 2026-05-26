@@ -1,6 +1,6 @@
 import type { IValues } from '../../fields/BaseCollection.js';
+import type { Hid } from 'herp-types';
 import BaseCollection from '../../fields/BaseCollection.js';
-import ReferenceValue from '../../fields/fields/ReferenceValue.js';
 import { consoleError, consoleLog, consoleWarn } from '../../utils/helper.js';
 import JobSchema from './JobSchema.js';
 import JobService from './JobService.js';
@@ -24,7 +24,7 @@ export interface IJob extends IValues {
     type: 'job';
     bundle: 'workflow';
 
-    workflowId: ReferenceValue<"Workflow">;
+    workflowId: Hid<"Workflow">;
     priority: number;
     progress: number;
     status: 'done' | 'pending' | 'failed' | 'running';
@@ -33,9 +33,9 @@ export interface IJob extends IValues {
     start?: Date;
     end?: Date;
     logs: Array<IJobLog>;
-    createdBy: ReferenceValue<"User">;
+    createdBy: Hid<"User">;
     createdAt: Date;
-    updatedBy: ReferenceValue<"User">;
+    updatedBy: Hid<"User">;
     updatedAt: Date;
 }
 

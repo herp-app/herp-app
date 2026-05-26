@@ -8,6 +8,7 @@ import User from "../system/user/User.js";
 import _ from 'lodash';
 import EntitySchema from "../system/entities/EntitySchema.js";
 import { populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import Resolver from "../system/resolver/Resolver.js";
 import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
@@ -173,7 +174,7 @@ class EntityResolver {
 
         // Trigger events
         EventLogService.getInstance().emit({
-            source: ["entity", (await entityToReturn.bundle.getPopulatedData()).name, entityToReturn.name], 
+            source: ["entity", (await Resolver.resolve("Bundle", entityToReturn.bundle)).name, entityToReturn.name], 
             action: "create", 
             name: "entity:create", 
             payload: {data: entityToReturn._hid.toString()},
@@ -205,7 +206,7 @@ class EntityResolver {
         
         // Trigger events
         EventLogService.getInstance().emit({
-            source: ["entity", (await entityToReturn.bundle.getPopulatedData()).name, entityToReturn.name], 
+            source: ["entity", (await Resolver.resolve("Bundle", entityToReturn.bundle)).name, entityToReturn.name], 
             action: "update",
             name: "entity:update",
             payload: {data: id},

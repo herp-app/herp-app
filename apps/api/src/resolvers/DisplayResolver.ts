@@ -11,7 +11,7 @@ import { populateByLevel, populateSchemaWidgets } from "../system/schemas/Schema
 import type { ISchema } from "../system/schemas/ISchema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
-import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import Resolver from "../system/resolver/Resolver.js";
 import DisplaySchema from "../system/displays/DisplaySchema.js";
 
 
@@ -76,7 +76,7 @@ class DisplayResolver {
         // Populate entity. `noFieldWidgets: true` skips widget refs in the field tree so the
         // generic populate doesn't try to validate them; populateSchemaWidgets resolves them
         // properly on the field schemas afterwards.
-        const entity = await data.entity.getPopulatedData();
+        const entity = await Resolver.resolve("Entity", data.entity);
         const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
         (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
@@ -85,8 +85,7 @@ class DisplayResolver {
         // so the populate doesn't throw on undefined.
         if (Array.isArray(data.layouts)) {
             for (const [index, layout] of data.layouts.entries()) {
-                const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
-                const link = await ref.getPopulatedData();
+                const link = await Resolver.resolve("Layout", layout.layout as string);
                 output.layouts[index].layout = link.getValuesSave();
             }
         }

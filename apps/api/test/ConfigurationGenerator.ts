@@ -2,7 +2,6 @@ import type { IFieldString } from "../src/system/fields/fields/FieldString";
 import {faker as Faker} from "@faker-js/faker";
 import HerpId from "../src/system/utils/idProvider/IdProvider";
 import type { IEntity } from "../src/system/entities/Entity";
-import ReferenceValue from "../src/system/fields/fields/ReferenceValue";
 import type { IFieldBoolean } from "../src/system/fields/fields/FieldBoolean";
 import type { IFieldNumber } from "../src/system/fields/fields/FieldNumber";
 import type { IFieldMultiple } from "../src/system/fields/fields/FieldMultiple";
@@ -146,18 +145,18 @@ const ConfigurationGenerator = {
                 name: name ? name : nameFaker(),
                 fields: {
                     // add system fields
-                    createdAt: new ReferenceValue("Field__date.6075958f7f15687dd627c75e"),
-                    createdBy: new ReferenceValue("Field__reference.6075957b7867c07d94d7c841"),
-                    deleted: new ReferenceValue("Field__boolean.60758af6c22ee9738dd0898f"),
-                    updatedAt: new ReferenceValue("Field__date.60759a42b274fe83b67b6671"),
-                    updatedBy: new ReferenceValue("Field__reference.607599f7fab2fd835017bd59"),
+                    createdAt: ("Field__date.6075958f7f15687dd627c75e"),
+                    createdBy: ("Field__reference.6075957b7867c07d94d7c841"),
+                    deleted: ("Field__boolean.60758af6c22ee9738dd0898f"),
+                    updatedAt: ("Field__date.60759a42b274fe83b67b6671"),
+                    updatedBy: ("Field__reference.607599f7fab2fd835017bd59"),
                 }
             };
 
             if (numberOfFields) {
                 for (let i: number = 0; i < numberOfFields; i++) {
                     const field = ConfigurationGenerator.fields.fieldString();
-                    const fieldReference = new ReferenceValue(field._hid);
+                    const fieldReference = (field._hid);
                     fieldReference.setPopulatedDataRaw(field);
                     entity.fields[Faker.lorem.word().toLowerCase()] = fieldReference;
                 }
@@ -165,7 +164,7 @@ const ConfigurationGenerator = {
 
             if (fields) {
                 for (const field of fields) {
-                    const fieldReference = new ReferenceValue(field._hid);
+                    const fieldReference = (field._hid);
                     fieldReference.setPopulatedDataRaw(field);
                     entity.fields[field.name] = fieldReference;
                 }
@@ -363,21 +362,21 @@ const ConfigurationGenerator = {
             name: "user_table",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "List of Users",
-            entity: new ReferenceValue<"Entity">(SystemConfigurationService.getInstance().getHid("entity", "system", "users")),
+            entity: (SystemConfigurationService.getInstance().getHid("entity", "system", "users")),
             viewType: {
                 table: {
                     columns: [
                         {
                             sortable: true,
-                            field: new ReferenceValue<"Field">(SystemConfigurationService.getInstance().getHid("field", "system", "userEmail")),
+                            field: (SystemConfigurationService.getInstance().getHid("field", "system", "userEmail")),
                         },
                         {
                             sortable: true,
-                            field: new ReferenceValue<"Field">(SystemConfigurationService.getInstance().getHid("field", "system", "userLanguage")),
+                            field: (SystemConfigurationService.getInstance().getHid("field", "system", "userLanguage")),
                         },
                         {
                             sortable: false,
-                            field: new ReferenceValue<"Field">(SystemConfigurationService.getInstance().getHid("field", "system", "userRoles")),
+                            field: (SystemConfigurationService.getInstance().getHid("field", "system", "userRoles")),
                         },
                     ]
                 }
@@ -395,7 +394,7 @@ const ConfigurationGenerator = {
             positionAbsolute: { x: 0, y: 0 },
             type: "trigger",
             data: {
-                nodeReference: new ReferenceValue("nodeTypeMeta.60bd8989fbb09614608860b6"),
+                nodeReference: ("nodeTypeMeta.60bd8989fbb09614608860b6"),
                 configurationData: {
                     entity: options?.entity ? options.entity : "Entity.60225caf44a0b4492923d4f3",
                 },
@@ -405,7 +404,7 @@ const ConfigurationGenerator = {
                 {
                     source: "content",
                     destination: "data",
-                    address: new ReferenceValue(node2Id),
+                    address: (node2Id),
                 }
             ],
             name: "trigger",
@@ -417,7 +416,7 @@ const ConfigurationGenerator = {
             positionAbsolute: { x: 0, y: 0 },
             type: "output",
             data: {
-                nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                nodeReference: ("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
                 configurationData: {
                     verbose: false,
                 },
@@ -426,7 +425,7 @@ const ConfigurationGenerator = {
                 {
                     source: "content",
                     destination: "data",
-                    address: new ReferenceValue(node1Id),
+                    address: (node1Id),
                 }
             ],
             to: [],

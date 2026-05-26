@@ -4,7 +4,6 @@ import type { IJob } from './Job.js';
 import type TriggerNodeType from '../../workflows/nodes/nodeTypes/TriggerNodeType.js';
 import MongoAdapter from '../../../adapters/MongoAdapter.js';
 import BaseCollection from '../../fields/BaseCollection.js';
-import ReferenceValue from '../../fields/fields/ReferenceValue.js';
 import FilterService from '../../filters/FilterService.js';
 import User from '../../user/User.js';
 import Workflow from '../../workflows/Workflow.js';
@@ -56,16 +55,16 @@ class JobService {
         const data: IJob = {
             bundle: 'workflow',
             type: 'job',
-            workflowId: new ReferenceValue(workflow.id.toString()),
+            workflowId: workflow.id.toString() as IJob["workflowId"],
             priority: 1,
             progress: 0,
             jobData: triggerNode.convertJobData(jobData),
             triggerNodeTypeId: triggerNodeType._hid.toString(),
             status: 'pending',
             logs: [],
-            createdBy: new ReferenceValue(user.id.toString()),
+            createdBy: user.id.toString() as IJob["createdBy"],
             createdAt: new Date(),
-            updatedBy: new ReferenceValue(user.id.toString()),
+            updatedBy: user.id.toString() as IJob["updatedBy"],
             updatedAt: new Date(),
         };
 

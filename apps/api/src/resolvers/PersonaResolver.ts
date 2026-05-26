@@ -13,6 +13,7 @@ import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.j
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
+import Resolver from "../system/resolver/Resolver.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Persona",
@@ -176,7 +177,7 @@ class PersonaResolver {
 
         // Trigger events
         EventLogService.getInstance().emit({
-            source: ["persona", (await personaCreated.bundle.getPopulatedData()).name, personaCreated.name], 
+            source: ["persona", (await Resolver.resolve("Bundle", personaCreated.bundle)).name, personaCreated.name], 
             action: "create", 
             name: "persona:create", 
             payload: {data: personaCreated._hid.toString()},
@@ -208,7 +209,7 @@ class PersonaResolver {
         const output = await this._populatePrimaryMenu({data: personaUpdated});
 
         EventLogService.getInstance().emit({
-            source: ["persona", (await personaUpdated.bundle.getPopulatedData()).name, personaUpdated.name], 
+            source: ["persona", (await Resolver.resolve("Bundle", personaUpdated.bundle)).name, personaUpdated.name], 
             action: "update", 
             name: "persona:update", 
             payload: {data: personaUpdated._hid.toString()},

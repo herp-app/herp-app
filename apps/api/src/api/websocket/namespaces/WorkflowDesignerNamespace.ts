@@ -2,7 +2,6 @@ import type { FormCollaborationEventsClient, FormCollaborationEventsServer, ICon
 import NamespaceSocket from "../NamespaceSocket.js";
 import { Socket} from "socket.io";
 import NodeTypeService from "../../../system/workflows/nodes/nodeTypes/NodeTypeService.js";
-import ReferenceValue from "../../../system/fields/fields/ReferenceValue.js";
 import ContextResolver from "../../../resolvers/ContextResolver.js";
 
 
@@ -45,7 +44,11 @@ export default class WorkflowDesignerNamespace extends NamespaceSocket<FormColla
 
             // Set input and output schema for each  node where possible
             for (let node of state.nodes) {
-                const NodeTypeClass = await NodeTypeService.getInstance().getNodeTypeClassByHid(node.data.nodeReference instanceof ReferenceValue ? node.data.nodeReference.toString() : node.data.nodeReference._hid.toString());
+                const nodeRef = node.data.nodeReference;
+                const nodeRefHid = typeof nodeRef === "string" || nodeRef instanceof String
+                    ? String(nodeRef)
+                    : String(nodeRef?._hid ?? "");
+                const NodeTypeClass = await NodeTypeService.getInstance().getNodeTypeClassByHid(nodeRefHid);
                 if (!NodeTypeClass) {
                     continue;
                 }

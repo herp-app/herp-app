@@ -19,6 +19,7 @@ import BundleService from "../bundles/BundleService.js";
 import SchemaService from "../schemas/SchemaService.js";
 import PermissionError from "./PermissionError.js";
 import PermissionChecker from "./PermissionChecker.js";
+import Resolver from "../resolver/Resolver.js";
 
 /**
  * Service singleton to work with content
@@ -178,13 +179,13 @@ class PermissionService {
             let chain: Array<string> = [];
 
             if (link instanceof View || link instanceof Form) {
-                const entity = await link.entity.getPopulatedData();
-                const bundle = BundleService.getInstance().getBundleById(entity.bundle);
+                const entity = await Resolver.resolve("Entity", link.entity);
+                const bundle = BundleService.getInstance().getBundleById(String(entity.bundle));
                 chain = [bundle.name, entity.name];
             }
 
             if (link instanceof Entity) {
-                const bundle = BundleService.getInstance().getBundleById(link.bundle);
+                const bundle = BundleService.getInstance().getBundleById(String(link.bundle));
                 chain = [bundle.name, link.name];
             }
 

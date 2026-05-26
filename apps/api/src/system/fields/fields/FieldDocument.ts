@@ -23,16 +23,16 @@ import FieldKeyValue from "./FieldKeyValue.js";
 import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
 import FieldReference from "./FieldReference.js";
 import FieldReferenceMultiple from "./FieldReferenceMultiple.js";
-import ReferenceValue from "./ReferenceValue.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
+import type { Hid } from "herp-types";
 
-type KeyValue = {[key: string]: string | ReferenceValue};
+type KeyValue = {[key: string]: string | Hid<"Field">};
 
 export interface IFieldDocument extends OverrideKeys<IFieldDocumentBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
-    fields: ISchema | KeyValue; 
+    fields: ISchema | KeyValue;
 }> {}
 
 /**
@@ -106,24 +106,28 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
         try {
             let schemaDefinitionToLoad: ISchema = {};
             for (const [fieldName, fieldConfiguration] of Object.entries(field.fields)) {
-                if (typeof fieldConfiguration === "object" && !(fieldConfiguration instanceof ReferenceValue)) {
+                // Populated IField object (typeof object, not a String wrapper).
+                // Hid strings — primitive or legacy String-wrapper — fall through
+                // and trigger a FieldService lookup.
+                if (fieldConfiguration && typeof fieldConfiguration === "object" && !(fieldConfiguration instanceof String)) {
                     schemaDefinitionToLoad[fieldName] = fieldConfiguration;
                     continue;
                 }
-                
-                const fieldInstance = getFieldServiceInstance().getFieldById(field.fields[fieldName].toString());
+
+                const hid = String(field.fields[fieldName]);
+                const fieldInstance = getFieldServiceInstance().getFieldById(hid);
                 if (!fieldInstance) {
-                    throw Error(`The field ${fieldName} with reference to ${field.fields[fieldName].toString()} is not available. Maybe this field does not exist or the loading order is wrong.`);
+                    throw Error(`The field ${fieldName} with reference to ${hid} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }
                 schemaDefinitionToLoad[fieldName] = fieldInstance.values;
             }
-            
+
             const schemaName = (field._hid + "__fields").replace(/__/g, "_").replace(".", "_");
             this._fields = new Schema(schemaName, { generateHid: false }).load(schemaDefinitionToLoad);
         } catch (e) {
             if (e instanceof ValidationError) {
                 throw new ValidationError({
-                    path: this._path, 
+                    path: this._path,
                     message: e.message,
                 });
             }
@@ -131,12 +135,15 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
         }
 
         // this field has no defaultValue. DefaultValues are declared in the subfields
-        this.defaultValue = undefined; 
+        this.defaultValue = undefined;
 
+        // After the Hid-string refactor, `values.fields` stays as a flat
+        // record of hid strings — no need to rewrap into ReferenceValue.
         for (const [fieldName, id] of Object.entries(this.values.fields)) {
-            if (typeof id === "string") {
-                this.values.fields[fieldName] = new ReferenceValue(id.toString());
+            if (id != null && typeof id !== "string" && !(id instanceof String)) {
+                continue;
             }
+            this.values.fields[fieldName] = String(id);
         }
     }
 

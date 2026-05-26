@@ -1,6 +1,5 @@
 import type { ISchema } from "../schemas/ISchema.js";
 import type { IFilter } from "./Filter.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import Schema from "../schemas/Schema.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Filter from "./Filter.js";
@@ -20,7 +19,12 @@ class FilterSchema extends Schema {
                 return;
             }
 
-            if (field instanceof ReferenceValue) {
+            // After the Hid-string refactor, primitive hid strings flow
+            // through eachFieldDeep where IField objects are expected; skip
+            // those non-Field entries instead of trying to build filters
+            // for them (the old branch matched ReferenceValue instances
+            // for the same purpose).
+            if (typeof field === "string" || !field || typeof (field as IField).fieldType !== "string") {
                 return;
             }
 

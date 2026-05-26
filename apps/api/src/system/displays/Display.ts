@@ -1,14 +1,13 @@
 import type { IEntity } from "../entities/Entity.js";
 import type { LayoutField } from "../layout/Layout.js";
-import type { IDisplay as IDisplayBase } from "herp-types";
+import type { IDisplay as IDisplayBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import DisplaySchema from "./DisplaySchema.js";
 
 export interface IDisplay extends OverrideKeys<IDisplayBase, {
-    bundle: string | ReferenceValue<"Bundle">;
-    entity: string | ReferenceValue<"Entity"> | IEntity;
+    bundle: string | Hid<"Bundle">;
+    entity: string | Hid<"Entity"> | IEntity;
     layouts?: LayoutField;
 }> {}
 
@@ -30,21 +29,21 @@ export default class Display extends BaseCollection {
 
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly description: string;
-    public readonly entity: ReferenceValue<"Entity">;
+    public readonly entity: Hid<"Entity">;
     public readonly layouts: LayoutField;
 
 
     constructor(values: IDisplay, schema: DisplaySchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.description = this.values.description;
-        this.entity = (this.values.entity instanceof ReferenceValue) ? this.values.entity : new ReferenceValue(this.values.entity);
+        this.entity = String(this.values.entity ?? "") as Hid<"Entity">;
         this.layouts = (this.values.layouts ?? []) as LayoutField;
     }
 

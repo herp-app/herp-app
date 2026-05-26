@@ -1,7 +1,6 @@
-import type { NodeMetaType } from 'herp-types';
+import type { NodeMetaType, Hid } from 'herp-types';
 import BaseCollection from '../../../fields/BaseCollection.js';
 import type { IValues } from '../../../fields/BaseCollection.js';
-import ReferenceValue from '../../../fields/fields/ReferenceValue.js';
 import type { INodeTypeMeta } from '../nodeTypes/NodeTypeMeta.js';
 import NodeTypeService from '../nodeTypes/NodeTypeService.js';
 import NodeConfigurationSchema from './NodeConfigurationSchema.js';
@@ -14,7 +13,7 @@ export interface INodeConfiguration<Cnf extends IValues = IValues, Inp extends I
     };
     type: NodeMetaType;
     data: {
-        nodeReference: ReferenceValue<"NodeTypeMeta"> | INodeTypeMeta;
+        nodeReference: Hid<"NodeTypeMeta"> | INodeTypeMeta;
         configurationData?: Cnf;
         inputData?: Inp;
     }
@@ -34,14 +33,19 @@ export default class NodeConfiguration<Cnf extends IValues = IValues, Inp extend
         return this._values;
     }
 
-    public readonly nodeReference: ReferenceValue<"NodeTypeMeta">;
+    public readonly nodeReference: Hid<"NodeTypeMeta">;
     public readonly data: INodeConfiguration<Cnf, Inp>['data'];
 
 
     constructor(values: INodeConfiguration<Cnf, Inp>, schema: NodeConfigurationSchema) {
         super(values, schema);
 
-        this.nodeReference = this.values.data.nodeReference instanceof ReferenceValue ? this.values.data.nodeReference : new ReferenceValue(this.values.data.nodeReference);
+        const nodeRef = this.values.data.nodeReference;
+        // nodeReference may arrive as a primitive hid string, a populated
+        // INodeTypeMeta object, or a legacy String-wrapper instance.
+        this.nodeReference = (typeof nodeRef === "string" || nodeRef instanceof String)
+            ? String(nodeRef) as Hid<"NodeTypeMeta">
+            : String((nodeRef as INodeTypeMeta)._hid ?? "") as Hid<"NodeTypeMeta">;
         this.data = this.values.data;
     }
 
@@ -60,6 +64,6 @@ export default class NodeConfiguration<Cnf extends IValues = IValues, Inp extend
      * @memberof NodeConfiguration
      */
     getNodeReference() {
-        return NodeTypeService.getInstance().getNodeTypeMetaById(this.nodeReference.toString());
+        return NodeTypeService.getInstance().getNodeTypeMetaById(this.nodeReference);
     }
 }

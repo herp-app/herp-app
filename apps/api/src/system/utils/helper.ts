@@ -3,7 +3,6 @@ import type { IValues } from "../fields/BaseCollection.js";
 import type { FieldPath } from "../schemas/ISchema.js";
 import { getServerConfigs } from "../../serverconfig/index.js";
 import _ from 'lodash';
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import {createHash} from "crypto";
 
 // Console logging
@@ -88,16 +87,20 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
 
 
   /**
-   * takes IValues and changes all ReferenceValues to simple strings.
-   * @param obj 
-   * @returns 
+   * Takes IValues and collapses any String-wrapper instances (the legacy
+   * ReferenceValue shape) to primitive strings. Post-refactor the new
+   * data shape stores references as primitive strings directly, so this
+   * helper is a no-op for fresh values; it stays for fixture/snapshot
+   * compatibility in resolver specs.
+   * @param obj
+   * @returns
    */
     export function allReferenceValuesToString(obj: IValues): IValues {
 
         function runner(obj2: IValues): IValues { // the inner function which will be called recursively
         return _.transform(obj2, function(result, value, key) { // transform to a new object
-            if (value instanceof ReferenceValue) {
-                result[key] = value.toString();
+            if (value instanceof String) {
+                result[key] = String(value);
                 return;
             }
 

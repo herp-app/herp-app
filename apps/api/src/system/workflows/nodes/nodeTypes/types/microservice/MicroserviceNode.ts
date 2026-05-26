@@ -5,7 +5,7 @@ import type { IPortsData } from '../../../../IWorkflow.js';
 import NodeTypeMeta from '../../NodeTypeMeta.js';
 import NodeType from '../../NodeType.js';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import type { Hid } from 'herp-types';
 
 /**
  * NodeType for making a simple fetch request
@@ -80,7 +80,7 @@ export default class MicroserviceNode extends NodeType {
     }
 
 
-    public async process(input: IPortsData, configuration: { microservice: ReferenceValue<"Microservice">, endpointId: string, configuration: IValues }) {
+    public async process(input: IPortsData, configuration: { microservice: Hid<"Microservice">, endpointId: string, configuration: IValues }) {
         // const microservice = await configuration.microservice.getPopulatedData();
 
         // const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);

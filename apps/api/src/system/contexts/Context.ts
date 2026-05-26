@@ -1,9 +1,8 @@
-import type { IContextData as IContextDataBase, IContext as IContextBase } from "herp-types";
+import type { IContextData as IContextDataBase, IContext as IContextBase, Hid } from "herp-types";
 import type { ISchema } from "../schemas/ISchema.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import ContextSchema from "./ContextSchema.js";
 
 
@@ -16,10 +15,10 @@ export interface IContextData {
 
 
 export interface IContext extends OverrideKeys<IContextBase, {
-    owner: ReferenceValue<"User">;
+    owner: Hid<"User">;
     data: IContextData;
-    createdBy: ReferenceValue<"User">;
-    updatedBy: ReferenceValue<"User">;
+    createdBy: Hid<"User">;
+    updatedBy: Hid<"User">;
 }> {};
 
 
@@ -40,14 +39,14 @@ export default class Context extends BaseCollection {
     }
 
 
-    public readonly owner: ReferenceValue<"User">;
+    public readonly owner: Hid<"User">;
     public readonly data: IContext["data"];
 
 
     constructor(values: IContext, schema: ContextSchema) {
         super(values, schema);
 
-        this.owner = this.values.owner;
+        this.owner = String(this.values.owner ?? "") as Hid<"User">;
         this.data = this.values.data;
     }
 

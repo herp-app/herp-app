@@ -104,7 +104,7 @@ describe("Form Service Tests", () => {
 
         expect(formService.getForms().data).toHaveLength(1);
         expect(formService.getForms().data[0].label).toEqual("Form Foobar");
-        expect(formService.getForms().data[0].entity).toBeInstanceOf(ReferenceValue);
+        expect(typeof formService.getForms().data[0].entity).toBe("string");
     });
 
 

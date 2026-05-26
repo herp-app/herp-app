@@ -1,6 +1,6 @@
 import {faker as Faker} from "@faker-js/faker";
 import HerpId from "../src/system/utils/idProvider/IdProvider";
-import ReferenceValue from "../src/system/fields/fields/ReferenceValue";
+import Resolver from "../src/system/resolver/Resolver";
 import type { IUser } from "../src/system/user/User";
 import type { IRole } from "../src/system/user/Role";
 import type { IJob } from "../src/system/workflowsExecution/job/Job";
@@ -10,8 +10,11 @@ const ContentGenerator = {
   users: {
       user(permissions?: Array<IPermission>): IUser {
 
-        const role = new ReferenceValue( "Content__system__roles.5e46457051e6aab371ec6667");
-        role.setPopulatedDataRaw(ContentGenerator.users.role(permissions));
+        const roleHid = "Content__system__roles.5e46457051e6aab371ec6667";
+        // Prime the Resolver cache with the populated role so callers
+        // doing `Resolver.resolve("BaseCollection", roleHid)` get the
+        // generated role without hitting any service.
+        void Resolver.primeCache(roleHid, ContentGenerator.users.role(permissions)).catch(() => {});
 
         return {
             _hid: new HerpId("Content__system__users").toString(),
@@ -20,7 +23,7 @@ const ContentGenerator = {
             email: Faker.internet.email(),
             password: "$2a$08$VvBZAsxInbLN48fWVIvBh.Of0CGtqKaGTHcgICj.LAp01xpbN7NkO",
             language: "en",
-            roles: [role] ,
+            roles: [roleHid] ,
             createdBy: "Content__system__users.60225da27a5b7d4bff0bf776",
             updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776",
             createdAt: new Date(),
@@ -70,9 +73,9 @@ const ContentGenerator = {
         progress: 0,
         status: "pending",
         triggerNodeTypeId: "nodeTypeMeta.60bd8989fbb09614608860b6",
-        workflowId: new ReferenceValue(new HerpId("Workflow").toString()),
-        createdBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
-        updatedBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
+        workflowId: new HerpId("Workflow").toString() as IJob["workflowId"],
+        createdBy: "Content__system__users.60225da27a5b7d4bff0bf776" as IJob["createdBy"],
+        updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776" as IJob["updatedBy"],
         createdAt: new Date(),
         updatedAt: new Date(),
     })
@@ -80,12 +83,12 @@ const ContentGenerator = {
   contexts: {
     empty: (): IContext => ({
             _hid: new HerpId("Context").toString(),
-           owner: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
+           owner: "Content__system__users.60225da27a5b7d4bff0bf776" as IContext["owner"],
            data: {},
            createdAt: new Date(),
            updatedAt: new Date(),
-           createdBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
-           updatedBy: new ReferenceValue("Content__system__users.60225da27a5b7d4bff0bf776"),
+           createdBy: "Content__system__users.60225da27a5b7d4bff0bf776" as IContext["createdBy"],
+           updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776" as IContext["updatedBy"],
     })
   }
 };

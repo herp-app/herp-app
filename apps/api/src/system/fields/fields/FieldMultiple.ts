@@ -9,8 +9,7 @@ import ValidationError from "../../schemas/ValidationError.js";
 import _ from "lodash";
 import { StorageTypes } from "../../../adapters/MongoAdapter.js";
 import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
-import ReferenceValue from "./ReferenceValue.js";
-import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions } from "herp-types";
+import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions, Hid } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 import HerpId from "../../utils/idProvider/IdProvider.js";
 
@@ -21,11 +20,11 @@ export interface IFieldMultipleOptions extends IFieldOptions {
 
 
 export interface IFieldMultiple extends OverrideKeys<IFieldMultipleBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     defaultInputWidget?: string;
     defaultDisplayWidget?: string;
     defaultValue?: Array<unknown>;
-    items: ReferenceValue | IField;
+    items: Hid<"Field"> | string | IField;
 }> {}
 
 /**
@@ -78,20 +77,22 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         );
 
         try {
-            
-            // value is an ISchema
-            if (typeof field.items === "object" && !(field.items instanceof ReferenceValue)) {
+
+            // value is a populated IField object (typeof object, not a
+            // String wrapper).
+            if (field.items && typeof field.items === "object" && !(field.items instanceof String)) {
                 this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: field.items as IField});
             }
 
-            // value is a reference
-            if (typeof field.items === "string" || field.items instanceof ReferenceValue) {
-                const id: string = field.items.toString();
+            // value is a reference — primitive hid string or legacy
+            // String-wrapper. Look up the populated IField via FieldService.
+            if (typeof field.items === "string" || field.items instanceof String) {
+                const id: string = String(field.items);
                 const fieldInstance = getFieldServiceInstance().getFieldById(id);
                 if (!fieldInstance) {
                     throw Error(`The field items with reference to ${id} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }
-                field.items = new ReferenceValue(field.items);
+                field.items = id;
 
                 this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: fieldInstance.values});
             }

@@ -1,17 +1,16 @@
 import type { ISchema } from "../schemas/ISchema.js";
-import type { IEntity as IEntityBase } from "herp-types";
+import type { IEntity as IEntityBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import EntitySchema from "./EntitySchema.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 
 export interface IEntity extends OverrideKeys<IEntityBase, {
-    bundle: string | ReferenceValue<"Bundle">;
-    fields: {[key: string]: ReferenceValue};
+    bundle: string | Hid<"Bundle">;
+    fields: {[key: string]: Hid<"Field">};
 }> {}
 
 export interface IEntityPopulated extends OverrideKeys<IEntityBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     fields: ISchema;
 }> {}
 
@@ -24,7 +23,7 @@ export interface IEntityPopulated extends OverrideKeys<IEntityBase, {
  */
 export default class Entity extends BaseCollection {
 
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly name: string;
     public readonly label: string;
     public readonly description: string;
@@ -38,7 +37,7 @@ export default class Entity extends BaseCollection {
 
     constructor(values: IEntity, schema: EntitySchema) {
         super(values, schema);
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name as string;
         this.label = this.values.label as string;
         this.description = this.values.description as string;

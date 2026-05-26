@@ -2,12 +2,13 @@ import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
 import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
 import type { IFieldReference } from '../../../../../fields/fields/FieldReference.js';
 import type { IContent } from '../../../../../content/Content.js';
+import type { Hid } from 'herp-types';
 import NodeTypeMeta from '../../NodeTypeMeta.js';
 import NodeType from '../../NodeType.js';
 import { ValidationMode } from '../../../../../schemas/ISchema.js';
 import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
 import BaseCollection from '../../../../../fields/BaseCollection.js';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import Resolver from '../../../../../resolver/Resolver.js';
 import ContentService from '../../../../../content/ContentService.js';
 
 /**
@@ -54,11 +55,11 @@ export default class ContentUpdateNode extends NodeType {
     }
     
 
-    public async process(input: { content: BaseCollection}, configuration: { entity: ReferenceValue<"Entity"> }) {
+    public async process(input: { content: BaseCollection}, configuration: { entity: Hid<"Entity"> }) {
         const values = input.content.getValuesSave().data as IContent;
-        const entityBC = await configuration.entity.getPopulatedData();
+        const entityBC = await Resolver.resolve("Entity", configuration.entity);
         const entity = entityBC.name;
-        const bundle = (await entityBC.bundle.getPopulatedData()).name;
+        const bundle = (await Resolver.resolve("Bundle", entityBC.bundle)).name;
         const id = values._hid.toString();
 
        try {

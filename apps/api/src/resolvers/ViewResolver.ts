@@ -18,6 +18,7 @@ import { consoleLog, isOfType } from "../system/utils/helper.js";
 import ContentService from "../system/content/ContentService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
+import Resolver from "../system/resolver/Resolver.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import IndexProvider from "../system/utils/indexProvider/index.js";
 import { parse } from "herp-expressions";
@@ -85,7 +86,7 @@ class ViewResolver {
         });
 
         // Entity needs to be fully populated
-        const entity = await data.entity.getPopulatedData();
+        const entity = await Resolver.resolve("Entity", data.entity);
         const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]});
 
         //  merge both populations together
@@ -258,12 +259,12 @@ class ViewResolver {
             throw new Error("View is not a kanban view");
         }
 
-        const entityOfView = await loadedView.entity.getPopulatedData();
-        const bundleOfEntity = await entityOfView.bundle.getPopulatedData();
+        const entityOfView = await Resolver.resolve("Entity", loadedView.entity);
+        const bundleOfEntity = await Resolver.resolve("Bundle", entityOfView.bundle);
 
         const kanbanSettings = loadedView.viewType.kanban;
-        const columnKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => fieldReference.toString() === kanbanSettings.columns.toString())[0];
-        const indexKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => fieldReference.toString() === kanbanSettings.weight.toString())[0];
+        const columnKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => String(fieldReference) === String(kanbanSettings.columns))[0];
+        const indexKey = Object.entries(entityOfView.fields).find(([, fieldReference]) => String(fieldReference) === String(kanbanSettings.weight))[0];
         
         const hasColumnPermission = PermissionService.getInstance().permission(
             PermissionService.getInstance().createPermission({actions: ["update"], fields: [columnKey], schema: `Content__${bundleOfEntity.name}__${entityOfView.name}`, type: "allow", label: "Update Column"}), 
@@ -299,7 +300,7 @@ class ViewResolver {
         });
         if (contentWithParkingIndex.length > 0) {
             for (const toUpdate of contentWithParkingIndex.data) {
-                const weightField = await (await entityOfView.fields[indexKey].getPopulatedData()).getValuesSave();
+                const weightField = (await Resolver.resolve("BaseCollection", (entityOfView.fields as Record<string, string>)[indexKey])).getValuesSave();
                 if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string") {
                     const expressions = parse(weightField.defaultValue);
                     const indexExpr = expressions.find(e => e.type === 'index');

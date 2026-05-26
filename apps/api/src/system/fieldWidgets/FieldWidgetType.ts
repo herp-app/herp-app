@@ -2,14 +2,14 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFields } from "../fields/fields/index.js";
 import type { ISchema } from "../schemas/ISchema.js";
+import type { Hid } from "herp-types";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 
 
 export interface IFieldWidgetType extends IValues {
     type: "fieldWidgetType";
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     name: string;
     label: string;
     description?: string;
@@ -38,7 +38,7 @@ export default class FieldWidgetType extends BaseCollection {
 
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly description: string;
     public readonly widgetType: IFieldWidgetType["widgetType"];
@@ -52,7 +52,7 @@ export default class FieldWidgetType extends BaseCollection {
     constructor(values: IFieldWidgetType, schema: FieldWidgetTypeSchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.description = this.values.description;

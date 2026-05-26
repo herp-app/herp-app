@@ -1,11 +1,10 @@
 import type { IFormCollaborationData } from "./FormCollaborationData.js";
-import type { ISchema } from "herp-types";
+import type { ISchema, Hid } from "herp-types";
 import Permission from "../permissions/Permission.js";
 import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
 import User from "../user/User.js";
 import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
 import FormCollaborationUser from "./FormCollaborationUser.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import type HerpId from "../utils/idProvider/IdProvider.js";
 
 
@@ -32,14 +31,14 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
         return this._permissionContentRead;
     }
 
-    private _bundle: ReferenceValue<"Bundle">;
-    private _entity: ReferenceValue<"Entity">;
+    private _bundle: Hid<"Bundle">;
+    private _entity: Hid<"Entity">;
 
-    get bundle() {
+    get bundle(): Hid<"Bundle"> {
         return this._bundle;
     }
-    
-    get entity() {
+
+    get entity(): Hid<"Entity"> {
         return this._entity;
     }
 
@@ -47,8 +46,8 @@ export default class FormCollaboration extends SharedDocumentInstance<IFormColla
     constructor(name: string, bundleId: HerpId, entityId: HerpId) {
         super(name, new FormCollaborationDataSchema(), FormCollaborationUser);
 
-        this._bundle = new ReferenceValue(bundleId);
-        this._entity = new ReferenceValue(entityId);
+        this._bundle = bundleId.toString() as Hid<"Bundle">;
+        this._entity = entityId.toString() as Hid<"Entity">;
     }
 
 

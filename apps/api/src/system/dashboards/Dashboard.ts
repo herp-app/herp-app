@@ -1,12 +1,11 @@
 import type { LayoutField } from "../layout/Layout.js";
-import type { IDashboard as IDashboardBase } from "herp-types";
+import type { IDashboard as IDashboardBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
 import DashboardSchema from "./DashboardSchema.js";
 
 export interface IDashboard extends OverrideKeys<IDashboardBase, {
-    bundle: string | ReferenceValue<"Bundle">;
+    bundle: string | Hid<"Bundle">;
     layouts?: LayoutField;
 }> {}
 
@@ -26,7 +25,7 @@ export default class Dashboard extends BaseCollection {
 
 
     public readonly name: string;
-    public readonly bundle: ReferenceValue<"Bundle">;
+    public readonly bundle: Hid<"Bundle">;
     public readonly label: string;
     public readonly description: string;
     public readonly layouts: LayoutField;
@@ -35,7 +34,7 @@ export default class Dashboard extends BaseCollection {
     constructor(values: IDashboard, schema: DashboardSchema) {
         super(values, schema);
 
-        this.bundle = this.values.bundle instanceof ReferenceValue ? this.values.bundle : new ReferenceValue(this.values.bundle);
+        this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
         this.name = this.values.name;
         this.label = this.values.label;
         this.description = this.values.description;

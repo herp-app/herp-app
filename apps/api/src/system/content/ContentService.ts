@@ -3,12 +3,13 @@ import type { IEntityPopulated } from "../entities/Entity.js";
 import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { Populate } from "../schemas/Population.js";
+import type { Hid } from "herp-types";
 import { ValidationMode } from "../schemas/ISchema.js";
 import MongoAdapter from "../../adapters/MongoAdapter.js";
 import BundleService from "../bundles/BundleService.js";
 import Entity from "../entities/Entity.js";
 import EntityService from "../entities/EntityService.js";
-import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import Resolver from "../resolver/Resolver.js";
 import { populateByLevel } from "../schemas/SchemaUtils.js";
 import Filter from "../filters/Filter.js";
 import { consoleLog, isOfType } from "../utils/helper.js";
@@ -45,7 +46,7 @@ class ContentService {
             try {
                 // populate fields but prevent resolving of field widgets. This will lead into validation errors on ContentSchema creation!
                 let populatedEntity = await populateByLevel({data: entity, noFieldWidgets: true}) as IEntityPopulated;
-                const bundle = await entity.bundle.getPopulatedData();
+                const bundle = await Resolver.resolve("Bundle", entity.bundle);
                 const schema = new ContentSchema(populatedEntity.fields, bundle.name, entity.name);
                 this._contentSchemas.push(schema);
                 SchemaService.getInstance().setSchemaGeneric(schema); // send custom schemas over to SchemaService cause other parts of this software using this api.
@@ -58,27 +59,35 @@ class ContentService {
        }
     }
 
-    private _getSchema(bundleId: string | ReferenceValue<"Bundle"> | IBundle, entity: string) {
-        const bundle = isOfType<IBundle>(bundleId, "_hid") ? BundleService.getInstance().getBundleById(bundleId._hid.toString())
-        : typeof bundleId === "string" && bundleId.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleId.toString()) 
-        : bundleId instanceof ReferenceValue ? BundleService.getInstance().getBundleById(bundleId.toString())
-        : BundleService.getInstance().getBundleByName(bundleId.toString());
+    private _getSchema(bundleId: string | Hid<"Bundle"> | IBundle, entity: string) {
+        // bundleId is one of: populated IBundle (has `_hid`), hid string
+        // ("Bundle.xxx"), bundle name ("system"), or a legacy String-
+        // wrapper instance (collapsed via String()).
+        const bundleStr = isOfType<IBundle>(bundleId, "_hid")
+            ? String(bundleId._hid)
+            : String(bundleId);
+        const bundle = isOfType<IBundle>(bundleId, "_hid")
+            ? BundleService.getInstance().getBundleById(bundleStr)
+            : bundleStr.startsWith("Bundle.")
+                ? BundleService.getInstance().getBundleById(bundleStr)
+                : BundleService.getInstance().getBundleByName(bundleStr);
 
         if (!bundle) {
-            throw new Error(`Error: Wrong data! Bundle ${bundleId} does not exist.`);
+            throw new Error(`Error: Wrong data! Bundle ${bundleStr} does not exist.`);
         }
 
         const schema = this._contentSchemas.find(currentSchema => currentSchema.bundle === bundle.name && currentSchema.entity === entity);
 
         if (!schema) {
-            throw new Error(`Error: Wrong data! Schema with Bundle ${bundleId} and Entity ${entity} does not exist.`);
+            throw new Error(`Error: Wrong data! Schema with Bundle ${bundleStr} and Entity ${entity} does not exist.`);
         }
-        
+
         return schema;
     }
 
-    private _getCollectionName(bundleId: string | ReferenceValue<"Bundle">, entity: string): string {
-        const bundle = bundleId.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleId.toString()) : BundleService.getInstance().getBundleByName(bundleId.toString());
+    private _getCollectionName(bundleId: string | Hid<"Bundle">, entity: string): string {
+        const bundleStr = String(bundleId);
+        const bundle = bundleStr.startsWith("Bundle.") ? BundleService.getInstance().getBundleById(bundleStr) : BundleService.getInstance().getBundleByName(bundleStr);
         return `${bundle.name}__${entity}`;
     }
     
@@ -100,7 +109,7 @@ class ContentService {
      * @return {*}  {Array<ContentSchema>}
      * @memberof ContentService
      */
-    getContentSchemaByName(bundle: string | ReferenceValue<"Bundle">, entity: string): ContentSchema {
+    getContentSchemaByName(bundle: string | Hid<"Bundle">, entity: string): ContentSchema {
         return this._getSchema(bundle, entity);
     }
 

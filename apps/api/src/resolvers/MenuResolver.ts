@@ -13,6 +13,7 @@ import { populateByLevel, populateSchemaWidgets } from "../system/schemas/Schema
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
+import Resolver from "../system/resolver/Resolver.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Menu",
@@ -69,11 +70,13 @@ class MenuResolver {
 
         let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"]]}) as IMenu;
 
-        // Populate action references manually — FieldBlock stores them as plain
-        // strings in _values, but populateByLevel only handles ReferenceValue instances.
+        // Populate action references manually. FieldBlock stores them as
+        // primitive hid strings in _values; the Resolver dispatches per-hid.
         if (data.action?.link) {
             try {
-                const populated = await data.action.link.getPopulatedData();
+                const linkHid = String(data.action.link);
+                const type = linkHid.split(".")[0];
+                const populated = await Resolver.resolve(type as "BaseCollection", linkHid);
                 output.action = { ...output.action as object, link: populated.getValuesSave() } as IMenu["action"];
             } catch { /* reference could not be resolved */ }
         }
@@ -191,7 +194,7 @@ class MenuResolver {
 
         // Trigger events
         EventLogService.getInstance().emit({
-            source: ["menu", (await menuCreated.bundle.getPopulatedData()).name, menuCreated.name], 
+            source: ["menu", (await Resolver.resolve("Bundle", menuCreated.bundle)).name, menuCreated.name], 
             action: "create", 
             name: "menu:create", 
             payload: {data: menuCreated._hid.toString()},
@@ -227,7 +230,7 @@ class MenuResolver {
         const output = await this._populateAction({data: menuUpdated});
 
         EventLogService.getInstance().emit({
-            source: ["menu", (await menuUpdated.bundle.getPopulatedData()).name, menuUpdated.name], 
+            source: ["menu", (await Resolver.resolve("Bundle", menuUpdated.bundle)).name, menuUpdated.name], 
             action: "update", 
             name: "menu:update", 
             payload: {data: menuUpdated._hid.toString()},
