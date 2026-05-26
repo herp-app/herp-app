@@ -1,14 +1,20 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import Field, { IField } from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldEnumeration as IFieldEnumerationBase } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import ReferenceValue from './ReferenceValue.js';
 
-export interface IFieldEnumeration extends IField {
-    defaultValue?: string;
-    items: { [key: string]: string };
-}
+export interface IFieldEnumeration extends OverrideKeys<MakeHidOptional<IFieldEnumerationBase>, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
 
 /**
  * A field handling predefined enumerations values. It is like/for the selection box in the browser.
@@ -20,12 +26,15 @@ export interface IFieldEnumeration extends IField {
 export default class FieldEnumeration extends Field {
     public readonly storageType = StorageTypes.String;
 
-    static fieldType = 'enumeration';
-    public readonly defaultValue: string;
+    static fieldType: IFieldEnumeration["fieldType"] = 'enumeration';
+    static fieldInformation = { label: "Enumeration", description: "A selection from predefined key-value pairs" };
+
+    declare public readonly defaultValue: string;
     public readonly items: { [key: string]: string };
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__enumeration").toString()),
             fieldType: Joi.string().valid('enumeration').required().label("Field Type"),
             defaultValue: Joi.string().optional().label("Default Value"),
             items: Joi.object().pattern(Joi.string(), [Joi.string()]).label("Items").meta({fieldType: "keyValue"}),

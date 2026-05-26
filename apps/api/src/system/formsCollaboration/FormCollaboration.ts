@@ -1,120 +1,90 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import User, { IUser } from "../user/User";
-import FormCollaborationSchema from "./FormCollaborationSchema";
-import { FormStateCollaborationActions } from "./IFormsCollaborations";
-import Form, { IForm } from "../forms/Form";
-import ReferenceValue from "../fields/fields/ReferenceValue";
+import type { IFormCollaborationData } from "./FormCollaborationData.js";
+import type { ISchema } from "herp-types";
+import Permission from "../permissions/Permission.js";
+import SharedDocumentInstance from "../sharedDocument/SharedDocumentInstance.js";
+import User from "../user/User.js";
+import FormCollaborationDataSchema from "./FormCollaborationDataSchema.js";
+import FormCollaborationUser from "./FormCollaborationUser.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import type HerpId from "../utils/idProvider/IdProvider.js";
 
 
-export interface IFormCollaboration extends IValues {
-    type: "formCollaboration";
-    collaborationId: string;
-    form: ReferenceValue<"Form">;
-    initialContent?: IValues;
-    presence: Array<{ user: ReferenceValue<"User">; }>;
-    collaborators: Array<{ user: ReferenceValue<"User">; }>;
-    contextEvents: Array<FormStateCollaborationActions>;
-}
 
+export default class FormCollaboration extends SharedDocumentInstance<IFormCollaborationData, FormCollaborationUser> {
 
-/**
- * An entity that contains data and the schema
- *
- * @export
- * @class Form
- * @extends {BaseCollection}
- */
-export default class FormCollaboration extends BaseCollection {
-
-    protected _schema: FormCollaborationSchema;
-    protected _values: IFormCollaboration;
-    public get values(): IFormCollaboration {
-        return this._values;
+    private _contentFieldSchema?: ISchema;
+    private _permissionContentChange?: Permission;
+    private _permissionContentRead?: Permission;
+    
+    get contentFieldSchema() {
+        return this._contentFieldSchema;
     }
 
-
-    public readonly form: ReferenceValue<"Form">;
-    public readonly collaborationId: string;
-    public readonly initialContent: IValues;
-    public readonly presence: IFormCollaboration["presence"];
-    public readonly collaborators: IFormCollaboration["collaborators"];
-
-    private _contextEvents: IFormCollaboration["contextEvents"];
-    public get contextEvents(): IFormCollaboration["contextEvents"] {
-        return this._contextEvents;
+    public setContentFieldSchema(schema: ISchema) {
+        this._contentFieldSchema = schema;
     }
 
-
-    constructor(values: IFormCollaboration, schema: FormCollaborationSchema) {
-        super(values, schema);
-
-        this.form = values.form;
-        this.initialContent = values.initialContent;
-        this.collaborationId = values.collaborationId;
-        this.presence = values.presence ? values.presence : [];
-        this.collaborators = values.collaborators ? values.collaborators : [];
-        this._contextEvents = values.contextEvents ? values.contextEvents : [];
+    get permissionContentChange() {
+        return this._permissionContentChange;
     }
 
-
-    public get schema(): FormCollaborationSchema {
-        return this._schema;
+    get permissionContentRead() {
+        return this._permissionContentRead;
     }
 
-    getValuesSave(): IFormCollaboration {
-        return super.getValuesSave() as IFormCollaboration;
-    }
+    private _bundle: ReferenceValue<"Bundle">;
+    private _entity: ReferenceValue<"Entity">;
 
-    /**
-     * Returns all users currently present in the collaboration
-     *
-     * @return {*}  {Promise<Array<{
-     *         user: IUser;
-     *     }>>}
-     * @memberof FormCollaboration
-     */
-    public async getPresence(): Promise<Array<{
-        user: IUser;
-    }>> {
-        if (!this.presence) {
-            return [];
-        }
-
-        return await Promise.all(this.presence.map(async (entry) => {
-            return {
-                ...entry,
-                user: await (await entry.user.getPopulatedData()).getValuesSave() as IUser,
-            };
-        }));
+    get bundle() {
+        return this._bundle;
     }
     
-    
-    /**
-     * Returns all users contributed in the collaboration
-     *
-     * @return {*}  {Promise<Array<{
-     *         user: IUser;
-     *     }>>}
-     * @memberof FormCollaboration
-     */
-    public async getCollaborators(): Promise<Array<{
-        user: IUser;
-    }>> {
-        if (!this.collaborators) {
-            return [];
+    get entity() {
+        return this._entity;
+    }
+
+
+    constructor(name: string, bundleId: HerpId, entityId: HerpId) {
+        super(name, new FormCollaborationDataSchema(), FormCollaborationUser);
+
+        this._bundle = new ReferenceValue(bundleId);
+        this._entity = new ReferenceValue(entityId);
+    }
+
+
+    public async setPermissionContentChange(permission: Permission) {
+        if (this._permissionContentChange) {
+            return;
         }
 
-        return await Promise.all(this.collaborators.map(async (entry) => {
-            return {
-                ...entry,
-                user: await (await entry.user.getPopulatedData()).getValuesSave() as IUser,
-            };
-        }));
+        this._permissionContentChange = permission;
+
+        for (const [, userDoc] of this.users) {
+            await userDoc.loadContentPermissions({changePermission: this._permissionContentChange});
+        }
     }
 
-    public addContextEvent(newContextEvents: FormStateCollaborationActions) {
-        this._contextEvents = [...this._contextEvents, newContextEvents];
-        this._values.contextEvents = this._contextEvents;
+    public async setPermissionContentRead(permission: Permission) {
+        if (this._permissionContentRead) {
+            return;
+        }
+
+        this._permissionContentRead = permission;
+
+        for (const [, userDoc] of this.users) {
+            await userDoc.loadContentPermissions({readPermission: this._permissionContentRead});
+        }
     }
+
+    public async join(user: User) {
+        const userDoc = await super.join(user);
+        userDoc.loadContentPermissions({
+            changePermission: this.permissionContentChange,
+            readPermission: this.permissionContentRead,
+        });
+        userDoc.syncDocument();
+        return userDoc;
+    }
+
 
 }

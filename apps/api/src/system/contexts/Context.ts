@@ -1,23 +1,27 @@
-import { IEntity } from "../entities/Entity";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import ContextSchema from "./ContextSchema";
+import type { IContextData as IContextDataBase, IContext as IContextBase } from "herp-types";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import ContextSchema from "./ContextSchema.js";
 
 
-export interface IContext extends IValues {
-    owner: ReferenceValue<"User">;
-    data: {
-        [key: string]: {
-            values: IValues;
-            schema: ISchema;
-        };
+export interface IContextData {
+    [key: string]: {
+        values: IValues;
+        schema: ISchema;
     };
+};
+
+
+export interface IContext extends OverrideKeys<IContextBase, {
+    owner: ReferenceValue<"User">;
+    data: IContextData;
     createdBy: ReferenceValue<"User">;
-    createdAt: Date;
     updatedBy: ReferenceValue<"User">;
-    updatedAt: Date;
-}
+}> {};
+
 
 
 /**
@@ -29,8 +33,8 @@ export interface IContext extends IValues {
  */
 export default class Context extends BaseCollection {
 
-    protected _schema: ContextSchema;
-    protected _values: IContext;
+    declare protected _schema: ContextSchema;
+    declare protected _values: IContext;
     public get values(): IContext {
         return this._values;
     }

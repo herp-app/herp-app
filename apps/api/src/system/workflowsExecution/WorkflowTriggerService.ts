@@ -1,11 +1,11 @@
-import User from '../user/User';
-import HerpId from '../utils/idProvider/IdProvider';
-import { IPortsData } from '../workflows/IWorkflow';
-import TriggerNodeType from '../workflows/nodes/nodeTypes/TriggerNodeType';
-import Workflow from '../workflows/Workflow';
-import WorkflowService from '../workflows/WorkflowService';
-import JobService from './job/JobService';
-import RunnerService from './runner/RunnerService';
+import type { IPortsData } from '../workflows/IWorkflow.js';
+import User from '../user/User.js';
+import HerpId from '../utils/idProvider/IdProvider.js';
+import TriggerNodeType from '../workflows/nodes/nodeTypes/TriggerNodeType.js';
+import Workflow from '../workflows/Workflow.js';
+import WorkflowService from '../workflows/WorkflowService.js';
+import JobService from './job/JobService.js';
+import RunnerService from './runner/RunnerService.js';
 
 type C<U> = { new (...args: any[]): U };
 
@@ -26,6 +26,12 @@ class WorkflowTriggerService {
         return WorkflowTriggerService.instance;
     }
 
+    /**
+     * Resolve all Workflows that have trigger nodes set to be active on this trigger
+     * @param nodeType 
+     * @param payload 
+     * @returns 
+     */
     private async _findTriggeredWorkflow(nodeType: TriggerNodeType, payload: IPortsData) {
         const workflows = WorkflowService.getInstance().getWorkflows();
 
@@ -38,7 +44,7 @@ class WorkflowTriggerService {
                 if ((nodeMetaType.nodeType === 'trigger' && nodeMetaType._hid.toString() === nodeType.metaData._hid.toString()) === false) {
                     continue;
                 }
-                if (await nodeType.onTriggerCheck(payload, nodeConfiguration.configuration) === false) {
+                if (await nodeType.onTriggerCheck(payload, nodeConfiguration.data.configurationData) === false) {
                     continue;
                 }
                 result.push(workflow);
@@ -73,6 +79,8 @@ class WorkflowTriggerService {
             await JobService.getInstance().createJob(workflow, user, nodeType, payload);
             // run job right after
         }
+
+        // @todo this should be triggerd via events and here.
         await RunnerService.getInstance().execute();
     }
 }

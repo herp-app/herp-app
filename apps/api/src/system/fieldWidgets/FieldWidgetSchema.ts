@@ -1,13 +1,15 @@
-import Schema from '../schemas/Schema';
-import FieldService from '../fields/FieldService';
-import SystemConfigurationService from '../configurations/SystemConfigurationService';
-import FieldWidget, { IFieldWidget } from './FieldWidget';
-import FieldReference from '../fields/fields/FieldReference';
-import FieldUnknown from '../fields/fields/FieldUnknown';
-import ValidationError, { ValidationErrorType } from '../schemas/ValidationError';
-import FieldWidgetTypeService from './FieldWidgetTypeService';
-import FieldMultiple from '../fields/fields/FieldMultiple';
-import FieldReferenceMultiple, { IFieldReferenceMultiple } from '../fields/fields/FieldReferenceMultiple';
+import type { IFieldWidget } from './FieldWidget.js';
+import type { IFieldReferenceMultiple } from '../fields/fields/FieldReferenceMultiple.js';
+import Schema from '../schemas/Schema.js';
+import FieldService from '../fields/FieldService.js';
+import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
+import FieldWidget from './FieldWidget.js';
+import FieldReference from '../fields/fields/FieldReference.js';
+import FieldUnknown from '../fields/fields/FieldUnknown.js';
+import ValidationError, { ValidationErrorType } from '../schemas/ValidationError.js';
+import FieldWidgetTypeService from './FieldWidgetTypeService.js';
+import FieldMultiple from '../fields/fields/FieldMultiple.js';
+import FieldReferenceMultiple from '../fields/fields/FieldReferenceMultiple.js';
 
 /**
  * A Schema that handles Microservice
@@ -71,7 +73,7 @@ export default class FieldWidgetSchema extends Schema {
         const widgetType = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(fieldsValues.values.widgetType.toString());
         let widgetValues: IFieldWidget =  fieldsValues.values as IFieldWidget;
         if (widgetType?.configurationSchema && data.configuration) {
-            const configurationSchema = new Schema("FieldWidgetConfiguration").setPath(["configuration"]).load(widgetType.configurationSchema);
+            const configurationSchema = new Schema("FieldWidgetConfiguration", {generateHid: false}).setPath(["configuration"]).load(widgetType.configurationSchema);
             const configuration = configurationSchema.build(data.configuration, dataBeforeUpdate ? dataBeforeUpdate.configuration : undefined);
             widgetValues.configuration = configuration.values;
         }

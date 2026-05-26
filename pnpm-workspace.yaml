@@ -1,3 +1,11 @@
 packages:
-  - 'packages/*'
-  - 'apps/*'
+  - packages/*
+  - packages/**
+  - apps/*
+  - apps/**
+  - tools/*
+
+ignoreScripts: false
+
+ignoredBuiltDependencies:
+  - sqlite3

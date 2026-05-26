@@ -1,5 +1,5 @@
+import type { IFormFieldState } from "herp-types";
 import { Box } from "@mui/material";
-import { IFormFieldState } from "../IForm";
 import FieldEditedUsers from "./FieldEditedUsers";
 
 type Props = {

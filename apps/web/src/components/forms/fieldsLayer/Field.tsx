@@ -1,24 +1,22 @@
-import React, { useCallback, useMemo, useState } from "react";
-import { IField, IFieldWidget } from "../../fields/IFields";
-import { FieldPath } from "../../menus/IMenu";
-import { useFormDispatch, useFormState } from "../formContext/FormContext";
+import type { FieldPath, IField, IFieldBlock, IFieldMultiple, IFieldReference, IFieldWidget, IFormFieldState, IFormState, ISchema } from "herp-types";
+import type { IFormOverrides } from "../FormInterfaces";
+import React, { useCallback, useMemo } from "react";
+import { useFormActions, useFormField, useFormConfiguration, useFormDebug, useFormSchema } from "../formContext/FormContext";
 import { capitalizeFirstLetter, getHid, isOfType } from "../../../utils/helper";
-import { IFieldMultiple } from "../../fields/types/IFieldMultiple";
-import { IFormFieldState, IFormOverrides, IFormState } from "../IForm";
 import fieldInputWidgets, { getInputWidgetById } from "../../fields/inputWidgets";
 import { useEffect } from "react";
-import { useLayoutFormInfoDispatch } from "../../layout/LayoutFormInfoContext";
-import { IFieldReference } from "../../fields/types/IFieldReference";
+import { useSetAtom } from "jotai";
+import { addPathAtom } from "../../layout/LayoutFormInfoContext";
 import FieldReferenceUser from "../../fields/inputWidgets/reference/FieldReferenceUser";
 import defaultValuesFromSchema from "../../../utils/defaultValuesFromSchema";
-import { IFieldBlock } from "../../fields/types/IFieldBlock";
-import { ISchema } from "../../fields/ISchema";
-import { Box, Button, Tooltip } from "@mui/material";
-import DataObjectIcon from '@mui/icons-material/DataObject';
-import DataInput from "../../fields/dataInputField/DataInput";
-import CreateIcon from '@mui/icons-material/Create';
-import { t } from "../../translation/Translation";
-import PatternParser from "../../../app/dataContext/patternParser/PatternParser";
+import { Box } from "@mui/material";
+import DataInputWrapper from "./DataInputWrapper";
+import { getFieldSettingsBySchemaPath } from "../formContext/getFieldSettings";
+import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../../sections/admin/designer/_shared/field/useResolved";
+import resolveDataInputScope from "../../fields/dataInputField/resolveDataInputScope";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type FieldWidgetComponent = React.ComponentType<any> & { hasDataInput?: boolean };
 
 type Props = {
     fieldName: string;
@@ -34,15 +32,19 @@ type Props = {
  * @returns 
  */
 function Field (props: Props) {
-    const { renderedFields, debug, formConfiguration } = useFormState();
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
+    const fieldPath = path.join(".");
+    const currentFieldState = useFormField(fieldPath);
+    const debug = useFormDebug();
+    const formConfiguration = useFormConfiguration();
+    const fieldStateSnapshot = currentFieldState ? (currentFieldState as IFormFieldState) : undefined;
 
     // only if everything is available the FieldRenderer will be called. A field can be disappear by removing a multiple document.
     // this can than be lead into data loss of renderedFields and causes errors. Thats why we have to check the data availability here.
-    if (renderedFields[path.join(".")]) {
+    if (fieldStateSnapshot) {
         return <FieldRenderer 
             {...props} 
-            fieldState={renderedFields[path.join(".")]}
+            fieldState={fieldStateSnapshot}
             debug={debug}
             formConfiguration={formConfiguration}
         />
@@ -63,19 +65,62 @@ type PropsRenderer = {
  * @returns 
  */
  const FieldRenderer = React.memo(function (props: PropsRenderer) {
-    const { field, fieldState, debug, formConfiguration, overrides, widget  } = props;
+    const { fieldState, debug, formConfiguration, overrides, widget  } = props;
+    const schema = useFormSchema();
+    const fieldFromSchema = useMemo(
+        () => {
+            const resolved = getFieldSettingsBySchemaPath(schema, fieldState.schemaPath) ?? props.field;
+            return resolved as IField;
+        },
+        [fieldState.schemaPath, props.field, schema],
+    );
+    // P4 (Live-Overlay): when this Field is being rendered inside a designer
+    // (FormDesigner / DisplayDesigner / FieldEdit preview), `useResolvedField`
+    // overlays the embedded shape with any pending `field:update` from
+    // DesignerSave's change-set. Outside a designer there's no DesignerSave
+    // context and the hook falls back to the embedded `fieldFromSchema` —
+    // so runtime rendering is unaffected. Same idea for the widget below.
+    const resolvedFieldRaw = useResolvedField(String(fieldFromSchema._hid ?? ''), fieldFromSchema);
+    const baseField = resolvedFieldRaw ?? fieldFromSchema;
+    // For FieldMultiple: items is its own field resource with its own
+    // `field:update` entries (e.g. ItemsChooserButton switching the items
+    // type). The parent's embedded items copy stays stale until save, so
+    // resolve items separately and inline the live version on the field —
+    // otherwise the widget-chain below would key off the stale fieldType
+    // (e.g. picking FieldMultipleStringDefault for items that were
+    // switched to "document").
+    const itemsCandidate = (baseField as IFieldMultiple).items;
+    const itemsHidForResolve = (itemsCandidate && typeof itemsCandidate === 'object' && '_hid' in itemsCandidate)
+        ? String((itemsCandidate as IField)._hid ?? '')
+        : '';
+    const itemsLoaded = (itemsCandidate && typeof itemsCandidate === 'object' && '_hid' in itemsCandidate)
+        ? (itemsCandidate as IField)
+        : undefined;
+    const resolvedItems = useResolvedField(itemsHidForResolve, itemsLoaded);
+    const field = useMemo<IField>(() => {
+        if (!resolvedItems || !itemsHidForResolve) return baseField;
+        return { ...baseField, items: resolvedItems } as IField;
+    }, [baseField, resolvedItems, itemsHidForResolve]);
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
-    const dispatch = useFormDispatch();
-    const layoutFormInfoDispatch = useLayoutFormInfoDispatch();
-    const [dataInputMode, setDataInputMode] = useState(formConfiguration.allowDataInput ? new PatternParser().hasPattern(String(fieldState.value)) ? true : false : false);
+    const formActions = useFormActions();
+    const addPath = useSetAtom(addPathAtom);
+    // Pull the live widget too — config edits via WidgetSelector push an
+    // `inputWidget:update`, and we want them visible in the canvas preview
+    // without a save round-trip.
+    const initialWidget = widget ?? (typeof field.defaultInputWidget === 'object'
+        ? field.defaultInputWidget as IFieldWidget | undefined
+        : undefined);
+    const widgetHidForResolve = widget
+        ? (typeof widget === 'object' ? String((widget as IFieldWidget)._hid ?? '') : '')
+        : (extractWidgetHid(field.defaultInputWidget) ?? '');
+    const resolvedWidget = useResolvedWidget(widgetHidForResolve, 'input', initialWidget);
+    const effectiveWidget = resolvedWidget ?? widget ?? field.defaultInputWidget;
 
     // Send Value Change to Context
     const onChange = useCallback((value: unknown, pathOverwrite?: FieldPath) => {
         if (field.fieldType === "block") {
             const selectedKey = value && typeof value === "string" ? value : undefined;
-            dispatch({
-                type: "SET_BLOCK",
-                source: "local",
+            formActions.setBlock({
                 fieldPath: pathOverwrite ? pathOverwrite : path,
                 selectedKey,
             });
@@ -83,41 +128,45 @@ type PropsRenderer = {
             let itemField = field.items;
             if (selectedKey && isOfType<IFieldBlock>(itemField, "fieldType", "block")) {
                 const defaultBlockValues = defaultValuesFromSchema({default: itemField.fields[selectedKey]} as ISchema);
-                dispatch({
-                    type: "SET_VALUE",
+                formActions.setValue({
                     fieldPath: [...pathOverwrite ? pathOverwrite : path, selectedKey],
-                    source: "local",
                     value: defaultBlockValues.default,
-                })
+                });
             }
             return;
         }
-        
-        dispatch({
-            type: "SET_VALUE", 
-            source: "local",
-            fieldPath: pathOverwrite ? pathOverwrite : path, 
-            value
+
+        formActions.setValue({
+            fieldPath: pathOverwrite ? pathOverwrite : path,
+            value,
         });
-    }, [dispatch, field.fieldType, path, field.items]);
+    }, [formActions, field.fieldType, path, field.items]);
 
     const onBlur = useCallback((value: unknown) => {
-        dispatch({type: "TOUCHED", fieldPath: path});
-        dispatch({type: "SET_FOCUS", fieldPath: [], source: "local"});
-    }, [path, dispatch]);
+        formActions.touched(path);
+        formActions.setFocus([]);
+    }, [path, formActions]);
 
     const onFocus = useCallback(() => {
-        dispatch({type: "SET_FOCUS", fieldPath: path, source: "local"});
-    }, [dispatch, path]);
+        formActions.setFocus(path);
+    }, [formActions, path]);
 
 
     useEffect(() => {
-        layoutFormInfoDispatch({type: "ADD_PATH", pathId: path.join(".")});
+        addPath(path.join("."));
     });
 
 
+    // Defensive guard (after all hooks have run): a parent renderer can
+    // hand down an incomplete field descriptor — see FieldDisplay's note.
+    // Without this, `capitalizeFirstLetter(undefined)` below crashes the
+    // subtree and React's error-boundary retries cascade.
+    if (!field || typeof field !== 'object' || !field.fieldType) {
+        return null;
+    }
+
     // Load the default widget
-    let InputWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
+    let InputWidgetComponent: FieldWidgetComponent = fieldInputWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";
     const fieldType = capitalizeFirstLetter(field.fieldType);
 
@@ -133,15 +182,15 @@ type PropsRenderer = {
         }
     }
     
-    if (widget && widget.widgetType) {
-        const widgetComponent = getInputWidgetById(getHid(widget.widgetType));
+    if (effectiveWidget && effectiveWidget.widgetType) {
+        const widgetComponent = getInputWidgetById(getHid(effectiveWidget.widgetType));
         if (widgetComponent) {
             InputWidgetComponent = widgetComponent;
         }
     }
 
     // If field is a mutliple field try to find a multiple field input widget based on the items fieldType
-    if (isOfType<IFieldMultiple>(field, "items") && field.fieldType === "multiple" && !field.items.defaultInputWidget) {
+    if (isOfType<IFieldMultiple>(field, "items") && field.fieldType === "multiple" && typeof field.items === "object" && !field.items.defaultInputWidget) {
         const itemFieldType = capitalizeFirstLetter(field.items.fieldType);
 
         if (fieldInputWidgets.hasOwnProperty(widgetPrefix + fieldType + itemFieldType + "Default")) {
@@ -152,6 +201,18 @@ type PropsRenderer = {
         if (isOfType<IFieldReference>(field.items, "fieldType", "reference")) {
             if (field.items.reference.type === "Content__system__users") {
                 InputWidgetComponent = FieldReferenceUser;
+            }
+        }
+    }
+
+    // Custom component override by field path
+    if (overrides?.componentByPath) {
+        const pathStr = path.join(".");
+        for (let i = overrides.componentByPath.length - 1; i >= 0; i--) {
+            const [pattern, Component] = overrides.componentByPath[i];
+            if (pattern.test(pathStr)) {
+                InputWidgetComponent = Component;
+                break;
             }
         }
     }
@@ -168,39 +229,37 @@ type PropsRenderer = {
     </div>
     : null;
 
-    return <Box
-        display={"flex"}
-    >
-        <Box flex={1}>
-            {!dataInputMode && <InputWidgetComponent
-                {...fieldState}
-                id={field._hid}
-                key={field._hid}
-                field={field}
-                value={fieldState.value as string}
-                onChange={onChange}
-                onBlur={onBlur}
-                path={path}
-                onFocus={onFocus}
-                focusingUsers={fieldState.focus}
-                editedUsers={fieldState.edits}
-                widget={widget}
-                formConfiguration={formConfiguration}
-                overrides={overrides}
-            />}
-            {dataInputMode && <DataInput
-                onChange={onChange}
-                value={fieldState.value as string}
-                acceptData={field}
-                label={t(field.label)}
-                helperText={field.description}
-            />}
-        </Box>
-        { formConfiguration.allowDataInput && <Box sx={{mt: 2}}>
-            <Button variant="outlined" onClick={() => setDataInputMode(mode => !mode)}>
-                {dataInputMode ? <Tooltip title={t("Change to static input")}><CreateIcon /></Tooltip> : <Tooltip title={t("Change to dynamic input")}><DataObjectIcon /></Tooltip>}
-            </Button>
-        </Box>}
+    const inputWidget = <InputWidgetComponent
+        {...fieldState}
+        id={field._hid}
+        key={field._hid}
+        field={field}
+        value={fieldState.value as string}
+        onChange={onChange}
+        onBlur={onBlur}
+        path={path}
+        onFocus={onFocus}
+        focusingUsers={fieldState.focus}
+        editedUsers={fieldState.edits}
+        widget={effectiveWidget}
+        formConfiguration={formConfiguration}
+        overrides={overrides}
+    />;
+
+    const { allowDataInput: dataInputEnabled, scope: dataInputScope } = resolveDataInputScope(
+        formConfiguration,
+        overrides,
+        path.join("."),
+    );
+    const useWrapper = dataInputEnabled && !InputWidgetComponent.hasDataInput;
+
+    return <Box>
+        {useWrapper
+            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope}>
+                {inputWidget}
+            </DataInputWrapper>
+            : inputWidget
+        }
         {debugging}
     </Box>
 })

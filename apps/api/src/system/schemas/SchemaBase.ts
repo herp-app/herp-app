@@ -1,7 +1,10 @@
-import Field from "../fields/Field";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { FieldPath, FieldPosition, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
-import * as _ from "lodash";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPath, FieldPosition, ISchema, ISchemaValidationOptions } from "./ISchema.js";
+import type Field from "../fields/Field.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import { ValidationMode } from "./ISchema.js";
+import _ from 'lodash';
+import ValidationError from "./ValidationError.js";
 
 /**
  *The general schema behavior and base class for the other two schema classes
@@ -10,13 +13,19 @@ import * as _ from "lodash";
  * @abstract
  * @class SchemaBase
  */
+
+export interface ISchemaOptions {
+    generateHid?: boolean;
+}
+
+
 export default abstract class SchemaBase {
 
     protected _fields: {[key: string]: Field} = {};
     public path: FieldPath = [];
     private _name: string;
 
-    constructor(name: string) {
+    constructor(name: string, options?: ISchemaOptions) {
         this._name = name;
     }
 
@@ -69,8 +78,20 @@ export default abstract class SchemaBase {
             data && dataBeforeUpdate ? ValidationMode.update : 
             ValidationMode.create;
 
+        // check for non existing fields
+        if (options?.strict) {
+            const notIncludedFields = Object.keys(data).filter(fieldName => !Object.keys(this._fields).includes(fieldName));
+            if (notIncludedFields.length > 0) {
+                throw new ValidationError({
+                    path: [notIncludedFields[0]],
+                    message: "This field is not valid",
+                })
+            }
+        }
+        
         let output: IValues = {};
 
+        // validate fields by schema
         for (const [fieldName, field] of Object.entries(this._fields)) {
             try {
                 const val =  field.validate(
@@ -84,7 +105,7 @@ export default abstract class SchemaBase {
             } catch (e) {
                 throw e;
             }
-    }
+        }
 
         return new BaseCollection(output, this);
     }

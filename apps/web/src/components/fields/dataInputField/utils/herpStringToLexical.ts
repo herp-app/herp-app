@@ -1,56 +1,90 @@
-import { SerializedEditorState} from "lexical";
-import { SerializedNodes } from "./lexicalToHerpStringifier";
-import PatternParser from "../../../../app/dataContext/patternParser/PatternParser";
-import ContextPattern from "../../../../app/dataContext/patternParser/patterns/ContextPattern";
-import DatePattern from "../../../../app/dataContext/patternParser/patterns/DatePattern";
+import type { SerializedEditorState} from "lexical";
+import type { SerializedNodes } from "./lexicalToHerpStringifier";
+import { parse } from "herp-expressions";
+import type { Expression } from "herp-expressions";
 
+
+function expressionToLexicalNode(expr: Expression) {
+    switch (expr.type) {
+        case 'context':
+            return {
+                contextKey: expr.contextKey,
+                path: expr.path,
+                fallback: expr.fallback,
+                type: "data" as const,
+                version: 1,
+            };
+        case 'date':
+            return {
+                dateType: expr.dateType,
+                type: "date" as const,
+                version: 1,
+            };
+        case 'index':
+            return {
+                indexName: expr.indexName,
+                length: expr.length,
+                type: "index" as const,
+                version: 1,
+            };
+        case 'config':
+            return {
+                path: expr.path,
+                type: "config" as const,
+                version: 1,
+            };
+        case 'generate':
+            return {
+                length: expr.length,
+                characters: expr.characters,
+                type: "generate" as const,
+                version: 1,
+            };
+        case 'parentIndex':
+            return {
+                length: expr.length,
+                type: "parentIndex" as const,
+                version: 1,
+            };
+        case 'menuLink':
+            return {
+                menuHid: expr.menuHid,
+                text: expr.text,
+                style: expr.style,
+                type: "menuLink" as const,
+                version: 1,
+            };
+        default:
+            return {
+                detail: 0,
+                format: 0,
+                mode: "normal" as const,
+                style: "",
+                text: 'text' in expr ? expr.text : '',
+                type: "text" as const,
+                version: 1,
+            };
+    }
+}
 
 export default function herpStringToLexical(herpString?: string): string {
-    const pattern = new PatternParser().parse(herpString || "");
-    let state: SerializedEditorState<SerializedNodes>= {
+    const expressions = parse(typeof herpString === 'string' ? herpString : "");
+    const state: SerializedEditorState<SerializedNodes> = {
         root: {
-            direction:null,
-            format:"",
-            indent:0,
-            type:"root",
-            version:1,
+            direction: null,
+            format: "",
+            indent: 0,
+            type: "root",
+            version: 1,
             children: [
                 {
-                    children: [
-                        ...pattern.map(p => {
-                            switch (p.constructor) {
-                                case ContextPattern:
-                                    return {
-                                        ...p.parameters,
-                                        type: "data",
-                                        version: 1
-                                    }
-                                case DatePattern:
-                                    return {
-                                        ...p.parameters,
-                                        type: "date",
-                                        version: 1
-                                    }
-
-                                default:
-                                    return {
-                                        detail: 0,
-                                        format: 0,
-                                        mode: "normal",
-                                        style: "",
-                                        text: p.parameters.text,
-                                        type: "text",
-                                        version: 1
-                                    }
-                            }
-                        }),
-                    ],
+                    children: expressions.map(expressionToLexicalNode),
                     direction: "ltr",
                     format: "",
                     indent: 0,
                     type: "paragraph",
-                    version: 1
-                  }
+                    version: 1,
+                }
             ],
         }
     };

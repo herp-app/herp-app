@@ -1,15 +1,18 @@
-import Menu, { IMenu } from "../system/menu/Menu";
-import MenuService from "../system/menu/MenuService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import SocketService from "../api/websocket/SocketService";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IDisplay } from "../system/displays/Display";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
+import type { IMenu } from "../system/menu/Menu.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IDisplay } from "../system/displays/Display.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import Menu from "../system/menu/Menu.js";
+import MenuSchema from "../system/menu/MenuSchema.js";
+import MenuService from "../system/menu/MenuService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import FilterService from "../system/filters/FilterService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Menu",
@@ -64,7 +67,17 @@ class MenuResolver {
     private async _populateAction (props: {data: Menu}): Promise<IMenu> {
         const {data} = props;
 
-        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parents"]]}) as IMenu;
+        let output: IMenu = await populateByLevel({maxLevel: 1, data, exclude: [["bundle"], ["parent"]]}) as IMenu;
+
+        // Populate action references manually — FieldBlock stores them as plain
+        // strings in _values, but populateByLevel only handles ReferenceValue instances.
+        if (data.action?.link) {
+            try {
+                const populated = await data.action.link.getPopulatedData();
+                output.action = { ...output.action as object, link: populated.getValuesSave() } as IMenu["action"];
+            } catch { /* reference could not be resolved */ }
+        }
+
         return output;
     }
 
@@ -90,8 +103,12 @@ class MenuResolver {
         const schema = SchemaService.getInstance().getSchema("menu");
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
@@ -104,10 +121,19 @@ class MenuResolver {
             data.push(populated);
         }
         
-        const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data).filter(menu => Object.keys(menu.action).filter(k => !k.startsWith("_")).length > 0);
+        const menusWithPermission = permissionReadChecker.applyPermissionOnContents(data);
+
+        // Filter out menus whose action.link was stripped by permissions —
+        // the menu is unusable if the user cannot read the linked entity.
+        const filtered = menusWithPermission.filter(menu => {
+            const originalAction = data.find(d => d._hid === menu._hid)?.action;
+            if (originalAction?.link && !menu.action?.link) return false;
+            return true;
+        });
+
         return {
-            data: menusWithPermission,
-            length: menusWithPermission.length,
+            data: filtered,
+            length: filtered.length,
         };
     }
 
@@ -131,10 +157,12 @@ class MenuResolver {
             return undefined;
         }
         const populated = await this._populateAction({data: menu});
-        const populatedWithPermission = permissionReadChecker.applyPermissionOnContent(populated);
-        if (Object.keys(populatedWithPermission.action).filter(k => !k.startsWith("_")).length > 0) {
-            return populatedWithPermission;
-        }
+        const result = permissionReadChecker.applyPermissionOnContent(populated);
+
+        // Return undefined if the linked entity was stripped by permissions
+        if (populated.action?.link && !result.action?.link) return undefined;
+
+        return result;
     }
 
 
@@ -162,7 +190,12 @@ class MenuResolver {
         const output = await this._populateAction({data: menuCreated});
 
         // Trigger events
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "menus:update", payload: new Date()});
+        EventLogService.getInstance().emit({
+            source: ["menu", (await menuCreated.bundle.getPopulatedData()).name, menuCreated.name], 
+            action: "create", 
+            name: "menu:create", 
+            payload: {data: menuCreated._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -193,9 +226,45 @@ class MenuResolver {
 
         const output = await this._populateAction({data: menuUpdated});
 
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "menus:update", payload: new Date()});
+        EventLogService.getInstance().emit({
+            source: ["menu", (await menuUpdated.bundle.getPopulatedData()).name, menuUpdated.name], 
+            action: "update", 
+            name: "menu:update", 
+            payload: {data: menuUpdated._hid.toString()},
+        });
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
+    }
+
+
+    public async deleteMenu(id: string, user: User): Promise<void> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, {});
+
+        const menu = MenuService.getInstance().getMenuById(id);
+        if (!menu) {
+            throw new Error(`Menu with id ${id} does not exist.`);
+        }
+
+        await MenuService.getInstance().deleteMenu(id);
+
+        EventLogService.getInstance().emit({
+            source: ["menu", menu.name],
+            action: "delete",
+            name: "menu:delete",
+            payload: {data: id},
+        });
+    }
+
+
+    public async getMenuSchema(user: User): Promise<{schema: ISchema}> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const schema = new MenuSchema();
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+        };
     }
 
 }

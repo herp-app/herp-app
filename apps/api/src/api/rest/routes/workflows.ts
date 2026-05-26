@@ -1,7 +1,6 @@
-import { FastifyInstance } from 'fastify';
-import WorkflowResolver from '../../../resolvers/WorkflowResolver';
-import { IWorkflow } from '../../../system/workflows/Workflow';
-import { buildQueryParameters } from '../../../system/utils/query/QueryUtils';
+import type { FastifyInstance } from 'fastify';
+import WorkflowResolver from '../../../resolvers/WorkflowResolver.js';
+import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';
 
 export function routeWorkflows(fastify: FastifyInstance) {
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
@@ -17,10 +16,14 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 },
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -56,7 +59,11 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

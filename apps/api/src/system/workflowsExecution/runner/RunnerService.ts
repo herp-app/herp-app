@@ -1,9 +1,9 @@
-import HerpId from "../../utils/idProvider/IdProvider";
-import NodeTypeService from "../../workflows/nodes/nodeTypes/NodeTypeService";
-import TriggerNodeType from "../../workflows/nodes/nodeTypes/TriggerNodeType";
-import Workflow from "../../workflows/Workflow";
-import JobService from "../job/JobService";
-import Runner from "./Runner";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import NodeTypeService from "../../workflows/nodes/nodeTypes/NodeTypeService.js";
+import TriggerNodeType from "../../workflows/nodes/nodeTypes/TriggerNodeType.js";
+import Workflow from "../../workflows/Workflow.js";
+import JobService from "../job/JobService.js";
+import Runner from "./Runner.js";
 
 /**
  * A service which handles all operations about Runner

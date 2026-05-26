@@ -1,6 +1,5 @@
-import { IValues } from "../../app/IApp";
-import { IEntity } from "../../components/forms/IForm";
+import type { IEntity, IValues } from "herp-types";
 
-export default interface IDataContextAdmin extends IValues{
+export default interface IDataContextAdmin extends IValues {
    entity?: IEntity; 
 }

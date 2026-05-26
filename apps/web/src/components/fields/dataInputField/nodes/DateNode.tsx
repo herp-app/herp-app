@@ -1,18 +1,33 @@
-import { Box } from '@mui/material';
-import { amber } from '@mui/material/colors';
-import { $applyNodeReplacement, DOMConversionMap, DOMConversionOutput, DOMExportOutput, DecoratorNode, EditorConfig, LexicalEditor, LexicalNode, NodeKey, SerializedLexicalNode, Spread } from 'lexical';
+import { $applyNodeReplacement, $getNodeByKey, DecoratorNode } from 'lexical';
+import type { DOMConversionMap, DOMConversionOutput, DOMExportOutput, EditorConfig, LexicalEditor, LexicalNode, NodeKey, SerializedLexicalNode, Spread } from 'lexical';
+import PillComponent from './PillComponent';
+import type { PillParamDef } from './PillComponent';
 
-export type DateTypes = "now" | "yesterday" | "tomorrow";
+const DATE_PARAM_DEFS: PillParamDef[] = [
+    { key: 'dateType', type: 'select', tooltip: 'Date type or date-fns format string', options: [
+        { label: 'now', value: 'now' },
+        { label: 'yesterday', value: 'yesterday' },
+        { label: 'tomorrow', value: 'tomorrow' },
+        { label: 'yyyy', value: 'yyyy' },
+        { label: 'yy', value: 'yy' },
+        { label: 'YY (week year)', value: 'YY' },
+        { label: 'MM', value: 'MM' },
+        { label: 'dd', value: 'dd' },
+        { label: 'ww', value: 'ww' },
+        { label: 'HH', value: 'HH' },
+        { label: 'mm', value: 'mm' },
+        { label: 'yyyy-MM-dd', value: 'yyyy-MM-dd' },
+        { label: 'yyyy-MM-dd HH:mm', value: 'yyyy-MM-dd HH:mm' },
+    ]},
+];
 
-export type DateComponentProps = Readonly<{
-    nodeKey: NodeKey;
-    dateType: DateTypes;
-}>;
+/** Built-in date types + any date-fns format string (e.g. "yyyy-MM-dd", "MM", "ww") */
+export type DateTypes = "now" | "yesterday" | "tomorrow" | (string & {});
 
 function convertDateElement(
     domNode: HTMLSpanElement,
 ): DOMConversionOutput | null {
-    const dateType = domNode.getAttribute('date-lexical-date-dateType') as DateTypes;
+    const dateType = domNode.getAttribute('data-lexical-date-dateType') as DateTypes;
     if (dateType) {
         const node = $createDateNode(dateType);
         return {node};
@@ -20,34 +35,10 @@ function convertDateElement(
     return null;
 }
 
-function DateComponent({
-    dateType
-}: DateComponentProps) {
-  return (
-    <Box
-        component={"span"}
-        sx={{
-            display: "inline-block",
-            backgroundColor: amber[400],
-            borderRadius: 2,
-            padding: 0.35,
-            userSelect: "text",
-            caretColor: "purple",
-            cursor: "default",
-            whiteSpace: "pre-wrap",
-            wordBreak: "break-word",
-        }}
-    >
-        {dateType}
-    </Box>
-  );
-}
-
 export type SerializedDateNode = Spread<
   {
     dateType: DateTypes;
     type: 'date';
-    version: 1;
   },
   SerializedLexicalNode
 >;
@@ -60,26 +51,34 @@ export class DateNode extends DecoratorNode<JSX.Element> {
     }
 
     static clone(node: DateNode): DateNode {
-        return new DateNode(node.__dateType);
+        return new DateNode(node.__dateType, node.__key);
+    }
+
+    afterCloneFrom(prevNode: this): void {
+        super.afterCloneFrom(prevNode);
+        this.__dateType = prevNode.__dateType;
     }
 
     static importJSON(serializedNode: SerializedDateNode): DateNode {
-        const node = $createDateNode(serializedNode.dateType);
-        return node;
+        return $createDateNode(serializedNode.dateType);
+    }
+
+    updateFromJSON(serializedNode: SerializedDateNode): this {
+        return super.updateFromJSON(serializedNode);
     }
 
     exportJSON(): SerializedDateNode {
         return {
+            ...super.exportJSON(),
             dateType: this.getDateType(),
             type: 'date',
-            version: 1,
         };
     }
 
     static importDOM(): DOMConversionMap<HTMLSpanElement> | null {
         return {
         span: (domNode: HTMLSpanElement) => {
-            if (!domNode.hasAttribute('date-lexical-date-dateType')) {
+            if (!domNode.hasAttribute('data-lexical-date-dateType')) {
                 return null;
             }
             return {
@@ -92,7 +91,7 @@ export class DateNode extends DecoratorNode<JSX.Element> {
 
   exportDOM(): DOMExportOutput {
     const element = document.createElement('span');
-    element.setAttribute('date-lexical-date-dateType', this.__dateType);
+    element.setAttribute('data-lexical-date-dateType', this.__dateType);
     return {element};
   }
 
@@ -105,12 +104,22 @@ export class DateNode extends DecoratorNode<JSX.Element> {
     return this.__dateType;
   }
 
-
-  decorate(editor: LexicalEditor, config: EditorConfig): JSX.Element {
+  decorate(editor: LexicalEditor, _config: EditorConfig): JSX.Element {
+    const nodeKey = this.getKey();
     return (
-      <DateComponent
-        nodeKey={this.getKey()}
-        dateType={this.getDateType()}
+      <PillComponent
+        expressionType="date"
+        label={this.getDateType()}
+        paramDefs={DATE_PARAM_DEFS}
+        params={{ dateType: this.__dateType }}
+        onUpdate={(values) => {
+            editor.update(() => {
+                const node = $getNodeByKey(nodeKey) as DateNode | null;
+                if (!node) return;
+                const writable = node.getWritable();
+                writable.__dateType = String(values.dateType) as DateTypes;
+            });
+        }}
       />
     );
   }

@@ -1,10 +1,11 @@
-import Schema from "./Schema";
-import SchemaStarter from "./SchemaStarter";
-import { eachFieldDeep, eachFieldValueDeep, getFieldByPath, partialSchema } from "./SchemaUtils";
-import * as Joi from "joi";
-import FieldBlock from "../fields/fields/FieldBlock";
-import FieldString from "../fields/fields/FieldString";
-import FieldBoolean from "../fields/fields/FieldBoolean";
+import { jest } from '@jest/globals';
+import Schema from "./Schema.js";
+import SchemaStarter from "./SchemaStarter.js";
+import { eachFieldDeep, eachFieldValueDeep, getFieldByPath, partialSchema } from "./SchemaUtils.js";
+import Joi from "joi";
+import FieldBlock from "../fields/fields/FieldBlock.js";
+import FieldString from "../fields/fields/FieldString.js";
+import FieldBoolean from "../fields/fields/FieldBoolean.js";
 
 describe("Test Schema Utils", () => {
 
@@ -224,95 +225,79 @@ describe("Test Schema Utils", () => {
 
             expect(adjusterMock.mock.calls[0][0]).toEqual(["_hid"]);
             expect(adjusterMock.mock.calls[0][3]).toEqual(data._hid);
-            
+
             expect(adjusterMock.mock.calls[1][0]).toEqual(["text"]);
             expect(adjusterMock.mock.calls[1][3]).toEqual(data.text);
 
-            expect(adjusterMock.mock.calls[2][0]).toEqual(["document", "_hid"]);
-            expect(adjusterMock.mock.calls[2][1]).toEqual("_hid");
-            expect(adjusterMock.mock.calls[2][2].fieldType).toEqual("hid");
+            expect(adjusterMock.mock.calls[2][0]).toEqual(["document", "text"]);
+            expect(adjusterMock.mock.calls[2][1]).toEqual("text");
+            expect(adjusterMock.mock.calls[2][2].fieldType).toEqual("string");
+            expect(adjusterMock.mock.calls[2][3]).toEqual(data.document.text);
 
-            expect(adjusterMock.mock.calls[3][0]).toEqual(["document", "text"]);
-            expect(adjusterMock.mock.calls[3][1]).toEqual("text");
+            expect(adjusterMock.mock.calls[3][0]).toEqual(["document", "text2"]);
+            expect(adjusterMock.mock.calls[3][1]).toEqual("text2");
             expect(adjusterMock.mock.calls[3][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[3][3]).toEqual(data.document.text);
+            expect(adjusterMock.mock.calls[3][3]).toEqual(data.document.text2);
 
-            expect(adjusterMock.mock.calls[4][0]).toEqual(["document", "text2"]);
-            expect(adjusterMock.mock.calls[4][1]).toEqual("text2");
+            expect(adjusterMock.mock.calls[4][0]).toEqual(["multiple", "0"]);
+            expect(adjusterMock.mock.calls[4][1]).toEqual("multiple");
             expect(adjusterMock.mock.calls[4][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[4][3]).toEqual(data.document.text2);
+            expect(adjusterMock.mock.calls[4][3]).toEqual(data.multiple[0]);
 
-            expect(adjusterMock.mock.calls[5][0]).toEqual(["multiple", "0"]);
+            expect(adjusterMock.mock.calls[5][0]).toEqual(["multiple", "1"]);
             expect(adjusterMock.mock.calls[5][1]).toEqual("multiple");
             expect(adjusterMock.mock.calls[5][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[5][3]).toEqual(data.multiple[0]);
+            expect(adjusterMock.mock.calls[5][3]).toEqual(data.multiple[1]);
 
-            expect(adjusterMock.mock.calls[6][0]).toEqual(["multiple", "1"]);
+            expect(adjusterMock.mock.calls[6][0]).toEqual(["multiple", "2"]);
             expect(adjusterMock.mock.calls[6][1]).toEqual("multiple");
             expect(adjusterMock.mock.calls[6][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[6][3]).toEqual(data.multiple[1]);
+            expect(adjusterMock.mock.calls[6][3]).toEqual(data.multiple[2]);
 
-            expect(adjusterMock.mock.calls[7][0]).toEqual(["multiple", "2"]);
-            expect(adjusterMock.mock.calls[7][1]).toEqual("multiple");
+            expect(adjusterMock.mock.calls[7][0]).toEqual(["multipleDocument", "0", "text"]);
+            expect(adjusterMock.mock.calls[7][1]).toEqual("text");
             expect(adjusterMock.mock.calls[7][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[7][3]).toEqual(data.multiple[2]);
+            expect(adjusterMock.mock.calls[7][3]).toEqual(data.multipleDocument[0].text);
 
-            expect(adjusterMock.mock.calls[8][0]).toEqual(["multipleDocument", "0", "_hid"]);
-            expect(adjusterMock.mock.calls[8][1]).toEqual("_hid");
-            expect(adjusterMock.mock.calls[8][2].fieldType).toEqual("hid");
+            expect(adjusterMock.mock.calls[8][0]).toEqual(["multipleDocument", "0", "text2"]);
+            expect(adjusterMock.mock.calls[8][1]).toEqual("text2");
+            expect(adjusterMock.mock.calls[8][2].fieldType).toEqual("string");
+            expect(adjusterMock.mock.calls[8][3]).toEqual(data.multipleDocument[0].text2);
 
-            expect(adjusterMock.mock.calls[9][0]).toEqual(["multipleDocument", "0", "text"]);
+            expect(adjusterMock.mock.calls[9][0]).toEqual(["multipleDocument", "1", "text"]);
             expect(adjusterMock.mock.calls[9][1]).toEqual("text");
             expect(adjusterMock.mock.calls[9][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[9][3]).toEqual(data.multipleDocument[0].text);
+            expect(adjusterMock.mock.calls[9][3]).toEqual(data.multipleDocument[1].text);
 
-            expect(adjusterMock.mock.calls[10][0]).toEqual(["multipleDocument", "0", "text2"]);
+            expect(adjusterMock.mock.calls[10][0]).toEqual(["multipleDocument", "1", "text2"]);
             expect(adjusterMock.mock.calls[10][1]).toEqual("text2");
             expect(adjusterMock.mock.calls[10][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[10][3]).toEqual(data.multipleDocument[0].text2);
+            expect(adjusterMock.mock.calls[10][3]).toEqual(data.multipleDocument[1].text2);
 
-            expect(adjusterMock.mock.calls[11][0]).toEqual(["multipleDocument", "1", "_hid"]);
-            expect(adjusterMock.mock.calls[11][1]).toEqual("_hid");
-            expect(adjusterMock.mock.calls[11][2].fieldType).toEqual("hid");
+            expect(adjusterMock.mock.calls[11][0]).toEqual(["multipleDocument", "2", "text"]);
+            expect(adjusterMock.mock.calls[11][1]).toEqual("text");
+            expect(adjusterMock.mock.calls[11][2].fieldType).toEqual("string");
+            expect(adjusterMock.mock.calls[11][3]).toEqual(data.multipleDocument[2].text);
 
-            expect(adjusterMock.mock.calls[12][0]).toEqual(["multipleDocument", "1", "text"]);
-            expect(adjusterMock.mock.calls[12][1]).toEqual("text");
+            expect(adjusterMock.mock.calls[12][0]).toEqual(["multipleDocument", "2", "text2"]);
+            expect(adjusterMock.mock.calls[12][1]).toEqual("text2");
             expect(adjusterMock.mock.calls[12][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[12][3]).toEqual(data.multipleDocument[1].text);
+            expect(adjusterMock.mock.calls[12][3]).toEqual(data.multipleDocument[2].text2);
 
-            expect(adjusterMock.mock.calls[13][0]).toEqual(["multipleDocument", "1", "text2"]);
-            expect(adjusterMock.mock.calls[13][1]).toEqual("text2");
-            expect(adjusterMock.mock.calls[13][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[13][3]).toEqual(data.multipleDocument[1].text2);
+            expect(adjusterMock.mock.calls[13][0]).toEqual(["reference"]);
+            expect(adjusterMock.mock.calls[13][1]).toEqual("reference");
+            expect(adjusterMock.mock.calls[13][2].fieldType).toEqual("reference");
+            expect(adjusterMock.mock.calls[13][3].toString()).toEqual(data.reference);
 
-            expect(adjusterMock.mock.calls[14][0]).toEqual(["multipleDocument", "2", "_hid"]);
-            expect(adjusterMock.mock.calls[14][1]).toEqual("_hid");
-            expect(adjusterMock.mock.calls[14][2].fieldType).toEqual("hid");
+            expect(adjusterMock.mock.calls[14][0]).toEqual(["multipleReference", "0"]);
+            expect(adjusterMock.mock.calls[14][1]).toEqual("multipleReference");
+            expect(adjusterMock.mock.calls[14][2].fieldType).toEqual("reference");
+            expect(adjusterMock.mock.calls[14][3].toString()).toEqual(data.multipleReference[0]);
 
-            expect(adjusterMock.mock.calls[15][0]).toEqual(["multipleDocument", "2", "text"]);
-            expect(adjusterMock.mock.calls[15][1]).toEqual("text");
-            expect(adjusterMock.mock.calls[15][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[15][3]).toEqual(data.multipleDocument[2].text);
-
-            expect(adjusterMock.mock.calls[16][0]).toEqual(["multipleDocument", "2", "text2"]);
-            expect(adjusterMock.mock.calls[16][1]).toEqual("text2");
-            expect(adjusterMock.mock.calls[16][2].fieldType).toEqual("string");
-            expect(adjusterMock.mock.calls[16][3]).toEqual(data.multipleDocument[2].text2);
-            
-            expect(adjusterMock.mock.calls[17][0]).toEqual(["reference"]);
-            expect(adjusterMock.mock.calls[17][1]).toEqual("reference");
-            expect(adjusterMock.mock.calls[17][2].fieldType).toEqual("reference");
-            expect(adjusterMock.mock.calls[17][3].toString()).toEqual(data.reference);
-            
-            expect(adjusterMock.mock.calls[18][0]).toEqual(["multipleReference", "0"]);
-            expect(adjusterMock.mock.calls[18][1]).toEqual("multipleReference");
-            expect(adjusterMock.mock.calls[18][2].fieldType).toEqual("reference");
-            expect(adjusterMock.mock.calls[18][3].toString()).toEqual(data.multipleReference[0]);
-
-            expect(adjusterMock.mock.calls[19][0]).toEqual(["multipleReference", "1"]);
-            expect(adjusterMock.mock.calls[19][1]).toEqual("multipleReference");
-            expect(adjusterMock.mock.calls[19][2].fieldType).toEqual("reference");
-            expect(adjusterMock.mock.calls[19][3].toString()).toEqual(data.multipleReference[1]);
+            expect(adjusterMock.mock.calls[15][0]).toEqual(["multipleReference", "1"]);
+            expect(adjusterMock.mock.calls[15][1]).toEqual("multipleReference");
+            expect(adjusterMock.mock.calls[15][2].fieldType).toEqual("reference");
+            expect(adjusterMock.mock.calls[15][3].toString()).toEqual(data.multipleReference[1]);
 
 
         });
@@ -401,30 +386,21 @@ describe("Test Schema Utils", () => {
             expect(adjusterMock.mock.calls[0][0]).toEqual(["_hid"]);
             expect(adjusterMock.mock.calls[0][3]).toEqual(data._hid);
 
-            expect(adjusterMock.mock.calls[1][0]).toEqual(["document", "_hid"]);
-            expect(adjusterMock.mock.calls[1][2]).toBeDefined();
+            expect(adjusterMock.mock.calls[1][0]).toEqual(["document", "multiple", "0", "0", "0", "text"]);
+            expect(adjusterMock.mock.calls[1][2]).toHaveProperty("fieldType");
+            expect(adjusterMock.mock.calls[1][3]).toEqual("hi");
 
-            expect(adjusterMock.mock.calls[2][0]).toEqual(["document", "multiple", "0", "0", "0", "_hid"]);
+            expect(adjusterMock.mock.calls[2][0]).toEqual(["document", "multiple", "0", "0", "0", "text2"]);
             expect(adjusterMock.mock.calls[2][2]).toHaveProperty("fieldType");
+            expect(adjusterMock.mock.calls[2][3]).toEqual("you");
 
-            expect(adjusterMock.mock.calls[3][0]).toEqual(["document", "multiple", "0", "0", "0", "text"]);
+            expect(adjusterMock.mock.calls[3][0]).toEqual(["document", "multiple", "0", "1", "0", "text"]);
             expect(adjusterMock.mock.calls[3][2]).toHaveProperty("fieldType");
-            expect(adjusterMock.mock.calls[3][3]).toEqual("hi");
+            expect(adjusterMock.mock.calls[3][3]).toEqual("hello");
 
-            expect(adjusterMock.mock.calls[4][0]).toEqual(["document", "multiple", "0", "0", "0", "text2"]);
+            expect(adjusterMock.mock.calls[4][0]).toEqual(["document", "multiple", "0", "1", "0", "text2"]);
             expect(adjusterMock.mock.calls[4][2]).toHaveProperty("fieldType");
-            expect(adjusterMock.mock.calls[4][3]).toEqual("you");
-
-            expect(adjusterMock.mock.calls[5][0]).toEqual(["document", "multiple", "0", "1", "0", "_hid"]);
-            expect(adjusterMock.mock.calls[5][2]).toHaveProperty("fieldType");
-
-            expect(adjusterMock.mock.calls[6][0]).toEqual(["document", "multiple", "0", "1", "0", "text"]);
-            expect(adjusterMock.mock.calls[6][2]).toHaveProperty("fieldType");
-            expect(adjusterMock.mock.calls[6][3]).toEqual("hello");
-
-            expect(adjusterMock.mock.calls[7][0]).toEqual(["document", "multiple", "0", "1", "0", "text2"]);
-            expect(adjusterMock.mock.calls[7][2]).toHaveProperty("fieldType");
-            expect(adjusterMock.mock.calls[7][3]).toEqual("you again");
+            expect(adjusterMock.mock.calls[4][3]).toEqual("you again");
 
         });
 

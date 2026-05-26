@@ -1,10 +1,8 @@
+import type { IMenu, IValues, IViewTable } from "herp-types";
 import { Button, ButtonGroup, IconButton } from "@mui/material";
-import { IValues } from "../../../app/IApp";
 import Icon from "../../../ui/Icon";
-import IMenu from "../../menus/IMenu";
 import MenuAction from "../../menus/MenuAction";
 import T from "../../translation/Translation";
-import { IViewTable } from "../IView";
 import { styled } from "@mui/material/styles";
 
 const CustomIconButton = styled(IconButton)(({theme}) => ({

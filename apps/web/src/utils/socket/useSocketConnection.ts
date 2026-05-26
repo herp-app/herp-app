@@ -1,0 +1,107 @@
+import { Manager, Socket } from "socket.io-client";
+import Config from "../../Config";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { refreshToken, getAccessToken } from "../tokenManager";
+
+type EmitArgs = [event: string, ...args: any[]];
+
+interface SocketConnectionOptions {
+    disconnectOnUnmount?: boolean; // This option is off by default cause some multiple renderings cause lot of disconnection. But is needed in FormCollaboration to track leaving collaborators.
+}
+
+// autoConnect:false — sockets only connect when a component actively uses
+// useSocketConnection (which calls s.connect()). Otherwise import-time module
+// load (e.g. via DataContextProvider in unauthenticated flows like /install)
+// would silently open a socket and trigger refresh-token cascades on the server.
+export const manager: Manager = new Manager(Config.wss_uri, {
+    reconnectionDelayMax: 10000,
+    autoConnect: false,
+});
+
+
+let defaultSocket: Socket = manager.socket("/");
+let socketStates: Map<string, Socket> = new Map();
+
+export default function useSocketConnection(namespace: string = "/", options?: SocketConnectionOptions): [Socket, (ev: string, ...args: any[]) => void] {
+    const messagesToResend = useRef<EmitArgs[]>([]);
+    const performUpdateToken = useRef(true);
+
+    const socket = useMemo(() => {
+        if (namespace && namespace !== "/") {
+            if (!socketStates.has(namespace)) {
+                const connection = manager.socket(namespace, { 
+                    auth: {
+                        token: getAccessToken(),   
+                    }
+                });
+                socketStates.set(namespace, connection);
+            }
+        }
+        const s = socketStates.get(namespace) ?? defaultSocket;
+        if (!s.connected) {
+            s.connect();
+        }
+        return s;
+    }, [namespace]);
+
+    const resendQueue = useCallback(() => {
+        if (!socket.connected) {
+            return;
+        }
+        for (const message of messagesToResend.current) {
+            socket.emit(...message);
+        }
+        messagesToResend.current = [];
+    }, [socket]);
+
+
+    useEffect(() => {
+        const handleConnection = () => {
+            performUpdateToken.current = false;
+            resendQueue();
+        };
+
+        const handleUnauthenticated = async (ev: any) => {
+            if (Array.isArray(ev) && ev.length > 0) {
+                messagesToResend.current.push(ev as EmitArgs);
+            }
+            
+            if (!performUpdateToken.current) {
+                performUpdateToken.current = true;
+                const token = await refreshToken();
+                socket.emit("update_token", token);
+                socket.auth = {token: token};
+                performUpdateToken.current = false;
+                resendQueue();
+            }
+        }
+
+        socket.on("connect", handleConnection);
+        socket.on("unauthenticated", handleUnauthenticated);
+        
+        return () => {
+            socket.off("connect", handleConnection);
+            socket.off("unauthenticated", handleUnauthenticated);
+            if (options?.disconnectOnUnmount) {
+                socket.disconnect();
+                socketStates.delete(namespace);
+            }
+        }
+    }, [socket, resendQueue, namespace, options?.disconnectOnUnmount]);
+    
+
+    const emit = useCallback((ev: string, ...args: any[]) => {
+        if (!socket.connected) {
+            socket.connect();
+        }
+
+        if (performUpdateToken.current) {
+            messagesToResend.current.push([ev, args]);
+            return;
+        }
+        socket.emit(ev, ...args);
+    }, [socket]);
+
+    return [socket, emit];
+}
+

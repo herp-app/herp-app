@@ -1,13 +1,13 @@
-import { ILayoutComponentFieldset } from "../ILayout";
+import type { IconButtonProps } from '@mui/material/IconButton';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Collapse from '@mui/material/Collapse';
 import { styled } from '@mui/material/styles';
-import IconButton, { IconButtonProps } from '@mui/material/IconButton';
-import { Box, Chip, Typography } from "@mui/material";
-import { useEffect,  useMemo,  useState } from "react";
+import IconButton from '@mui/material/IconButton';
+import { Box, Typography, type TypographyOwnProps } from "@mui/material";
+import { useState } from "react";
 import T from "../../translation/Translation";
-import { FormLayoutFormInfoProvider, useLayoutFormInfo, useLayoutFormInfoDispatch } from "../LayoutFormInfoContext";
-import { useFormState } from "../../forms/formContext/FormContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { FormLayoutFormInfoProvider, layoutElementMetaAtom, addPathAtom } from "../LayoutFormInfoContext";
 
 interface ExpandMoreProps extends IconButtonProps {
     expand: boolean;
@@ -26,15 +26,18 @@ interface ExpandMoreProps extends IconButtonProps {
 
 
 type Props = {
-    children: React.ReactNode,
-} & ILayoutComponentFieldset;
+    children: React.ReactNode;
+    _hid: string;
+    label: string;
+    collapsed?: boolean;
+};
 
 export default function LayoutFieldset(props: Props) {
 
-    const dispatch = useLayoutFormInfoDispatch();
-    
+    const parentAddPath = useSetAtom(addPathAtom);
+
     return <FormLayoutFormInfoProvider onDispatch={(action) => {
-        setTimeout(() => dispatch(action), 10);
+        if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
     }}>
         <Fieldset {...props} />
     </FormLayoutFormInfoProvider>
@@ -42,27 +45,12 @@ export default function LayoutFieldset(props: Props) {
 
 function Fieldset(props: Props) {
     const {children, label, collapsed} = props;
-    
-    const { childrenFieldPath } = useLayoutFormInfo();
-    const data = useFormState();
-    const errors: number = useMemo(() => {
-        let errors = 0;
-        if (data && data.renderedFields) {
-            for (const path of childrenFieldPath) {
-                if (data.renderedFields[path] && data.renderedFields[path].error && !data.renderedFields[path].excluded) {
-                    errors++;
-                }
-            }
-        }
 
-        return errors;
-    }, [data, childrenFieldPath]);
-
-
+    const meta = useAtomValue(layoutElementMetaAtom);
 
     return <LayoutFieldsetRaw
         _hid=""
-        errors={errors}
+        badge={meta.badge}
         collapsed={collapsed}
         label={label}
     >
@@ -71,23 +59,20 @@ function Fieldset(props: Props) {
 }
 
 type FieldsetRawProps = {
-    errors?: number;
+    badge?: React.ReactNode;
     children: React.ReactNode;
-} & ILayoutComponentFieldset;
+    labelComponent?: TypographyOwnProps["variant"];
+    _hid: string;
+    label: string;
+    collapsed?: boolean;
+};
 export function LayoutFieldsetRaw(props: FieldsetRawProps) {
-    const {errors, collapsed, children, label} = props;
+    const {badge, collapsed, children, label, labelComponent} = props;
     const [expanded, setExpanded] = useState<boolean>(collapsed !== undefined ? !collapsed : true);
-    
+
     const handleExpandClick = () => {
         setExpanded(exp => !exp);
     }
-
-    useEffect(() => {
-        if (errors && errors > 0) {
-            setExpanded(true);
-        }
-
-    }, [errors, setExpanded]);
 
     return <Box>
     <Box sx={{display: "flex", alignItems: "center"}}>
@@ -100,8 +85,8 @@ export function LayoutFieldsetRaw(props: FieldsetRawProps) {
         >
             <ExpandMoreIcon />
         </ExpandMore>
-        <Typography variant="h5"><T>{label}</T></Typography>
-        {!!errors && errors > 0 && <Chip label={errors} size="small" color="error" sx={{ml: 2}} /> }
+        <Typography variant={labelComponent ?? "h5"}><T>{label}</T></Typography>
+        {badge}
         <Box sx={{flexGrow: 1}}></Box>
     </Box>
     <Collapse in={expanded} timeout="auto">

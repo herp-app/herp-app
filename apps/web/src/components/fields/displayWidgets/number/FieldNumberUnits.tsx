@@ -1,20 +1,22 @@
+import type { Unit } from '../../inputWidgets/number/FieldNumberUnits';
+import type { toStringConversion } from '../toStringifiedValue';
+import type { DisplayLabelMode, FieldDisplayVariant, IFieldNumber, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
-import { useAppState } from '../../../../app/AppContext';
-import { IValues } from '../../../../app/IApp';
+import { useAtomValue } from 'jotai';
+import { widgetsAtom } from '../../../../app/AppContext';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T, {t} from '../../../translation/Translation';
-import { IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { Unit } from '../../inputWidgets/number/FieldNumberUnits';
-import { IFieldNumber } from '../../types/IFieldNumber';
+import { t } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
-import { toStringConversion } from '../toStringifiedValue';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldNumberUnitsConfiguration extends IValues {
     default: string;
-    units: Array<Unit>
+    units: Array<Unit>;
+    displayLabel?: DisplayLabelMode;
+    variant?: FieldDisplayVariant;
 }
 
-const toStringUnits: toStringConversion = (value, field, {appState}) => {
+const toStringUnits: toStringConversion = (value, field, {widgets}) => {
     const widget = field.defaultDisplayWidget as IFieldWidget<IFieldNumberUnitsConfiguration> | undefined;
     const decimalSeparator = t("decimalSeparator") !== "decimalSeparator" ?  t("decimalSeparator") : ".";
     const inputWidgetUnitHid = "FieldWidget.621cf90d04fe3f2f4a9f1d3b"; // hardcoded to lookup if this widget has custom settings in AppState to use the selection to choose the correct
@@ -30,8 +32,8 @@ const toStringUnits: toStringConversion = (value, field, {appState}) => {
         toDefault: "x",
     };
 
-    if (appState.widgets && appState.widgets[inputWidgetUnitHid] && appState.widgets[inputWidgetUnitHid] !== selectedUnit) {
-        selectedUnit = (appState.widgets[inputWidgetUnitHid] as Unit);
+    if (widgets && widgets[inputWidgetUnitHid] && widgets[inputWidgetUnitHid] !== selectedUnit) {
+        selectedUnit = (widgets[inputWidgetUnitHid] as Unit);
     }
 
     let fieldValue = (value === null || value === undefined) ? "" : String(value).replace(".", decimalSeparator);
@@ -46,24 +48,29 @@ const toStringUnits: toStringConversion = (value, field, {appState}) => {
 
 function FieldNumberUnits(props: IFieldsDisplayWidgetProps<string, IFieldNumber, IFieldWidget<IFieldNumberUnitsConfiguration>>) {
     const { value, field, display, widget } = props;
-    const appState = useAppState();
+    const widgets = useAtomValue(widgetsAtom);
 
-    if (!value) {
-        return null;
-    }
-    
-    return <div>
-        <HtmlComment text="Display Widget: FieldNumberUnits" />
-        <Typography >
-            {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><T>{field.label}</T>: </>}
+    const variant = widget?.configuration?.variant ?? 'default';
+    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const labelMode = resolveDisplayLabel(widget, display);
 
-            {field?.options?.prefix && field.options.prefix} 
-             {toStringUnits(value, field, {appState})} 
-
-            {field?.options?.suffix && field.options.suffix} 
-
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldNumberUnits" />
+            <FieldDisplayLabel
+                field={field}
+                hasValue={value !== undefined && value !== null && value !== ''}
+                mode={labelMode}
+                inlineVariant={effectiveVariant}
+            >
+                <Typography variant={effectiveVariant} component="span">
+                    {field?.options?.prefix && field.options.prefix}
+                    {value !== undefined && value !== null && value !== '' ? toStringUnits(value, field, { widgets }) : ''}
+                    {field?.options?.suffix && field.options.suffix}
+                </Typography>
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldNumberUnits;

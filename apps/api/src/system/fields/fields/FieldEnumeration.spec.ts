@@ -1,5 +1,5 @@
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldEnumeration, { IFieldEnumeration } from './FieldEnumeration';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldEnumeration, { type IFieldEnumeration } from './FieldEnumeration.js';
 
 describe('FieldEnumeration Tests', () => {
     const fieldConfiguration: IFieldEnumeration = {
@@ -65,7 +65,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error on empty data', async () => {
@@ -73,7 +73,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should protect the fields value on update', async () => {

@@ -1,14 +1,14 @@
-import PermissionService from "../system/permissions/PermissionService";
-import { IField, IFieldPopulated } from "../system/fields/Field";
-import FieldService from "../system/fields/FieldService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { IFields } from "../system/fields/fields";
-import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import { ISchema } from "../system/schemas/ISchema";
-import { IFilter } from "../system/filters/Filter";
-import SchemaService from "../system/schemas/SchemaService";
+import type { IFields } from "../system/fields/fields/index.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import type { IField, IFieldPopulated } from "../system/fields/Field.js";
+import FieldService from "../system/fields/FieldService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Field",
@@ -80,8 +80,10 @@ class FieldResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filter: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            fields: {
+                ...args?.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         
         const fields = FieldService.getInstance().getFields({filter, limit, skip, sort});
@@ -125,7 +127,7 @@ class FieldResolver {
      * @return {*}  {Promise<Field>}
      * @memberof FieldResolver
      */
-    public async createField(field: IField, user: User): Promise<Partial<IField>> {
+    public async createField(field: IField, user: User, source: string = 'system'): Promise<Partial<IField>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, field);
@@ -134,9 +136,17 @@ class FieldResolver {
         const fieldToCreate = schema.build({
             ...permissionChecker.applyPermissionOnContent(field) as IField,
         });
-        const fieldToReturn = await FieldService.getInstance().createField(fieldToCreate.values as IField);
+        const fieldToReturn = await FieldService.getInstance().createField(fieldToCreate.values as IFields, source);
+
+        EventLogService.getInstance().emit({
+            source: ["field", field.fieldType, fieldToReturn.name],
+            action: "create",
+            name: "field:create",
+            payload: {data: fieldToReturn._hid.toString()},
+        });
+
         const populatedFieldToReturn = await populateByLevel({data: fieldToReturn, exclude: [["bundle"]]});
-        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldToReturn); 
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldToReturn);
     }
 
 
@@ -148,7 +158,7 @@ class FieldResolver {
      * @return {*}  {Promise<Field>}
      * @memberof FieldResolver
      */
-    public async updateField(id: string, field: Partial<IField>, user: User): Promise<Partial<IField>> {
+    public async updateField(id: string, field: Partial<IField>, user: User, source: string = 'system'): Promise<Partial<IField>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, field);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(field);
@@ -160,27 +170,35 @@ class FieldResolver {
         const fieldUpdateData = schemaUpdate.build(toUpdateWithPermission as IField, loadedField.values);
 
         // perform the update and getting the complete data without handling permission back
-        const fieldToReturn = await FieldService.getInstance().updateField(id, fieldUpdateData.values as IFields);
+        const fieldToReturn = await FieldService.getInstance().updateField(id, fieldUpdateData.values as IFields, source);
 
-        
+        EventLogService.getInstance().emit({
+            source: ["field", fieldToReturn.name],
+            action: "update",
+            name: "field:update",
+            payload: {data: id},
+        });
+
         const populatedFieldToReturn = await populateByLevel({data: fieldToReturn, exclude: [["bundle"]]});
-        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldToReturn); 
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldToReturn);
     }
 
-    public async getFieldTypes(user: User): Promise<Array<{fieldType: string, schema: ISchema}>> {
+    public async getFieldTypes(user: User): Promise<Array<{fieldType: string, label: string, description: string, schema: ISchema}>> {
         const roles = await user.getRoles();
 
         PermissionService.getInstance().checkPermission(permissionRead, roles);
-        
+
         const fieldTypes = FieldService.getInstance().getFieldTypes();
 
         // Some fields are for system use only. pick them out here
         const fieldsAllowedToUse = fieldTypes.filter(field => !["keyValue", "schema", "unknown", "hid"].includes(field.fieldType));
 
-        return fieldsAllowedToUse.map(field => ({
-            schema: field.schema.getDefinition(),
+        return Promise.all(fieldsAllowedToUse.map(async field => ({
             fieldType: field.fieldType,
-        }));
+            label: field.fieldInformation.label,
+            description: field.fieldInformation.description,
+            schema: await populateSchemaWidgets(field.schema.getDefinition()),
+        })));
     }
 
 

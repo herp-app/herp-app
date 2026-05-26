@@ -1,17 +1,16 @@
-import Layout, { ILayout } from "../system/layout/Layout";
-import LayoutService from "../system/layout/LayoutService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import LayoutSchema from "../system/layout/LayoutSchema";
-import { ILayoutEmbedded } from "../system/layout/embedded/LayoutEmbedded";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import { ISchema } from "../system/schemas/ISchema";
-import FilterService from "../system/filters/FilterService";
-import Schema from "../system/schemas/Schema";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
+import type { ILayout } from "../system/layout/Layout.js";
+import type { ILayoutEmbedded } from "../system/layout/embedded/LayoutEmbedded.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import LayoutService from "../system/layout/LayoutService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import FilterService from "../system/filters/FilterService.js";
+import Schema from "../system/schemas/Schema.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -36,18 +35,9 @@ const permissionCreate = PermissionService.getInstance().createPermission({
 });
 
 
-/**
- * Service singleton to work with layouts
- *
- * @class LayoutService
- */
 class LayoutResolver {
     private static instance: LayoutResolver;
-    
-    /**
-     * Creates an instance of LayoutService.
-     * @memberof LayoutService
-     */
+
     private constructor() {
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionCreate);
@@ -63,19 +53,11 @@ class LayoutResolver {
         return LayoutResolver.instance;
     }
 
-    /**
-     * Returns all Layouts for api endpoints
-     * This considers the Permission and later filter selection.
-     *
-     * @param {User} user
-     * @return {*}  {Promise<Array<Layout>>}
-     * @memberof LayoutResolver
-     */
     public async getLayouts(args: {
         user: User;
-        filter?: IFilter<ILayout>, 
-        limit?: number; 
-        skip?: number; 
+        filter?: IFilter<ILayout>,
+        limit?: number;
+        skip?: number;
         sort?: IListSort;
     }): Promise<IListResponse<Partial<ILayout>>> {
         const { user, limit, skip, sort } = args;
@@ -85,32 +67,25 @@ class LayoutResolver {
         const schema = SchemaService.getInstance().getSchema("layout");
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
         const layouts = LayoutService.getInstance().getLayouts({skip, limit, sort, filter});
-        
+
         return {
             data: permissionReadChecker.applyPermissionOnContents(layouts.data),
             length: layouts.length,
         };
     }
 
-
-    /**
-     * Returns a specific Layout by id for api endpoints
-     * This considers the Permission and later filter selection.
-     *
-     * @param {User} user
-     * @return {*}  {Promise<Layout>}
-     * @memberof LayoutResolver
-     */
     public async getLayoutById(id: string, user: User): Promise<Partial<ILayout>> {
         const roles = await user.getRoles();
-
-        // check general read permission
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const layout = LayoutService.getInstance().getLayoutById(id);
@@ -121,73 +96,57 @@ class LayoutResolver {
         return permissionReadChecker.applyPermissionOnContent(layout);
     }
 
-
-    /**
-     * Creates a Layout with user context
-     *
-     * @param {ILayout} layout
-     * @param {User} user
-     * @return {*}  {Promise<Layout>}
-     * @memberof LayoutResolver
-     */
-    public async createLayout(layout: ILayout, user: User): Promise<Partial<ILayout>> {
+    public async createLayout(layout: ILayout, user: User, source: string = 'system'): Promise<Partial<ILayout>> {
         const roles = await user.getRoles();
-
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, layout);
 
-        // get schema with permissions
         const schema = SchemaService.getInstance().getSchema("layout");
         const layoutToCreate = schema.build({
             ...permissionChecker.applyPermissionOnContent(layout) as ILayout,
             type: "layout",
             _hid: undefined,
         });
-        const layoutCreated = await LayoutService.getInstance().createLayout(layoutToCreate.values as ILayout);
+        const layoutCreated = await LayoutService.getInstance().createLayout(layoutToCreate.values as ILayout, source);
+
+        EventLogService.getInstance().emit({
+            source: ["layout", layoutCreated.name],
+            action: "create",
+            name: "layout:create",
+            payload: {data: layoutCreated._hid.toString()},
+        });
+
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutCreated);
     }
 
-    /**
-     * Update a Layout with user context
-     *
-     * @param {ILayout} layout
-     * @param {User} user
-     * @return {*}  {Promise<Layout>}
-     * @memberof LayoutResolver
-     */
-    public async updateLayout(id: string, layout: Partial<ILayout>, user: User): Promise<Partial<ILayout>> {
-    const roles = await user.getRoles();
+    public async updateLayout(id: string, layout: Partial<ILayout>, user: User, source: string = 'system'): Promise<Partial<ILayout>> {
+        const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, layout);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(layout);
 
         const loadedLayout = await LayoutService.getInstance().getLayoutById(id);
         const schemaUpdate = SchemaService.getInstance().getSchema("layout");
-        
-        //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
-        const layoutUpdateData = schemaUpdate.build(toUpdateWithPermission as ILayout, loadedLayout.values);
 
-        const layoutUpdated = await LayoutService.getInstance().updateLayout(id, layoutUpdateData.values);
-        return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutUpdated);
+        const layoutUpdateData = schemaUpdate.build(toUpdateWithPermission as ILayout, loadedLayout.values);
+        const layoutUpdated = await LayoutService.getInstance().updateLayout(id, layoutUpdateData.values, source);
+
+        EventLogService.getInstance().emit({
+            source: ["layout", layoutUpdated.name],
+            action: "update",
+            name: "layout:update",
+            payload: {data: id},
+        });
+
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(layoutUpdated);
     }
 
-
-
-    /**
-     * Returns all LayoutEmbedded for api endpoints
-     * This considers the Permission and later filter selection.
-     *
-     * @param {User} user
-     * @return {*}  {Promise<Array<Layout>>}
-     * @memberof LayoutResolver
-     */
     public async getLayoutEmbedded(args: {
         user: User;
-        filter?: IFilter<ILayoutEmbedded>, 
-        limit?: number; 
-        skip?: number; 
+        filter?: IFilter;
+        limit?: number;
+        skip?: number;
         sort?: IListSort;
     }): Promise<IListResponse<Partial<ILayoutEmbedded>>> {
         const { user, limit, skip, sort } = args;
-        // Thats why each schema is different for every data and would be destroyed by caching.
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
@@ -199,56 +158,46 @@ class LayoutResolver {
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
-        const embedded = LayoutService.getInstance().getLayoutEmbedded({skip, limit, sort, filter});
+        const embedded = LayoutService.getInstance().getLayoutEmbedded({ skip, limit, sort, filter });
 
-        const layoutsWithPermission: Array<ILayoutEmbedded> = [];
+        const populatedItems: Array<ILayoutEmbedded> = [];
         for (const item of embedded.data) {
-            const populated = await populateByLevel({maxLevel: 1, data: item, exclude: [["bundle"]] }) as ILayoutEmbedded;
-            layoutsWithPermission.push(populated);
+            const populated = await populateByLevel({ maxLevel: 1, data: item , exclude: [["bundle"]] }) as ILayoutEmbedded;
+            populatedItems.push(populated);
         }
-        
+
         return {
-            data: permissionReadChecker.applyPermissionOnContents(layoutsWithPermission),
-            length: layoutsWithPermission.length,
+            data: permissionReadChecker.applyPermissionOnContents(populatedItems ),
+            length: populatedItems.length,
         };
     }
 
-
-    /**
-     * Returns a specific Layout by id for api endpoints
-     * This considers the Permission and later filter selection.
-     *
-     * @param {User} user
-     * @return {*}  {Promise<Layout>}
-     * @memberof LayoutResolver
-     */
     public async getLayoutEmbeddedById(id: string, user: User): Promise<Partial<ILayoutEmbedded>> {
         const roles = await user.getRoles();
-
-        // check general read permission
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
-        const layout = LayoutService.getInstance().getLayoutEmbeddedById(id);
-        if (!layout) {
+        const embedded = LayoutService.getInstance().getLayoutEmbeddedById(id);
+        if (!embedded) {
             return undefined;
         }
 
-        const output = await populateByLevel({maxLevel: 1, data: layout, exclude: [["parent"], ["bundle"]]}) as ILayoutEmbedded;
-        return permissionReadChecker.applyPermissionOnContent(output);
-        
+        const output = await populateByLevel({ maxLevel: 1, data: embedded , exclude: [["parent"], ["bundle"]] }) as ILayoutEmbedded;
+        return permissionReadChecker.applyPermissionOnContent(output );
     }
 
     public async getLayoutSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
-        const oneColumnLayout = LayoutService.getInstance().getLayoutById("Layout.60866b7a6a08f4edbfecbce8");
-        const schema = oneColumnLayout.schema;
+        const layouts = LayoutService.getInstance().getLayouts();
+        if (!layouts.data.length) {
+            return { schema: {}, filterSchema: {} };
+        }
+        const schema = layouts.data[0].schema;
 
-        // Populate form filter to fill with widget data
         const filterFormSchema = FilterService.getInstance().getFilterFormSchema(schema).getDefinition();
         const filterSchemaSchema = new Schema("FilterSchemaSchema");
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

@@ -1,7 +1,7 @@
-import { FastifyInstance } from "fastify";
-import BundleResolver from "../../../resolvers/BundleResolver";
-import { IBundle } from "../../../system/bundles/Bundle";
-import { buildQueryParameters } from "../../../system/utils/query/QueryUtils";
+import type { FastifyInstance } from "fastify";
+import type { IBundle } from "../../../system/bundles/Bundle.js";
+import BundleResolver from "../../../resolvers/BundleResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeBundles(fastify: FastifyInstance) {
 
@@ -20,10 +20,14 @@ export function routeBundles(fastify: FastifyInstance) {
                 }
               ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -61,7 +65,11 @@ export function routeBundles(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -101,16 +109,47 @@ export function routeBundles(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
+            ],
+            params: {
+                type: 'object',
+                properties: {
                   id: { type: "string"}
-              }
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
                 const bundle = await BundleResolver.getInstance().updateBundle(request.params.id, request.body as Partial<IBundle>, request.User);
                 reply.status(200).send(bundle);
             }
+        }
+    });
+
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'DELETE',
+        url: '/api/bundles/:id',
+        schema: {
+            description: 'Delete a bundle',
+            tags: ['bundles'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            await BundleResolver.getInstance().deleteBundle(request.params.id, request.User);
+            reply.status(200).send({ success: true });
         }
     });
 

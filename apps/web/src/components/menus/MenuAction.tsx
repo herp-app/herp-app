@@ -1,8 +1,6 @@
-import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext";
-import { IValues } from "../../app/IApp";
+import type { IMenu, IValues } from "herp-types";
 import ActionDelete from "./actions/DeleteAction";
-import IMenu from "./IMenu";
-import useMenuNavigate from "./useMenuNavigate";
+import useTabNavigate from "../../app/tabs/useTabNavigate";
 
 type Props = {
     children: React.ReactNode;
@@ -13,33 +11,20 @@ type Props = {
 
 export default function MenuAction (props: Props) {
     const { children, menu, beforeOnClick, item} = props;
-    const {go} = useMenuNavigate();
-    const [, setDelete] = useDataContextSet("delete");
-    const [, setContentId ]= useDataContextSet<{contentId: string}>("contentId");
-    const unsetContentId = useDataContextClear("contentId");
+    const { go } = useTabNavigate();
 
+    // `menu` can arrive in an unpopulated form (just a hid string or an
+    // object whose `action` block hasn't been resolved yet, e.g. when a
+    // view's `rowActions` reference a freshly-created menu the
+    // `/menus` cache hasn't refetched). Render the children inertly
+    // rather than crashing the whole row on `menu.action.delete`.
+    if (!menu || typeof menu !== 'object' || !menu.action) {
+        return <>{children}</>;
+    }
 
     const onClickHandler = () => {
-        // call hook
         if (beforeOnClick) beforeOnClick();
-
-        if (menu.action.link) {
-            go(menu);
-        }
-
-        if (menu.action.edit) {
-            if (item) {
-                setContentId({contentId: item._hid.toString()});
-            }
-            if (!item) {
-                unsetContentId();
-            }
-            go(menu);
-        }
-
-        if (item && menu.action.delete) {
-            setDelete(item);
-        }
+        go(menu, item as { _hid: string } | undefined);
     };
 
     return <>

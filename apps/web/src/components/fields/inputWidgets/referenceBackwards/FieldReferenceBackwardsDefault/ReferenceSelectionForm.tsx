@@ -1,12 +1,12 @@
+import type { FormActionRef } from "../../../../forms/FormAction";
+import type { FieldPath, IEntity, IForm } from "herp-types";
 import { useRef  } from "react";
-import { IEntity, IFormResponse } from "../../../../forms/IForm";
-import { useNotificationDispatch } from "../../../../notifications/NotificationContext";
+import { useSetAtom } from "jotai";
+import { addNotificationAtom } from "../../../../notifications/NotificationContext";
 import axios from "axios";
 import Config from "../../../../../Config";
 import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
-import { FieldPath } from "../../../../menus/IMenu";
-import { FormActionRef } from "../../../../forms/FormAction";
 import T from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName, getHid } from "../../../../../utils/helper";
@@ -21,10 +21,10 @@ type Props = {
 
 export default function ReferenceSelectionForm (props: Props) {
     const { formId , handleClose, onChange, contentId} = props;
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
     const actionRef = useRef<FormActionRef>(null);
 
-    const {data: configuration} = useConfiguration<IFormResponse>('/forms/' + formId);
+    const {data: configuration} = useConfiguration<IForm>('/forms/' + formId);
     const {data: entity} = useConfiguration<IEntity>(configuration ? '/entities/' + getHid(configuration.entity) : undefined);
     const {data: loadedValues} = useContentById(contentId);
 
@@ -67,10 +67,10 @@ export default function ReferenceSelectionForm (props: Props) {
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
-                                    notify({type: "NEW", notification: {
+                                    notify({
                                         title: entity.label,
                                         message: `Saved a new entry`,
-                                    }})
+                                    })
                                 }
 
                                 // update content
@@ -79,10 +79,10 @@ export default function ReferenceSelectionForm (props: Props) {
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
-                                    notify({type: "NEW", notification: {
+                                    notify({
                                         title: entity.label,
                                         message: `Updated data`,
-                                    }})
+                                    })
                                 }
                             } catch (e: any) {
                                 if (e.response.data.name === "ValidationError") {
@@ -98,12 +98,6 @@ export default function ReferenceSelectionForm (props: Props) {
                                     });
                                     throw e;
                                 }
-
-                                notify({type: "NEW", notification: {
-                                    severity: "error",
-                                    title: `Could not save ${entity.label}`,
-                                    message: e.message,
-                                }})
 
                                 throw e;
                             }

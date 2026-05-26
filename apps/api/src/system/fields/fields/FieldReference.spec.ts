@@ -1,13 +1,14 @@
-import ConfigurationGenerator from '../../../../test/ConfigurationGenerator';
-import TestSetup from '../../../../test/TestSetup';
-import Content from '../../content/Content';
-import ContentSchema from '../../content/ContentSchema';
-import ContentService from '../../content/ContentService';
-import { generateNewId } from '../../utils/idProvider/IdProvider';
-import { IValues } from '../BaseCollection';
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldReference, { IFieldReference } from './FieldReference';
-import ReferenceValue from './ReferenceValue';
+import { jest } from '@jest/globals';
+import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
+import TestSetup from '../../../../test/TestSetup.js';
+import Content from '../../content/Content.js';
+import ContentSchema from '../../content/ContentSchema.js';
+import ContentService from '../../content/ContentService.js';
+import { generateNewId } from '../../utils/idProvider/IdProvider.js';
+import type { IValues } from '../BaseCollection.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldReference, { type IFieldReference } from './FieldReference.js';
+import ReferenceValue from './ReferenceValue.js';
 
 describe('FieldReference Tests', () => {
     const mockId = generateNewId('Entity').toString();
@@ -76,7 +77,7 @@ describe('FieldReference Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error on empty data', async () => {
@@ -84,7 +85,7 @@ describe('FieldReference Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should protect the fields value on update', async () => {

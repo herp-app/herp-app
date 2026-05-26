@@ -1,8 +1,8 @@
-import { useNotificationDispatch } from "../components/notifications/NotificationContext";
-import { IQuery, IValues } from "../app/IApp";
-import { QueryKey, QueryObserverResult, RefetchOptions, useQuery, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
-import queryErrorNotification, { ErrorResponse } from "./queryErrorNotification";
-import { useDataContext } from "../app/dataContext/DataContext";
+import type { QueryKey, QueryObserverResult, RefetchOptions, UseQueryOptions, UseQueryResult } from "@tanstack/react-query";
+import type { ErrorResponse } from "./queryErrorNotification";
+import type { IQuery, IValues } from "herp-types";
+import { useQuery } from "@tanstack/react-query";
+import { useDataContextHid } from "../app/dataContext/DataContext";
 import getFetchPathById from "./getFetchPathById";
 
 /**
@@ -13,8 +13,7 @@ import getFetchPathById from "./getFetchPathById";
  * @param {string} contentId The id of the content. E.q.: Content__system__users.627cd741d0872e395735d841 or just Content_system_roles
  */
 export default function useContentById<R extends IValues = IValues>(contentId?: string, query?: Pick<IQuery, "populateLevel" | "populate">, options?: Omit<UseQueryOptions<R, ErrorResponse, R, QueryKey>, "queryKey">): UseQueryResult<R, ErrorResponse> {
-    const notify = useNotificationDispatch();
-    const {_hid: contextId} = useDataContext();
+    const contextId = useDataContextHid();
     let queryString: Array<string> = [];
     const [contentType] = contentId ? contentId?.split(".") : [undefined, undefined];
     const referenceType = contentType ? contentType.split("__") : undefined;
@@ -44,11 +43,6 @@ export default function useContentById<R extends IValues = IValues>(contentId?: 
         },
         ...options,
     });
-
-    if (queryState.error) {
-        const notification = queryErrorNotification(queryState.error);
-        notify({type: "NEW", notification});
-    }
 
     const refetch: (options?: (RefetchOptions) | undefined) => Promise<QueryObserverResult<R, ErrorResponse>> = (options) => {
         if (!!contentId) {

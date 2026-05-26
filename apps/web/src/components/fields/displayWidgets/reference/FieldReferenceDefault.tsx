@@ -1,64 +1,89 @@
-import { Typography } from '@mui/material';
-import { Skeleton } from '@mui/material';
+import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
-import { IValues } from '../../../../app/IApp';
+import { get as lodashGet } from 'lodash';
+import { resolveDetailed, hasExpressions, type ResolverContext } from 'herp-expressions';
 import { getHid, getLabel } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
-import T from '../../../translation/Translation';
-import { FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldReference } from '../../types/IFieldReference';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
     labelField?: string;
     variant?: FieldDisplayVariant;
+    /** Optional herp-expressions template authored in the widget config.
+     *  When set and resolvable, replaces the `labelField` lookup with the
+     *  resolved string. Pills reference the linked entity's fields under
+     *  the `field` context key (e.g. `{{context(field:./name;)}}`). */
+    template?: string;
 }
 
 function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const variant = widget?.configuration?.variant ? widget.configuration.variant : "default";
-    
-    let contentUrl = undefined; 
-    if (field.reference.type.startsWith("Content__") && value) {
-        const referenceType = field.reference.type.split("__");
-        contentUrl = referenceType[0] === "Content"  && referenceType.length === 3 ? `/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}` : undefined;
+    const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
+    const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
+    const labelMode = resolveDisplayLabel(widget, display);
+
+    let contentUrl: string | undefined;
+    if (field.reference.type.startsWith('Content__') && value) {
+        const referenceType = field.reference.type.split('__');
+        contentUrl = referenceType[0] === 'Content' && referenceType.length === 3
+            ? `/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`
+            : undefined;
     }
-    if (field.reference.type.startsWith("Entity") && value) {
+    if (field.reference.type.startsWith('Entity') && value) {
         contentUrl = `/entities/${getHid(value)}`;
     }
-    if (field.reference.type.startsWith("Bundle") && value) {
+    if (field.reference.type.startsWith('Bundle') && value) {
         contentUrl = `/bundles/${getHid(value)}`;
     }
 
+    const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
 
-    const {data: content, isLoading} = useConfiguration<IValues>(contentUrl, {staleTime: 1000 * 60 * 5});
+    const template = widget?.configuration?.template;
+    const templateOutput = useMemo<string | null>(() => {
+        if (!template || !hasExpressions(template)) return null;
+        if (!content) return null;
+        const resolverContext: ResolverContext = {
+            resolvePath(contextKey, path) {
+                if (contextKey !== 'field') return undefined;
+                const normalized = path.replace(/^\.?\//, '').replace(/\//g, '.');
+                if (!normalized) return content;
+                return lodashGet(content, normalized);
+            },
+        };
+        const result = resolveDetailed(template, resolverContext);
+        return typeof result.value === 'string' ? result.value : String(result.value ?? '');
+    }, [template, content]);
 
     const referenceLabel = useMemo(() => {
-        const item = content;
-        if (!item) {
-            return "Please set label";
-        }
-        return getLabel(item, widget?.configuration?.labelField);
-    }, [content, widget?.configuration?.labelField]);
+        if (templateOutput !== null) return templateOutput;
+        if (!content) return '';
+        return getLabel(content, widget?.configuration?.labelField);
+    }, [templateOutput, content, widget?.configuration?.labelField]);
 
-    if (!value) {
-        return null;
+    const hasValue = !!value && !!referenceLabel;
+
+    if (value && isLoading) {
+        return <Skeleton variant="circular" width={40} height={40} />;
     }
 
-    if (isLoading) {
-        return <Skeleton variant="circular" width={40} height={40}/>;
-    }
-
-    return <div>
-        <HtmlComment text="Display Widget: FieldReferenceDefault " />
-        <Typography 
-            variant={variant === "default" ? "body1" : variant}
-        >
-            {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><strong><T>{field.label}</T>: </strong></>}
-            {String(referenceLabel)}
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldReferenceDefault " />
+            <FieldDisplayLabel
+                field={field}
+                hasValue={hasValue}
+                mode={labelMode}
+                inlineVariant={effectiveVariant}
+            >
+                <Typography variant={effectiveVariant} component="span">
+                    {String(referenceLabel)}
+                </Typography>
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldReferenceDefault;

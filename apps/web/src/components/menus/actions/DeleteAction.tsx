@@ -10,7 +10,8 @@ import T from '../../translation/Translation';
 import { getLabel } from '../../../utils/helper';
 import axios from 'axios';
 import Config from '../../../Config';
-import { useNotificationDispatch } from '../../notifications/NotificationContext';
+import { useSetAtom } from 'jotai';
+import { addNotificationAtom } from '../../notifications/NotificationContext';
 
 type Props = {
 }
@@ -18,7 +19,7 @@ type Props = {
 export default function ActionDelete(props: Props) {
     const data = useDataContextById("delete");
     const dataContextClear = useDataContextClear("delete");
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
 
 
     if (!data) {
@@ -37,17 +38,13 @@ export default function ActionDelete(props: Props) {
       if (hidType.startsWith("Content")) {
           const [, bundle, entity] = hidType.split("__");
             axios.delete(`${Config.backend_uri}/content/${bundle}/${entity}/${contentId}`).then(() => {
-                notify({type: "NEW", notification: {
+                notify({
                     title: getLabel(data),
                     message: `Deleted data`,
-                }})
+                })
                 dataContextClear();
             }).catch((e) => {
-                notify({type: "NEW", notification: {
-                    severity: "error",
-                    title: `Could not save ${getLabel(data)}`,
-                    message: e.message,
-                }})
+                console.log("ERR", e);
                 dataContextClear();
             });
       }

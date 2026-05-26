@@ -1,12 +1,12 @@
-import * as _ from "lodash";
-import Form, { IForm } from "./Form";
-
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import FieldString from "../fields/fields/FieldString";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import _ from 'lodash';
+import type { IValues } from "../fields/BaseCollection.js";
+import Form from "./Form.js";
+import type { IForm } from "./Form.js";
+import Schema from "../schemas/Schema.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
  * A Schema that handles Forms
@@ -22,7 +22,8 @@ export default class FormSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
-        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "form" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
         

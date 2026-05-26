@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import FastifyCookie from "@fastify/cookie";
-import * as Configs from '../../../serverconfig';
+import * as Configs from '../../../serverconfig/index.js';
 
 
 export function pluginCookie(fastify: FastifyInstance) {

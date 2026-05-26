@@ -1,16 +1,18 @@
-import Context, { IContext } from "./Context";
-import ContextSchema from "./ContextSchema";
-import * as _ from 'lodash';
-import SchemaService from "../schemas/SchemaService";
-import Filter, { IFilter } from "../filters/Filter";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IContext } from "./Context.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import type { ResolverContext } from "herp-expressions";
+import _ from 'lodash';
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
+import { getConfigurationValues } from "../../serverconfig/index.js";
+import IndexProvider from "../utils/indexProvider/index.js";
+import ContextDocument from "./ContextDocument.js";
 
 class ContextService {
     private static instance: ContextService;
 
-    private _contexts: Array<Context> = [];
+    private _contexts: Map<string, ContextDocument> = new Map();
 
     public static getInstance(): ContextService {
         if (!ContextService.instance) {
@@ -27,90 +29,68 @@ class ContextService {
     }
 
     /**
-     * Creates a new context
-     *
-     * @param {IContext} contextConfiguration
-     * @return {*}  {Promise<Context>}
-     * @memberof ContextService
+     * Creates a new context as a SharedDocument
      */
-    public async createContext(contextConfiguration: IContext): Promise<Context> {
-        const schema = SchemaService.getInstance().getSchema("context");
-        const newContext = schema.build(contextConfiguration);
-
-        const existingContextArrayIndex = this._contexts.findIndex(context => context._hid === contextConfiguration._hid); // _hid property has to be unique
-
-        if (existingContextArrayIndex < 0) {
-            this._contexts.push(newContext);
-
-            return newContext;
-        } else {
-            throw new Error(`The Context ${newContext._hid} can not be created. The context already exists.`);
+    public createContext(name: string): ContextDocument {
+        if (this._contexts.has(name)) {
+            return this._contexts.get(name);
         }
+
+        const doc = new ContextDocument(name);
+
+        doc.onDelete(() => {
+            this._contexts.delete(name);
+        });
+
+        this._contexts.set(name, doc);
+        return doc;
     }
 
     /**
      * Removes a context by id
-     *
-     * @param {string} id
-     * @return {*}  {Promise<Context>}
-     * @memberof ContextService
      */
-    public async clearContext(id: string): Promise<Context> {
-        const index = this._contexts.findIndex(context => context._hid.toString() === id);
-        if (index >= 0) {
-            let context = this._contexts[index];
-            this._contexts.splice(index, 1);
-            return context;
+    public clearContext(id: string) {
+        const doc = this._contexts.get(id);
+        if (doc) {
+            doc.delete();
         }
+    }
+
+    /**
+     * Returns a context by id
+     */
+    getContextById(id: string): ContextDocument | undefined {
+        return this._contexts.get(id);
     }
 
 
     /**
-     * Updates an existing context
-     *
-     * @param {IContext} contextConfiguration
-     * @return {*}  {Promise<Context>}
-     * @memberof ContextService
+     * Returns the system-level ResolverContext with date and server configuration.
+     * Decoupled from Schema so any caller can use it for expression resolution.
      */
-    public async updateContext(id: string, contextConfiguration: IContext): Promise<Context> {
-
-        const existingContextArrayIndex = this._contexts.findIndex(context => context._hid.toString() === id); // name property has to be unique
-
-        if (existingContextArrayIndex >= 0) {
-            this._contexts[existingContextArrayIndex] = this._contexts[existingContextArrayIndex].schema.build(contextConfiguration, this._contexts[existingContextArrayIndex].values);
-
-            return this._contexts[existingContextArrayIndex];
-        } else {
-            throw new Error(`The Context ${contextConfiguration.name} with the id ${id} does not exist.`);
-        }
+    getSystemResolverContext(): ResolverContext {
+        return {
+            currentDate: new Date(),
+            serverConfig: getConfigurationValues() as Record<string, unknown>,
+            indexResolver: (indexName: string): number => {
+                IndexProvider.registerIndex(indexName);
+                return IndexProvider.indexUp(indexName).value;
+            },
+        };
     }
-
-
-
-    /**
-     * Returns a contexts with a specific id
-     *
-     * @return {*}  {Array<Context>}
-     * @memberof ContextService
-     */
-    getContextById(id: string): Context {
-        return this._contexts.find(context => context._hid.toString() === id);
-    }
-
 
     /**
      * Returns all available contexts
-     *
-     * @return {*}  {Array<Context>}
-     * @memberof ContextService
      */
-    getContexts(args?: { 
-        limit?: number; 
-        skip?: number; 
-        sort?: IListSort; 
-        filter?: Filter,  
-    }): IListResponse<Context> {
-        if (args) {        
+    getContexts(args?: {
+        limit?: number;
+        skip?: number;
+        sort?: IListSort;
+        filter?: Filter,
+    }): IListResponse<ContextDocument> {
+        const allContexts = Array.from(this._contexts.values());
+
+        if (args) {
             const queryParams = buildQueryParameters({
                 limit: args.limit,
                 skip: args.skip,
@@ -118,27 +98,27 @@ class ContextService {
                 filter: args.filter,
             });
 
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
-            const contextsRaw = this._contexts.map(c => c.getValuesSave());
-            let cursor = query.find(contextsRaw);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
+            const contextsRaw = allContexts.map(c => c.document);
+            let cursor = query.find<IContext>(contextsRaw);
             const count = query.find(contextsRaw).count();
-            
+
             cursor.sort(queryParams.sort)
             .skip(queryParams.skip)
             .limit(queryParams.limit);
-            
-            const list = cursor.all() as Array<Context>;
+
+            const list = cursor.all();
 
             return {
-                data: _.intersectionWith(this._contexts, list, (a, b) => a._hid.toString() === b._hid.toString()),
+                data: _.intersectionWith(allContexts, list, (a, b) => a.name === (b as IContext)._hid?.toString()),
                 length: count,
             };
         }
 
         return {
-            data: this._contexts,
-            length: this._contexts.length,
+            data: allContexts,
+            length: allContexts.length,
         };
     }
 }

@@ -1,25 +1,19 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import EntitySchema from "./EntitySchema";
-import { ISchema } from "../schemas/ISchema";
-import ReferenceValue from "../fields/fields/ReferenceValue";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { IEntity as IEntityBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import EntitySchema from "./EntitySchema.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
 
-export interface IEntity extends IValues {
-    type: "entity";
+export interface IEntity extends OverrideKeys<IEntityBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     fields: {[key: string]: ReferenceValue};
-}
+}> {}
 
-export interface IEntityPopulated extends IValues {
-    type: "entity";
+export interface IEntityPopulated extends OverrideKeys<IEntityBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     fields: ISchema;
-}
+}> {}
 
 /**
  * An entity that contains data and the schema
@@ -35,8 +29,9 @@ export default class Entity extends BaseCollection {
     public readonly label: string;
     public readonly description: string;
     public readonly fields: IEntity["fields"];
-    protected _schema: EntitySchema;
-    protected _values: IEntity;
+    declare protected _schema: EntitySchema;
+    declare protected _values: IEntity;
+    
     public get values(): IEntity {
         return this._values;
     }

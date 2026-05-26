@@ -1,24 +1,19 @@
-import BaseCollection, { IValues } from "../../../fields/BaseCollection";
-import { ISchema } from "../../../schemas/ISchema";
-import NodeTypeMetaSchema from "./NodeTypeMetaSchema";
+import type { INodeTypeMeta as INodeTypeMetaBase, NodeMetaType } from "herp-types";
+import type { ISchema } from "../../../schemas/ISchema.js";
+import type { OverrideKeys } from "../../../utils/TypescriptHelpers.js";
+import type ReferenceValue from "../../../fields/fields/ReferenceValue.js";
+import BaseCollection from "../../../fields/BaseCollection.js";
+import NodeTypeMetaSchema from "./NodeTypeMetaSchema.js";
 
-export type NodeMetaType = 'trigger' | 'action' | 'input' | 'output' | 'microservice' | 'utility';
 
-export interface INodeTypeMeta extends IValues {
-    _hid: string;
-    type: 'nodeTypeMeta';
-    bundle: string;
-    name: string;
-    label: string;
-    nodeType: NodeMetaType;
-    configurationSchema?: ISchema;
-    inputs?: NodeTypePort;
-    outputs?: NodeTypePort;
-}
 
-export interface NodeTypePort {
-    [key: string]: ISchema;
-}
+export interface INodeTypeMeta extends OverrideKeys<INodeTypeMetaBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    configurationSchema: ISchema;
+    staticInputs?: ISchema;
+    staticOutputs?: ISchema;
+}> {}
+
 
 /**
  * A NodeTypeMeta that contains data and the schema
@@ -28,8 +23,8 @@ export interface NodeTypePort {
  * @extends {BaseCollection}
  */
 export default class NodeTypeMeta extends BaseCollection {
-    protected _schema: NodeTypeMetaSchema;
-    protected _values: INodeTypeMeta;
+    declare protected _schema: NodeTypeMetaSchema;
+    declare protected _values: INodeTypeMeta;
     public get values(): INodeTypeMeta {
         return this._values;
     }
@@ -39,8 +34,8 @@ export default class NodeTypeMeta extends BaseCollection {
     public readonly name: string;
     public readonly label: string;
     public readonly configurationSchema: ISchema;
-    public readonly inputs: INodeTypeMeta['inputs'];
-    public readonly outputs: INodeTypeMeta['outputs'];
+    public readonly staticInputs: INodeTypeMeta['staticInputs'];
+    public readonly staticOutputs: INodeTypeMeta['staticOutputs'];
     public readonly nodeType: NodeMetaType;
 
     constructor(values: INodeTypeMeta) {
@@ -49,8 +44,8 @@ export default class NodeTypeMeta extends BaseCollection {
         this.name = this.values.name;
         this.label = this.values.label;
         this.configurationSchema = this.values.configurationSchema;
-        this.inputs = this.values.inputs;
-        this.outputs = this.values.outputs;
+        this.staticInputs = this.values.staticInputs;
+        this.staticOutputs = this.values.staticOutputs;
         this.nodeType = this.values.nodeType;
     }
 

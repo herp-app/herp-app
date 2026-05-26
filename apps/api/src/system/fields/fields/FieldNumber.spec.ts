@@ -1,5 +1,5 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldNumber, { IFieldNumber } from "./FieldNumber";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldNumber, { type IFieldNumber } from "./FieldNumber.js";
 
 describe("FieldNumber Tests", () => {
 
@@ -57,7 +57,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
 
@@ -66,7 +66,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
 
@@ -93,6 +93,7 @@ name: "test",
         const field = new FieldNumber({
             ...fieldConfiguration,
             options: {
+                _hid: "",
                 max: 10,
                 min: -2,
             }
@@ -107,6 +108,7 @@ name: "test",
         const field = new FieldNumber({
             ...fieldConfiguration,
             options: {
+                _hid: "",
                 max: 10,
                 min: -2,
             }
@@ -114,11 +116,11 @@ name: "test",
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, 30);
-        }).toThrowError();
+        }).toThrow();
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, -30);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should validate forbidden field as undefined", async () => {

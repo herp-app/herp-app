@@ -1,4 +1,4 @@
-import { IView, IViewProps } from "../IView"
+import type { IView, IViewProps } from 'herp-types';
 import Table from '@mui/material/Table';
 import TableContainer from '@mui/material/TableContainer';
 import ViewTableBody from "./ViewTableBody";
@@ -15,9 +15,16 @@ type Props = {
 export default function ViewTable(props: Props) {
     const {view} = props;
 
-    if (!view.viewType.table) {
+    if (!view.viewType?.table) {
         return <>Error: This view is not a table</>
     }
+
+    // Block-level settings (`disableFilter` / `disableSorting` /
+    // `disablePagination`) are optional; absent reads as "feature
+    // enabled" so existing ymls keep their current behaviour.
+    const settings = view.viewType.table.settings ?? {};
+    const showFilter = !!view.filterSchema && !settings.disableFilter;
+    const showPagination = !settings.disablePagination;
 
     return <Box
         sx={{
@@ -26,15 +33,15 @@ export default function ViewTable(props: Props) {
             height: "100%",
         }}
     >
-        {view.filterSchema && <ViewTableFilter filterSchema={view.filterSchema} />}
+        {showFilter && <ViewTableFilter filterSchema={view.filterSchema!} />}
         <TableContainer sx={{flexGrow: 1}}>
             <Table stickyHeader sx={{minWidth: 650}} aria-label="simple table">
                 <ViewTableHead table={view.viewType.table} {...props} />
                 <ViewTableBody table={view.viewType.table} {...props} />
             </Table>
         </TableContainer>
-        <Box>
+        {showPagination && <Box>
             <ViewTablePagination />
-        </Box>
+        </Box>}
     </Box>
 }

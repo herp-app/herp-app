@@ -1,8 +1,7 @@
-import { FastifyInstance } from "fastify";
-import Joi = require("joi");
-import ContentResolver from "../../../resolvers/ContentResolver";
-import { IContent } from "../../../system/content/Content";
-import { IFilter } from "../../../system/filters/Filter";
+import type { FastifyInstance } from "fastify";
+import type { IContent } from "../../../system/content/Content.js";
+import Joi from "joi";
+import ContentResolver from "../../../resolvers/ContentResolver.js";
 
 export function routeContent(fastify: FastifyInstance) {
     // Login
@@ -19,16 +18,24 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
             },
             querystring: {
-                populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                populateLevel: { type: "number" },
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string"},
+                type: 'object',
+                properties: {
+                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                    populateLevel: { type: "number" },
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string"},
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -49,15 +56,16 @@ export function routeContent(fastify: FastifyInstance) {
             }
             
             const contents = await ContentResolver.getInstance().findContent({
-                user: request.User, 
-                bundle: request.params.bundleName, 
-                entity: request.params.entityName, 
-                populate, 
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+                populate,
                 populateLevel,
-                limit, 
-                skip, 
+                limit,
+                skip,
                 sort: sort.value,
                 filter,
+                tenant: request.tenant,
             });
             
             reply.status(200).send({
@@ -83,23 +91,32 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
             querystring: {
-                populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
-                populateLevel: { type: "number" },
+                type: 'object',
+                properties: {
+                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                    populateLevel: { type: "number" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
             const populate = request.query.populate ? Array.isArray(request.query.populate) ? request.query.populate : [request.query.populate] : undefined;
             const populateLevel = request.query.populateLevel ? request.query.populateLevel : undefined;
             const content = await ContentResolver.getInstance().getContentById({
-                user: request.User,  
-                bundle: request.params.bundleName, 
-                entity: request.params.entityName, 
-                id: request.params.id, 
+                user: request.User,
+                bundle: request.params.bundleName,
+                entity: request.params.entityName,
+                id: request.params.id,
+                tenant: request.tenant,
                 populate,
                 populateLevel,
             });
@@ -120,13 +137,17 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
             },
             body: {},
         },
         handler: async function (request, reply) {
-            const content = await ContentResolver.getInstance().createContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, content: request.body as IContent});
+            const content = await ContentResolver.getInstance().createContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, content: request.body as IContent, tenant: request.tenant});
             reply.status(200).send(content);
         }
     });
@@ -145,14 +166,18 @@ export function routeContent(fastify: FastifyInstance) {
                 }
               ],
               params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
-                id: { type: "string"}
-              }
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const content = await ContentResolver.getInstance().updateContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, content: request.body as Partial<IContent>});
+                const content = await ContentResolver.getInstance().updateContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, content: request.body as Partial<IContent>, tenant: request.tenant});
                 reply.status(200).send(content);
             }
         }
@@ -172,15 +197,46 @@ export function routeContent(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundleName: { type: "string"},
-                entityName: { type: "string"},
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
-            const content = await ContentResolver.getInstance().deleteContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id});
+            const content = await ContentResolver.getInstance().deleteContent({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName, id: request.params.id, tenant: request.tenant});
             reply.status(200).send(content);
         }
     });
-    
+
+    fastify.route<{Params: { bundleName: string; entityName: string; }}>({
+        method: 'GET',
+        url: '/api/content/:bundleName/:entityName/filter-schema',
+        schema: {
+            description: 'Get the filter schema for a content type',
+            tags: ['content'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const filterSchema = await ContentResolver.getInstance().getFilterSchema({user: request.User, bundle: request.params.bundleName, entity: request.params.entityName});
+            reply.status(200).send(filterSchema);
+        }
+    });
+
 }

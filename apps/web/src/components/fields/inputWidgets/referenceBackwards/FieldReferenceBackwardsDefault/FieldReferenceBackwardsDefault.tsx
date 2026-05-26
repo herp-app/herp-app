@@ -1,13 +1,12 @@
-import { useFormState } from "../../../../forms/formContext/FormContext";
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../../IFields";
-import { IFieldMultiple } from "../../../types/IFieldMultiple";
-import { IFieldReferenceBackwards } from "../../../types/IFieldReferenceBackwards";
+import type { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget } from "herp-types";
+import type { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceBackwardsViewForm";
+import { useFormConfiguration } from "../../../../forms/formContext/FormContext";
 import FieldReferenceBackwardsSearchMultipleSelect from "./FieldReferenceBackwardsSearchMultipleSelect";
-import FieldReferenceBackwardsViewForm, { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceBackwardsViewForm";
+import FieldReferenceBackwardsViewForm from "./FieldReferenceBackwardsViewForm";
 
 
 function FieldReferenceBackwardsDefault(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
-    const {formConfiguration: {mode}} = useFormState();
+    const { mode } = useFormConfiguration();
 
     if (mode === "search") {
         return <FieldReferenceBackwardsSearchMultipleSelect {...props} />

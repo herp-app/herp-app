@@ -1,10 +1,12 @@
-import * as _ from 'lodash';
-import Schema from '../schemas/Schema';
-import FieldReference from '../fields/fields/FieldReference';
-import SystemConfigurationService from '../configurations/SystemConfigurationService';
-import FieldService from '../fields/FieldService';
-import FieldKeyValue from '../fields/fields/FieldKeyValue';
-import Context, { IContext } from './Context';
+import type { IContext } from './Context.js';
+import _ from 'lodash';
+import Schema from '../schemas/Schema.js';
+import FieldReference from '../fields/fields/FieldReference.js';
+import SystemConfigurationService from '../configurations/SystemConfigurationService.js';
+import FieldService from '../fields/FieldService.js';
+import FieldKeyValue from '../fields/fields/FieldKeyValue.js';
+import Context from './Context.js';
+import FieldBoolean from '../fields/fields/FieldBoolean.js';
 
 /**
  * A Schema that handles Jobs
@@ -28,6 +30,20 @@ export default class ContextSchema extends Schema {
                 reference: {
                     type: "Content__system__users",
                 }
+            }),
+        );
+
+        this.setField(
+            'root',
+            new FieldBoolean({
+                type: 'field',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: 'boolean',
+                name: 'root',
+                label: 'Is Root',
+                description: "A root context means that it is the first level of the hierarchy. It can not have a parent context.",
+                defaultValue: false,
+                optional: true,
             }),
         );
 
@@ -57,7 +73,7 @@ export default class ContextSchema extends Schema {
                         schema: {
                             type: 'field',
                             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                            fieldType: 'schema',
+                            fieldType: 'unknown',
                             name: 'schema',
                             label: 'Schema',
                             optional: true,
@@ -68,25 +84,25 @@ export default class ContextSchema extends Schema {
         );
 
 
-        this.setField(
-            'createdBy',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdBy')),
-        );
+        // this.setField(
+        //     'createdBy',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdBy')),
+        // );
 
-        this.setField(
-            'createdAt',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdAt')),
-        );
+        // this.setField(
+        //     'createdAt',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'createdAt')),
+        // );
 
-        this.setField(
-            'updatedBy',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedBy')),
-        );
+        // this.setField(
+        //     'updatedBy',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedBy')),
+        // );
 
-        this.setField(
-            'updatedAt',
-            FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedAt')),
-        );
+        // this.setField(
+        //     'updatedAt',
+        //     FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid('field', 'system', 'updatedAt')),
+        // );
     }
 
     /**

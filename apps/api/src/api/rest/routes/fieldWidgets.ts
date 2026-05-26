@@ -1,8 +1,7 @@
-import { FastifyInstance } from "fastify";
-import FieldWidgetResolver from "../../../resolvers/FieldWidgetResolver";
-
-import { IFieldWidget } from "../../../system/fieldWidgets/FieldWidget";
-import { buildQueryParameters } from "../../../system/utils/query/QueryUtils";
+import type { FastifyInstance } from "fastify";
+import type { IFieldWidget } from "../../../system/fieldWidgets/FieldWidget.js";
+import FieldWidgetResolver from "../../../resolvers/FieldWidgetResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeFieldWidgets(fastify: FastifyInstance) {
 
@@ -21,10 +20,14 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
                 }
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -63,7 +66,11 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -87,10 +94,14 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
                 }
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -129,7 +140,11 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -152,7 +167,7 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const field = await FieldWidgetResolver.getInstance().createFieldWidget({...request.body as IFieldWidget, type: "fieldWidget"}, request.User);
+            const field = await FieldWidgetResolver.getInstance().createFieldWidget({...request.body as IFieldWidget, type: "fieldWidget"}, request.User, 'rest-api');
             reply.status(200).send(field);
         }
     });
@@ -169,18 +184,50 @@ export function routeFieldWidgets(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const field = await FieldWidgetResolver.getInstance().updateFieldWidget(request.params.id, request.body as Partial<IFieldWidget>, request.User);
+                const field = await FieldWidgetResolver.getInstance().updateFieldWidget(request.params.id, request.body as Partial<IFieldWidget>, request.User, 'rest-api');
                 reply.status(200).send(field);
             }
         }
     });
 
-    
+
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'DELETE',
+        url: '/api/fieldWidgets/:id',
+        schema: {
+            description: 'Delete a field widget',
+            tags: ['fields'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            await FieldWidgetResolver.getInstance().deleteFieldWidget(request.params.id, request.User, 'rest-api');
+            reply.status(200).send({ success: true });
+        }
+    });
+
+
 }

@@ -1,16 +1,12 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { FieldPosition } from "../schemas/ISchema";
-import PermissionSchema from "./PermissionSchema";
+import type { IPermission as IPermissionBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import PermissionSchema from "./PermissionSchema.js";
 
 
-export interface IPermission extends IValues {
-    label: string;
-    type: "allow" | "disallow";
-    schema: string;
-    fields?: Array<FieldPosition>;
-    filter?: string;
-    actions: Array<string>;
-}
+export interface IPermission extends OverrideKeys<IPermissionBase, {
+}> {}
+
 
 
 /**
@@ -25,11 +21,11 @@ export default class Permission extends BaseCollection {
     public readonly schemaName: IPermission["schema"];
     public readonly fields: IPermission["fields"];
     public readonly actions: IPermission["actions"];
-    public readonly _values: IPermission;
+    declare public readonly _values: IPermission;
     public get values(): IPermission {
         return this._values;
     }
-    protected _schema: PermissionSchema;
+    declare protected _schema: PermissionSchema;
 
     constructor(values: IPermission, schema: PermissionSchema) {
         super(values, schema);

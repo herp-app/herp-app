@@ -1,16 +1,14 @@
-import { FastifyInstance } from "fastify";
-import LayoutResolver from "../../../resolvers/LayoutResolver";
-import { ILayout } from "../../../system/layout/Layout";
+import type { FastifyInstance } from "fastify";
+import type { ILayout } from "../../../system/layout/Layout.js";
+import LayoutResolver from "../../../resolvers/LayoutResolver.js";
 
 export function routeLayouts(fastify: FastifyInstance) {
 
-
-    // Layout
     fastify.route({
         method: 'GET',
         url: '/api/layouts',
         schema: {
-            description: 'Get all layouts',
+            description: 'Get all layout',
             tags: ['layouts'],
             response: 200,
             security: [
@@ -30,7 +28,7 @@ export function routeLayouts(fastify: FastifyInstance) {
         method: 'GET',
         url: '/api/layouts/:id',
         schema: {
-            description: 'Get an layout by id',
+            description: 'Get a layout by id',
             tags: ['layouts'],
             response: 200,
             security: [
@@ -39,7 +37,11 @@ export function routeLayouts(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -52,7 +54,7 @@ export function routeLayouts(fastify: FastifyInstance) {
         method: 'POST',
         url: '/api/layouts',
         schema: {
-            description: 'Create an layout',
+            description: 'Create a layout',
             tags: ['layouts'],
             response: 200,
             security: [
@@ -62,7 +64,7 @@ export function routeLayouts(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const layout = await LayoutResolver.getInstance().createLayout({...request.body as ILayout, type: "layout", _hid: undefined}, request.User);
+            const layout = await LayoutResolver.getInstance().createLayout({...request.body as ILayout, type: "layout", _hid: undefined}, request.User, 'rest-api');
             reply.status(200).send(layout);
         }
     });
@@ -72,33 +74,35 @@ export function routeLayouts(fastify: FastifyInstance) {
         method: 'PUT',
         url: '/api/layouts/:id',
         schema: {
-            description: 'Update an layout',
+            description: 'Update a layout',
             tags: ['layouts'],
             response: 200,
             security: [
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const layout = await LayoutResolver.getInstance().updateLayout(request.params.id, request.body as Partial<ILayout>, request.User);
+                const layout = await LayoutResolver.getInstance().updateLayout(request.params.id, request.body as Partial<ILayout>, request.User, 'rest-api');
                 reply.status(200).send(layout);
             }
         }
     });
 
-    // LayoutEmbedded
-
     fastify.route({
         method: 'GET',
         url: '/api/layouts/embedded',
         schema: {
-            description: 'Get all layout embedded',
+            description: 'Get all embedded layouts',
             tags: ['layouts'],
             response: 200,
             security: [
@@ -108,17 +112,16 @@ export function routeLayouts(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const embedded = await LayoutResolver.getInstance().getLayoutEmbedded({user: request.User});
+            const embedded = await LayoutResolver.getInstance().getLayoutEmbedded({ user: request.User });
             reply.status(200).send(embedded.data);
         }
     });
-
 
     fastify.route<{Params: { id: string; }}>({
         method: 'GET',
         url: '/api/layouts/embedded/:id',
         schema: {
-            description: 'Get an layout embedded by id',
+            description: 'Get an embedded layout by id',
             tags: ['layouts'],
             response: 200,
             security: [
@@ -127,12 +130,16 @@ export function routeLayouts(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
             const embedded = await LayoutResolver.getInstance().getLayoutEmbeddedById(request.params.id, request.User);
-            reply.status(200).send(embedded);
+            reply.status(200).send(embedded ?? null);
         }
     });
 
@@ -141,7 +148,7 @@ export function routeLayouts(fastify: FastifyInstance) {
         url: '/api/layouts/schema',
         schema: {
             tags: ['layouts'],
-            description: 'Get layouts schema',
+            description: 'Get layout schema',
             response: 200,
             security: [
                 {
@@ -155,5 +162,4 @@ export function routeLayouts(fastify: FastifyInstance) {
         }
     });
 
-    
 }

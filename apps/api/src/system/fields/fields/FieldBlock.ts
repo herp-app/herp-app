@@ -1,32 +1,38 @@
-import * as Joi from 'joi';
-import Field, { IField } from '../Field';
-import Schema from '../../schemas/Schema';
-import { IFieldWithSubFields, ISchema, IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import FieldString from './FieldString';
-import FieldBoolean from './FieldBoolean';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import FieldMultiple from './FieldMultiple';
-import FieldSchema from './FieldSchema';
-import FieldDate from './FieldDate';
-import FieldEnumeration from './FieldEnumeration';
-import FieldNumber from './FieldNumber';
-import FieldPassword from './FieldPassword';
-import FieldSerial from './FieldSerial';
-import { IValues } from '../BaseCollection';
-import FieldHid from './FieldHid';
-import SchemaBase from '../../schemas/SchemaBase';
-import FieldKeyValue from './FieldKeyValue';
-import FieldService from '../FieldService';
-import FieldReference from './FieldReference';
-import FieldReferenceMultiple from './FieldReferenceMultiple';
-import ReferenceValue from './ReferenceValue';
+import type { IFieldWithSubFields, ISchema, IValidationOptions } from '../../schemas/ISchema.js';
+import type { IValues } from '../BaseCollection.js';
+import type { IFieldBlock as IFieldBlockBase } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import Joi from "joi";
+import Field from '../Field.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import FieldString from './FieldString.js';
+import FieldBoolean from './FieldBoolean.js';
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import FieldMultiple from './FieldMultiple.js';
+import FieldSchema from './FieldSchema.js';
+import FieldDate from './FieldDate.js';
+import FieldEnumeration from './FieldEnumeration.js';
+import FieldNumber from './FieldNumber.js';
+import FieldPassword from './FieldPassword.js';
+import FieldSerial from './FieldSerial.js';
+import FieldHid from './FieldHid.js';
+import SchemaBase, { type ISchemaOptions } from '../../schemas/SchemaBase.js';
+import FieldKeyValue from './FieldKeyValue.js';
+import { getFieldServiceInstance } from '../fieldServiceAccessor.js';
+import FieldReference from './FieldReference.js';
+import FieldReferenceMultiple from './FieldReferenceMultiple.js';
+import ReferenceValue from './ReferenceValue.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import Schema from '../../schemas/Schema.js';
 
-export interface IFieldBlock extends IField {
-    defaultValue?: string;
+export interface IFieldBlock extends OverrideKeys<MakeHidOptional<IFieldBlockBase>, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     fields: ISchema;
-}
+}> {}
 
 /**
  * A field for selecting a predefined of fields. It is for the selection box in the browser to select a specific field (e.g. Headline, Text...).
@@ -38,54 +44,71 @@ export interface IFieldBlock extends IField {
 export default class FieldBlock extends Field implements IFieldWithSubFields {
     public readonly storageType = StorageTypes.Object;
 
-    static fieldType = 'block';
-    public readonly defaultValue: string;
+    static fieldType: IFieldBlock["fieldType"] = 'block';
+    static fieldInformation = { label: "Block", description: "A selection box for predefined field sets" };
+
+    declare public readonly defaultValue: IFieldBlock["defaultValue"];
     public readonly _fields: Schema;
+    private readonly _schemaOptions: ISchemaOptions;
 
-    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
-        .keys({
-            fieldType: Joi.string().valid('block').required(),
-            defaultValue: Joi.string().optional(),
-            fields: Joi.object()
-                .required()
-                .keys()
-                .pattern(
-                    /./,
-                    Joi.alternatives(
-                        FieldBoolean.schemaRaw,
-                        FieldDate.schemaRaw,
-                        FieldEnumeration.schemaRaw,
-                        FieldMultiple.schemaRaw,
-                        FieldNumber.schemaRaw,
-                        FieldPassword.schemaRaw,
-                        FieldSchema.schemaRaw,
-                        FieldSerial.schemaRaw,
-                        FieldString.schemaRaw,
-                        FieldHid.schemaRaw,
-                        FieldKeyValue.schemaRaw,
-                        FieldReference.schemaRaw,
-                        FieldReferenceMultiple.schemaRaw,
-                        Joi.string(),
-                        Joi.object().unknown(),
-                        Joi.link('#FieldDocument'),
-                        Joi.link('#FieldBlock'),
-                    ),
-                )
-                .min(1)
-                .required(),
-            unique: Joi.forbidden(),
-        })
-        .id('FieldBlock');
+    private static _schemaRaw: Joi.ObjectSchema | null = null;
+    static get schemaRaw(): Joi.ObjectSchema {
+        if (!FieldBlock._schemaRaw) {
+            FieldBlock._schemaRaw = Field.schemaRaw
+                .keys({
+                    _hid: Joi.string().default(() => new HerpId("Field__block").toString()),
+                    fieldType: Joi.string().valid('block').required(),
+                    defaultValue: Joi.object().optional(),
+                    fields: Joi.object()
+                        .required()
+                        .keys()
+                        .pattern(
+                            /./,
+                            Joi.alternatives(
+                                FieldBoolean.schemaRaw,
+                                FieldDate.schemaRaw,
+                                FieldEnumeration.schemaRaw,
+                                FieldMultiple.schemaRaw,
+                                FieldNumber.schemaRaw,
+                                FieldPassword.schemaRaw,
+                                FieldSchema.schemaRaw,
+                                FieldSerial.schemaRaw,
+                                FieldString.schemaRaw,
+                                FieldHid.schemaRaw,
+                                FieldKeyValue.schemaRaw,
+                                FieldReference.schemaRaw,
+                                FieldReferenceMultiple.schemaRaw,
+                                Joi.string(),
+                                Joi.object().unknown(),
+                                Joi.link('#FieldDocument'),
+                                Joi.link('#FieldBlock'),
+                            ),
+                        )
+                        .min(1)
+                        .required(),
+                    unique: Joi.forbidden(),
+                })
+                .id('FieldBlock');
+        }
+        return FieldBlock._schemaRaw;
+    }
 
-    static schema: SchemaBase = new SchemaStarter("Field__" + FieldBlock.fieldType, FieldBlock.schemaRaw);
+    private static _schema: SchemaBase | null = null;
+    static get schema(): SchemaBase {
+        if (!FieldBlock._schema) {
+            FieldBlock._schema = new SchemaStarter("Field__" + FieldBlock.fieldType, FieldBlock.schemaRaw);
+        }
+        return FieldBlock._schema;
+    }
 
     /**
      * Creates an instance of FieldBlock.
      * @param {IFieldBlock} field configuration of the fields behavior
      * @memberof FieldBlock
      */
-    constructor(field: IFieldBlock) {
+    constructor(field: IFieldBlock, schemaOptions: ISchemaOptions = { generateHid: false }) {
         super(field, FieldBlock.schema);
+        this._schemaOptions = schemaOptions;
 
         try {
             const schemaName = (field._hid + "__fields").replace(/__/g, "_").replace(".", "_");
@@ -99,7 +122,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                     continue;
                 }
 
-                const fieldInstance = FieldService.getInstance().getFieldById(field.fields[fieldName].toString());
+                const fieldInstance = getFieldServiceInstance().getFieldById(field.fields[fieldName].toString());
                 if (!fieldInstance) {
                     throw Error(`The field ${fieldName} with reference to ${field.fields[fieldName].toString()} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }
@@ -107,7 +130,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                 schemaDefinitionToLoad[fieldName] = fieldInstance.values;
             }
  
-            this._fields = new Schema(schemaName).load(schemaDefinitionToLoad);
+            this._fields = new Schema(schemaName, schemaOptions).load(schemaDefinitionToLoad);
         } catch (e) {
             if (e instanceof ValidationError) {
                 throw new ValidationError({
@@ -224,7 +247,6 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
             if (blockKey) {
                 if (!this._fields.fields[blockKey]) {
-                    console.log(this.path);
                     throw new ValidationError({
                         path: this._path, 
                         message: `The block ${blockKey} is not an option.`,
@@ -238,7 +260,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
                     let schema = schemaCache.getSchema(schemaName);
                     if (!schema) {
                         const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                        schema = new Schema(schemaName).load(blockSchema);
+                        schema = new Schema(schemaName, this._schemaOptions).load(blockSchema);
                         schemaCache.setSchema(schema);
                     }
                     output = schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
@@ -246,7 +268,7 @@ export default class FieldBlock extends Field implements IFieldWithSubFields {
 
                 if (!schemaCache) {
                     const blockSchema: ISchema = {[blockKey]: this._fields.getDefinition()[blockKey]};
-                    output = new Schema(schemaName).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                    output = new Schema(schemaName, this._schemaOptions).load(blockSchema).setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
                 }
             }
 

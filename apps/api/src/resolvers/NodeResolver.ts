@@ -1,7 +1,12 @@
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import { INodeTypeMeta } from "../system/workflows/nodes/nodeTypes/NodeTypeMeta";
-import NodeTypeService from "../system/workflows/nodes/nodeTypes/NodeTypeService";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { INodeTypeMeta } from "../system/workflows/nodes/nodeTypes/NodeTypeMeta.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import FilterService from "../system/filters/FilterService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import User from "../system/user/User.js";
+import NodeTypeMeta from "../system/workflows/nodes/nodeTypes/NodeTypeMeta.js";
+import NodeTypeService from "../system/workflows/nodes/nodeTypes/NodeTypeService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read Nodes",
@@ -43,11 +48,32 @@ class NodeResolver {
      * @return {*}  {Promise<Array<IBaseNode>>}
      * @memberof NodeResolver
      */
-    public async getNodes(user: User): Promise<Array<INodeTypeMeta>> {
+    public async getNodes(args: {
+        user: User;
+        filter?: IFilter<INodeTypeMeta>, 
+        limit?: number; 
+        skip?: number; 
+        sort?: IListSort;
+    }): Promise<IListResponse<Partial<INodeTypeMeta>>> {
+        const { user, limit, skip, sort } = args;
         const roles = await user.getRoles();
-        PermissionService.getInstance().checkPermission(permissionRead, roles);
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
-        return NodeTypeService.getInstance().getAllNodeTypes()?.map((node) => node.getValuesSave() as INodeTypeMeta);
+        const schema = SchemaService.getInstance().getSchema("nodeTypeMeta");
+        const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
+        const filterMask: IFilter = {
+            ...args.filter ? args.filter : {},
+            ...permissionFilterAddition,
+        };
+        const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
+
+
+        const nodeTypes = NodeTypeService.getInstance().getAllNodeTypesMeta({skip, limit, sort, filter});
+
+        return {
+            data: permissionReadChecker.applyPermissionOnContents<INodeTypeMeta, NodeTypeMeta>(nodeTypes.data),
+            length: nodeTypes.length,
+        };
     }
 
     /**

@@ -1,9 +1,8 @@
+import type { IFieldReferenceBackwardsViewFormConfiguration, IReferenceBackwardsItem } from "./FieldReferenceBackwardsViewForm"
+import type { IFieldReferenceBackwards, IFieldWidget } from "herp-types";
 import { Box, IconButton, Typography } from "@mui/material";
-import { IFieldReferenceBackwardsViewFormConfiguration, IReferenceBackwardsItem } from "./FieldReferenceBackwardsViewForm"
 import RemoveIcon from '@mui/icons-material/Remove';
-import { IFieldWidget } from "../../../IFields";
 import DisplayLoader from "../../../../displays/DisplayLoader";
-import { IFieldReferenceBackwards } from "../../../types/IFieldReferenceBackwards";
 import red from '@mui/material/colors/red';
 
 

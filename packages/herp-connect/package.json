@@ -1,0 +1,44 @@
+{
+  "name": "herp-connect",
+  "version": "1.0.0",
+  "type": "module",
+  "description": "",
+  "main": "./lib/HerpConnect.js",
+  "exports": {
+    ".": {
+      "types": "./lib/HerpConnect.d.ts",
+      "import": "./lib/HerpConnect.js",
+      "require": "./lib/HerpConnect.js"
+    },
+    "./sdk": {
+      "types": "./lib/sdk/index.d.ts",
+      "import": "./lib/sdk/index.js",
+      "require": "./lib/sdk/index.js"
+    }
+  },
+  "types": "./src/HerpConnect.ts",
+  "devDependencies": {
+    "@types/crypto-js": "^4.2.2",
+    "@types/jest": "^30.0.0",
+    "@types/lodash": "^4.17.20",
+    "@types/node": "^24.0.4",
+    "jest": "^29.7.0",
+    "ts-jest": "^29.4.0",
+    "typescript": "~5.9.3"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "axios": "^1.10.0",
+    "fast-json-patch": "^3.1.1",
+    "herp-types": "workspace:*",
+    "lodash": "^4.17.21",
+    "node-cache": "^5.1.2",
+    "socket.io-client": "^4.8.1"
+  }
+}

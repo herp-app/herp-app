@@ -1,10 +1,95 @@
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import PermissionSchemaDefinition from "../permissions/PermissionSchemaDefinition.js";
 
 
 
 export default function roleSystemConfiguration() {
-    
+
     const sysConf = SystemConfigurationService.getInstance();
+
+    // ── Role entity & field definitions (moved from Role.ts to avoid top-level side effects) ──
+
+    // Title
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__string.607426500daaf61235640a0f",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "roleTitle",
+            fieldType: "string",
+            label: "Role title",
+            description: "Title of the role",
+        },
+        protectedFields: []
+    });
+
+    //  Permission
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__multiple.60743fc177865212c18c9e66",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "rolePermissions",
+            fieldType: "multiple",
+            label: "Permissions",
+            description: "Permissions of this role. All permissions listed in here permits the role for this action.",
+            optional: true,
+            items:  {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "items",
+                fieldType: "document",
+                label: "Permission",
+                fields: PermissionSchemaDefinition,
+            }
+        },
+        protectedFields: []
+    });
+
+    // Types
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__enumeration.60743fbd64251812b45b2a4c",
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "roleType",
+            fieldType: "enumeration",
+            label: "Role Type",
+            description: "Should be a enumeration field but this does not exists atm. Values are: system|custom|user|microservice",
+            items: {
+                custom: "Custom",
+                system: "System",
+                user: "User Role",
+                microservice: "Microservice",
+            }
+        },
+        protectedFields: []
+    });
+
+    // Roles Entity
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Entity.60225c9b8f3aa8490fd94884",
+            type: "entity",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "roles",
+            label: "Role",
+            description: "Roles to manage access rights.",
+            tenantScoped: false,
+            fields: {
+                title: sysConf.getHid("field", "system", "roleTitle"),
+                type: sysConf.getHid("field", "system", "roleType"),
+                permissions: sysConf.getHid("field", "system", "rolePermissions"),
+            },
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+        ]
+    });
+
+    // ── End role entity & field definitions ──
 
     // User Table View
     sysConf.setConfiguration({
@@ -62,7 +147,7 @@ export default function roleSystemConfiguration() {
             label: "Roles",
             name: "roles",
             icon: "groups3",
-            parents: ["Menu.6398278ede9e82464566f75f"],
+            parent: "Menu.6398278ede9e82464566f75f",
             action: {
                 link: "View.61360111e89a107a3038b3bc",
             }
@@ -88,19 +173,19 @@ export default function roleSystemConfiguration() {
             entity: "Entity.60225c9b8f3aa8490fd94884",
             layouts: [
                 {
-                    layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
-                    elements: [
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
+                    slots: [
                         {
-                            element: sysConf.getHid("field", "system", "roleTitle"),
-                            region: "middle"
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "roleTitle") } },
+                            slotId: "middle"
                         },
                         {
-                            element: sysConf.getHid("field", "system", "roleType"),
-                            region: "middle"
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "roleType") } },
+                            slotId: "middle"
                         },
                         {
-                            element: sysConf.getHid("field", "system", "rolePermissions"),
-                            region: "middle"
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "rolePermissions") } },
+                            slotId: "middle"
                         },
                     ]
                 }
@@ -122,7 +207,7 @@ export default function roleSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Role Add",
             name: "roleAdd",
-            parents: ["Menu.613609d66619c67d94d1e623"],
+            parent: "Menu.613609d66619c67d94d1e623",
             hiddenInLeftSidebar: true,
             action: {
                 link: "Form.613609587a680f7d55961f4a",
@@ -145,7 +230,7 @@ export default function roleSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Role Edit",
             name: "roleEdit",
-            parents: ["Menu.613609d66619c67d94d1e623"],
+            parent: "Menu.613609d66619c67d94d1e623",
             hiddenInLeftSidebar: true,
             action: {
                 edit: "Form.613609587a680f7d55961f4a",

@@ -1,0 +1,27 @@
+export { generateFieldState } from "./generateFieldState.js";
+export type { GenerateFieldStateConfig } from "./generateFieldState.js";
+export { schemaRunner } from "./schemaRunner.js";
+
+export function stableStringify(value: unknown): string {
+  const seen = new WeakSet<object>();
+
+  const sort = (v: any): any => {
+    if (v === null || typeof v !== "object") return v;
+
+    if (seen.has(v)) {
+      // Avoid cycles; represent as string marker (or throw if you prefer).
+      return "[Circular]";
+    }
+    seen.add(v);
+
+    if (Array.isArray(v)) return v.map(sort);
+
+    const out: Record<string, any> = {};
+    for (const key of Object.keys(v).sort()) {
+      out[key] = sort(v[key]);
+    }
+    return out;
+  };
+
+  return JSON.stringify(sort(value));
+}

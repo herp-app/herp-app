@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import React, { memo, useCallback, useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import AvatarMui from '@mui/material/Avatar';
 import Button from '@mui/material/Button';
@@ -11,12 +11,15 @@ import InputLabel from '@mui/material/InputLabel';
 import PaperMui from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import { CircularProgress} from "@mui/material";
+//@ts-ignore
 import logo from '../../assets/logo.svg';
 import Config from "../../Config";
 import MessageBox from "../../ui/MessageBox";
-import { UsersContext } from "./UserContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { userAtom, authenticatedAtom, loginAtom, logoutAtom, setUserInfoAtom } from "./UserContext";
 import {styled} from "@mui/material/styles"
 import Bowser from "bowser"
+import { initialAuthPromise, login, offTokenInvalidListener, offTokenRefreshListener, onTokenInvalidListener, onTokenRefreshListener } from "../../utils/tokenManager";
 
 export interface IApiError {
     statusCode: number;
@@ -53,115 +56,68 @@ const Form = styled("form")(({theme}) => ({
     marginTop: theme.spacing(1),
 }));
 
-const Authenticate = () => {
-    const {dispatch, authenticated} = React.useContext(UsersContext);
 
+const Login = ({ children }: { children: React.ReactNode }) => {
+    const user = useAtomValue(userAtom);
+    const authenticated = useAtomValue(authenticatedAtom);
+    const doLogin = useSetAtom(loginAtom);
+    const doLogout = useSetAtom(logoutAtom);
+    const setUserInfo = useSetAtom(setUserInfoAtom);
+    const userDataLoading = useRef(false);
+    const [initialAuthResolved, setInitialAuthResolved] = React.useState(false);
 
     React.useEffect(() => {
-        const refresh = async () => {
+        let cancelled = false;
+        initialAuthPromise.finally(() => { if (!cancelled) setInitialAuthResolved(true); });
+        return () => { cancelled = true; };
+    }, []);
+
+    const loadUserData = useCallback(async () => {
+        if (!user._hid && !userDataLoading.current) {
+            userDataLoading.current = true;
+            // Fetch User Info
             try {
-                const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {}, { withCredentials: true });
+                const userInfo: any = await axios.get(Config.backend_uri + '/users/info', {});
+                if (userInfo.status === 200) {
+                    setUserInfo({ user: userInfo.data.user, adminMode: userInfo.data.adminMode });
+                }
 
-                dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-            } catch (e) {
-                // otherwise logout
-                dispatch({type: "USER_LOGOUT"});
-            }
-        };
-        if (authenticated === undefined) {
-            refresh();
+                userDataLoading.current = false;
+            } catch (e: any) {
+                doLogout();
+                userDataLoading.current = false;
+            }  
+
         }
-    }, [dispatch, authenticated]);
+    }, [user._hid, setUserInfo, doLogout]);
 
-    return <CircularProgress size={48} sx={{
-        position: 'absolute',
-        top: '50%',
-        left: '50%',
-        marginTop: "-12px",
-        marginLeft: "-12px",
-    }} />
-}
-
-
-const Login = (props: any) => {
-    const {user, authToken, authenticated, dispatch, tokenRefreshPing} = React.useContext(UsersContext);
-
-    // Get User Info after token is created
     useEffect(() => {
-        const loadUserData = async () => {
-            if (authToken && !user._hid) {
-                // Fetch User Info
-                try {
-                    const userInfo: any = await axios.get(Config.backend_uri + '/users/info', {
-                        headers: {
-                            'Authorization': authToken,
-                        }
-                    });
-                    
-                    if (userInfo.status === 200) {
-                        dispatch({type: "USER_INFO", user: userInfo.data.user, adminMode: userInfo.data.adminMode});
-                    }
+        const onRefresh = () => {
+            if (!authenticated) {
+                doLogin();
+            }
 
-                } catch (e: any) {
-                    dispatch({type: "USER_LOGOUT"});
-                }  
-
+            if (!user._hid) {
+                loadUserData();
             }
         }
+        const onInvalid = () => {
+            doLogout();
+        }
 
-        loadUserData();
-        return;
-    }, [authToken, user, dispatch]);
+        onTokenRefreshListener(onRefresh);
+        onTokenInvalidListener(onInvalid);
+        
+        return () => {
+            offTokenRefreshListener(onRefresh);
+            offTokenInvalidListener(onInvalid);
+        }
+    }, [doLogin, doLogout, loadUserData, authenticated, user._hid]);
 
-    React.useEffect(() => {
-        // Register axios hook once
-        axios.interceptors.response.use((response) => {
-            return response;
-          }, async (error) => {
-              switch (error.response.status) {
-                  case 401:
-                    // refresh token
-                    if (String(error.request.responseURL).endsWith("/users/refresh")) {
-                        dispatch({type: "USER_LOGOUT"});
-                        return;
-                    }
-                    try {
-                        const authToken = await axios.post(`${Config.backend_uri}/users/refresh`, {});
-                        if (authToken.data.token) {
-                            dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-                        } else {
-                            dispatch({type: "USER_LOGOUT"});
-                        }
-                    } catch (e) {
-                        // otherwise logout
-                        dispatch({type: "USER_LOGOUT"});
-                    }
+    // Memoized children to prevent rerender
+    const memoizedChildren = useMemo(() => children, [children]);
 
-
-                    break;
-            }
-            return Promise.reject(error);
-        });
-    }, [dispatch, tokenRefreshPing]);
-
-    if (authToken && user._hid) {
-        return(
-            props.children
-        )
-    }
-
-    // First authenticate when remembered login
-    if (authenticated === undefined) {
-        return <Authenticate />
-    }
-
-    // Custom Screen for user loading
-    if (authenticated !== undefined && !authenticated) {
-        return <LoginForm />
-    }
-    
-    
-    return (
+    const spinner = (
         <CircularProgress size={48} sx={{
             position: 'absolute',
             top: '50%',
@@ -169,14 +125,29 @@ const Login = (props: any) => {
             marginTop: "-12px",
             marginLeft: "-12px",
         }} />
-    )
+    );
+
+    // Initial token-refresh in flight — don't flash the LoginForm before we know if the user is signed in.
+    if (!initialAuthResolved) {
+        return spinner;
+    }
+
+    if (user._hid && authenticated) {
+        return <>{memoizedChildren}</>;
+    }
+
+    if (!authenticated) {
+        return <LoginForm />
+    }
+
+    // Authenticated but user data still loading
+    return spinner;
 };
 
-export default Login;
-
+export default memo(Login);
 
 function LoginForm() {
-    const userStore = React.useContext(UsersContext);
+    const doLogin = useSetAtom(loginAtom);
     const [fieldValues, setFieldValues] = React.useState({email: "", password: "", remember: false});
     const [isLoading, setIsLoading] = React.useState(false);
     const initialErrorMessage: IApiError = {statusCode: 0, error: "", message: ""}
@@ -188,24 +159,19 @@ function LoginForm() {
         const browser = Bowser.parse(window.navigator.userAgent);
         
         try {
-            const authToken = await axios.post<{token: string}>(Config.backend_uri + '/users/login',
-                { 
-                    email: fieldValues.email, 
-                    password: fieldValues.password,
-                    remember: fieldValues.remember,
-                    deviceName: `${browser.platform.vendor} ${browser.platform.type} - ${browser.os.name} ${browser.os.version} - ${browser.browser.name} ${browser.browser.version}`,
-                },
-                {
-                    headers: {
-                        "Content-Type": "application/json; charset=utf-8",
-                    },
-                }
-            );
+            const onSuccess = (token: string) => {
+                doLogin();
+                setErrorMessage({statusCode: 0, error: "", message: ""});
+                setIsLoading(false);
+            };
 
-            userStore.dispatch({type: "USER_LOGIN", authToken: "Bearer " + authToken.data.token });
-
-            setErrorMessage({statusCode: 0, error: "", message: ""});
-            setIsLoading(false);
+            onTokenRefreshListener(onSuccess);
+            await login({
+                email: fieldValues.email,
+                password: fieldValues.password,
+                remember: fieldValues.remember,
+                deviceName: `${browser.platform.vendor} ${browser.platform.type} - ${browser.os.name} ${browser.os.version} - ${browser.browser.name} ${browser.browser.version}`,
+            });
         } catch (e: unknown) {
             setIsLoading(false);
             if (axios.isAxiosError(e))  {
@@ -214,10 +180,13 @@ function LoginForm() {
                     return;
                 }
 
-                if (e.response?.data) {
-                    setErrorMessage(e.response.data as IApiError);
+                if (e.response?.data?.message) {
+                    setErrorMessage({ statusCode: e.response.status ?? 0, error: "", message: e.response.data.message });
+                    return;
                 }
             }
+            setErrorMessage({ statusCode: 0, error: "", message: "Login failed" });
+            return;
         }
     }
 

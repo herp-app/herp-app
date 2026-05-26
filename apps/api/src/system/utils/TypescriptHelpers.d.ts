@@ -6,3 +6,13 @@
  */
 
 export type DeepPartial<T> = T extends object ? { [K in keyof T]?: DeepPartial<T[K]> } : T;
+
+// Generic utility type to override specific keys
+export type OverrideKeys<T extends IValues, Overrides extends Partial<Record<keyof T, any>>> = MakeHidOptional<{
+    [K in keyof T]: K extends keyof Overrides ? Overrides[K] : T[K];
+}>;
+
+// Transformer utility type
+export type MakeHidOptional<T extends IValues> = Omit<T, '_hid'> & {
+    _hid?: T['_hid']; // Explicitly add _hid as optional
+  };

@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayBooleanDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6283ac55c90b46975df3c679",
@@ -10,7 +10,7 @@ const DisplayBooleanDefault: IFieldWidgetType = {
     name: "booleanDefaultDisplay",
     label: "Boolean Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
     },
 };

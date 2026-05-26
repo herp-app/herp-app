@@ -1,20 +1,22 @@
-import BundleSchema from "../bundles/BundleSchema";
-import ContextSchema from "../contexts/ContextSchema";
-import DisplaySchema from "../displays/DisplaySchema";
-import EntitySchema from "../entities/EntitySchema";
-import FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema";
-import FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema";
-import FormSchema from "../forms/FormSchema";
-import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema";
-import LayoutSchema from "../layout/LayoutSchema";
-import MenuSchema from "../menu/MenuSchema";
-import MicroserviceSchema from "../microservices/MicroserviceSchema";
-import PermissionSchema from "../permissions/PermissionSchema";
-import PersonaSchema from "../personas/PersonaSchema";
-import ViewSchema from "../views/ViewSchema";
-import NodeTypeMetaSchema from "../workflows/nodes/nodeTypes/NodeTypeMetaSchema";
-import WorkflowSchema from "../workflows/WorkflowSchemas";
-import SchemaBase from "./SchemaBase";
+import BundleSchema from "../bundles/BundleSchema.js";
+import ContextSchema from "../contexts/ContextSchema.js";
+import DashboardSchema from "../dashboards/DashboardSchema.js";
+import DisplaySchema from "../displays/DisplaySchema.js";
+import EntitySchema from "../entities/EntitySchema.js";
+import EventLogSchema from "../eventLogs/EventLogSchema.js";
+import FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema.js";
+import FieldWidgetTypeSchema from "../fieldWidgets/FieldWidgetTypeSchema.js";
+import FormSchema from "../forms/FormSchema.js";
+import LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
+import LayoutSchema from "../layout/LayoutSchema.js";
+import MenuSchema from "../menu/MenuSchema.js";
+import MicroserviceSchema from "../microservices/MicroserviceSchema.js";
+import PermissionSchema from "../permissions/PermissionSchema.js";
+import PersonaSchema from "../personas/PersonaSchema.js";
+import ViewSchema from "../views/ViewSchema.js";
+import NodeTypeMetaSchema from "../workflows/nodes/nodeTypes/NodeTypeMetaSchema.js";
+import WorkflowSchema from "../workflows/WorkflowSchemas.js";
+import SchemaBase from "./SchemaBase.js";
 
 type SchemaRegistry = {
     bundle?: BundleSchema;
@@ -23,7 +25,7 @@ type SchemaRegistry = {
     entity?: EntitySchema;
     form?: FormSchema;
     view?: ViewSchema;
-    nodeMeta?: NodeTypeMetaSchema;
+    nodeTypeMeta?: NodeTypeMetaSchema;
     layout?: LayoutSchema;
     layoutEmbedded?: LayoutEmbeddedSchema;
     menu?: MenuSchema;
@@ -31,8 +33,10 @@ type SchemaRegistry = {
     workflow?: WorkflowSchema;
     microservice?: MicroserviceSchema;
     display?: DisplaySchema;
+    dashboard?: DashboardSchema;
     context?: ContextSchema;
     permission?: PermissionSchema;
+    eventLog?: EventLogSchema;
 };
 
 class SchemaService {
@@ -108,8 +112,8 @@ class SchemaService {
                 case "form":
                     this._registry.form = new FormSchema();
                     break;
-                case "nodeMeta":
-                    this._registry.nodeMeta = new NodeTypeMetaSchema();
+                case "nodeTypeMeta":
+                    this._registry.nodeTypeMeta = new NodeTypeMetaSchema();
                     break;
                 case "layout":
                     this._registry.layout = new LayoutSchema();
@@ -132,11 +136,17 @@ class SchemaService {
                 case "display":
                     this._registry.display = new DisplaySchema();
                     break;
+                case "dashboard":
+                    this._registry.dashboard = new DashboardSchema();
+                    break;
                 case "context":
                     this._registry.context = new ContextSchema();
                     break;
                 case "permission":
                     this._registry.permission = new PermissionSchema();
+                    break;
+                case "eventLog":
+                    this._registry.eventLog = new EventLogSchema();
                     break;
             }
         }

@@ -1,5 +1,6 @@
+import type { Theme } from '@mui/material/styles';
 import { blueGrey } from '@mui/material/colors';
-import { createTheme, Theme } from '@mui/material/styles';
+import { createTheme } from '@mui/material/styles';
 import herpGeneralTheme from "./herpGeneral";
 
 const themeGeneral = herpGeneralTheme("light");

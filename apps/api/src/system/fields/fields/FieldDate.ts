@@ -1,13 +1,21 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import Field, { IField } from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldDate as IFieldDateBase } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import ReferenceValue from './ReferenceValue.js';
 
-export interface IFieldDate extends IField {
-    defaultValue?: Date;
-}
+export interface IFieldDate extends OverrideKeys<MakeHidOptional<IFieldDateBase>, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultValue: Date | string;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
 
 /**
  * A field handling string values
@@ -17,13 +25,16 @@ export interface IFieldDate extends IField {
  * @extends {Field}
  */
 export default class FieldDate extends Field {
-    static fieldType = 'date';
+    static fieldType: IFieldDate["fieldType"] = 'date';
+    static fieldInformation = { label: "Date", description: "A date and time field" };
+
     public readonly storageType = StorageTypes.Date;
-    public readonly defaultValue: Date;
+    declare public readonly defaultValue: IFieldDate["defaultValue"];
 
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__date").toString()),
             fieldType: Joi.string().valid('date').required(),
             defaultValue: Joi.date().optional(),
         })

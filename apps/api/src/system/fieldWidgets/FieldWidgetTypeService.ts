@@ -1,11 +1,10 @@
-import * as _ from 'lodash';
-import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import _ from 'lodash';
+import type { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import FieldWidgetType, { IFieldWidgetType } from "./FieldWidgetType";
-import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema";
-import fields from '../fields/fields';
-import widgetList from './widgetTypes';
+import FieldWidgetType from "./FieldWidgetType.js";
+import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
+import widgetList from './widgetTypes/index.js';
 
 /**
  * Service singleton to work with layouts
@@ -70,7 +69,7 @@ class FieldWidgetTypeService {
             });
 
             let query = new Query(queryParams.filter);
-            let cursor = query.find(this._widgetTypes);
+            let cursor = query.find<FieldWidgetType>(this._widgetTypes);
             
             const count = query.find(this._widgetTypes).count();
             
@@ -78,7 +77,7 @@ class FieldWidgetTypeService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<FieldWidgetType>;
+            const list = cursor.all();
 
             return {
                 data: list,

@@ -1,8 +1,10 @@
 
-import { getServerConfigs } from "../../serverconfig";
-import * as _ from "lodash";
-import { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPath } from "../schemas/ISchema.js";
+import { getServerConfigs } from "../../serverconfig/index.js";
+import _ from 'lodash';
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import {createHash} from "crypto";
 
 // Console logging
 export const consoleLog = function(...args: any[]) {
@@ -39,7 +41,11 @@ export const isOfType = <T>(
     value?: any | undefined
   ): varToBeChecked is T => {
     if (value === undefined) {
-        return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
+        if (_.has(varToBeChecked, propertyToCheckFor) || varToBeChecked && typeof varToBeChecked[propertyToCheckFor] === "function") {
+            return (varToBeChecked as T)[propertyToCheckFor] !== undefined;
+        }
+
+        return false;
     }
     return (varToBeChecked as T)[propertyToCheckFor] === value;
 };
@@ -86,36 +92,58 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
    * @param obj 
    * @returns 
    */
-  export function allReferenceValuesToString(obj: IValues): IValues {
+    export function allReferenceValuesToString(obj: IValues): IValues {
 
-    function runner(obj2: IValues): IValues { // the inner function which will be called recursively
-      return _.transform(obj2, function(result, value, key) { // transform to a new object
-        if (value instanceof ReferenceValue) {
-            result[key] = value.toString();
-            return;
-        }
+        function runner(obj2: IValues): IValues { // the inner function which will be called recursively
+        return _.transform(obj2, function(result, value, key) { // transform to a new object
+            if (value instanceof ReferenceValue) {
+                result[key] = value.toString();
+                return;
+            }
 
-        if (_.isArray(value)) {
-            result[key] = value.map(val => {
-                if (_.isObject(val) && val.constructor === Object) {
-                    return runner(val as IValues);
-                }
-                return val;
-            });
-            return;
-        }
-  
-        if (_.isObject(value) && value.constructor === Object) {
-            result[key] = runner(value as IValues);
-            return;
+            if (_.isArray(value)) {
+                result[key] = value.map(val => {
+                    if (_.isObject(val) && val.constructor === Object) {
+                        return runner(val as IValues);
+                    }
+                    return val;
+                });
+                return;
+            }
+    
+            if (_.isObject(value) && value.constructor === Object) {
+                result[key] = runner(value as IValues);
+                return;
+            }
+            
+            result[key] = value; // if the key is an object run it through the inner function - omitFromObject
+        });
         }
         
-        result[key] = value; // if the key is an object run it through the inner function - omitFromObject
-      });
+        return runner(obj); // return the inner function result
     }
-    
-    return runner(obj); // return the inner function result
-  }
+
+
+    export function forEachValueDeep<T extends IValues>(obj: T, callback: (value: unknown, path: FieldPath) => void): T {
+        const runner = (value: unknown, path: FieldPath): unknown => {
+            if (Array.isArray(value)) {
+                return value.forEach((val, i) => runner(val, [...path, i.toString()]));
+            } 
+            
+            if (typeof value === "object" && value) {
+                
+                for (const [key, item] of Object.entries(value)) {
+                    runner(item, [...path, key]);
+                }
+                return;
+            }
+            
+            return callback(value, path);
+        }
+
+        return runner(obj, []) as T;
+    }
+
 
 
   export function alterValueByKeyName(obj: IValues, keysToAlter: Array<string>, transform: (key: string, value: unknown) => unknown): IValues {
@@ -148,4 +176,16 @@ export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: 
     }
     
     return runner(obj); // return the inner function result
-  }
+}
+
+
+
+export function generateChecksum(object) {
+    // Convert object to JSON string
+    const jsonString = JSON.stringify(object, Object.keys(object).sort());
+    
+    // Create a hash using SHA-256
+    const hash = createHash('sha256');
+    hash.update(jsonString);
+    return hash.digest('hex');
+}

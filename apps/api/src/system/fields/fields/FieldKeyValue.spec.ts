@@ -1,11 +1,9 @@
-import FieldIndex from ".";
-import FieldService from "../FieldService";
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldDocument from "./FieldDocument";
-import FieldKeyValue, { IFieldKeyValue } from "./FieldKeyValue";
-import FieldString from "./FieldString";
+import { jest } from '@jest/globals';
+import { ValidationMode } from "../../schemas/ISchema.js";
+import type { IFieldKeyValue } from "./FieldKeyValue.js";
 
-jest.mock('../../utils/idProvider/IdProvider', () => {
+// Register mock BEFORE importing dependent modules
+jest.unstable_mockModule('../../utils/idProvider/IdProvider', () => {
     return {
         default:  jest.fn().mockImplementation(() => {
             return {
@@ -15,17 +13,24 @@ jest.mock('../../utils/idProvider/IdProvider', () => {
             };
         }),
     };
-    
+
 });
+
+// Dynamic imports of modules that depend on IdProvider
+const FieldIndex = await import("./index.js");
+const { default: FieldService } = await import("../FieldService.js");
+const { default: FieldDocument } = await import("./FieldDocument.js");
+const { default: FieldKeyValue } = await import("./FieldKeyValue.js");
+const { default: FieldString } = await import("./FieldString.js");
 
 describe("FieldKeyValue Tests", () => {
 
     FieldIndex; // Needs FieldIndex to preload all fields because FieldKeyValue is special and needs all other fields.
 
     const fieldConfiguration: IFieldKeyValue = {
-        type: "field", 
+        type: "field",
         name: "test",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         fieldType: "keyValue",
         label: "Tags",
         description: "tagging this document",
@@ -36,9 +41,9 @@ describe("FieldKeyValue Tests", () => {
     const fieldMock = jest.spyOn(FieldService.getInstance(), "getFieldById");
     fieldMock.mockImplementation(() => {
         return new FieldString({
-            type: "field", 
+            type: "field",
             name: "test",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "string",
             label: "Tag",
         });
@@ -50,7 +55,7 @@ describe("FieldKeyValue Tests", () => {
             hello: "hello",
             world: "world",
         });
-        
+
         expect(valid).toStrictEqual({hello: "hello", world: "world"});
     });
 
@@ -63,16 +68,16 @@ describe("FieldKeyValue Tests", () => {
                     wrong: "string",
                 }
             });
-        }).toThrowError();
+        }).toThrow();
     });
-    
+
     it("should validate optional empty data", async () => {
         const field = new FieldKeyValue({
             ...fieldConfiguration,
             optional: true,
         });
         const valid = field.validate({validationMode: ValidationMode.create});
-        
+
         expect(valid).toEqual({});
     });
 
@@ -91,10 +96,10 @@ describe("FieldKeyValue Tests", () => {
             defaultValue: {hello: "hello", world: "world"}
         });
         const valid = field.validate({validationMode: ValidationMode.create});
-        
+
         expect(valid).toStrictEqual({hello: "hello", world: "world"});
     });
-    
+
     it("should throw error on invalid data", async () => {
         const field = new FieldKeyValue(fieldConfiguration);
 
@@ -102,7 +107,7 @@ describe("FieldKeyValue Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should throw error on invalid data inside an array", async () => {
@@ -112,15 +117,15 @@ describe("FieldKeyValue Tests", () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
-    
+
     it("should throw error on empty value", async () => {
         const field = new FieldKeyValue(fieldConfiguration);
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should protect the complete field", async () => {
@@ -171,30 +176,30 @@ describe("FieldKeyValue Tests", () => {
     it("should protect partial values of the field with sub document items", async () => {
         fieldMock.mockImplementationOnce(() => {
             return new FieldDocument({
-                type: "field", 
+                type: "field",
                 name: "test",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 fieldType: "document",
                 label: "Tag",
                 fields: {
                     label: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "string",
                         label: "Label",
                     },
                     highlighted: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Highlighted",
                     },
                     featured: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Featured",
                     },
@@ -211,7 +216,7 @@ describe("FieldKeyValue Tests", () => {
         .protect("third.label")
         .protect("third.highlighted");
 
-        const value = field.validate({validationMode: ValidationMode.update}, 
+        const value = field.validate({validationMode: ValidationMode.update},
         {
             first: {label: "homie", highlighted: true, featured: false},
             second: {label: "garden", highlighted: true, featured: true},
@@ -224,10 +229,10 @@ describe("FieldKeyValue Tests", () => {
         });
 
         expect(value).toEqual({
-            first: {_hid: "Document.60225da27a5b7d4bff0bf776", label: "home", highlighted: false, featured: false },
-            second: {_hid: "Document.60225da27a5b7d4bff0bf776", label: "garden", highlighted: false, featured: true },
-            third: {_hid: "Document.60225da27a5b7d4bff0bf776", label: "garage", highlighted: true, featured: true },
-            fourth: {_hid: "Document.60225da27a5b7d4bff0bf776", label: "boat", highlighted: true, featured: true },
+            first: {label: "home", highlighted: false, featured: false },
+            second: {label: "garden", highlighted: false, featured: true },
+            third: {label: "garage", highlighted: true, featured: true },
+            fourth: {label: "boat", highlighted: true, featured: true },
         });
     });
 
@@ -239,7 +244,7 @@ describe("FieldKeyValue Tests", () => {
     });
 
 
-    
+
     it("should validate forbidden field as undefined", async () => {
         const field = new FieldKeyValue({
             ...fieldConfiguration,
@@ -248,7 +253,7 @@ describe("FieldKeyValue Tests", () => {
         field.forbid();
 
         const valid = field.validate({validationMode: ValidationMode.create}, {first: "label1", second: "tag2"});
-        
+
         expect(valid).toBeUndefined();
     });
 
@@ -261,34 +266,34 @@ describe("FieldKeyValue Tests", () => {
         expect(valid).toEqual({first: "label", second: "tag"});
     });
 
-    
+
     it("should validate forbidden subfield as undefined", async () => {
         fieldMock.mockImplementationOnce(() => {
             return new FieldDocument({
-                type: "field", 
+                type: "field",
                 name: "test",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 fieldType: "document",
                 label: "Tag",
                 fields: {
                     label: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "string",
                         label: "Label",
                     },
                     highlighted: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Highlighted",
                     },
                     featured: {
-                        type: "field", 
+                        type: "field",
                         name: "test",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         fieldType: "boolean",
                         label: "Featured",
                     },
@@ -306,10 +311,10 @@ describe("FieldKeyValue Tests", () => {
             first: {label: "homie", highlighted: true, featured: false},
             second: {label: "homie2", highlighted: false, featured: false},
         });
-        
+
         expect(valid).toEqual({
-            first: {_hid: "Document.60225da27a5b7d4bff0bf776", highlighted: true, featured: false},
-            second: {_hid: "Document.60225da27a5b7d4bff0bf776", highlighted: false, featured: false},
+            first: {highlighted: true, featured: false},
+            second: {highlighted: false, featured: false},
         });
     });
 
@@ -317,6 +322,7 @@ describe("FieldKeyValue Tests", () => {
         const field = new FieldKeyValue({
             ...fieldConfiguration,
             options: {
+                _hid: "",
                 max: 5,
                 min: 2,
             }
@@ -326,11 +332,11 @@ describe("FieldKeyValue Tests", () => {
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, {hello: "hello"});
-        }).toThrowError();
-        
+        }).toThrow();
+
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, {first: "1", second: "2", third: "3", fourth: "4", fifth: "5", sixth: "6"});
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

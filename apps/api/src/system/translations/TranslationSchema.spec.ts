@@ -1,7 +1,8 @@
-import Translation, { ITranslation } from "./Translation";
-import TranslationSchema from "./TranslationSchema";
+import { jest } from '@jest/globals';
+import type { ITranslation } from "./Translation.js";
 
-jest.mock('../utils/idProvider/IdProvider', () => {
+// Register mock BEFORE importing dependent modules
+jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
     return {
         default:  jest.fn().mockImplementation(() => {
             return {
@@ -12,6 +13,10 @@ jest.mock('../utils/idProvider/IdProvider', () => {
         }),
     };
 });
+
+// Dynamic imports of modules that depend on IdProvider
+const { default: Translation } = await import("./Translation.js");
+const { default: TranslationSchema } = await import("./TranslationSchema.js");
 
 
 describe("TranslationSchema Tests", () => {
@@ -25,7 +30,7 @@ describe("TranslationSchema Tests", () => {
            strings: {
                 "hello world": "Hallo Welt",
                 "How are you doing?": "Wie geht es dir?",
-           } 
+           }
         };
 
         const data = schema.build(values);
@@ -42,7 +47,7 @@ describe("TranslationSchema Tests", () => {
         const values: ITranslation = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

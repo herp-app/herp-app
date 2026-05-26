@@ -1,25 +1,27 @@
-import * as Joi from "joi";
-import Field, { IField, IFieldOptions } from "../Field";
-import { FieldPosition, IFieldWithSubFields, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import Schema from "../../schemas/Schema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
-import * as _ from "lodash";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import FieldService from "../FieldService";
+import type { IField } from "../Field.js";
+import type { FieldPosition, IFieldWithSubFields, IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldKeyValue as IFieldKeyValueBase } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import Schema from "../../schemas/Schema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import _ from 'lodash';
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
+import ReferenceValue from "./ReferenceValue.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 type KeyValue = {[key: string]: unknown};
 
-export interface IFieldKeyValueOptions extends IFieldOptions {
-    min?: number;
-    max?: number;
-}
-
-
-export interface IFieldKeyValue extends IField<IFieldKeyValueOptions> {
+export interface IFieldKeyValue extends OverrideKeys<MakeHidOptional<IFieldKeyValueBase>, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     items: string | IField;
-    defaultValue?: KeyValue;
-}
+}> {}
 
 
 /**
@@ -31,10 +33,12 @@ export interface IFieldKeyValue extends IField<IFieldKeyValueOptions> {
  */
 export default class FieldKeyValue extends Field implements IFieldWithSubFields {
     
-    static fieldType = "keyValue";
+    static fieldType: IFieldKeyValue["fieldType"] = "keyValue";
+    static fieldInformation = { label: "Key Value", description: "A key-value map" };
+
     public readonly storageType = StorageTypes.Object;
-    public readonly defaultValue: KeyValue;
-    public readonly options: IFieldKeyValue["options"];
+    declare public readonly defaultValue: KeyValue;
+    declare public readonly options: IFieldKeyValue["options"];
 
     private _itemsSchema: Schema;
     private _protectedIndexes: {
@@ -42,6 +46,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
     } = {};
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__keyValue").toString()),
         fieldType: Joi.string().valid('keyValue').required(),
         items: Joi.any().required(),
         defaultValue: Joi.object().unknown(),
@@ -67,9 +72,9 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
 
         try {
             if (field.items !== undefined && typeof field.items  === 'string') {
-                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items").setField("items", FieldService.getInstance().getFieldById(field.items));
+                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).setField("items", getFieldServiceInstance().getFieldById(field.items));
             } else {
-                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items").load({'items': field.items as IField});
+                this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).load({'items': field.items as IField});
             }
         } catch (e) {
             throw e;

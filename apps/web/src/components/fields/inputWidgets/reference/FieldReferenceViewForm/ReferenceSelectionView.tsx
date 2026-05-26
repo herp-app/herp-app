@@ -1,6 +1,6 @@
+import type { IView } from "herp-types";
 import {useState } from "react";
 import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
-import { IView } from "../../../../views/IView";
 import { ViewProvider } from "../../../../views/ViewContext";
 import View from "../../../../views/View";
 import T from "../../../../translation/Translation";

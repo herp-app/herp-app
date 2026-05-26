@@ -1,14 +1,15 @@
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import Menu, { IMenu } from "./Menu";
-import * as _ from "lodash";
-import FieldString from "../fields/fields/FieldString";
-import FieldNumber from "../fields/fields/FieldNumber";
-import FieldBoolean from "../fields/fields/FieldBoolean";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FieldBlock from "../fields/fields/FieldBlock";
-import FieldMultiple from "../fields/fields/FieldMultiple";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IMenu } from "./Menu.js";
+import Schema from "../schemas/Schema.js";
+import Menu from "./Menu.js";
+import _ from 'lodash';
+import FieldString from "../fields/fields/FieldString.js";
+import FieldNumber from "../fields/fields/FieldNumber.js";
+import FieldBoolean from "../fields/fields/FieldBoolean.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldBlock from "../fields/fields/FieldBlock.js";
+import FieldReference from "../fields/fields/FieldReference.js";
 
 /**
  * A Schema that handles translations
@@ -20,12 +21,22 @@ import FieldMultiple from "../fields/fields/FieldMultiple";
 export default class MenuSchema extends Schema {
 
     constructor() {
-        super("Menu");
+        super("Menu", {generateHid: true}); // Subdocument action needs _hid to identify action in system.
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
         this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+
+        this.setField("tabLabel", new FieldString({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "tabLabel",
+            label: "Tab Label",
+            description: "Optional label for the tab. Supports data input expressions. Falls back to the menu label if empty.",
+            optional: true,
+        }));
 
         this.setField("tooltip", new FieldString({
             type: "field",
@@ -37,14 +48,7 @@ export default class MenuSchema extends Schema {
             optional: true,
         }));
 
-        this.setField("icon", new FieldString({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "string",
-            name: "icon",
-            label: "Icon",
-            optional: true,
-        }));
+        this.setField("icon", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "icon")));
 
         this.setField("weight", new FieldNumber({
             type: "field",
@@ -56,23 +60,15 @@ export default class MenuSchema extends Schema {
             optional: true,
         }));
 
-        this.setField("parents", new FieldMultiple({
+        this.setField("parent", new FieldReference({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "multiple",
-            name: "parents",
-            label: "Parents menu item",
+            fieldType: "reference",
+            name: "parent",
+            label: "Parent menu item",
             optional: true,
-            items: {
-                type: "field",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                fieldType: "reference",
-                name: "parent",
-                label: "Parent menu item",
-                optional: true,
-                reference: {
-                    type: "Menu",
-                }
+            reference: {
+                type: "Menu",
             }
         }));
 
@@ -101,10 +97,12 @@ export default class MenuSchema extends Schema {
                     name: "link",
                     label: "Link",
                     description: "The component to load when perform this action",
+                    defaultInputWidget: "FieldWidget.6920eef100000000000000a2",
                     references: [
                         { type: "Entity", },
                         { type: "Form", },
                         { type: "View", },
+                        { type: "Dashboard", },
                     ]
                 },
                 edit: {
@@ -118,18 +116,38 @@ export default class MenuSchema extends Schema {
                         type: "Form", 
                     },
                 },
+                display: {
+                    type: "field",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "reference",
+                    name: "display",
+                    label: "Display",
+                    description: "This menu leads to display content",
+                    reference: { 
+                        type: "Display", 
+                    },
+                },
+                custom: {
+                    type: "field",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    name: "custom",
+                    label: "Custom Integration",
+                    description: "A custom identifier for",
+                },
                 delete: {
                     type: "field",
                     fieldType: "referenceMultiple",
                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                     name: "delete",
-                    label: "Delete something context based.",
+                    label: "Delete",
+                    description: "Selected Entity can be deleted.",
                     references: [
                         { type: "Entity", },
                     ]
                 },
             }
-        }));
+        }, { generateHid: true }));
     }
 
     /**

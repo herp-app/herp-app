@@ -1,38 +1,52 @@
-import Form, { IForm } from "./Form";
-import FormService from "./FormService";
-import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import LayoutService from "../layout/LayoutService";
-import layoutSystemConfiguration from "../layout/LayoutSystemConfigurations";
-import contentSystemConfiguration from "../content/ContentSystemConfigurations";
-import FieldService from "../fields/FieldService";
-import BundleService from "../bundles/BundleService";
+import { jest } from '@jest/globals';
+import Form, { type IForm } from "./Form.js";
+import FormService from "./FormService.js";
+import _ from 'lodash';
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import LayoutService from "../layout/LayoutService.js";
+import layoutSystemConfiguration from "../layout/LayoutSystemConfigurations.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import userSystemConfiguration from "../user/UserSystemConfigurations.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldService from "../fields/FieldService.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
-// @ts-ignore 
+// @ts-ignore
 FormService.getInstance = jest.fn().mockImplementation(() => { return new FormService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
+    init: jest.fn().mockResolvedValue(undefined),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("Form Service Tests", () => {
 
-    const forms: Array<IForm> = [
-        ConfigurationGenerator.forms.user(),
-    ];
+    let forms: Array<IForm>;
 
     const test = new TestSetup();
 
-    const systemBundle = ConfigurationGenerator.bundles.bundle({name: "system"});
-
     beforeAll(async () => {
         test.disableSystemConfigurations();
-        layoutSystemConfiguration();
         contentSystemConfiguration();
-        test.addConfiguration(forms[0]);
+        layoutSystemConfiguration();
+        userSystemConfiguration();
         await test.beforeAll();
-        await BundleService.getInstance().init();
+
+        forms = [ConfigurationGenerator.forms.user()];
+        test.configurations.push(forms[0]);
+
         await FieldService.getInstance().init();
+        jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType").mockReturnValue([]);
         await LayoutService.getInstance().init();
-        await FormService.getInstance().init();
     });
 
     beforeEach(async () => {
@@ -153,7 +167,7 @@ describe("Form Service Tests", () => {
         await formService.init();
 
         const newForm = await formService.updateForm(
-            forms[0]._hid.toString(), 
+            forms[0]._hid.toString(),
             {
                 ...forms[0],
                 label: "Super Form",
@@ -184,4 +198,4 @@ describe("Form Service Tests", () => {
     });
 
 
-}); 
+});

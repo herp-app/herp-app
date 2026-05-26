@@ -1,24 +1,21 @@
+import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
 import { TextField, InputAdornment, CircularProgress, Button } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
 import React, { useMemo } from 'react';
 import useDataContextResolver from '../../../../app/dataContext/useDataContextResolver';
-import { IValues } from '../../../../app/IApp';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
-import { useWebSocket } from '../../../../utils/useWebSocket';
-import { IFilter } from '../../../filter/IFilter';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { useFormDispatch } from '../../../forms/formContext/FormContext';
-import T, { t } from '../../../translation/Translation';
+import { useFormActions } from '../../../forms/formContext/FormContext';
+import T, { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldReference } from '../../types/IFieldReference';
 import getFetchPathById from '../../../../utils/getFetchPathById';
 import { Query } from "mingo";
 import { has } from 'lodash';
+import useSystemEvents from '../../../../utils/socket/useSystemEvents';
 
 interface IFieldReferenceDefaultConfiguration extends IValues {
     labelField?: string;
@@ -33,12 +30,13 @@ interface ReferenceOption {
 }
 
 function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
+    const t = useT();
     const {value, initialValue, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
-    const dispatch = useFormDispatch();
-    const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference.filter ? JSON.parse(field.reference.filter) : undefined, {
+    const formActions = useFormActions();
+    const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
     });
     const {resolved: resolvedLocalFilter, error: resolveLocalFilterError} = useDataContextResolver(widget?.configuration.localFilter ? JSON.parse(widget?.configuration.localFilter) : undefined, {
@@ -51,7 +49,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const {data: content, isFetching} = useContentById(initialValue ? getHid(initialValue) : undefined);
 
     // Where to load all options
-    let contentUrl = getFetchPathById(field.reference.type);
+    let contentUrl = field.reference?.type ? getFetchPathById(field.reference.type) : undefined;
 
     // try auto populate based on strings from labelField
     const populate: string[] = [];
@@ -82,7 +80,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         let visibleOptions = 0;
         // map options list to ReferenceOption type
         let options: Array<ReferenceOption> = [];
-        if (optionsList) {
+        if (optionsList?.data) {
             options = optionsList.data.map((item) => {
                 let name: string = getLabel(item, widget?.configuration.labelField);
 
@@ -120,28 +118,23 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
 
                 if (!foundOption) {
                     setTimeout(() => {
-                        dispatch({
-                            type: "SET_VALUE", 
-                            source: "local",
-                            fieldPath: path, 
-                            value: null,
-                        });
+                        formActions.setValue({ fieldPath: path, value: null });
                     }, 100);
                 }
             }
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, value, initialValue, optionsList, widget?.configuration.labelField, dispatch, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration.localFilter]);
+    }, [content, value, initialValue, optionsList, widget?.configuration.labelField, formActions, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration.localFilter]);
 
 
 
     // LIsten to content update
-    useWebSocket<{id: string}>((updateEvent) => {
-        if (updateEvent && updateEvent.id.startsWith(field.reference.type) && optionsList) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (updateEvent && updateEvent.payload?.content.startsWith(field.reference.type) && optionsList) {
             reloadReferenceList();
       }
-    }, "content:update", "/events");
+    })
 
     // Adornments handling
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};

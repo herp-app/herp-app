@@ -1,14 +1,11 @@
-import Context, { IContext } from "./Context";
-import ContextService from "./ContextService";
-import * as _ from 'lodash';
-import TestSetup from "../../../test/TestSetup";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FilterService from "../filters/FilterService";
-import ContextSchema from "./ContextSchema";
-import ContentGenerator from "../../../test/ContentGenerator";
-import { createContext } from "vm";
+import { jest } from '@jest/globals';
+import Context from "./Context.js";
+import type { IContext } from "./Context.js";
+import ContextService from "./ContextService.js";
+import _ from 'lodash';
+import TestSetup from "../../../test/TestSetup.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import ContentGenerator from "../../../test/ContentGenerator.js";
 
 // @ts-ignore 
 const contextServiceInstance = ContextService.getInstance = jest.fn().mockImplementation(() => { return new ContextService(); });
@@ -94,6 +91,7 @@ describe("Context Service Tests", () => {
             data: {
                 someKey: {
                     values: {
+                        _hid: "",
                         name: "Hello World",
                     },
                     schema: {},

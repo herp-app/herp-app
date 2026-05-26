@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayBlockDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.627cb9fb5b21665cf0af70ed",
@@ -11,7 +11,7 @@ const DisplayBlockDefault: IFieldWidgetType = {
     label: "Blocks Label",
     description: "Shows the label of the selected block",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
     }
 };
 

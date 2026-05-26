@@ -1,14 +1,15 @@
-import { FastifyInstance } from "fastify";
-import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver";
-import { IValues } from "../../../system/fields/BaseCollection";
+import type { FastifyInstance } from "fastify";
+import type { IValues } from "../../../system/fields/BaseCollection.js";
+import FormCollaborationService from "../../../system/formsCollaboration/FormCollaborationService.js";
+import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
 
 export function routeFormsCollaboration(fastify: FastifyInstance) {
 
 
-    // Get all Formcollaborations
-    fastify.route<{Params: { collaborationId: string; }}>({
+    // Get all Formcollaborations with bundle and entity combination
+    fastify.route<{Params: { bundleName: string, entityName: string }}>({
         method: 'GET',
-        url: '/api/formsCollaboration',
+        url: '/api/formsCollaboration/:bundleName/:entityName',
         schema: {
             description: 'Get all active collaborations',
             tags: ['formsCollaboration'],
@@ -17,44 +18,34 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    bundleName: { type: "string"},
+                    entityName: { type: "string"},
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
-            const result = await FormCollaborationResolver.getInstance().getCollaborations(request.User);
-            reply.status(200).send(result.map(entry => entry));
+            const {bundleName, entityName} = request.params;
+
+            const output = await FormCollaborationResolver.getInstance().getCollaborationsIdsByBundleAndEntityNames({
+                user: request.User,
+                bundleName,
+                entityName,
+            });
+
+            reply.status(200).send(output);
         }
     });
 
-        // Get current Values
-        fastify.route<{Params: { collaborationId: string; }}>({
-            method: 'GET',
-            url: '/api/formsCollaboration/:collaborationId',
-            schema: {
-                description: 'Get current values of a collaboration form',
-                tags: ['formsCollaboration'],
-                response: 200,
-                security: [
-                    {
-                      "Authorization": []
-                    }
-                  ],
-                params: {
-                    collaborationId: { type: "string"}
-                },
-            },
-            handler: async function (request, reply) {
-                const result = await FormCollaborationResolver.getInstance().getFormCollaboration(request.params.collaborationId, request.User);
-                reply.status(200).send(result);
-            }
-        });
-
-
-    // Get current Values
-    fastify.route<{Params: { collaborationId: string; }}>({
+    fastify.route<{Params: { collaborationId: string;}, Querystring: { expectVersion?: string }}>({
         method: 'GET',
         url: '/api/formsCollaboration/:collaborationId/values',
         schema: {
-            description: 'Get current values of a collaboration form',
+            description: 'Get Values to a collaboration and notify all participants',
             tags: ['formsCollaboration'],
             response: 200,
             security: [
@@ -63,16 +54,58 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
                 }
               ],
             params: {
-                collaborationId: { type: "string"}
+                type: 'object',
+                properties: {
+                    collaborationId: { type: "string"}
+                },
+                additionalProperties: false
+            },
+            querystring: {
+                type: 'object',
+                properties: {
+                    expectVersion: { type: "string" }
+                },
+                required: [],
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
-            const result = await FormCollaborationResolver.getInstance().getValues(request.params.collaborationId, request.User);
-            reply.status(200).send(result);
+            const collaboration = await FormCollaborationResolver.getInstance().getCollaboration({collaborationId: request.params.collaborationId, user: request.User});
+            const userDoc = await collaboration.join(request.User);
+
+            const expectVersionRaw = request.query.expectVersion;
+            const expectVersion = expectVersionRaw ? Number(expectVersionRaw) : NaN;
+            if (Number.isFinite(expectVersion) && userDoc.version < expectVersion) {
+                // Wait until the SharedDocument has caught up to the version the caller observed.
+                // Without this, the read can race the WebSocket patch and return stale data.
+                await new Promise<void>((resolve) => {
+                    const timeout = setTimeout(() => {
+                        userDoc.offChange(onChange);
+                        resolve();
+                    }, 1500);
+
+                    const onChange = () => {
+                        if (userDoc.version >= expectVersion) {
+                            clearTimeout(timeout);
+                            userDoc.offChange(onChange);
+                            resolve();
+                        }
+                    };
+
+                    userDoc.onChange(onChange);
+                    if (userDoc.version >= expectVersion) {
+                        clearTimeout(timeout);
+                        userDoc.offChange(onChange);
+                        resolve();
+                    }
+                });
+            }
+
+            reply.status(200).send(userDoc.getValues());
         }
     });
 
-    fastify.route<{Params: { collaborationId: string; }}>({
+    fastify.route<{Params: { collaborationId: string;}}>({
         method: 'PUT',
         url: '/api/formsCollaboration/:collaborationId/values',
         schema: {
@@ -85,12 +118,19 @@ export function routeFormsCollaboration(fastify: FastifyInstance) {
                 }
               ],
             params: {
-                collaborationId: { type: "string"}
+                type: 'object',
+                properties: {
+                    collaborationId: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
-            const result = await FormCollaborationResolver.getInstance().setValue(request.params.collaborationId, request.body as IValues, request.User);
-            reply.status(200).send(result);
+            const collaboration = await FormCollaborationResolver.getInstance().getCollaboration({collaborationId: request.params.collaborationId, user: request.User});
+            const userDoc = await collaboration.join(request.User);
+            userDoc.setValues(request.body as IValues);
+
+            reply.status(200).send({ok: true});
         }
     });
     

@@ -1,4 +1,4 @@
-import { ISchema } from "../schemas/ISchema";
+import type { ISchema } from "../schemas/ISchema.js";
 
 const PermissionSchemaDefinition: ISchema = {
     label: {

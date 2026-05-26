@@ -1,0 +1,150 @@
+import { ConnectionDetails } from "../HerpConnect.js";
+import axios, { type AxiosResponse } from "axios";
+import * as Crypto from "node:crypto";
+import { RestApiQueryString } from "herp-types";
+import NodeCache from "node-cache";
+
+type RestOptions = {
+    authentication?: boolean;
+}
+
+export interface RestCacheOptions {
+    /** Enable or disable the GET request cache. Default: true */
+    enabled?: boolean;
+    /** Time-to-live in seconds. Default: 1 */
+    ttl?: number;
+}
+
+export default class HerpRestApi {
+
+    private _config: ConnectionDetails;
+    private _uri: string;
+    private _cache: NodeCache;
+    private _cacheEnabled: boolean;
+
+    /**
+     *
+     * @param connectionDetails
+     */
+    constructor(connectionDetails: ConnectionDetails, cacheOptions?: RestCacheOptions) {
+        this._config = connectionDetails;
+        this._uri = `${connectionDetails.host}:${connectionDetails.port}${connectionDetails.routePrefix ? connectionDetails.routePrefix : ""}`;
+        this._cacheEnabled = cacheOptions?.enabled ?? true;
+        const ttl = cacheOptions?.ttl ?? 1;
+        this._cache = new NodeCache({ stdTTL: ttl, checkperiod: ttl * 2, useClones: false });
+    }
+
+
+    /**
+     * Creates an api signature string to get authentication on rest and socket connections
+     * @param method 
+     * @param path 
+     * @returns 
+     */
+    private _apiSignature(method: "get" | "post" | "put" | "delete", path: string): string {
+        // Form the signing string from the request data
+        const signingString = `(request-target): ${method} ${path}\nhost: ${this._config.host.replace("http://", "").replace("https://", "") + ":" + this._config.port}`;
+        
+        // Generate a signature using the same method the client would use
+        const hmac = Crypto.createHmac('sha256', this._config.apiSecret);
+        hmac.update(signingString);
+        const signature = hmac.digest('base64');
+
+        return `Signature keyId="${this._config.apiKey}",algorithm="hmac-sha256",headers="(request-target) host",signature="${signature}"`;
+    }
+
+    private _toQueryString(params: RestApiQueryString): string {
+        let parameters: string[] = [];
+        if (params?.populate) {
+            parameters = [...parameters, ...Array.isArray(params.populate) ? params.populate.map(p => "populate=" + p) : ["populate=" + params.populate]];
+        }
+        if (params?.limit) {
+            parameters.push("limit=" + params.limit);
+        }
+        if (params?.skip) {
+            parameters.push("skip=" + params.skip);
+        }
+        if (params?.sort) {
+            parameters.push("sort=" + params.sort);
+        }
+        if (params?.filter) {
+            parameters.push("filter=" + params.filter);
+        }
+        if (params?.populateLevel) {
+            parameters.push("populateByLevel=" + params.populateLevel);
+        }
+
+        const pathWithParams = (parameters.length > 0 ? "?" + parameters.join("&") : "");
+
+        return pathWithParams;
+    }
+
+    private _encodeUri(path: string): string {
+        return path.replace(/"/g, "%22");
+    }
+
+
+    /**
+     * Generic get method to fetch any endpoint
+     */
+    public async get<T>(path: string, params?: RestApiQueryString) {
+        const queryString = this._toQueryString(params ?? {});
+        const cacheKey = path + queryString;
+
+        if (this._cacheEnabled) {
+            const cached = this._cache.get<AxiosResponse<T>>(cacheKey);
+            if (cached !== undefined) {
+                return cached;
+            }
+        }
+
+        const result = await axios.get<T>(this._uri + path + queryString, {
+            headers: {
+                Authorization: this._apiSignature("get", this._config.routePrefix + path + this._encodeUri(queryString)),
+            },
+        });
+
+        if (this._cacheEnabled) {
+            this._cache.set(cacheKey, result);
+        }
+
+        return result;
+    }
+
+    public async post<T>(path: string, content: any, options?: RestOptions) {
+        this._cache.flushAll();
+        const result = await axios.post<T>(this._uri + path, content, {
+            headers: {
+                Authorization: options?.authentication ? "" : this._apiSignature("post", this._config.routePrefix + path),
+            }
+        });
+
+        return result;
+    }
+
+    public async put<T>(path: string, content: any) {
+        this._cache.flushAll();
+        const result = await axios.put<T>(this._uri + path, content, {
+            headers: {
+                Authorization: this._apiSignature("put", this._config.routePrefix + path),
+            }
+        });
+
+        return result;
+    }
+
+    public async delete<T>(path: string) {
+        this._cache.flushAll();
+        const result = await axios.delete<T>(this._uri + path, {
+            headers: {
+                Authorization: this._apiSignature("delete", this._config.routePrefix + path),
+            }
+        });
+
+        return result;
+    }
+
+    public clearCache(): void {
+        this._cache.flushAll();
+    }
+}

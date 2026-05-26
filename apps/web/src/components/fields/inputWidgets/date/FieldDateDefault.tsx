@@ -1,13 +1,12 @@
+import type { IFieldDate, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { TextFieldProps } from '@mui/material';
 import { DesktopDatePicker } from '@mui/x-date-pickers';
 import '@mui/lab';
-import { TextField, InputAdornment, TextFieldProps } from '@mui/material';
+import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
-import { IValues } from '../../../../app/IApp';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldDate } from '../../types/IFieldDate';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 
 interface IFieldDateDefaultConfiguration extends IValues {
@@ -15,6 +14,7 @@ interface IFieldDateDefaultConfiguration extends IValues {
 }
 
 function FieldDateDefault(props: IFieldsInputWidgetProps<Date, IFieldDate, IFieldWidget<IFieldDateDefaultConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides, formConfiguration } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];

@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayReferenceUser: IFieldWidgetType = {
     _hid: "FieldWidgetType.627a2496d4c92b2920742dec",
@@ -10,7 +10,7 @@ const DisplayReferenceUser: IFieldWidgetType = {
     name: "referenceUserDisplay",
     label: "Reference User Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
     },
 };

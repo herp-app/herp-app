@@ -1,5 +1,6 @@
+import type { LexicalCommand } from "lexical";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
-import { $insertNodes, COMMAND_PRIORITY_EDITOR, LexicalCommand, createCommand,  } from "lexical";
+import { $insertNodes, COMMAND_PRIORITY_EDITOR, createCommand,  } from "lexical";
 import { mergeRegister } from "@lexical/utils";
 import { useEffect } from "react";
 import { $createDataNode, DataNode } from "../nodes/DataNode";

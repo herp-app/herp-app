@@ -1,9 +1,11 @@
+import type { ILayoutEmbedded } from "herp-types";
 import { ClickAwayListener, Skeleton } from "@mui/material";
 import { Box } from "@mui/system";
-import { forwardRef, useEffect, useMemo, useRef, useState} from "react";
+import { forwardRef, useCallback, useEffect, useMemo, useRef, useState} from "react";
 import useConfiguration from "../../utils/useConfiguration";
-import { useFormState } from "../forms/formContext/FormContext";
-import { ILayoutEmbedded } from "./ILayout";
+import { useFormOnChange, useFormCollaborationId, useFormInitialValues } from "../forms/formContext/FormContext";
+import HtmlComment from "../../utils/HtmlComment";
+import { useSharedDocumentVersion } from "../../utils/sharedDocumentVersionContext";
 
 type MessageDataChange = {type: "changeHeight", height: number, };
 
@@ -39,7 +41,8 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
     const [iframeHeight, setiFrameHeight] = useState("75vh");
 
     // Build a query out of contexts information to append to the url
-    const { collaborationId, initialValues: {_hid: contentId} } = useFormState();
+    const collaborationId = useFormCollaborationId();
+    const { _hid: contentId } = useFormInitialValues();
     const query = useMemo(() => {
         let queryParts: Array<string> = [];
         if (collaborationId) {
@@ -56,6 +59,23 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
 
         return "";
     }, [collaborationId, contentId]);
+
+
+    const getSharedDocumentVersion = useSharedDocumentVersion();
+
+    const handleFormChange = useCallback((state: Parameters<Parameters<typeof useFormOnChange>[0]>[0]) => {
+        if (innerRef.current !== null) {
+            const collaborationVersion = getSharedDocumentVersion();
+            innerRef.current?.contentWindow?.postMessage({
+                event: "formChange",
+                type: "event",
+                id: configurationId,
+                payload: { formState: state, collaborationVersion },
+            }, "*");
+        }
+    }, [configurationId, getSharedDocumentVersion]);
+
+    useFormOnChange(handleFormChange);
 
     // Receive Messages
     useEffect(() => {
@@ -89,7 +109,7 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
 
 
 
-
+    console.log("LAyout Embedded", configuration);
     return <ClickAwayListener onClickAway={handleClickAway}>
         <Box
             sx={{
@@ -100,8 +120,9 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
                 }
             }}
         >
-            {configuration.embeddedType?.microservice?.microservice && <iframe
-                src={`${configuration.embeddedType.microservice.microservice.frontendURI ? configuration.embeddedType.microservice.microservice.frontendURI : configuration.embeddedType.microservice.microservice.host}/${configuration.embeddedType.microservice.endpoint}${query}`}
+            <HtmlComment text={`ELEMENT: LayoutEmbedded: ${configuration._hid}`} />
+            {configuration.embeddedType?.microservice?.microservice?.name && <iframe
+                src={`/services/${configuration.embeddedType.microservice.microservice.name.replace(/\./g, "-")}/ui${configuration.embeddedType.microservice.endpoint}${query}`}
                 title={configuration.name}
                 frameBorder={0}
                 ref={refs}

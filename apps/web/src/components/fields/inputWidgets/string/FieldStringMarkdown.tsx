@@ -1,102 +1,165 @@
-import { InputLabel, FormHelperText, Box } from '@mui/material';
-import React from 'react';
-import { IValues } from '../../../../app/IApp';
+import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
+import { Box, FormHelperText, InputLabel, useTheme } from '@mui/material';
+import { useCallback, useMemo, useRef } from 'react';
+import {
+    MDXEditor,
+    type MDXEditorMethods,
+    headingsPlugin,
+    listsPlugin,
+    linkPlugin,
+    linkDialogPlugin,
+    quotePlugin,
+    thematicBreakPlugin,
+    markdownShortcutPlugin,
+    toolbarPlugin,
+    BoldItalicUnderlineToggles,
+    BlockTypeSelect,
+    CreateLink,
+    ListsToggle,
+    UndoRedo,
+    Separator,
+} from '@mdxeditor/editor';
+import '@mdxeditor/editor/style.css';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import T, { t } from '../../../translation/Translation';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldString } from '../../types/IFieldString';
-import ReactMde from "react-mde";
-import "react-mde/lib/styles/css/react-mde-all.css";
-import { MarkdownRenderer } from '../../displayWidgets/string/FieldStringMarkdown';
-import { getOverrides } from '../../FieldUtils';
+import T, { useT } from '../../../translation/Translation';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
+import { herpPillsPlugin } from './FieldStringMarkdown/herpPillsPlugin';
+import HerpPillsToolbarButton from './FieldStringMarkdown/HerpPillsToolbarButton';
 
-interface IFieldStringMarkdownConfiguration extends IValues {
-}
+interface IFieldStringMarkdownConfiguration extends IValues {}
 
+/**
+ * Markdown input widget powered by MDXEditor (Lexical under the hood).
+ * Replaces the legacy react-mde write/preview split with a WYSIWYG
+ * editor.
+ *
+ * Pill integration (`herpPillsPlugin`) is layered on top in a follow-up
+ * phase. When that's wired, this widget will set `hasDataInput = true`
+ * so the surrounding `Field` skips the `DataInputWrapper` (the
+ * editor handles pill insertion natively).
+ */
 function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMarkdownConfiguration>>) {
-    const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
-    const fieldValue = (value === null || value === undefined) ? "" : value;
+    const t = useT();
+    const theme = useTheme();
+    const isDark = theme.palette.mode === 'dark';
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers } = props;
+    const fieldValue = (value === null || value === undefined) ? '' : String(value);
     const path = props.path ? props.path : [];
-    const [selectedTab, setSelectedTab] = React.useState<"write" | "preview">(value ? "preview" : "write");
-    const overrideProps = getOverrides("TextField", overrides, path);
+    const editorRef = useRef<MDXEditorMethods>(null);
+    // Capture initial markdown — MDXEditor reads `markdown` only on mount;
+    // subsequent setValue must go through the imperative ref. We don't push
+    // outside-driven updates back into the editor here because the only
+    // outside change in this flow is the user typing in the very editor.
+    const initialMarkdown = useMemo(() => fieldValue, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
-        <Box
-            sx={{
-                display: "flex",
-                position: "relative",
-            }}
-        >
-            <InputLabel
-                id={`${field.name}-label`}
-                required={field.optional ? false : true}
-                sx={{mb: 2, flexGrow: 1, position: "static"}}
-            >
-                {overrideProps && overrideProps.hasOwnProperty("label") ? overrideProps.label : <T>{field.label}</T>}
-            </InputLabel>
-            <FieldFocusingUsers  focusing={focusingUsers}  />
-        </Box>
-        <Box
-            sx={{
-                ".react-mde": {
-                    color: "text.primary",
-                    borderColor: "background.default",
-                },
-                ".mde-header": {
-                    bgcolor: "background.paper",
-                },
-                ".mde-header ul.mde-header-group li.mde-header-item button": {
-                    color: "text.primary",
-                },
-                ".mde-textarea-wrapper textarea.mde-text": {
-                    bgcolor: "background.paper",
-                    color: "text.primary",
-                },
-                ".mde-header .mde-tabs button": {
-                    color: "text.secondary",
-                },
-                ".mde-header .mde-tabs button.selected": {
-                    color: "text.primary",
-                    border: "none",
-                    borderBottom: "1px solid",
-                    borderRadius: 0,
-                },
-                ".mde-preview-content": {
-                    bgcolor: "background.paper",
-                },
-            }}
-        >
-            <ReactMde
-                value={fieldValue}
-                onChange={(value: string) => { onChange((value !== "") ? value : null, path); }}
-                selectedTab={selectedTab}
-                onTabChange={setSelectedTab}
-                generateMarkdownPreview={markdown =>
-                    Promise.resolve(<MarkdownRenderer>{markdown}</MarkdownRenderer>)
-                }
-                // loadSuggestions={loadSuggestions}
-                childProps={{
-                    writeButton: {
-                        tabIndex: -1
+    const handleChange = useCallback((markdown: string) => {
+        onChange(markdown !== '' ? markdown : null, path);
+    }, [onChange, path]);
+
+    const handleBlur = useCallback(() => {
+        // MDXEditor's onBlur doesn't carry a value; pull via the ref.
+        const md = editorRef.current?.getMarkdown() ?? '';
+        onBlur(md !== '' ? md : null);
+    }, [onBlur]);
+
+    const plugins = useMemo(() => [
+        headingsPlugin(),
+        listsPlugin(),
+        linkPlugin(),
+        linkDialogPlugin(),
+        quotePlugin(),
+        thematicBreakPlugin(),
+        markdownShortcutPlugin(),
+        // Registers herp expression pill nodes (context, date, menuLink, …)
+        // and bidirectional `{{...}}` ↔ pill node markdown serialisation.
+        herpPillsPlugin(),
+        toolbarPlugin({
+            toolbarContents: () => (
+                <>
+                    <UndoRedo />
+                    <Separator />
+                    <BoldItalicUnderlineToggles />
+                    <Separator />
+                    <BlockTypeSelect />
+                    <ListsToggle />
+                    <Separator />
+                    <CreateLink />
+                    <Separator />
+                    <HerpPillsToolbarButton acceptData={field} />
+                </>
+            ),
+        }),
+    ], [field]);
+
+    return (
+        <FieldEditedUsersDefaultWrapper editors={editedUsers}>
+            {/* mt:2 mirrors what MUI's `<TextField margin="normal">` adds
+                above its label so the row of stacked fields keeps a
+                consistent rhythm and the label stays clear of any
+                preceding field's helperText / focus ring. */}
+            <Box sx={{ display: 'flex', position: 'relative', mt: 2, mb: 0.5 }}>
+                <InputLabel
+                    id={`${field.name}-label`}
+                    required={!field.optional}
+                    sx={{
+                        flexGrow: 1,
+                        position: 'static',
+                        // MUI's InputLabel ships with a `transform` that
+                        // shrinks + lifts it — undo that here so the
+                        // label sits in normal flow above the editor.
+                        transform: 'none',
+                        fontSize: '0.75rem',
+                    }}
+                >
+                    <T>{field.label}</T>
+                </InputLabel>
+                <FieldFocusingUsers focusing={focusingUsers} />
+            </Box>
+            <Box
+                // MDXEditor ships built-in dark-mode variables under the
+                // `.dark-theme` selector. Add the class when MUI is in
+                // dark mode so toolbar / editable area pick up the right
+                // foreground colours (default was light only — black
+                // text on a dark MUI background was unreadable).
+                className={isDark ? 'dark-theme' : undefined}
+                sx={{
+                    border: 1,
+                    borderColor: errorShow && error ? 'error.main' : 'divider',
+                    borderRadius: 1,
+                    bgcolor: 'background.paper',
+                    '--baseBg': 'transparent',
+                    '& .mdxeditor-toolbar': {
+                        backgroundColor: 'background.default',
+                        borderBottom: 1,
+                        borderColor: 'divider',
+                        flexWrap: 'wrap',
                     },
-                    textArea: {
-                        onBlur: (e: React.FocusEvent<HTMLTextAreaElement>) => { props.onBlur(e.target.value); },
-                        onFocus,
-                    }
+                    '& .mdxeditor-rich-text-editor': {
+                        minHeight: 120,
+                    },
                 }}
-                // paste={{
-                //     saveImage: save
-                // }}
-            />
-        </Box>
-        {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
-        <FormHelperText
-            error={errorShow && error ? true : false}
-        >
-            {errorShow && error ? t(error) : ""}
-        </FormHelperText>
-    </FieldEditedUsersDefaultWrapper>;
+                onFocusCapture={onFocus}
+            >
+                <MDXEditor
+                    ref={editorRef}
+                    markdown={initialMarkdown}
+                    onChange={handleChange}
+                    onBlur={handleBlur}
+                    plugins={plugins}
+                    contentEditableClassName="mdxeditor-rich-text-editor"
+                />
+            </Box>
+            {field.description && <FormHelperText><T>{field.description}</T></FormHelperText>}
+            <FormHelperText error={!!(errorShow && error)}>
+                {errorShow && error ? t(error) : ''}
+            </FormHelperText>
+        </FieldEditedUsersDefaultWrapper>
+    );
 }
+
+// Tell the `Field` renderer not to wrap us in `DataInputWrapper`. The
+// editor speaks pill-syntax natively via `herpPillsPlugin` + the toolbar
+// button — no need to switch to a separate DataInput-mode widget.
+FieldStringMarkdown.hasDataInput = true;
 
 export default FieldStringMarkdown;

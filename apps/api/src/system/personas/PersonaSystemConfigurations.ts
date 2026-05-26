@@ -1,4 +1,4 @@
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 export enum SystemMenusHid {
     Admin = "Persona.6391eb3bca5c6aff4902e155",

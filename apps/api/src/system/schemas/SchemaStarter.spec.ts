@@ -1,10 +1,11 @@
-import * as Joi from "joi";
-import { deepOmit } from "../utils/helper";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { ISchema } from "./ISchema";
-import SchemaStarter from "./SchemaStarter";
+import { jest } from '@jest/globals';
+import Joi from "joi";
+import { deepOmit } from "../utils/helper.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { ISchema } from "./ISchema.js";
 
-jest.mock('../utils/idProvider/IdProvider', () => {
+// Register mock BEFORE importing dependent modules
+jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
     return {
         default:  jest.fn().mockImplementation(() => {
             return {
@@ -15,6 +16,10 @@ jest.mock('../utils/idProvider/IdProvider', () => {
         }),
     };
 });
+
+// Dynamic imports of modules that depend on IdProvider
+const { default: BaseCollection } = await import("../fields/BaseCollection.js");
+const { default: SchemaStarter } = await import("./SchemaStarter.js");
 
 describe("Schema Starter Tests", () => {
 
@@ -43,13 +48,13 @@ describe("Schema Starter Tests", () => {
         const values: IValues = {text2: "Test Text"};
         expect(() => {
             const data = schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should generate new hid", async () => {
         const values: IValues = {text: "Test Text"};
         const data = schema.build(values);
-        
+
         expect(data).toBeInstanceOf(BaseCollection);
         expect(data.values).toEqual({
             _hid: "BaseCollection.60225da27a5b7d4bff0bf776",
@@ -60,7 +65,7 @@ describe("Schema Starter Tests", () => {
     it("should accept existing hid", async () => {
         const values: IValues = {_hid: "BaseCollection.60631a1d60c72714b1dbcf2f", text: "Test Text"};
         const data = schema.build(values);
-        
+
         expect(data).toBeInstanceOf(BaseCollection);
         expect(data.values).toEqual({
             _hid: "BaseCollection.60631a1d60c72714b1dbcf2f",
@@ -74,7 +79,7 @@ describe("Schema Starter Tests", () => {
         const data = schema.build(values);
         expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", });
     });
-    
+
     it("should define a joi schema as ISchema on getDefinition", () => {
         const mySchema = new SchemaStarter("BaseCollection", Joi.object().keys({
             text: Joi.string().label("Text").optional(),
@@ -96,7 +101,7 @@ describe("Schema Starter Tests", () => {
         const schemaDefinition = mySchema.getDefinition();
 
         const shouldBeResult: ISchema = {
-            _hid: {type: "field", name: "_hid", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "hid", label: "hERP ID", optional: true, },
+            _hid: {type: "field", name: "_hid", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "hid", label: "hERP ID", optional: false, },
             text: {type: "field", name: "text", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Text", optional: true, },
             document: {type: "field", name: "document", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "document", label: "document", optional: false, fields: {
                 myText: {type: "field", name: "myText", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", label: "Text", optional: false},
@@ -113,7 +118,7 @@ describe("Schema Starter Tests", () => {
             }},
         };
 
-        expect(deepOmit(schemaDefinition, ["_hid"], (key, value) => typeof value === "string")).toEqual(shouldBeResult);
+        expect(deepOmit(schemaDefinition as IValues, ["_hid"], (key, value) => typeof value === "string")).toEqual(shouldBeResult);
     });
 
 
@@ -133,7 +138,7 @@ describe("Schema Starter Tests", () => {
     it("should accept existing hid", async () => {
         const values: IValues = {_hid: "BaseCollection.60631a1d60c72714b1dbcf2f", text: "Test Text"};
         const data = schema.build(values);
-        
+
         expect(data).toBeInstanceOf(BaseCollection);
         expect(data.values).toEqual({
             _hid: "BaseCollection.60631a1d60c72714b1dbcf2f",
@@ -147,7 +152,7 @@ describe("Schema Starter Tests", () => {
         const data = schema.build(values);
         expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", });
     });
-    
+
     it("should define a joi schema with meta as ISchema on getDefinition", () => {
         const mySchema = new SchemaStarter("BaseCollection", Joi.object().keys({
             items: Joi.object().pattern(Joi.string(), [Joi.string()]).label("Items").meta({fieldType: "keyValue"}),
@@ -156,27 +161,27 @@ describe("Schema Starter Tests", () => {
         const schemaDefinition = mySchema.getDefinition();
 
         const shouldBeResult: ISchema = {
-            _hid: {type: "field", name: "_hid", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "hid", label: "hERP ID", optional: true, },
+            _hid: {type: "field", name: "_hid", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "hid", label: "hERP ID", optional: false, },
            items: {
-                type: "field", 
+                type: "field",
                 name: "items",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
-                fieldType: "keyValue", 
-                label: "Items", 
-                optional: false, 
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "keyValue",
+                label: "Items",
+                optional: false,
                 items: {
-                    name: "item", 
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00", 
-                    fieldType: "string", 
-                    label: "item", 
+                    name: "item",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "item",
                     optional: false,
                     type: "field",
                 }
             },
         };
 
-        expect(deepOmit(schemaDefinition, ["_hid"], (key, value) => typeof value === "string") ).toEqual(shouldBeResult);
+        expect(deepOmit(schemaDefinition as IValues, ["_hid"], (key, value) => typeof value === "string") ).toEqual(shouldBeResult);
     });
-    
+
 
 });

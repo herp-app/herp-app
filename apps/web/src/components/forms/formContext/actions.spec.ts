@@ -1,0 +1,429 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { createStore } from 'jotai';
+import { FormValidationModes } from 'herp-types';
+import type { IFormFieldState, IFormState, ISchema, IUser } from 'herp-types';
+import {
+    formMetaAtom,
+    fieldPathsAtom,
+    collaboratorsAtom,
+    presenceAtom,
+    fieldStateAtomFamily,
+    fieldKey,
+    type IFormMeta,
+} from './atoms';
+import {
+    setValueActionAtom,
+    setBlockActionAtom,
+    setErrorActionAtom,
+    removeErrorActionAtom,
+    removeAllErrorsActionAtom,
+    showErrorActionAtom,
+    touchedActionAtom,
+    validateAllActionAtom,
+    setFocusActionAtom,
+    setEditorsActionAtom,
+    addValueToMultipleActionAtom,
+    removeValueFromMultipleActionAtom,
+    setPresenceActionAtom,
+    setCollaboratorsActionAtom,
+    setRenderedFieldsActionAtom,
+    seedFormActionAtom,
+} from './actions';
+
+// ── Test fixtures ─────────────────────────────────────────────────────
+
+const FORM_ID = 'test-form';
+const USER_ID = 'User.1';
+
+const testUser: IUser = {
+    _hid: USER_ID,
+    realName: 'Tester',
+    username: 'tester',
+    email: 't@x.de',
+    password: '',
+    language: 'en',
+    roles: [],
+} as IUser;
+
+function makeSchema(): ISchema {
+    return {
+        title: {
+            _hid: 'Field.title',
+            type: 'field',
+            fieldType: 'string',
+            bundle: 'Bundle.test',
+            name: 'title',
+            label: 'Title',
+            optional: true,
+        },
+        amount: {
+            _hid: 'Field.amount',
+            type: 'field',
+            fieldType: 'number',
+            bundle: 'Bundle.test',
+            name: 'amount',
+            label: 'Amount',
+            optional: true,
+        },
+    } as ISchema;
+}
+
+function makeMeta(schema: ISchema = makeSchema()): IFormMeta {
+    return {
+        _hid: 'Form.test',
+        name: 'TestForm',
+        layouts: undefined,
+        schema,
+        schemaComplete: schema,
+        user: testUser,
+        initialValues: { _hid: '' } as IFormState['initialValues'],
+        formConfiguration: { mode: FormValidationModes.create },
+        debug: false,
+    };
+}
+
+function makeField(overrides: Partial<IFormFieldState> = {}): IFormFieldState {
+    return {
+        value: '',
+        error: null,
+        errorShow: false,
+        touched: false,
+        changed: false,
+        excluded: false,
+        edits: [],
+        focus: [],
+        schemaPath: ['title'],
+        ...overrides,
+    } as IFormFieldState;
+}
+
+function seedTestForm(store: ReturnType<typeof createStore>, fields: Record<string, IFormFieldState>) {
+    store.set(seedFormActionAtom, {
+        formId: FORM_ID,
+        meta: makeMeta(),
+        fields,
+    });
+}
+
+function readField(store: ReturnType<typeof createStore>, path: string): IFormFieldState | undefined {
+    return store.get(fieldStateAtomFamily(fieldKey(FORM_ID, path)));
+}
+
+// ── Tests ─────────────────────────────────────────────────────────────
+
+describe('FormContext action atoms', () => {
+
+    let store: ReturnType<typeof createStore>;
+
+    beforeEach(() => {
+        store = createStore();
+    });
+
+    describe('seedFormActionAtom', () => {
+        it('writes meta + fields + paths', () => {
+            seedTestForm(store, { title: makeField({ value: 'hi' }) });
+
+            expect(store.get(formMetaAtom)[FORM_ID]).toBeDefined();
+            expect(store.get(fieldPathsAtom)[FORM_ID]).toEqual(['title']);
+            expect(readField(store, 'title')?.value).toBe('hi');
+            expect(store.get(collaboratorsAtom)[FORM_ID]).toEqual([]);
+            expect(store.get(presenceAtom)[FORM_ID]).toEqual([]);
+        });
+    });
+
+    describe('setValueActionAtom', () => {
+        beforeEach(() => seedTestForm(store, { title: makeField({ value: 'old' }) }));
+
+        it('updates value, marks changed + touched', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'new' });
+
+            const f = readField(store, 'title');
+            expect(f?.value).toBe('new');
+            expect(f?.changed).toBe(true);
+            expect(f?.touched).toBe(true);
+        });
+
+        it('skips when value unchanged', () => {
+            const before = readField(store, 'title');
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'old' });
+
+            // Same reference -- no atom write
+            expect(readField(store, 'title')).toBe(before);
+        });
+
+        it('appends current user to edits when not silent', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'new' });
+
+            expect(readField(store, 'title')?.edits).toEqual([{ userId: USER_ID }]);
+        });
+
+        it('skips edits when silent', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'new', silent: true });
+
+            expect(readField(store, 'title')?.edits).toEqual([]);
+        });
+
+        it('moves existing user to end of edits when re-editing', () => {
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'a' });
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'b' });
+
+            // Single entry, not duplicated
+            expect(readField(store, 'title')?.edits).toEqual([{ userId: USER_ID }]);
+        });
+    });
+
+    describe('setErrorActionAtom / removeErrorActionAtom', () => {
+        beforeEach(() => seedTestForm(store, { title: makeField() }));
+
+        it('sets and clears error', () => {
+            store.set(setErrorActionAtom, { formId: FORM_ID, fieldPath: ['title'], error: 'required' });
+            expect(readField(store, 'title')?.error).toBe('required');
+
+            store.set(removeErrorActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            expect(readField(store, 'title')?.error).toBe(null);
+        });
+
+        it('removeError is no-op when error already null', () => {
+            const before = readField(store, 'title');
+            store.set(removeErrorActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            expect(readField(store, 'title')).toBe(before);
+        });
+    });
+
+    describe('removeAllErrorsActionAtom', () => {
+        it('clears errors on every field', () => {
+            seedTestForm(store, {
+                title: makeField({ error: 'a' }),
+                amount: makeField({ error: 'b', schemaPath: ['amount'] }),
+            });
+
+            store.set(removeAllErrorsActionAtom, { formId: FORM_ID });
+
+            expect(readField(store, 'title')?.error).toBe(null);
+            expect(readField(store, 'amount')?.error).toBe(null);
+        });
+    });
+
+    describe('showErrorActionAtom', () => {
+        beforeEach(() => seedTestForm(store, { title: makeField() }));
+
+        it('flips errorShow to true', () => {
+            store.set(showErrorActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            expect(readField(store, 'title')?.errorShow).toBe(true);
+        });
+
+        it('is no-op when already shown', () => {
+            store.set(showErrorActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            const after = readField(store, 'title');
+            store.set(showErrorActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            expect(readField(store, 'title')).toBe(after);
+        });
+    });
+
+    describe('touchedActionAtom', () => {
+        beforeEach(() => seedTestForm(store, { title: makeField() }));
+
+        it('marks touched + errorShow true', () => {
+            store.set(touchedActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+
+            const f = readField(store, 'title');
+            expect(f?.touched).toBe(true);
+            expect(f?.errorShow).toBe(true);
+        });
+    });
+
+    describe('validateAllActionAtom', () => {
+        it('flips errorShow on every field', () => {
+            seedTestForm(store, {
+                title: makeField(),
+                amount: makeField({ schemaPath: ['amount'] }),
+            });
+
+            store.set(validateAllActionAtom, { formId: FORM_ID });
+
+            expect(readField(store, 'title')?.errorShow).toBe(true);
+            expect(readField(store, 'amount')?.errorShow).toBe(true);
+        });
+    });
+
+    describe('setFocusActionAtom', () => {
+        beforeEach(() => {
+            seedTestForm(store, {
+                title: makeField(),
+                amount: makeField({ schemaPath: ['amount'] }),
+            });
+        });
+
+        it('adds focus to target field', () => {
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+
+            expect(readField(store, 'title')?.focus).toEqual([{ userId: USER_ID }]);
+        });
+
+        it('moves focus from one field to another', () => {
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['amount'] });
+
+            expect(readField(store, 'title')?.focus).toEqual([]);
+            expect(readField(store, 'amount')?.focus).toEqual([{ userId: USER_ID }]);
+        });
+
+        it('clears focus when fieldPath is empty', () => {
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: [] });
+
+            expect(readField(store, 'title')?.focus).toEqual([]);
+        });
+    });
+
+    describe('setEditorsActionAtom', () => {
+        beforeEach(() => seedTestForm(store, { title: makeField() }));
+
+        it('replaces edits list', () => {
+            store.set(setEditorsActionAtom, { formId: FORM_ID, fieldPath: ['title'], users: ['User.A', 'User.B'] });
+
+            expect(readField(store, 'title')?.edits).toEqual([{ userId: 'User.A' }, { userId: 'User.B' }]);
+        });
+
+        it('is no-op when users are identical to current edits', () => {
+            store.set(setEditorsActionAtom, { formId: FORM_ID, fieldPath: ['title'], users: ['User.A'] });
+            const after = readField(store, 'title');
+            store.set(setEditorsActionAtom, { formId: FORM_ID, fieldPath: ['title'], users: ['User.A'] });
+            expect(readField(store, 'title')).toBe(after);
+        });
+    });
+
+    describe('setPresenceActionAtom / setCollaboratorsActionAtom', () => {
+        beforeEach(() => seedTestForm(store, { title: makeField() }));
+
+        it('setPresence skips when user IDs are identical', () => {
+            const u1 = { user: { _hid: 'U1' } as IUser } as IFormState['presence'][number];
+            store.set(setPresenceActionAtom, { formId: FORM_ID, users: [u1] });
+            const after = store.get(presenceAtom)[FORM_ID];
+
+            store.set(setPresenceActionAtom, { formId: FORM_ID, users: [{ ...u1 }] });
+            expect(store.get(presenceAtom)[FORM_ID]).toBe(after);
+        });
+
+        it('setCollaborators skips on isEqual match', () => {
+            const list = [{ user: { _hid: 'U1' } as IUser }] as IFormState['collaborators'];
+            store.set(setCollaboratorsActionAtom, { formId: FORM_ID, users: list });
+            const after = store.get(collaboratorsAtom)[FORM_ID];
+
+            store.set(setCollaboratorsActionAtom, { formId: FORM_ID, users: [{ user: { _hid: 'U1' } as IUser }] as IFormState['collaborators'] });
+            expect(store.get(collaboratorsAtom)[FORM_ID]).toBe(after);
+        });
+    });
+
+    describe('addValueToMultipleActionAtom / removeValueFromMultipleActionAtom', () => {
+        const multipleSchema: ISchema = {
+            tags: {
+                _hid: 'Field.tags',
+                type: 'field',
+                fieldType: 'multiple',
+                bundle: 'Bundle.test',
+                name: 'tags',
+                label: 'Tags',
+                optional: true,
+                items: {
+                    _hid: 'Field.tags.item',
+                    type: 'field',
+                    fieldType: 'string',
+                    bundle: 'Bundle.test',
+                    name: 'tag',
+                    label: 'Tag',
+                    optional: true,
+                },
+            } as any,
+        };
+
+        beforeEach(() => {
+            store.set(seedFormActionAtom, {
+                formId: FORM_ID,
+                meta: makeMeta(multipleSchema),
+                fields: {
+                    tags: makeField({ value: ['a', 'b'], schemaPath: ['tags'] }),
+                    'tags.0': makeField({ value: 'a', schemaPath: ['tags', 'items'] }),
+                    'tags.1': makeField({ value: 'b', schemaPath: ['tags', 'items'] }),
+                },
+            });
+        });
+
+        it('addValueToMultiple appends entry + registers path', () => {
+            store.set(addValueToMultipleActionAtom, {
+                formId: FORM_ID,
+                fieldPath: ['tags'],
+                schemaPath: ['tags'],
+                value: 'c',
+            });
+
+            expect(readField(store, 'tags.2')?.value).toBe('c');
+            expect(readField(store, 'tags')?.value).toEqual(['a', 'b', 'c']);
+            expect(store.get(fieldPathsAtom)[FORM_ID]).toContain('tags.2');
+        });
+
+        it('removeValueFromMultiple removes entry + reindexes successors', () => {
+            store.set(removeValueFromMultipleActionAtom, {
+                formId: FORM_ID,
+                fieldPath: ['tags', '0'],
+                schemaPath: ['tags'],
+            });
+
+            // tags.0 should now be the old tags.1
+            expect(readField(store, 'tags.0')?.value).toBe('b');
+            expect(readField(store, 'tags.1')).toBeUndefined();
+            expect(readField(store, 'tags')?.value).toEqual(['b']);
+            expect(store.get(fieldPathsAtom)[FORM_ID]).not.toContain('tags.1');
+        });
+    });
+
+    describe('setRenderedFieldsActionAtom', () => {
+        beforeEach(() => seedTestForm(store, { title: makeField({ value: 'local' }) }));
+
+        it('writes incoming field when content differs', () => {
+            store.set(setRenderedFieldsActionAtom, {
+                formId: FORM_ID,
+                renderedFields: { title: makeField({ value: 'remote' }) },
+                collaborators: [],
+            });
+
+            expect(readField(store, 'title')?.value).toBe('remote');
+        });
+
+        it('skips write when incoming equals current (deep)', () => {
+            const before = readField(store, 'title');
+            store.set(setRenderedFieldsActionAtom, {
+                formId: FORM_ID,
+                renderedFields: { title: makeField({ value: 'local' }) },
+                collaborators: [],
+            });
+
+            expect(readField(store, 'title')).toBe(before);
+        });
+
+        it('preserves local value when same user is currently focused', () => {
+            // Focus first
+            store.set(setFocusActionAtom, { formId: FORM_ID, fieldPath: ['title'] });
+            // Update value locally to "ab"
+            store.set(setValueActionAtom, { formId: FORM_ID, fieldPath: ['title'], value: 'ab' });
+
+            // Stale echo arrives with "a" + same focus on me
+            store.set(setRenderedFieldsActionAtom, {
+                formId: FORM_ID,
+                renderedFields: {
+                    title: makeField({
+                        value: 'a',
+                        focus: [{ userId: USER_ID }],
+                        edits: [{ userId: USER_ID }],
+                        changed: true,
+                        touched: true,
+                    }),
+                },
+                collaborators: [],
+            });
+
+            // Local value preserved
+            expect(readField(store, 'title')?.value).toBe('ab');
+        });
+    });
+});

@@ -1,5 +1,6 @@
+import type { SnackbarContentProps } from "@mui/material";
 import CssBaseline from '@mui/material/CssBaseline';
-import { SnackbarContent, SnackbarContentProps } from "@mui/material";
+import { SnackbarContent } from "@mui/material";
 import WarningIcon from '@mui/icons-material/Warning';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';

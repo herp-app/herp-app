@@ -1,12 +1,12 @@
-import * as _ from "lodash";
-import NodeTypeMeta, { INodeTypeMeta } from "./NodeTypeMeta";
-import { IValues } from "../../../fields/BaseCollection";
-import Schema from "../../../schemas/Schema";
-import FieldString from "../../../fields/fields/FieldString";
-import FieldSchema from "../../../fields/fields/FieldSchema";
-import FieldKeyValue from "../../../fields/fields/FieldKeyValue";
-import SystemConfigurationService from "../../../configurations/SystemConfigurationService";
-import FieldService from "../../../fields/FieldService";
+import type { INodeTypeMeta } from "./NodeTypeMeta.js";
+import type { IValues } from "../../../fields/BaseCollection.js";
+import _ from 'lodash';
+import NodeTypeMeta from "./NodeTypeMeta.js";
+import Schema from "../../../schemas/Schema.js";
+import FieldString from "../../../fields/fields/FieldString.js";
+import FieldSchema from "../../../fields/fields/FieldSchema.js";
+import SystemConfigurationService from "../../../configurations/SystemConfigurationService.js";
+import FieldService from "../../../fields/FieldService.js";
 
 
 /**
@@ -19,12 +19,15 @@ import FieldService from "../../../fields/FieldService";
 export default class NodeTypeMetaSchema extends Schema {
 
     constructor() {
-        super("nodeTypeMeta");
+        super("NodeTypeMeta");
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
         this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
+
+        this.setField("icon", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "icon")));
 
         this.setField("nodeType", new FieldString({
             type: "field",
@@ -43,25 +46,8 @@ export default class NodeTypeMetaSchema extends Schema {
             optional: true,
         }));
 
-        this.setField("inputs",  new FieldKeyValue({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: 'inputs',
-            label: 'Inputs',
-            fieldType: 'keyValue',
-            optional: true,
-            items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
-        })); 
-
-        this.setField("outputs",  new FieldKeyValue({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: 'outputs',
-            label: 'Outputs',
-            fieldType: 'keyValue',
-            optional: true,
-            items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
-        })); 
+        this.setField("inputs",  FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"))); 
+        this.setField("outputs",  FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"))); 
     }
 
     /**

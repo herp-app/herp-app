@@ -1,9 +1,12 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import Field, { IField } from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
+import type  { IField } from '../Field.js';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
 
 export interface IFieldUnknown extends IField {}
 
@@ -17,10 +20,13 @@ export interface IFieldUnknown extends IField {}
  */
 export default class FieldUnknown extends Field {
     static fieldType = 'unknown';
+    static fieldInformation = { label: "Unknown", description: "A fallback field type" };
+
     public readonly storageType = StorageTypes.Boolean;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__unknown").toString()),
             fieldType: Joi.string().valid('unknown').required(),
         })
         .id('FieldUnknown');

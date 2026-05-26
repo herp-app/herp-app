@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const InputStringDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6278e30659d65733ff7a1588",
@@ -8,9 +8,9 @@ const InputStringDefault: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__string",
     name: "stringDefault",
-    label: "StringDefault",
+    label: "Textfield",
+    description: "A singe line textfield",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
         maxLength: widgetPreset.maxStringLength,
     }
 };

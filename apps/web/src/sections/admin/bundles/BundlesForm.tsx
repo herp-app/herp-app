@@ -1,21 +1,20 @@
+import type { FormActionRef } from "../../../components/forms/FormAction";
+import type { FieldPath, ISchema, IValues } from "herp-types";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
-import { ISchema } from '../../../components/fields/ISchema';
 import useConfiguration from "../../../utils/useConfiguration";
 import Form from "../../../components/forms/Form";
-import { IValues } from "../../../app/IApp";
 import { useDataContextById } from "../../../app/dataContext/DataContext";
 import { useRef, useState } from "react";
-import { FormActionRef } from "../../../components/forms/FormAction";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import { useNavigate } from "react-router-dom";
-import { t } from "../../../components/translation/Translation";
+import { useT } from "../../../components/translation/Translation";
 import Axios from "axios";
 import Config from "../../../Config";
-import { useNotificationDispatch } from "../../../components/notifications/NotificationContext";
-import { FieldPath } from "../../../components/menus/IMenu";
+import { useSetAtom } from "jotai";
+import { addNotificationAtom } from "../../../components/notifications/NotificationContext";
 import LoadingConfiguration from "../../../ui/loadingIndicators/LoadingConfiguration";
 
 type Props = {
@@ -29,13 +28,14 @@ const BundlesForm= (props: Props) => {
 }
 
 const BundlesFormLoader= (props: Props & {contentId?: string}) => {
+    const t = useT();
     const { contentId } = props;
     const {data: schemaLoaded, isLoading} = useConfiguration<{schema: ISchema, filterSchema: ISchema}>("/bundles/schema");
     const {data: values, remove: removeValues} = useConfiguration<IValues>(contentId ? `/bundles/${contentId}` : undefined);
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
     const navigate = useNavigate();
-    const notify = useNotificationDispatch();
+    const notify = useSetAtom(addNotificationAtom);
 
 
     if (!schemaLoaded || isLoading) {
@@ -91,19 +91,19 @@ const BundlesFormLoader= (props: Props & {contentId?: string}) => {
                             // Create Content
                             if (!contentId) {
                                 await Axios.post(`${Config.backend_uri}/bundles`, valuesToSend);
-                                notify({type: "NEW", notification: {
+                                notify({
                                     title: "Bundle",
                                     message: `Saved a new bundle`,
-                                }})
+                                })
                             }
 
                             // update content
                             if (contentId) {
                                 await Axios.put(`${Config.backend_uri}/bundles/${contentId}`, valuesToSend);
-                                notify({type: "NEW", notification: {
+                                notify({
                                     title: "Bundle",
                                     message: `Updated data`,
-                                }});
+                                });
                                 removeValues();
                             }
                         } catch (e: any) {
@@ -120,12 +120,6 @@ const BundlesFormLoader= (props: Props & {contentId?: string}) => {
                                 });
                                 throw e;
                             }
-
-                            notify({type: "NEW", notification: {
-                                severity: "error",
-                                title: `Could not save Bundle`,
-                                message: e.message,
-                            }})
 
                             throw e;
                         }

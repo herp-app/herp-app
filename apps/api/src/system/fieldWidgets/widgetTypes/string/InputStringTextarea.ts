@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputStringTextarea: IFieldWidgetType = {
     _hid: "FieldWidgetType.61b9e2a62bc24cb4aa9440e7",
@@ -7,7 +7,8 @@ const InputStringTextarea: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__string",
     name: "multiLine",
-    label: "MultiLine",
+    label: "Textarea",
+    description: "Adds a area to generate text with linebreaks",
     configurationSchema: {
         autoResize: {
             type: "field",

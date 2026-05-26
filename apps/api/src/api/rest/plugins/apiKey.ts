@@ -1,13 +1,14 @@
-import { FastifyInstance } from "fastify";
+import type { FastifyInstance } from "fastify";
 import FastifyApiKey from "fastify-api-key";
-import UserService from "../../../system/user/UserService";
+import UserService from "../../../system/user/UserService.js";
 
 const apiKeys = new Map();  
 apiKeys.set('123456789', 'secret1');
 apiKeys.set('987654321', 'secret2'); 
 
 export function pluginApiKey(fastify: FastifyInstance) {
-
+  
+    //@ts-ignore
     fastify.register(FastifyApiKey, {
         getSecret: (request, keyId, callback) => {
 

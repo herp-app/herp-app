@@ -1,6 +1,6 @@
-import TestSetup from "../../../test/TestSetup";
-import Menu, { IMenu } from "./Menu";
-import MenuSchema from "./MenuSchema";
+import TestSetup from "../../../test/TestSetup.js";
+import Menu, { type IMenu } from "./Menu.js";
+import MenuSchema from "./MenuSchema.js";
 
 
 describe("MenuSchema Tests", () => {
@@ -44,7 +44,7 @@ describe("MenuSchema Tests", () => {
         const values: IMenu = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

@@ -1,22 +1,24 @@
-import Permission, { IPermission } from "./Permission";
-import * as _ from 'lodash';
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import Role from "../user/Role";
-import SchemaBase from "../schemas/SchemaBase";
-import Schema from "../schemas/Schema";
-import SchemaStarter from "../schemas/SchemaStarter";
-import PermissionSchema from "./PermissionSchema";
-import ContentSchema from "../content/ContentSchema";
-import { isOfType } from "../utils/helper";
-import { IFieldHid } from "../fields/fields/FieldHid";
-import Menu from "../menu/Menu";
-import Entity from "../entities/Entity";
-import Form from "../forms/Form";
-import View from "../views/View";
-import BundleService from "../bundles/BundleService";
-import SchemaService from "../schemas/SchemaService";
-import PermissionError from "./PermissionError";
-import PermissionChecker from "./PermissionChecker";
+import type { IPermission } from "./Permission.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFieldHid } from "../fields/fields/FieldHid.js";
+import Permission from "./Permission.js";
+import _ from 'lodash';
+import BaseCollection from "../fields/BaseCollection.js";
+import Role from "../user/Role.js";
+import SchemaBase from "../schemas/SchemaBase.js";
+import Schema from "../schemas/Schema.js";
+import SchemaStarter from "../schemas/SchemaStarter.js";
+import PermissionSchema from "./PermissionSchema.js";
+import ContentSchema from "../content/ContentSchema.js";
+import { isOfType } from "../utils/helper.js";
+import Menu from "../menu/Menu.js";
+import Entity from "../entities/Entity.js";
+import Form from "../forms/Form.js";
+import View from "../views/View.js";
+import BundleService from "../bundles/BundleService.js";
+import SchemaService from "../schemas/SchemaService.js";
+import PermissionError from "./PermissionError.js";
+import PermissionChecker from "./PermissionChecker.js";
 
 /**
  * Service singleton to work with content
@@ -143,7 +145,7 @@ class PermissionService {
 
 
     /**
-     * Checks permission strict and throws an error when the permission is not granted.
+     * Checks permission strict and throws an error when the permission is not granted for all fields.
      * @param permission A Permission instance that represents the needed rights to perform an action.
      * @param roles  A array of all roles to check against the given permission before.
      */
@@ -157,7 +159,7 @@ class PermissionService {
 
 
     /**
-     * Checks if a permission meets a requested permission.
+     * Creates a new permission checker without check the permission
      *
      * @param {Permission} permission A Permission instance that represents the needed rights to perform an action.
      * @param {Array<Role>} roles  A array of all roles to check against the given permission before.

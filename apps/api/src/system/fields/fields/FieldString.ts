@@ -1,13 +1,22 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import Field, { IField } from "../Field";
-import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
+import type { IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldString as IFieldStringBase } from "herp-types";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import ReferenceValue from "./ReferenceValue.js";
 
-export interface IFieldString extends IField {
-    defaultValue?: string;
-}
+
+export interface IFieldString extends OverrideKeys<IFieldStringBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+import HerpId from "../../utils/idProvider/IdProvider.js";
+
 
 
 /**
@@ -19,12 +28,14 @@ export interface IFieldString extends IField {
  */
 export default class FieldString extends Field {
 
-    static fieldType = "string";
-    
+    static fieldType: IFieldString["fieldType"] = "string";
+    static fieldInformation = { label: "Text", description: "A single-line text field" };
+
     public readonly storageType = StorageTypes.String;
-    public readonly defaultValue: string;
+    declare public readonly defaultValue: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__string").toString()),
         fieldType: Joi.string().valid('string').required().label("Field Type"),
         defaultValue: Joi.string().optional().label("Default Value"),
     }).id('FieldString');

@@ -1,7 +1,8 @@
+import type { EdgeProps} from 'reactflow';
+import type { INodeConfiguration } from '../workflowInterfaces';
 import {  useTheme } from '@mui/material';
-import { BaseEdge, EdgeProps, getBezierPath, useNodes,} from 'reactflow';
+import { BaseEdge, getBezierPath, useNodes,} from 'reactflow';
 import colorMapping from '../utils/colorMapping';
-import { INodeConfiguration } from '../workflowInterfaces';
 
 export default function EdgeLine({
   id,

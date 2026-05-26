@@ -1,11 +1,15 @@
-import { IFieldDocument } from "../../fields/fields/FieldDocument";
-import ReferenceValue from "../../fields/fields/ReferenceValue";
+import type { IViewKanban as IViewKanbanBase } from "herp-types";
+import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import ReferenceValue from "../../fields/fields/ReferenceValue.js";
+import { viewBlockSettingsField } from "./viewBlockSettings.js";
 
-export interface IViewKanban {
+export interface IViewKanban extends OverrideKeys<IViewKanbanBase, {
     columns: ReferenceValue<"Field">; // Enumeration field
     weight: ReferenceValue<"Field">; // Number field
     cardDisplay: ReferenceValue<"Display">; // Number field
-}
+}> {}
+
 
 const kanbanSchema: IFieldDocument = {
     type: "field",
@@ -78,8 +82,9 @@ const kanbanSchema: IFieldDocument = {
             },
             optional: true,
         },
+        settings: viewBlockSettingsField,
     },
-    
+
 };
 
 export {kanbanSchema};

@@ -1,4 +1,4 @@
-import { buildQueryParameters } from "./QueryUtils";
+import { buildQueryParameters } from "./QueryUtils.js";
 
 describe("Test buildQueryParameters", () => {
 

@@ -1,7 +1,7 @@
-import { FastifyInstance } from "fastify";
-import FieldResolver from "../../../resolvers/FieldResolver";
-import { IField } from "../../../system/fields/Field";
-import { buildQueryParameters } from "../../../system/utils/query/QueryUtils";
+import type { FastifyInstance } from "fastify";
+import type { IField } from "../../../system/fields/Field.js";
+import FieldResolver from "../../../resolvers/FieldResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeFields(fastify: FastifyInstance) {
 
@@ -18,10 +18,14 @@ export function routeFields(fastify: FastifyInstance) {
                 }
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -60,7 +64,11 @@ export function routeFields(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -83,7 +91,7 @@ export function routeFields(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const field = await FieldResolver.getInstance().createField({...request.body as IField, type: "field"}, request.User);
+            const field = await FieldResolver.getInstance().createField({...request.body as IField, type: "field"}, request.User, 'rest-api');
             reply.status(200).send(field);
         }
     });
@@ -102,12 +110,16 @@ export function routeFields(fastify: FastifyInstance) {
                 }
               ],
               params: {
-                  id: { type: "string"}
-              }
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const field = await FieldResolver.getInstance().updateField(request.params.id, request.body as Partial<IField>, request.User);
+                const field = await FieldResolver.getInstance().updateField(request.params.id, request.body as Partial<IField>, request.User, 'rest-api');
                 reply.status(200).send(field);
             }
         }

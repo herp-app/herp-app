@@ -1,15 +1,15 @@
-import FieldWidget, { IFieldWidget } from "../system/fieldWidgets/FieldWidget";
-import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFieldWidgetType } from "../system/fieldWidgets/FieldWidgetType";
-import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeService";
-import { IFilter } from "../system/filters/Filter";
-import FilterService from "../system/filters/FilterService";
+import type { IFieldWidget } from "../system/fieldWidgets/FieldWidget.js";
+import type { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { IFieldWidgetType } from "../system/fieldWidgets/FieldWidgetType.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeService.js";
+import FilterService from "../system/filters/FilterService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a FieldWidget",
@@ -32,6 +32,13 @@ const permissionCreate = PermissionService.getInstance().createPermission({
     actions: ["create"],
 });
 
+const permissionDelete = PermissionService.getInstance().createPermission({
+    label: "Delete a FieldWidget",
+    type: "allow",
+    schema: `FieldWidget`,
+    actions: ["delete"],
+});
+
 
 /**
  * Service singleton to work with fieldWidgets
@@ -50,6 +57,7 @@ class FieldWidgetResolver {
         permissionService.register(permissionCreate);
         permissionService.register(permissionUpdate);
         permissionService.register(permissionRead);
+        permissionService.register(permissionDelete);
     }
 
     public static getInstance(): FieldWidgetResolver {
@@ -82,8 +90,12 @@ class FieldWidgetResolver {
         const schema = SchemaService.getInstance().getSchema("fieldWidget");
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
@@ -91,6 +103,8 @@ class FieldWidgetResolver {
 
         const fieldWidgetsList = await Promise.all(fieldWidgets.data.map(async fieldWidget => {
             const populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
+            
+        
             return populatedFieldWidget as IFieldWidget;
         }));
 
@@ -114,7 +128,7 @@ class FieldWidgetResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const fieldWidget = FieldWidgetService.getInstance().getFieldWidgetById(id);
-        const populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
+        let populatedFieldWidget = await populateByLevel({data: fieldWidget, maxLevel: 1, exclude: [["bundle"]]});
         return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget); 
     }
 
@@ -127,14 +141,14 @@ class FieldWidgetResolver {
      * @return {*}  {Promise<FieldWidget>}
      * @memberof FieldWidgetResolver
      */
-    public async createFieldWidget(fieldWidget: IFieldWidget, user: User): Promise<Partial<IFieldWidget>> {
+    public async createFieldWidget(fieldWidget: IFieldWidget, user: User, source: string = 'system'): Promise<Partial<IFieldWidget>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, fieldWidget);
 
         const schema = SchemaService.getInstance().getSchema("fieldWidget");
         const fieldWidgetToCreate = schema.build(permissionChecker.applyPermissionOnContent(fieldWidget) as IFieldWidget);
-        const fieldWidgetToReturn = await FieldWidgetService.getInstance().createFieldWidget(fieldWidgetToCreate.values as IFieldWidget);
+        const fieldWidgetToReturn = await FieldWidgetService.getInstance().createFieldWidget(fieldWidgetToCreate.values as IFieldWidget, source);
         const populatedFieldWidget = await populateByLevel({data: fieldWidgetToReturn, maxLevel: 1, exclude: [["bundle"]]});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldWidget); 
     }
@@ -147,7 +161,7 @@ class FieldWidgetResolver {
      * @return {*}  {Promise<FieldWidget>}
      * @memberof FieldWidgetResolver
      */
-    public async updateFieldWidget(id: string, fieldWidget: Partial<IFieldWidget>, user: User): Promise<Partial<IFieldWidget>> {
+    public async updateFieldWidget(id: string, fieldWidget: Partial<IFieldWidget>, user: User, source: string = 'system'): Promise<Partial<IFieldWidget>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, fieldWidget);
@@ -160,12 +174,27 @@ class FieldWidgetResolver {
         const fieldWidgetUpdateData = schemaUpdate.build(toUpdateWithPermission as IFieldWidget, loadedFieldWidget.values);
 
         // perform the update and getting the complete data without handling permission back
-        const fieldWidgetToReturn = await FieldWidgetService.getInstance().updateFieldWidget(id, fieldWidgetUpdateData.values as IFieldWidget);
+        const fieldWidgetToReturn = await FieldWidgetService.getInstance().updateFieldWidget(id, fieldWidgetUpdateData.values as IFieldWidget, source);
 
         const populatedFieldWidget = await populateByLevel({data: fieldWidgetToReturn, maxLevel: 1, exclude: [["bundle"]]});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populatedFieldWidget); 
     }
 
+
+
+    /**
+     * Delete a FieldWidget with user context
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*}  {Promise<void>}
+     * @memberof FieldWidgetResolver
+     */
+    public async deleteFieldWidget(id: string, user: User, source: string = 'system'): Promise<void> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles);
+        await FieldWidgetService.getInstance().deleteFieldWidget(id, source);
+    }
 
 
     /**
@@ -190,7 +219,10 @@ class FieldWidgetResolver {
         const fieldWidgets = FieldWidgetTypeService.getInstance().getFieldWidgetTypes({filter, limit, skip, sort});
 
         const fieldWidgetsList = await Promise.all(fieldWidgets.data.map(async fieldWidget => {
-            const populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]});
+            let populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]}) as Partial<IFieldWidgetType>;
+            if (populatedFieldWidget.configurationSchema) {
+                populatedFieldWidget.configurationSchema = await populateSchemaWidgets(populatedFieldWidget.configurationSchema);
+            }            
             return populatedFieldWidget as IFieldWidgetType;
         }));
 
@@ -215,7 +247,10 @@ class FieldWidgetResolver {
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const fieldWidget = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(id);
-        const populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]});
+        let populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]}) as Partial<IFieldWidgetType>
+        if (populatedFieldWidget.configurationSchema) {
+            populatedFieldWidget.configurationSchema = await populateSchemaWidgets(populatedFieldWidget.configurationSchema);
+        }
         return permissionReadChecker.applyPermissionOnContent(populatedFieldWidget); 
     }
 

@@ -1,13 +1,13 @@
-import { FastifyInstance } from "fastify";
-import EntityResolver from "../../../resolvers/EntityResolver";
-import { IEntity } from "../../../system/entities/Entity";
-import { buildQueryParameters } from "../../../system/utils/query/QueryUtils";
+import type { FastifyInstance } from "fastify";
+import type { IEntity } from "../../../system/entities/Entity.js";
+import EntityResolver from "../../../resolvers/EntityResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeEntities(fastify: FastifyInstance) {
 
 
     // Login
-    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string; populate: string | string[], populateLevel: number; }}>({
         method: 'GET',
         url: '/api/entities',
         schema: {
@@ -20,10 +20,16 @@ export function routeEntities(fastify: FastifyInstance) {
                 }
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    populate: {anyOf: [{type: "string"}, {type: "array", items: {type: "string"}}]},
+                    populateLevel: { type: "number" },
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -32,6 +38,8 @@ export function routeEntities(fastify: FastifyInstance) {
                 skip: request.query.skip,
                 sort: request.query.sort,
                 filter: request.query.filter,
+                populate: request.query.populate,
+                populateLevel: request.query.populateLevel,
             });
 
             const entities = await EntityResolver.getInstance().getEntities({
@@ -61,7 +69,11 @@ export function routeEntities(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -84,8 +96,12 @@ export function routeEntities(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                bundle: { type: "string"},
-                name: { type: "string"},
+                type: 'object',
+                properties: {
+                    bundle: { type: "string"},
+                    name: { type: "string"},
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -127,8 +143,12 @@ export function routeEntities(fastify: FastifyInstance) {
                 }
               ],
               params: {
-                  id: { type: "string"}
-              }
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {

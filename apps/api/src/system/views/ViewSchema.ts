@@ -1,14 +1,16 @@
-import * as _ from "lodash";
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FieldBlock from "../fields/fields/FieldBlock";
-import { tableSchema } from "./types/ViewTable";
-import View, { IView } from "./View";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldMultiple from "../fields/fields/FieldMultiple";
-import { kanbanSchema } from "./types/ViewKanban";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IView } from "./View.js";
+import _ from 'lodash';
+import Schema from "../schemas/Schema.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldBlock from "../fields/fields/FieldBlock.js";
+import { tableSchema } from "./types/ViewTable.js";
+import View from "./View.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import { kanbanSchema } from "./types/ViewKanban.js";
+import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
  * A Schema that handles Views
@@ -25,7 +27,8 @@ export default class ViewSchema extends Schema {
         // FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle"))
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
-        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "view" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
 
@@ -35,6 +38,12 @@ export default class ViewSchema extends Schema {
             fieldType: "block",
             name: "viewType",
             label: "View Type",
+            // The designer creates a view first and only picks the
+            // viewType (table / kanban) afterwards via the tile chooser,
+            // so a freshly created view rides with an empty `{}` until
+            // the user makes a pick. Marking the block optional lets
+            // that empty shape round-trip through the schema validator.
+            optional: true,
             fields: {
                 table: tableSchema,
                 kanban: kanbanSchema,

@@ -1,11 +1,15 @@
-import Field from "../fields/Field";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import SchemaBase from "./SchemaBase";
-import { getFieldInstance } from "../fields/fields";
-import * as _ from "lodash";
-import { FieldPosition, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
-import FieldHid from "../fields/fields/FieldHid";
-import ValidationError from "./ValidationError";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPosition, ISchema, ISchemaValidationOptions } from "./ISchema.js";
+import { ValidationMode } from "./ISchema.js";
+import Field from "../fields/Field.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import SchemaBase, { type ISchemaOptions } from "./SchemaBase.js";
+import { getFieldInstance } from "../fields/fields/index.js";
+import _ from 'lodash';
+import FieldHid from "../fields/fields/FieldHid.js";
+import ValidationError from "./ValidationError.js";
+import type { ResolverContext } from "herp-expressions";
+import { hasExpressions, resolve as resolveExpression } from "herp-expressions";
 
 /**
  * A Schema variant that handles the schema structure with Field instances.
@@ -14,20 +18,43 @@ import ValidationError from "./ValidationError";
  * @class Schema
  * @extends {SchemaBase}
  */
+
+
 export default class Schema extends SchemaBase {
 
+    private static _systemResolverContextFn: (() => ResolverContext) | null = null;
 
-    constructor(name: string) {
+    /**
+     * Register the system resolver context provider (called once at startup to avoid circular imports).
+     */
+    static setSystemResolverContext(fn: () => ResolverContext) {
+        Schema._systemResolverContextFn = fn;
+    }
+
+    private static _getSystemResolverContext(): ResolverContext {
+        return Schema._systemResolverContextFn ? Schema._systemResolverContextFn() : {};
+    }
+
+    constructor(name: string, options?: ISchemaOptions) {
         super(name);
-        
-        return this.setField("_hid", new FieldHid({
+
+        const generateHid = options?.generateHid ?? true;
+
+        this.setField("_hid", new FieldHid({
             type: "field",
             name: "_hid",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "hid",
             label: "hERP ID",
             idType: name,
-        })).protectField("_hid");
+            optional: !generateHid,
+        }));
+
+        if (generateHid) {
+            this.protectField("_hid");
+        }
+
+        return this;
     }
 
     /**
@@ -87,19 +114,45 @@ export default class Schema extends SchemaBase {
      */
     build(data: IValues, dataBeforeUpdate?: IValues, options?: ISchemaValidationOptions): BaseCollection {
         try {
-            const validationMode: ValidationMode = 
-                options?.validationMode ? options.validationMode : 
-                data && dataBeforeUpdate ? ValidationMode.update : 
+            const validationMode: ValidationMode =
+                options?.validationMode ? options.validationMode :
+                data && dataBeforeUpdate ? ValidationMode.update :
                 ValidationMode.create;
-                
+
+            // check for non existing fields
+            if (options?.strict) {
+                const notIncludedFields = Object.keys(data).filter(fieldName => !Object.keys(this._fields).includes(fieldName));
+                if (notIncludedFields.length > 0) {
+                    throw new ValidationError({
+                        path: [notIncludedFields[0]],
+                        message: "This field is not valid",
+                    })
+                }
+            }
+
             let output: IValues = {};
 
             for (const [fieldName, field] of Object.entries(this._fields)) {
-                const val =  field.validate(
+                let val =  field.validate(
                     {...options, validationMode},
-                    data && data.hasOwnProperty(fieldName) ? data[fieldName]  : undefined, 
+                    data && data.hasOwnProperty(fieldName) ? data[fieldName]  : undefined,
                     dataBeforeUpdate && dataBeforeUpdate.hasOwnProperty(fieldName) ? dataBeforeUpdate[fieldName] : undefined,
                 );
+
+                // Resolve expressions for fields with mode 'resolve'
+                if (
+                    val !== undefined
+                    && typeof val === 'string'
+                    && field.expressions?.mode === 'resolve'
+                    && hasExpressions(val)
+                ) {
+                    const resolverContext = {
+                        ...Schema._getSystemResolverContext(),
+                        ...options?.resolverContext,
+                    };
+                    val = resolveExpression(val, resolverContext);
+                }
+
                 if (val !== undefined) {
                     output[fieldName] = val;
                 }

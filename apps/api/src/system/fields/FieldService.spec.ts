@@ -1,12 +1,25 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Field, { IField } from "./Field";
-import FieldService from "./FieldService";
-import * as _ from 'lodash';
+import { jest } from '@jest/globals';
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Field, { type IField } from "./Field.js";
+import FieldService from "./FieldService.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
+import _ from 'lodash';
 
-// @ts-ignore 
+// @ts-ignore
 FieldService.getInstance = jest.fn().mockImplementation(() => { return new FieldService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myField" }),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("Field Service Tests", () => {
 

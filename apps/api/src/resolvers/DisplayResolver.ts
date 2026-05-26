@@ -1,13 +1,18 @@
-import Display, { IDisplay } from "../system/displays/Display";
-import DisplayService from "../system/displays/DisplayService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
+import type { IDisplay } from "../system/displays/Display.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import Display from "../system/displays/Display.js";
+import DisplayService from "../system/displays/DisplayService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import FilterService from "../system/filters/FilterService.js";
+import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import DisplaySchema from "../system/displays/DisplaySchema.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -63,7 +68,30 @@ class DisplayResolver {
     private async _populate (props: {data: Display}): Promise<IDisplay> {
         const {data} = props;
 
-        return await populateByLevel({maxLevel: 5, data, exclude: [["bundle"], ["layouts", "layout", "parent"], ["entity", "bundle"]]}) as IDisplay;
+        // Top-level populate: shallow (matches FormResolver). Going deep here triggers a
+        // ValidationError on Field__multiple's defaultInputWidget — widgets must be populated
+        // separately via populateSchemaWidgets.
+        let output: IDisplay = await populateByLevel({data, maxLevel: 3, exclude: [["bundle"]]}) as IDisplay;
+
+        // Populate entity. `noFieldWidgets: true` skips widget refs in the field tree so the
+        // generic populate doesn't try to validate them; populateSchemaWidgets resolves them
+        // properly on the field schemas afterwards.
+        const entity = await data.entity.getPopulatedData();
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
+        (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
+        output.entity = completePopulatedEntity;
+
+        // Populate Layouts. Newly-created displays may have no layouts yet — guard the loop
+        // so the populate doesn't throw on undefined.
+        if (Array.isArray(data.layouts)) {
+            for (const [index, layout] of data.layouts.entries()) {
+                const ref = (layout.layout instanceof ReferenceValue) ? layout.layout : new ReferenceValue<"Layout">(layout.layout);
+                const link = await ref.getPopulatedData();
+                output.layouts[index].layout = link.getValuesSave();
+            }
+        }
+
+        return output;
     }
 
     /**
@@ -88,8 +116,12 @@ class DisplayResolver {
         const schema = SchemaService.getInstance().getSchema("display");
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
@@ -150,7 +182,7 @@ class DisplayResolver {
      * @return {*}  {Promise<Display>}
      * @memberof DisplayResolver
      */
-    public async createDisplay(display: IDisplay, user: User): Promise<Partial<IDisplay>> {
+    public async createDisplay(display: IDisplay, user: User, source: string = 'system'): Promise<Partial<IDisplay>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, display);
@@ -161,7 +193,7 @@ class DisplayResolver {
             type: "display",
             _hid: undefined,
         });
-        const displayCreated = await DisplayService.getInstance().createDisplay(displayToCreate.values as IDisplay);
+        const displayCreated = await DisplayService.getInstance().createDisplay(displayToCreate.values as IDisplay, source);
         const populated =  await this._populate({data: displayCreated});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
     }
@@ -174,7 +206,7 @@ class DisplayResolver {
      * @return {*}  {Promise<Display>}
      * @memberof DisplayResolver
      */
-    public async updateDisplay(id: string, display: Partial<IDisplay>, user: User): Promise<Partial<IDisplay>> {
+    public async updateDisplay(id: string, display: Partial<IDisplay>, user: User, source: string = 'system'): Promise<Partial<IDisplay>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, display);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(display);
@@ -185,10 +217,22 @@ class DisplayResolver {
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const displayUpdateData = schemaUpdate.build(toUpdateWithPermission as IDisplay, loadedDisplay.values);
 
-        const displayUpdated = await DisplayService.getInstance().updateDisplay(id, displayUpdateData.values);
+        const displayUpdated = await DisplayService.getInstance().updateDisplay(id, displayUpdateData.values, source);
 
         const populated = await this._populate({data: displayUpdated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
+    }
+
+
+    /**
+     * Returns the Display schema (with widgets populated) so the create form can render its fields.
+     * Mirrors `FormResolver.getFormSchema`.
+     */
+    public async getDisplaySchema(_user: User): Promise<{schema: ISchema}> {
+        const schema = new DisplaySchema();
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+        };
     }
 
 }

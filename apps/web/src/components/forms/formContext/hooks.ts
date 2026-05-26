@@ -1,0 +1,124 @@
+import type { IFormFieldState, IFormState, ISchema, IUser, IValues } from 'herp-types';
+import { useContext, useMemo } from 'react';
+import { atom, useAtomValue } from 'jotai';
+import { FormValidationModes } from 'herp-types';
+import {
+    type FormId,
+    type IFormMeta,
+    fieldKey,
+    fieldStateAtomFamily,
+    fieldPathsAtom,
+    formMetaAtom,
+    collaboratorsAtom,
+    presenceAtom,
+    FormInstanceContext,
+} from './atoms';
+import { collectAllFields } from './internalHelpers';
+
+/** Returns the active form's instance ID, or null if no FormProvider is in scope. */
+export function useFormId(): FormId | null {
+    return useContext(FormInstanceContext);
+}
+
+/** Generic helper for reading a single slice of the form's meta atom.
+ *  Re-renders only when the specific slice changes. */
+function useMetaSlice<K extends keyof IFormMeta>(key: K): IFormMeta[K] | undefined {
+    const formId = useFormId();
+    const sliceAtom = useMemo(
+        () => atom((get) => (formId ? get(formMetaAtom)[formId]?.[key] : undefined)),
+        [formId, key],
+    );
+    return useAtomValue(sliceAtom);
+}
+
+/** Subscribe to a single field's state. Hot path for input widgets — only
+ *  re-renders the consumer when THIS field's atom changes. */
+export function useFormField(fieldPath: string): IFormFieldState | undefined {
+    const formId = useFormId();
+    const key = formId ? fieldKey(formId, fieldPath) : null;
+    const a = useMemo(
+        () => (key ? fieldStateAtomFamily(key) : atom<IFormFieldState | undefined>(undefined)),
+        [key],
+    );
+    return useAtomValue(a);
+}
+
+/** List of registered field paths for the active form. Used for iteration. */
+export function useFormFieldPaths(): string[] {
+    const formId = useFormId();
+    const sliceAtom = useMemo(
+        () => atom((get) => (formId ? get(fieldPathsAtom)[formId] ?? [] : [])),
+        [formId],
+    );
+    return useAtomValue(sliceAtom);
+}
+
+/** Aggregates all current field states into a single record. Re-renders on any
+ *  field change -- only use for consumers that genuinely need all fields (save,
+ *  window-close guard, collaboration edits display). */
+export function useFormAllFields(): Record<string, IFormFieldState> {
+    const formId = useFormId();
+    const aggAtom = useMemo(
+        () => atom((get) => (formId ? collectAllFields(get, formId) : {})),
+        [formId],
+    );
+    return useAtomValue(aggAtom);
+}
+
+export function useFormSchema(): ISchema {
+    return useMetaSlice('schema') ?? {};
+}
+
+export function useFormSchemaComplete(): ISchema {
+    return useMetaSlice('schemaComplete') ?? {};
+}
+
+export function useFormConfiguration(): IFormState["formConfiguration"] {
+    return useMetaSlice('formConfiguration') ?? { mode: FormValidationModes.create };
+}
+
+export function useFormUser(): IUser {
+    return useMetaSlice('user') ?? ({} as IUser);
+}
+
+export function useFormInitialValues(): IValues {
+    return useMetaSlice('initialValues') ?? ({ _hid: '' } as IValues);
+}
+
+export function useFormLayouts(): IFormState["layouts"] {
+    return useMetaSlice('layouts');
+}
+
+export function useFormCollaborationId(): string | undefined {
+    return useMetaSlice('collaborationId');
+}
+
+export function useFormDebug(): boolean {
+    return useMetaSlice('debug') ?? false;
+}
+
+export function useFormHid(): IFormState["_hid"] | undefined {
+    return useMetaSlice('_hid');
+}
+
+export function useFormName(): string {
+    return useMetaSlice('name') ?? '';
+}
+
+export function useFormCollaborators(): IFormState["collaborators"] {
+    const formId = useFormId();
+    const sliceAtom = useMemo(
+        () => atom((get) => (formId ? get(collaboratorsAtom)[formId] ?? [] : [])),
+        [formId],
+    );
+    return useAtomValue(sliceAtom);
+}
+
+export function useFormPresence(): IFormState["presence"] {
+    const formId = useFormId();
+    const sliceAtom = useMemo(
+        () => atom((get) => (formId ? get(presenceAtom)[formId] ?? [] : [])),
+        [formId],
+    );
+    return useAtomValue(sliceAtom);
+}

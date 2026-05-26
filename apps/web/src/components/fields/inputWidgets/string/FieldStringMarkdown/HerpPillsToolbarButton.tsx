@@ -1,0 +1,52 @@
+import type { IField } from 'herp-types';
+import { IconButton, Popover, Tooltip } from '@mui/material';
+import DataObjectIcon from '@mui/icons-material/DataObject';
+import { useRef, useState } from 'react';
+import PillSelector from '../../../dataInputField/pillSelector/PillSelector';
+
+/**
+ * Toolbar button for the markdown editor that opens the standard
+ * `PillSelector` popover. Inserts the picked pill via the existing
+ * `INSERT_*_COMMAND` plugins — which work transparently inside MDXEditor
+ * because the editor is itself a Lexical instance and the plugins
+ * dispatch through `useLexicalComposerContext()`.
+ *
+ * Pass an `acceptData` so the pill picker's `isDataCompatible` gate
+ * knows the target field shape. For a generic markdown body that
+ * accepts any string, the host can synthesize a `Field__string` shape.
+ */
+export interface HerpPillsToolbarButtonProps {
+    acceptData: IField;
+}
+
+export default function HerpPillsToolbarButton({ acceptData }: HerpPillsToolbarButtonProps) {
+    const anchorRef = useRef<HTMLButtonElement>(null);
+    const [open, setOpen] = useState(false);
+
+    return (
+        <>
+            <Tooltip title="Insert data pill">
+                <IconButton
+                    ref={anchorRef}
+                    size="small"
+                    onClick={() => setOpen(true)}
+                    sx={{ p: 0.5 }}
+                >
+                    <DataObjectIcon fontSize="small" />
+                </IconButton>
+            </Tooltip>
+            <Popover
+                open={open}
+                onClose={() => setOpen(false)}
+                anchorEl={anchorRef.current}
+                anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+                transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+                slotProps={{
+                    paper: { sx: { minWidth: 360, maxWidth: 480, maxHeight: 480, overflow: 'auto' } },
+                }}
+            >
+                <PillSelector acceptData={acceptData} />
+            </Popover>
+        </>
+    );
+}

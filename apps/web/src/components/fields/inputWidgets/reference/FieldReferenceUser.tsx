@@ -1,40 +1,47 @@
+import type {IUser} from 'herp-types';
+import type { IFieldMultiple, IFieldReference, IFieldsInputWidgetProps } from 'herp-types';
 import { TextField, InputAdornment, CircularProgress, Chip } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
-import React, { useContext, useState } from 'react';
+import React, { useState } from 'react';
 import { getHid, isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useContent from '../../../../utils/useContent';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { useFormDispatch } from '../../../forms/formContext/FormContext';
-import { t } from '../../../translation/Translation';
-import IUser from '../../../user/IUser';
+import { useFormActions } from '../../../forms/formContext/FormContext';
+import { useT } from '../../../translation/Translation';
 import UserAvatar from '../../../user/UserAvatar';
-import { UsersContext } from '../../../user/UserContext';
+import { useAtomValue } from 'jotai';
+import { userAtom } from '../../../user/UserContext';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps } from '../../IFields';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
-import { IFieldReference } from '../../types/IFieldReference';
+import { showOnlyHumanUsersAtom } from '../../../../app/AppContext';
+import { isHumanUser } from '../../../../utils/userTypes';
 
 type FieldSingle = IFieldsInputWidgetProps<string, IFieldReference>;
 type FieldMultiple = IFieldsInputWidgetProps<Array<string>, IFieldMultiple<IFieldReference>>;
 
 function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
+    const t = useT();
     const {value, field, schemaPath, error, errorShow, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration } = props;
     const isMultiple = props.field.fieldType === "multiple";
     const [open, setOpen] = React.useState(false);
     const [fieldValue, setFieldValue] = React.useState<Array<IUser>>([]);
     const overrideProps = getOverrides("TextField", overrides, path);
-    const {user: currentUser} = useContext(UsersContext);
+    const currentUser = useAtomValue(userAtom);
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
-    const setForm = useFormDispatch();
-    const {data: options, isLoading} = useContent<IUser>(
+    const formActions = useFormActions();
+    const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
+    const {data: rawOptions, isLoading} = useContent<IUser>(
         "/content/system/users",
         {
             populate: ["roles"]
         }
     );
+    const options = React.useMemo(() => {
+        if (!rawOptions || !showOnlyHumanUsers) return rawOptions;
+        return { ...rawOptions, data: rawOptions.data.filter(isHumanUser) };
+    }, [rawOptions, showOnlyHumanUsers]);
 
     // Match value with options to set the fieldValue as full IUser object
     React.useEffect(() => {
@@ -92,33 +99,19 @@ function FieldReferenceUser(props: FieldSingle |  FieldMultiple) {
     }
 
     const removeElement = (index: number) => {
-        setForm({
-            type: "TOUCHED",
-            fieldPath: path,
-        });
+        formActions.touched(path);
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "REMOVE_VALUE_FROM_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path, index.toString()],
-                 source: "local",
-            });
-            return elementsCount - 1
+            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
+            return elementsCount - 1;
         });
-    }
+    };
 
     const addElement = (value: string) => {
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "ADD_VALUE_TO_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path],
-                 value,
-                 source: "local",
-            });
-            return elementsCount + 1
+            formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value });
+            return elementsCount + 1;
         });
-    }
+    };
 
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
 

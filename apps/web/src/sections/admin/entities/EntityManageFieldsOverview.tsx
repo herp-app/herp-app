@@ -1,4 +1,4 @@
-import { IEntity } from "../../../components/forms/IForm"
+import type { IEntity } from "herp-types"
 import { Box, Button, Card, CardContent, CardHeader, Divider, IconButton, List, ListItem, ListItemText, Typography } from "@mui/material";
 import T from "../../../components/translation/Translation";
 import React, { useState } from "react";

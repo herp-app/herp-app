@@ -1,17 +1,18 @@
-import React from "react"
-import { useContext } from "react"
-import { useDataContextSet } from "../../app/dataContext/DataContext"
-import { HerpId, IValues } from "../../app/IApp"
+import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
+import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
+import type { HerpId, IDataInputScope, IFormState, ISchema, IValues, LayoutField } from "herp-types"
+import type { IFormOverrides } from "./FormInterfaces"
+import React, { useEffect, useMemo } from "react"
+import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
-import { ISchema } from "../fields/ISchema"
-import { LayoutField } from "../layout/ILayout"
-import { UsersContext } from "../user/UserContext"
+import { useAtomValue } from "jotai"
+import { userAtom } from "../user/UserContext"
 import FormCollaborationEditors from "./collaboration/FormCollaborationEditors"
 import FieldsLayer from "./fieldsLayer/FieldsLayer"
-import FormAction, { FormActionChange, FormActionRef, FormActionSubmit } from "./FormAction"
+import FormAction from "./FormAction"
 import { FormProvider } from "./formContext/FormContext"
-import FormWindowCloseHandler, { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import { IFormOverrides, IFormState } from "./IForm"
+import FormWindowCloseHandler from "./formHelper/FormWindowCloseHandler"
+import { SharedDocumentVersionProvider } from "../../utils/sharedDocumentVersionContext"
 
 type Props = {
     schema: ISchema;
@@ -27,39 +28,67 @@ type Props = {
     formCollaborationEditorsWrapper?: (props: {children: React.ReactElement}) => React.ReactElement;
     configuration?: Partial<IFormState["formConfiguration"]>;
     overrides?: IFormOverrides;
+    onErrors?: (errors: FormError[]) => void;
     contextKey?: string;
     allowDataInput?: boolean;
+    dataInputScope?: IDataInputScope;
+    /**
+     * When `false`, the Form does NOT publish its values + schema into the
+     * global `useDataContextSet` chain. Used by settings sub-forms (e.g.
+     * `TextElementSettings`, `DisplayElementSettings`) — their values are
+     * editor-internal and would otherwise leak into the data-input pill
+     * picker under the same `formValues` key the surrounding runtime form
+     * uses. Defaults to `true` for compatibility.
+     */
+    publishContext?: boolean;
+    resetSignal?: number;
 }
 
-export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey} = props;
-    const {user} = useContext(UsersContext);
-    const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : (props: {children: React.ReactElement}) => <>{props.children}</>;
-    const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
+const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
-    const initialValues = React.useMemo(() => {
+export default function Form(props: Props) {
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal} = props;
+    const user = useAtomValue(userAtom);
+    const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
+    const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
+    const clearContext = useDataContextClear(contextKey ? contextKey : "formValues");
+
+    const initialValues = useMemo(() => {
         const initials = values && Object.keys(values).filter(key => key !== "_hid").length > 0 ? values : defaultValuesFromSchema(schema);
-        setTimeout(() => {
-            setContext(initials, schema);
-        }, 100);
         return initials;
-    }, [values, schema, setContext]);
+    }, [values, schema])
+
+    useEffect(() => {
+        if (!publishContext) return;
+        setContext(initialValues, schema);
+        // Clear on unmount / when initialValues change so a stale snapshot from a
+        // previous form (e.g. previous tab navigation entry) doesn't bleed into
+        // consumers like TabLabelResolver.
+        return () => clearContext();
+    }, [initialValues, publishContext]);
 
     return <FormProvider
         name={name}
-        hid={hid}
+        _hid={hid}
         layouts={layouts}
         schema={schema}
         values={initialValues}
         user={user}
         collaborationId={collaborationId}
-        formConfiguration={configuration}
+        formConfiguration={{
+            ...configuration,
+            ...(allowDataInput !== undefined ? { allowDataInput } : {}),
+            ...(dataInputScope !== undefined ? { dataInputScope } : {}),
+        }}
+        resetSignal={resetSignal}
     >
-        <FormWindowCloseHandler ref={closeRef} />
-        {collaborationId && <FormCollaborationEditorsWrapper>
-            <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} initialContent={initialValues} />
-        </FormCollaborationEditorsWrapper>}
-        <FieldsLayer schema={schema} overrides={overrides} />
-        <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} contextKey={contextKey} />
+        <SharedDocumentVersionProvider>
+            <FormWindowCloseHandler ref={closeRef} />
+            {collaborationId && <FormCollaborationEditorsWrapper>
+                <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
+            </FormCollaborationEditorsWrapper>}
+            <FieldsLayer schema={schema} overrides={overrides} />
+            <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} />
+        </SharedDocumentVersionProvider>
     </FormProvider>
 }

@@ -1,14 +1,15 @@
+import type { IMenu } from "herp-types";
 import { useDataContextClear, useDataContextSet } from "../../app/dataContext/DataContext";
-import IMenu from "./IMenu";
-import { useMenuState } from "./MenuContext";
+import { useAtomValue } from "jotai";
+import { willNavigateHooksAtom } from "./MenuContext";
 
 export default function useMenuNavigate() {
     const [, setAction] = useDataContextSet("action");
     const clearContentId = useDataContextClear("contentId");
     const clearContextFilterValues = useDataContextClear("filterValues");
-    const {willNavigateHooks} = useMenuState();
+    const willNavigateHooks = useAtomValue(willNavigateHooksAtom);
 
-      
+
     const goToMenu = (menu: IMenu) => {
             let currentHookIndex = -1;
 
@@ -23,7 +24,7 @@ export default function useMenuNavigate() {
                         clearContentId();
                         clearContextFilterValues();
                     }
-                    
+
                     setAction(menu.action);
                 }
             }

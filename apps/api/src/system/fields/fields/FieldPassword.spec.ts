@@ -1,5 +1,5 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldPassword, { IFieldPassword } from "./FieldPassword";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldPassword, { type IFieldPassword } from "./FieldPassword.js";
 import * as Bcrypt from "bcryptjs";
 
 describe("FieldPassword Tests", () => {
@@ -59,7 +59,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
 
@@ -68,7 +68,7 @@ name: "test",
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
 

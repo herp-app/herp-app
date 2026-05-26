@@ -1,8 +1,35 @@
 import * as path from 'path';
-import FileAdapter, { FileData } from '../../adapters/FileAdapter';
-import * as configs from '../../serverconfig';
-import { consoleLog, consoleWarn } from '../utils/helper';
-import { IValues } from '../fields/BaseCollection';
+import FileAdapter, { FileData } from '../../adapters/FileAdapter.js';
+import * as configs from '../../serverconfig/index.js';
+import { consoleLog, consoleWarn } from '../utils/helper.js';
+import type { IValues } from '../fields/BaseCollection.js';
+import { fileURLToPath } from "node:url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = path.dirname(__filename);
+
+/**
+ * Returns the pluralized type name used as a subfolder within a bundle directory.
+ * e.g. "field" → "fields", "entity" → "entities", "display" → "displays"
+ */
+export function pluralizeType(type: string): string {
+    if (type.endsWith('y') && !/[aeiou]y$/i.test(type)) {
+        return type.slice(0, -1) + 'ies';
+    }
+    if (/(?:s|x|z|ch|sh)$/i.test(type)) {
+        return type + 'es';
+    }
+    return type + 's';
+}
+
+/**
+ * File patterns that are valid non-configuration YAML files.
+ * These are silently skipped during loadConfigurations.
+ */
+const NON_CONFIG_PATTERNS: RegExp[] = [
+    /\.migration\.yml$/,
+    /\/indexes\.yml$/,
+];
 
 class ConfigurationDAO {
     private static _instance: ConfigurationDAO;
@@ -30,12 +57,19 @@ class ConfigurationDAO {
         consoleLog(`Loading configurations from ${this._configurationDir}`);
         const files = await this._fileAdapter.readFilesInDirectory<IValues>(this._configurationDir, ['yml', 'yaml'], true);
         this._configurationFiles = files.filter((file) => {
-            if (file.data?.type === undefined) {
-                consoleWarn('Invalid configuration: ' + file.fullPath);
+            // Skip soft-deleted configurations
+            if (file.data?.deleted === true) {
                 return false;
-            } else {
+            }
+            if (file.data?.type !== undefined) {
                 return true;
             }
+            // Silently skip known non-configuration files
+            if (NON_CONFIG_PATTERNS.some(pattern => pattern.test(file.fullPath))) {
+                return false;
+            }
+            consoleWarn('Invalid configuration: ' + file.fullPath);
+            return false;
         });
     }
 
@@ -76,11 +110,11 @@ class ConfigurationDAO {
 
         const fileToUpdate = this._configurationFiles.find((file) => {
             return identifiers.every((identifier) => {
-                return file.data[identifier] === data[identifier];
+                return file.data[identifier]?.toString() === data[identifier]?.toString();
             });
         });
         if (fileToUpdate !== undefined) {
-            this._fileAdapter.writeFile(
+            await this._fileAdapter.writeFile(
                 data,
                 fileToUpdate.path,
                 fileToUpdate.filename,
@@ -91,7 +125,7 @@ class ConfigurationDAO {
         } else {
             if (data?.bundle === undefined) {
                 // data is a bundle
-                this._fileAdapter.writeFile(
+                await this._fileAdapter.writeFile(
                     data,
                     this._configurationDir + '/' + data.name,
                     data[identifiers[0]] as string + '.' + data[identifiers[1]] as string,
@@ -100,12 +134,15 @@ class ConfigurationDAO {
                     true,
                 );
             } else {
-                const BundleService = await import( '../bundles/BundleService');
+                const BundleService = await import( '../bundles/BundleService.js');
                 const resolvedBundle = BundleService.default.getInstance().getBundleById(data.bundle.toString());
-                this._fileAdapter.writeFile(
+                const bundleName = resolvedBundle ? resolvedBundle.name : "unknown";
+                const configType = data[identifiers[2]] as string;
+                const typeDir = pluralizeType(configType);
+                await this._fileAdapter.writeFile(
                     data,
-                    this._configurationDir + '/' + (resolvedBundle ? resolvedBundle.name : "unknown"),
-                    data[identifiers[1]] as string + '.' + data[identifiers[2]] as string,
+                    this._configurationDir + '/' + bundleName + '/' + typeDir,
+                    data[identifiers[1]] as string + '.' + configType,
                     'yml',
                     identifiers,
                     true,

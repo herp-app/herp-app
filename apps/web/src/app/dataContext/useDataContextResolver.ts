@@ -1,109 +1,52 @@
-import { compact, get, has, isEqual, isString } from "lodash";
-import { useMemo, useRef} from "react";
-// import { getUntrackedObject } from "react-tracked";
-import { FieldPath } from "../../components/menus/IMenu";
+import type { FieldPath, IDataContextState, IValues } from "herp-types";
+import { compact, get, has, isEqual } from "lodash";
+import { useContext, useEffect, useMemo, useRef } from "react";
 import { isOfType } from "../../utils/helper";
-import { IValues } from "../IApp";
-import { useDataContext } from "./DataContext";
-import { IDataContextState } from "./IDataContext";
+import { DataContextChainContext, dataContextInstancesAtom, useDataContext } from "./DataContext";
 import Path from "path-browserify";
-import PatternParser from "./patternParser/PatternParser";
-import ContextPattern from "./patternParser/patterns/ContextPattern";
-import TextPattern from "./patternParser/patterns/TextPattern";
-import DatePattern from "./patternParser/patterns/DatePattern";
+import { resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
+import type { ResolverContext } from "herp-expressions";
+import { atom, useAtomValue } from "jotai";
+import { selectAtom } from "jotai/utils";
 
-export function resolveContext(resolve: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
+export interface IResolveContextResult {
+    resolved: IValues;
+    usedFallback?: boolean;
+}
 
-    const valueResolver = (value: string) => {
-        let output: unknown;
+export function resolveContextDetailed(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IResolveContextResult {
+    let usedFallback: boolean | undefined;
 
-        const pattern = new PatternParser().parse(value);
-        for (const patternItem of pattern) {
-            switch (patternItem.constructor) {
-                case ContextPattern:
-                    let resolvedOutput: unknown;
-                    let path = patternItem.parameters.path;
-                    // If path is relative then use current position as starting point
-                    if (path.startsWith(".")) {
-                        path = Path.join(...(currentPosition ? currentPosition : ["/"]), patternItem.parameters.path);
-                    }
-                    const contextPath = Path.join(patternItem.parameters.contextKey, "values", ...path.split("/")).replaceAll("/", ".");
-
-                    const resolvable = has(context.data, contextPath);
-                    if (resolvable) {
-                        const gotten = get(context.data, contextPath);
-
-                        // skip empty arrays
-                        if (Array.isArray(gotten) && gotten.length === 0) {
-                            return;
-                        }
-
-                        if (Array.isArray(gotten)) {
-                            resolvedOutput = compact(gotten);
-                        } else {
-                            resolvedOutput = gotten;
-                        }
-                    }
-
-                    if (!resolvable) {
-                        console.log("Fallback?", patternItem.parameters.fallback);
-                        // use Fallback
-                        if (patternItem.parameters.fallback.startsWith("error:")) {
-                            throw new Error(patternItem.parameters.fallback.replace("error:", ""));
-                        }
-                        if (patternItem.parameters.fallback.startsWith("defaultValue:")) {
-                            resolvedOutput = patternItem.parameters.fallback.replace("defaultValue:", "");
-                        }
-                    }
-
-                    if (output !== undefined && isString(output)) {
-                        output += resolvedOutput;
-                    } else {
-                        output = resolvedOutput;
-                    }
-                    break;
-
-                case TextPattern:
-                    // Empty text patterns can occur due to dataInput behavior.
-                    // not enclosing in if sets output to string and this leads to all other patterns also added as strings and not as data
-                    if (patternItem.parameters.text) {
-                        if (output !== undefined && isString(output)) {
-                            output += patternItem.parameters.text;
-                        } else {
-                            output = patternItem.parameters.text;
-                        }
-                    }
-                    break;
-
-                case DatePattern:
-                    switch (patternItem.parameters.dateType) {
-                        case "now":
-                            output += new Date().toISOString();
-                            break;
-                        case "yesterday":
-                            const yesterday = new Date();
-                            yesterday.setDate(yesterday.getDate() - 1);
-                            output += yesterday.toISOString();
-                            break;
-                        case "tomorrow":
-                            const tomorrow = new Date();
-                            tomorrow.setDate(tomorrow.getDate() + 1);
-                            output += tomorrow.toISOString();
-                            break;
-                    }
-                    break;
-
-                default:
-                    output += patternItem.parameters.default;
-                    break;
+    const resolverContext: ResolverContext = {
+        resolvePath(contextKey: string, path: string): unknown {
+            // If path is relative then use current position as starting point
+            if (path.startsWith(".")) {
+                path = Path.join(...(currentPosition ? currentPosition : ["/"]), path);
             }
-        }
-        return output;
-    }
+            const contextPath = Path.join(contextKey, "values", ...path.split("/")).replaceAll("/", ".");
+
+            if (!has(context.data, contextPath)) {
+                return undefined;
+            }
+
+            const gotten = get(context.data, contextPath);
+
+            // skip empty arrays
+            if (Array.isArray(gotten) && gotten.length === 0) {
+                return undefined;
+            }
+
+            if (Array.isArray(gotten)) {
+                return compact(gotten);
+            }
+
+            return gotten;
+        },
+    };
 
     const runner = (value: unknown, fieldPath?: FieldPath): unknown => {
         const path = fieldPath ? fieldPath : [];
-        
+
         // Multiple values
         if (Array.isArray(value)) {
             let output: Array<unknown> = [];
@@ -125,19 +68,26 @@ export function resolveContext(resolve: IValues, context: IDataContextState, cur
 
         // String Value to resolve
         if (typeof value === "string") {
-            return valueResolver(value);
+            const result = resolveTemplateDetailed(value, resolverContext);
+            if (result.usedFallback) usedFallback = true;
+            return result.value;
         }
 
         // Normal single value
         return value;
     };
 
-    return runner(resolve) as IValues;
+    return { resolved: runner(resolveValues) as IValues, usedFallback };
+}
+
+export function resolveContext(resolveValues: IValues, context: IDataContextState, currentPosition?: FieldPath): IValues {
+    return resolveContextDetailed(resolveValues, context, currentPosition).resolved;
 }
 
 interface IResolverResult<T extends IValues> {
     resolved: T | undefined,
     error: string | undefined,
+    usedFallback?: boolean,
 }
 
 interface IResolveOptions {
@@ -145,40 +95,69 @@ interface IResolveOptions {
     currentPosition?: FieldPath,
 }
 
-export default function useDataContextResolver<T extends IValues = IValues>(resolve: IValues | undefined, options?: IResolveOptions): IResolverResult<T> {
-    const contextData = useDataContext();
-    const oldResolvedData = useRef<T>();
-
-    const output = useMemo<IResolverResult<T>>(() => {
-        let out: IResolverResult<T> = {
-            resolved: oldResolvedData.current ? oldResolvedData.current : undefined,
-            error: undefined,
-        };
-
-        if (!resolve) return out;
-
-
-        // const context = getUntrackedObject(contextData);
-        // if (!context) return out;
-
-        try {
-            const output = resolveContext(resolve, contextData, options?.currentPosition);
-            if (output && !isEqual(output, oldResolvedData.current)) {
-                out.resolved = output as T;
-                out.error = undefined;
-                oldResolvedData.current = output as T;
-                if (options?.onChange) {
-                    options.onChange(output as T);
-                }
-            }
-        } catch (e: any) {
-            out.error = e.message;
-            out.resolved = undefined;
-        }
-
-        return out;
-    } , [contextData, options, resolve]);
-        
-
-    return output
+/**
+ * Deep-equal stable reference hook — returns the previous reference if the value is deep-equal.
+ * Prevents cascading invalidation when callers pass inline-constructed objects.
+ */
+function useStable<T>(value: T): T {
+    const ref = useRef(value);
+    if (!isEqual(ref.current, value)) {
+        ref.current = value;
+    }
+    return ref.current;
 }
+
+export default function useDataContextResolver<T extends IValues = IValues>(resolve: IValues | undefined, options?: IResolveOptions): IResolverResult<T> {
+    const chain = useContext(DataContextChainContext);
+
+    // Stabilize resolve / currentPosition via deep-equal refs — callers often pass
+    // inline JSON.parse() results which create a new reference on every render.
+    const stableResolve = useStable(resolve);
+    const stablePosition = useStable(options?.currentPosition);
+
+    // Derived atom that walks the chain, resolves the template, and returns
+    // { resolved, error }. selectAtom's deep-equal equalityFn ensures consumers
+    // only re-render when the resolved output actually changes — not on every
+    // unrelated change within the DataContext scope.
+    const resolvedAtom = useMemo(() => {
+        if (!stableResolve) {
+            const empty = atom<IResolverResult<T>>({ resolved: undefined, error: undefined });
+            return empty;
+        }
+        return selectAtom(
+            dataContextInstancesAtom,
+            (instances): IResolverResult<T> => {
+                for (const instanceId of chain) {
+                    const instance = instances[instanceId];
+                    if (!instance) continue;
+                    try {
+                        const out = resolveContextDetailed(stableResolve, instance, stablePosition);
+                        return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback };
+                    } catch (e: any) {
+                        return { resolved: undefined, error: e.message };
+                    }
+                }
+                return { resolved: undefined, error: undefined };
+            },
+            isEqual,
+        );
+    }, [chain, stableResolve, stablePosition]);
+
+    const output = useAtomValue(resolvedAtom);
+
+    // Fire onChange when resolved actually changes.
+    const onChangeRef = useRef(options?.onChange);
+    onChangeRef.current = options?.onChange;
+    const prevResolvedRef = useRef<T | undefined>(undefined);
+    useEffect(() => {
+        if (output.resolved && !isEqual(prevResolvedRef.current, output.resolved)) {
+            prevResolvedRef.current = output.resolved;
+            onChangeRef.current?.(output.resolved);
+        }
+    }, [output.resolved]);
+
+    return output;
+}
+
+// Re-export for callers that still want full context access
+export { useDataContext };

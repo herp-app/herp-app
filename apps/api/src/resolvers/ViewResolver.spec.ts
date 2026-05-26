@@ -1,16 +1,16 @@
-import { IView } from "../system/views/View";
-import ValidationError from "../system/schemas/ValidationError";
-import ViewResolver from "./ViewResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import ViewService from "../system/views/ViewService";
-import LayoutService from "../system/layout/LayoutService";
-import MenuService from "../system/menu/MenuService";
-import FormService from "../system/forms/FormService";
-import { IEntity } from "../system/entities/Entity";
-import { IBundle } from "../system/bundles/Bundle";
-import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService";
+import type { IView } from "../system/views/View.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import ViewResolver from "./ViewResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import ViewService from "../system/views/ViewService.js";
+import LayoutService from "../system/layout/LayoutService.js";
+import MenuService from "../system/menu/MenuService.js";
+import FormService from "../system/forms/FormService.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
+import FieldWidgetService from "../system/fieldWidgets/FieldWidgetService.js";
 
 
 describe("Test ViewResolver", () => {
@@ -23,11 +23,13 @@ describe("Test ViewResolver", () => {
     beforeAll(async () => {
         bundle = ConfigurationGenerator.bundles.bundle();
         entity = ConfigurationGenerator.entities.entity();
-        view = ConfigurationGenerator.views.userTable();
         test.addConfiguration(bundle);
         test.addConfiguration(entity);
-        test.addConfiguration(view);
+
         await test.beforeAll();
+
+        view = ConfigurationGenerator.views.userTable();
+        test.configurations.push(view);
 
         await LayoutService.getInstance().init();
         await MenuService.getInstance().init();

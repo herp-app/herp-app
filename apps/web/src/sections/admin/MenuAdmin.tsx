@@ -1,10 +1,11 @@
+import type {IMenu} from "herp-types";
 import { useEffect, useRef } from "react";
-import IMenu from "../../components/menus/IMenu";
 import ListMenu from "../../components/menus/list/ListMenu";
-import { useWebSocket } from '../../utils/useWebSocket';
 import useConfiguration from "../../utils/useConfiguration";
 import adminMenuItems from "./adminMenuItems";
-import { useMenuDispatch, useMenuState } from "../../components/menus/MenuContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { menusAtom, addMenusAtom } from "../../components/menus/MenuContext";
+import useSystemEvents from "../../utils/socket/useSystemEvents";
 
 type MenuProps = {
     startItemHid: string;
@@ -13,30 +14,30 @@ type MenuProps = {
 
 export default function MenuAdmin (props: MenuProps) {
     const {startItemHid, maxDepth} = props;
-    const {menus} = useMenuState();
-    const dispatch = useMenuDispatch();
+    const menus = useAtomValue(menusAtom);
+    const addMenus = useSetAtom(addMenusAtom);
     const lastUpdateEvent = useRef<string>();
     const {data: menusFromBackend, refetch: reloadMenusFromBackend} = useConfiguration<Array<IMenu>>("/menus");
 
     // Load all menus on rendering from backend
     useEffect(() => {
         if (!menusFromBackend) return;
-        dispatch({
-            type: "SET_MENUS", 
-            menus: [
-                ...menusFromBackend,
-                ...adminMenuItems,
-            ],
-        });
-    }, [dispatch, menusFromBackend]);
+        addMenus([
+            ...menusFromBackend,
+            ...adminMenuItems,
+        ]);
+    }, [addMenus, menusFromBackend]);
 
-    // Reload menus when change event appears
-    useWebSocket<{type: string}, string>((menusUpdateEvent) => {
-        if (menusUpdateEvent && menusUpdateEvent.type !== lastUpdateEvent.current) {
+    // Refetch on create/update/delete — the original subscription only
+    // listened for `update`, so newly-created menus (e.g. action menus
+    // created from the View Designer) never showed up in the sidebar
+    // until a manual page reload.
+    useSystemEvents(["menu"], ["create", "update", "delete"], (menusUpdateEvent) => {
+        if (menusUpdateEvent.payload?.data && menusUpdateEvent.payload.data !== lastUpdateEvent.current) {
             reloadMenusFromBackend();
-            lastUpdateEvent.current = menusUpdateEvent.type;
+            lastUpdateEvent.current = menusUpdateEvent.payload.data.toString();
         }
-    }, "menus:update", "/events");
+    });
 
     return <ListMenu
         maxDepth={maxDepth ? maxDepth + 1 : undefined}

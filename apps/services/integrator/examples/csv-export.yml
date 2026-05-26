@@ -1,0 +1,39 @@
+# Example: exporting hERP data to a local CSV file
+#
+# The configured service is a `csv` adapter with `location: /var/herp/exports`.
+# Local path → write-enabled. Use this pattern to produce CSV exports that an
+# external tool can pick up (e.g. a nightly dump for accounting).
+#
+# `pushFromHerp("masterdata__products", values)` is the entry point. Each call
+# rewrites the matching row in `PRODUCTS.csv` (or appends a new one). The
+# header order is taken from the existing file, so the export keeps a stable
+# layout downstream consumers can rely on.
+
+name: products_export
+serviceName: exportCsv
+table: PRODUCTS
+entity: masterdata__products
+syncOrder: 99
+sync:
+  fromHerp:
+    destination:
+      update: "UPDATE PRODUCTS SET %fields% WHERE SKU = '%id%'"
+      insert: "INSERT INTO PRODUCTS (%fields%) values (%fieldValues%)"
+      exists: "SELECT SKU FROM PRODUCTS WHERE SKU = '%id%'"
+    sources:
+      main:
+        entity: masterdata__products
+    keys:
+      herp:   sku
+      column: SKU
+    mapping:
+      - herp: sku
+        column: SKU
+        mandatory: true
+      - herp: title
+        column: NAME
+        mandatory: true
+      - herp: price
+        column: PRICE
+      - herp: minQty
+        column: MIN_QTY

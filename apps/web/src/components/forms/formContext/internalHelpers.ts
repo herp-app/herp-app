@@ -1,0 +1,63 @@
+import type { IFormFieldState } from 'herp-types';
+import type { Getter, Setter } from 'jotai';
+import {
+    type FormId,
+    fieldKey,
+    fieldStateAtomFamily,
+    fieldPathsAtom,
+    collaboratorsAtom,
+    presenceAtom,
+} from './atoms';
+
+/** Collect all current field states for a form from the per-field atoms.
+ *  Returns a fresh Record built from the registered paths. */
+export function collectAllFields(
+    get: Getter,
+    formId: FormId,
+): Record<string, IFormFieldState> {
+    const paths = get(fieldPathsAtom)[formId] ?? [];
+    const result: Record<string, IFormFieldState> = {};
+    for (const p of paths) {
+        const state = get(fieldStateAtomFamily(fieldKey(formId, p)));
+        if (state) result[p] = state;
+    }
+    return result;
+}
+
+/** Write multiple field states back to per-field atoms. Only sets atoms whose
+ *  state actually changed (reference inequality -- immer's structural sharing
+ *  guarantees unchanged fields keep the same reference). */
+export function writeFieldStates(
+    get: Getter,
+    set: Setter,
+    formId: FormId,
+    next: Record<string, IFormFieldState>,
+): void {
+    for (const [path, state] of Object.entries(next)) {
+        const key = fieldKey(formId, path);
+        const prev = get(fieldStateAtomFamily(key));
+        if (prev !== state) {
+            set(fieldStateAtomFamily(key), state);
+        }
+    }
+}
+
+/** Add the user to collaborators if they're present but not yet listed. Used by
+ *  actions that track which user edited a field. No-op if the user isn't in
+ *  presence (i.e. not currently connected). */
+export function presenceToCollaborator(
+    get: Getter,
+    set: Setter,
+    formId: FormId,
+    editUser: string,
+): void {
+    const collaborators = get(collaboratorsAtom)[formId] ?? [];
+    if (collaborators.find((c) => c.user._hid === editUser)) return;
+    const presence = get(presenceAtom)[formId] ?? [];
+    const presenceUser = presence.find((p) => p.user._hid === editUser);
+    if (!presenceUser) return;
+    set(collaboratorsAtom, {
+        ...get(collaboratorsAtom),
+        [formId]: [...collaborators, presenceUser],
+    });
+}

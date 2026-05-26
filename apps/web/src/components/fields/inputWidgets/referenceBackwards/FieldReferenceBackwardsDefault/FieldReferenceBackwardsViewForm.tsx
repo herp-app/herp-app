@@ -1,22 +1,20 @@
+import type { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { FormControl, FormLabel, FormGroup, FormHelperText, CircularProgress, Button } from '@mui/material';
 import { Box } from '@mui/system';
 import axios from 'axios';
 import { useState } from 'react';
-import { IValues } from '../../../../../app/IApp';
-import T, { t } from '../../../../translation/Translation';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../../IFields';
-import { IFieldReferenceBackwards } from '../../../types/IFieldReferenceBackwards';
+import T, { useT } from '../../../../translation/Translation';
 import AddIcon from "@mui/icons-material/Add";
 import ReferenceBackwardsSelectionModal from './ReferenceBackwardsSelectionModal';
-import { useWebSocket } from '../../../../../utils/useWebSocket';
 import { getHid, getLabel, isOfType } from '../../../../../utils/helper';
-import { useFormState } from '../../../../forms/formContext/FormContext';
+import { useFormInitialValues, useFormConfiguration } from '../../../../forms/formContext/FormContext';
 import useContent from '../../../../../utils/useContent';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
 import ReferenceBackwardsItem from './ReferenceBackwardsItem';
 import Config from '../../../../../Config';
-import { useNotificationDispatch } from '../../../../notifications/NotificationContext';
+import { useSetAtom } from 'jotai';
+import { addNotificationAtom } from '../../../../notifications/NotificationContext';
 import HtmlComment from '../../../../../utils/HtmlComment';
+import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 
 
 
@@ -35,10 +33,12 @@ export interface IFieldReferenceBackwardsViewFormConfiguration extends IValues {
 }
 
 function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
+    const t = useT();
     const {field, error, errorShow, widget } = props;
     const [open, setOpen] = useState(false);
-    const notify = useNotificationDispatch();
-    const {initialValues, formConfiguration } = useFormState();
+    const notify = useSetAtom(addNotificationAtom);
+    const initialValues = useFormInitialValues();
+    const formConfiguration = useFormConfiguration();
     const hid = initialValues._hid;
     const multipleField = isOfType<IFieldMultiple>(field, "items") ? field : undefined;
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;
@@ -48,19 +48,22 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
         hid ? `/content/${bundle}/${entity}` : undefined,
         {
             filter: {
-                [referenceField.reference.fieldKey]: {
-                    $in: [hid]
-                },
+                _hid: "",
+                fields: {
+                    [referenceField.reference.fieldKey]: {
+                        $in: [hid]
+                    },
+                }
             }
         }
     );
 
     // Reload the values when items updated to keep the list up to date
-    useWebSocket<{id: string}>((updateEvent) => {
-        if (updateEvent?.id.startsWith(referenceField.reference.type)) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (updateEvent?.payload?.content.startsWith(referenceField.reference.type)) {
             reloadValues();
         }
-    }, "content:update", "/events");
+    });
     
     const isAddable = (): boolean => {
         if (multipleField?.options?.max && multipleField.options.max === values?.length) {
@@ -115,17 +118,13 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
             
             const result = await axios.put(`${Config.backend_uri}/content/${bundle}/${entity}/${contentHid}`, toSave);
 
-            notify({type: "NEW", notification: {
+            notify({
                 title: mode === "add" ? "Add Reference" : "Remove Reference",
                 message: mode === "add" ? `Added reference to ${getLabel(result.data)}` : `Removed reference from ${getLabel(result.data)}`,
-            }});
+            });
 
         } catch (e: any) {
-            notify({type: "NEW", notification: {
-                severity: "error",
-                title: `Could not save reference`,
-                message: e.message,
-            }});
+            // Error handled by global interceptor
         }
     }
     

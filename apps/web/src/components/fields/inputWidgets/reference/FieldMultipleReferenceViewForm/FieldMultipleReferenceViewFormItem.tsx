@@ -1,12 +1,11 @@
+import type { IFieldReferenceViewFormConfiguration, ReferenceOption } from "../FieldReferenceViewForm/FieldReferenceViewForm";
+import type { IFieldReference, IFieldWidget } from "herp-types";
 import { Box, Button, CircularProgress, styled, Tooltip, Typography } from "@mui/material";
 import { useMemo } from "react";
 import { getHid, getLabel } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
 import DisplayLoader from "../../../../displays/DisplayLoader";
-import { t } from "../../../../translation/Translation";
-import { IFieldWidget } from "../../../IFields";
-import { IFieldReference } from "../../../types/IFieldReference";
-import { IFieldReferenceViewFormConfiguration, ReferenceOption } from "../FieldReferenceViewForm/FieldReferenceViewForm";
+import { useT } from "../../../../translation/Translation";
 import EditIcon from '@mui/icons-material/Edit';
 import RemoveIcon from '@mui/icons-material/Remove';
 
@@ -29,6 +28,7 @@ type Props = {
 }
 
 export default function FieldMultipleReferenceViewFormItem(props: Props) {
+    const t = useT();
     const {hid, widget, field, isRemovable, onEdit, onRemove} = props;
 
     const {data: loadedOption, isLoading} = useContentById(hid);

@@ -1,11 +1,9 @@
+import type { IFieldBlock, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import type { ToggleButtonProps, TooltipProps } from '@mui/material';
 import React, { forwardRef } from 'react';
-import { FormControl,  FormHelperText, Box, ToggleButtonGroup, ToggleButton, Tooltip, ToggleButtonProps, TooltipProps } from '@mui/material';
-import {  ISchema } from '../../ISchema';
+import { FormControl,  FormHelperText, Box, ToggleButtonGroup, ToggleButton, Tooltip } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../IFields";
-import { IFieldBlock} from '../../types/IFieldBlock';
-import T, { t } from '../../../translation/Translation';
-import { IValues } from '../../../../app/IApp';
+import T, { useT } from '../../../translation/Translation';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 
 interface IFieldBlockButtonGroupConfiguration extends IValues {
@@ -29,6 +27,7 @@ type TooltipToggleButtonProps = ToggleButtonProps & {
   );
 
 export default function FieldBlockButtonGroup (props: Props) {
+    const t = useT();
     const { field, path, errorShow, error, onChange, value, editedUsers, overrides} = props;
     const changeSelectedBlock = (event: React.MouseEvent<HTMLElement, MouseEvent>, value: any) => {
         const selectedField = value;
@@ -45,11 +44,13 @@ export default function FieldBlockButtonGroup (props: Props) {
                         onChange={changeSelectedBlock}
                         size="small"
                     >
-                        {Object.entries(field.fields).map(([fieldName, blockField]) => (
-                            <TooltipToggleButton key={fieldName} value={fieldName} TooltipProps={{title: blockField.description ? t(blockField.description) : ""}}>
-                                    <T>{blockField.label}</T>
-                            </TooltipToggleButton>
-                        ))}
+                        {Object.entries(field.fields)
+                            .filter(([fieldName]) => fieldName !== '_hid')
+                            .map(([fieldName, blockField]) => (
+                                <TooltipToggleButton key={fieldName} value={fieldName} TooltipProps={{title: blockField.description ? t(blockField.description) : ""}}>
+                                        <T>{blockField.label}</T>
+                                </TooltipToggleButton>
+                            ))}
                     </ToggleButtonGroup>
                     <FieldEditedUsers editors={editedUsers} />
                 </Box>

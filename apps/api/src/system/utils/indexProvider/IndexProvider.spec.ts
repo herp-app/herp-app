@@ -1,31 +1,37 @@
-import * as ConfigurationUtils from "./IndexProviderUtils";
-import { IIndex } from "./IIndex";
-import IndexProvider from "./index";
+import { jest } from '@jest/globals';
+import type { IIndex } from "./IIndex.js";
+
+const writeYamlFileMock = jest.fn<any>();
+const readYamlFileMock = jest.fn<any>();
+
+jest.unstable_mockModule('./IndexProviderUtils.js', () => {
+    return {
+        writeYamlFile: writeYamlFileMock,
+        readYamlFile: readYamlFileMock,
+    };
+});
+
+const { default: IndexProvider } = await import("./index.js");
 
 
 describe("IndexProvider Tests", () => {
 
-    let writeYmlFileSpy;
-    let readYmlFileSpy;
-
     beforeEach(async () => {
-        writeYmlFileSpy = jest.spyOn(ConfigurationUtils, "writeYamlFile");
-        writeYmlFileSpy.mockImplementation(() => { });
-        readYmlFileSpy = jest.spyOn(ConfigurationUtils, "readYamlFile");
-        readYmlFileSpy.mockImplementation(() => ([{ oldIndex: {name: "oldIndex", value: 300 } }]));
+        writeYamlFileMock.mockImplementation(() => { });
+        readYamlFileMock.mockImplementation(() => ([{ oldIndex: {name: "oldIndex", value: 300 } }]));
     });
 
     afterEach(async () => {
-        writeYmlFileSpy.mockClear();
-        readYmlFileSpy.mockClear();
+        writeYamlFileMock.mockClear();
+        readYamlFileMock.mockClear();
     });
-    
+
 
     it("register new index", async () => {
         let output: IIndex = IndexProvider.registerIndex("myCustomIndex");
         expect(output.value).toBe(0);
         expect(output.name).toBe("myCustomIndex");
-        expect(writeYmlFileSpy).toHaveBeenCalled(); 
+        expect(writeYamlFileMock).toHaveBeenCalled();
     });
 
     it("register new index with custom start value", async () => {
@@ -36,33 +42,33 @@ describe("IndexProvider Tests", () => {
         expect(output.value).toBe(200);
         expect(output2.value).toBe(200);
         expect(output.name).toBe("myCustomIndexStart");
-        expect(writeYmlFileSpy).toHaveBeenCalled(); 
+        expect(writeYamlFileMock).toHaveBeenCalled();
     });
 
     it("get not existing index", async () => {
         expect(() => {
             let output: IIndex = IndexProvider.getIndex("notExistingIndex");
-        }).toThrowError("Index does not exist");
+        }).toThrow("Index does not exist");
     });
 
     it("rise up index", async () => {
         let output: IIndex = IndexProvider.indexUp("myCustomIndex");
         expect(output.value).toBe(1);
         expect(output.name).toBe("myCustomIndex");
-        expect(writeYmlFileSpy).toHaveBeenCalled();
+        expect(writeYamlFileMock).toHaveBeenCalled();
     });
 
     it("rise up index second time", async () => {
         let output: IIndex = IndexProvider.indexUp("myCustomIndex");
         expect(output.value).toBe(2);
         expect(output.name).toBe("myCustomIndex");
-        expect(writeYmlFileSpy).toHaveBeenCalled();
+        expect(writeYamlFileMock).toHaveBeenCalled();
     });
 
     it("rise up not existing index", async () => {
         expect(() => {
             let output: IIndex = IndexProvider.indexUp("notExistingIndex");
-        }).toThrowError("Index does not exist");
+        }).toThrow("Index does not exist");
     });
 
     it("get existing index from file", async () => {

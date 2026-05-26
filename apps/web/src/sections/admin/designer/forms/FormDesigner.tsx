@@ -1,349 +1,128 @@
-import Section from "../../../../ui/section/Section";
-import SectionHeader from "../../../../ui/section/SectionHeader";
-import SectionContent from "../../../../ui/section/SectionContent";
-import T, { t } from "../../../../components/translation/Translation";
-import { useDataContextById } from "../../../../app/dataContext/DataContext";
-import { IEntity, IFormResponse } from "../../../../components/forms/IForm";
-import useConfiguration from "../../../../utils/useConfiguration";
-import LayoutDesigner from "../layouts/LayoutDesigner";
-import { Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,} from "@mui/material";
-import SidebarRight from "../../../../ui/SidebarRight";
-import { OnPlace } from "../layouts/LayoutDesignerContext";
-import { useContext, useMemo, useRef, useState, } from "react";
-import { LayoutDesignerActionRef } from "../layouts/LayoutDesignerAction";
-import { ILayout } from "../../../../components/layout/ILayout";
-import { FormDesignerProvider, IFormDesignerFieldConfiguration, IFormDesignerFieldType, useFormDesignerDispatch, useFormDesignerState } from "./FormDesignerContext";
-import FormDesignerSidebar from "./FormDesignerSidebar";
-import FormDesignerFieldPreview from "./FormDesignerFieldPreview";
-import { FormProvider } from "../../../../components/forms/formContext/FormContext";
-import { UsersContext } from "../../../../components/user/UserContext";
-import { getUntrackedObject } from "react-tracked";
-import { deepOmit, eachValueDeep, getHid, isOfType } from "../../../../utils/helper";
-import { IField } from "../../../../components/fields/IFields";
-import Axios from "axios";
-import Config from "../../../../Config";
-import { IValues } from "../../../../app/IApp";
-import { camelCase, cloneDeep } from "lodash";
-import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
-import { getNewLayout } from "../layouts/LayoutDataGenerator";
+import type { IForm } from 'herp-types';
+import { useEffect, useMemo } from 'react';
+import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
+import useConfiguration from '../../../../utils/useConfiguration';
+import { useDataContextById } from '../../../../app/dataContext/DataContext';
+import { DesignerSave } from '../_shared/save/DesignerSave';
+import DesignerDebugPanel from '../_shared/save/DesignerDebugPanel';
+import type { SaveAction } from '../_shared/save/DesignerSaveModal';
+import { HistoryProvider } from '../_shared/history/HistoryProvider';
+import { SelectionProvider } from '../_shared/SelectionContext';
+import type { DesignerChange } from '../_shared/save/references';
+import { FieldResolverProvider, useFieldResolver } from '../_shared/field/FieldResolver';
+import { normalizeForResolver } from '../_shared/field/normalizeForResolver';
+import { FormDesignerInner } from './FormDesignerInner';
+import useMenuQuickCreateAction from '../menus/useMenuQuickCreateAction';
 
-type Props = {
+/**
+ * New-architecture FormDesigner (per DESIGNER_STRUCTURE.md).
+ *
+ * Composition:
+ *
+ *   <DesignerSave>
+ *     <HistoryProvider>
+ *       <SelectionProvider>
+ *         <FieldResolverProvider>      // P4 — hid→IField/IFieldWidget map
+ *           <FormDesignerLoader> normalizes the loaded form at the
+ *           DataLoader boundary: embedded sub-fields/widgets register
+ *           into the resolver, the in-memory tree carries hid-strings only.
+ *           <LayoutDesigner data={form.layouts[main].layout}>
+ *             <ElementPlacer initialElements={…} initialSlotAssignments={…}>
+ *               <FormDesignerEditor /> // tabs + canvas + sidebar
+ *             </ElementPlacer>
+ *           </LayoutDesigner>
+ *         </FieldResolverProvider>
+ *       </SelectionProvider>
+ *     </HistoryProvider>
+ *   </DesignerSave>
+ */
 
+export interface FormDesignerProps {
+    /** Hid of the form to edit. When omitted, the designer falls back to
+     *  the `contentId` from the surrounding `DataContext` — which is how
+     *  the AdminRouting mounts it (`<FormDesigner />` without props). */
+    hid?: string;
+    /** Optional preloaded form (skips internal fetch). */
+    form?: IForm;
+    /** When true, save dispatches log instead of hitting the backend. */
+    dryRun?: boolean;
+    /** Subscribe to all DesignerSave change-set updates. */
+    onChange?: (changes: DesignerChange[]) => void;
+    /** Post-save actions offered in the success step of the SaveModal.
+     *  Filtered by each action's own `isAvailable(results)` before display. */
+    saveActions?: SaveAction[];
 }
 
-export default function FormDesigner(props: Props) {
-
-    const contentId = useDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
-
-    if (!contentId) {
-        return <LoadingConfiguration />
-    }
-
-    return <FormDesignerDataLoader {...props} contentId={contentId} />
+export default function FormDesigner({
+    hid: hidProp, form: formProp, dryRun, onChange, saveActions,
+}: FormDesignerProps) {
+    const ctxId = useDataContextById<{ _hid: string; contentId: string }>('contentId')?.contentId;
+    const hid = hidProp ?? ctxId;
+    if (!hid) return <LoadingConfiguration />;
+    return (
+        // Provider order matters: the DesignerStore must wrap DesignerSave
+        // so the latter can forward field/widget writes into the store.
+        // See DesignerSave.pushChange / .save() for the bridge logic.
+        <FieldResolverProvider>
+            <DesignerSave dryRun={dryRun} onChange={onChange}>
+                <HistoryProvider>
+                    <SelectionProvider>
+                        <FormDesignerLoader hid={hid} formProp={formProp} saveActions={saveActions} />
+                    </SelectionProvider>
+                </HistoryProvider>
+                {import.meta.env.DEV && <DesignerDebugPanel />}
+            </DesignerSave>
+        </FieldResolverProvider>
+    );
 }
 
-function FormDesignerDataLoader(props: Props & {contentId: string}) {
-    const {contentId} = props;
+// ── Data loader ────────────────────────────────────────────────────
 
-    const {data: form} = useConfiguration<IFormResponse>(`/forms/${contentId}`);
-    const {data: fieldTypes} = useConfiguration<Array<IFormDesignerFieldType>>("/fields/types");
+function FormDesignerLoader({
+    hid, formProp, saveActions,
+}: {
+    hid: string;
+    formProp?: IForm;
+    saveActions?: SaveAction[];
+}) {
+    const formQuery = useConfiguration<IForm>(formProp ? undefined : `/forms/${hid}`);
+    const rawForm = formProp ?? formQuery.data;
+    const resolver = useFieldResolver();
 
-    if (!form || !fieldTypes) {
-        return <LoadingConfiguration />
-    }
+    // P4: walk the loaded form once, extract embedded sub-fields/widgets
+    // into the resolver, and hand the normalized (hid-string) form down to
+    // the rest of the designer. Memoized on the raw form reference so the
+    // walk runs only on initial load / form-prop swap.
+    const normalized = useMemo(() => {
+        if (!rawForm) return undefined;
+        return normalizeForResolver(rawForm);
+    }, [rawForm]);
 
-    const loadedElements: IFormDesignerFieldConfiguration[] = [];
-    form.layouts?.forEach(layout => {
-        layout.elements.forEach(layoutElement => {
-            if (isOfType<IField>(layoutElement.element, "name")) {
-                loadedElements.push({
-                    region: layoutElement.region,
-                    id: layoutElement.element.name,
-                    configuration: layoutElement.element,
-                    layoutHid: layout.layout._hid.toString(),
-                    parent: layout.for ? layout.for.toString() : form.entity._hid.toString(),
-                });
-            }
-        });
+    useEffect(() => {
+        if (!normalized || !resolver) return;
+        // P4: install the loaded fields/widgets as the BASELINE. Subsequent
+        // edits via setField/setWidget mutate `current`; the diff (current
+        // vs baseline) is the save-plan.
+        resolver.setBaseline(normalized.fields, normalized.widgets);
+    }, [normalized, resolver]);
+
+    // Always offer "Create menu entry" after a successful save. Forms are
+    // typically referenced via the `edit` action arm (menu opens the form
+    // in edit mode for the content record carried by the route).
+    const { saveAction: menuQuickCreateAction, modal: menuQuickCreateModal } = useMenuQuickCreateAction({
+        linkHid: normalized ? String(normalized.value._hid) : '',
+        actionKind: 'edit',
+        bundle: String(normalized?.value.bundle ?? ''),
+        suggestedLabel: normalized?.value.label,
     });
+    const mergedActions = [
+        ...(saveActions ?? []),
+        menuQuickCreateAction,
+    ];
 
-    return <FormDesignerProvider
-        elements={loadedElements}
-        fieldTypes={fieldTypes}
-        formConfiguration={form}
-    >
-        <FormDesignerUi {...props}/>
-    </FormDesignerProvider>
-}
-
-function FormDesignerUi(props: Props & {contentId: string}) {
-    const {elements, formConfiguration: form, layouts} = useFormDesignerState();
-    const defaultLayout = getUntrackedObject(form.layouts?.find(layout => layout.for === undefined));
-    const generatedLayout = useRef<ILayout>(getNewLayout({
-        bundle: form.bundle,
-        label: `Form Layout for ${form.label}`,
-        name: camelCase(`formLayout ${form.name}`),
-    }));
-    const layout = defaultLayout ? defaultLayout.layout : generatedLayout.current;
-    const dispatch = useFormDesignerDispatch();
-    const layoutRef = useRef<LayoutDesignerActionRef>(null);
-    const {user} = useContext(UsersContext);
-    const [saveDialogText, setSaveDialogText] = useState<string>();
-    const [saveDialogStatus, setSaveDialogStatus] = useState<"saving" | "success" | "none">("none");
-
-    const onPlace: OnPlace = ({region, item}) => {
-        const formUntracked = getUntrackedObject(form)
-        const data = item as IFormDesignerFieldConfiguration;
-        dispatch({
-            type: "ELEMENT_SET",
-            element: {
-                region: region,
-                id: data.id,
-                configuration: data.configuration,
-                isNew: data.isNew,
-                layoutHid: getHid(layout),
-                parent: formUntracked ? getHid(formUntracked?.entity) : "",
-            }
-        });
-    }
-
-    const layoutChange: (layout: ILayout) => void = (layout) => {
-        dispatch({type: "LAYOUT_SET", layout});
-    };
-
-    const submit = async () => {
-        setSaveDialogStatus("saving");
-
-        let newFieldsOnRootLevelForEntity: {[key: string]: string} = {}; // this stores the new field names and hid combinations to update the entity
-        let newHidLookup: Array<{new: string; old: string}> = [];
-
-        const hidLookup = (old: string): string => {
-            const found = newHidLookup.find(entry => entry.old === old);
-            if (found) {
-                return found.new;
-            }
-            return old;
-        }
-
-
-        // create or update fields. Reverse to first save the fields that have parents because they are added afterwards. Reverse saves first the fields of e.g. documents so that they can get a valid hid to set this hid to the document fields via hidLookup
-        const fields = cloneDeep(getUntrackedObject(elements));
-        for (let field of fields ? fields.reverse() : []) {
-
-            const fieldToSave = eachValueDeep(field.configuration, (value) => {
-                return typeof value === "string" ? hidLookup(value) : value
-            });
-            
-            if (field.isNew) {
-                // Create fields
-                let valuesToSend = {...fieldToSave} as Omit<IValues, "_hid">;
-                delete valuesToSend._hid;
-                try {
-                    setSaveDialogText(t("Saving field %field%", {"%field%": fieldToSave.label}));
-                    const createdField = await Axios.post<IField>(`${Config.backend_uri}/fields`, valuesToSend);
-
-                    if (createdField.data) {
-                        newHidLookup.push({old: fieldToSave._hid.toString(), new: createdField.data._hid.toString()});
-                        
-                        // add only root fields to the entity.
-                        if (field.parent === form.entity._hid.toString()) {
-                            newFieldsOnRootLevelForEntity[camelCase(createdField.data.name)] = createdField.data._hid.toString();
-                        }
-                    }
-                } catch (e) {
-                    console.log("Error creating a field", valuesToSend)
-                }
-            }
-
-            if (!field.isNew && fieldToSave._hid.toString()) {
-                // Update fields
-                setSaveDialogText(t("Updating field %field%", {"%field%": fieldToSave.label}));
-                try {
-                    await Axios.put<IField>(`${Config.backend_uri}/fields/${fieldToSave._hid.toString()}`, fieldToSave);
-                } catch (e) {
-                    console.log("Error updating a field", fieldToSave);
-                }
-            }
-        }
-        
-        //update Entity
-        if (Object.keys(newFieldsOnRootLevelForEntity).length > 0) {
-            setSaveDialogText(t("Adding new fields to entity"));
-            const entity = await Axios.get<IEntity>(`${Config.backend_uri}/entities/${getHid(form.entity._hid)}`);
-            const editEntity = {
-                ...entity.data,
-                fields: {
-                    ...entity.data.fields,
-                    ...newFieldsOnRootLevelForEntity,
-                }
-            }
-    
-            try {
-                await Axios.put<IEntity>(`${Config.backend_uri}/entities/${getHid(form.entity)}`, editEntity);
-            } catch (e) {
-                console.log("Error updating the Entity", editEntity);
-            }
-        }
-
-
-
-        // Multiple layouts per document?
-        try {
-            for (const layout of layouts) {
-                if (layout.bundle !== "system") {
-                    setSaveDialogText(t("Saving layouts"));
-
-                    const layoutToSave = eachValueDeep(layout, (value) => {
-                        return typeof value === "string" ? hidLookup(value) : value
-                    });
-                    
-                    const isNew = !layout._hid || layout._hid.toString().startsWith("Tmp");
-                    // create layout
-                    if(isNew) {
-                        try {
-                            const createdLayout = await Axios.post<ILayout>(`${Config.backend_uri}/layouts`,  deepOmit(layoutToSave, ["_hid"]));
-                            if (createdLayout.data) {
-                                newHidLookup.push({old: layout._hid.toString(), new: createdLayout.data._hid.toString()})
-                            }
-                        } catch (e) {
-                            console.log("Error creating a layout", layoutToSave);
-                        }
-                    }
-    
-                    // update layout
-                    if (!isNew) {
-                        try {
-                            await Axios.put<ILayout>(`${Config.backend_uri}/layouts/${layoutToSave._hid.toString()}`, layoutToSave);
-                        } catch (e) {
-                            console.log("Error updating a layout", layoutToSave);
-                        }
-                    }
-                }
-            }
-            
-
-            // Update the form
-            setSaveDialogText(t("Saving the form"));
-            const formToSave = {
-                ...form,
-                entity: form.entity._hid.toString(),
-                layouts: layouts.map(layout => ({
-                    layout: hidLookup(layout._hid.toString()),
-                    for: layout.for ? hidLookup(layout.for) : undefined,
-                    elements: elements.filter(elem => elem.layoutHid === layout._hid.toString()).map(element => {
-                        const hid = hidLookup(element.configuration._hid.toString());
-                        return {
-                            element: hid,
-                            region: element.region,
-                        }
-                    })
-                })),
-            }
-
-            // create the form
-            if(!formToSave._hid) {
-                console.log("Create form", formToSave);
-                try {
-                    await Axios.post<IValues>(`${Config.backend_uri}/forms`, formToSave);
-                } catch (e) {
-                    console.log("Error creating a form", formToSave);
-                }
-            }
-
-            // update layout
-            if (formToSave._hid) {
-                try {
-                    await Axios.put<IValues>(`${Config.backend_uri}/forms/${formToSave._hid.toString()}`, formToSave);
-                } catch (e) {
-                    console.log("Error updating a form", formToSave);
-                }
-            }
-
-        } catch (e) {
-            console.log("An error occured", e);
-        }
-        
-        setSaveDialogStatus("success");
-        setSaveDialogText(t("Saved your changes successfully"));
-    }
-
-
-    const layoutElements = useMemo(() => {
-        const output = elements.map(elem => {
-            const untrackedElement = getUntrackedObject(elem);    
-            return {
-                component: <FormDesignerFieldPreview element={untrackedElement ? untrackedElement : elem} />,
-                ...untrackedElement ? untrackedElement : elem,
-            }
-        }).filter(elem => elem.layoutHid === layout._hid.toString());
-        return output;
-    }, [elements, layout._hid]);
-
-    const closeFieldEdit = () => {
-        dispatch({
-            type: "CLOSE_EDIT_FIELD",
-        })
-    }
-
-
-
-    return <Section>
-            <SectionHeader
-                title={t(`Change Form {{t(${form.label})}}`)}
-                subtitle="Change forms, displays or views of this entity"
-                actions={<>
-                    <Button onClick={submit}><T>Save</T></Button>
-                </>}
-            />
-            <SectionContent>
-                <SidebarRight
-                    id={"formDesignerSidebar"}
-                    open={true}
-                    sidebar={<FormDesignerSidebar />}
-                >
-                    <Box onClick={closeFieldEdit}>
-                        <FormProvider
-                            name="formEdit"
-                            hid={"formEdit"}
-                            layouts={[]}
-                            schema={{}}
-                            values={{_hid: ""}}
-                            user={user}
-                        >
-                            <LayoutDesigner 
-                                layout={layout} 
-                                onPlace={onPlace}
-                                onChange={layoutChange}
-                                elements={layoutElements}
-                                actionRef={layoutRef}
-                                defaultMeta={{
-                                    bundle: layout.bundle,
-                                    label: `Form Layout for ${layout.label}`,
-                                    name: camelCase(`formLayout ${layout.name}`),
-                                }}
-                            />
-                        </FormProvider>
-                    </Box>
-
-                </SidebarRight>
-                
-            </SectionContent>
-            
-            <Dialog open={saveDialogStatus !== "none"} sx={{
-                '& .MuiDialogContent-root': {
-                    minWidth: 400,
-                  },
-            }}>
-                <DialogTitle>
-                    <T>Saving Form</T>
-                </DialogTitle>
-                <DialogContent>
-                    {saveDialogText}
-                </DialogContent>
-                {saveDialogStatus === "success" && <DialogActions>
-                    <Button onClick={() => setSaveDialogStatus("none")}><T>Continue Editing</T></Button>
-                    <Button><T>Add a Menu</T></Button>
-                </DialogActions>}
-            </Dialog>
-        </Section>;
+    if (!normalized) return <LoadingConfiguration />;
+    return <>
+        <FormDesignerInner form={normalized.value} saveActions={mergedActions} />
+        {menuQuickCreateModal}
+    </>;
 }

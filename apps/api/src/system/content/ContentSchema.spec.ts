@@ -1,9 +1,9 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import { IValues } from "../fields/BaseCollection";
-import { ISchema } from "../schemas/ISchema";
-import Content from "./Content";
-import ContentSchema from "./ContentSchema";
+import { jest } from '@jest/globals';
+import TestSetup from "../../../test/TestSetup.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { ISchema } from "../schemas/ISchema.js";
+import Content from "./Content.js";
+import ContentSchema from "./ContentSchema.js";
 
 jest.useFakeTimers();
 
@@ -59,7 +59,7 @@ describe("ContentSchema Tests", () => {
         const values: IValues = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

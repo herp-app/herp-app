@@ -1,4 +1,4 @@
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 
 
@@ -59,6 +59,7 @@ export default function userDevicesLoggedInSystemConfiguration() {
             name: "userDevicesLoggedIn",
             label: "User Devices Logged In",
             description: "A list of devices the user is authenticated.",
+            tenantScoped: false,
             fields: {
                 device: sysConf.getHid("field", "system", "userDeviceName"),
                 refreshToken: sysConf.getHid("field", "system", "userDeviceRefreshToken"),
@@ -92,6 +93,11 @@ export default function userDevicesLoggedInSystemConfiguration() {
                             field: sysConf.getHid("field", "system", "userDeviceName"),
                             sortable: true,
                         },
+                        // Created at
+                        {
+                            field: "Field__date.6075958f7f15687dd627c75e",
+                            sortable: true,
+                        },
                         // Created by
                         {
                             field: "Field__reference.6075957b7867c07d94d7c841",
@@ -121,7 +127,7 @@ export default function userDevicesLoggedInSystemConfiguration() {
             label: "Devices",
             name: "userDevicesLoggedInMenu",
             icon: "devices",
-            parents: ["Menu.6398278ede9e82464566f75f"],
+            parent: "Menu.6398278ede9e82464566f75f",
             action: {
                 link: "View.65e97ffd78cbe13ac7bb55a3",
             },
@@ -143,7 +149,7 @@ export default function userDevicesLoggedInSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Logout",
             name: "usersDeviceLogout",
-            parents: ["Menu.65e980b1ecfdb40869cf582c"],
+            parent: "Menu.65e980b1ecfdb40869cf582c",
             hiddenInLeftSidebar: true,
             action: {
                 delete: sysConf.getHid("entity", "system", "userDevicesLoggedIn"),

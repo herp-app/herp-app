@@ -1,18 +1,10 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { ISchema } from "../schemas/ISchema";
-import TranslationSchema from "./TranslationSchema";
+import type { ITranslation as ITranslationBase, ITranslationStrings } from "herp-types";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import TranslationSchema from "./TranslationSchema.js";
 
-
-export interface ITranslationStrings {
-    [keys: string]: string;
-}
-
-export interface ITranslation extends IValues {
-    type: "translation" | "untranslated";
-    language: string;
-    strings: ITranslationStrings;
-}
-
+export interface ITranslation extends OverrideKeys<ITranslationBase, {}> {}
 
 /**
  * An entity that contains data and the schema
@@ -43,8 +35,8 @@ export default class Translation extends BaseCollection {
 
     public readonly language: string;
     
-    protected _schema: TranslationSchema;
-    protected _values: ITranslation;
+    declare protected _schema: TranslationSchema;
+    declare protected _values: ITranslation;
     public get values(): ITranslation {
         return this._values;
     }

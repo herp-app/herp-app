@@ -1,93 +1,94 @@
-import NamespaceSocket from "../NamespaceSocket";
-import { Server, Socket} from "socket.io";
-import { DefaultEventsMap } from "socket.io/dist/typed-events";
-import { SocketEvents } from "../SocketService";
-import ContextResolver from "../../../resolvers/ContextResolver";
-import Context, { IContext } from "../../../system/contexts/Context";
-import ContextService from "../../../system/contexts/ContextService";
+import type { IPatchClient } from "herp-types";
+import NamespaceSocket from "../NamespaceSocket.js";
+import { Socket } from "socket.io";
+import ContextResolver from "../../../resolvers/ContextResolver.js";
 
-// This type is shared with the client
-type  ContextEventsClient = {
-    create: {transferId: string};
-    update: {contextId: string, data: IContext["data"]}
-};
-    
-
-// This type is shared with the client
-type  ContextEventsServer = {
-    created: {transferId: string, contextId: string}
-    update: {contextId: string, data: IContext["data"]}
-};
 
 /**
- * Class to send herp system events over the socket server under the /events namespace
- *
- * @export
- * @class EventNamespace
- * @extends {NamespaceSocket}
+ * Namespace for context SharedDocument sync under /context/*
  */
 export default class ContextsNamespace extends NamespaceSocket {
 
-    private _socketContexts: {[key: string]: Array<string>} = {};
-
-    constructor(ws: Server<SocketEvents<ContextEventsClient>, SocketEvents<ContextEventsServer>>) {
-        super(ws, "/context");
+    constructor(ws) {
+        super(ws, /^\/context\/.*$/);
     }
 
-    /**
-     * send an Event with a given payload
-     *
-     * @param {Events} event
-     * @memberof EventNamespace
-     */
-    // public sendEvent(event: Events) {
-    //     const payload = event["payload"] ? event["payload"] : Math.random();
-    //     this._ws.emit(event.eventName, payload);
-    // }
+    protected _socket(socket: Socket) {
+        const contextName = socket.nsp.name.replace(/\/context\//, '');
 
-    protected _socket(socket: Socket<SocketEvents<ContextEventsClient>, SocketEvents<ContextEventsServer>>): void {
+        if (!socket.User) {
+            return;
+        }
 
-        // Listener to onUpdate events to notify other participants when changes occur.
-        const onUpdate = (context: IContext, source?: string) => {
-            if (source === "socket") {
-                return;
-            }
-            
-            socket.emit("update", {contextId: context._hid.toString(), data: context.data});
-        };
-        
-        // Receives create events from socket connection
-        socket.on("create", async (message) => {
-             const newContext = await ContextResolver.getInstance().createContext({
-                 data: {},
-             }, socket.User);
+        let room: ReturnType<typeof ContextResolver.prototype.createContext> | null = null;
 
-            if (!this._socketContexts[socket.id]) {
-                this._socketContexts[socket.id] = [];
-            }
+        // document-default triggers room creation and join.
+        // Shared contexts use a fixed ID (same across tabs), unique contexts append socket.id.
+        socket.on("document-default", (document) => {
+            if (room) return; // already initialized
 
-            this._socketContexts[socket.id].push(newContext._hid.toString());
+            const shared = document?.shared === true;
+            const contextId = shared
+                ? `${contextName}:${socket.User._hid.toString()}`
+                : `${contextName}:${socket.User._hid.toString()}:${socket.id}`;
 
-            // adds listener to onUpdate
-            ContextResolver.getInstance().onUpdate(newContext._hid.toString(), onUpdate);
+            room = ContextResolver.getInstance().createContext(contextId);
+            room.setInitialDocument({ ...document, owner: socket.User });
 
-             socket.emit("created", {
-                 transferId: message.transferId,
-                 contextId: newContext._hid.toString(),
-             });
-        });
+            room.join(socket.User).then(userDoc => {
+                const initialDocument = userDoc.getDocument();
+                socket.emit("document-init", { version: userDoc.version, document: initialDocument ?? {} });
 
-        // Receives disconnect events from socket connection
-        socket.on("disconnect", async () => {
-            if (this._socketContexts[socket.id]) {
-                for (const id of this._socketContexts[socket.id]) {
-                    ContextResolver.getInstance().clearContext(id, socket.User);
-                }
-            }
-        });
+                userDoc.onChange((patch) => {
+                    socket.emit("document-patch", userDoc.patchHistory[userDoc.patchHistory.length - 1]);
+                });
 
-        socket.on("update", async (message) => {
-            await ContextResolver.getInstance().updateContext(message.contextId, message.data, socket.User, "socket");
+                userDoc.onSync((sync) => {
+                    socket.emit("sync-2", sync);
+                });
+
+                userDoc.onPresentChange((users) => {
+                    socket.emit("presence-update", users);
+                });
+
+                userDoc.pingPresent();
+                socket.emit("presence-update", room.presence);
+
+                socket.on("document-patch", (patch: IPatchClient) => {
+                    if (!patch) {
+                        return;
+                    }
+
+                    if (userDoc.getDocument()) {
+                        userDoc.patch(patch);
+                    }
+                });
+
+                socket.on("sync-1", (clientStateHash) => {
+                    if (userDoc.getDocument()) {
+                        if (userDoc.getStateHash() !== clientStateHash) {
+                            socket.emit("sync-2", { version: userDoc.version, document: userDoc.getDocument() });
+                        }
+                    }
+                });
+
+                socket.on("presence-ping", () => {
+                    userDoc.pingPresent();
+                });
+
+                socket.on("disconnect", async () => {
+                    if (userDoc) {
+                        userDoc.leave();
+                    }
+
+                    if (socket.nsp.sockets.size <= 0) {
+                        room.delete();
+                    }
+                });
+            }).catch((e) => {
+                console.error("[ContextNamespace] join failed:", e);
+                socket.disconnect(true);
+            });
         });
     }
 }

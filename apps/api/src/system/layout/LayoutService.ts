@@ -1,15 +1,17 @@
-import LayoutSchema from "./LayoutSchema";
-import Layout, { ILayout } from "./Layout";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import LayoutEmbedded, { ILayoutEmbedded } from "./embedded/LayoutEmbedded";
-import { setConfiguration } from "../configurations/ConfigurationUtils";
-import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import Filter from "../filters/Filter";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { ILayout } from "./Layout.js";
+import type { ILayoutEmbedded } from "./embedded/LayoutEmbedded.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import LayoutSchema from "./LayoutSchema.js";
+import Layout from "./Layout.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import LayoutEmbedded from "./embedded/LayoutEmbedded.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema.js";
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
 /**
@@ -47,14 +49,14 @@ class LayoutService {
         const configurationService = ConfigurationService.getInstance();
         const configLayouts = await configurationService.getConfigurationsByType("layout");
         for (const configuration of configLayouts) {
-            setConfiguration<ILayout, LayoutSchema, Layout>(configuration as ILayout, new LayoutSchema(), this._layouts, layout => layout.name === configuration.name && layout.bundle.toString() === configuration.bundle);
+            await setConfiguration<ILayout, LayoutSchema, Layout>(configuration as ILayout, new LayoutSchema(), this._layouts, layout => layout.name === configuration.name && layout.bundle.toString() === configuration.bundle);
         }
 
 
         // Load layoutEmbedded from configurations
         const configLayoutEmbedded = await configurationService.getConfigurationsByType("layoutEmbedded");
         for (const configuration of configLayoutEmbedded) {
-            setConfiguration<ILayoutEmbedded, LayoutEmbeddedSchema, LayoutEmbedded>(configuration as ILayoutEmbedded, new LayoutEmbeddedSchema(), this._embedded, embedded => embedded.name === configuration.name && embedded.bundle.toString() === configuration.bundle);
+            await setConfiguration<ILayoutEmbedded, LayoutEmbeddedSchema, LayoutEmbedded>(configuration as ILayoutEmbedded, new LayoutEmbeddedSchema(), this._embedded, embedded => embedded.name === configuration.name && embedded.bundle.toString() === configuration.bundle);
         }
     }
 
@@ -66,7 +68,31 @@ class LayoutService {
      * @return {*}  {Promise<Layout>}
      * @memberof LayoutService
      */
-    public async createLayout(layoutConfiguration: ILayout): Promise<Layout> {
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
+    /**
+     * Returns true if a layout belongs to the system bundle and must not be modified.
+     */
+    private _isSystemLayout(layout: Layout | ILayout): boolean {
+        const bundle = ('bundle' in layout && typeof layout.bundle === 'string')
+            ? layout.bundle
+            : layout.bundle?.toString();
+        return bundle === 'Bundle.60225c7f7b6d3248e45a5f00' && !!(layout as any).template;
+    }
+
+    public async createLayout(layoutConfiguration: ILayout, source: string = 'system'): Promise<Layout> {
+        if (this._isSystemLayout(layoutConfiguration)) {
+            throw new Error(`Cannot create a layout with the system bundle. System layouts are read-only.`);
+        }
+
         const schema = new LayoutSchema();
         const newLayout = schema.build(layoutConfiguration);
 
@@ -77,11 +103,23 @@ class LayoutService {
         }
 
         this._layouts.push(newLayout);
-        await ConfigurationDAO.getInstance().set(newLayout.values);
+        const values = newLayout.values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName,
+            source,
+            `Create layout ${values.name}`,
+            [{ action: 'ensureLayout', params: {
+                _hid: values._hid.toString(),
+                name: values.name,
+                bundle: bundleName,
+                bundleHid: values.bundle.toString(),
+                label: values.label,
+                root: values.root,
+            }}],
+        );
         return newLayout;
-    } 
-            
-        
+    }
 
 
     /**
@@ -91,15 +129,33 @@ class LayoutService {
      * @return {*}  {Promise<Layout>}
      * @memberof LayoutService
      */
-    public async updateLayout(id: string, layoutConfiguration: ILayout): Promise<Layout> {
+    public async updateLayout(id: string, layoutConfiguration: ILayout, source: string = 'system'): Promise<Layout> {
         const existingLayoutArrayIndex = this._layouts.findIndex(layout => layout._hid.toString() === id); // name property has to be unique
 
         if (existingLayoutArrayIndex < 0) {
             throw new Error(`The Layout ${layoutConfiguration.name} with the id ${id} does not exist.`);
         }
 
+        if (this._isSystemLayout(this._layouts[existingLayoutArrayIndex].values)) {
+            throw new Error(`Cannot update system layout "${this._layouts[existingLayoutArrayIndex].name}". System layouts are read-only.`);
+        }
+
         this._layouts[existingLayoutArrayIndex] = this._layouts[existingLayoutArrayIndex].schema.build(layoutConfiguration, this._layouts[existingLayoutArrayIndex].values);
-        await ConfigurationDAO.getInstance().set(this._layouts[existingLayoutArrayIndex].values);
+        const values = this._layouts[existingLayoutArrayIndex].values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName,
+            source,
+            `Update layout ${values.name}`,
+            [{ action: 'ensureLayout', params: {
+                _hid: values._hid.toString(),
+                name: values.name,
+                bundle: bundleName,
+                bundleHid: values.bundle.toString(),
+                label: values.label,
+                root: values.root,
+            }}],
+        );
         return this._layouts[existingLayoutArrayIndex];
     }
 
@@ -131,8 +187,8 @@ class LayoutService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
             let cursor = query.find(this._layouts);
             const count = query.find(this._layouts).count();
 
@@ -157,9 +213,9 @@ class LayoutService {
      * @return {*}  {Array<Layout>}
      * @memberof LayoutService
      */
-         getLayoutEmbeddedById(id: string): LayoutEmbedded {
-            return this._embedded.find(embedded => embedded._hid.toString() === id);
-        }
+    getLayoutEmbeddedById(id: string): LayoutEmbedded {
+        return this._embedded.find(embedded => embedded._hid.toString() === id);
+    }
 
 
     /**
@@ -176,8 +232,8 @@ class LayoutService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
             let cursor = query.find(this._embedded);
             const count = query.find(this._embedded).count();
 

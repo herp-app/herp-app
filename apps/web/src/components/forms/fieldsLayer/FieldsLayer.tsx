@@ -2,21 +2,25 @@
  * @file Handles the rendering of one hierarchical layer of fields
  */
 
+import type { FieldPath, HerpId, ISchema, LayoutField } from "herp-types";
+import type { IFormOverrides } from "../FormInterfaces";
 import { Box } from "@mui/material";
 import React, { useMemo } from "react";
-import { HerpId } from "../../../app/IApp";
-import { ISchema } from "../../fields/ISchema";
 import Layout from "../../layout/Layout";
-import { FieldPath } from "../../menus/IMenu";
-import { useFormState } from "../formContext/FormContext";
-import { IFormOverrides } from "../IForm";
+import { useFormLayouts } from "../formContext/FormContext";
 import Field from "./Field";
-
 type WrapperComponent = (props: {children: React.ReactElement }) => React.ReactElement
 
 type Props = {
     schema: ISchema;
-    layoutElementId?: HerpId; // Element id to select layout from layout pool
+    /** When set, this FieldsLayer is rendering a nested document/block/multiple
+     *  and should use the widget-level layout instead of the form's top-level
+     *  one. The hid value itself is no longer used for matching (the `for`
+     *  mechanism is gone); only its presence/absence matters. */
+    layoutElementId?: HerpId;
+    /** Widget-level layout (from `widget.configuration.layout`) — used when
+     *  rendering a nested field. */
+    widgetLayout?: LayoutField;
     path?: FieldPath;
     fieldWrapper?: (props: {children: React.ReactElement, path: FieldPath}) => React.ReactElement;
     listWrapper?: WrapperComponent;
@@ -25,22 +29,21 @@ type Props = {
 
 
 export default function FieldsLayer (props: Props) {
-    const {schema, layoutElementId, fieldWrapper, listWrapper, overrides} = props;
+    const {schema, layoutElementId, widgetLayout, fieldWrapper, listWrapper, overrides} = props;
     const path = props.path ? props.path : [];
-    const {layouts} = useFormState();
+    const layouts = useFormLayouts();
 
     const Wrapper: WrapperComponent = useMemo(() => listWrapper ? listWrapper : (props: {children: React.ReactElement}) => <Box sx={{width: "100%"}}>{props.children}</Box>, [listWrapper]);
 
     const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
 
     Object.entries(schema).forEach(([fieldName, field]) => {
-        const fieldElement = <Field 
-            path={[...path, fieldName]} 
-            key={[...path, fieldName].join(".")} 
-            fieldName={fieldName} 
-            field={field} 
+        const fieldElement = <Field
+            path={[...path, fieldName]}
+            key={[...path, fieldName].join(".")}
+            fieldName={fieldName}
+            field={field}
             overrides={overrides}
-            widget={field.defaultInputWidget}
         />;
         let component = fieldElement;
 
@@ -55,10 +58,16 @@ export default function FieldsLayer (props: Props) {
         });
     });
     
+    // Top-level FieldsLayer (no layoutElementId) → form-level layout.
+    // Nested FieldsLayer (layoutElementId set by FieldDocumentDefault /
+    // FieldBlockDefault / FieldMultipleDefault / FieldMultipleOneLine) →
+    // widget-level layout. Stack fallback if neither is configured.
+    const layoutConfiguration = layoutElementId ? widgetLayout : layouts;
+
     return <Wrapper>
             <>
-                {layouts && <Layout configuration={layouts} elements={fields} forElement={layoutElementId} />}
-                {!layouts && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
+                {layoutConfiguration && <Layout configuration={layoutConfiguration} elements={fields} />}
+                {!layoutConfiguration && fields.map(field => <React.Fragment key={field.key}>{field.component}</React.Fragment>)}
             </>
         </Wrapper>
 

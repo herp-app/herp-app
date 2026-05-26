@@ -1,7 +1,8 @@
-import { HerpId, IValues } from "../app/IApp";
-import * as _ from "lodash";
-import { IBundle } from "../sections/admin/bundles/IBundle";
-import { getUntrackedObject } from "react-tracked";
+import { colors } from "@mui/material";
+import type { HerpId, IBundle, IValues } from "herp-types";
+import _ from "lodash";
+import * as Colors from '@mui/material/colors';
+
 /**
  * Checks if a object is of an typescript type via an unique key
  *  @param varToBeChecked a object to check
@@ -16,7 +17,7 @@ import { getUntrackedObject } from "react-tracked";
         return propertyToCheckFor(varToBeChecked as T);
     }
 
-    if (varToBeChecked === undefined) {
+    if (varToBeChecked === undefined || varToBeChecked === null) {
         return false;
     }
     if (value === undefined) {
@@ -82,16 +83,76 @@ export const getLabel = (item: IValues, labelField?: string, separator: string =
     return labelDetector(item, undefined, true);
 }
 
-export function getHid (object: IValues | HerpId): string {
-    return typeof object === "object" && object._hid ? object._hid.toString()
-            : typeof object === "string" ? object
-            : object.toString();
+/**
+ * Extract a hid string out of any of the shapes a backend reference can
+ * land in on the client:
+ *   - bare hid string (`"Menu.xxx"`)
+ *   - populated IValues with `_hid: "Menu.xxx"`
+ *   - populated IValues whose `_hid` is itself a wrapper (recurses)
+ *   - `HerpId`-class instance with a `.toString()` returning the hid
+ *   - `HerpId`-serialized blob `{ _type, _objectId, _value }` — happens
+ *     because `HerpId` has no `toJSON`, so a JSON roundtrip exposes its
+ *     private fields; the readable hid lives in `_value`.
+ *
+ * Returns `""` for shapes that don't carry an extractable hid (e.g.
+ * `undefined`, plain `{}`, numbers) — callers can guard with
+ * `getHid(x) || undefined` when they need to distinguish "no hid" from
+ * "empty string". `isValidHid` is the stricter cousin for "is this a
+ * fully-formed hid".
+ */
+export function getHid (object: unknown): string {
+    if (object === null || object === undefined) return "";
+    if (typeof object === "string") return object;
+    if (typeof object !== "object") return "";
+    const obj = object as { _hid?: unknown; _value?: unknown; toString?: () => string };
+    if (obj._hid !== undefined && obj._hid !== object) {
+        // Recurse — `_hid` may itself be a string, a HerpId, or a wrapper.
+        const nested = getHid(obj._hid);
+        if (nested) return nested;
+    }
+    if (typeof obj._value === "string") return obj._value;
+    if (typeof obj.toString === "function") {
+        const s = obj.toString();
+        return s === "[object Object]" ? "" : s;
+    }
+    return "";
+}
+
+/**
+ * Is `value` a fully-formed herp content hid? Hids look like
+ * `<TypePrefix>.<24-char hex objectId>` — e.g. `Field__string.6179165c20…`
+ * or `Content__bundle__entity.68d521ab…`. Partial / typed-in-progress
+ * strings (`Field__string.abc`, `Content`) come back `false`.
+ *
+ * Used by network-fetch sites that don't want to fire requests against
+ * half-typed hids (results in 500 / 404 noise + risks unmount races when
+ * the briefly-returned `undefined` from the query toggles the renderer's
+ * tree shape).
+ */
+export function isValidHid(value: unknown): value is string {
+    if (typeof value !== 'string' || !value) return false;
+    // Allow tempHids the designer uses (`__tmp_…` / `__sim_…`) — those go
+    // through their own resolution path, not REST.
+    if (value.startsWith('__tmp_') || value.startsWith('__sim_')) return true;
+    return /^[A-Za-z][A-Za-z0-9_]*\.[a-f0-9]{24}$/.test(value);
 }
 
 
 export function getBundleName (object: string | IBundle): string {
     return isOfType<IBundle>(object, "_hid") ? object.name
             : object.toString();
+}
+
+/**
+ * Parses a content type string like "Content__bundle__entity" into its parts.
+ * Returns undefined if the string is not a valid content type.
+ */
+export function parseContentType(contentType: string): {bundle: string; entity: string} | undefined {
+    const parts = contentType.split('__');
+    if (parts.length === 3 && parts[0] === 'Content') {
+        return {bundle: parts[1], entity: parts[2]};
+    }
+    return undefined;
 }
 
 export function deepOmit(obj: IValues, keysToOmit: Array<string>, where?: (key: string, value: unknown) => boolean): IValues {
@@ -156,27 +217,34 @@ export function eachValueDeep<T extends IValues>(obj: T, alter: (value: unknown)
 }
 
 
-// eslint-disable-next-line arrow-parens
-export function untrackDeep<T>(obj: T): T {
+export async function generateChecksum(object: any) {
+    // Convert object to a JSON string
+    const jsonString = JSON.stringify(object);
 
-    const runner = (value: unknown): unknown => {
-        if (Array.isArray(value)) {
-            return _.map(value, (val) => runner(val));
-        } 
-        
-        if (typeof value === "object" && value?.constructor === Object && value) {
-            const untracked = getUntrackedObject(value);
-            const valueUntracked = untracked ? untracked : value;
-            let output: {[key: string]: unknown} = {};
-            for (const [key, item] of Object.entries(valueUntracked)) {
-                output[key] = runner(item);
-            }
-            return output;
-        }
-        
-        return value;
+    // Encode the JSON string as a Uint8Array
+    const encoder = new TextEncoder();
+    const data = encoder.encode(jsonString);
+
+    // Create a hash using SHA-256
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+
+    // Convert the hash buffer to a hexadecimal string
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    const hashHex = hashArray.map(byte => byte.toString(16).padStart(2, '0')).join('');
+
+    return hashHex;
+}
+
+const muiColors = Colors as { [key: string]: { [key: string | number]: string } };
+
+
+export function resolvePersonaColor(color: string | undefined, mode: 'light' | 'dark', palette: { primary: { main: string }; secondary: { main: string } }): string {
+    if (!color) return colors.grey[400]!;
+    if (color.startsWith('#')) return color;
+    const level = mode === 'dark' ? 700 : 300;
+    switch (color) {
+        case 'primary': return palette.primary.main;
+        case 'secondary': return palette.secondary.main;
+        default: return muiColors[color]?.[level] ?? Colors.grey[level]!;
     }
-    
-    return runner(obj) as T;
-};
-
+}

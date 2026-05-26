@@ -1,6 +1,7 @@
-import TestSetup from "../../../test/TestSetup";
-import Layout, { ILayout } from "./Layout";
-import LayoutSchema from "./LayoutSchema";
+import TestSetup from "../../../test/TestSetup.js";
+import Layout, { type ILayout } from "./Layout.js";
+import LayoutSchema from "./LayoutSchema.js";
+
 describe("LayoutSchema Tests", () => {
 
     const test = new TestSetup();
@@ -13,27 +14,14 @@ describe("LayoutSchema Tests", () => {
         name: "test",
         type: "layout",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    {
-                        size: 5,
-                        content: {
-                            region: {
-                                name: "top",
-                            }
-                        }
-                    },
-                    {
-                        content: {
-                            region: {
-                                name: "top",
-                            },
-                        }
-                    },
-                ]
-            }
-        ]
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                { slot: { id: "slot-main" } },
+            ],
+        },
     };
 
     const bigLayout: ILayout = {
@@ -42,99 +30,117 @@ describe("LayoutSchema Tests", () => {
         name: "test",
         type: "layout",
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    {
-                        size: 5,
-                        content: {
-                            region: {
-                                name: "top_left",
-                            }
-                        }
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                {
+                    heading: {
+                        id: "heading-main",
+                        props: { text: "Kundenstammdaten", level: 1 },
                     },
-                    {
-                        content: {
-                            region: {
-                                name: "top_right",
-                            }
-                        }
+                },
+                {
+                    region: {
+                        id: "region-name",
+                        layout: "grid",
+                        columns: [{ span: 6 }, { span: 6 }],
+                        gap: "sm",
+                        elements: [
+                            { slot: { id: "slot-firstname" } },
+                            { slot: { id: "slot-lastname" } },
+                        ],
                     },
-                ]
-            },
-            {
-                columns: [
-                    {
-                        content: {
-                            rows: [
+                },
+                {
+                    tabs: {
+                        id: "tabs-main",
+                        props: {
+                            defaultTab: "tab-contact",
+                            tabs: [
                                 {
-                                    columns: [
-                                        {
-                                            size: 6,
-                                            content: {
-                                                region: {
-                                                    name: "second_left",
-                                                }
-                                            }
-                                        },
-                                        {
-                                            size: 6,
-                                            content: {
-                                                region: {
-                                                    name: "second_right",
-                                                }
-                                            }
-                                        },
-                                    ]
+                                    id: "tab-contact",
+                                    label: "Kontakt",
+                                    region: {
+                                        id: "region-contact",
+                                        layout: "grid",
+                                        columns: [{ span: 8 }, { span: 4 }],
+                                        gap: "sm",
+                                        elements: [
+                                            { slot: { id: "slot-email" } },
+                                            { slot: { id: "slot-phone" } },
+                                        ],
+                                    },
                                 },
                                 {
-                                    columns: [
-                                        {
-                                            size: 12,
-                                            content: {
-                                                rows: [
-                                                    {
-                                                        columns: [
-                                                            {
-                                                                size: 6,
-                                                                content: {
-                                                                    region: {
-                                                                        name: "third_left",
-                                                                    }
-                                                                }
-                                                            },
-                                                            {
-                                                                size: 6,
-                                                                content: {
-                                                                    region: {
-                                                                        name: "third_right",
-                                                                    }
-                                                                }
-                                                            },
-                                                        ]
+                                    id: "tab-address",
+                                    label: "Adresse",
+                                    region: {
+                                        id: "region-address",
+                                        layout: "stack",
+                                        gap: "sm",
+                                        elements: [
+                                            {
+                                                region: {
+                                                    id: "region-street",
+                                                    layout: "grid",
+                                                    columns: [{ span: 9 }, { span: 3 }],
+                                                    gap: "sm",
+                                                    elements: [
+                                                        { slot: { id: "slot-street" } },
+                                                        { slot: { id: "slot-streetnr" } },
+                                                    ],
+                                                },
+                                            },
+                                            { slot: { id: "slot-country" } },
+                                        ],
+                                    },
+                                },
+                                {
+                                    id: "tab-advanced",
+                                    label: "Erweitert",
+                                    region: {
+                                        id: "region-advanced",
+                                        layout: "stack",
+                                        gap: "md",
+                                        elements: [
+                                            {
+                                                collapse: {
+                                                    id: "collapse-notes",
+                                                    props: {
+                                                        title: "Interne Notizen",
+                                                        defaultOpen: false,
+                                                        region: {
+                                                            id: "region-notes",
+                                                            layout: "stack",
+                                                            gap: "sm",
+                                                            elements: [
+                                                                { slot: { id: "slot-notes" } },
+                                                            ],
+                                                        },
                                                     },
-                                                ]
-                                            }
-                                        }
-                                    ]
-                                }
+                                                },
+                                            },
+                                            { slot: { id: "slot-custom-widget" } },
+                                        ],
+                                    },
+                                },
                             ],
-                        }
+                        },
                     },
-                ]
-            }
-        ]
+                },
+            ],
+        },
     };
 
     beforeAll(async () => {
         await test.beforeAll();
 
-        schema  = new LayoutSchema();
+        schema = new LayoutSchema();
     });
-    
-    it("should build valid data", async () => {
-        
 
+    it("should build valid data", async () => {
         const data = schema.build(smallLayout);
         expect(data).toBeInstanceOf(Layout);
         expect(data.getValuesSave()).toMatchObject({
@@ -143,13 +149,12 @@ describe("LayoutSchema Tests", () => {
         });
     });
 
-
     it("should not build invalid data", async () => {
         // @ts-expect-error
-        const values: ILayout = {text2: "Test Text"};
+        const values: ILayout = { text2: "Test Text" };
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should build nested complex layout", async () => {

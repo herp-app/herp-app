@@ -1,10 +1,12 @@
-import HerpId  from "../utils/idProvider/IdProvider";
-import SchemaBase from "../schemas/SchemaBase";
-import * as _ from "lodash";
-export interface IValues {
-    [keys: string]: unknown;
-}
+import type { MakeHidOptional } from "../utils/TypescriptHelpers.js";
+import type { IValues as IValuesBase } from "herp-types";
+import type SchemaBase from "../schemas/SchemaBase.js";
+import HerpId  from "../utils/idProvider/IdProvider.js";
+import _ from "lodash";
 
+interface IValues extends MakeHidOptional<IValuesBase> {}
+
+export type { IValues };
 
 /**
  *Class that holding a schema and a set of representing valid values
@@ -30,7 +32,6 @@ export default class BaseCollection {
         if (values["_hid"] && typeof values._hid === "string") {
             this._hid = new HerpId(values._hid);
         }
-
         this._values = values;
         this._schema = schema;
     }

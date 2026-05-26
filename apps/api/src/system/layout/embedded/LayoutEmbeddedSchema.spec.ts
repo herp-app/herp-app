@@ -1,6 +1,6 @@
-import TestSetup from "../../../../test/TestSetup";
-import LayoutEmbedded, { ILayoutEmbedded } from "./LayoutEmbedded";
-import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema";
+import TestSetup from "../../../../test/TestSetup.js";
+import LayoutEmbedded, { type ILayoutEmbedded } from "./LayoutEmbedded.js";
+import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";
 describe("LayoutEmbeddedSchema Tests", () => {
 
     const test = new TestSetup();
@@ -41,7 +41,7 @@ describe("LayoutEmbeddedSchema Tests", () => {
         const values: ILayoutEmbedded = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

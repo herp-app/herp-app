@@ -1,6 +1,7 @@
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldSerial, { IFieldSerial } from './FieldSerial';
-import IndexProvider from '../../utils/indexProvider';
+import { jest } from '@jest/globals';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldSerial, { type IFieldSerial } from './FieldSerial.js';
+import IndexProvider from '../../utils/indexProvider.js';
 
 describe('FieldSerial Tests', () => {
     jest.spyOn(IndexProvider, 'getIndex').mockImplementation((name: string) => ({ name: name, value: 13 }));
@@ -17,7 +18,7 @@ describe('FieldSerial Tests', () => {
         label: 'Test Field',
         description: 'My custom description of this field',
         optional: false,
-        format: '100-%date(MM)%-%index(articleNumber)%',
+        format: '100-{{date(MM)}}-{{index(articleNumber)}}',
     };
 
     it('should validate data', async () => {
@@ -62,7 +63,7 @@ describe('FieldSerial Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should not throw error on empty data', async () => {
@@ -70,7 +71,7 @@ describe('FieldSerial Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).not.toThrowError();
+        }).not.toThrow();
     });
 
     it('should protect the fields value on update', async () => {
@@ -93,7 +94,7 @@ describe('FieldSerial Tests', () => {
     });
 
     it('generate Index with parent item', () => {
-        const field = new FieldSerial({ ...fieldConfiguration, format: '%parentIndex(3)%' });
+        const field = new FieldSerial({ ...fieldConfiguration, format: '{{parentIndex(3)}}' });
         field.setPath(['document', '2', 'serialField']);
         const value = field.validate({validationMode: ValidationMode.create});
 
@@ -101,7 +102,7 @@ describe('FieldSerial Tests', () => {
     });
 
     it('generate Index with parent item but not valid', () => {
-        const field = new FieldSerial({ ...fieldConfiguration, format: '%parentIndex(3)%' });
+        const field = new FieldSerial({ ...fieldConfiguration, format: '{{parentIndex(3)}}' });
         field.setPath(['serialField']);
         const value = field.validate({validationMode: ValidationMode.create});
 
@@ -110,7 +111,7 @@ describe('FieldSerial Tests', () => {
 
 
     it("should validate forbidden field as undefined", async () => {
-        const field = new FieldSerial({ ...fieldConfiguration, format: '%parentIndex(3)%' });
+        const field = new FieldSerial({ ...fieldConfiguration, format: '{{parentIndex(3)}}' });
         field.forbid();
         
         const valid = field.validate({validationMode: ValidationMode.create}, '100-02-22');
@@ -120,7 +121,7 @@ describe('FieldSerial Tests', () => {
 
 
     it("forbidden field on update should return old value", async () => {
-        const field = new FieldSerial({ ...fieldConfiguration, format: '%parentIndex(3)%' });
+        const field = new FieldSerial({ ...fieldConfiguration, format: '{{parentIndex(3)}}' });
         field.forbid();
         const valid = field.validate({validationMode: ValidationMode.update}, '100-03-22', '100-02-22');
 

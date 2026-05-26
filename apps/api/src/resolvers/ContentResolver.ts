@@ -1,22 +1,26 @@
-import { IContent } from "../system/content/Content";
-import ContentService from "../system/content/ContentService";
-import PermissionService from "../system/permissions/PermissionService";
-import User, { IUser } from "../system/user/User";
-import * as _ from 'lodash';
-import ContentSchema from "../system/content/ContentSchema";
-import { eachFieldDeep, populateByLevel, populateByPath } from "../system/schemas/SchemaUtils";
-import { IValues } from "../system/fields/BaseCollection";
-import ContentDidUpdateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode";
-import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import ContentDidCreateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidCreateNode";
-import { ValidationMode } from "../system/schemas/ISchema";
-import UserService from "../system/user/UserService";
-import SocketService from "../api/websocket/SocketService";
-import  { IFilter } from "../system/filters/Filter";
-import FilterService from "../system/filters/FilterService";
-import BundleService from "../system/bundles/BundleService";
-import { Populate } from "../system/schemas/Population";
+import type { IContent } from "../system/content/Content.js";
+import type { IUser } from "../system/user/User.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { Populate } from "../system/schemas/Population.js";
+import ContentService from "../system/content/ContentService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import ContentSchema from "../system/content/ContentSchema.js";
+import { eachFieldDeep, populateByLevel, populateByPath } from "../system/schemas/SchemaUtils.js";
+import ContentDidUpdateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode.js";
+import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
+import ContentDidCreateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidCreateNode.js";
+import { ValidationMode } from "../system/schemas/ISchema.js";
+import UserService from "../system/user/UserService.js";
+import SocketService from "../api/websocket/SocketService.js";
+import FilterService from "../system/filters/FilterService.js";
+import BundleService from "../system/bundles/BundleService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
 
 /**
  * Service singleton to work with contents
@@ -113,17 +117,18 @@ class ContentResolver {
      * @memberof ContentResolver
      */
     public async findContent(args : {
-        user: User, 
-        bundle: string, 
-        entity: string, 
-        filter?: IFilter, 
-        limit?: number; 
-        skip?: number; 
+        user: User,
+        bundle: string,
+        entity: string,
+        filter?: IFilter,
+        limit?: number;
+        skip?: number;
         sort?: IListSort;
         populate?: Array<string>,
         populateLevel?: number,
+        tenant?: string,
     }): Promise<IListResponse<IValues>> {
-        const {user, bundle, entity} = args;
+        const {user, bundle, entity, tenant} = args;
 
         const bundleName = this._getBundleName(bundle);
 
@@ -142,10 +147,18 @@ class ContentResolver {
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
 
         const schemaWithUser = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        // Inject tenant filter for tenant-scoped entities. The tenants entity itself
+        // has no `tenant` field (avoids self-cycles) and must be queryable across all tenants.
+        const isTenantsEntity = bundleName === "system" && entity === "tenants";
+        const tenantFilterAddition = (tenant && !isTenantsEntity) ? { tenant: { $eq: tenant } } : {};
         const filterMask: IFilter = {
-            deleted: {$ne: true},
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...tenantFilterAddition,
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         let filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
 
@@ -200,31 +213,42 @@ class ContentResolver {
      * @memberof ContentResolver
      */
     public async getContentById(args:{
-        user: User, 
-        bundle: string, 
-        entity: string, 
+        user: User,
+        bundle: string,
+        entity: string,
         id: string,
         populate?: Array<string>,
         populateLevel?: number,
+        tenant?: string,
     }): Promise<IValues> {
-        const {user, bundle, entity, id} = args;
+        const {user, bundle, entity, id, tenant} = args;
         const bundleName = this._getBundleName(bundle);
         const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
-        
+
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: `Content__${bundleName}__${entity}`,
             actions: ["read"]
         });
-        
+
         const roles = await user.getRoles();
-        
+
         const fetchedContent = await ContentService.getInstance().getByNameAndId({bundle: bundleName, entity, id});
 
         // Check has permission in general
         const permissionReadChecker = PermissionService.getInstance().checkPermissionStrict(permissionRead, roles, fetchedContent);
-        
+
+        // Tenant scope check — content must belong to the request's tenant.
+        // Skip for the tenants entity itself (no tenant field there).
+        const isTenantsEntity = bundleName === "system" && entity === "tenants";
+        if (fetchedContent && tenant && !isTenantsEntity) {
+            const contentTenant = (fetchedContent.values as any).tenant?.toString?.() ?? (fetchedContent.values as any).tenant;
+            if (contentTenant && contentTenant !== tenant) {
+                return undefined as unknown as IValues;
+            }
+        }
+
         if (fetchedContent) {
             let output: IValues = fetchedContent.getValuesSave();
             if (args.populate) {
@@ -259,9 +283,16 @@ class ContentResolver {
      * @return {*}  {Promise<Content>}
      * @memberof ContentResolver
      */
-    public async createContent(args: {user: User, bundle: string, entity: string, content: IContent, }): Promise<IValues> {
-        const {user, bundle, entity, content} = args;
+    public async createContent(args: {user: User, bundle: string, entity: string, content: IContent, tenant?: string }): Promise<IValues> {
+        const {user, bundle, entity, content, tenant} = args;
         const bundleName = this._getBundleName(bundle);
+        const isTenantsEntity = bundleName === "system" && entity === "tenants";
+
+        // Inject the tenant scope onto the content payload. The tenants entity itself
+        // has no `tenant` field, so we skip it there.
+        if (!isTenantsEntity) {
+            (content as any).tenant = tenant;
+        }
         const permissionCreate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
             type: "allow",
@@ -327,8 +358,13 @@ class ContentResolver {
         // trigger workflows
         WorkflowTriggerService.getInstance().trigger(ContentDidCreateNode, {content: contentToReturn, user}, user);
 
-        // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
+        // Trigger events
+        EventLogService.getInstance().emit({
+            source: ["content", bundleName, entity, contentToReturn._hid.toString()], 
+            action: "create", 
+            name: "content:create", 
+            payload: {content: contentToReturn._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(contentToReturn);
     }
@@ -341,8 +377,8 @@ class ContentResolver {
      * @return {*}  {Promise<Content>}
      * @memberof ContentResolver
      */
-    public async updateContent(args: {user: User, bundle: string, entity: string, id: string, content: Partial<IContent>}): Promise<IValues> {
-        const {user, bundle, entity, id, content} = args;
+    public async updateContent(args: {user: User, bundle: string, entity: string, id: string, content: Partial<IContent>, tenant?: string}): Promise<IValues> {
+        const {user, bundle, entity, id, content, tenant} = args;
         const bundleName = this._getBundleName(bundle);
         const permissionUpdate = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundleName}}}`,
@@ -371,6 +407,16 @@ class ContentResolver {
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, content);
 
         const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
+
+        // Tenant scope check — only content from the active tenant may be updated.
+        const isTenantsEntity = bundleName === "system" && entity === "tenants";
+        if (loadedContent && tenant && !isTenantsEntity) {
+            const contentTenant = (loadedContent.values as any).tenant?.toString?.() ?? (loadedContent.values as any).tenant;
+            if (contentTenant && contentTenant !== tenant) {
+                return undefined as unknown as IValues;
+            }
+        }
+
         const contentToUpdateWithPermission = permissionChecker.applyPermissionOnContent(content);
 
         // Generate content to update
@@ -394,32 +440,46 @@ class ContentResolver {
         WorkflowTriggerService.getInstance().trigger(ContentDidUpdateNode, {content: updatedContent, user}, user);
 
         // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: updatedContent._hid.toString(), date: new Date()}});
-
+        EventLogService.getInstance().emit({
+            source: ["content", bundleName, entity, updatedContent._hid.toString()], 
+            action: "update", 
+            name: "content:update", 
+            payload: {content: updatedContent._hid.toString()},
+        });
         return contentToReturnWithPermission;
     }
 
 
-    public async deleteContent(args: {user: User, bundle: string, entity: string, id: string}): Promise<IValues> {
-        const {user, bundle, entity, id} = args;
+    public async deleteContent(args: {user: User, bundle: string, entity: string, id: string, tenant?: string}): Promise<IValues> {
+        const {user, bundle, entity, id, tenant} = args;
+        const bundleName = this._getBundleName(bundle);
         const permissionDelete = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: `Content__${bundleName}__${entity}`,
             actions: ["delete"]
         });
 
         const permissionRead = PermissionService.getInstance().createPermission({
             label: `Permissions for the Content {{t(${entity}}} of bundle {{t(${bundle}}}`,
             type: "allow",
-            schema: `Content__${bundle}__${entity}`,
+            schema: `Content__${bundleName}__${entity}`,
             actions: ["read"]
         });
 
         const roles = await user.getRoles();
-        
+
         const loadedContent = await ContentService.getInstance().getByNameAndId({bundle, entity, id, validationOptions: { validationMode: ValidationMode.saveLoad}});
         PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, loadedContent);
+
+        // Tenant scope check — only content from the active tenant may be deleted.
+        const isTenantsEntity = bundleName === "system" && entity === "tenants";
+        if (loadedContent && tenant && !isTenantsEntity) {
+            const contentTenant = (loadedContent.values as any).tenant?.toString?.() ?? (loadedContent.values as any).tenant;
+            if (contentTenant && contentTenant !== tenant) {
+                return undefined as unknown as IValues;
+            }
+        }
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const contentUpdateData = schema.build({deleted: true, updatedBy: user.values, updatedAt: new Date()}, loadedContent.values);
@@ -430,9 +490,33 @@ class ContentResolver {
 
 
         // Trigger events over Socket
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: updatedContent._hid.toString(), date: new Date()}});
-        
+        EventLogService.getInstance().emit({
+            source: ["content", bundleName, entity, updatedContent._hid.toString()], 
+            action: "delete", 
+            name: "content:delete", 
+            payload: {content: updatedContent._hid.toString()},
+        });
         return contentToReturnWithPermission;
+    }
+
+    public async getFilterSchema(args: {user: User, bundle: string, entity: string}) {
+        const {user, bundle, entity} = args;
+        const roles = await user.getRoles();
+
+        const permissionRead = PermissionService.getInstance().createPermission({
+            label: `Permission to read content filter schema`,
+            type: "allow",
+            schema: `Content__${bundle}__${entity}`,
+            actions: ["read"]
+        });
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
+        const filterFormSchemaDefinition = FilterService.getInstance().getFilterFormSchema(contentSchema).getDefinition();
+        const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+        const filterBC = filterSchemaSchema.build({structure: filterFormSchemaDefinition});
+
+        return (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure;
     }
 
 }

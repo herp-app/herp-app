@@ -1,0 +1,186 @@
+import type { Expression, ResolverContext } from './types.js';
+import { parse } from './parser.js';
+import { format as formatDate } from 'date-fns';
+
+/** Result of a detailed resolve call. `usedFallback` is true when at least one
+ *  context/config expression in the template fell back to its defaultValue
+ *  (or returned undefined because the underlying source was not present). */
+export interface ResolveResult {
+  value: unknown;
+  usedFallback?: boolean;
+}
+
+/**
+ * Resolve a template string by replacing all expressions with their values.
+ * Returns a string when the template contains mixed text+expressions.
+ * Returns the raw resolved value when the template is a single expression
+ * (e.g. "{{context(formValues:/items;)}}" can resolve to an array).
+ */
+export function resolve(input: string, context: ResolverContext): unknown {
+  return resolveDetailed(input, context).value;
+}
+
+/**
+ * Like `resolve`, but also reports whether any fallback path was taken.
+ * Useful for callers that want to delay caching/locking until a real
+ * (non-fallback) resolution succeeds.
+ */
+export function resolveDetailed(input: string, context: ResolverContext): ResolveResult {
+  const expressions = parse(input);
+  return resolveExpressionsDetailed(expressions, context);
+}
+
+/**
+ * Resolve an array of parsed expressions.
+ * If there's a single non-text expression, returns its raw value (may be object/array).
+ * If there are multiple expressions or mixed with text, returns a concatenated string.
+ */
+export function resolveExpressions(expressions: Expression[], context: ResolverContext): unknown {
+  return resolveExpressionsDetailed(expressions, context).value;
+}
+
+/** Like `resolveExpressions`, but also reports whether any fallback path was taken. */
+export function resolveExpressionsDetailed(expressions: Expression[], context: ResolverContext): ResolveResult {
+  // Single expression (no surrounding text) → return raw value to preserve type
+  const nonText = expressions.filter(e => e.type !== 'text');
+  const textOnly = expressions.filter(e => e.type === 'text');
+  const allTextEmpty = textOnly.every(e => e.type === 'text' && !e.text);
+
+  if (nonText.length === 1 && allTextEmpty) {
+    return resolveExpressionDetailed(nonText[0], context);
+  }
+
+  // Multiple expressions or mixed with text → concatenate as string
+  let output = '';
+  let usedFallback: boolean | undefined;
+  for (const expr of expressions) {
+    const resolved = resolveExpressionDetailed(expr, context);
+    if (resolved.usedFallback) usedFallback = true;
+    if (resolved.value !== undefined && resolved.value !== null) {
+      output += String(resolved.value);
+    }
+  }
+  return { value: output, usedFallback };
+}
+
+/**
+ * Resolve a single expression. Returns unknown because context/config
+ * expressions can resolve to objects, arrays, or primitives.
+ */
+export function resolveExpression(expr: Expression, ctx: ResolverContext): unknown {
+  return resolveExpressionDetailed(expr, ctx).value;
+}
+
+/** Like `resolveExpression`, but also reports whether the result came from a fallback. */
+export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext): ResolveResult {
+  switch (expr.type) {
+    case 'text':
+      return { value: expr.text };
+
+    case 'context': {
+      if (ctx.resolvePath) {
+        const value = ctx.resolvePath(expr.contextKey, expr.path);
+        if (value !== undefined && value !== null) return { value };
+      }
+      if (expr.fallback.startsWith('error:')) {
+        throw new Error(expr.fallback.replace('error:', ''));
+      }
+      if (expr.fallback.startsWith('defaultValue:')) {
+        return { value: expr.fallback.slice('defaultValue:'.length), usedFallback: true };
+      }
+      return { value: expr.fallback || undefined, usedFallback: true };
+    }
+
+    case 'config': {
+      if (ctx.serverConfig) {
+        const value = getNestedValue(ctx.serverConfig, expr.path);
+        if (value !== undefined && value !== null) return { value };
+      }
+      return { value: undefined, usedFallback: true };
+    }
+
+    case 'date': {
+      const date = ctx.currentDate ?? new Date();
+      return { value: resolveDateType(expr.dateType, date) };
+    }
+
+    case 'index': {
+      const current = ctx.indexResolver
+        ? ctx.indexResolver(expr.indexName)
+        : (ctx.indices?.[expr.indexName] ?? 0);
+      return { value: String(current).padStart(expr.length, '0') };
+    }
+
+    case 'parentIndex': {
+      const current = ctx.indices?.['_parent'] ?? 0;
+      return { value: String(current).padStart(expr.length, '0') };
+    }
+
+    case 'generate': {
+      let result = '';
+      for (let i = 0; i < expr.length; i++) {
+        result += expr.characters.charAt(Math.floor(Math.random() * expr.characters.length));
+      }
+      return { value: result };
+    }
+
+    case 'user': {
+      return { value: ctx.currentUser?.name ?? expr.userId };
+    }
+
+    case 'link': {
+      return { value: expr.label || expr.url };
+    }
+
+    case 'menuLink': {
+      // Emit markdown link syntax with the `herp-menu://` URL scheme so
+      // downstream markdown renderers can detect the special URL and
+      // render either a navigation link or a Button depending on
+      // `expr.style`. Frontends without an override fall back to a plain
+      // anchor — the scheme is then visible but the text is still
+      // readable.
+      const text = expr.text || expr.menuHid;
+      return { value: `[${text}](herp-menu://${expr.menuHid}?style=${expr.style})` };
+    }
+
+    case 'translation': {
+      return { value: ctx.translations?.[expr.textId] ?? expr.textId };
+    }
+
+    case 'depending': {
+      return { value: undefined };
+    }
+  }
+}
+
+function resolveDateType(dateType: string, date: Date): string {
+  switch (dateType) {
+    case 'now':
+      return date.toISOString();
+    case 'yesterday': {
+      const d = new Date(date);
+      d.setDate(d.getDate() - 1);
+      return d.toISOString();
+    }
+    case 'tomorrow': {
+      const d = new Date(date);
+      d.setDate(d.getDate() + 1);
+      return d.toISOString();
+    }
+    default:
+      // Use date-fns for format strings like "YY", "ww", "MM"
+      return formatDate(date, dateType);
+  }
+}
+
+function getNestedValue(obj: Record<string, unknown>, path: string): unknown {
+  const keys = path.split('.');
+  let current: unknown = obj;
+  for (const key of keys) {
+    if (current === null || current === undefined || typeof current !== 'object') {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}

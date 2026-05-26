@@ -1,4 +1,4 @@
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 
 
@@ -18,7 +18,7 @@ export default function userApiKeysSystemConfiguration() {
             fieldType: "serial",
             label: "Secret",
             description: "Use this secret to sign a request with api key",
-            format: "%generate(12,abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)%",
+            format: "{{generate(12;abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ123456789$%&/?!)}}",
             protected: true,
         },
         protectedFields: [],
@@ -33,6 +33,7 @@ export default function userApiKeysSystemConfiguration() {
             name: "userApiKeys",
             label: "User API Keys",
             description: "A list of api keys to access the api of herp.",
+            tenantScoped: false,
             fields: {
                 label: sysConf.getHid("field", "system", "label"),
                 secret: sysConf.getHid("field", "system", "userApiKeysSecret"),
@@ -94,7 +95,7 @@ export default function userApiKeysSystemConfiguration() {
             label: "API Keys",
             name: "userApiKeysMenu",
             icon: "key",
-            parents: ["Menu.6398278ede9e82464566f75f"],
+            parent: "Menu.6398278ede9e82464566f75f",
             action: {
                 link: "View.660d1a877c56865b35107d31",
             },
@@ -116,7 +117,7 @@ export default function userApiKeysSystemConfiguration() {
             label: "Add API Key",
             name: "userApiKeysAddMenu",
             icon: "add",
-            parents: ["Menu.660d1b7da94b0da4be19d2d2"],
+            parent: "Menu.660d1b7da94b0da4be19d2d2",
             hiddenInLeftSidebar: true,
             action: {
                 link: "Form.660d1cbf3119c2661aa86056",
@@ -138,7 +139,7 @@ export default function userApiKeysSystemConfiguration() {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             label: "Logout",
             name: "userApiKeysRemove",
-            parents: ["Menu.660d1b7da94b0da4be19d2d2"],
+            parent: "Menu.660d1b7da94b0da4be19d2d2",
             hiddenInLeftSidebar: true,
             action: {
                 delete: sysConf.getHid("entity", "system", "userApiKeys"),
@@ -165,22 +166,22 @@ export default function userApiKeysSystemConfiguration() {
             entity: sysConf.getHid("entity", "system", "userApiKeys"),
             layouts: [
                 {
-                    layout: "Layout.60866b7a6a08f4edbfecbd62", // three column layout
-                    elements: [
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
+                    slots: [
                         // label field
                         {
-                            element: sysConf.getHid("field", "system", "label"),
-                            region: "middle"
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "label") } },
+                            slotId: "middle"
                         },
                         // secret
                         {
-                            element: sysConf.getHid("field", "system", "userApiKeysSecret"),
-                            region: "middle"
+                            element: { field: { fieldReference: sysConf.getHid("field", "system", "userApiKeysSecret") } },
+                            slotId: "middle"
                         },
                         // user field
                         {
-                            element: "Field__reference.6075957b7867c07d94d7c841",
-                            region: "middle"
+                            element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } },
+                            slotId: "middle"
                         }
                     ]
                 }

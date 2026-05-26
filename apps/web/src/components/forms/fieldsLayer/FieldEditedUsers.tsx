@@ -1,9 +1,12 @@
+import type { IFormFieldState } from "herp-types";
 import UserAvatar from "../../user/UserAvatar";
 import { Avatar, AvatarGroup } from "@mui/material";
 import EditIcon from '@mui/icons-material/Edit';
-import { IFormFieldState } from "../IForm";
-import { useFormState } from "../formContext/FormContext";
+import { useFormCollaborators, useFormCollaborationId } from "../formContext/FormContext";
 import { styled } from '@mui/material/styles';
+import { useAtomValue } from "jotai";
+import { showOnlyHumanUsersAtom } from "../../../app/AppContext";
+import { isHumanUser } from "../../../utils/userTypes";
 
 const AvatarGroupSmall = styled(AvatarGroup)(({theme}) => ({
     "& > div": {
@@ -22,7 +25,9 @@ type Props = {
 
 export default function FieldEditedUsers (props: Props) {
     const {editors} = props;
-    const { collaborators, collaborationId } = useFormState();
+    const collaborators = useFormCollaborators();
+    const collaborationId = useFormCollaborationId();
+    const showOnlyHumanUsers = useAtomValue(showOnlyHumanUsersAtom);
 
     if (!editors || editors.length <= 0 || !collaborationId) {
         return null;
@@ -35,6 +40,7 @@ export default function FieldEditedUsers (props: Props) {
         {editors.map(({userId}, index) => {
             const resolvedUser = collaborators.find((presentUser) => presentUser.user._hid === userId);
             if (resolvedUser) {
+                if (showOnlyHumanUsers && !isHumanUser(resolvedUser.user)) return null;
                 return <UserAvatar key={index} user={resolvedUser.user} />
             }
             return null;

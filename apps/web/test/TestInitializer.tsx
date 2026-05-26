@@ -3,8 +3,6 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import herpLightTheme from '../src/ui/themes/herpLight';
-import { UsersContextProvider } from '../src/components/user/UserContext';
-import { AppProvider } from '../src/app/AppContext';
 import { QueryClient, QueryClientProvider, QueryFunctionContext } from '@tanstack/react-query';
 import Axios, { AxiosRequestHeaders } from "axios";
 import Config from '../src/Config';
@@ -39,17 +37,13 @@ const queryClient = new QueryClient({
 function TestInitializer(props: {children:any}){
   return (
     <QueryClientProvider client={queryClient}>
-        <AppProvider>
           <ThemeProvider theme={herpLightTheme}>
-            <UsersContextProvider>
                 <LocalizationProvider dateAdapter={AdapterDateFns} >
                 <BrowserRouter>
                     {props.children}
                 </BrowserRouter>
                 </LocalizationProvider>
-                </UsersContextProvider>
             </ThemeProvider>
-        </AppProvider>
     </QueryClientProvider>
   );
 }

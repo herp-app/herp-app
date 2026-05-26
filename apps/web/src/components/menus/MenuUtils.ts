@@ -1,4 +1,5 @@
-import IMenu, { FieldPath } from "./IMenu";
+import type { FieldPath, IMenu } from "herp-types";
+
 
 export function getPathFromMenu(menu: IMenu, menuList: Array<IMenu>): FieldPath {
     let paths: FieldPath[] = [];
@@ -12,15 +13,13 @@ export function getPathFromMenu(menu: IMenu, menuList: Array<IMenu>): FieldPath 
         // add path at the beginning to complete the path array
         path.unshift(foundMenu.name);
 
-        // resolve path chain upwards via parents
-        if (foundMenu.parents) {
-            for (const parent of foundMenu.parents) {
-                runner(parent, [...path]);
-            }
+        // resolve path chain upwards via parent
+        if (foundMenu.parent) {
+            runner(foundMenu.parent, [...path]);
         }
 
         // Runner arrived the root when no parent is set anymore.
-        if (!foundMenu?.parents || foundMenu?.parents.length <= 0) {
+        if (!foundMenu?.parent) {
             paths.push(path);
         }
     }
@@ -59,14 +58,16 @@ export function getMenusFromPath(menus: Array<IMenu>, path: FieldPath, options?:
         
         // the first element without parents filled
         if (matchedElements.length === 0) {
-            const match = menus.find(item => item.name === p && (!item.parents || item.parents.length === 0));
+            const match = menus.find(item => item.name === p && !item.parent);
 
             if (match) {
                 matchedElements[index] = match;
             }
             return;
         }
-        const menu = menus.find(item => item.name === p && item.parents && item.parents.includes(matchedElements[index - 1]._hid));
+        const prevMatch = matchedElements[index - 1];
+        if (!prevMatch) return;
+        const menu = menus.find(item => item.name === p && item.parent === prevMatch._hid);
         if (menu) {
             matchedElements[index] = menu;
         }

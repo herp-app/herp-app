@@ -1,0 +1,33 @@
+{
+  "name": "herp-types",
+  "version": "0.0.1",
+  "type": "module",
+  "dependencies": {
+    "herp-expressions": "workspace:*"
+  },
+  "types": "./lib/types.d.ts",
+  "main": "./lib/types.js",
+  "exports": {
+    ".": {
+      "types": "./lib/types.d.ts",
+      "import": "./lib/types.js",
+      "require": "./lib/types.js"
+    },
+    "./bundle": {
+      "types": "./lib/bundle.d.ts",
+      "import": "./lib/bundle.js",
+      "require": "./lib/bundle.js"
+    },
+    "./utils": {
+      "types": "./lib/utils/index.d.ts",
+      "import": "./lib/utils/index.js",
+      "require": "./lib/utils/index.js"
+    }
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3"
+  },
+  "scripts": {
+    "build": "tsc"
+  }
+}

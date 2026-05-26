@@ -1,12 +1,13 @@
-import { IField } from "../fields/Field";
-import { IFieldMultiple } from "../fields/fields/FieldMultiple";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import { isOfType } from "../utils/helper";
+import type { IField } from "../fields/Field.js";
+import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
+import type { ISchema } from "../schemas/ISchema.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import { isOfType } from "../utils/helper.js";
 
 const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex" | "$gt" | "$gte" | "$lt" | "$lte" | "$exists">} = {
     "block": ["$eq", "$exists"],
     "boolean": ["$eq", "$ne"],
+    "hid": ["$eq", "$in", "$exists"],
     "string": ["$eq", "$regex", "$exists"],
     "serial": ["$eq", "$regex"],
     "enumeration": ["$in", "$exists"],
@@ -23,10 +24,6 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     let fieldFilters: ISchema = {};
 
     let conditions = conditionsPerField[field.fieldType] ? conditionsPerField[field.fieldType] : ["$eq"];
-
-    if (field.fieldType === "hid") {
-        field.fieldType = "string";
-    }
 
     if (!options?.disable$not) {
         fieldFilters.$not = {
@@ -75,6 +72,12 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
             fieldForIn = field.items instanceof ReferenceValue ? field : field.items;
         }
 
+        // The $in items are single-valued — propagate field.defaultValue only when
+        // it is itself single (not an Array from a multiple-typed source field).
+        const itemDefault = mode === "form" && !Array.isArray(field.defaultValue)
+            ? field.defaultValue
+            : undefined;
+
         fieldFilters.$in = {
             name: "in",
             label: "one of",
@@ -87,7 +90,7 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
                 name: fieldForIn.name,
                 label: fieldForIn.label,
                 protected: false,
-                defaultValue: mode === "form" ? field.defaultValue : undefined,
+                defaultValue: itemDefault,
             }
         };
     }

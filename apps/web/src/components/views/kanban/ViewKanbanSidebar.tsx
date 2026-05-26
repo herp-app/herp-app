@@ -1,20 +1,20 @@
+import type { FormActionRef } from "../../forms/FormAction";
+import type { FieldPath, IEntity, IForm } from "herp-types";
 import { useEffect, useRef, useState } from "react";
-import { IEntity, IFormResponse } from "../../forms/IForm";
-import { useNotificationDispatch } from "../../notifications/NotificationContext";
+
 import axios from "axios";
 import Config from "../../../Config";
 import { Box, Grid, Skeleton } from "@mui/material";
 import Form from "../../forms/Form";
-import { FieldPath } from "../../menus/IMenu";
-import { FormActionRef } from "../../forms/FormAction";
-import { useViewState } from "../ViewContext";
+import { useAtomValue } from "jotai";
+import { viewConfigAtom } from "../ViewContext";
 import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
 import useContentById from "../../../utils/useContentById";
 import { getBundleName } from "../../../utils/helper";
 
 type Props = {
-    form: IFormResponse;
+    form: IForm;
     entity: IEntity;
     handleClose?: () => void;
     contentId: string;
@@ -22,11 +22,10 @@ type Props = {
 
 export default function ViewKanbanSidebar (props: Props) {
     const { form: configuration , contentId, entity} = props;
-    const notify = useNotificationDispatch();
     const actionRef = useRef<FormActionRef>(null);
     const [saveStatus, setSaveStatus] = useState<"unsaved" | "saving" | "saved">("saved");
     const changeTimeout = useRef<NodeJS.Timeout>();
-    const { configuration: viewConfiguration } = useViewState();
+    const viewConfiguration = useAtomValue(viewConfigAtom);
     const {data: loadedValues} = useContentById(contentId);
 
     // Clear timeout when unmounting
@@ -105,12 +104,6 @@ export default function ViewKanbanSidebar (props: Props) {
                                     });
                                     throw e;
                                 }
-
-                                notify({type: "NEW", notification: {
-                                    severity: "error",
-                                    title: `Could not save ${entity.label}`,
-                                    message: e.message,
-                                }})
 
                                 throw e;
                             }

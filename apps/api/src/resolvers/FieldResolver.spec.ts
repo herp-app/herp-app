@@ -1,12 +1,13 @@
-import { IField } from "../system/fields/Field";
-import ConfigurationDAO from "../system/configurations/ConfigurationDAO";
-import ValidationError from "../system/schemas/ValidationError";
-import FieldResolver from "./FieldResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import SocketService from "../api/websocket/SocketService";
-import PermissionError from "../system/permissions/PermissionError";
+import { jest } from '@jest/globals';
+import type { IField } from "../system/fields/Field.js";
+import ConfigurationDAO from "../system/configurations/ConfigurationDAO.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import FieldResolver from "./FieldResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import SocketService from "../api/websocket/SocketService.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 
 
 describe("Test FieldResolver", () => {
@@ -256,10 +257,59 @@ describe("Test FieldResolver", () => {
             expect(field.name).toBeUndefined();
             expect(field.label).toBe("My new Field");
         });
-        
+
     });
-    
 
 
+    describe("getFieldTypes", () => {
+
+        it("should return field types with label and description", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Field", ["read"]),
+            ]));
+
+            const fieldTypes = await fieldResolver.getFieldTypes(user);
+
+            expect(fieldTypes.length).toBeGreaterThan(0);
+
+            for (const ft of fieldTypes) {
+                expect(ft.fieldType).toBeDefined();
+                expect(typeof ft.label).toBe("string");
+                expect(ft.label.length).toBeGreaterThan(0);
+                expect(typeof ft.description).toBe("string");
+                expect(ft.description.length).toBeGreaterThan(0);
+                expect(ft.schema).toBeDefined();
+            }
+        });
+
+        it("should not include system-only field types", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Field", ["read"]),
+            ]));
+
+            const fieldTypes = await fieldResolver.getFieldTypes(user);
+            const fieldTypeNames = fieldTypes.map(ft => ft.fieldType);
+
+            expect(fieldTypeNames).not.toContain("keyValue");
+            expect(fieldTypeNames).not.toContain("schema");
+            expect(fieldTypeNames).not.toContain("unknown");
+            expect(fieldTypeNames).not.toContain("hid");
+        });
+
+        it("should include common field types", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Field", ["read"]),
+            ]));
+
+            const fieldTypes = await fieldResolver.getFieldTypes(user);
+            const fieldTypeNames = fieldTypes.map(ft => ft.fieldType);
+
+            expect(fieldTypeNames).toContain("string");
+            expect(fieldTypeNames).toContain("number");
+            expect(fieldTypeNames).toContain("boolean");
+            expect(fieldTypeNames).toContain("date");
+            expect(fieldTypeNames).toContain("reference");
+        });
+    });
 
 });

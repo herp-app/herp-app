@@ -1,10 +1,16 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Bundle, { IBundle } from "./Bundle";
-import BundleService from "./BundleService";
-import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
+import { jest } from '@jest/globals';
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Bundle from "./Bundle.js";
+import type { IBundle } from "./Bundle.js";
+import BundleService from "./BundleService.js";
+import _ from 'lodash';
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import FilterService from "../filters/FilterService.js";
+import BundleSchema from "./BundleSchema.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import FieldService from "../fields/FieldService.js";
 
 // @ts-ignore
 BundleService.getInstance = jest.fn().mockImplementation(() => { return new BundleService(); });
@@ -26,11 +32,18 @@ describe("Bundle Service Tests", () => {
     ];
 
     const configurationServiceMock = jest.spyOn(ConfigurationService.getInstance(), "getConfigurationsByType");
-    
+
 
     // Disable system configurations for this tests
     const systemConfigurationServiceMock = jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType");
-    const configurationDAOMock = jest.spyOn(ConfigurationDAO.getInstance(), "set"); 
+    const configurationDAOMock = jest.spyOn(ConfigurationDAO.getInstance(), "set");
+
+    beforeAll(async () => {
+        contentSystemConfiguration();
+        configurationServiceMock.mockResolvedValue([]);
+        configurationDAOMock.mockResolvedValue(undefined);
+        await FieldService.getInstance().init();
+    });
 
     beforeEach(() => {
         systemConfigurationServiceMock.mockImplementation(() => ([]));
@@ -139,7 +152,9 @@ describe("Bundle Service Tests", () => {
         const bundleService = BundleService.getInstance();
         await bundleService.init();
 
-        const result = bundleService.getBundles({filter: {name: {$regex: "bundle"}}});
+        const filter = FilterService.getInstance().getFilterSchema(new BundleSchema()).build({fields: {name: {$regex: "bundle"}}});
+
+        const result = bundleService.getBundles({filter});
         expect(result.length).toBe(2);
         expect(result.data).toHaveLength(2);
         expect(result.data[0].name).toBe(bundles[0].name);

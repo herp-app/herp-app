@@ -1,13 +1,18 @@
-import * as Joi from "joi";
-import Field, { IField, IFieldOptions } from "../Field";
-import { FieldPosition, IFieldWithSubFields, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import Schema from "../../schemas/Schema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
-import * as _ from "lodash";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import FieldService from "../FieldService";
-import ReferenceValue from "./ReferenceValue";
+import Joi from "joi";
+import Field from "../Field.js";
+import type { IField } from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import type { FieldPosition, IFieldWithSubFields, IValidationOptions } from "../../schemas/ISchema.js";
+import Schema from "../../schemas/Schema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import _ from "lodash";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
+import ReferenceValue from "./ReferenceValue.js";
+import type { IFieldMultiple as IFieldMultipleBase, IFieldOptions } from "herp-types";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 export interface IFieldMultipleOptions extends IFieldOptions {
     min?: number;
@@ -15,11 +20,13 @@ export interface IFieldMultipleOptions extends IFieldOptions {
 }
 
 
-export interface IFieldMultiple extends IField<IFieldMultipleOptions> {
-    items: ReferenceValue | IField;
+export interface IFieldMultiple extends OverrideKeys<IFieldMultipleBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     defaultValue?: Array<unknown>;
-}
-
+    items: ReferenceValue | IField;
+}> {}
 
 /**
  * A field handling multiple values of a field
@@ -30,10 +37,12 @@ export interface IFieldMultiple extends IField<IFieldMultipleOptions> {
  */
 export default class FieldMultiple extends Field implements IFieldWithSubFields {
     
-    static fieldType = "multiple";
+    static fieldType: IFieldMultiple["fieldType"] = "multiple";
+    static fieldInformation = { label: "Multiple", description: "An array of repeated items" };
+
     public readonly storageType = StorageTypes.Array;
-    public readonly defaultValue: Array<unknown>;
-    public readonly options: IFieldMultiple["options"];
+    declare public readonly defaultValue: Array<unknown>;
+    declare public readonly options: IFieldMultiple["options"];
 
     private _itemsSchema: Schema;
     private _protectedIndexes: {
@@ -42,6 +51,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
     private _protectedWildcard: Array<FieldPosition> = [];
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__multiple").toString()),
         fieldType: Joi.string().valid('multiple').required(),
         items: Joi.any(),
         defaultValue: Joi.array().items(
@@ -71,19 +81,19 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
             
             // value is an ISchema
             if (typeof field.items === "object" && !(field.items instanceof ReferenceValue)) {
-                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items").load({items: field.items as IField});
+                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: field.items as IField});
             }
 
             // value is a reference
             if (typeof field.items === "string" || field.items instanceof ReferenceValue) {
                 const id: string = field.items.toString();
-                const fieldInstance = FieldService.getInstance().getFieldById(id);
+                const fieldInstance = getFieldServiceInstance().getFieldById(id);
                 if (!fieldInstance) {
                     throw Error(`The field items with reference to ${id} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }
                 field.items = new ReferenceValue(field.items);
 
-                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items").load({items: fieldInstance.values});
+                this._itemsSchema = new Schema("Field__" + FieldMultiple.fieldType + "__items", { generateHid: false }).load({items: fieldInstance.values});
             }
 
             
@@ -151,6 +161,11 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         // this field is forbidden
         if (this._forbidden) {
             return undefined;
+        }
+
+        // empty value when keep empty values
+        if (validationOptions.keepEmptyValues && Array.isArray(value) && value.length === 0) {
+            return [];
         }
 
         // validate data

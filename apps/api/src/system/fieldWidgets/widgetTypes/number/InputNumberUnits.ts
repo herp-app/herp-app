@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputNumberUnits: IFieldWidgetType = {
     _hid: "FieldWidgetType.621cf7c83fc2e63cc4912669",
@@ -8,6 +8,7 @@ const InputNumberUnits: IFieldWidgetType = {
     forFieldsOf: "Field__number",
     name: "units",
     label: "Units",
+    description: "Handle multiple units and transform them between each.",
     configurationSchema: {
         default: {
             type: "field",
@@ -65,7 +66,15 @@ const InputNumberUnits: IFieldWidgetType = {
                 }
             }
         },
-    }
+    },
+    exampleConfiguration: {
+        default: "kg",
+        units: [
+            { _hid: "", label: "kg", fromDefault: "x", toDefault: "x", decimalPlaces: 2 },
+            { _hid: "", label: "g", fromDefault: "x * 1000", toDefault: "x / 1000", decimalPlaces: 0 },
+            { _hid: "", label: "lb", fromDefault: "x * 2.20462", toDefault: "x / 2.20462", decimalPlaces: 2 },
+        ],
+    },
 };
 
 export default InputNumberUnits;

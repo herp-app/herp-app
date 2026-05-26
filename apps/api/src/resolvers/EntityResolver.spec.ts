@@ -1,12 +1,17 @@
-import { IEntity } from "../system/entities/Entity";
-import ValidationError from "../system/schemas/ValidationError";
-import EntityResolver from "./EntityResolver";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import SocketService from "../api/websocket/SocketService";
-import PermissionError from "../system/permissions/PermissionError";
+import { jest } from '@jest/globals';
+import type { IEntity } from "../system/entities/Entity.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import EntityResolver from "./EntityResolver.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import SocketService from "../api/websocket/SocketService.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 
+// @ts-ignore
+SocketService.getInstance = jest.fn().mockImplementation(() => { 
+    return {getNamespace: () => ({emit: () => {}})}; 
+});
 
 describe("Test EntityResolver", () => {
 
@@ -21,6 +26,7 @@ describe("Test EntityResolver", () => {
             numberOfFields: 0,
             bundle: bundle._hid.toString(),
         });
+        test.addConfiguration(bundle);
         test.addConfiguration(entity);
 
         test.spy(SocketService.getInstance(), "getNamespace").mockImplementation(() => ({

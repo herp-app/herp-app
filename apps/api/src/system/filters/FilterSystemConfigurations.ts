@@ -1,5 +1,5 @@
 
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 export default function filterSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();
@@ -13,6 +13,23 @@ export default function filterSystemConfiguration () {
             name: "filterWidget",
             label: "Filter Widget",
             widgetType: "FieldWidgetType.624beae471fce5a2835ae342",
+        },
+        protectedFields: [
+            "forField",
+            "name",
+            "widgetType",
+        ],
+    });
+
+    // Filter Chips Widget - displays filter as chips with edit dialog
+    sysConf.setSystemRelevantConfiguration({
+        configuration: {
+            _hid: "FieldWidget.68234a01b3f4e7a1c0d7f002",
+            type: "fieldWidget",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "filterChipsWidget",
+            label: "Filter Chips Widget",
+            widgetType: "FieldWidgetType.68234a01b3f4e7a1c0d7f001",
         },
         protectedFields: [
             "forField",

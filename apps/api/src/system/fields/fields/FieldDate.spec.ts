@@ -1,5 +1,6 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldDate, { IFieldDate } from "./FieldDate";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldDate from "./FieldDate.js";
+import type { IFieldDate } from "./FieldDate.js";
 
 describe("FieldDate Tests", () => {
 
@@ -81,7 +82,7 @@ describe("FieldDate Tests", () => {
         
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, "hello world");
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should throw error on empty data", async () => {
@@ -89,7 +90,7 @@ describe("FieldDate Tests", () => {
         
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should protect the fields value on update", async () => {

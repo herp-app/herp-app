@@ -1,0 +1,130 @@
+/**
+ * All supported expression types in the {{function(args)}} syntax.
+ */
+export type ExpressionType =
+  | 'context'
+  | 'config'
+  | 'date'
+  | 'depending'
+  | 'index'
+  | 'parentIndex'
+  | 'generate'
+  | 'user'
+  | 'link'
+  | 'menuLink'
+  | 'translation'
+  | 'text';
+
+/**
+ * A parsed expression from a template string.
+ * Either a function expression like {{context(...)}} or plain text.
+ */
+export type Expression =
+  | ContextExpression
+  | ConfigExpression
+  | DateExpression
+  | DependingExpression
+  | IndexExpression
+  | ParentIndexExpression
+  | GenerateExpression
+  | UserExpression
+  | LinkExpression
+  | MenuLinkExpression
+  | TranslationExpression
+  | TextExpression;
+
+export interface ContextExpression {
+  type: 'context';
+  contextKey: string;
+  path: string;
+  fallback: string;
+}
+
+export interface ConfigExpression {
+  type: 'config';
+  path: string;
+}
+
+export interface DateExpression {
+  type: 'date';
+  dateType: string;
+}
+
+export interface DependingExpression {
+  type: 'depending';
+  contextKey: string;
+  path: string;
+}
+
+export interface IndexExpression {
+  type: 'index';
+  indexName: string;
+  length: number;
+}
+
+export interface ParentIndexExpression {
+  type: 'parentIndex';
+  length: number;
+}
+
+export interface GenerateExpression {
+  type: 'generate';
+  length: number;
+  characters: string;
+}
+
+export interface UserExpression {
+  type: 'user';
+  userId: string;
+}
+
+export interface LinkExpression {
+  type: 'link';
+  url: string;
+  label: string;
+}
+
+/**
+ * A pointer to a saved menu entry. Renders at runtime as either an inline
+ * link or a button depending on `style`. The text shown is `text` when
+ * provided, otherwise the menu's own label (resolved by the renderer).
+ */
+export interface MenuLinkExpression {
+  type: 'menuLink';
+  menuHid: string;
+  text: string;
+  style: 'link' | 'button';
+}
+
+export interface TranslationExpression {
+  type: 'translation';
+  textId: string;
+}
+
+export interface TextExpression {
+  type: 'text';
+  text: string;
+}
+
+/**
+ * Configuration for which expression types are allowed in a given context.
+ */
+export interface ExpressionConfig {
+  allowed: ExpressionType[];
+}
+
+/**
+ * Context provided for resolving expressions at runtime.
+ * All fields are optional - only provide what's available in the current environment.
+ */
+export interface ResolverContext {
+  formValues?: Record<string, unknown>;
+  serverConfig?: Record<string, unknown>;
+  currentUser?: { id: string; name: string };
+  indices?: Record<string, number>;
+  translations?: Record<string, string>;
+  currentDate?: Date;
+  resolvePath?: (contextKey: string, path: string) => unknown;
+  /** Resolve and increment an index by name. Returns the current value. Used by {{index(name;length)}}. */
+  indexResolver?: (indexName: string) => number;
+}

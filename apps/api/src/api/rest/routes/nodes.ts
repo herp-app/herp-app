@@ -1,8 +1,9 @@
-import { FastifyInstance } from 'fastify';
-import NodeResolver from '../../../resolvers/NodeResolver';
+import type { FastifyInstance } from 'fastify';
+import NodeResolver from '../../../resolvers/NodeResolver.js';
+import Joi from "joi";
 
 export function routeNodes(fastify: FastifyInstance) {
-    fastify.route({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
         url: '/api/nodes',
         schema: {
@@ -14,16 +15,46 @@ export function routeNodes(fastify: FastifyInstance) {
                     Authorization: [],
                 },
             ],
+            querystring: {
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string"},
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
-            const fields = await NodeResolver.getInstance().getNodes(request.User);
-            reply.status(200).send(fields);
+            const limit = request.query.limit ? request.query.limit : undefined;
+            const skip = request.query.skip ? request.query.skip : undefined;
+            const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
+            const sortRaw = request.query.sort ? JSON.parse(request.query.sort) : undefined;
+            const sortValidator = Joi.object().pattern(
+                /^/,
+                Joi.number().valid(-1, 1).required(),
+            ).optional();
+            const sort = sortValidator.validate(sortRaw);
+            if (sort.error) {
+                throw sort.error;
+            }
+
+            const nodes = await NodeResolver.getInstance().getNodes({
+                user: request.User, 
+                limit, 
+                skip, 
+                sort: sort.value,
+                filter,
+            });
+            
+            reply.status(200).send(nodes);
         },
     });
 
     fastify.route<{ Params: { id: string } }>({
         method: 'GET',
-        url: '/api/nodes/:id',
+        url: '/nodes/:id',
         schema: {
             description: 'Get an node by id',
             tags: ['workflows'],
@@ -34,7 +65,11 @@ export function routeNodes(fastify: FastifyInstance) {
                 },
             ],
             params: {
-                id: { type: 'string' },
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

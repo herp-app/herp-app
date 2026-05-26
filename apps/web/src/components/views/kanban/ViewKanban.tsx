@@ -1,6 +1,7 @@
-import { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "../IView"
+import type { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "herp-types";
 import ViewTableFilter from "../table/ViewTableFilter";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewSelectedAtom, viewSettingsAtom, clearViewSelectionAtom } from "../ViewContext";
 import ViewKanbanBoard from "./ViewKanbanBoard";
 import ViewKanbanSidebar from "./ViewKanbanSidebar";
 import SidebarRight from "../../../ui/SidebarRight";
@@ -20,7 +21,7 @@ type Props = {
 export default function ViewKanban(props: Props) {
     const {view} = props;
 
-    if (!view.viewType.kanban) {
+    if (!view.viewType?.kanban) {
         return <>Error: This view is not a kanban</>
     }
 
@@ -32,12 +33,20 @@ export default function ViewKanban(props: Props) {
 
 function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
     const {kanban, view} = props;
-    const {selected, settings} = useViewState();
+    const selected = useAtomValue(viewSelectedAtom);
+    const settings = useAtomValue(viewSettingsAtom);
     const open = selected.length === 1 ? true : false;
-    const dispatchViewState = useViewDispatch();
+    const clearSelection = useSetAtom(clearViewSelectionAtom);
     const scrollColumnsSeparately = settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true;
     const editForm = kanban.editForm;
     const contentId = selected.length === 1 ? selected[0] : undefined;
+
+    // Block-level toggles. Absent reads as "feature enabled" so
+    // existing kanban ymls keep their current behaviour.
+    const blockSettings = kanban.settings ?? {};
+    const disableFilter = !!blockSettings.disableFilter;
+    const disableSorting = !!blockSettings.disableSorting;
+    const disablePagination = !!blockSettings.disablePagination;
 
     // The property name of the field storing ordering index
     const orderFieldKey = useMemo(() => {
@@ -48,6 +57,18 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
         return val;
     }, [view, kanban.weight.name]);
 
+    const filterAddons = (!disableSorting || !disablePagination) ? (
+        <>
+            {!disableSorting && <ViewKanbanSort orderFieldKey={orderFieldKey} />}
+            <ViewKanbanSettings />
+            <Box flex={1} />
+            {!disablePagination && <ViewKanbanPagination />}
+        </>
+    ) : null;
+
+    // Mount the filter wrapper whenever there's a filterSchema OR the
+    // addons need a host (e.g. filter disabled but pagination still on).
+    const showFilterBar = !!view.filterSchema || !!filterAddons;
 
     return <SidebarRight
         id={view._hid.toString()}
@@ -59,7 +80,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
                     entity={view.entity}
                     contentId={contentId}
                     handleClose={() => {
-                        dispatchViewState({type: "SELECTION_CLEAR",});
+                        clearSelection();
                     }}
                 />}
             </>}
@@ -70,25 +91,21 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
                 height: "100%",
             }}>
                 <Box>
-                    {view.filterSchema && <ViewTableFilter 
-                        filterSchema={view.filterSchema}
-                        filterAddons={<>
-                            <ViewKanbanSort orderFieldKey={orderFieldKey} />
-                            <ViewKanbanSettings />
-                            <Box flex={1} />
-                            <ViewKanbanPagination />
-                        </>}    
+                    {showFilterBar && <ViewTableFilter
+                        filterSchema={view.filterSchema!}
+                        disableFilter={disableFilter || !view.filterSchema}
+                        filterAddons={filterAddons}
                     />}
                 </Box>
-                
+
                 <Box sx={{
                     flex: 1,
                     position: "relative",
                 }}>
-                    <ViewKanbanBoard 
-                        kanban={kanban} 
+                    <ViewKanbanBoard
+                        kanban={kanban}
                         scrollColumnsSeparately={scrollColumnsSeparately}
-                        orderFieldKey={orderFieldKey} 
+                        orderFieldKey={orderFieldKey}
                     />
                 </Box>
             </Box>

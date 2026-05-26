@@ -1,16 +1,17 @@
-import { IDisplay } from "../system/displays/Display";
-import ValidationError from "../system/schemas/ValidationError";
-import DisplayResolver from "./DisplayResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import EntityService from "../system/entities/EntityService";
-import SystemConfigurationService from "../system/configurations/SystemConfigurationService";
-import DisplayService from "../system/displays/DisplayService";
-import LayoutService from "../system/layout/LayoutService";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import { allReferenceValuesToString } from "../system/utils/helper";
-import { omit } from "lodash";
+import type { IDisplay } from "../system/displays/Display.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import DisplayResolver from "./DisplayResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import EntityService from "../system/entities/EntityService.js";
+import SystemConfigurationService from "../system/configurations/SystemConfigurationService.js";
+import DisplayService from "../system/displays/DisplayService.js";
+import LayoutService from "../system/layout/LayoutService.js";
+import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { allReferenceValuesToString } from "../system/utils/helper.js";
+import _ from "lodash";
+const { omit } = _;
 
 
 describe("Test DisplayResolver", () => {
@@ -26,10 +27,12 @@ describe("Test DisplayResolver", () => {
         test.addConfiguration(bundle);
         entity = ConfigurationGenerator.entities.entity({bundle});
         test.addConfiguration(entity);
-        display = ConfigurationGenerator.displays.user({bundle});
-        test.addConfiguration(display);
 
         await test.beforeAll();
+
+        display = ConfigurationGenerator.displays.user({bundle});
+        test.configurations.push(display);
+
         await LayoutService.getInstance().init();
         await DisplayService.getInstance().init();
 

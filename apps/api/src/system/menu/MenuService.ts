@@ -1,13 +1,14 @@
-import MenuSchema from "./MenuSchema";
-import Menu, { IMenu } from "./Menu";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import { consoleLog } from "../utils/helper";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import Filter from "../filters/Filter";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IMenu } from "./Menu.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import MenuSchema from "./MenuSchema.js";
+import Menu from "./Menu.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
+import Filter from "../filters/Filter.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
 
 
@@ -47,53 +48,23 @@ class MenuService {
         const configurationService = ConfigurationService.getInstance();
         const configMenus = await configurationService.getConfigurationsByType("menu");
         for (const configuration of configMenus) {
-            this._setMenu(configuration as IMenu);
+            await setConfiguration<IMenu, MenuSchema, Menu>(
+                configuration as IMenu,
+                new MenuSchema(),
+                this.menus,
+                menu => menu.name === (configuration as IMenu).name && menu.bundle.toString() === (configuration as IMenu).bundle.toString(),
+            );
         }
     }
 
 
     /**
-     * Creates or updates an menu with given data depending if the menu exists already or not.
-     *
-     * @param {IMenu} menuConfiguration
-     * @return {*}  {Menu}
-     * @memberof MenuService
+     * Resolves a bundle HID to the bundle's name for migration operations.
      */
-    private _setMenu(configuration: IMenu): Menu {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let menuConfiguration = configuration;
-        const schema = new MenuSchema();
-
-
-        // validate data with the menu schema
-        try {
-            const newMenu = schema.build(menuConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newMenu.values)) {
-                menuConfiguration = newMenu.values;
-                saveBack = true;
-            }
-
-
-            const existingMenuArrayIndex = this.menus.findIndex(menu => menu.name === menuConfiguration.name && menu.bundle.toString() === menuConfiguration.bundle.toString());
-
-            if (existingMenuArrayIndex >= 0) {
-                this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
-                }
-                return this.menus[existingMenuArrayIndex];
-            } else {
-                this.menus.push(newMenu);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(newMenu.values);
-                }
-                return newMenu;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${menuConfiguration.name} is not valid`, e);
-        }
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
     }
 
 
@@ -112,7 +83,27 @@ class MenuService {
 
         if (existingMenuArrayIndex < 0) {
             this.menus.push(newMenu);
-            await ConfigurationDAO.getInstance().set(newMenu.values);
+            const values = newMenu.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Create menu ${values.name}`,
+                [{ action: 'ensureMenu', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    tabLabel: values.tabLabel,
+                    icon: values.icon,
+                    parent: values.parent?.toString(),
+                    weight: values.weight,
+                    action: values.action,
+                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
+                    tooltip: values.tooltip,
+                }}],
+            );
             return newMenu;
         } else {
             throw new Error(`The Menu ${newMenu.name} can not be created. The menu already exists.`);
@@ -133,7 +124,27 @@ class MenuService {
 
         if (existingMenuArrayIndex >= 0) {
             this.menus[existingMenuArrayIndex] = this.menus[existingMenuArrayIndex].schema.build(menuConfiguration, this.menus[existingMenuArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.menus[existingMenuArrayIndex].values);
+            const values = this.menus[existingMenuArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Update menu ${values.name}`,
+                [{ action: 'ensureMenu', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    tabLabel: values.tabLabel,
+                    icon: values.icon,
+                    parent: values.parent?.toString(),
+                    weight: values.weight,
+                    action: values.action,
+                    hiddenInLeftSidebar: values.hiddenInLeftSidebar,
+                    tooltip: values.tooltip,
+                }}],
+            );
             return this.menus[existingMenuArrayIndex];
         } else {
             throw new Error(`The Menu ${menuConfiguration.name} with the id ${id} does not exist.`);
@@ -153,6 +164,33 @@ class MenuService {
     }
 
 
+    /**
+     * Deletes a menu by id
+     *
+     * @param {string} id
+     * @return {*}  {Promise<void>}
+     * @memberof MenuService
+     */
+    public async deleteMenu(id: string): Promise<void> {
+        const existingMenuArrayIndex = this.menus.findIndex(menu => menu._hid.toString() === id);
+
+        if (existingMenuArrayIndex >= 0) {
+            const menu = this.menus[existingMenuArrayIndex];
+            const values = menu.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                'menu-designer',
+                `Delete menu ${values.name}`,
+                [{ action: 'removeMenu', params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
+            );
+            this.menus.splice(existingMenuArrayIndex, 1);
+        } else {
+            throw new Error(`The Menu with the id ${id} does not exist.`);
+        }
+    }
+
+
 
     /**
      * Returns all available menus
@@ -168,18 +206,30 @@ class MenuService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
-            const menusRaw = this.menus.map(m => m.getValuesSave());
-            let cursor = query.find(menusRaw);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
+            const menusRaw = this.menus.map(m => m.getValuesSave()); // To get filter work we need extracted raw values
             const count = query.find(menusRaw).count();
 
-            const list = cursor.all() as Array<Menu>;
+            // Lookup-after-sort: hid-keyed map preserves the cursor's
+            // sort order (intersectionWith would lose it AND scan O(n²)).
+            const byHid = new Map<string, Menu>();
+            for (const m of this.menus) byHid.set(m._hid.toString(), m);
 
-            return {
-                data: _.intersectionWith(this.menus, list, (a, b) => a._hid.toString() === b._hid.toString()),
-                length: count,
-            };
+            const sorted = query.find<IMenu>(menusRaw)
+                .sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit)
+                .all();
+
+            const data: Menu[] = [];
+            for (const raw of sorted) {
+                if (!raw?._hid) continue;
+                const m = byHid.get(raw._hid.toString());
+                if (m) data.push(m);
+            }
+
+            return { data, length: count };
         }
 
         return {

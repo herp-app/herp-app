@@ -1,6 +1,6 @@
-import TestSetup from "../../../test/TestSetup";
-import Microservice, { IMicroservice } from "./Microservice";
-import MicroserviceSchema from "./MicroserviceSchema";
+import TestSetup from "../../../test/TestSetup.js";
+import Microservice, { type IMicroservice } from "./Microservice.js";
+import MicroserviceSchema from "./MicroserviceSchema.js";
 
 
 
@@ -35,12 +35,8 @@ describe("MicroserviceSchema Tests", () => {
             type: "microservice",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             host: 'http://127.0.0.1:9000/',
+            port: 3000,
             version: '1.0',
-            endpoints: [
-                {
-                    path: "/home",
-                }
-            ]
         };
 
         const data = schema.build(values);
@@ -57,7 +53,7 @@ describe("MicroserviceSchema Tests", () => {
         const values: IMicroservice = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

@@ -1,10 +1,10 @@
-import { IFieldsDisplayWidgetProps, IFieldWidget } from "./IFields";
+import type { IFieldMultiple, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget } from "herp-types";
 import fieldDisplayWidgets, { getDisplayWidgetById } from "./displayWidgets";
-import { IFieldMultiple } from "./types/IFieldMultiple";
 import { getHid, isOfType } from "../../utils/helper";
-import { IFieldReference } from "./types/IFieldReference";
 import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
 import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
+import useConfiguration from "../../utils/useConfiguration";
+import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../sections/admin/designer/_shared/field/useResolved";
 
 function capitalizeFirstLetter(string: string): string {
     return string.charAt(0).toUpperCase() + string.slice(1);
@@ -16,8 +16,58 @@ type Props = {
 } & IFieldsDisplayWidgetProps<any>;
 
 export default function FieldDisplay (props: Props) {
-    const { field, widget: configuration } = props;
+    const { field: fieldProp, widget: configurationProp } = props;
+    // P4 Live-Overlay: inside a designer (FormDesigner / DisplayDesigner /
+    // FieldEdit preview) the displayed field + widget overlay any pending
+    // `field:update` / `displayWidget:update` from DesignerSave's change-set
+    // so config edits land in the canvas without a save round-trip. Outside
+    // a designer (runtime Display rendering) the hooks fall back to the
+    // embedded `props.field` / `props.widget` — runtime behaviour unchanged.
+    const fieldHid = String(fieldProp?._hid ?? '');
+    const resolvedField = useResolvedField(fieldHid, fieldProp);
+    const field = resolvedField ?? fieldProp;
 
+    // `widget` (configurationProp) may arrive as either an embedded IFieldWidget
+    // object OR a bare hid string — e.g. `FieldBlockContent` injects per-variant
+    // overrides as `defaultDisplayWidget: <hid string>`, and DisplayFieldsLayer
+    // forwards `field.defaultDisplayWidget` straight into `widget`. Resolve
+    // both shapes uniformly via `extractWidgetHid` so the runtime lookup
+    // (`getDisplayWidgetById(widgetType)`) actually fires for a string ref
+    // instead of falling through to the field-type default.
+    const widgetHid = configurationProp
+        ? (extractWidgetHid(configurationProp) ?? '')
+        : (extractWidgetHid(field?.defaultDisplayWidget) ?? '');
+    const embeddedWidget = (typeof configurationProp === 'object'
+        ? configurationProp as IFieldWidget | undefined
+        : undefined)
+        ?? (typeof field?.defaultDisplayWidget === 'object'
+            ? field.defaultDisplayWidget as IFieldWidget | undefined
+            : undefined);
+    const resolvedWidget = useResolvedWidget(widgetHid, 'display', embeddedWidget);
+    // Runtime fallback: a per-variant override (or any other path that
+    // forwards just a hid) leaves us with `widgetHid` but no embedded object
+    // and no designer-scope resolution. Fetch the widget so the widgetType
+    // is available for the component lookup below. Skip the fetch when
+    // we've already got an object (the common case from a loaded display).
+    const needsFetch = !!widgetHid
+        && !resolvedWidget
+        && !embeddedWidget
+        && !widgetHid.startsWith('__tmp_')
+        && !widgetHid.startsWith('__sim_');
+    const { data: fetchedWidget } = useConfiguration<IFieldWidget>(
+        needsFetch ? `/fieldWidgets/${widgetHid}` : undefined,
+    );
+    const configuration = resolvedWidget ?? fetchedWidget ?? configurationProp;
+
+    // Defensive guard (after all hooks have run): a parent renderer can hand
+    // down an incomplete field descriptor — `FieldMultipleDefault` passes
+    // `field.items` straight through, which during a shallow populate or a
+    // mid-fetch tick can be `undefined` or a bare hid string. Accessing
+    // `field.fieldType` then crashes `capitalizeFirstLetter` below, the
+    // subtree errors, React retries → cascade of identical errors.
+    if (!field || typeof field !== 'object' || !field.fieldType) {
+        return null;
+    }
 
     let DisplayWidgetComponent = fieldDisplayWidgets.FieldDefaultDefault;
     const widgetPrefix = "Field";
@@ -71,6 +121,8 @@ export default function FieldDisplay (props: Props) {
 
     return <DisplayWidgetComponent
         {...props}
+        field={field}
+        widget={configuration}
     />;
 
 

@@ -1,20 +1,18 @@
+import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Typography, CircularProgress, Button, Tooltip } from '@mui/material';
 import { Box } from '@mui/system';
 import React, { useEffect, useMemo } from 'react';
-import { IValues } from '../../../../../app/IApp';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
-import T, { t } from '../../../../translation/Translation';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../../IFields';
-import { IFieldReference } from '../../../types/IFieldReference';
+import T, { useT } from '../../../../translation/Translation';
 import EditIcon from '@mui/icons-material/Edit';
 import AddIcon from '@mui/icons-material/Add';
 import ReferenceSelectionModal from './ReferenceSelectionModal';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
-import { useWebSocket } from '../../../../../utils/useWebSocket';
 import DisplayLoader from '../../../../displays/DisplayLoader';
 import { getHid, getLabel } from '../../../../../utils/helper';
 import useContentById from '../../../../../utils/useContentById';
 import { has } from 'lodash';
+import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 
 export interface ReferenceOption {
     name: string;
@@ -31,6 +29,7 @@ export interface IFieldReferenceViewFormConfiguration extends IValues {
 }
 
 function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceViewFormConfiguration>>) {
+    const t = useT();
     const {value, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, widget } = props;
     const [open, setOpen] = React.useState(false);
     const [populate, setPopulate] = React.useState<string[]>([]);
@@ -62,12 +61,12 @@ function FieldReferenceViewForm(props: IFieldsInputWidgetProps<string, IFieldRef
     }, [value, reloadOption, fieldValue]);
 
     // When content updates then reload new values
-    useWebSocket<{id: string}>((updateEvent) => {
-        if (updateEvent && updateEvent.id !== value) {
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (updateEvent && updateEvent.payload?.content !== value) {
             return;
         }
         reloadOption();
-    }, "content:update", "/events");
+    });
 
 
     let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};

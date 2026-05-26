@@ -1,7 +1,7 @@
-import { FastifyInstance } from "fastify";
-import FormResolver from "../../../resolvers/FormResolver";
-import { IForm } from "../../../system/forms/Form";
-import { buildQueryParameters } from "../../../system/utils/query/QueryUtils";
+import type { FastifyInstance } from "fastify";
+import type { IForm } from "../../../system/forms/Form.js";
+import FormResolver from "../../../resolvers/FormResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeForms(fastify: FastifyInstance) {
 
@@ -18,10 +18,14 @@ export function routeForms(fastify: FastifyInstance) {
                 }
             ],
             querystring: {
-                limit: { type: "number" },
-                skip: { type: "number" },
-                sort: { type: "string" },
-                filter: { type: "string" },
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -60,7 +64,11 @@ export function routeForms(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -83,7 +91,7 @@ export function routeForms(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const form = await FormResolver.getInstance().createForm({...request.body as IForm, type: "form"}, request.User);
+            const form = await FormResolver.getInstance().createForm({...request.body as IForm, type: "form"}, request.User, 'rest-api');
             reply.status(200).send(form);
         }
     });
@@ -100,14 +108,18 @@ export function routeForms(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const form = await FormResolver.getInstance().updateForm(request.params.id, request.body as Partial<IForm>, request.User);
+                const form = await FormResolver.getInstance().updateForm(request.params.id, request.body as Partial<IForm>, request.User, 'rest-api');
                 reply.status(200).send(form);
             }
         }

@@ -1,56 +1,66 @@
+import type { IFilterFormValues } from "../../filter/useFilterState";
+import type { IFilter, IFilterFields, IValuesFilter } from "herp-types";
 import { Close, FilterList, Search } from "@mui/icons-material";
 import { Badge, Button, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
 import { Box } from "@mui/system";
 import { omit } from "lodash";
-import { useEffect, useRef, useState } from "react";
-import { getUntrackedObject } from "react-tracked";
-import { ISchema } from "../../fields/ISchema";
+import { useEffect, useMemo, useRef, useState } from "react";
 import FilterWidgetComponent from "../../filter/FilterWidget";
-import { IFilter } from "../../filter/IFilter";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewQueryAtom, setViewQueryAtom } from "../ViewContext";
 
 type Props = {
-    filterSchema: ISchema;
+    filterSchema: IFilter;
     filterAddons?: React.ReactNode;
+    /** When true, hide the search input + filter-toggle button but
+     *  still render any `filterAddons`. Lets a host (e.g. kanban) keep
+     *  sort/pagination toggles visible while honouring the view's
+     *  `disableFilter` block setting. */
+    disableFilter?: boolean;
 }
 
 export default function ViewTableFilter(props: Props) {
-    const {filterSchema, filterAddons} = props;
-    const dispatchViewState = useViewDispatch();
-    const viewState = useViewState();
-    const filterDefault = getUntrackedObject(viewState.query.filter);
+    const {filterSchema, filterAddons, disableFilter} = props;
+    const setQuery = useSetAtom(setViewQueryAtom);
+    const query = useAtomValue(viewQueryAtom);
+    const filterDefault = query.filter;
     //@ts-ignore // do not know hot wo proper type this in IFilter
-    const [search, setSearch] = useState(filterDefault?.$text?.$search ? filterDefault.$text.$search : "");
+    const [search, setSearch] = useState(filterDefault?.fields?.$text?.$search ? filterDefault.fields.$text.$search : "");
     const changeTimeout = useRef<NodeJS.Timeout>();
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {});
-    const loadedFilters = omit(filterDefault, ["$text"]);
-    const loadedFiltersInArrays = Object.keys(loadedFilters).length > 0 
-        ? Object.keys(loadedFilters).map(key => ({[key]: loadedFilters[key]})) 
-        : [{}]; // this value is to display the first row in the filters to select an field
+    const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {_hid: "", fields: {}});
+
+    const loadedFilters: Omit<IFilter, "fields.$text"> = useMemo(() => {
+        return filterDefault && filterDefault.fields ? omit(filterDefault, ["fields.$text"]) : {_hid: "", fields: {}};
+    }, [filterDefault]);
+
+    console.log("Loaded Filters", loadedFilters);
 
     const setSearchDelayed = (value: string, filter: IFilter) => {
-        let filterToSet: IFilter = filter ? {...filter} : {};
+        let filterToSet: IFilter = filter ? structuredClone(filter) : {_hid: "", fields: {}};
         
         // add search to query when set but not in the newFilter
         if (value) {
-            filterToSet.$text = {
-                // @ts-ignore
-                $search: value,
-                $language: "de",
-                $diacriticSensitive: false,
-                $caseSensitive: false,
+            filterToSet.fields = {
+                ...{},
+                ...filterToSet.fields,
+                $text: {
+                    // @ts-ignore
+                    $search: value,
+                    $language: "de",
+                    $diacriticSensitive: false,
+                    $caseSensitive: false,
+                }
             }
         } else {
-            delete filterToSet.$text;
+            if (filterToSet.fields.$text) {
+                delete filterToSet.fields.$text;
+            }
         }
         
-        dispatchViewState({
-            type: "SET_QUERY",
-            query: {
-                skip: 0,
-                filter: (Object.keys(filterToSet).length > 0) ? filterToSet : undefined,
-            }
+        setQuery({
+            skip: 0,
+            filter: (Object.keys(filterToSet).length > 0) ? filterToSet : undefined,
         });
     }
 
@@ -61,8 +71,8 @@ export default function ViewTableFilter(props: Props) {
 
 
     const onFilterChange = (filter: IFilter | undefined) => {
-        setFilter(filter ? filter : {});
-        setSearchDelayed(search, filter ? filter : {});
+        setFilter(filter ? filter : {_hid: "", fields: {}});
+        setSearchDelayed(search, filter ? filter : {_hid: "", fields: {}});
     };
 
     const onSearchChange = (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
@@ -92,9 +102,9 @@ export default function ViewTableFilter(props: Props) {
                 gap: 2,
             }}
         >
-            <TextField 
-                id="fulltextSearch" 
-                variant="outlined" 
+            {!disableFilter && <TextField
+                id="fulltextSearch"
+                variant="outlined"
                 value={search}
                 onChange={onSearchChange}
                 sx={{
@@ -106,10 +116,10 @@ export default function ViewTableFilter(props: Props) {
                     endAdornment: search ? <InputAdornment position="end"><IconButton onClick={resetSearch}><Close /></IconButton></InputAdornment> : null,
                 }}
                 size="small"
-            />
+            />}
 
-            <Badge badgeContent={filter ? Object.keys(filter).filter(key => key !== "$text").length : 0} color="error">
-                <Button 
+            {!disableFilter && <Badge badgeContent={filter ? Object.keys(filter.fields).filter(key => key !== "$text").length : 0} color="error">
+                <Button
                     aria-label="search"
                     sx={{
                         backgroundColor: filtersOpen ? "primary.main" : "inherit",
@@ -123,22 +133,20 @@ export default function ViewTableFilter(props: Props) {
                 >
                     <FilterList />
                 </Button>
-            </Badge>
+            </Badge>}
 
             {filterAddons}
         </Box>
 
-        
+
         <Collapse
-            in={filtersOpen}
+            in={filtersOpen && !disableFilter}
             sx={{
                 marginTop: 2,
-                marginLeft: -2,
-                marginRight: -2,
                 marginBottom: 2,
             }}
         >
-            <FilterWidgetComponent filterSchema={filterSchema} onChange={onFilterChange} values={{_hid: "", filters: loadedFiltersInArrays}} />
+            <FilterWidgetComponent filterSchema={filterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
         </Collapse>
         
     </Box>

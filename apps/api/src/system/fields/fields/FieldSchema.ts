@@ -1,12 +1,15 @@
-import * as Joi from "joi";
-import { IValues } from "../BaseCollection";
-import Field, { IField } from "../Field";
-import { FieldPosition, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import FieldIndex from "./index";
-import * as _ from "lodash";
-import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
+import type { IValues } from "../BaseCollection.js";
+import type { IField } from "../Field.js";
+import type { FieldPosition, IValidationOptions } from "../../schemas/ISchema.js";
+import Joi from "joi";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import FieldIndex from "./index.js";
+import _ from 'lodash';
+import ValidationError, { ValidationErrorType } from "../../schemas/ValidationError.js";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 export interface IFieldSchema extends IField {
     defaultValue?: IValues;
@@ -22,9 +25,12 @@ export interface IFieldSchema extends IField {
 export default class FieldSchema extends Field {
 
     static fieldType = "schema";
+    static fieldInformation = { label: "Schema", description: "A schema reference" };
+
     public readonly storageType = StorageTypes.Object;
 
     static schemaRaw = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__schema").toString()),
         fieldType: Joi.string().valid('schema').required(),
         defaultValue: Joi.object().required().keys().pattern(/./, 
             Joi.any(),
@@ -36,7 +42,7 @@ export default class FieldSchema extends Field {
 
     private _protectedPaths: Array<string> = [];
 
-    public defaultValue: IValues;
+    declare public defaultValue: IValues;
 
 
     /**
@@ -177,6 +183,7 @@ export default class FieldSchema extends Field {
                             schemaName: this.name,
                         });
                     }
+                    output[fieldName] = joiFieldValidation.value;
                 } else {
                     throw new ValidationError({
                         path: [...this._path, fieldName], 

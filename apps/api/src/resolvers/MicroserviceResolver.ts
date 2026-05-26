@@ -1,17 +1,17 @@
-import PermissionService from '../system/permissions/PermissionService';
-import User from '../system/user/User';
-import * as _ from 'lodash';
-import MicroserviceSchema from '../system/microservices/MicroserviceSchema';
-import { IMicroservice } from '../system/microservices/Microservice';
-import MicroserviceService from '../system/microservices/MicroserviceService';
-import { ISchema } from '../system/schemas/ISchema';
-import { IListFilter, IListResponse, IListSort } from '../system/utils/query/IQuery';
-import FilterService from '../system/filters/FilterService';
-import Schema from '../system/schemas/Schema';
-import FieldService from '../system/fields/FieldService';
-import { populateByLevel } from '../system/schemas/SchemaUtils';
-import { IFilter } from '../system/filters/Filter';
-import SchemaService from '../system/schemas/SchemaService';
+import type { IMicroservice } from '../system/microservices/Microservice.js';
+import type { ISchema } from '../system/schemas/ISchema.js';
+import type { IListResponse, IListSort } from '../system/utils/query/IQuery.js';
+import type { IFilter } from '../system/filters/Filter.js';
+import PermissionService from '../system/permissions/PermissionService.js';
+import User from '../system/user/User.js';
+import _ from 'lodash';
+import MicroserviceSchema from '../system/microservices/MicroserviceSchema.js';
+import MicroserviceService from '../system/microservices/MicroserviceService.js';
+import FilterService from '../system/filters/FilterService.js';
+import Schema from '../system/schemas/Schema.js';
+import FieldService from '../system/fields/FieldService.js';
+import { populateByLevel, populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
+import SchemaService from '../system/schemas/SchemaService.js';
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: 'List microservices',
@@ -25,6 +25,13 @@ const permissionInstall = PermissionService.getInstance().createPermission({
     type: "allow",
     schema: `Microservice`,
     actions: ['install'],
+});
+
+const permissionTasks = PermissionService.getInstance().createPermission({
+    label: 'Run a task of a microservice',
+    type: "allow",
+    schema: `Microservice`,
+    actions: ['task'],
 });
 
 /**
@@ -74,8 +81,12 @@ class MicroserviceResolver {
         const schema = SchemaService.getInstance().getSchema("microservice");
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
@@ -85,6 +96,25 @@ class MicroserviceResolver {
             data: permissionReadChecker.applyPermissionOnContents(microservices.data),
             length: microservices.length,
         };
+    }
+
+    /**
+     * Returns a specific Service by id for api endpoints
+     * This considers the Permission and later filter selection.
+     *
+     * @param {User} user
+     * @return {*}  {Promise<Service>}
+     * @memberof MicroserviceResolver
+     */
+    public async getServiceById(id: string, user: User): Promise<Partial<IMicroservice>> {
+        const roles = await user.getRoles();
+
+        // check general read permission
+        const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const service = MicroserviceService.getInstance().getMicroserviceById(id);
+
+        return  service ? permissionReadChecker.applyPermissionOnContent(service) : undefined;
     }
 
     /**
@@ -129,6 +159,44 @@ class MicroserviceResolver {
         return await MicroserviceService.getInstance().installMicroservice(id);
     }
 
+
+    /**
+     * Checks the status of a specific task of a service
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof MicroserviceResolver
+     */
+    public async getTaskStatus(id: string, taskName: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return await MicroserviceService.getInstance().getTaskStatus(id, taskName);
+    }
+
+
+    /**
+     * Checks the status of a specific task of a service
+     *
+     * @param {string} id
+     * @param {User} user
+     * @return {*} 
+     * @memberof MicroserviceResolver
+     */
+    public async startTask(id: string, taskName: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return await MicroserviceService.getInstance().startTask(id, taskName);
+    }
+    
+
+    /**
+     * Returns the schema of a microservice
+     * @param user 
+     * @returns 
+     */
     public async getMicroserviceSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
         const schema = new MicroserviceSchema();
 
@@ -138,7 +206,7 @@ class MicroserviceResolver {
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

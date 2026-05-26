@@ -1,11 +1,17 @@
-import BaseCollection from '../../fields/BaseCollection';
-import HerpId from '../../utils/idProvider/IdProvider';
-import NodeConfiguration from '../../workflows/nodes/nodeConfiguration/NodeConfiguration';
-import NodeType from '../../workflows/nodes/nodeTypes/NodeType';
-import NodeTypeService from '../../workflows/nodes/nodeTypes/NodeTypeService';
-import Job from '../job/Job';
-import { JobStartPayload } from '../job/JobService';
-import Runner from '../runner/Runner';
+import BaseCollection from '../../fields/BaseCollection.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import NodeConfiguration from '../../workflows/nodes/nodeConfiguration/NodeConfiguration.js';
+import NodeType from '../../workflows/nodes/nodeTypes/NodeType.js';
+import NodeTypeService from '../../workflows/nodes/nodeTypes/NodeTypeService.js';
+import Job from '../job/Job.js';
+import type { JobStartPayload } from '../job/JobService.js';
+
+type ScopeProps = {
+    nodeConfiguration: Array<NodeConfiguration>;
+    job: Job;
+    isDoneCallback?: () => void;
+}
+
 
 /**
  * A collection of NodeTypes which are connected with each other
@@ -17,12 +23,18 @@ export default class Scope {
     
     private _nodeList: Map<string, NodeType>;
     private _isDone: boolean = false;
+    private _nodeConfiguration: ScopeProps["nodeConfiguration"];
+    private _job: ScopeProps["job"];
+    private _isDoneCallback: ScopeProps["isDoneCallback"];
 
-    constructor(private _nodeConfiguration: Array<NodeConfiguration>, private _job: Job, private isDoneCallback?: () => void) {
-
+    constructor(props: ScopeProps) {
+        this._nodeConfiguration = props.nodeConfiguration;
+        this._job = props.job;
+        this._isDoneCallback = props.isDoneCallback;
     } 
 
     public async init() {
+
         const nodeTypes = await Promise.all(this._nodeConfiguration.map(async (node) => {
             return await NodeTypeService.getInstance().buildNodeTypeInstance(node, this._job);
         }));
@@ -36,6 +48,7 @@ export default class Scope {
         this._nodeList = new Map(nodeTypes.map((node) => {
             return [node.nodeConfiguration._hid.toString(), node];
         }));
+        
         this._nodeList.forEach((node) => {
             node.scope = this;
         });
@@ -77,7 +90,8 @@ export default class Scope {
 
         Object.entries(data).forEach(([port, payload]) => {
             if (payload instanceof BaseCollection) {
-                this.sendDataToNode(node.nodeConfiguration._hid, port, payload, ['root']);
+                // Set data to Kontext
+                // this.sendDataToNode(node.nodeConfiguration._hid, port, payload, ['root']);
             } else {
                 this._job.logError({message: 'Missing Implementation for non BaseCollection payload to node port', nodeId: node.metaData.name, callPath: 'root'});
             }
@@ -88,36 +102,6 @@ export default class Scope {
         for (const trigger of otherTriggers) {
             trigger.forceDone();
         }
-    }
-
-    /**
-     * Sends data to the specified NodeType and Port
-     *
-     * @param {HerpId} toNode
-     * @param {string} port
-     * @param {BaseCollection} data
-     * @param {Array<string>} callPath
-     * @memberof Scope
-     */
-    public sendDataToNode(toNode: HerpId, port: string, data: BaseCollection, callPath: Array<string>) {
-        const node = this._getNode(toNode);
-        node.addCallPath(callPath);
-        node.setInputData(port, data);
-    }
-
-    /**
-     * Requests data from the specified NodeType and Port
-     *
-     * @param {HerpId} fromNode - ID of the node where data should come from
-     * @param {string} sourcePort - The output port of the node where the data should be set. This is the source port of a connection
-     * @param {Array<string>} callPath -  the order when the data request is called in chain
-     * @return {*}  {BaseCollection}
-     * @memberof Scope
-     */
-    public requestDataFromNode(fromNode: HerpId, sourcePort: string, callPath: Array<string>): BaseCollection {
-        const node = this._getNode(fromNode);
-        node.addCallPath(callPath);
-        return node.getOutputData(sourcePort);
     }
 
     /**
@@ -136,12 +120,14 @@ export default class Scope {
 
         if (statuesDone === true) {
             this._isDone = true;
-            if (this.isDoneCallback) {
-                this.isDoneCallback();
+            if (this._isDoneCallback) {
+                this._isDoneCallback();
             }
         }
         return this._isDone;
     }
+
+
 
     public fail() {
         this._isDone = true;

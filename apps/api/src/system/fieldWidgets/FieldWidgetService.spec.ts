@@ -1,13 +1,29 @@
-import FieldWidgetService from "./FieldWidgetService";
-import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import FieldService from "../fields/FieldService";
-import FieldWidgetTypeService from "./FieldWidgetTypeService";
-import FieldWidget from "./FieldWidget";
+import { jest } from '@jest/globals';
+import FieldWidgetService from "./FieldWidgetService.js";
+import _ from 'lodash';
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import FieldService from "../fields/FieldService.js";
+import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
+import FieldWidget from "./FieldWidget.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
-// @ts-ignore 
+// @ts-ignore
 FieldWidgetService.getInstance = jest.fn().mockImplementation(() => { return new FieldWidgetService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
+    init: jest.fn().mockResolvedValue(undefined),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("FieldWidget Service Tests", () => {
     const field1 = ConfigurationGenerator.fields.fieldString();
@@ -17,12 +33,13 @@ describe("FieldWidget Service Tests", () => {
 
     beforeAll(async () => {
         test.disableSystemConfigurations();
-
+        contentSystemConfiguration();
         test.addConfiguration(field1);
         test.addConfiguration(widget1);
         await test.beforeAll();
         await FieldService.getInstance().init();
         await FieldWidgetTypeService.getInstance().init();
+        jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType").mockReturnValue([]);
     });
 
     beforeEach(async () => {
@@ -45,9 +62,9 @@ describe("FieldWidget Service Tests", () => {
         const fieldWidgetService = FieldWidgetService.getInstance();
         await fieldWidgetService.init();
 
-        expect(fieldWidgetService.getFieldWidgets().length).toBe(2);
-        expect(fieldWidgetService.getFieldWidgets().data[1]).toBeInstanceOf(FieldWidget);
-        expect(fieldWidgetService.getFieldWidgets().data[1].name).toEqual(widget1.name);
+        expect(fieldWidgetService.getFieldWidgets().length).toBe(1);
+        expect(fieldWidgetService.getFieldWidgets().data[0]).toBeInstanceOf(FieldWidget);
+        expect(fieldWidgetService.getFieldWidgets().data[0].name).toEqual(widget1.name);
     });
 
     it("should load all fieldWidgets and save fieldWidgets without _hid", async () => {
@@ -59,9 +76,9 @@ describe("FieldWidget Service Tests", () => {
         const fieldWidgetService = FieldWidgetService.getInstance();
         await fieldWidgetService.init();
 
-        expect(fieldWidgetService.getFieldWidgets().length).toBe(2);
-        expect(fieldWidgetService.getFieldWidgets().data[1]).toBeInstanceOf(FieldWidget);
-        expect(fieldWidgetService.getFieldWidgets().data[1].label).toEqual(widget1.label);
+        expect(fieldWidgetService.getFieldWidgets().length).toBe(1);
+        expect(fieldWidgetService.getFieldWidgets().data[0]).toBeInstanceOf(FieldWidget);
+        expect(fieldWidgetService.getFieldWidgets().data[0].label).toEqual(widget1.label);
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(1);
     });
 
@@ -78,9 +95,9 @@ describe("FieldWidget Service Tests", () => {
         const fieldWidgetService = FieldWidgetService.getInstance();
         await fieldWidgetService.init();
 
-        expect(fieldWidgetService.getFieldWidgets().length).toBe(2);
-        expect(fieldWidgetService.getFieldWidgets().data[1].label).toEqual("FieldWidget Foobar");
-        expect(fieldWidgetService.getFieldWidgets().data[1].description).toEqual("Have a drink at foo bar");
+        expect(fieldWidgetService.getFieldWidgets().length).toBe(1);
+        expect(fieldWidgetService.getFieldWidgets().data[0].label).toEqual("FieldWidget Foobar");
+        expect(fieldWidgetService.getFieldWidgets().data[0].description).toEqual("Have a drink at foo bar");
     });
 
 
@@ -89,7 +106,7 @@ describe("FieldWidget Service Tests", () => {
         const fieldWidgetService = FieldWidgetService.getInstance();
         await fieldWidgetService.init();
 
-        expect(fieldWidgetService.getFieldWidgets().length).toBe(2);
+        expect(fieldWidgetService.getFieldWidgets().length).toBe(1);
     });
 
 
@@ -119,7 +136,7 @@ describe("FieldWidget Service Tests", () => {
 
         expect(newFieldWidget.name).toBe("fooFieldWidget");
         expect(newFieldWidget).toHaveProperty("_hid");
-        expect(fieldWidgetService.getFieldWidgets().data).toHaveLength(3);
+        expect(fieldWidgetService.getFieldWidgets().data).toHaveLength(2);
     });
 
 
@@ -142,7 +159,7 @@ describe("FieldWidget Service Tests", () => {
         await fieldWidgetService.init();
 
         const newFieldWidget = await fieldWidgetService.updateFieldWidget(
-            widget1._hid.toString(), 
+            widget1._hid.toString(),
             {
                 ...widget1,
                 label: "Super FieldWidget",
@@ -152,8 +169,8 @@ describe("FieldWidget Service Tests", () => {
 
         expect(newFieldWidget.label).toBe("Super FieldWidget");
         expect(newFieldWidget).toHaveProperty("_hid");
-        expect(fieldWidgetService.getFieldWidgets().data).toHaveLength(2);
-        expect(fieldWidgetService.getFieldWidgets().data[1].label).toEqual("Super FieldWidget");
+        expect(fieldWidgetService.getFieldWidgets().data).toHaveLength(1);
+        expect(fieldWidgetService.getFieldWidgets().data[0].label).toEqual("Super FieldWidget");
     });
 
     it("should not update a not existing fieldWidget", async () => {
@@ -190,4 +207,4 @@ describe("FieldWidget Service Tests", () => {
     });
 
 
-}); 
+});

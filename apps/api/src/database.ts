@@ -1,6 +1,6 @@
+import type { IDataConfiguration } from "./serverconfig/index.js";
 import * as Mongoose from "mongoose";
-import { IDataConfiguration } from "./serverconfig";
-import { consoleLog } from "./system/utils/helper";
+import { consoleLog } from "./system/utils/helper.js";
 
 export let connections = {
     patch: null,

@@ -23,6 +23,14 @@ import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceB
 import FieldDocumentEmbedded from "./document/FieldDocumentEmbedded";
 import FieldBlockButtonGroup from "./block/FieldBlockButtonGroup";
 import FieldMultipleReferencesViewForm from "./reference/FieldMultipleReferenceViewForm/FieldMultipleReferencesViewForm";
+import FieldReferenceMultipleDefault from "./referenceMultiple/FieldReferenceMultipleDefault";
+import FieldReferenceMultipleModal from "./referenceMultiple/FieldReferenceMultipleModal";
+import FieldReferenceValueSticky from "./reference/FieldReferenceValueSticky";
+import FieldStringIcon from "./string/FieldStringIcon";
+import FieldStringColor from "./string/FieldStringColor";
+import FieldStringMachineName from "./string/FieldStringMachineName";
+import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
+import FieldFilterChips from "./filter/FieldFilterChips";
 
 // {FieldType}{?SubfieldType}{InputWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -42,6 +50,9 @@ const Widgets: {[key: string]: any} = {
     FieldMultipleBlockDefault,
     FieldReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
     FieldMultipleReferenceBackwardsDefault: FieldReferenceBackwardsDefault,
+    FieldReferenceMultipleDefault: FieldReferenceMultipleDefault,
+    FieldKeyValueDefault,
+    FieldFilterDefault: FieldFilterChips,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -49,6 +60,9 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.6278e30659d65733ff7a1588": FieldStringDefault,
     "FieldWidgetType.61b9e2a62bc24cb4aa9440e7": FieldStringMultiline,
     "FieldWidgetType.61e53d8783cb2a7fa58547c1": FieldStringMarkdown,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e001": FieldStringIcon,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003": FieldStringColor,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005": FieldStringMachineName,
 
     // Field__boolean
     "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,
@@ -66,11 +80,16 @@ const WidgetsById: {[key: string]: any} = {
     
     //Field__reference
     "FieldWidgetType.627cb10a2f2a48156ea2b8ef": FieldReferenceDefault,
+    "FieldWidgetType.67ce1a01b3f4e7a1c0d5f001": FieldReferenceValueSticky,
     "FieldWidgetType.61eeaa5692274c16cd0d386c": FieldReferenceViewForm,
     "FieldWidgetType.627b7a64b9b1274700e25f61": FieldReferenceUser,
     "FieldWidgetType.627bab1f64878d105933d282": FieldReferenceUser,
 
     "FieldWidgetType.63f32c2196873b87f976b832": FieldMultipleReferencesViewForm,
+
+    //Field__referenceMultiple
+    "FieldWidgetType.6283aff62eafe453b57be8a1": FieldReferenceMultipleDefault,
+    "FieldWidgetType.6920eef100000000000000a1": FieldReferenceMultipleModal,
 
     //Field__referenceBackwards
     "FieldWidgetType.62bab7138aa7ae27d6c61e85": FieldReferenceBackwardsDefault,
@@ -88,6 +107,12 @@ const WidgetsById: {[key: string]: any} = {
     // Field__document
     "FieldWidgetType.6274fde3a131b5453395861c": FieldDocumentDefault,
     "FieldWidgetType.6356a01ae5d9fc744bfe07e0": FieldDocumentEmbedded,
+
+    // Field__keyValue
+    "FieldWidgetType.68123a01b3f4e7a1c0d6a001": FieldKeyValueDefault,
+
+    // Field__filter
+    "FieldWidgetType.68234a01b3f4e7a1c0d7f001": FieldFilterChips,
 
     // Field__serial
     "FieldWidgetType.628390bb633fb6d03ee8ab49": FieldSerialDefault,

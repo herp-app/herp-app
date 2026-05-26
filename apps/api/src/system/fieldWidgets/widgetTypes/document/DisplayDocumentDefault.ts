@@ -1,5 +1,6 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
+import { buildSlotElementField } from "../../../layout/slotElementSchema.js";
 
 const DisplayDocumentDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.627ccec6bfd48e67365264fe",
@@ -8,9 +9,70 @@ const DisplayDocumentDefault: IFieldWidgetType = {
     widgetType: "display",
     forFieldsOf: "Field__document",
     name: "documentDefaultDisplay",
-    label: "Subfields as a string chain",
+    label: "Subfields in a Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
+        layout: {
+            _hid: "Field__document.627ccec6bfd48e6736526501",
+            type: "field",
+            fieldType: "document",
+            name: "layout",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Layout",
+            optional: true,
+            fields: {
+                layout: {
+                    _hid: "Field__reference.627ccec6bfd48e6736526502",
+                    type: "field",
+                    fieldType: "reference",
+                    name: "layout",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    label: "Layout to use",
+                    reference: {
+                        type: "Layout",
+                    },
+                },
+                slots: {
+                    _hid: "Field__multiple.627ccec6bfd48e6736526503",
+                    type: "field",
+                    fieldType: "multiple",
+                    name: "slots",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    label: "Slots",
+                    items: {
+                        _hid: "Field__document.627ccec6bfd48e6736526504",
+                        type: "field",
+                        fieldType: "document",
+                        name: "slot",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        label: "Slot",
+                        fields: {
+                            slotId: {
+                                _hid: "Field__string.627ccec6bfd48e6736526505",
+                                type: "field",
+                                fieldType: "string",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "slotId",
+                                label: "Slot ID",
+                            },
+                            // Block-shape element (`field`/`embeddedLayout`/…).
+                            // Same schema as top-level layouts; see notes/STANDALONE_LAYOUT_ELEMENTS.md.
+                            element: buildSlotElementField({ hid: "Field__block.627ccec6bfd48e6736526506" }),
+                            widget: {
+                                _hid: "Field__reference.627ccec6bfd48e6736526507",
+                                type: "field",
+                                fieldType: "reference",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "widget",
+                                label: "Widget",
+                                optional: true,
+                                reference: { type: "FieldWidget" },
+                            },
+                        },
+                    },
+                },
+            },
+        },
     }
 };
 

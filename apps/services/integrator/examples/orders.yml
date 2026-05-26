@@ -1,0 +1,116 @@
+# Example: orders
+#
+# Demonstrates:
+#   - WHERE clause in `sources.main.all` to scope a sync (date filter)
+#   - chained `resolve` transformers for multiple foreign keys
+#   - all `mandatory: true` on the resolvers, so a row that can't resolve any
+#     of them is skipped instead of created with a dangling reference.
+
+name: orders
+serviceName: extDb
+table: V_ORDERS
+entity: ordermanagement__order
+syncOrder: 50
+sync:
+  toHerp:
+    sources:
+      main:
+        all:   SELECT FIRST %limit% SKIP %skip% ID, EXTERNAL_KEY, BILLING_ADDRESS_ID, SHIPPING_ADDRESS_ID, CUSTOMER_ORDER_NUMBER, CUSTOMER_ID, NOTES, DELIVERY_DATE, SHIPPING_DATE, PAYMENT_CONDITION_ID, DELIVERY_CONDITION_ID, CREATED_BY, CREATED_AT FROM V_ORDERS WHERE IS_ORDER = 'Y' AND CREATED_AT > '2025-01-01'
+        count: SELECT COUNT(*) FROM V_ORDERS WHERE IS_ORDER = 'Y' AND CREATED_AT > '2025-01-01'
+        id:    SELECT ID, EXTERNAL_KEY, BILLING_ADDRESS_ID, SHIPPING_ADDRESS_ID, CUSTOMER_ORDER_NUMBER, CUSTOMER_ID, NOTES, DELIVERY_DATE, SHIPPING_DATE, PAYMENT_CONDITION_ID, DELIVERY_CONDITION_ID, CREATED_BY, CREATED_AT FROM V_ORDERS WHERE id = %id%
+    keys:
+      column: ID
+      herp:   externalId
+    defaultData:
+      status: created
+    mapping:
+      - herp: externalId
+        column: ID
+        mandatory: true
+      - herp: externalNumber
+        column: EXTERNAL_KEY
+      - herp: notes
+        column: NOTES
+      - herp: customerOrderNumber
+        column: CUSTOMER_ORDER_NUMBER
+
+      - herp: deliveryDate
+        column: DELIVERY_DATE
+        mandatory: true
+        transform:
+          - type: toDataType
+            direction: both
+            dataType: date
+      - herp: shippingDate
+        column: SHIPPING_DATE
+        mandatory: true
+        transform:
+          - type: toDataType
+            direction: both
+            dataType: date
+
+      - herp: orderCustomerBillingAddress
+        column: BILLING_ADDRESS_ID
+        mandatory: true
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: masterdata__addresses
+              fieldName: externalId
+      - herp: orderCustomerDeliveryAddress
+        column: SHIPPING_ADDRESS_ID
+        mandatory: true
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: masterdata__addresses
+              fieldName: externalId
+      - herp: customer
+        column: CUSTOMER_ID
+        mandatory: true
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: masterdata__customers
+              fieldName: externalId
+
+      - herp: paymentCondition
+        column: PAYMENT_CONDITION_ID
+        mandatory: true
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: ordermanagement__paymentConditions
+              fieldName: externalId
+              fallBackValue: Content__ordermanagement__paymentConditions.<defaultHid>
+      - herp: deliveryCondition
+        column: DELIVERY_CONDITION_ID
+        mandatory: true
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: ordermanagement__deliveryConditions
+              fieldName: externalId
+              fallBackValue: Content__ordermanagement__deliveryConditions.<defaultHid>
+
+      - herp: createdBy
+        column: CREATED_BY
+        transform:
+          - type: resolve
+            direction: toHerp
+            toHerp:
+              entity: system__users
+              fieldName: username
+              fallBackValue: Content__system__users.<systemUserHid>
+              valueFnc: usernameToHerp
+      - herp: createdAt
+        column: CREATED_AT
+        transform:
+          - type: toDataType
+            direction: both
+            dataType: date

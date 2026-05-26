@@ -1,10 +1,11 @@
+import type { NodeProps } from 'reactflow';
+import type { INodeData } from '../workflowInterfaces';
 import { Box, ClickAwayListener } from '@mui/material';
-import {  NodeProps, NodeToolbar, Position } from 'reactflow';
+import { NodeToolbar, Position } from 'reactflow';
 import NodeSelector from '../ui/NodeSelector';
-import { t } from '../../../../../components/translation/Translation';
+import { useT } from '../../../../../components/translation/Translation';
 import { NodeType } from './NodeRegistry';
 import NodeDisplay, { NodeDisplayHandle, NodeDisplayIcon, NodeDisplayText } from '../ui/NodeDisplay';
-import { INodeData } from '../workflowInterfaces';
 import React from 'react';
 
 
@@ -40,6 +41,7 @@ export default function SelectNode({ data }: NodeProps<INodeData>) {
 }
 
 export function SelectNodePreview(props: {data: INodeData, small?: boolean, onClick?: () => void}) {
+    const t = useT();
     const {small, onClick, data} = props;
 
     return <NodeDisplay nodeType={NodeType.add} size={small ? "small" : "large"} onClick={onClick}>

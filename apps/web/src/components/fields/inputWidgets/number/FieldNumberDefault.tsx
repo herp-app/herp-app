@@ -1,13 +1,13 @@
+import type { IFieldNumber, IFieldsInputWidgetProps } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps } from '../../IFields';
-import { IFieldNumber } from '../../types/IFieldNumber';
 
 function FieldNumberDefault(props: IFieldsInputWidgetProps<number, IFieldNumber>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, overrides } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];

@@ -1,0 +1,185 @@
+import type { HerpId, IValues } from "./general.js";
+
+// ── Grid ──────────────────────────────────────────────────────────────
+export type LayoutGridSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
+export type LayoutGapSize = "none" | "xs" | "sm" | "md" | "lg" | "xl";
+export type LayoutLayoutMode = "stack" | "grid";
+
+// ── Region ────────────────────────────────────────────────────────────
+export interface ILayoutRegion {
+    id: string;
+    layout: LayoutLayoutMode;
+    columns?: Array<{ span: LayoutGridSpan }>;
+    gap?: LayoutGapSize;
+    elements: Array<ILayoutElement>;
+}
+
+// ── Element data (inner content of each block key) ───────────────────
+
+export interface ILayoutSlotData {
+    id: string;
+    layout?: LayoutLayoutMode;
+    columns?: Array<{ span: LayoutGridSpan }>;
+    gap?: LayoutGapSize;
+}
+
+export interface ILayoutHeadingData {
+    id: string;
+    props: {
+        text: string;
+        level: number;
+    };
+}
+
+export interface ILayoutRegionData extends ILayoutRegion {}
+
+export interface ILayoutTabsData {
+    id: string;
+    props: {
+        defaultTab?: string;
+        tabs: Array<{
+            id: string;
+            label: string;
+            region: ILayoutRegion;
+        }>;
+    };
+}
+
+export interface ILayoutCollapseData {
+    id: string;
+    props: {
+        title: string;
+        defaultOpen?: boolean;
+        region: ILayoutRegion;
+    };
+}
+
+export interface ILayoutFieldsetData {
+    id: string;
+    props: {
+        label: string;
+        region: ILayoutRegion;
+    };
+}
+
+export interface ILayoutFixToTopData {
+    id: string;
+    props: {
+        region: ILayoutRegion;
+    };
+}
+
+// ── Element (FieldBlock format: exactly one key = block type) ────────
+
+export type ILayoutElement =
+    | { slot: ILayoutSlotData }
+    | { heading: ILayoutHeadingData }
+    | { region: ILayoutRegionData }
+    | { tabs: ILayoutTabsData }
+    | { collapse: ILayoutCollapseData }
+    | { fieldset: ILayoutFieldsetData }
+    | { fixToTop: ILayoutFixToTopData };
+
+// ── Root document ─────────────────────────────────────────────────────
+export interface ILayout extends IValues {
+    type: "layout";
+    bundle: string;
+    name: string;
+    label: string;
+    template?: boolean;
+    root: ILayoutRegion;
+}
+
+// ── Slot-Mapping (used where a layout is consumed) ───────────────────
+
+/**
+ * A slot placement, encoded as a FieldBlock-style discriminated union:
+ * exactly one variant key is set and carries that placement's typed
+ * payload. Every placement — including ordinary entity-field placements
+ * — goes through this shape so the renderer / save / palette / sidebar
+ * paths can drop the legacy hid-prefix dispatch and switch on a single
+ * variant key. See notes/STANDALONE_LAYOUT_ELEMENTS.md for the design.
+ *
+ * Per-variant sub-types are intentionally permissive (optional `wrapper`
+ * etc.) so new per-placement decoration fields land as plain additions.
+ */
+export interface IElementFieldVariant {
+    fieldReference: HerpId;
+    wrapper?: "card" | "plain" | "none";
+}
+
+export interface IElementEmbeddedLayoutVariant {
+    embeddedReference: HerpId;
+    params?: IValues;
+}
+
+export interface IElementTextVariant {
+    body: string;
+    wrapper?: "card" | "plain" | "none";
+}
+
+export interface IElementDisplayVariant {
+    displayReference: HerpId;
+    contentId: string;
+    wrapper?: "card" | "plain" | "none";
+}
+
+export interface IElementViewVariant {
+    viewReference: HerpId;
+    filterOverride?: IValues;
+}
+
+export interface ILayoutSlotElement {
+    field?: IElementFieldVariant;
+    embeddedLayout?: IElementEmbeddedLayoutVariant;
+    text?: IElementTextVariant;
+    display?: IElementDisplayVariant;
+    view?: IElementViewVariant;
+    // Timeline / heading / spacer / divider land here as their kinds ship.
+}
+
+/** Discriminator key of `ILayoutSlotElement`. Use `slotElementVariantKey()` to
+ *  read it from a value (returns undefined for the legacy string shape). */
+export type LayoutSlotElementVariantKey = keyof ILayoutSlotElement;
+
+/**
+ * Slot mapping. `element` is the Block-shape discriminated union — exactly
+ * one variant key set (`field` / `embeddedLayout` / `text` / `display` /
+ * `view`). The legacy hid-string / `{ _hid }` shape was supported during the
+ * cut-over but dropped once all ymls finished migration (see
+ * notes/STANDALONE_LAYOUT_ELEMENTS.md § Migration plan).
+ *
+ * Note: each variant's `*Reference` field can still arrive as a populated
+ * object (`{ _hid, label, ... }`) when the API populates references to
+ * depth 1 — that's normal runtime behaviour, not legacy. Readers should
+ * coerce via `getHid()` / equivalent at the point of use.
+ *
+ * `widget` is the orthogonal per-placement widget override (only meaningful
+ * when `element.field` is set).
+ */
+export interface ILayoutSlotMapping {
+    slotId: string;
+    element: ILayoutSlotElement;
+    widget?: any;
+}
+
+/** Inspect a slot-mapping element value and return its variant key. Returns
+ *  undefined for an empty / unrecognised shape. */
+export function slotElementVariantKey(
+    element: ILayoutSlotMapping["element"] | undefined,
+): LayoutSlotElementVariantKey | undefined {
+    if (!element || typeof element !== "object") return undefined;
+    if (element.field) return "field";
+    if (element.embeddedLayout) return "embeddedLayout";
+    if (element.text) return "text";
+    if (element.display) return "display";
+    if (element.view) return "view";
+    return undefined;
+}
+
+export interface ILayoutConfiguration {
+    layout: ILayout;
+    slots: Array<ILayoutSlotMapping>;
+}
+
+export type LayoutField = Array<ILayoutConfiguration>;

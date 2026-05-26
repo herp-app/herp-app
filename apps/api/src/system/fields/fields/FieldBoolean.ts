@@ -1,13 +1,21 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import Field, { IField } from "../Field";
-import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
+import type { IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldBoolean as IFieldBooleanBase, IFieldBooleanOptions } from 'herp-types';
+import type { MakeHidOptional, OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import ReferenceValue from "./ReferenceValue.js";
 
-export interface IFieldBoolean extends IField {
-    defaultValue?: boolean;
-}
+export interface IFieldBoolean extends OverrideKeys<MakeHidOptional<IFieldBooleanBase>, {
+    fieldType: "boolean";
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
 
 
 /**
@@ -19,12 +27,15 @@ export interface IFieldBoolean extends IField {
  */
 export default class FieldBoolean extends Field {
 
-    static fieldType = "boolean";
+    static fieldType: IFieldBoolean["fieldType"] = "boolean";
+    static fieldInformation = { label: "Boolean", description: "A true/false toggle field" };
+
     public readonly storageType = StorageTypes.Boolean;
-    public readonly defaultValue: boolean;
+    declare public readonly defaultValue: boolean;
 
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__boolean").toString()),
         fieldType: Joi.string().valid('boolean').required().label("Field Type"),
         defaultValue: Joi.boolean().optional().label("Default Value"),
     }).id('FieldBoolean');

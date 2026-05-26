@@ -1,13 +1,17 @@
-import { FormControl, IconButton, InputLabel, MenuItem, Select, SelectChangeEvent } from "@mui/material";
-import T, { t } from "../../translation/Translation";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import type { SelectChangeEvent } from "@mui/material";
+import { FormControl, IconButton, InputLabel, MenuItem, Select } from "@mui/material";
+import T, { useT } from "../../translation/Translation";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewConfigAtom, viewQueryAtom, setViewQueryAtom } from "../ViewContext";
 import ArrowDownwardIcon from '@mui/icons-material/ArrowDownward';
 import ArrowUpwardIcon from '@mui/icons-material/ArrowUpward';
 
 export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
+    const t = useT();
     const {orderFieldKey} = props;
-    const {configuration, query} = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const configuration = useAtomValue(viewConfigAtom);
+    const query = useAtomValue(viewQueryAtom);
+    const setQuery = useSetAtom(setViewQueryAtom);
     const selected = query.sort ? Object.keys(query.sort)[0] : "";
     const direction = query.sort && query.sort[selected] ? query.sort[selected] : 1;
 
@@ -25,13 +29,10 @@ export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
             directionToSet = -1;
         }
 
-        dispatchViewState({
-            type: "SET_QUERY",
-            query: {
-                skip: 0,
-                sort: {
-                    [event.target.value]: directionToSet,
-                }
+        setQuery({
+            skip: 0,
+            sort: {
+                [event.target.value]: directionToSet,
             }
         });
     };
@@ -40,13 +41,10 @@ export default function ViewKanbanSort(props: {orderFieldKey?: string}) {
             const newDirection = direction === 1 ? -1 : 1
             
             if (selected) {
-                dispatchViewState({
-                    type: "SET_QUERY",
-                    query: {
-                        skip: 0,
-                        sort: {
-                            [selected]: newDirection,
-                        }
+                setQuery({
+                    skip: 0,
+                    sort: {
+                        [selected]: newDirection,
                     }
                 });
             }

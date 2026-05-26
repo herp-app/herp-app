@@ -1,12 +1,13 @@
 
-import * as Joi from "joi";
-import HerpId from "../utils/idProvider/IdProvider";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { IField } from "../fields/Field";
-import { FieldPosition, ISchema } from "./ISchema";
-import SchemaBase from "./SchemaBase";
-import ValidationError from "./ValidationError";
-import * as _ from 'lodash';
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IField } from "../fields/Field.js";
+import type { FieldPosition, ISchema } from "./ISchema.js";
+import SchemaBase, { type ISchemaOptions } from "./SchemaBase.js";
+import Joi from "joi";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ValidationError from "./ValidationError.js";
+import _ from 'lodash';
 
 /**
  * A Schema variant only handles schema structure with a joi object. This is needed to break self calling class loop
@@ -26,10 +27,19 @@ export default class SchemaStarter extends SchemaBase {
      * @param {Joi.ObjectSchema} joi takes a joi object to declare the schema structure
      * @memberof SchemaStarter
      */
-    constructor (name: string, joi: Joi.ObjectSchema) {
-        super(name);
+    constructor (name: string, joi: Joi.ObjectSchema, options?: ISchemaOptions) {
+        super(name, options);
+        const generateHid = options?.generateHid ?? true;
+
+        const fieldHid = Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/);
+
+        if (generateHid) {
+            fieldHid.default(new HerpId(name).toString()).required();
+        }
+
+
         this.validationObject = joi.keys({
-            _hid: Joi.string().optional(),
+            _hid: fieldHid,
         });
     }
 
@@ -172,7 +182,7 @@ export default class SchemaStarter extends SchemaBase {
                         type: "field",
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                         name: fieldName,
-                        fieldType: joiField.type,
+                        fieldType: fieldType,
                         label: joiField.flags && joiField.flags["label"] ? joiField.flags["label"] :  fieldName,
                     };
             }
@@ -191,13 +201,32 @@ export default class SchemaStarter extends SchemaBase {
                 field.description = joiField.flags["description"];
             }
 
-            field._hid = new HerpId("Field").toString();
+            // carry over widget references and field metadata from metas
+            if (joiField.metas) {
+                for (const meta of joiField.metas) {
+                    if (meta.defaultInputWidget) {
+                        field.defaultInputWidget = meta.defaultInputWidget;
+                    }
+                    if (meta.defaultDisplayWidget) {
+                        field.defaultDisplayWidget = meta.defaultDisplayWidget;
+                    }
+                    if (meta.reference) {
+                        (field as any).reference = meta.reference;
+                    }
+                    if (meta.expressions) {
+                        field.expressions = meta.expressions;
+                    }
+                }
+            }
+
+            field._hid = new HerpId("Field__" + field.fieldType).toString();
             return field;
         };
 
         // Start the value with the root layer
         for (const [fieldName, fieldDescription] of Object.entries(joiDescription.keys)) {
-            schema[fieldName] = runner(fieldDescription, fieldName); 
+            if ((fieldDescription as any).flags?.presence === 'forbidden') continue;
+            schema[fieldName] = runner(fieldDescription, fieldName);
          }
         
         return schema;

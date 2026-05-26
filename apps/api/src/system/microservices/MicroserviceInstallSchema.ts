@@ -1,4 +1,4 @@
-import * as Joi from 'joi';
+import Joi from "joi";
 
 // @todo remove joi and create an own Schema for it instead
 export const MicroserviceInstallSchema = Joi.object().keys({

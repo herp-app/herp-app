@@ -1,6 +1,6 @@
-import Schema from "../schemas/Schema";
-import FilterFormSchema from "./FilterFormSchema";
-import FilterSchema from "./FilterSchema";
+import Schema from "../schemas/Schema.js";
+import FilterFormSchema from "./FilterFormSchema.js";
+import FilterSchema from "./FilterSchema.js";
 
 class FilterService {
     private static instance: FilterService;

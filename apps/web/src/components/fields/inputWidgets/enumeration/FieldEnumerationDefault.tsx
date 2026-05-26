@@ -1,17 +1,15 @@
+import type { IFieldEnumeration, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperText } from '@mui/material';
 import React from 'react';
-import { IValues } from '../../../../app/IApp';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import T, { t } from '../../../translation/Translation';
+import T, { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldEnumeration } from '../../types/IFieldEnumeration';
-
 export interface IFieldEnumerationDefaultConfiguration extends IValues {
 
 }
 
 function FieldEnumerationDefault(props: IFieldsInputWidgetProps<string, IFieldEnumeration, IFieldWidget<IFieldEnumerationDefaultConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, error, errorShow, editedUsers, overrides } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];

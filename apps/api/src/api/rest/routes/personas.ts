@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
-import PersonaResolver from "../../../resolvers/PersonaResolver";
-import { IPersona } from "../../../system/personas/Persona";
+import type { FastifyInstance } from "fastify";
+import type { IPersona } from "../../../system/personas/Persona.js";
+import PersonaResolver from "../../../resolvers/PersonaResolver.js";
 
 export function routePersonas(fastify: FastifyInstance) {
 
@@ -39,7 +39,11 @@ export function routePersonas(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -79,10 +83,14 @@ export function routePersonas(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
@@ -92,5 +100,52 @@ export function routePersonas(fastify: FastifyInstance) {
         }
     });
 
-    
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'DELETE',
+        url: '/api/personas/:id',
+        schema: {
+            description: 'Delete a persona',
+            tags: ['personas'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            await PersonaResolver.getInstance().deletePersona(request.params.id, request.User);
+            reply.status(200).send({success: true});
+        }
+    });
+
+
+    fastify.route({
+        method: 'GET',
+        url: '/api/personas/schema',
+        schema: {
+            description: 'Get persona schema',
+            tags: ['personas'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+        },
+        handler: async function (request, reply) {
+            const personaSchema = await PersonaResolver.getInstance().getPersonaSchema(request.User);
+            reply.status(200).send(personaSchema);
+        }
+    });
+
+
 }

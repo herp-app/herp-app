@@ -1,23 +1,22 @@
+import type { QueryFunctionContext } from '@tanstack/react-query';
+import type { AxiosRequestHeaders } from "axios";
+import type { IDataContextData } from 'herp-types';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import { useThemeDetector } from "./utils/useThemeDetector";
-import { UsersContextProvider } from "./components/user/UserContext";
-import { AppProvider } from './app/AppContext';
-import WebSocket from './utils/WebSocket';
 import { DataContextProvider } from './app/dataContext/DataContext';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
 import { FormLayoutFormInfoProvider } from './components/layout/LayoutFormInfoContext';
-import { DndProvider } from 'react-dnd';
-import { HTML5Backend } from 'react-dnd-html5-backend'
-import { QueryClient, QueryClientProvider, QueryFunctionContext } from '@tanstack/react-query';
-import Axios, { AxiosRequestHeaders } from "axios";
+import { TranslationProvider } from './components/translation/Translation';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import Axios from "axios";
 import Config from './Config';
-import { IDataContextData } from './app/dataContext/IDataContext';
 import generateTemporaryHid from './utils/generateTemporaryHid';
-import { getMenuActionSchema } from './components/menus/IMenu';
+import { getMenuActionSchema } from './components/menus/getMenuActionSchema';
+import { SystemLogMessagesProvider } from './components/systemLogMessages/SystemLogMessagesContext';
 
 
 Axios.defaults.withCredentials = true;
@@ -28,7 +27,7 @@ const defaultQueryFn = async ({ queryKey, signal, meta }: QueryFunctionContext) 
     }
     const queryString = queryKey.slice(1, queryKey.length);
     const uri = `${queryKey[0]}${queryString.length > 0 ? "?" + queryString.join("&") : ""}`;
-
+    
     const data = await Axios.get(
         `${Config.backend_uri}${uri}`, 
         {
@@ -75,26 +74,27 @@ const initialRootContextData: IDataContextData = {
 function Initializer(props: { children: React.ReactNode}) {
   const darkMode = useThemeDetector();
 
+    // /install runs unauthenticated. Keep the root DataContext local-only —
+    // skipping `root` flag avoids opening the auth-protected /context/root socket.
+    const isInstallPath = typeof window !== "undefined" && window.location.pathname === "/install";
+
     return (
         <QueryClientProvider client={queryClient}>
-            <DndProvider backend={HTML5Backend}>
-                <AppProvider>
-                    <UsersContextProvider>
-                        <DataContextProvider root={true} initialData={initialRootContextData}>
-                                <WebSocket />
-                                <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
-                                    <LocalizationProvider dateAdapter={AdapterDateFns} >
-                                        <BrowserRouter>
-                                            <FormLayoutFormInfoProvider>
-                                                    {props.children}
-                                            </FormLayoutFormInfoProvider>
-                                        </BrowserRouter>
-                                    </LocalizationProvider>
-                            </ThemeProvider>
-                        </DataContextProvider>
-                    </UsersContextProvider>
-                </AppProvider>
-            </DndProvider>
+                <SystemLogMessagesProvider>
+                <DataContextProvider contextName="root" root={!isInstallPath} initialData={initialRootContextData}>
+                        <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
+                            <LocalizationProvider dateAdapter={AdapterDateFns} >
+                                <BrowserRouter>
+                                    <TranslationProvider enabled={true}>
+                                        <FormLayoutFormInfoProvider>
+                                                {props.children}
+                                        </FormLayoutFormInfoProvider>
+                                    </TranslationProvider>
+                                </BrowserRouter>
+                            </LocalizationProvider>
+                    </ThemeProvider>
+                </DataContextProvider>
+                </SystemLogMessagesProvider>
         </QueryClientProvider>
     );
 }

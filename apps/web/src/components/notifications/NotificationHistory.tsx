@@ -1,11 +1,12 @@
 import { Divider, Grow, Typography } from "@mui/material";
 import { Box } from "@mui/system";
 import T from "../translation/Translation";
-import { useNotificationState } from "./NotificationContext";
+import { useAtomValue } from "jotai";
+import { notificationsAtom } from "./NotificationContext";
 import NotificationMessage from "./NotificationMessage";
 
 export default function NotificationHistory () {
-    const {notifications} = useNotificationState();
+    const notifications = useAtomValue(notificationsAtom);
     const numberOfLastNotificationsToDisplay: number = 5;
 
     const notClosed = notifications.filter(notification => !notification.closed);

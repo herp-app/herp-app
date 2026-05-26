@@ -1,5 +1,4 @@
-import { ISchema } from "../fields/ISchema";
-import { IViewType } from "./IView";
+import type { ISchema, IViewType } from "herp-types";
 
 export function getTableViewConfigFromSchema(name: string, schema: ISchema, options: { bundle?: string; label?: string; columnsByName?: Array<string>}): IViewType<"table"> {
     const bundle = options.bundle ? options.bundle : "system";

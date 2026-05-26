@@ -1,0 +1,45 @@
+import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
+
+/**
+ * Type-agnostic block settings schema reused by every viewType variant
+ * (`table`, `kanban`, future: `calendar`, `cardListing`). Three boolean
+ * flags the runtime view shell honours — see `IViewBlockSettings` in
+ * herp-types for the full contract.
+ *
+ * Optional + every nested field optional so existing ymls without the
+ * `settings` block round-trip cleanly.
+ */
+export const viewBlockSettingsField: IFieldDocument = {
+    type: "field",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    fieldType: "document",
+    name: "settings",
+    label: "Block Settings",
+    optional: true,
+    fields: {
+        disableFilter: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "disableFilter",
+            label: "Disable filter bar",
+            optional: true,
+        },
+        disableSorting: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "disableSorting",
+            label: "Disable column sorting",
+            optional: true,
+        },
+        disablePagination: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "disablePagination",
+            label: "Disable pagination",
+            optional: true,
+        },
+    },
+};

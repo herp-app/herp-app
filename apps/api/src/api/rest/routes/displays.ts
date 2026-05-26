@@ -1,12 +1,12 @@
-import { FastifyInstance } from "fastify";
-import DisplayResolver from "../../../resolvers/DisplayResolver";
-import { IDisplay } from "../../../system/displays/Display";
+import type { FastifyInstance } from "fastify";
+import type { IDisplay } from "../../../system/displays/Display.js";
+import DisplayResolver from "../../../resolvers/DisplayResolver.js";
+import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
 
 export function routeDisplays(fastify: FastifyInstance) {
 
 
-    // Login
-    fastify.route({
+    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
         method: 'GET',
         url: '/api/displays',
         schema: {
@@ -17,11 +17,37 @@ export function routeDisplays(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ]
+            ],
+            querystring: {
+                type: 'object',
+                properties: {
+                    limit: { type: "number" },
+                    skip: { type: "number" },
+                    sort: { type: "string" },
+                    filter: { type: "string" },
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
-            const displays = await DisplayResolver.getInstance().getDisplays({user: request.User});
-            reply.status(200).send(displays.data);
+            const queryParams = buildQueryParameters({
+                limit: request.query.limit,
+                skip: request.query.skip,
+                sort: request.query.sort,
+                filter: request.query.filter,
+            });
+
+            const displays = await DisplayResolver.getInstance().getDisplays({
+                user: request.User,
+                ...queryParams,
+            });
+
+            reply.status(200).send({
+                data: displays.data,
+                length: displays.length,
+                limit: queryParams.limit,
+                skip: queryParams.skip,
+            });
         }
     });
 
@@ -39,7 +65,11 @@ export function routeDisplays(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -62,7 +92,7 @@ export function routeDisplays(fastify: FastifyInstance) {
               ]
         },
         handler: async function (request, reply) {
-            const display = await DisplayResolver.getInstance().createDisplay({...request.body as IDisplay, type: "display"}, request.User);
+            const display = await DisplayResolver.getInstance().createDisplay({...request.body as IDisplay, type: "display"}, request.User, 'rest-api');
             reply.status(200).send(display);
         }
     });
@@ -81,16 +111,40 @@ export function routeDisplays(fastify: FastifyInstance) {
                 }
               ],
               params: {
-                  id: { type: "string"}
-              }
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const display = await DisplayResolver.getInstance().updateDisplay(request.params.id, request.body as Partial<IDisplay>, request.User);
+                const display = await DisplayResolver.getInstance().updateDisplay(request.params.id, request.body as Partial<IDisplay>, request.User, 'rest-api');
                 reply.status(200).send(display);
             }
         }
     });
 
-    
+
+    fastify.route({
+        method: 'GET',
+        url: '/api/displays/schema',
+        schema: {
+            description: 'Get display schema',
+            tags: ['displays'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+        },
+        handler: async function (request, reply) {
+            const displaySchema = await DisplayResolver.getInstance().getDisplaySchema(request.User);
+            reply.status(200).send(displaySchema);
+        }
+    });
+
+
 }

@@ -1,15 +1,14 @@
-import { IValues } from "../fields/BaseCollection";
-import Schema from "../schemas/Schema";
-import Persona, { IPersona } from "./Persona";
-import * as _ from "lodash";
-import FieldString from "../fields/fields/FieldString";
-import FieldNumber from "../fields/fields/FieldNumber";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldReferenceMultiple from "../fields/fields/FieldReferenceMultiple";
-import FieldBoolean from "../fields/fields/FieldBoolean";
-import FieldService from "../fields/FieldService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import FieldBlock from "../fields/fields/FieldBlock";
+import type { IValues } from "../fields/BaseCollection.js";
+import Schema from "../schemas/Schema.js";
+import Persona from "./Persona.js";
+import type { IPersona } from "./Persona.js";
+import _ from 'lodash';
+import FieldNumber from "../fields/fields/FieldNumber.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldService from "../fields/FieldService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import { getFieldInstance } from "../fields/fields/index.js";
+
 
 /**
  * A Schema that handles translations
@@ -25,24 +24,23 @@ export default class PersonaSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
-        this.setField("name", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")));
+        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "persona" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
 
-        this.setField("icon", new FieldString({
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "string",
-            name: "icon",
-            label: "Icon",
-        }));
+        this.setField("icon", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "icon")));
 
-        this.setField("color", new FieldString({
+        this.setField("color", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "color")));
+
+        this.setField("weight", new FieldNumber({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            fieldType: "string",
-            name: "color",
-            label: "Color",
+            fieldType: "number",
+            name: "weight",
+            label: "Weight",
+            defaultValue: 0,
+            optional: true,
         }));
 
         this.setField("primaryMenu", new FieldReference({

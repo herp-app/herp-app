@@ -1,18 +1,17 @@
 
-import MongoAdapter, { FilterQuery } from '../../../adapters/MongoAdapter';
-import BaseCollection from '../../fields/BaseCollection';
-import ReferenceValue from '../../fields/fields/ReferenceValue';
-import FilterService from '../../filters/FilterService';
-import User from '../../user/User';
-import { IPortsData } from '../../workflows/IWorkflow';
-import TriggerNodeType from '../../workflows/nodes/nodeTypes/TriggerNodeType';
-import Workflow from '../../workflows/Workflow';
-import Job, { IJob } from './Job';
-import JobSchema from './JobSchema';
+import type { IPortsData } from '../../workflows/IWorkflow.js';
+import type { IJob } from './Job.js';
+import type TriggerNodeType from '../../workflows/nodes/nodeTypes/TriggerNodeType.js';
+import MongoAdapter from '../../../adapters/MongoAdapter.js';
+import BaseCollection from '../../fields/BaseCollection.js';
+import ReferenceValue from '../../fields/fields/ReferenceValue.js';
+import FilterService from '../../filters/FilterService.js';
+import User from '../../user/User.js';
+import Workflow from '../../workflows/Workflow.js';
+import Job from './Job.js';
+import JobSchema from './JobSchema.js';
 
-export interface JobStartPayload {
-    [port: string]: BaseCollection;
-}
+export type JobStartPayload = BaseCollection;
 
 /**
  * A service which handles all operations about Jobs
@@ -95,7 +94,7 @@ class JobService {
      * @memberof JobService
      */
     public async getAllPendingJobs(): Promise<Array<Job>> {
-        const filter = FilterService.getInstance().getFilterSchema(this._schema).build({status: {$eq: "pending"}});
+        const filter = FilterService.getInstance().getFilterSchema(this._schema).build({fields: {status: {$eq: "pending"}}});
         const jobObjects = (await MongoAdapter.getInstance().findDocuments(this._collectionName, this._schema, {filter})) as IJob[];
 
         const jobs = jobObjects.map(async (job) => {

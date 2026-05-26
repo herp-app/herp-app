@@ -1,16 +1,24 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import Field  from "./Field";
-import fieldsList, { getFieldInstance, IFields } from "./fields";
-import SchemaBase from "../schemas/SchemaBase";
-import ValidationError from "../schemas/ValidationError";
-import * as _ from 'lodash';
-import { consoleError, consoleLog } from "../utils/helper";
-import { IValues } from "./BaseCollection";
-import { IListFilter, IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IFields } from "./fields/index.js";
+import type { IValues } from "./BaseCollection.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import type { IFilter } from "../filters/Filter.js";
+import type { IMigrationOperation } from "herp-types";
+import { getFieldInstance } from "./fields/index.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Field  from "./Field.js";
+import fieldsList from "./fields/index.js";
+import SchemaBase from "../schemas/SchemaBase.js";
+import ValidationError from "../schemas/ValidationError.js";
+import _ from 'lodash';
+import { consoleError, consoleLog } from "../utils/helper.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
+import Filter from "../filters/Filter.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
+import { registerFieldService } from "./fieldServiceAccessor.js";
 
 /**
  * Service singleton to work with content
@@ -25,6 +33,7 @@ class FieldService {
     public static getInstance(): FieldService {
         if (!FieldService.instance) {
             FieldService.instance = new FieldService();
+            registerFieldService(FieldService.instance);
         }
 
         return FieldService.instance;
@@ -103,20 +112,17 @@ class FieldService {
      * @memberof FieldService
      */
     private _setField(configuration: IFields): Field {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
+        let saveBack: boolean = false;
         let fieldConfiguration = _.cloneDeep(configuration);
 
-        // validate data with the entity schema
         try {
             const newField = getFieldInstance(fieldConfiguration);
 
             // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
             if (!_.isEqual(configuration, newField.getValuesSave())) {
                 fieldConfiguration = newField.values;
-                
                 saveBack = true;
             }
-
 
             const existingFieldArrayIndex = this.fields.findIndex(field => field.name === fieldConfiguration.name && field.bundle.toString() === fieldConfiguration.bundle);
 
@@ -128,11 +134,11 @@ class FieldService {
                 }
                 return this.fields[existingFieldArrayIndex];
             } else {
-                    this.fields.push(newField);
-                    if (saveBack) {
-                        ConfigurationDAO.getInstance().set(newField.values);
-                    }
-                    return newField;
+                this.fields.push(newField);
+                if (saveBack) {
+                    ConfigurationDAO.getInstance().set(newField.values);
+                }
+                return newField;
             }
         } catch (e) {
             if (e instanceof ValidationError) {
@@ -197,16 +203,26 @@ class FieldService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async createField(fieldConfiguration: IFields): Promise<Field> {
+    public async createField(fieldConfiguration: IFields, source: string = 'system'): Promise<Field> {
         const existingFieldArrayIndex = this.fields.findIndex(field => field.name === fieldConfiguration.name && field.bundle.toString() === fieldConfiguration.bundle); // name property has to be unique
         if (existingFieldArrayIndex < 0) {
             const newField = getFieldInstance(fieldConfiguration);
-            await ConfigurationDAO.getInstance().set(newField.values);
+            const bundleName = BundleService.getInstance().getBundleById(newField.bundle.toString()).name;
+
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Create field ${newField.name}`,
+                [{ action: 'ensureField', params: {
+                    ...newField.getValuesSave(),
+                    bundle: bundleName,
+                    bundleHid: newField.bundle.toString(),
+                }}],
+            );
+
             this.fields.push(newField);
             return newField;
         } else {
             throw new Error(`The Field ${fieldConfiguration.name} can not be created. The field already exists.`);
-        }       
+        }
     }
 
 
@@ -218,16 +234,57 @@ class FieldService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async updateField(id: string, fieldConfiguration: IFields): Promise<Field> {
-        const existingFieldArrayIndex = this.fields.findIndex(field => field._hid.toString() === id); // name property has to be unique
-        if (existingFieldArrayIndex >= 0) {
-            const updatedValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values) as Field;
-            this.fields[existingFieldArrayIndex] = getFieldInstance(updatedValues.values);
-            await ConfigurationDAO.getInstance().set(this.fields[existingFieldArrayIndex].values);
-            return this.fields[existingFieldArrayIndex];
-        } else {
+    public async updateField(id: string, fieldConfiguration: IFields, source: string = 'system'): Promise<Field> {
+        const existingFieldArrayIndex = this.fields.findIndex(field => field._hid.toString() === id);
+        if (existingFieldArrayIndex < 0) {
             throw new Error(`The Field ${fieldConfiguration.name} with the id ${id} does not exist.`);
-        } 
+        }
+
+        const oldField = this.fields[existingFieldArrayIndex];
+        const bundleName = BundleService.getInstance().getBundleById(oldField.bundle.toString()).name;
+
+        // Lazy import to avoid circular dependency: FieldService ↔ EntityService
+        const { default: EntityService } = await import("../entities/EntityService.js");
+
+        // Find entity that uses this field
+        const entity = EntityService.getInstance().getEntities().data
+            .find(e => Object.values(e.fields || {}).some(ref => ref.toString() === id));
+
+        const operations: IMigrationOperation[] = [];
+
+        // Detect field type change
+        if (entity && oldField.values.fieldType !== fieldConfiguration.fieldType) {
+            operations.push({ action: 'changeFieldType', params: {
+                entity: entity.name, bundle: bundleName,
+                name: oldField.name,
+                from: oldField.values.fieldType, to: fieldConfiguration.fieldType,
+            }});
+        }
+
+        if (operations.length > 0 && entity) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Update field ${oldField.name}`,
+                operations,
+            );
+        }
+
+        // In-memory update
+        const updatedValues = this.fields[existingFieldArrayIndex].schema.build(fieldConfiguration, this.fields[existingFieldArrayIndex].values) as Field;
+        this.fields[existingFieldArrayIndex] = getFieldInstance(updatedValues.values);
+
+        // Persist non-structural changes via migration
+        if (operations.length === 0) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, source, `Update field ${oldField.name}`,
+                [{ action: 'ensureField', params: {
+                    ...this.fields[existingFieldArrayIndex].getValuesSave(),
+                    bundle: bundleName,
+                    bundleHid: this.fields[existingFieldArrayIndex].bundle.toString(),
+                }}],
+            );
+        }
+
+        return this.fields[existingFieldArrayIndex];
     }
 
 
@@ -252,30 +309,33 @@ class FieldService {
         limit?: number; 
         skip?: number; 
         sort?: IListSort; 
-        filter?: IListFilter; 
+        filter?: IFilter; 
     }): IListResponse<Field> {
         if (args) {        
             const queryParams = buildQueryParameters({
                 limit: args.limit,
                 skip: args.skip,
                 sort: args.sort,
-                filter: args.filter,
+                filter: args?.filter,
             });
 
-            let query = new Query(queryParams.filter);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : queryParams.filter;
+            const filterFields = filter?.fields ?? {};
+            let query = new Query(filterFields);
+            const fieldsRaw = this.fields.map(f => f.getValuesSave()); // raw values so mingo can compare plain strings
 
-            let cursor = query.find(this.fields);
+            let cursor = query.find<IValues>(fieldsRaw);
 
-            const count = query.find(this.fields).count();
+            const count = query.find(fieldsRaw).count();
 
             cursor.sort(queryParams.sort)
             .skip(queryParams.skip)
             .limit(queryParams.limit);
-            
-            const list = cursor.all() as Array<Field>;
+
+            const list = cursor.all();
 
             return {
-                data: list,
+                data: _.intersectionWith(this.fields, list, (a, b) => a._hid.toString() === b._hid.toString()),
                 length: count,
             };
         }

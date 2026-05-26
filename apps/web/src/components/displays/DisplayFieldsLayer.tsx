@@ -3,18 +3,18 @@
  */
 
 import React from "react";
-import { HerpId, IValues } from "../../app/IApp";
-import { ISchema } from "../fields/ISchema";
 import Layout from "../layout/Layout";
 import FieldDisplay from "../fields/FieldDisplay";
-import { LayoutField } from "../layout/ILayout";
-import { FieldPath } from "../menus/IMenu";
 import { get } from "lodash";
-import { IFieldsDisplayDefaultConfiguration } from "../fields/IFields";
+import type { FieldPath, HerpId, IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
 
 type Props = {
     schema: ISchema;
-    layoutElementId?: HerpId; // Element id to select layout from layout pool
+    /** Marker that this DisplayFieldsLayer renders a nested field (set by
+     *  the document/reference display widgets). Kept as a prop so callers
+     *  don't need to be touched; not consumed since the `for` mechanism is
+     *  gone. */
+    layoutElementId?: HerpId;
     layouts?: LayoutField;
     path?: FieldPath;
     values: IValues;
@@ -23,18 +23,18 @@ type Props = {
 
 
 export default function DisplayFieldsLayer (props: Props) {
-    const {schema, layoutElementId, layouts, values, display} = props;
+    const {schema, layouts, values, display} = props;
     const path = props.path ? props.path : [];
 
     const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
 
     Object.entries(schema).forEach(([fieldName, field]) => {
-        const fieldElement = <FieldDisplay 
+        const fieldElement = <FieldDisplay
             key={[...path, fieldName].join(".")}
-            widget={field.defaultDisplayWidget} 
-            value={get(values, [...path, fieldName])} 
-            display={{_hid: "", ...(display ? display : {})}} 
-            field={field} 
+            widget={field.defaultDisplayWidget}
+            value={get(values, [...path, fieldName])}
+            display={{_hid: "", ...(display ? display : {})}}
+            field={field}
         />;
         let component = fieldElement;
 
@@ -46,7 +46,7 @@ export default function DisplayFieldsLayer (props: Props) {
     });
 
     return <>
-        {layouts && <Layout configuration={layouts} elements={fields} forElement={layoutElementId} />}
+        {layouts && <Layout configuration={layouts} elements={fields} />}
         {!layouts && fields.map(field => field.component)}
     </>
 

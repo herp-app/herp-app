@@ -1,7 +1,7 @@
 import * as Fs from 'fs';
 import * as Path from 'path';
 import * as yaml from 'js-yaml';
-import { consoleLog } from '../system/utils/helper';
+import { consoleLog } from '../system/utils/helper.js';
 
 // File formats, that his Adapter can de-/encode
 // When adding a file format, please update the _encode() and _decode() function
@@ -230,7 +230,13 @@ class FileAdapter {
             }
 
             // decode fileData
-            const data = this._decode<T>(fileData, fileMeta.fileFormat, fileMeta.filename);
+            let data: T[];
+            try {
+                data = this._decode<T>(fileData, fileMeta.fileFormat, fileMeta.filename);
+            } catch (decodeError) {
+                consoleLog(`${decodeError}`);
+                continue;
+            }
             if (data.length === 1) {
                 // the file has only one data structure
                 fileMeta.data = data[0];
@@ -318,7 +324,7 @@ class FileAdapter {
             if (oldFileContents.length > 1) {
                 const fileContentToChange = oldFileContents.findIndex((oldFileContent) => {
                     return identifier.every((currentIdentifier) => {
-                        return oldFileContent.data[currentIdentifier] === data[currentIdentifier];
+                        return oldFileContent.data[currentIdentifier]?.toString() === data[currentIdentifier]?.toString();
                     });
                 });
                 if (fileContentToChange !== -1) {
@@ -374,6 +380,37 @@ class FileAdapter {
         } catch (error) {
             throw new Error(`Something gone wrong when writing/appending to ${fullPath}: ${error}`);
         }
+    }
+
+
+    /**
+     * Searches recursively for a configuration matching all given identifiers.
+     * Handles multi-document YAML files (each document is checked independently).
+     *
+     * @template T
+     * @param {string} rootPath directory to search in
+     * @param {Record<string, unknown>} identifiers key-value pairs that must all match on the data
+     * @param {Array<FileFormat>} [fileFormats=['yml']]
+     * @return {Promise<FileData<T> | null>} the matching FileData or null
+     */
+    public async findFile<T>(
+        rootPath: string,
+        identifiers: Record<string, unknown>,
+        fileFormats: Array<FileFormat> = ['yml'],
+    ): Promise<FileData<T> | null> {
+        let allFiles: FileData<T>[];
+        try {
+            allFiles = await this.readFilesInDirectory<T>(rootPath, fileFormats, true);
+        } catch {
+            return null;
+        }
+
+        return allFiles.find((file) => {
+            if (!file.data || typeof file.data !== 'object') return false;
+            return Object.entries(identifiers).every(([key, value]) => {
+                return (file.data as Record<string, unknown>)[key] === value;
+            });
+        }) ?? null;
     }
 }
 

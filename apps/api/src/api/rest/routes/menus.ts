@@ -1,6 +1,6 @@
-import { FastifyInstance } from "fastify";
-import MenuResolver from "../../../resolvers/MenuResolver";
-import { IMenu } from "../../../system/menu/Menu";
+import type { FastifyInstance } from "fastify";
+import type { IMenu } from "../../../system/menu/Menu.js";
+import MenuResolver from "../../../resolvers/MenuResolver.js";
 
 export function routeMenus(fastify: FastifyInstance) {
 
@@ -39,7 +39,11 @@ export function routeMenus(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                id: { type: "string"}
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -79,10 +83,14 @@ export function routeMenus(fastify: FastifyInstance) {
                 {
                   "Authorization": []
                 }
-              ],
-              params: {
-                  id: { type: "string"}
-              }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
         },
         handler: async function (request, reply) {
             if (request.params.id) {
@@ -92,5 +100,52 @@ export function routeMenus(fastify: FastifyInstance) {
         }
     });
 
-    
+
+    fastify.route<{Params: { id: string; }}>({
+        method: 'DELETE',
+        url: '/api/menus/:id',
+        schema: {
+            description: 'Delete a menu',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string"}
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            await MenuResolver.getInstance().deleteMenu(request.params.id, request.User);
+            reply.status(200).send({success: true});
+        }
+    });
+
+
+    fastify.route({
+        method: 'GET',
+        url: '/api/menus/schema',
+        schema: {
+            description: 'Get menu schema',
+            tags: ['menus'],
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+            ],
+        },
+        handler: async function (request, reply) {
+            const menuSchema = await MenuResolver.getInstance().getMenuSchema(request.User);
+            reply.status(200).send(menuSchema);
+        }
+    });
+
+
 }

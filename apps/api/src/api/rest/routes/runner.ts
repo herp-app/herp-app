@@ -1,5 +1,5 @@
-import { FastifyInstance } from 'fastify';
-import RunnerService from '../../../system/workflowsExecution/runner/RunnerService';
+import type { FastifyInstance } from 'fastify';
+import RunnerService from '../../../system/workflowsExecution/runner/RunnerService.js';
 
 export function routeRunner(fastify: FastifyInstance) {
     fastify.route({

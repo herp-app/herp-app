@@ -1,118 +1,51 @@
-import React from 'react';
-import IUser from './IUser';
+import type { IUser } from 'herp-types';
+import { atom } from 'jotai';
 import Axios from "axios";
-import produce from 'immer';
-import { useQueryClient } from '@tanstack/react-query'
 import axios from "axios";
 import Config from "../../Config";
 
-type ActionUserLogin= {
-    type: "USER_LOGIN";
-    authToken: string;
-}
-
-type ActionUserTokenRefresh = {
-    type: "USER_TOKEN_REFRESH";
-}
-
-type ActionUserLogout = {
-    type: "USER_LOGOUT";
-}
-
-type ActionUserInfo = {
-    type: "USER_INFO";
-    user: IUser;
-    adminMode?: boolean;
-}
-
-type Action = ActionUserLogin | ActionUserLogout | ActionUserInfo | ActionUserTokenRefresh;
-
-export interface IUsersState {
-    user: IUser;
-    adminMode: boolean;
-    authToken: string;
-    tokenRefreshPing: number;
-    authenticated?: boolean;
-    dispatch: (action: Action) => void,
-}
-
-const localStorageKey: string = "authToken";
-const authTokenFromLocalStorage = localStorage.getItem(localStorageKey) ? String(localStorage.getItem(localStorageKey)) : "";
-Axios.defaults.headers.common['Authorization'] = authTokenFromLocalStorage;
-
-// INITIAL STATE FOR MENU CONTEXT
-let initialState: IUsersState = {
-    user: {
-        _hid: "",
-        username: "",
-        realName: "",
-        email: "",
-        language: "en",
-        password: "",
-        roles: [],
-    },
-    adminMode: false,
-    authToken:  authTokenFromLocalStorage,
-    tokenRefreshPing: 0,
-    dispatch: () => {},
+const initialUser: IUser = {
+    _hid: "",
+    username: "",
+    realName: "",
+    email: "",
+    language: "en",
+    password: "",
+    roles: [],
 };
 
-let UsersContext = React.createContext(initialState);
+/** Current user object */
+export const userAtom = atom<IUser>(initialUser);
+userAtom.debugLabel = 'User';
 
-const UsersContextProvider = (props: {children: React.ReactNode}) => {
-    const queryClient = useQueryClient();
+/** Whether the user is authenticated */
+export const authenticatedAtom = atom(false);
+authenticatedAtom.debugLabel = 'User:authenticated';
 
-    // CONTEXT REDUCER
-    let reducer = (state: IUsersState , action: Action) => {
-        let newState = produce<IUsersState>(state, draft => {
+/** Whether admin mode is active */
+export const adminModeAtom = atom(false);
+adminModeAtom.debugLabel = 'User:adminMode';
 
-            switch (action.type) {
-                case "USER_LOGIN":
-                    draft.authToken = action.authToken;
-                    draft.authenticated = true;
-    
-                    // Sets the Authorization header to every axios request by default
-                    Axios.defaults.headers.common['Authorization'] = action.authToken;
-                    break;
+/** Mark user as authenticated */
+export const loginAtom = atom(null, (_get, set) => {
+    set(authenticatedAtom, true);
+});
+loginAtom.debugLabel = 'User:login';
 
-                case "USER_TOKEN_REFRESH":
-                    draft.tokenRefreshPing++;
-                    break;
-    
-                case "USER_LOGOUT":
-                    axios.post(`${Config.backend_uri}/users/logout`, {});
-                    draft.authToken = "";
-                    draft.authenticated = false;
-                    draft.user = initialState.user;
-    
-                    // Unset the Authorization header to every axios request
-                    if (Axios?.defaults?.headers?.common) {
-                        Axios.defaults.headers.common['Authorization'] = false;
-                    }
+/** Logout: clear state + call backend + remove auth header */
+export const logoutAtom = atom(null, (_get, set) => {
+    axios.post(`${Config.backend_uri}/users/logout`, {});
+    set(authenticatedAtom, false);
+    set(userAtom, initialUser);
+    if (Axios?.defaults?.headers?.common) {
+        Axios.defaults.headers.common['Authorization'] = false;
+    }
+});
+logoutAtom.debugLabel = 'User:logout';
 
-                    // Clear caches to prevent unallowed access
-                    queryClient.clear();
-                    break;
-    
-                case "USER_INFO":
-                    draft.user = action.user;
-                    draft.adminMode = action.adminMode ? action.adminMode : false;
-                    break;
-            }
-
-        });
-        
-        return newState;
-    };
-
-    let [state, dispatch] = React.useReducer(reducer, initialState);
-    let value = { ...state, dispatch };
-
-    return (
-      <UsersContext.Provider value={value}> {props.children} </UsersContext.Provider>
-    );
-  };
-  
-  let UserContextConsumer = UsersContext.Consumer;
-  
-  export { UsersContext, UsersContextProvider, UserContextConsumer };
+/** Set user info and admin mode */
+export const setUserInfoAtom = atom(null, (_get, set, payload: { user: IUser; adminMode?: boolean }) => {
+    set(userAtom, payload.user);
+    set(adminModeAtom, payload.adminMode ?? false);
+});
+setUserInfoAtom.debugLabel = 'User:setInfo';

@@ -1,17 +1,19 @@
-import MongoAdapter from '../../adapters/MongoAdapter';
-import ContentSchema from '../content/ContentSchema';
-import ContentService from '../content/ContentService';
-import { IValues } from '../fields/BaseCollection';
-import { ValidationMode } from '../schemas/ISchema';
-import FilterService from '../filters/FilterService';
-import Role, { IRole } from './Role';
-import User, { IUser } from './User';
-import * as  jwt from "jsonwebtoken";
-import * as Configs from '../../serverconfig';
-import HerpId from '../utils/idProvider/IdProvider';
+import type { IValues } from '../fields/BaseCollection.js';
+import type { IRole } from './Role.js';
+import type { IUser } from './User.js';
+import MongoAdapter from '../../adapters/MongoAdapter.js';
+import ContentSchema from '../content/ContentSchema.js';
+import ContentService from '../content/ContentService.js';
+import { ValidationMode } from '../schemas/ISchema.js';
+import FilterService from '../filters/FilterService.js';
+import Role from './Role.js';
+import User from './User.js';
+import jwt from "jsonwebtoken";
+import * as Configs from '../../serverconfig/index.js';;
 import { addSeconds } from "date-fns";
-import * as Bcrypt from "bcryptjs";
-import { isString } from 'lodash';
+import Bcrypt from "bcryptjs";
+import _ from 'lodash';
+import crypto from 'crypto';
 
 const userCollectionName = 'system__users';
 const rolesCollectionName = 'system__roles';
@@ -62,7 +64,7 @@ class UserService {
 
     async getUserByEmail(email: string): Promise<User> {
         // User fetched from mongodb
-        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({email: {$eq: email}});
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
         const mongoDbResults: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
 
         if (mongoDbResults.length !== 1) {
@@ -168,12 +170,13 @@ class UserService {
                                 ? Configs.getServerConfigs().jwtRefreshExpiration
                                 :8 * 60 * 60; // limit a session to 8 hours
 
-        const refreshToken = jwt.sign({id: user.id.toString()}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
+        const refreshToken = jwt.sign({id: user.id.toString(), jti: crypto.randomUUID()}, Configs.getServerConfigs().jwtSecret, {expiresIn: refreshExpiry});
         const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
 
+        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
         const device = this._userDevicesSchema.build({
-            device: deviceName, 
-            refreshToken, 
+            device: deviceName,
+            refreshToken: refreshTokenDigest,
             expires: addSeconds(new Date(), refreshExpiry),
             createdBy: user.values, 
             updatedBy: user.values, 
@@ -185,7 +188,7 @@ class UserService {
         await ContentService.getInstance().create(device);
         
         // Remove all expired logins and deleted ones
-        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({deleted: {$eq: true}}));
+        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {deleted: {$eq: true}}} ));
         
         return {accessToken, refreshToken};
     }
@@ -194,7 +197,7 @@ class UserService {
         const {user, refreshToken} = data;
 
         // remove expired tokens
-        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({expires: {$lt: new Date()}}));
+        await MongoAdapter.getInstance().deleteDocumentHard(this._userDevicesSchema.name.replace("Content__", ""), FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {expires: {$lt: new Date()}}} ));
 
         // verify
         try {
@@ -204,17 +207,19 @@ class UserService {
         }
 
         // check refreshToken against whitelist
+        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
+        const userFilter = FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}});
         const availableToken = await MongoAdapter
             .getInstance()
             .findDocuments(
-                this._userDevicesSchema.name.replace("Content__", ""), 
-                this._userDevicesSchema, 
+                this._userDevicesSchema.name.replace("Content__", ""),
+                this._userDevicesSchema,
                 {
-                    filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({createdBy: {$eq: user._hid.toString()}})
+                    filter: userFilter,
                 });
 
         for (const token of availableToken) {
-            if (token?.refreshToken && isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshTokenDigest, token.refreshToken)) {
                 const accessToken = jwt.sign({id: user.id.toString(), access: true}, Configs.getServerConfigs().jwtSecret, {expiresIn: Configs.getServerConfigs().jwtAccessExpiration});
                 return {accessToken, refreshToken};
             }
@@ -225,17 +230,18 @@ class UserService {
         const {user, refreshToken} = data;
 
         // check refreshToken against whitelist
+        const refreshTokenDigest = crypto.createHash('sha256').update(refreshToken).digest('hex');
         const availableToken = await MongoAdapter
         .getInstance()
         .findDocuments(
-            this._userDevicesSchema.name.replace("Content__", ""), 
-            this._userDevicesSchema, 
+            this._userDevicesSchema.name.replace("Content__", ""),
+            this._userDevicesSchema,
             {
-                filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({createdBy: {$eq: user._hid.toString()}})
+                filter: FilterService.getInstance().getFilterSchema(this._userDevicesSchema).build({fields: {createdBy: {$eq: user._hid.toString()}}})
             });
 
         for (const token of availableToken) {
-            if (token?.refreshToken && isString(token.refreshToken) && Bcrypt.compareSync(refreshToken, token.refreshToken)) {
+            if (token?.refreshToken && _.isString(token.refreshToken) && Bcrypt.compareSync(refreshTokenDigest, token.refreshToken)) {
 
                 // remove expired tokens
                 await MongoAdapter

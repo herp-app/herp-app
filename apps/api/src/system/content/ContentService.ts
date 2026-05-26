@@ -1,21 +1,23 @@
-import MongoAdapter from "../../adapters/MongoAdapter";
-import { IBundle } from "../bundles/Bundle";
-import BundleService from "../bundles/BundleService";
-import Entity, { IEntityPopulated } from "../entities/Entity";
-import EntityService from "../entities/EntityService";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchemaValidationOptions, ValidationMode } from "../schemas/ISchema";
-import { populateByLevel } from "../schemas/SchemaUtils";
-import Filter from "../filters/Filter";
-import { consoleLog, isOfType } from "../utils/helper";
-import HerpId from "../utils/idProvider/IdProvider";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import Content  from "./Content";
-import ContentSchema from "./ContentSchema";
-import { Populate } from "../schemas/Population";
-import SchemaService from "../schemas/SchemaService";
-import SchemaCache from "../schemas/SchemaCache";
-
+import type { IBundle } from "../bundles/Bundle.js";
+import type { IEntityPopulated } from "../entities/Entity.js";
+import type { ISchemaValidationOptions } from "../schemas/ISchema.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import type { Populate } from "../schemas/Population.js";
+import { ValidationMode } from "../schemas/ISchema.js";
+import MongoAdapter from "../../adapters/MongoAdapter.js";
+import BundleService from "../bundles/BundleService.js";
+import Entity from "../entities/Entity.js";
+import EntityService from "../entities/EntityService.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import { populateByLevel } from "../schemas/SchemaUtils.js";
+import Filter from "../filters/Filter.js";
+import { consoleLog, isOfType } from "../utils/helper.js";
+import EventLogService from "../eventLogs/EventLogService.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import Content  from "./Content.js";
+import ContentSchema from "./ContentSchema.js";
+import SchemaService from "../schemas/SchemaService.js";
+import SchemaCache from "../schemas/SchemaCache.js";
 
 /**
  * Service singleton to work with content
@@ -65,8 +67,14 @@ class ContentService {
         if (!bundle) {
             throw new Error(`Error: Wrong data! Bundle ${bundleId} does not exist.`);
         }
+
+        const schema = this._contentSchemas.find(currentSchema => currentSchema.bundle === bundle.name && currentSchema.entity === entity);
+
+        if (!schema) {
+            throw new Error(`Error: Wrong data! Schema with Bundle ${bundleId} and Entity ${entity} does not exist.`);
+        }
         
-        return this._contentSchemas.find(currentSchema => currentSchema.bundle === bundle.name && currentSchema.entity === entity);
+        return schema;
     }
 
     private _getCollectionName(bundleId: string | ReferenceValue<"Bundle">, entity: string): string {
@@ -107,16 +115,9 @@ class ContentService {
      * @memberof ContentService
      */
     async create(data: Content): Promise<Content> {
-        const schema = this._getSchema(data.bundle, data.entity);
+        await MongoAdapter.getInstance().createDocument(this._getCollectionName(data.bundle, data.entity), data);
 
-        if (schema) {
-            const content = schema.build(data.values);  // No SaveLoad here because the freshly created content has to be valid strict!
-            await MongoAdapter.getInstance().createDocument(this._getCollectionName(data.bundle, data.entity), content);
-
-            return content;
-        } else {
-            throw new Error("Schema not found");
-        }
+        return data;
     }
 
 
@@ -191,19 +192,36 @@ class ContentService {
      * @return {*}  {Content}
      * @memberof ContentService
      */
+    static readonly DEFAULT_LIMIT = 100;
+
     async get(
-        bundle: string, 
-        entity: string, 
-        args?: { 
-            limit?: number; 
-            skip?: number; 
-            sort?: IListSort; 
+        bundle: string,
+        entity: string,
+        args?: {
+            limit?: number;
+            skip?: number;
+            sort?: IListSort;
             filter?: Filter,
             validationOptions?: ISchemaValidationOptions,
             populate?: Populate,
     }): Promise<IListResponse<Content>> {
         const schema = this._getSchema(bundle, entity);
-        const contents = await MongoAdapter.getInstance().findDocuments(this._getCollectionName(bundle, entity), schema, {...args, sort: {...args?.sort ? args.sort : {updatedAt: -1}}});
+
+        // Apply default limit. Use limit: 0 to explicitly bypass.
+        let limit = args?.limit;
+        if (limit === 0) {
+            EventLogService.getInstance().emit({
+                source: ["system", "content", bundle, entity],
+                action: "warning",
+                name: "content:unlimited-query",
+                payload: { message: `Unlimited query on "${bundle}/${entity}" — this is not best practice and may cause performance issues.`, trace: new Error().stack },
+            });
+            limit = undefined;
+        } else if (!limit || limit < 0) {
+            limit = ContentService.DEFAULT_LIMIT;
+        }
+
+        const contents = await MongoAdapter.getInstance().findDocuments(this._getCollectionName(bundle, entity), schema, {...args, limit, sort: {...args?.sort ? args.sort : {updatedAt: -1}}});
         const length = await MongoAdapter.getInstance().countDocuments(this._getCollectionName(bundle, entity), schema, args?.filter);
         const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
         const schemaCache = new SchemaCache();
@@ -211,7 +229,7 @@ class ContentService {
             data: contents.map(content => schema.build(content, undefined, {...validationOptions, schemaCache})),
             length,
         };
-        
+
         return outputs;
     }
 

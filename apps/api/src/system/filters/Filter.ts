@@ -1,23 +1,13 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { deepOmit } from "../utils/helper";
-import FilterSchema from "./FilterSchema";
+import type { FilterType, IFilter as IFilterBase, IValuesFilter } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import { deepOmit } from "../utils/helper.js";
+import FilterSchema from "./FilterSchema.js";
 
-type FilterType<T> = {
-    $in?: Array<T>,
-    $eq?: T,
-    $ne?: T,
-    $regex?: T,
-    $gt?: T,
-    $lt?: T,
-    $gte?: T,
-    $lte?: T,
-    $exists?: boolean,
-    $not?: FilterType<T>,
-};
 
-export type IFilter<T extends IValues = IValues> = {
-    [Property in keyof T]?: FilterType<T[Property]>;
-};
+export interface IFilter<T extends MakeHidOptional<IValuesFilter> = MakeHidOptional<IValuesFilter>> extends OverrideKeys<IFilterBase, {}> {
+    fields: {[Property in keyof T]?: FilterType<T[Property]>};
+}
 
 /**
  * An entity that contains data and the schema
@@ -30,8 +20,8 @@ export default class Filter extends BaseCollection {
 
     public readonly language: string;
     
-    protected _schema: FilterSchema;
-    protected _values: IFilter;
+    declare protected _schema: FilterSchema;
+    declare protected _values: IFilter;
     public get values(): IFilter {
         return this._values;
     }
@@ -47,8 +37,8 @@ export default class Filter extends BaseCollection {
     }
 
     getValuesSave(): IFilter {
-        const output = super.getValuesSave();
+        const output = deepOmit(super.getValuesSave(), ["_hid"]) as IFilter;
 
-        return deepOmit(output, ["_hid"]) as IFilter;
+        return {fields: {}, ...output};
     }
 }

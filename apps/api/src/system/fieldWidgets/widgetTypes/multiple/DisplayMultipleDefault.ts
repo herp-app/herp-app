@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayMultipleDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6283a677b7f8f87363a48597",
@@ -10,9 +10,12 @@ const DisplayMultipleDefault: IFieldWidgetType = {
     name: "multipleDefaultDisplay",
     label: "Multiple Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         hideItemsLabel: {
-            ...widgetPreset.hideLabel,
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            optional: true,
             name: "hideItemsLabel",
             label: "Hide Items Label",
         },

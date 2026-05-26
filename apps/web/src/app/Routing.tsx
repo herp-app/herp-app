@@ -1,25 +1,23 @@
-import { Routes, Route } from "react-router-dom";
 import { CircularProgress } from '@mui/material';
-import HomeSection from '../sections/user/HomeSection';
 import ComponentSelector from './ComponentSelector';
-import AdminSection from "../sections/admin/AdminSection";
-import { useMenuState } from "../components/menus/MenuContext";
+import { useAtomValue } from "jotai";
+import { menusAtom } from "../components/menus/MenuContext";
 
+/**
+ * Per-tab content router. Each tab renders its content via ComponentSelector,
+ * which decides what to show based on the tab's own DataContext action.
+ *
+ * URL-based routing is handled by RouteActionMapper which syncs URL <-> active tab's navStack.
+ * Special pages (Admin, Logs, Profile) are now menu-driven via `action.custom` identifiers.
+ */
 const Routing = () => {
-    const {menus} = useMenuState();
+    const menus = useAtomValue(menusAtom);
 
     if (!menus) {
         return <CircularProgress size={60} />;
     }
 
-    return <Routes>
-        <Route path="/" element={<HomeSection />} />
-        <Route path="/admin" element={<AdminSection />} />
-        <Route path="/*" element={<><ComponentSelector /></>} />
-    </Routes>;
-    
-    
-
+    return <ComponentSelector />;
 };
 
 export default Routing;

@@ -1,11 +1,8 @@
-import {  InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
-import { ISchema } from '../../../ISchema';
-import { useFormDispatch } from '../../../../forms/formContext/FormContext';
-import { IField, IFieldsInputWidgetProps, IFieldWidget } from "../../../IFields";
-import T,  { t } from '../../../../translation/Translation';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
+import type { IField, IFieldBlock, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import { InputAdornment, FormControl, FormLabel, FormGroup, FormHelperText, Box } from '@mui/material';
+import { useFormActions } from '../../../../forms/formContext/FormContext';
+import T,  { useT } from '../../../../translation/Translation';
 import { useMemo } from 'react';
-import { IValues } from '../../../../../app/IApp';
 import { getOverrides } from '../../../FieldUtils';
 import FieldMultipleBlockDefaultItem from './FieldMultipleBlockDefaultItem';
 import FieldMultipleBlockDefaultSelector from './FieldMultipleBlockDefaultSelector';
@@ -13,7 +10,6 @@ import { Masonry } from '@mui/lab';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import defaultValuesFromSchema from '../../../../../utils/defaultValuesFromSchema';
 import { isOfType } from '../../../../../utils/helper';
-import { IFieldBlock } from '../../../types/IFieldBlock';
 
 interface IFieldMultipleBlockDefaultConfiguration extends IValues {
     columns?: number;
@@ -21,9 +17,10 @@ interface IFieldMultipleBlockDefaultConfiguration extends IValues {
 }
 
 export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProps<Array<IValues>, IFieldMultiple, IFieldWidget<IFieldMultipleBlockDefaultConfiguration>>) {
+    const t = useT();
     const { field, path, value, schemaPath, error, errorShow, overrides, widget } = props;
     const numberOfElements = useMemo(() => value ? value.length : 0, [value]);
-    const setForm = useFormDispatch();
+    const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
 
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
@@ -39,31 +36,25 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
     const columns = widget?.configuration?.columns ? widget.configuration.columns : 1;
 
     const addBlock = (selectedBlock: string) => {
-        setForm({
-            type: "ADD_VALUE_TO_MULTIPLE",
-                schemaPath: schemaPath,
-                fieldPath: [...path],
-                source: "local",
-        });
+        formActions.addValueToMultiple({ schemaPath, fieldPath: [...path] });
 
-        setForm({
-            type: "SET_BLOCK",
-                fieldPath: [...path, Object.keys(multipleSchema).length.toString()],
-                source: "local",
-                selectedKey: selectedBlock,
+        formActions.setBlock({
+            fieldPath: [...path, Object.keys(multipleSchema).length.toString()],
+            selectedKey: selectedBlock,
         });
 
         let itemField = field.items;
         if (isOfType<IFieldBlock>(itemField, "fieldType", "block")) {
-            const defaultBlockValues = defaultValuesFromSchema({default: itemField.fields[selectedBlock]} as ISchema);
-            setForm({
-                type: "SET_VALUE",
-                fieldPath: [...path, Object.keys(multipleSchema).length.toString(), selectedBlock],
-                source: "local",
-                value: defaultBlockValues.default,
-            })
+            const blockField = itemField.fields?.[selectedBlock];
+            if (blockField && typeof blockField === 'object') {
+                const defaultBlockValues = defaultValuesFromSchema({default: blockField} as ISchema);
+                formActions.setValue({
+                    fieldPath: [...path, Object.keys(multipleSchema).length.toString(), selectedBlock],
+                    value: defaultBlockValues.default,
+                });
+            }
         }
-    }
+    };
 
     const multipleSchema = useMemo<ISchema>(() => {
         let newMultipleSchema: ISchema = {}; 
@@ -100,13 +91,16 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
                     >
                         <Masonry columns={columns} spacing={2}>
                             {Object.keys(multipleSchema).map(indexNumber => {
+                                const itemField = multipleSchema[indexNumber];
+                                if (!itemField || typeof itemField !== 'object') return null;
                                 const pathOfItem = [...path, indexNumber].join(".");
+                                const blockSchema = (itemField as IField & { fields?: ISchema }).fields ?? {};
 
                                 return <Box
                                     key={indexNumber}
                                 >
-                                    <FieldMultipleBlockDefaultItem 
-                                        blockSchema={multipleSchema[indexNumber].fields as ISchema}
+                                    <FieldMultipleBlockDefaultItem
+                                        blockSchema={blockSchema}
                                         pathOfItem={pathOfItem}
                                         overrides={overrides}
                                         field={field}

@@ -1,9 +1,8 @@
-import { ISchema } from "../fields/ISchema";
-import { IField } from "../fields/IFields";
+import type { IField, IFormState, ISchema } from "herp-types";
 import * as Yup from "yup";
 import { ObjectSchema } from "yup";
-import { FormValidationModes, IFormState } from "./IForm";
 import { getHid } from "../../utils/helper";
+import { FormValidationModes } from "herp-types";
 
 type FieldValidationOptions = {
     forceOptional?: boolean; 
@@ -68,6 +67,10 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         schema = arraySchema;
     }
 
+    if (field.fieldType === "keyValue") {
+        schema = Yup.object();
+    }
+
     if (field.fieldType === "boolean") {
         schema = Yup.boolean();
     }
@@ -81,7 +84,6 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
     }
 
     if (field.fieldType === "password") {
-        console.log("Password Validation", options);
         if (options?.mode && options.mode === FormValidationModes.edit) {
             return Yup.string().optional();
         }

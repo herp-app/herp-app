@@ -1,15 +1,20 @@
 import React from 'react';
 import CssBaseline from '@mui/material/CssBaseline';
 import Drawer from '@mui/material/Drawer';
-import MuiAppBar, { AppBarProps as MuiAppBarProps } from '@mui/material/AppBar';
+import type { AppBarProps as MuiAppBarProps } from '@mui/material/AppBar';
+import MuiAppBar from '@mui/material/AppBar';
 import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
+//@ts-ignore
 import logo from '../assets/logo.svg';
-import { useAppDispatch, useAppState } from './AppContext';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { menuUiAtom, setMenuWidthAtom } from './AppContext';
+import { serverAvailabilityAtom, SERVER_BAR_HEIGHT } from '../components/serverAvailability/ServerAvailabilityContext';
 import DrawerResizeDragger from './DrawerResizeDragger';
 import { Box, GlobalStyles, Link } from '@mui/material';
 import { styled } from '@mui/material/styles';
 import { useNavigate } from 'react-router-dom';
+import SplitContainer from './tabs/SplitContainer';
 
 const toolbarHeight = 60;
 
@@ -18,7 +23,6 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
     drawerWidth: number;
   }>(({ theme, open, drawerWidth }) => ({
     flexGrow: 1,
-    marginTop: toolbarHeight ,
     marginLeft: `-${drawerWidth}px`,
     ...(open && {
       transition: theme.transitions.create('margin', {
@@ -26,7 +30,6 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
         duration: theme.transitions.duration.enteringScreen,
       }),
       marginLeft: 0,
-      height: `calc(100vh - ${toolbarHeight}px)`,
     }),
   }));
 
@@ -48,18 +51,19 @@ const Main = styled('main', { shouldForwardProp: (prop) => prop !== 'open' && pr
 
 
 type AppLayoutProps = {
-    content: React.ReactElement;
     menuPrimary: React.ReactElement;
     barRight?: React.ReactElement;
     barLeft?: React.ReactElement;
 };
 
 export default function AppLayout(props: AppLayoutProps) {
-    const appState = useAppState();
-    const appDispatch = useAppDispatch();
-    const menuWidth = appState.ui.menuWidth ? appState.ui.menuWidth : 300;
+    const menuUi = useAtomValue(menuUiAtom);
+    const setMenuWidth = useSetAtom(setMenuWidthAtom);
+    const { available } = useAtomValue(serverAvailabilityAtom);
+    const barOffset = available ? 0 : SERVER_BAR_HEIGHT;
+    const menuWidth = menuUi.menuWidth ? menuUi.menuWidth : 300;
     const open = true;
-    const { content, menuPrimary, barRight, barLeft } = props;
+    const { menuPrimary, barRight, barLeft } = props;
     const navigate = useNavigate();
 
     return (
@@ -93,9 +97,10 @@ export default function AppLayout(props: AppLayoutProps) {
                 }
              })} />
 
-            <AppBar 
-                position="fixed" 
+            <AppBar
+                position="fixed"
                 open={open}
+                sx={{ top: barOffset }}
             >
                 <Toolbar
                     sx={{
@@ -147,10 +152,10 @@ export default function AppLayout(props: AppLayoutProps) {
                     '& .MuiDrawer-paper': {
                         width: menuWidth,
                         boxSizing: 'border-box',
-                        overflowY: appState.ui.menuMode === "icon" ? "visible" : "auto"
+                        overflowY: menuUi.menuMode === "icon" ? "visible" : "auto"
                     },
                     '& .MuiPaper-root': {
-                        mt: toolbarHeight + "px",
+                        mt: (toolbarHeight + barOffset) + "px",
                     },
                     position: "relative",
                 }}
@@ -161,13 +166,13 @@ export default function AppLayout(props: AppLayoutProps) {
                 <DrawerResizeDragger 
                     position="right" 
                     drawerWidth={menuWidth}
-                    onChange={(width) => appDispatch({type: "APP_SET_MENU_WIDTH", width})}
+                    onChange={(width) => setMenuWidth(width)}
                 />
                 {menuPrimary}
             </Drawer>
 
-            <Main open drawerWidth={500}>
-                {content}
+            <Main open drawerWidth={500} sx={{ marginTop: `${toolbarHeight + barOffset}px`, height: `calc(100vh - ${toolbarHeight + barOffset}px)`, overflow: "hidden", minWidth: 0 }}>
+                <SplitContainer />
             </Main>
         </Box>
     );

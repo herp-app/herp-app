@@ -1,13 +1,14 @@
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import { ISchema, ValidationMode } from '../../../../../schemas/ISchema';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import BaseCollection from '../../../../../fields/BaseCollection';
-import { IFieldReference } from '../../../../../fields/fields/FieldReference';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
-import { IContent } from '../../../../../content/Content';
-import ContentService from '../../../../../content/ContentService';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { IFieldReference } from '../../../../../fields/fields/FieldReference.js';
+import type { IContent } from '../../../../../content/Content.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import { ValidationMode } from '../../../../../schemas/ISchema.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import BaseCollection from '../../../../../fields/BaseCollection.js';
+import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import ContentService from '../../../../../content/ContentService.js';
 
 /**
  * NodeType for change content inside a form collaboration
@@ -17,8 +18,8 @@ import ContentService from '../../../../../content/ContentService';
  * @extends {NodeType}
  */
 export default class ContentUpdateNode extends NodeType {
-    static metaDataSchema: INodeTypeMeta = {
-        _hid: 'nodeTypeMeta.636506b296ab2e13399d3f84',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.636506b296ab2e13399d3f84',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'ContentUpdateNode',
@@ -34,21 +35,19 @@ export default class ContentUpdateNode extends NodeType {
                 reference: { type: 'Entity' },
             } as IFieldReference,
         },
-        inputs: {
-            content: {
-                data: {
-                    type: 'field',
-                    fieldType: 'unknown',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
-                    optional: true,
-                } as IFieldUnknown,
-            } as ISchema,
+        staticInputs: {
+            data: {
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'input',
+                label: 'input',
+                optional: true,
+            } as IFieldUnknown,
         },
     };
 
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(ContentUpdateNode.metaDataSchema);
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(ContentUpdateNode.meta);
 
     public async onInit(): Promise<void> {
         

@@ -1,56 +1,97 @@
+import type { DisplayLabelMode, IDisplay, IEntity, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { Skeleton } from '@mui/material';
 import { useEffect, useState } from 'react';
-import { IValues } from '../../../../app/IApp';
 import { getHid } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import useContentById from '../../../../utils/useContentById';
-import { useDisplayState } from '../../../displays/DisplayContext';
+import { useAtomValue } from 'jotai';
+import { displayStateAtom } from '../../../displays/DisplayContext';
 import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
-import { IDisplay } from '../../../displays/IDisplay';
-import { IEntity } from '../../../forms/IForm';
-import T from '../../../translation/Translation';
-import { IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { ISchema } from '../../ISchema';
-import { IFieldReference } from '../../types/IFieldReference';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldReferenceDisplayWidgetConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
     display?: IDisplay;
 }
 
 function FieldReferenceContent(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const [reference, setReference] = useState<IValues | undefined >(typeof value === "string" ? undefined : value);
-    // const variant = widget?.configuration.variant ? widget.configuration.variant : "default";
-    const [, bundle, entityName] = field.reference.type.split("__");
-    const { data: entity} = useConfiguration<IEntity>(`/entities/${bundle}/${entityName}`);
-    const {data: content} = useContentById(value && typeof value === "string" ? getHid(value) : undefined, undefined, {staleTime: 1000 * 60 * 5});
-    const { layouts } = useDisplayState();
+    const [reference, setReference] = useState<IValues | undefined>(typeof value === 'string' ? undefined : value);
+    const [, bundle, entityName] = field.reference.type.split('__');
+    const { data: entity } = useConfiguration<IEntity>(`/entities/${bundle}/${entityName}`);
+    const { data: content } = useContentById(value && typeof value === 'string' ? getHid(value) : undefined, undefined, { staleTime: 1000 * 60 * 5 });
+    const { layouts: ambientLayouts } = useAtomValue(displayStateAtom);
+    // Prefer the layouts of the display chosen in THIS widget's config —
+    // that's the whole point of the "Display Content" widget. The
+    // surrounding `displayStateAtom` is only used as a fallback when no
+    // widget-level display was picked (e.g. inside a parent display that
+    // wants child fields to follow its own layout).
+    //
+    // `widget.configuration.display` carries two possible shapes:
+    //   - hid string  → freshly picked in the widget config form; we have
+    //                   to fetch the Display doc to read its layouts.
+    //   - embedded IDisplay object → already populated by the backend on
+    //                   widget save/load; read layouts directly.
+    const configuredDisplay = widget?.configuration?.display;
+    const configuredDisplayHid = typeof configuredDisplay === 'string'
+        ? configuredDisplay
+        : (configuredDisplay && typeof configuredDisplay === 'object'
+            ? String((configuredDisplay as { _hid?: unknown })._hid ?? '')
+            : '');
+    const embeddedLayouts = configuredDisplay && typeof configuredDisplay === 'object'
+        ? (configuredDisplay as { layouts?: typeof ambientLayouts }).layouts
+        : undefined;
+    // Skip the fetch when we already have the populated object's layouts.
+    const { data: fetchedDisplay } = useConfiguration<IDisplay>(
+        configuredDisplayHid && !embeddedLayouts
+            ? `/displays/${configuredDisplayHid}`
+            : undefined,
+    );
+    const configuredLayouts = embeddedLayouts ?? fetchedDisplay?.layouts;
+    const layouts = configuredLayouts ?? ambientLayouts;
+    const labelMode = resolveDisplayLabel(widget, display);
 
-    // Reset reference when value changes from outside but is populated
     useEffect(() => {
-        if (value && typeof value !== "string" && value !== reference) setReference(value);
+        if (value && typeof value !== 'string' && value !== reference) setReference(value);
     }, [value, setReference, reference]);
 
-    // Reset reference when content is changed
     useEffect(() => {
         if (content && content !== reference) setReference(content);
     }, [content, setReference, reference]);
 
-    if (!value) {
-        return null;
+    const hasValue = !!value;
+
+    if (hasValue && (!entity || !reference)) {
+        return <Skeleton width="100%" height={140} />;
     }
 
-    if (!entity || !reference) {
-        return <Skeleton width="100%" height={140}/>;
-    }
-
-    return <div>
-        <HtmlComment text="Display Widget: FieldReferenceContent " />
-        {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <><T>{field.label}</T>: </>}
-        <DisplayFieldsLayer schema={entity.fields as ISchema} values={reference} layouts={layouts} layoutElementId={field._hid} />
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldReferenceContent " />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                {hasValue && entity && reference && (
+                    <DisplayFieldsLayer
+                        schema={entity.fields as ISchema}
+                        values={reference}
+                        layouts={layouts}
+                        // Don't restrict by `field._hid` here: when the
+                        // chosen Display is being used to render the
+                        // referenced content, the display's *main*
+                        // layout (the entry with no `for`) is what
+                        // governs which fields show. Passing the host
+                        // field's hid as `layoutElementId` makes the
+                        // Layout matcher look for a per-element config
+                        // that doesn't exist, fall through, and render
+                        // every entity field — the bug you saw with
+                        // "Website Reference Display" dumping the full
+                        // schema instead of its two configured slots.
+                        layoutElementId={undefined}
+                    />
+                )}
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldReferenceContent;

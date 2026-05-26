@@ -1,18 +1,20 @@
-import * as _ from 'lodash';
-import Job, { IJob } from './Job';
-
-import { IValues } from '../../fields/BaseCollection';
-import Schema from '../../schemas/Schema';
-import FieldString, { IFieldString } from '../../fields/fields/FieldString';
-import FieldNumber from '../../fields/fields/FieldNumber';
-import FieldEnumeration, { IFieldEnumeration } from '../../fields/fields/FieldEnumeration';
-import FieldDate from '../../fields/fields/FieldDate';
-import FieldMultiple from '../../fields/fields/FieldMultiple';
-import FieldDocument, { IFieldDocument } from '../../fields/fields/FieldDocument';
-import FieldReference from '../../fields/fields/FieldReference';
-import SystemConfigurationService from '../../configurations/SystemConfigurationService';
-import FieldService from '../../fields/FieldService';
-import { IFieldUnknown } from '../../fields/fields/FieldUnknown';
+import type { IJob } from './Job.js';
+import type { IValues } from '../../fields/BaseCollection.js';
+import type { IFieldString } from '../../fields/fields/FieldString.js';
+import type { IFieldEnumeration } from '../../fields/fields/FieldEnumeration.js';
+import type { IFieldDocument } from '../../fields/fields/FieldDocument.js';
+import type { IFieldUnknown } from '../../fields/fields/FieldUnknown.js';
+import _ from 'lodash';
+import Job from './Job.js';
+import Schema from '../../schemas/Schema.js';
+import FieldString from '../../fields/fields/FieldString.js';
+import FieldNumber from '../../fields/fields/FieldNumber.js';
+import FieldEnumeration from '../../fields/fields/FieldEnumeration.js';
+import FieldDate from '../../fields/fields/FieldDate.js';
+import FieldMultiple from '../../fields/fields/FieldMultiple.js';
+import FieldReference from '../../fields/fields/FieldReference.js';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
+import FieldService from '../../fields/FieldService.js';
 
 /**
  * A Schema that handles Jobs

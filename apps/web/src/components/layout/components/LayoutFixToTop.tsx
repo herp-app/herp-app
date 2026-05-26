@@ -1,4 +1,3 @@
-import { ILayoutComponentFixToTop } from "../ILayout";
 import { Box } from "@mui/material";
 import { useEffect, useRef, useState } from "react";
 
@@ -23,8 +22,9 @@ const scrollparent = (node: Element): Element =>
 
 
 type Props = {
-    children: React.ReactNode,
-} & ILayoutComponentFixToTop;
+    children: React.ReactNode;
+    enable: boolean;
+};
 
 export default function LayoutFixToTop(props: Props) {
 
@@ -40,9 +40,9 @@ function FixToTop(props: Props) {
     useEffect(() => {
         if (!enable) return;
         if (!elem.current) return;
-        
+
         const scrollContainer = scrollparent(elem.current);
-        
+
         const listener = () => {
             if (!elem.current) return;
 
@@ -74,6 +74,7 @@ function FixToTop(props: Props) {
                     top,
                     width,
                     bottom: 0,
+                    overflowY: "auto",
                 } : {}
             }}
         >

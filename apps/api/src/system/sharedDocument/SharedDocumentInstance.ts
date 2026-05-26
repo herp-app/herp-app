@@ -1,0 +1,279 @@
+import type { IUser } from "../../system/user/User.js";
+import type { IValues } from "../../system/fields/BaseCollection.js";
+import type { IPatchClient, IPatchServer, ISyncDocumentPresent as ISyncDocumentPresentBase, ISyncDocumentServer as ISyncDocumentServerBase, PatchResult } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import Schema from "../../system/schemas/Schema.js";
+import SchemaService from "../../system/schemas/SchemaService.js";
+import SchemaBase from "../../system/schemas/SchemaBase.js";
+import User from "../../system/user/User.js";
+import jsonPatch from "fast-json-patch";
+import { createHash } from "crypto";
+import { stableStringify } from "herp-types/utils";
+import SharedDocumentUser from "./SharedDocumentUser.js";
+import { ValidationMode } from "../../system/schemas/ISchema.js";
+import Permission from "../../system/permissions/Permission.js";
+
+
+export interface ISyncDocumentPresent extends OverrideKeys<ISyncDocumentPresentBase, {
+    user: IUser;
+}> {}
+
+export interface ISyncDocumentServer extends OverrideKeys<ISyncDocumentServerBase, {
+    document: IValues,
+}> {}
+
+
+type DeleteListenerCallback = (room: SharedDocumentInstance) => void;
+
+export default class SharedDocumentInstance<D extends IValues = IValues, U extends SharedDocumentUser = SharedDocumentUser<D>> {
+
+    private _schema: SchemaBase;
+    private _name: string;
+    private _document: IValues = {_hid: ""};
+    private _presence: ISyncDocumentPresent[] = [];
+    private _version: number = 0;
+    private _patchHistory: IPatchServer[] = [];
+    private readonly _maxHistory = 100;
+    private _clearPresenceInterval?: NodeJS.Timeout;
+    private _users: Map<string, U> = new Map();
+    private _permissionToChange?: Permission;
+    private _permissionToRead?: Permission;
+    private _onDeleteListener: DeleteListenerCallback[] = [];
+
+   
+    get name() {
+        return this._name;
+    }
+    
+    get version() {
+        return this._version;
+    }
+
+    get document() {
+        return structuredClone(this._document);
+    }
+
+    get patchHistory() {
+        return structuredClone(this._patchHistory);
+    }
+
+    get maxHistory() {
+        return this._maxHistory;
+    }
+
+    get presence() {
+        return this._presence;
+    }
+
+    get permissionToChange() {
+        return this._permissionToChange;
+    }
+
+    get permissionToRead() {
+        return this._permissionToRead;
+    }
+
+    get users() {
+        return this._users;
+    }
+
+    public async setPermissionToChange(permission: Permission) {
+        if (this._permissionToChange) {
+            return;
+        }
+
+        this._permissionToChange = permission;
+
+        for (const [, userDoc] of this._users) {
+            await userDoc.loadPermissions();
+        }
+    }
+
+    public async setPermissionToRead(permission: Permission) {
+        if (this._permissionToRead) {
+            return;
+        }
+
+        this._permissionToRead = permission;
+
+        for (const [, userDoc] of this._users) {
+            await userDoc.loadPermissions();
+        }
+    }
+
+
+    constructor(name: string, schema: Schema | string, private UserDocumentClass: new (main: SharedDocumentInstance, user: User) => U = SharedDocumentUser as new (main: SharedDocumentInstance, user: User) => U) {
+        this._name = name;
+        this._schema = typeof schema === "string" ? SchemaService.getInstance().getSchemaGeneric(schema) : schema;
+        this._clearPresenceInterval = setInterval(() => {
+            this._cleanPresence();
+        }, 4000);
+    }
+
+
+    public setInitialDocument(values: IValues) {
+        if (Object.keys(this._document).length <= 1) { // 1 because of _hid
+            this._document = this._schema.build(values).getValuesSave();
+            this._version = 0;
+
+            for (const [userId, doc] of this._users.entries()) {
+                doc.syncDocument();
+            }
+        }
+    }
+
+    public async join(user: User): Promise<U> {
+        if (this._users.has(user._hid.toString())) {
+            return this._users.get(user._hid.toString());
+        }
+
+        const newUser = this._newUserDoc(user);
+        this._users.set(user._hid.toString(), newUser);
+        await newUser.loadPermissions();
+        newUser.syncDocument();
+        return newUser;
+    }
+
+    private _newUserDoc(user: User): U {
+        return new this.UserDocumentClass(this, user);
+    }
+
+
+    public leave(user: User) {
+        if (this._users.has(user._hid.toString())) {
+            this._users.delete(user._hid.toString());
+            this._removeFromPresence(user);
+        }
+    }
+
+    public delete() {
+        for (const [, user] of this._users) {
+            user.leave();
+        }
+
+        for (const callback of this._onDeleteListener) {
+            callback(this);
+        }
+
+        clearInterval(this._clearPresenceInterval);
+    }
+
+
+
+
+    public patch(patch: IPatchClient, user: User): PatchResult {
+
+        if (patch.fromVersion === this._version) {
+            // check if patch already applied by matching version range
+            if (this._patchHistory.some(p => p.fromVersion === patch.fromVersion && p.toVersion === patch.toVersion)) {
+                return "rejected";
+            }
+
+            // Filter out operations targeting _hid (immutable identifier)
+            patch.operations = patch.operations.filter(op => op.path !== "/_hid");
+
+            if (patch.operations.length === 0) {
+                return "rejected";
+            }
+
+            try {
+                let documentToCheck = this.document;
+                jsonPatch.applyPatch(documentToCheck, patch.operations);
+
+                const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
+
+                const diff = jsonPatch.compare(this._document, doc.getValuesSave());
+
+                this._document = doc.getValuesSave();
+
+                this._patchHistory.push({
+                    operations: diff,
+                    fromVersion: this._version,
+                    toVersion: this._version + 1,
+                    integrityCheck: this._getStateHash(),
+                });
+                this._version++;
+
+                if (this._patchHistory.length > this._maxHistory) {
+                    this._patchHistory.shift();
+                }
+
+                for (const [, userDoc] of this._users.entries()) {
+                    userDoc.applyLatestPatches();
+                }
+
+                return "applied";
+
+            } catch (e) {
+                // patch application or validation errors reject the patch
+                return "rejected";
+            }
+        } else {
+            this._users.get(user._hid.toString())?.syncDocument();
+            return "synced";
+        }
+    }
+
+
+    private _getStateHash(): string {
+        return createHash("sha256").update(stableStringify(this._document)).digest("hex").toString();
+    }
+
+
+    public setPresence(user: User, sendUpdate: boolean = false) {
+        const alreadyPresentIndex = this._presence.findIndex((p) => p.user._hid.toString() === user._hid.toString());
+        
+        if (alreadyPresentIndex < 0) {
+            this._presence.push({
+               user: user.getValuesSave(),
+               lastSeen: new Date(),
+            });
+
+            for (const [, users] of this._users) {
+                users.setPresentUsers(this._presence);
+            }
+        } else {
+            this._presence[alreadyPresentIndex].lastSeen = new Date();
+            if (sendUpdate) {
+                for (const [, users] of this._users) {
+                    users.setPresentUsers(this._presence);
+                }
+            }
+        }
+        
+    }
+
+    private _removeFromPresence(user: User) {
+        const newPresence = this._presence.filter((p) => p.user._hid.toString() !== user._hid.toString());
+        this._presence = newPresence;
+        for (const [userId, users] of this._users) {
+            if (userId === user._hid.toString()) {
+                continue;
+            }
+
+            users.setPresentUsers(newPresence);
+        }
+    }
+
+
+    private _cleanPresence() {
+        const newPresence = this._presence.filter(p => (Date.now() - p.lastSeen.getTime() <= 10 * 1000));
+
+        if (newPresence.length !== this._presence.length) {
+            this._presence = newPresence;
+            for (const [, users] of this._users) {
+                users.setPresentUsers(this._presence);
+            }
+        }
+    }
+
+    public onDelete(callback: DeleteListenerCallback) {
+        this._onDeleteListener.push(callback);
+    }
+
+    public offDelete(callback: DeleteListenerCallback) {
+        this._onDeleteListener = this._onDeleteListener.filter(c => c !== callback);
+    }
+
+
+}

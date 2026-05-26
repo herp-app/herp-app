@@ -1,4 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayStringMarkdown: IFieldWidgetType = {
     _hid: "FieldWidgetType.61e53e157c62f97ffb5b2401",
@@ -9,6 +10,9 @@ const DisplayStringMarkdown: IFieldWidgetType = {
     name: "markdownRenderer",
     label: "Markdown",
    description: "Renders Markdown text in html elements.",
+    configurationSchema: {
+        displayLabel: widgetPreset.displayLabel,
+        variant: widgetPreset.displayVariant,
+    },
 };
-
 export default DisplayStringMarkdown;

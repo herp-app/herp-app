@@ -1,8 +1,9 @@
-import ConfigurationGenerator from '../../../../test/ConfigurationGenerator';
-import TestSetup from '../../../../test/TestSetup';
-import { IValues } from '../BaseCollection';
-import { ValidationMode } from '../../schemas/ISchema';
-import FieldBlock, { IFieldBlock } from './FieldBlock';
+import ConfigurationGenerator from '../../../../test/ConfigurationGenerator.js';
+import TestSetup from '../../../../test/TestSetup.js';
+import type { IValues } from '../BaseCollection.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import FieldBlock from './FieldBlock.js';
+import type { IFieldBlock } from './FieldBlock.js';
 
 describe('FieldBlock Tests', () => {
     const fieldConfiguration: IFieldBlock = {
@@ -41,7 +42,13 @@ describe('FieldBlock Tests', () => {
     it('should validate data', async () => {
         const field = new FieldBlock(fieldConfiguration);
         const valid = field.validate({validationMode: ValidationMode.create}, { headline: 'Click bait title' });
-        expect(valid).toStrictEqual({ _hid: valid["_hid"], headline: 'Click bait title' });
+        expect(valid).toStrictEqual({ headline: 'Click bait title' });
+    });
+
+    it('should validate data and enhance _hid', async () => {
+        const field = new FieldBlock(fieldConfiguration, {generateHid: true});
+        const valid = field.validate({validationMode: ValidationMode.create}, { headline: 'Click bait title' });
+        expect(valid).toHaveProperty("_hid");
     });
 
     it('should validate optional data', async () => {
@@ -62,14 +69,19 @@ describe('FieldBlock Tests', () => {
     });
 
     it('should set default value', async () => {
+        const defaultValue = {
+            _hid: "",
+            field1: "ok",
+        }
+
         const field = new FieldBlock({
             ...fieldConfiguration,
             optional: true,
-            defaultValue: "text",
+            defaultValue: defaultValue,
         });
         const valid = field.validate({validationMode: ValidationMode.create});
 
-        expect(valid).toStrictEqual('text');
+        expect(valid).toStrictEqual(defaultValue);
     });
 
     it('should throw error on invalid data', async () => {
@@ -79,7 +91,7 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, data);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error on empty data', async () => {
@@ -87,7 +99,7 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error if user data of a block is invalid', async () => {
@@ -95,7 +107,7 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, { headline: 2 });
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should throw error when more then one block is selected', async () => {
@@ -103,14 +115,14 @@ describe('FieldBlock Tests', () => {
 
         expect(() => {
             field.validate({validationMode: ValidationMode.create}, { headline: 'hello', text: 'i should only be able to select one D:' });
-        }).toThrowError();
+        }).toThrow();
     });
 
     it('should protect the fields value on update', async () => {
         const field = new FieldBlock(fieldConfiguration);
 
         const value1 = field.validate({validationMode: ValidationMode.create}, { headline: 'My cool Headline' }, { text: 'herp will be the best!' });
-        expect(value1).toStrictEqual({ _hid: value1["_hid"],  headline: 'My cool Headline' });
+        expect(value1).toStrictEqual({ headline: 'My cool Headline' });
 
         const newField = field.protect();
 
@@ -122,7 +134,7 @@ describe('FieldBlock Tests', () => {
         const field = new FieldBlock(fieldConfiguration);
         field.protect();
         const value2 = field.validate({validationMode: ValidationMode.create}, { author: 'Turing' });
-        expect(value2).toStrictEqual({ _hid: value2["_hid"],  author: 'Turing' });
+        expect(value2).toStrictEqual({ author: 'Turing' });
     });
 
 
@@ -180,10 +192,10 @@ describe('FieldBlock Tests', () => {
             const field = new FieldBlock(configuration);
 
             const valid1 = field.validate({validationMode: ValidationMode.create}, {name: "Martin"}) as IValues;
-            expect(valid1).toEqual({_hid: valid1._hid, name: "Martin"});
+            expect(valid1).toEqual({name: "Martin"});
 
             const valid2 = field.validate({validationMode: ValidationMode.create}, {age: 22}) as IValues;
-            expect(valid2).toEqual({_hid: valid2._hid, age: 22});
+            expect(valid2).toEqual({age: 22});
         });
     });
 

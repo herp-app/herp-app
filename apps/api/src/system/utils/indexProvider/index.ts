@@ -1,6 +1,6 @@
-import { IIndex, IIndexStore } from "./IIndex";
-import * as _ from 'lodash';
-import { readYamlFile, writeYamlFile } from "./IndexProviderUtils";
+import type { IIndex, IIndexStore } from "./IIndex.js";
+import _ from 'lodash';
+import { readYamlFile, writeYamlFile } from "./IndexProviderUtils.js";
 
 let indexStore: IIndexStore = {};
 const indexFile: string = "indexes.yml";
@@ -85,8 +85,17 @@ export function indexUp(name: string): IIndex {
     throw Error("Index does not exist");
 }
 
+/**
+ * Returns all registered indexes
+ */
+export function getAllIndexes(): IIndexStore {
+    loadIndexes();
+    return _.cloneDeep(indexStore);
+}
+
 const IndexProvider = {
     getIndex,
+    getAllIndexes,
     registerIndex,
     indexUp,
 };

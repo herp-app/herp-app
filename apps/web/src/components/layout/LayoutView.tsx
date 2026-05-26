@@ -1,0 +1,83 @@
+import type { IElementViewVariant, IView } from 'herp-types';
+import { Box, Grid, Skeleton } from '@mui/material';
+import { useRef } from 'react';
+import { ViewProvider } from '../views/ViewContext';
+import View from '../views/View';
+import useConfiguration from '../../utils/useConfiguration';
+import { getHid, isValidHid } from '../../utils/helper';
+import HtmlComment from '../../utils/HtmlComment';
+import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
+
+/**
+ * Renderer for `slot.element = { view: { viewReference, filterOverride? } }`.
+ * Loads the referenced `IView` document, mounts it under a `ViewProvider` so
+ * its actions / selection state stay scoped to this placement, and renders
+ * the configured viewType (table / kanban / …) via the shared `<View>`
+ * dispatcher.
+ *
+ * `filterOverride` (when set) lands on the ViewProvider's initial `query`
+ * — the same channel the URL / settings layers feed query filters through.
+ *
+ * **Stability invariants** (canvas-editing experience):
+ *   - Only fetch against fully-formed hids (`isValidHid`). Half-typed
+ *     `viewReference` values produce 500s and worse — toggle `viewDoc`
+ *     between defined / undefined, cycling the View subtree's mount state.
+ *   - Hold a `lastGoodRef` so the View stays mounted across re-fetches
+ *     instead of unmounting on every keystroke.
+ */
+export default function LayoutView({ view: variant }: { view: IElementViewVariant }) {
+    const viewHid = typeof variant.viewReference === 'string'
+        ? variant.viewReference
+        : variant.viewReference
+            ? getHid(variant.viewReference)
+            : '';
+    const { data: viewDoc } = useConfiguration<IView>(
+        isValidHid(viewHid) ? `/views/${viewHid}` : undefined,
+    );
+
+    const lastGoodRef = useRef<IView | null>(null);
+    if (viewDoc) lastGoodRef.current = viewDoc;
+    if (!viewHid) lastGoodRef.current = null;
+
+    const showDoc = viewDoc ?? lastGoodRef.current ?? undefined;
+
+    if (!viewHid) return null;
+
+    const marker = <HtmlComment text={`ELEMENT: LayoutView: ${viewHid}`} />;
+
+    if (!showDoc) {
+        return (
+            <Grid container spacing={1}>
+                {marker}
+                {Array.from(Array(6).keys()).map((i) => (
+                    <Grid item xs={4} key={i}>
+                        <Skeleton variant="rectangular" height={28} />
+                    </Grid>
+                ))}
+            </Grid>
+        );
+    }
+
+    const requestPath = `content/${showDoc.entity.bundle}/${showDoc.entity.name}`;
+    const initialQuery = variant.filterOverride
+        ? (variant.filterOverride as unknown as Parameters<typeof ViewProvider>[0]['query'])
+        : undefined;
+
+    return (
+        <Box sx={{ width: '100%' }}>
+            {marker}
+            {/* Keep this embedded view's action buttons local — without
+                the scope override, `SectionHeaderActions` portals up to
+                the host Dashboard/Display's own `SectionHeader`, mixing
+                multiple embedded views' actions together (BUG_BACKLOG
+                "Embedded view action menus escape to the host section
+                header"). The local anchor sits above the view's own
+                element container. */}
+            <ScopedSectionActions>
+                <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery}>
+                    <View view={showDoc} disableActions={false} />
+                </ViewProvider>
+            </ScopedSectionActions>
+        </Box>
+    );
+}

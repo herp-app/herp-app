@@ -1,15 +1,19 @@
-import { AvatarProps, Stack, Tooltip, styled, Badge, Box } from "@mui/material";
+import type { AvatarProps } from "@mui/material";
+import type {IPersona} from "herp-types";
+import { Stack, Tooltip, styled, Badge, Box } from "@mui/material";
 import AvatarUnstyled from "@mui/material/Avatar";
 import Icon from "../../ui/Icon";
 import useConfiguration from "../../utils/useConfiguration"
-import IPersona from "./IPersona";
 import {grey} from '@mui/material/colors';
 import * as Colors from '@mui/material/colors';
-import { useAppDispatch, useAppState } from "../../app/AppContext";
-import { useMenuState } from "../menus/MenuContext";
-import useMenuNavigate from "../menus/useMenuNavigate";
-import { useNotificationDispatch } from "../notifications/NotificationContext";
-import { t } from "../translation/Translation";
+import { useEffect } from "react";
+import { useAtomValue, useSetAtom } from "jotai";
+import { personaAtom, setPersonaAtom } from "../../app/AppContext";
+import { menusAtom } from "../menus/MenuContext";
+import useTabNavigate from "../../app/tabs/useTabNavigate";
+import { addNotificationAtom } from "../notifications/NotificationContext";
+import { useT } from "../translation/Translation";
+import { resolvePersonaColor } from "../../utils/helper";
 
 const colors = Colors as {[key: string]: {[key: string | number]: string}}
 
@@ -20,25 +24,10 @@ interface AvatarP extends AvatarProps {
   const Avatar = styled(AvatarUnstyled, {
     shouldForwardProp: (prop) => prop !== 'color' 
 })<AvatarP>(({ theme, color }) => {
-    const level = theme.palette.mode === "dark" ? 700 : 300;
-    let bgcolor: string = grey[level];
-
-    switch (color) {
-        case "primary":
-            bgcolor = theme.palette.primary.main;
-            break;
-        case "secondary":
-            bgcolor = theme.palette.secondary.main;
-            break;
-
-        default: 
-            if (colors[color]) {
-                bgcolor = colors[color][level];
-            }
-    }
+    const resolvedColor = resolvePersonaColor(color, theme.palette.mode, theme.palette);
 
     return {
-        backgroundColor: bgcolor,
+        backgroundColor: resolvedColor,
         color: theme.palette.mode === "dark" ? grey[100] : grey[100],
         cursor: "pointer",
     };
@@ -76,12 +65,21 @@ const StyledBadge = styled(Badge)(({ theme }) => ({
 
 
 export default function PersonaSwitcher() {
+    const t = useT();
     const {data: personas, isLoading} = useConfiguration<Array<IPersona>>("/personas");
-    const dispatch = useAppDispatch();
-    const {persona: activePersona} = useAppState();
-    const {menus} = useMenuState();
-    const {go} = useMenuNavigate();
-    const notify = useNotificationDispatch();
+    const persistPersona = useSetAtom(setPersonaAtom);
+    const activePersona = useAtomValue(personaAtom);
+    const menus = useAtomValue(menusAtom);
+    const {go} = useTabNavigate();
+    const notify = useSetAtom(addNotificationAtom);
+
+    // Auto-select the first persona for fresh users so they see a menu
+    // and can start working instead of staring at an empty UI.
+    useEffect(() => {
+        if (!activePersona && personas && personas.length > 0) {
+            persistPersona(personas[0]);
+        }
+    }, [activePersona, personas, persistPersona]);
 
     if (isLoading) {
         return <Stack direction="row" spacing={1}>
@@ -94,25 +92,22 @@ export default function PersonaSwitcher() {
     }
 
     const setPersona = (persona: IPersona) => {
-        dispatch({type: "APP_SET_PERSONA", persona});
+        persistPersona(persona);
         if (activePersona && activePersona.name === "administration" && persona !== activePersona) {
             notify({
-                type: "NEW", 
-                notification: { 
-                    title: "You are leaving administration", 
-                    message: "Reload to get your latest changes visible?", 
-                    severity: "info", 
-                    actions: [
-                        {
-                            label: "Reload", 
-                            onClick: (id, close) => { window.location.reload();}
-                        }, 
-                        {
-                            label: "No", 
-                            onClick: (id, close) => {close(); }
-                        }
-                    ]
-                }
+                title: "You are leaving administration",
+                message: "Reload to get your latest changes visible?",
+                severity: "info",
+                actions: [
+                    {
+                        label: "Reload",
+                        onClick: (id, close) => { window.location.reload();}
+                    },
+                    {
+                        label: "No",
+                        onClick: (id, close) => {close(); }
+                    }
+                ]
             });
         }
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);
@@ -122,7 +117,8 @@ export default function PersonaSwitcher() {
     }
 
     return <Stack direction="row" spacing={1}>
-         {personas?.map(persona => {
+         {[...(personas ?? [])].sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0)).map(persona => {
+            
             return <Tooltip title={t(persona.label)} key={persona.name}>
                 <Box>
                     {persona.name === activePersona?.name && <StyledBadge

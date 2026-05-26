@@ -1,19 +1,21 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import IndexProvider from '../../utils/indexProvider';
-import Field, { IField, IFieldOptions } from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import IndexProvider from '../../utils/indexProvider/index.js';
+import Field from '../Field.js';
+import type { IField } from '../Field.js';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import type { IFieldNumber as IFieldNumberBase, IFieldNumberOptions } from 'herp-types';
+import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import { resolve as resolveExpression, hasExpressions } from "herp-expressions";
+import type { ResolverContext } from "herp-expressions";
 
-export interface IFieldNumberOptions extends IFieldOptions {
-    min?: number;
-    max?: number;
-}
 
-export interface IFieldNumber extends IField<IFieldNumberOptions> {
-    defaultValue?: number | string;
-}
+export interface IFieldNumber extends OverrideKeys<IFieldNumberBase, IField<IFieldNumberOptions>> {}
+
 
 /**
  * A field handling number values
@@ -24,12 +26,15 @@ export interface IFieldNumber extends IField<IFieldNumberOptions> {
  */
 export default class FieldNumber extends Field {
     static fieldType = 'number';
+    static fieldInformation = { label: "Number", description: "A numeric field with optional min/max constraints" };
+
     public readonly storageType = StorageTypes.Number;
-    public readonly defaultValue: number | string;
-    public readonly options: IFieldNumber["options"];
+    declare public readonly defaultValue: number | string;
+    declare public readonly options: IFieldNumber["options"];
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__number").toString()),
             fieldType: Joi.string().valid('number').required().label("Field Type"),
             defaultValue: Joi.alternatives([Joi.number().optional(), Joi.string().optional()]).optional().label("Default Value"),
             options: Field.schemaOptions.keys({
@@ -51,20 +56,25 @@ export default class FieldNumber extends Field {
     }
 
     private _generateDefaultValue(format: string): number {
-        // index token
-        const regexIndex = /%index\((.*?)\)%/gi;
-        format = format.replace(regexIndex, (match: string) => {
-            const [indexName] = new RegExp(regexIndex).exec(match)[1].split(',');
-            IndexProvider.registerIndex(indexName);
-            let index = String(IndexProvider.indexUp(indexName).value);
-            return index;
-        });
+        if (!format) return 1;
 
-        if (format) {
-            return Number(format);
+        // No herp-expression in the string → take it as a literal number.
+        if (!hasExpressions(format)) {
+            const literal = Number(format);
+            return Number.isFinite(literal) ? literal : 1;
         }
-        
-        return 1;
+
+        // Resolve via herp-expressions. {{index(name)}} drives the persistent
+        // IndexProvider counter; other expressions are passed through.
+        const ctx: ResolverContext = {
+            indexResolver: (name: string) => {
+                IndexProvider.registerIndex(name);
+                return IndexProvider.indexUp(name).value;
+            },
+        };
+        const resolved = resolveExpression(format, ctx);
+        const num = Number(resolved as string | number);
+        return Number.isFinite(num) ? num : 1;
     }
 
     /**

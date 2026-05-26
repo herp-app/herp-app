@@ -1,26 +1,33 @@
+import type { DisplayLabelMode, IFieldMultiple, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import { isOfType } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
-import { IFieldsDisplayWidgetProps } from '../../IFields';
-import { IFieldMultiple } from '../../types/IFieldMultiple';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
-function FieldMultipleStringDefault(props: IFieldsDisplayWidgetProps<Array<string>, IFieldMultiple>) {
-    const { value, field, display } = props;
-    
-    if (!Array.isArray(value) && !isOfType<IFieldMultiple>(field, "items")) {
+interface IFieldMultipleStringDefaultConfiguration extends IValues {
+    displayLabel?: DisplayLabelMode;
+}
+
+function FieldMultipleStringDefault(props: IFieldsDisplayWidgetProps<Array<string>, IFieldMultiple, IFieldWidget<IFieldMultipleStringDefaultConfiguration>>) {
+    const { value, field, display, widget } = props;
+    const labelMode = resolveDisplayLabel(widget, display);
+
+    if (!Array.isArray(value) && !isOfType<IFieldMultiple>(field, 'items')) {
         return null;
     }
+    const items = Array.isArray(value) ? value : [];
+    const hasValue = items.length > 0;
 
-    return <div>
-        <HtmlComment text="Display Widget: FieldMultipleStringDefault " />
-        {display.hideLabel !== true && <Typography variant="h6" component="h2">
-            <T>{field.label}</T>
-        </Typography>}
-        <Typography variant="body1">
-            {value.map((val, index) => val + (index < value.length - 1 ? ", " : ""))}
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldMultipleStringDefault " />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                <Typography variant="body1">
+                    {items.map((val, index) => val + (index < items.length - 1 ? ', ' : ''))}
+                </Typography>
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldMultipleStringDefault;

@@ -1,5 +1,5 @@
-import { FastifyInstance } from "fastify";
-import TranslationResolver from "../../../resolvers/TranslationResolver";
+import type { FastifyInstance } from "fastify";
+import TranslationResolver from "../../../resolvers/TranslationResolver.js";
 
 export function routeTranslations(fastify: FastifyInstance) {
 
@@ -38,7 +38,11 @@ export function routeTranslations(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                language: { type: "string"}
+                type: 'object',
+                properties: {
+                    language: { type: "string"}
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {
@@ -61,7 +65,11 @@ export function routeTranslations(fastify: FastifyInstance) {
                 }
             ],
             params: {
-                language: { type: "string"},
+                type: 'object',
+                properties: {
+                    language: { type: "string"},
+                },
+                additionalProperties: false
             },
         },
         handler: async function (request, reply) {

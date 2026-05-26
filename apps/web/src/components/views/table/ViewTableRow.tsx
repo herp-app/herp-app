@@ -1,11 +1,10 @@
+import type { IValues, IView, IViewProps, IViewTable } from "herp-types";
 import { Checkbox, TableCell, TableRow } from "@mui/material";
-import { useDataContextSet } from "../../../app/dataContext/DataContext";
-import { IValues } from "../../../app/IApp";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
-import useMenuNavigate from "../../menus/useMenuNavigate";
-import { IView, IViewProps, IViewTable } from "../IView";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewConfigAtom, viewSelectedAtom, selectViewItemAtom } from "../ViewContext";
 import ViewTableRowActions from "./ViewTableRowActions";
 
 type Props = {
@@ -16,29 +15,20 @@ type Props = {
 
 export default function ViewTableRow(props: Props) {
     const {view, table, row,  onSelect, disableActions } = props;
-    const {configuration, selected} = useViewState();
-    const dispatchViewState = useViewDispatch();
-    const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
-    const {go} = useMenuNavigate();
+    const configuration = useAtomValue(viewConfigAtom);
+    const selected = useAtomValue(viewSelectedAtom);
+    const selectItem = useSetAtom(selectViewItemAtom);
+    const {go} = useTabNavigate();
 
     const rowSelect = (id: string) => {
-        dispatchViewState({
-            type: "SELECT",
-            id
-        });
+        selectItem(id);
     }
 
     const onClick = (e: React.MouseEvent<HTMLTableRowElement, MouseEvent>) => {
-        if (onSelect) rowSelect(row._hid.toString()); 
+        if (onSelect) rowSelect(row._hid.toString());
         if (!onSelect && e.detail === 2 && table.rowActions) {
             const menu = table.rowActions[0];
-            if (menu.action.link) {
-                go(menu);
-            }
-            if (menu.action.edit) {
-                setContentId({contentId: row._hid.toString()});
-                go(menu);
-            }
+            go(menu, row as { _hid: string });
         }
     }
 
@@ -77,7 +67,7 @@ export default function ViewTableRow(props: Props) {
                                     ? <FieldDisplay 
                                         value={row[entityFieldKey]}
                                         field={column.field}
-                                        display={{_hid: "", hideLabel: true, hideItemLabels: true}}
+                                        display={{_hid: "", displayLabel: "disable", hideItemLabels: true}}
                                         widget={column.field.defaultDisplayWidget}
                                     /> 
                                     : ""

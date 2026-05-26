@@ -1,29 +1,28 @@
+import type { FieldPath, IForm, ISchema, IValues } from "herp-types";
+import type { FormActionRef } from "../../components/forms/FormAction";
 import Axios from "axios";
 import { useMemo, useState } from "react";
 import Form from "../../components/forms/Form";
-import { FormValidationModes, IFormResponse } from "../../components/forms/IForm";
+import { FormValidationModes } from "herp-types";
 import Config from "../../Config";
-import { useNotificationDispatch } from "../../components/notifications/NotificationContext";
-import { FieldPath } from "../../components/menus/IMenu";
+import { useSystemLogMessage } from "../../components/systemLogMessages/SystemLogMessagesContext";
+import { randomId } from "../../components/systemLogMessages/utils";
 import SectionHeader from "../../ui/section/SectionHeader";
 import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
 import { useRef } from "react";
-import { FormActionRef } from "../../components/forms/FormAction";
 import SaveIcon from '@mui/icons-material/Save';
-import { t } from "../../components/translation/Translation";
+import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
-import { useWebSocket } from "../../utils/useWebSocket";
 import { useSearchParams } from "react-router-dom";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import LoadingButton from '@mui/lab/LoadingButton';
-import { IValues } from "../../app/IApp";
 import { getSchemaValidation } from "../../components/forms/SchemaValidator";
-import { ISchema } from "../../components/fields/ISchema";
 import { getBundleName } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
+import useSystemEvents from "../../utils/socket/useSystemEvents";
 
 type Props = {
     form: {
@@ -51,16 +50,30 @@ const FormSection= (props: Props) => {
 }
 
 
+const FormCollaborationEditorsWrapper = ({children}: {children: React.ReactNode}) => <SectionHeaderActions>{children}</SectionHeaderActions>
+
+
 const FormSectionLoader = (props: Props & {contentId?: string}) => {
+    const t = useT();
     const { form, contentId } = props;
-    const notify = useNotificationDispatch();
-    const {data: configuration} = useConfiguration<IFormResponse>('/forms/' + form._hid);
+    const { addMessage } = useSystemLogMessage();
+    const {data: configuration} = useConfiguration<IForm>('/forms/' + form._hid);
     const actionRef = useRef<FormActionRef>(null);
     const {data: loadedValues, refetch: reloadValues, remove: removeValues } = useContentById(contentId ? contentId.toString() : undefined, undefined);
 
     const [, setContentId] = useDataContextSet<{contentId: string}>("contentId");
     const [saving, setSaving] = useState(false);
+    const [resetSignal, setResetSignal] = useState(0);
+    const [isOutOfSync, setIsOutOfSync] = useState(false);
+    const justSavedRef = useRef(false);
     let [searchParams] = useSearchParams();
+
+    // Refetch server values and re-seed the form atoms (discards local edits).
+    const triggerReload = async () => {
+        await reloadValues();
+        setResetSignal(s => s + 1);
+        setIsOutOfSync(false);
+    };
 
     // Prefilling form values via url params
     let prefilledValues: IValues = useMemo(() => {
@@ -80,14 +93,29 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     }, [searchParams, configuration, contentId])
 
 
-    // Reload content when content:update appears
-    useWebSocket<{id: string}>((updateEvent) => {
-        if (updateEvent && updateEvent.id === contentId) {
-            reloadValues();
-        }
-    }, "content:update", "/events");
+    // Show a reload prompt when the server signals an external update on this contentId.
+    // Suppress own echo for a short window after a local save so the sender doesn't see it twice.
+    useSystemEvents(["content"], ["update"], (updateEvent) => {
+        if (!updateEvent || updateEvent.payload?.content !== contentId) return;
+        if (justSavedRef.current) return;
 
-
+        setIsOutOfSync(true);
+        addMessage({
+            id: randomId(),
+            title: t("Form was updated"),
+            message: t("Another user saved this form. Click reload to load the new data. Your local changes will be lost."),
+            category: "data",
+            variant: "warning",
+            readableOnUi: true,
+            source: "client",
+            timestamp: new Date().toISOString(),
+            requireAck: true,
+            actions: [{
+                label: t("Reload"),
+                onClick: (_id, close) => { triggerReload(); close(); },
+            }],
+        });
+    });
 
     const collaborationId = !configuration ? undefined
         : contentId ? configuration._hid + "__" + contentId
@@ -102,9 +130,10 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                     <>
                         <LoadingButton
                             startIcon={<SaveIcon />}
-                            onClick={() => { 
-                                if (actionRef.current) { 
-                                    setSaving(true); 
+                            disabled={isOutOfSync}
+                            onClick={() => {
+                                if (actionRef.current) {
+                                    setSaving(true);
                                     actionRef.current.saved((success) => {
                                         setSaving(false);
                                     });
@@ -113,7 +142,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                             loading={saving}
                             loadingPosition="start"
                         >
-                            {contentId ? t("Update") : t("Save")}
+                            {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
                         </LoadingButton>
                     </>
                 }
@@ -137,26 +166,44 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                 ...values,
                             }
                             delete valuesToSend._hid;
-                            console.log("on Submit?");
                             try {
                                 // Create Content
                                 if (!contentId) {
                                    const result = await Axios.post<IValues>(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}`, valuesToSend);
-                                    notify({type: "NEW", notification: {
-                                        title: configuration.entity.label,
-                                        message: `Saved a new entry`,
-                                    }});
+                                    addMessage({
+                                        id: randomId(),
+                                        title: t(configuration.entity.label),
+                                        message: t("Saved a new entry"),
+                                        category: "data",
+                                        variant: "success",
+                                        readableOnUi: true,
+                                        source: "client",
+                                        timestamp: new Date().toISOString(),
+                                    });
                                     setContentId({contentId: result.data._hid.toString()});
                                 }
 
                                 // update content
                                 if (contentId) {
+                                    // Suppress own echo of the resulting content:update socket event.
+                                    // Set BEFORE the PUT so the event arrives within the suppression window.
+                                    justSavedRef.current = true;
+                                    setTimeout(() => { justSavedRef.current = false; }, 5000);
+
                                     await Axios.put(`${Config.backend_uri}/content/${getBundleName(configuration.entity.bundle)}/${configuration.entity.name}/${contentId}`, valuesToSend);
-                                    notify({type: "NEW", notification: {
-                                        title: configuration.entity.label,
-                                        message: `Updated data`,
-                                    }});
-                                    removeValues();
+
+                                    addMessage({
+                                        id: randomId(),
+                                        title: t(configuration.entity.label),
+                                        message: t("Saved"),
+                                        category: "data",
+                                        variant: "success",
+                                        readableOnUi: true,
+                                        source: "client",
+                                        timestamp: new Date().toISOString(),
+                                    });
+                                    // The save was the user's own action — reload is the immediate consequence.
+                                    await triggerReload();
                                 }
                             } catch (e: any) {
                                 if (e.response.data.name === "ValidationError") {
@@ -173,20 +220,15 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                                     throw e;
                                 }
 
-                                notify({type: "NEW", notification: {
-                                    severity: "error",
-                                    title: `Could not save ${configuration.entity.label}`,
-                                    message: e.message,
-                                }})
-
                                 throw e;
                             }
 
                         }}
                         collaborationId={collaborationId}
-                        formCollaborationEditorsWrapper={({children}) => <SectionHeaderActions>{children}</SectionHeaderActions>}
+                        formCollaborationEditorsWrapper={FormCollaborationEditorsWrapper}
                         contextKey={"formValues"}
                         configuration={{mode: contentId && loadedValues ? FormValidationModes.edit : FormValidationModes.create}}
+                        resetSignal={resetSignal}
                     />
             </div>}
             </SectionContent>

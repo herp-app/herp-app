@@ -1,18 +1,23 @@
-import { IMenu } from "../system/menu/Menu";
-import ValidationError from "../system/schemas/ValidationError";
-import MenuResolver from "./MenuResolver";
-import TestSetup from "../../test/TestSetup";
-import ContentGenerator from "../../test/ContentGenerator";
-import ConfigurationGenerator from "../../test/ConfigurationGenerator";
-import MenuService from "../system/menu/MenuService";
-import SocketService from "../api/websocket/SocketService";
-import ViewService from "../system/views/ViewService";
-import FormService from "../system/forms/FormService";
-import { IEntity } from "../system/entities/Entity";
-import { IBundle } from "../system/bundles/Bundle";
-import { allReferenceValuesToString } from "../system/utils/helper";
-import PermissionError from "../system/permissions/PermissionError";
+import { jest } from '@jest/globals';
+import type { IMenu } from "../system/menu/Menu.js";
+import ValidationError from "../system/schemas/ValidationError.js";
+import MenuResolver from "./MenuResolver.js";
+import TestSetup from "../../test/TestSetup.js";
+import ContentGenerator from "../../test/ContentGenerator.js";
+import ConfigurationGenerator from "../../test/ConfigurationGenerator.js";
+import MenuService from "../system/menu/MenuService.js";
+import SocketService from "../api/websocket/SocketService.js";
+import ViewService from "../system/views/ViewService.js";
+import FormService from "../system/forms/FormService.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IBundle } from "../system/bundles/Bundle.js";
+import { allReferenceValuesToString } from "../system/utils/helper.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 
+// @ts-ignore
+SocketService.getInstance = jest.fn().mockImplementation(() => { 
+    return {getNamespace: () => ({emit: () => {}})}; 
+});
 
 describe("Test MenuResolver", () => {
 
@@ -90,8 +95,8 @@ describe("Test MenuResolver", () => {
                 ContentGenerator.users.permission("Entity", ["all"]),
             ]));
 
-            const menusUser1 = await MenuResolver.getInstance().getMenus({user, filter: {bundle: {"$eq": menu.bundle}}});
-            const menusUser2 = await MenuResolver.getInstance().getMenus({user: user2, filter: {bundle: {"$eq": menu.bundle}}});
+            const menusUser1 = await MenuResolver.getInstance().getMenus({user, filter: {fields: {bundle: {"$eq": menu.bundle}}}});
+            const menusUser2 = await MenuResolver.getInstance().getMenus({user: user2, filter: {fields: {bundle: {"$eq": menu.bundle}}}});
             expect(menusUser1.data).toHaveLength(0);
             expect(menusUser2.data).toHaveLength(1);
         });
@@ -175,10 +180,12 @@ describe("Test MenuResolver", () => {
                 ContentGenerator.users.permission("Bundle", ["all"]),
             ]));
 
+            
             const newMenu: IMenu = {
                 name: "my2",
                 label: "My Menu",
                 type: "menu",
+                //@ts-expect-error
                 description: "my description witch should be cleared",
                 bundle: bundle._hid.toString(),
                 action: {
@@ -188,9 +195,9 @@ describe("Test MenuResolver", () => {
     
             const createdMenu = await MenuResolver.getInstance().createMenu(newMenu, user);
     
-           expect(createdMenu.name).toBe("my2");
-           expect(createdMenu.label).toBe("My Menu");
-           expect(createdMenu.description).toBeUndefined();
+           expect(createdMenu["name"]).toBe("my2");
+           expect(createdMenu["label"]).toBe("My Menu");
+           expect(createdMenu["description"]).toBeUndefined();
         });
       
       

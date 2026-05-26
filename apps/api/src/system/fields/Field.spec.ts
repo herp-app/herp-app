@@ -1,5 +1,5 @@
-import Field, { IField } from "./Field";
-import SchemaStarter from "../schemas/SchemaStarter";
+import Field, { type IField } from "./Field.js";
+import SchemaStarter from "../schemas/SchemaStarter.js";
 
 // creates a test class to test the abstract class
 class FieldTest extends Field {
@@ -36,7 +36,7 @@ name: "test",
         expect(() => {
             // @ts-expect-error
             new FieldTest({jon: "doe"}, schema);
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should forbid the field", async () => {

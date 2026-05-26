@@ -1,87 +1,56 @@
-import React from 'react';
-import { createContainer } from 'react-tracked';
-import {produce} from "immer";
-import { INotification, INotificationState, INotificationInstance } from './INotifications';
-const BellSound = require("../../assets/sounds/bell.mp3");
-
-
-
-  
-type Actions = {
-    type: "NEW";
-    notification: INotification;
-} | {
-    type: "CLOSE";
-    id: number,
-} | {
-    type: "HIDE";
-    id: number,
-};
+import type { INotification, INotificationInstance } from 'herp-types';
+import { atom } from 'jotai';
 
 let idCounter: number = 0;
+const MAX_NOTIFICATIONS = 50;
 
-let initialState: INotificationState = {
-    notifications: [],
-}
+/** Base array of all notifications */
+export const notificationsAtom = atom<INotificationInstance[]>([]);
+notificationsAtom.debugLabel = 'Notifications';
 
+/** Add a new notification (deduplicates same message in sequence) */
+export const addNotificationAtom = atom(null, (get, set, notification: INotification) => {
+    const current = get(notificationsAtom);
+    const last = current[current.length - 1];
 
+    // prevent spamming when the same message is still visible — once hidden/closed, allow it again
+    if (last && !last.hidden && !last.closed && notification.message === last.message) return;
 
-const reducer = (state: INotificationState , action: Actions) => {
-    const newState = produce(state, draftState => {
-        switch (action.type) {
-            case "NEW":
-                const lastNotification = state.notifications[state.notifications.length - 1];
+    const instance: INotificationInstance = {
+        ...notification,
+        id: idCounter++,
+        closed: false,
+        hidden: false,
+        date: new Date(),
+        modified: new Date(),
+    };
 
-                // prevent spamming of notification with same message!
-                if (lastNotification && action.notification.message === lastNotification.message) {
-                    return;
-                }
+    const next = [...current, instance];
+    // Evict oldest closed notifications when exceeding limit
+    if (next.length > MAX_NOTIFICATIONS) {
+        const closedIdx = next.findIndex(n => n.closed);
+        if (closedIdx !== -1) next.splice(closedIdx, 1);
+    }
+    set(notificationsAtom, next);
+});
+addNotificationAtom.debugLabel = 'Notifications:add';
 
-                const newNotification: INotificationInstance = {
-                    ...action.notification,
-                    id: idCounter++,
-                    closed: false,
-                    hidden: false,
-                    date: new Date(),
-                    modified: new Date(),
-                }
-                if (action.notification.sound !== false || action.notification.sound === undefined) {
-                    const audio = new Audio(BellSound.default);
-                    audio.play();
-                }
-                draftState.notifications.push(newNotification);
-                break;
-            case "CLOSE":
-                const closeIndex = draftState.notifications.findIndex(item => item.id === action.id);
-                if (draftState.notifications[closeIndex].closed) {
-                    return
-                }
-                if (closeIndex >= 0) {
-                    draftState.notifications[closeIndex].closed = true;
-                    draftState.notifications[closeIndex].hidden = true;
-                    draftState.notifications[closeIndex].modified = new Date();
-                }
-                break;
-            case "HIDE":
-                const hideIndex = draftState.notifications.findIndex(item => item.id === action.id);
-                if (draftState.notifications[hideIndex].closed) {
-                    return
-                }
-                if (hideIndex >= 0) {
-                    draftState.notifications[hideIndex].hidden= true;
-                    draftState.notifications[hideIndex].modified = new Date();
-                }
-                break;
-        }
-    });
+/** Close a notification by id */
+export const closeNotificationAtom = atom(null, (get, set, id: number) => {
+    set(notificationsAtom, get(notificationsAtom).map(n =>
+        n.id === id && !n.closed
+            ? { ...n, closed: true, hidden: true, modified: new Date() }
+            : n
+    ));
+});
+closeNotificationAtom.debugLabel = 'Notifications:close';
 
-    return newState;
-};
-
-const useValue =  () => React.useReducer(reducer, initialState);
-
-export const {
-    Provider: NotificationProvider,
-    useTrackedState: useNotificationState,
-    useUpdate: useNotificationDispatch,
-} = createContainer(useValue);
+/** Hide a notification by id (keeps it in history) */
+export const hideNotificationAtom = atom(null, (get, set, id: number) => {
+    set(notificationsAtom, get(notificationsAtom).map(n =>
+        n.id === id && !n.closed
+            ? { ...n, hidden: true, modified: new Date() }
+            : n
+    ));
+});
+hideNotificationAtom.debugLabel = 'Notifications:hide';

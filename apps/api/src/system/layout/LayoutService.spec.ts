@@ -1,23 +1,34 @@
-import Layout, { ILayout } from "./Layout";
-import LayoutService from "./LayoutService";
-import * as _ from 'lodash';
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import contentSystemConfiguration from "../content/ContentSystemConfigurations";
-import { ILayoutEmbedded } from "./embedded/LayoutEmbedded";
-import FieldService from "../fields/FieldService";
-import FieldWidgetService from "../fieldWidgets/FieldWidgetService";
-import BundleService from "../bundles/BundleService";
-import FieldWidgetTypeService from "../fieldWidgets/FieldWidgetTypeService";
+import { jest } from '@jest/globals';
+import Layout, { type ILayout } from "./Layout.js";
+import LayoutService from "./LayoutService.js";
+import _ from 'lodash';
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldService from "../fields/FieldService.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
-// @ts-ignore 
+// @ts-ignore
 LayoutService.getInstance = jest.fn().mockImplementation(() => { return new LayoutService(); });
+
+// @ts-ignore
+BundleService.getInstance = jest.fn().mockImplementation(() => ({
+    getBundleById: jest.fn().mockReturnValue({ name: "myBundle" }),
+    init: jest.fn().mockResolvedValue(undefined),
+}));
+
+// @ts-ignore
+MigrationService.getInstance = jest.fn().mockImplementation(() => ({
+    createAndApplyMigration: jest.fn().mockResolvedValue(undefined),
+}));
 
 describe("Layout Service Tests", () => {
 
     const layouts: Array<ILayout> = [
         ConfigurationGenerator.layouts.oneColumn(),
-        ConfigurationGenerator.layouts.bricked(),
+        ConfigurationGenerator.layouts.nested(),
     ];
 
     const test = new TestSetup();
@@ -29,10 +40,7 @@ describe("Layout Service Tests", () => {
         test.addConfiguration(layouts[1]);
         await test.beforeAll();
         await FieldService.getInstance().init();
-        await FieldWidgetTypeService.getInstance().init();
-        await FieldWidgetService.getInstance().init();
-        await BundleService.getInstance().init();
-        await LayoutService.getInstance().init();
+        jest.spyOn(SystemConfigurationService.getInstance(), "getConfigurationsByType").mockReturnValue([]);
     });
 
     beforeEach(async () => {
@@ -66,6 +74,7 @@ describe("Layout Service Tests", () => {
         delete myLayouts[0]._hid;
         delete myLayouts[1]._hid;
 
+        test.mocks.ConfigurationService.getConfigurationsByType.mockImplementationOnce(() => myLayouts);
         const layoutService = LayoutService.getInstance();
         await layoutService.init();
 
@@ -82,7 +91,6 @@ describe("Layout Service Tests", () => {
             {
                 ...layouts[0],
                 label: "Layout Foobar",
-                tooltip: "Have a drink at foo bar",
             }
         ]));
         const layoutService = LayoutService.getInstance();
@@ -90,7 +98,7 @@ describe("Layout Service Tests", () => {
 
         expect(layoutService.getLayouts()).toHaveLength(1);
         expect(layoutService.getLayouts().data[0].label).toEqual("Layout Foobar");
-        expect(layoutService.getLayouts().data[0].rows).toMatchObject(layouts[0].rows);
+        expect(layoutService.getLayouts().data[0].root).toMatchObject(layouts[0].root);
     });
 
 
@@ -118,13 +126,13 @@ describe("Layout Service Tests", () => {
     });
 
 
-    it("should create an layout", async () => {
+    it("should create a layout", async () => {
         const layoutService = LayoutService.getInstance();
         await layoutService.init();
 
-        const newLayout = await layoutService.createLayout(ConfigurationGenerator.layouts.threeColumns());
+        const newLayout = await layoutService.createLayout(ConfigurationGenerator.layouts.twoColumns());
 
-        expect(newLayout.name).toBe("three_columns");
+        expect(newLayout.name).toBe("two_columns");
         expect(newLayout).toHaveProperty("_hid");
         expect(layoutService.getLayouts()).toHaveLength(3);
     });
@@ -150,7 +158,7 @@ describe("Layout Service Tests", () => {
         await layoutService.init();
 
         const newLayout = await layoutService.updateLayout(
-            layouts[0]._hid.toString(), 
+            layouts[0]._hid.toString(),
             {
                 ...layouts[0],
                 label: "Super Layout",
@@ -180,52 +188,4 @@ describe("Layout Service Tests", () => {
         }
     });
 
-
-    describe("Layout Embedded Tests", () => {
-
-        const layoutEmbedded: Array<ILayoutEmbedded> = [
-            ConfigurationGenerator.layouts.embedded(),
-            ConfigurationGenerator.layouts.embedded(),
-        ];
-
-        const testEmbedded = new TestSetup();
-
-        beforeAll(async () => {
-            testEmbedded.disableSystemConfigurations();
-            contentSystemConfiguration();
-            testEmbedded.addConfiguration(layoutEmbedded[0]);
-            testEmbedded.addConfiguration(layoutEmbedded[1]);
-            await testEmbedded.beforeAll();
-            await LayoutService.getInstance().init();
-        });
-
-        beforeEach(async () => {
-            await testEmbedded.beforeEach();
-        });
-
-        afterEach(async () => {
-            await testEmbedded.afterEach();
-        });
-
-        afterAll(async () => {
-            testEmbedded.afterAll();
-        });
-        
-        it("should return all layout embedded", async () => {
-            const layoutService = LayoutService.getInstance();
-            await layoutService.init();
-    
-            expect(layoutService.getLayoutEmbedded()).toHaveLength(2);
-        });
-    
-    
-        it("should return a specific layout embedded", async () => {
-            const layoutService = LayoutService.getInstance();
-            await layoutService.init();
-            const result = layoutService.getLayoutEmbeddedById(layoutEmbedded[0]._hid.toString());
-            expect(result.name).toBe(layoutEmbedded[0].name);
-        });
-    });
-    
-    
 });

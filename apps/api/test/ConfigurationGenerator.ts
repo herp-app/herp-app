@@ -1,28 +1,29 @@
-import { IFieldString } from "../src/system/fields/fields/FieldString";
+import type { IFieldString } from "../src/system/fields/fields/FieldString";
 import {faker as Faker} from "@faker-js/faker";
 import HerpId from "../src/system/utils/idProvider/IdProvider";
-import { IEntity } from "../src/system/entities/Entity";
+import type { IEntity } from "../src/system/entities/Entity";
 import ReferenceValue from "../src/system/fields/fields/ReferenceValue";
-import { IFieldBoolean } from "../src/system/fields/fields/FieldBoolean";
-import { IFieldNumber } from "../src/system/fields/fields/FieldNumber";
-import { IFieldMultiple } from "../src/system/fields/fields/FieldMultiple";
-import { IFields } from "../src/system/fields/fields";
-import { IFieldDocument } from "../src/system/fields/fields/FieldDocument";
-import { IMenu } from "../src/system/menu/Menu";
-import { IFieldBlock } from "../src/system/fields/fields/FieldBlock";
-import { IMicroservice } from "../src/system/microservices/Microservice";
-import { IForm } from "../src/system/forms/Form";
+import type { IFieldBoolean } from "../src/system/fields/fields/FieldBoolean";
+import type { IFieldNumber } from "../src/system/fields/fields/FieldNumber";
+import type { IFieldMultiple } from "../src/system/fields/fields/FieldMultiple";
+import type { IFields } from "../src/system/fields/fields";
+import type { IMenu } from "../src/system/menu/Menu";
+import type { IFieldBlock } from "../src/system/fields/fields/FieldBlock";
+import type { IMicroservice } from "../src/system/microservices/Microservice";
+import type { IForm } from "../src/system/forms/Form";
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
-import { ILayout } from "../src/system/layout/Layout";
-import { IView } from "../src/system/views/View";
-import { IWorkflow } from "../src/system/workflows/Workflow";
-import { INodeConfiguration } from "../src/system/workflows/nodes/nodeConfiguration/NodeConfiguration";
-import { ILayoutEmbedded } from "../src/system/layout/embedded/LayoutEmbedded";
-import { IFieldWidget } from "../src/system/fieldWidgets/FieldWidget";
-import { IDisplay } from "../src/system/displays/Display";
-import { IFieldEnumeration } from "../src/system/fields/fields/FieldEnumeration";
-import { IPersona } from "../src/system/personas/Persona";
-import { IFieldReference } from "../src/system/fields/fields/FieldReference";
+import type { ILayout } from "../src/system/layout/Layout";
+import type { IView } from "../src/system/views/View";
+import type { IWorkflow } from "../src/system/workflows/Workflow";
+import type { INodeConfiguration } from "../src/system/workflows/nodes/nodeConfiguration/NodeConfiguration";
+import type { ILayoutEmbedded } from "../src/system/layout/embedded/LayoutEmbedded";
+import type { IFieldWidget } from "../src/system/fieldWidgets/FieldWidget";
+import type { IDisplay } from "../src/system/displays/Display";
+import type { IFieldEnumeration } from "../src/system/fields/fields/FieldEnumeration";
+import type { IPersona } from "../src/system/personas/Persona";
+import type { IFieldReference } from "../src/system/fields/fields/FieldReference";
+import type { IFieldDocument } from "../src/system/fields/fields/FieldDocument";
+import type { IBundle } from "../src/system/bundles/Bundle";
 
 const nameFaker = () => {
     const firstWord = Faker.person.jobArea();
@@ -34,12 +35,12 @@ const nameFaker = () => {
 
 const ConfigurationGenerator = {
     bundles: {
-        bundle: (options: {name?: string} = {}) => ({
+        bundle: (options: {name?: string} = {}): IBundle => ({
             _hid: new HerpId("Bundle").toString(),
-                type: "bundle",
-                label: Faker.lorem.word(),
-                name: options.name ? options.name : nameFaker(),
-                description: Faker.lorem.sentences(3),
+            type: "bundle",
+            label: Faker.lorem.word(),
+            name: options.name ? options.name : nameFaker(),
+            description: Faker.lorem.sentences(3),
         }),
     },
     fields: {
@@ -128,6 +129,7 @@ const ConfigurationGenerator = {
         label: Faker.lorem.word(),
         widgetType: "FieldWidgetType.61b9e2a62bc24cb4aa9440e7",
         forField,
+        configuration: {},
     }),
   },
   entities: {
@@ -204,83 +206,12 @@ const ConfigurationGenerator = {
         type: 'microservice',
         bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
         host: 'http://127.0.0.1:9001',
+        port: 9001,
         version: Faker.number.float(5) + "." + Faker.number.float(15) + "." + Faker.number.float(15),
-        endpoints: [
-            {
-                path: "/home",
-            }
-        ]
+        endpoints: [],
       })
   },
   layouts: {
-      oneColumn: (): ILayout => ({
-        _hid: new HerpId("Layout").toString(),
-        label: "Layout One Column",
-        name: "one_column",
-        type: "layout",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "region" }}},
-                ]
-            }
-        ]
-      }),
-      threeColumns: (): ILayout => ({
-        _hid: new HerpId("Layout").toString(),
-        label: "Layout three Columns",
-        name: "three_columns",
-        type: "layout",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    { size: 4, content: { region: {name: "column1" }}},
-                    { size: 4, content: { region: {name: "column2" }}},
-                    { size: 4, content: { region: {name: "column3" }}},
-                ]
-            }
-        ]
-      }),
-      bricked: (): ILayout => ({
-        _hid: new HerpId("Layout").toString(),
-        label: "Layout Bricked",
-        name: "bricked",
-        type: "layout",
-        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-        rows: [
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "top" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 4, content: { region: {name: "column1" }}},
-                    { size: 4, content: { region: {name: "column2" }}},
-                    { size: 4, content: { region: {name: "column3" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "middle" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 4, content: { region: {name: "column1" }}},
-                    { size: 4, content: { region: {name: "column2" }}},
-                    { size: 4, content: { region: {name: "column3" }}},
-                ]
-            },
-            {
-                columns: [
-                    { size: 12, content: { region: {name: "bottom" }}},
-                ]
-            },
-        ]
-      }),
       embedded: (): ILayoutEmbedded => ({
             _hid: new HerpId("Layout").toString(),
             label: Faker.lorem.word(),
@@ -293,6 +224,116 @@ const ConfigurationGenerator = {
                 }
             }
         }),
+      oneColumn: (): ILayout => ({
+        _hid: new HerpId("Layout").toString(),
+        label: "Layout One Column",
+        name: "one_column",
+        type: "layout",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                { slot: { id: "slot-main" } },
+            ],
+        },
+      }),
+      twoColumns: (): ILayout => ({
+        _hid: new HerpId("Layout").toString(),
+        label: "Layout Two Columns",
+        name: "two_columns",
+        type: "layout",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "grid",
+            columns: [{ span: 6 }, { span: 6 }],
+            gap: "sm",
+            elements: [
+                { slot: { id: "slot-left" } },
+                { slot: { id: "slot-right" } },
+            ],
+        },
+      }),
+      nested: (): ILayout => ({
+        _hid: new HerpId("Layout").toString(),
+        label: "Layout Nested",
+        name: "nested",
+        type: "layout",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        root: {
+            id: "root-region",
+            layout: "stack",
+            gap: "md",
+            elements: [
+                { slot: { id: "slot-top" } },
+                {
+                    region: {
+                        id: "region-columns",
+                        layout: "grid",
+                        columns: [{ span: 6 }, { span: 6 }],
+                        gap: "sm",
+                        elements: [
+                            { slot: { id: "slot-left" } },
+                            { slot: { id: "slot-right" } },
+                        ],
+                    },
+                },
+                {
+                    tabs: {
+                        id: "tabs-main",
+                        props: {
+                            defaultTab: "tab-contact",
+                            tabs: [
+                                {
+                                    id: "tab-contact",
+                                    label: "Kontakt",
+                                    region: {
+                                        id: "region-contact",
+                                        layout: "stack",
+                                        gap: "sm",
+                                        elements: [
+                                            { slot: { id: "slot-email" } },
+                                            { slot: { id: "slot-phone" } },
+                                        ],
+                                    },
+                                },
+                                {
+                                    id: "tab-address",
+                                    label: "Adresse",
+                                    region: {
+                                        id: "region-address",
+                                        layout: "stack",
+                                        gap: "sm",
+                                        elements: [
+                                            {
+                                                collapse: {
+                                                    id: "collapse-notes",
+                                                    props: {
+                                                        title: "Notizen",
+                                                        defaultOpen: false,
+                                                        region: {
+                                                            id: "region-notes",
+                                                            layout: "stack",
+                                                            gap: "sm",
+                                                            elements: [
+                                                                { slot: { id: "slot-notes" } },
+                                                            ],
+                                                        },
+                                                    },
+                                                },
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                        },
+                    },
+                },
+            ],
+        },
+      }),
   },
   forms: {
       user: (): IForm => ({
@@ -350,9 +391,14 @@ const ConfigurationGenerator = {
         
         const node1: INodeConfiguration = {
             _hid:  node1Id,
-            nodeReference: new ReferenceValue("nodeTypeMeta.60bd8989fbb09614608860b6"),
-            configuration: {
-                entity: options?.entity ? options.entity : "Entity.60225caf44a0b4492923d4f3",
+            id: node1Id,
+            positionAbsolute: { x: 0, y: 0 },
+            type: "trigger",
+            data: {
+                nodeReference: new ReferenceValue("nodeTypeMeta.60bd8989fbb09614608860b6"),
+                configurationData: {
+                    entity: options?.entity ? options.entity : "Entity.60225caf44a0b4492923d4f3",
+                },
             },
             from: [],
             to: [
@@ -367,9 +413,14 @@ const ConfigurationGenerator = {
 
         const node2: INodeConfiguration = {
             _hid:  node2Id,
-            nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
-            configuration: {
-                verbose: false,
+            id: node2Id,
+            positionAbsolute: { x: 0, y: 0 },
+            type: "output",
+            data: {
+                nodeReference: new ReferenceValue("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
+                configurationData: {
+                    verbose: false,
+                },
             },
             from: [
                 {

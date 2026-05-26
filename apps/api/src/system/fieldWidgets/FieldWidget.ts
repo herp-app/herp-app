@@ -1,21 +1,19 @@
 
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { IFields } from "../fields/fields";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import FieldWidgetSchema from "./FieldWidgetSchema";
-import { IFieldWidgetType } from "./FieldWidgetType";
+import type { IFieldWidget as IFieldWidgetBase } from "herp-types";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFields } from "../fields/fields/index.js";
+import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
+import type { IFieldWidgetType } from "./FieldWidgetType.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import FieldWidgetSchema from "./FieldWidgetSchema.js";
 
-
-export interface IFieldWidget extends IValues {
-    type: "fieldWidget";
+export interface IFieldWidget<C extends MakeHidOptional<IValues> = MakeHidOptional<IValues>> extends OverrideKeys<IFieldWidgetBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     widgetType: ReferenceValue<"FieldWidgetType"> | string | IFieldWidgetType;
     forField?: ReferenceValue<"Field"> | string | IFields;
-    configuration?: IValues;
-}
+    configuration: C;
+}> {}
 
 
 /**
@@ -27,8 +25,8 @@ export interface IFieldWidget extends IValues {
  */
 export default class FieldWidget extends BaseCollection {
 
-    protected _schema: FieldWidgetSchema;
-    protected _values: IFieldWidget;
+    declare protected _schema: FieldWidgetSchema;
+    declare protected _values: IFieldWidget;
     public get values(): IFieldWidget {
         return this._values;
     }

@@ -1,7 +1,11 @@
 import * as Fs from 'fs';
-import * as Configs from "../../../serverconfig";
+import * as Configs from "../../../serverconfig/index.js";
 import * as Yaml from 'js-yaml';
 import * as Path from "path";
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = Path.dirname(__filename);
 
 const configurationDir: string = Path.join(__dirname, "/../../../../", Configs.getConfigurationManagement().path);
 
@@ -12,7 +16,8 @@ const configurationDir: string = Path.join(__dirname, "/../../../../", Configs.g
 export function  readYamlFile(file: string): any {
     const path = configurationDir + "/" + file;
     if (Fs.existsSync(path)) {
-        return Yaml.loadAll(Fs.readFileSync(path, 'utf8'));
+        const ymlContent = Yaml.loadAll(Fs.readFileSync(path, 'utf8'));
+        return ymlContent;
     }
    return null;
 }

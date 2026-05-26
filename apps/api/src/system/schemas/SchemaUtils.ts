@@ -1,13 +1,13 @@
-import { isOfType } from "../utils/helper";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import Field, { IField } from "../fields/Field";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { FieldPath, IFieldWithSubFields, ISchema, ISchemaValidationOptions, ValidationMode } from "./ISchema";
-import SchemaBase from "./SchemaBase";
-import * as _ from "lodash";
-import Schema from "./Schema";
-import Menu from "../menu/Menu";
-import { ValidationOptions } from "joi";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IField } from "../fields/Field.js";
+import type { FieldPath, IFieldWithSubFields, ISchema, ISchemaValidationOptions } from "./ISchema.js";
+import { isOfType } from "../utils/helper.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import Field from "../fields/Field.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import SchemaBase from "./SchemaBase.js";
+import _ from 'lodash';
+import Schema from "./Schema.js";
 
 /**
  * Runs through each field inside a schema and puts the field as argument in a given function. Deep means through the complete hierarchical field tree.
@@ -218,20 +218,28 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
             // this manual step breaks the redundancy the populateByLevel would run into when using real ReferenceValue data type.
             if (!noFieldWidgets) {
                 if (isOfType<IField>(value, "defaultInputWidget") && value.defaultInputWidget) {
-                    const widget = await new ReferenceValue<"FieldWidget">(value.defaultInputWidget).getPopulatedData();
-                     const widgetValues = widget.getValuesSave();
-                     const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
-                     if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
-                         _.set(output, [...path, "defaultInputWidget"], widgetValues);
-                     }
+                    try {
+                        const widget = await new ReferenceValue<"FieldWidget">(value.defaultInputWidget).getPopulatedData();
+                        const widgetValues = widget.getValuesSave();
+                        const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
+                        if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
+                            _.set(output, [...path, "defaultInputWidget"], widgetValues);
+                        }
+                    } catch (e) {
+                        console.warn(`[populateByLevel] Failed to resolve defaultInputWidget "${value.defaultInputWidget}" for field "${value.name ?? value._hid}": ${e instanceof Error ? e.message : e}`);
+                    }
                 }
                 if (isOfType<IField>(value, "defaultDisplayWidget") && value.defaultDisplayWidget) {
-                    const widget = await new ReferenceValue<"FieldWidget">(value.defaultDisplayWidget).getPopulatedData();
-                    const widgetValues = widget.getValuesSave();
-                     const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
-                     if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
-                         _.set(output, [...path, "defaultDisplayWidget"], widgetValues);
-                     }
+                    try {
+                        const widget = await new ReferenceValue<"FieldWidget">(value.defaultDisplayWidget).getPopulatedData();
+                        const widgetValues = widget.getValuesSave();
+                        const forFieldsOf = (await widget.widgetType.getPopulatedData()).forFieldsOf;
+                        if (!widgetValues .forField && value._hid.toString().startsWith(forFieldsOf) || widgetValues .forField === value._hid.toString()) {
+                            _.set(output, [...path, "defaultDisplayWidget"], widgetValues);
+                        }
+                    } catch (e) {
+                        console.warn(`[populateByLevel] Failed to resolve defaultDisplayWidget "${value.defaultDisplayWidget}" for field "${value.name ?? value._hid}": ${e instanceof Error ? e.message : e}`);
+                    }
                 }
             }
         }
@@ -242,6 +250,49 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
     await runObject(data.values);
 
     return output;
+}
+
+
+/**
+ * Populates defaultInputWidget and defaultDisplayWidget references in a plain ISchema definition.
+ * Use this when returning schema definitions from resolvers that don't go through populateByLevel.
+ */
+export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
+    const populateField = async (field: IField) => {
+        if (field.defaultInputWidget && typeof field.defaultInputWidget === "string") {
+            try {
+                const widget = await new ReferenceValue<"FieldWidget">(field.defaultInputWidget).getPopulatedData();
+                (field as any).defaultInputWidget = widget.getValuesSave();
+            } catch (e) {
+                console.warn(`[populateSchemaWidgets] Failed to resolve defaultInputWidget "${field.defaultInputWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
+            }
+        }
+        if (field.defaultDisplayWidget && typeof field.defaultDisplayWidget === "string") {
+            try {
+                const widget = await new ReferenceValue<"FieldWidget">(field.defaultDisplayWidget).getPopulatedData();
+                (field as any).defaultDisplayWidget = widget.getValuesSave();
+            } catch (e) {
+                console.warn(`[populateSchemaWidgets] Failed to resolve defaultDisplayWidget "${field.defaultDisplayWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
+            }
+        }
+    };
+
+    const runner = async (schemaLevel: ISchema) => {
+        for (const field of Object.values(schemaLevel)) {
+            if (!field || typeof field !== 'object') continue;
+            await populateField(field);
+
+            if (field.hasOwnProperty("fields") && field.fields && typeof field.fields === 'object') {
+                await runner(field.fields as ISchema);
+            }
+            if (field.hasOwnProperty("items") && field.items && typeof field.items === 'object') {
+                await runner({ items: field.items } as ISchema);
+            }
+        }
+    };
+
+    await runner(schema);
+    return schema;
 }
 
 

@@ -1,12 +1,10 @@
+import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import React from 'react';
-import { IValues } from '../../../../app/IApp';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
-import { t } from '../../../translation/Translation';
+import { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldString } from '../../types/IFieldString';
 
 interface IFieldStringMultilineConfiguration extends IValues {
     minRows?: number;
@@ -15,6 +13,7 @@ interface IFieldStringMultilineConfiguration extends IValues {
 }
 
 function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMultilineConfiguration>>) {
+    const t = useT();
     const { value, field, onChange, onFocus, error, errorShow, focusingUsers, editedUsers, widget, overrides } = props;
     const fieldValue = (value === null || value === undefined) ? "" : value;
     const path = props.path ? props.path : [];
@@ -24,7 +23,7 @@ function FieldStringMultiline(props: IFieldsInputWidgetProps<string, IFieldStrin
     const maxRows = widget?.configuration?.maxRows ? widget.configuration.maxRows : undefined;
     const autoResize: boolean = widget?.configuration?.autoResize ? widget.configuration.autoResize : true;
 
-    let adornments: { startAdornment?: React.ReactNode, endAdornment?: React.ReactNode} = {};
+    let adornments: { startAdornment?: React.ReactElement, endAdornment?: React.ReactElement} = {};
 
     if (field.options && field.options.prefix) {
         adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;

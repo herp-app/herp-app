@@ -1,9 +1,9 @@
+import type { IEntity, IViewProps, IViewTable } from "herp-types";
 import { TableHead, TableRow, TableSortLabel } from "@mui/material";
 import TableCell, { tableCellClasses } from '@mui/material/TableCell';
-import { IEntity } from "../../forms/IForm";
 import T from "../../translation/Translation";
-import { IViewProps, IViewTable } from "../IView";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewQueryAtom, viewConfigAtom, setViewQueryAtom } from "../ViewContext";
 import { styled } from "@mui/material/styles"
 
 const VisuallyHidden = styled("span")(({theme}) => ({
@@ -36,18 +36,19 @@ type Props = {
 
 export default function ViewTableHead (props: Props) {
     const {table, disableActions, onSelect} = props;
-    const {query, configuration} = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const query = useAtomValue(viewQueryAtom);
+    const configuration = useAtomValue(viewConfigAtom);
+    const setQuery = useSetAtom(setViewQueryAtom);
     const sort = query.sort ? query.sort : {};
+    // Block-level disable kills sorting for ALL columns (per-column
+    // `sortable` flag still applies on top once that's wired).
+    const disableSorting = !!table.settings?.disableSorting;
 
     const createSortHandler = (property: string, direction: string) => (event: React.MouseEvent<unknown>) => {
-        dispatchViewState({
-            type: "SET_QUERY",
-            query: {
-                skip: 0,
-                sort: {
-                    [property]: direction === "desc" ? -1 : 1,
-                }
+        setQuery({
+            skip: 0,
+            sort: {
+                [property]: direction === "desc" ? -1 : 1,
             }
         })
     };
@@ -68,25 +69,34 @@ export default function ViewTableHead (props: Props) {
         </StyledTableCell>}
 
         {table.columns.map((column, index) =>  {
+            // Defensive: the populate may leave `column.field` as a hid
+            // string instead of a populated IField (e.g. a saved view
+            // whose field reference can't be resolved). Skip rendering
+            // rather than crash on `.name` / `._hid`.
+            if (!column.field || typeof column.field !== 'object' || !column.field._hid) {
+                return null;
+            }
             const fieldName = getColumnNameEntity(column.field.name);
             const active = sort.hasOwnProperty(fieldName);
             const direction = sort.hasOwnProperty(fieldName) && sort[fieldName] === 1 ? 'desc' : 'asc';
 
             return <StyledTableCell key={column.field._hid.toString()}>
-                <TableSortLabel
-                    active={active}
-                    direction={direction}
-                    onClick={createSortHandler(fieldName, direction)}
-                >
+                {disableSorting ? (
                     <T>{column.field.label}</T>
-                    {active ? (
-                        <VisuallyHidden>
-                            {direction === 'desc' ? 'sorted descending' : 'sorted ascending'}
-                        </VisuallyHidden>
-                    ) : null}
-                </TableSortLabel>
-
-                
+                ) : (
+                    <TableSortLabel
+                        active={active}
+                        direction={direction}
+                        onClick={createSortHandler(fieldName, direction)}
+                    >
+                        <T>{column.field.label}</T>
+                        {active ? (
+                            <VisuallyHidden>
+                                {direction === 'desc' ? 'sorted descending' : 'sorted ascending'}
+                            </VisuallyHidden>
+                        ) : null}
+                    </TableSortLabel>
+                )}
             </StyledTableCell>
         })}
 

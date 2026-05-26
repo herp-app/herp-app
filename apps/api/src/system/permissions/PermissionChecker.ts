@@ -1,16 +1,18 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { FieldPath } from "../schemas/ISchema";
-import SchemaService from "../schemas/SchemaService";
-import { eachFieldDeep } from "../schemas/SchemaUtils";
-import { IFilter } from "../filters/Filter";
-import Role from "../user/Role";
-import { isOfType } from "../utils/helper";
-import Permission, { IPermission } from "./Permission";
-import * as _ from 'lodash';
+import type { IValues } from "../fields/BaseCollection.js";
+import type { FieldPath } from "../schemas/ISchema.js";
+import type { IFilter } from "../filters/Filter.js";
+import type { IPermission } from "./Permission.js";
+import type { Populate } from "../schemas/Population.js";
+import type { IFieldReference } from "../fields/fields/FieldReference.js";
+import type { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import SchemaService from "../schemas/SchemaService.js";
+import { eachFieldDeep } from "../schemas/SchemaUtils.js";
+import Role from "../user/Role.js";
+import { isOfType } from "../utils/helper.js";
+import Permission from "./Permission.js";
+import _ from 'lodash';
 import { Query } from "mingo";
-import { Populate } from "../schemas/Population";
-import { IFieldReference } from "../fields/fields/FieldReference";
-import { IFieldReferenceMultiple } from "../fields/fields/FieldReferenceMultiple";
 
 export default class PermissionChecker {
 
@@ -176,7 +178,7 @@ export default class PermissionChecker {
 
                 // Match the filter if set
                 if (p.filter && !p.fields) {
-                    const filter = JSON.parse(p.filter) as IFilter;
+                    const filter = JSON.parse(p.filter) as IFilter["fields"];
                     let filterAltered = filter;
                     if (p.type === "disallow") {
                         // we have to reverse the disallow filter to get only allowed content back.
@@ -253,8 +255,8 @@ export default class PermissionChecker {
                 }
 
                 if (p.filter) {
-                    const filter = JSON.parse(p.filter) as IFilter;
-                    let filterAltered = filter;
+                    const filter = {fields: JSON.parse(p.filter)} as IFilter;
+                    let filterAltered = filter?.fields ? filter.fields : {fields: {}};
 
                     let query = new Query(filterAltered);
                     let cursor = query.find([c]);
@@ -331,8 +333,6 @@ export default class PermissionChecker {
             });
         }
 
-
-
         return paths;
     }
 
@@ -343,7 +343,7 @@ export default class PermissionChecker {
      * @returns 
      */
     public applyPermissionOnContent<T extends IValues, U extends BaseCollection>(content: T | U, args?: {populate: Populate}): Partial<T> {
-        const c = isOfType<BaseCollection>(content, "getValuesSave") ? content.getValuesSave() : content;
+        const c = typeof content.getValuesSave === "function" ? content.getValuesSave() : content;
 
         if (!this.hasAccessStrict(content)) {
             return {} as T;
@@ -367,7 +367,7 @@ export default class PermissionChecker {
      * Returns a filter that can be used for database requests to only get allowed content.
      */
     public getFilter(): IFilter {
-        let filter: IFilter = {};
+        let filter: IFilter = {fields: {}};
 
         // when fullAccess is not set yet then run hasAccess to set fullAccess
         if (this._fullAccess === undefined) {
@@ -389,10 +389,10 @@ export default class PermissionChecker {
 
             for (const p of permissionsOfRole) {
                 let index = 0;
-                filterPerRole[index] = {};
+                filterPerRole[index] = {fields: {}};
 
                 if (p.filter && !p.fields) {
-                    const f = JSON.parse(p.filter) as IFilter;
+                    const f = JSON.parse(p.filter) as IFilter["fields"];
 
                     if (p.type === "disallow") {
                         // we have to reverse the disallow filter to get only allowed content back.
@@ -432,15 +432,15 @@ export default class PermissionChecker {
 
             // extra dealing with multiple values to create a solid array
             if (multipleValue) {
-                if (!_.has(filter, [fieldName, "$not", operator])) {
-                    _.set(filter, [fieldName, "$not", operator], []);
+                if (!_.has(filter.fields, [fieldName, "$not", operator])) {
+                    _.set(filter.fields, [fieldName, "$not", operator], []);
                 }
-                filter[fieldName]["$not"][operator].push(multipleValue);
+                filter.fields[fieldName]["$not"][operator].push(multipleValue);
                 continue;
             }
 
             // all other values handle like this:
-            _.set(filter, [fieldName, "$not", operator], value);
+            _.set(filter.fields, [fieldName, "$not", operator], value);
         }
 
 

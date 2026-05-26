@@ -1,15 +1,28 @@
-import { IMenuLink } from "../../components/menus/IMenu";
+import type { IMenuLink } from "herp-types";
 import AdminSection from "./AdminSection";
 import BundlesForm from "./bundles/BundlesForm";
 import BundlesTableView from "./bundles/BundlesTableView";
 import FormCreateForm from "./designer/forms/FormCreateForm";
 import FormDesigner from "./designer/forms/FormDesigner";
+import DisplayCreateForm from "./designer/displays/DisplayCreateForm";
+import DisplayDesigner from "./designer/displays/DisplayDesigner";
+import DashboardCreateForm from "./designer/dashboards/DashboardCreateForm";
+import DashboardDesigner from "./designer/dashboards/DashboardDesigner";
+import DashboardsListView from "./designer/dashboards/DashboardsListView";
+import ViewCreateForm from "./designer/views/ViewCreateForm";
+import ViewDesigner from "./designer/views/ViewDesigner";
+import ViewsListView from "./designer/views/ViewsListView";
+import MenuDesigner from "./designer/menus/MenuDesigner";
+import LayoutsListView from "./designer/layouts/LayoutsListView";
+import LayoutDesigner from "./designer/layouts/LayoutDesigner";
 import WorkflowDesigner from "./designer/workflows/WorkflowDesigner";
 import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
 import EntityManage from "./entities/EntityManage";
-import MicroservicesSection from "./MicroservicesSection";
+import ServicesTableView from "./services/ServicesTableView";
 import WorkflowsSection from "./WorkflowsSection";
+import ServiceManage from "./services/ServiceManage";
+import LogViewer from "./systemLogMessages/LogViewer";
 
 type Props = {
     link: IMenuLink;
@@ -40,8 +53,32 @@ export default function AdminRouting (props: Props) {
         case "formCreate":
             return <FormCreateForm />
 
-        case "microservices":
-            return <MicroservicesSection />
+        case "displayDesigner":
+            return <DisplayDesigner />
+        case "displayCreate":
+            return <DisplayCreateForm />
+
+        case "dashboards":
+            return <DashboardsListView />
+        case "dashboardDesigner":
+            return <DashboardDesigner />
+        case "dashboardCreate":
+            return <DashboardCreateForm />
+
+        case "views":
+            return <ViewsListView />
+        case "viewDesigner":
+            return <ViewDesigner />
+        case "viewCreate":
+            return <ViewCreateForm />
+
+        case "menuDesigner":
+            return <MenuDesigner />
+
+        case "services":
+            return <ServicesTableView />
+        case "serviceManage":
+            return <ServiceManage />
 
         case "workflows":
             return <WorkflowsSection />
@@ -50,8 +87,18 @@ export default function AdminRouting (props: Props) {
         case "workflowAdd":
             return <WorkflowDesigner />
 
+        case "systemLogMessages":
+            return <LogViewer />
+
+        case "layouts":
+            return <LayoutsListView />
+        case "layoutDesigner":
+            return <LayoutDesigner />
+        case "layoutAddTemplate":
+            return <LayoutDesigner createTemplate />
+
         default:
             return <AdminSection />
     }
-    
+
 }

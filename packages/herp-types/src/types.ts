@@ -1,0 +1,54 @@
+
+function Test () {
+
+}
+
+export default Test;
+
+
+export * from './general.js';
+export * from './app.js';
+export * from './IMicroservice.js';
+export * from './namespaceEvents.js';
+export * from './ISchema.js';
+export * from './IBundle.js';
+export * from './IEntity.js';
+export * from './IEventLog.js';
+export * from './IFilter.js';
+export * from './IForm.js';
+export * from './ILayout.js';
+export * from './IView.js';
+export * from './IMenu.js';
+export * from './INotifications.js';
+export * from './IPersona.js';
+export * from './IDisplay.js';
+export * from './IDashboard.js';
+export * from './IDataContext.js';
+export * from './IContext.js';
+export * from './IPermission.js';
+export * from './IFields.js';
+export * from './fields/index.js';
+export * from './fields/IFieldBlock.js';
+export * from './fields/IFieldBoolean.js';
+export * from './fields/IFieldDate.js';
+export * from './fields/IFieldDocuments.js';
+export * from './fields/IFieldEnumeration.js';
+export * from './fields/IFieldHid.js';
+export * from './fields/IFieldMultiple.js';
+export * from './fields/IFieldNumber.js';
+export * from './fields/IFieldPassword.js';
+export * from './fields/IFieldReference.js';
+export * from './fields/IFieldReferenceMultiple.js';
+export * from './fields/IFieldReferenceBackwards.js';
+export * from './fields/IFieldSerial.js';
+export * from './fields/IFieldString.js';
+export * from './fields/IFieldKeyValue.js';
+export * from './fields/IFieldFilter.js';
+export * from './IUser.js';
+export * from './ITranslation.js';
+export * from './IFormCollaboration.js';
+export * from './ISharedDocument.js';
+export * from './IWorkflow.js';
+export * from "./api.js";
+export * from './IMigration.js';
+export * from './ISystemLogMessage.js';

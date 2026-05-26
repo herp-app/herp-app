@@ -1,10 +1,8 @@
+import type { IMenu, IValues, IViewKanban } from "herp-types";
 import { IconButton, ListItemIcon, ListItemText, Menu, MenuItem } from "@mui/material";
-import { IValues } from "../../../app/IApp";
 import Icon from "../../../ui/Icon";
-import IMenu from "../../menus/IMenu";
 import MenuAction from "../../menus/MenuAction";
 import T from "../../translation/Translation";
-import { IViewKanban } from "../IView";
 import { useState } from "react";
 import { MoreVert } from "@mui/icons-material";
 

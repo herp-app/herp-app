@@ -1,11 +1,16 @@
 
-import * as _ from 'lodash';
-import FileAdapter from '../../adapters/FileAdapter';
-import ConfigurationService from '../configurations/ConfigurationService';
-import Translation, { ITranslation } from './Translation';
-import TranslationSchema from './TranslationSchema';
-import * as configs from '../../serverconfig';
+import type { ITranslation } from './Translation.js';
+import _ from 'lodash';
+import FileAdapter from '../../adapters/FileAdapter.js';
+import ConfigurationService from '../configurations/ConfigurationService.js';
+import Translation from './Translation.js';
+import TranslationSchema from './TranslationSchema.js';
+import * as configs from '../../serverconfig/index.js';
 import * as path from 'path';
+import { fileURLToPath } from 'url';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname  = path.dirname(__filename);
 
 /**
  * Service singleton to work with entities
@@ -106,7 +111,7 @@ class TranslationService {
             // stringId is not translated yet so add this to untranslated
             this._addStringToUntranslated(language, stringId);
         }
-
+        
         return stringId;
     }
 

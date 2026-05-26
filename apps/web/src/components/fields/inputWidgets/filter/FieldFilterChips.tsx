@@ -1,0 +1,142 @@
+import type { IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
+import { useMemo, useState } from "react";
+import { Box, Chip, Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
+import { Edit } from "@mui/icons-material";
+import FilterWidgetSimple from "../../../filter/FilterWidgetSimple";
+import { buildFormValuesFromFilter } from "../../../filter/useFilterState";
+import T, { useT } from "../../../translation/Translation";
+import { parseContentType } from "../../../../utils/helper";
+import useConfiguration from "../../../../utils/useConfiguration";
+import HtmlComment from "../../../../utils/HtmlComment";
+
+interface IFieldFilterChipsConfiguration extends IValues {
+    _hid: "";
+}
+
+type Props = IFieldsInputWidgetProps<string | null, IFieldFilter, IFieldWidget<IFieldFilterChipsConfiguration>>;
+
+/**
+ * Displays active filter conditions as chips.
+ * Edit button opens a dialog with the full FilterWidget.
+ * Value is stored as JSON string.
+ */
+function FieldFilterChips(props: Props) {
+    const { value, field, onChange, path } = props;
+    const t = useT();
+    const [dialogOpen, setDialogOpen] = useState(false);
+
+    const contentType = field.filterSchema ? parseContentType(field.filterSchema) : undefined;
+    const filterSchemaPath = contentType ? `/content/${contentType.bundle}/${contentType.entity}/filter-schema` : undefined;
+    const {data: loadedFilterSchema} = useConfiguration<IFilter>(filterSchemaPath);
+
+    const filter: IFilter | undefined = useMemo(() => {
+        if (!value) return undefined;
+        try {
+            return JSON.parse(value) as IFilter;
+        } catch {
+            return undefined;
+        }
+    }, [value]);
+
+    const chips = useMemo(() => {
+        if (!filter?.fields) return [];
+
+        const entries: Array<{key: string; label: string}> = [];
+        for (const [fieldPath, condition] of Object.entries(filter.fields)) {
+            if (fieldPath === "$and" || fieldPath === "$or") continue;
+            if (!condition || typeof condition !== "object") continue;
+
+            for (const [operator, operatorValue] of Object.entries(condition)) {
+                const displayValue = Array.isArray(operatorValue)
+                    ? operatorValue.join(", ")
+                    : String(operatorValue ?? "");
+                entries.push({
+                    key: `${fieldPath}.${operator}`,
+                    label: `${fieldPath} ${operator} ${displayValue}`,
+                });
+            }
+        }
+        return entries;
+    }, [filter]);
+
+    const handleFilterChange = (newFilter: IFilter | undefined) => {
+        if (!newFilter) {
+            onChange(null, path);
+            return;
+        }
+        onChange(JSON.stringify(newFilter), path);
+    };
+
+    const handleRemoveChip = (chipKey: string) => {
+        if (!filter) return;
+
+        const [fieldPath, operator] = chipKey.split(".");
+        const newFields = { ...filter.fields };
+
+        if (newFields[fieldPath] && typeof newFields[fieldPath] === "object" && !Array.isArray(newFields[fieldPath])) {
+            const fieldConditions = { ...(newFields[fieldPath] as Record<string, unknown>) };
+            delete fieldConditions[operator];
+
+            if (Object.keys(fieldConditions).length === 0) {
+                delete newFields[fieldPath];
+            } else {
+                newFields[fieldPath] = fieldConditions;
+            }
+        }
+
+        if (Object.keys(newFields).length === 0) {
+            onChange(null, path);
+        } else {
+            onChange(JSON.stringify({ ...filter, fields: newFields }), path);
+        }
+    };
+
+    const filterSchema = loadedFilterSchema;
+    const formValues = useMemo(() => buildFormValuesFromFilter(filter), [filter]);
+
+    return (<>
+        <HtmlComment text="Input Widget: FieldFilterChips" />
+        <Box sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 0.5, minHeight: 32 }}>
+            {chips.map((chip) => (
+                <Chip
+                    key={chip.key}
+                    label={chip.label}
+                    size="small"
+                    onDelete={() => handleRemoveChip(chip.key)}
+                />
+            ))}
+
+            {chips.length === 0 && (
+                <Chip label={<T>{"No filters"}</T>} size="small" variant="outlined" />
+            )}
+
+            <IconButton size="small" onClick={() => setDialogOpen(true)}>
+                <Edit fontSize="small" />
+            </IconButton>
+
+            <Dialog
+                open={dialogOpen}
+                onClose={() => setDialogOpen(false)}
+                maxWidth="md"
+                fullWidth
+            >
+                <DialogTitle>{t(field.label)}</DialogTitle>
+                <DialogContent>
+                    {filterSchema ? (
+                        <FilterWidgetSimple
+                            filterSchema={filterSchema}
+                            onChange={handleFilterChange}
+                            values={formValues}
+                        />
+                    ) : (
+                        <T>{"Loading filter schema..."}</T>
+                    )}
+                </DialogContent>
+            </Dialog>
+        </Box>
+    </>);
+}
+
+FieldFilterChips.hasDataInput = true;
+
+export default FieldFilterChips;

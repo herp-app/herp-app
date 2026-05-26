@@ -1,17 +1,16 @@
+import type { IFieldBoolean, IFieldsInputWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { InputAdornment, FormControl, FormLabel, FormControlLabel, FormGroup, Checkbox, FormHelperText } from '@mui/material';
 import React from 'react';
-import { IValues } from '../../../../app/IApp';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
-import T,  { t } from '../../../translation/Translation';
+import T,  { useT } from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IFieldsInputWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldBoolean } from '../../types/IFieldBoolean';
 
 interface IFieldBooleanDefaultConfiguration extends IValues {
     hideLabel?: boolean;
 }
 
 function FieldBooleanDefault(props: IFieldsInputWidgetProps<boolean, IFieldBoolean, IFieldWidget<IFieldBooleanDefaultConfiguration>>) {
+    const t = useT();
     const {  value, field, onChange, error, errorShow, onBlur, editedUsers, overrides, path, widget } = props;
     const fieldValue: boolean = (value === null || value === undefined) ? field.defaultValue ? !!field.defaultValue : false : value;
     const overrideProps = getOverrides("TextField", overrides, path);

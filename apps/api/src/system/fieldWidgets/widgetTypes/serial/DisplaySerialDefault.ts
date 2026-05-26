@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplaySerialDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.62790ecc1c7322aba64fa72c",
@@ -10,7 +10,7 @@ const DisplaySerialDefault: IFieldWidgetType = {
     name: "serialDefaultDisplay",
     label: "Serial Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
     }
 };

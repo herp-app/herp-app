@@ -1,12 +1,22 @@
-import * as Joi from 'joi';
-import Field, { IField } from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import * as Bcrypt from 'bcryptjs';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldPassword as IFieldPasswordBase } from 'herp-types';
+import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import Bcrypt from 'bcryptjs';
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import ReferenceValue from './ReferenceValue.js';
 
-export interface IFieldPassword extends IField {}
+export interface IFieldPassword extends OverrideKeys<IFieldPasswordBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+import HerpId from '../../utils/idProvider/IdProvider.js';
+
 
 /**
  * A field handling password values. Which hashes the value on validation
@@ -18,10 +28,12 @@ export interface IFieldPassword extends IField {}
 export default class FieldPassword extends Field {
     public readonly storageType = StorageTypes.String;
 
-    static fieldType = 'password';
+    static fieldType: IFieldPassword["fieldType"] = 'password';
+    static fieldInformation = { label: "Password", description: "A hashed password field" };
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__password").toString()),
             fieldType: Joi.string().valid('password').required(),
         })
         .id('FieldPassword');
@@ -121,8 +133,8 @@ export default class FieldPassword extends Field {
             return undefined;
         }
 
-        // Already hashed
-        if (validationResult.value.startsWith("$2a")) {
+        // Already hashed (bcrypt: $2a$, $2b$ — modern bcryptjs default, $2y$ — php variant)
+        if (/^\$2[aby]\$/.test(validationResult.value)) {
             return validationResult.value;
         }
         // plain text so hash value
@@ -133,6 +145,6 @@ export default class FieldPassword extends Field {
         return {
             ...super.getDefinition(),
             fieldType: FieldPassword.fieldType,
-        };
+        } as IFieldPassword;
     }
 }

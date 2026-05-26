@@ -1,33 +1,14 @@
 
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import HerpId from "../utils/idProvider/IdProvider";
-import { NodeTypePort } from "../workflows/nodes/nodeTypes/NodeTypeMeta";
-import MicroserviceSchema from "./MicroserviceSchema";
+import type { IMicroservice as IMicroserviceBase } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import MicroserviceSchema from "./MicroserviceSchema.js";
 
-
-export interface IMicroservice extends IValues {
-    type: "microservice";
+export interface IMicroservice extends OverrideKeys<IMicroserviceBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    host: string;
-    frontendURI?: string;
-    installationChecksum?: string;
-    installed?: boolean;
-    version: string;
-    endpoints: [
-        {
-            _hid?: HerpId;
-            path: string;
-            timeout?: number;
-            configuration?: ISchema;
-            inputs?: NodeTypePort;
-            outputs?: NodeTypePort;
-        },
-    ];
-}
+}> {}
+
 
 
 /**
@@ -41,8 +22,8 @@ export default class Microservice extends BaseCollection {
 
     public readonly language: string;
     
-    protected _schema: MicroserviceSchema;
-    protected _values: IMicroservice;
+    declare protected _schema: MicroserviceSchema;
+    declare protected _values: IMicroservice;
     public get values(): IMicroservice {
         return this._values;
     }
@@ -52,6 +33,7 @@ export default class Microservice extends BaseCollection {
     public readonly bundle: ReferenceValue<"Bundle">;
     public readonly label: string;
     public readonly host: string;
+    public readonly port: number;
     public readonly frontendURI: string;
     public readonly installationChecksum: string;
     public readonly installed: boolean;
@@ -66,6 +48,7 @@ export default class Microservice extends BaseCollection {
         this.name = this.values.name;
         this.label = this.values.label;
         this.host = this.values.host;
+        this.port = this.values.port;
         this.frontendURI = this.values.frontendURI;
         this.installationChecksum = this.values.installationChecksum;
         this.installed = this.values.installed;

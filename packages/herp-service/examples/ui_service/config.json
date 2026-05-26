@@ -1,0 +1,18 @@
+{
+    "myData": {
+        "numberOfUsers": 15,
+        "counter": 8
+    },
+    "service": {
+        "connection": {
+            "apiKey": "removed",
+            "apiSecret": "removed",
+            "host": "http://localhost",
+            "port": 5050,
+            "routePrefix": "/api"
+        },
+        "server": {
+            "port": 6100
+        }
+    }
+}

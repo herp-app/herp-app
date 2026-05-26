@@ -1,0 +1,136 @@
+import type { IFilter, IFilterFields } from "herp-types";
+import { createCondition, createGroup, isFilterCondition, isFilterGroup, type FilterCondition, type FilterGroup, type FilterNode } from "./types";
+
+/**
+ * Converts the internal FilterGroup state tree into an IFilter object.
+ * Only emits complete conditions (fieldPath + operator + value all set).
+ * Merges conditions on the same fieldPath into one entry.
+ */
+export function buildIFilterFromState(state: FilterGroup): IFilter | undefined {
+    const fields = groupToFilterFields(state);
+    if (!fields || Object.keys(fields).length === 0) return undefined;
+    return {_hid: "", fields};
+}
+
+function groupToFilterFields(group: FilterGroup): IFilterFields | undefined {
+    const completeConditions = group.children
+        .filter(isFilterCondition)
+        .filter(c => c.fieldPath && c.operator && c.value !== undefined && c.value !== null && c.value !== "");
+
+    const subGroups = group.children
+        .filter(isFilterGroup)
+        .map(g => groupToFilterFields(g))
+        .filter((f): f is IFilterFields => f !== undefined && Object.keys(f).length > 0);
+
+    // Merge conditions with the same fieldPath
+    const mergedConditions: IFilterFields = {};
+    for (const condition of completeConditions) {
+        const path = condition.fieldPath!.replaceAll("/", ".");
+        const existing = mergedConditions[path];
+        const operatorValue = {[condition.operator!]: condition.value};
+
+        if (existing && typeof existing === "object" && !Array.isArray(existing)) {
+            mergedConditions[path] = {...existing, ...operatorValue};
+        } else {
+            mergedConditions[path] = operatorValue;
+        }
+    }
+
+    const hasConditions = Object.keys(mergedConditions).length > 0;
+    const hasSubGroups = subGroups.length > 0;
+
+    if (!hasConditions && !hasSubGroups) return undefined;
+
+    // Simple AND group with only flat conditions: return as flat object
+    if (group.operator === "and" && hasConditions && !hasSubGroups) {
+        return mergedConditions;
+    }
+
+    // Build array of all children as separate filter field objects
+    const allChildren: Array<IFilterFields> = [];
+
+    // Each condition becomes its own entry in the array
+    for (const [path, value] of Object.entries(mergedConditions)) {
+        allChildren.push({[path]: value});
+    }
+
+    // Sub-groups are added directly
+    allChildren.push(...subGroups);
+
+    if (allChildren.length === 1) {
+        return allChildren[0];
+    }
+
+    const key = group.operator === "or" ? "$or" : "$and";
+    return {[key]: allChildren} as IFilterFields;
+}
+
+/**
+ * Converts an IFilter object into the internal FilterGroup state tree.
+ * Parses $and/$or arrays recursively, generates IDs for all nodes.
+ */
+export function buildStateFromIFilter(filter: IFilter | undefined): FilterGroup {
+    if (!filter?.fields || Object.keys(filter.fields).length === 0) {
+        return createGroup("and");
+    }
+    return parseFilterFields(filter.fields, "and");
+}
+
+function parseFilterFields(fields: IFilterFields, defaultOperator: "and" | "or"): FilterGroup {
+    const children: FilterNode[] = [];
+
+    for (const [key, value] of Object.entries(fields)) {
+        if (key === "$and" && Array.isArray(value)) {
+            // Nested AND group
+            const groupChildren: FilterNode[] = value.map(subFields =>
+                parseFilterFields(subFields as IFilterFields, "and")
+            );
+            // If this is the only key, return as AND group directly
+            if (Object.keys(fields).length === 1) {
+                return createGroup("and", flattenSingleChildGroups(groupChildren));
+            }
+            children.push(createGroup("and", flattenSingleChildGroups(groupChildren)));
+        } else if (key === "$or" && Array.isArray(value)) {
+            // Nested OR group
+            const groupChildren: FilterNode[] = value.map(subFields =>
+                parseFilterFields(subFields as IFilterFields, "or")
+            );
+            if (Object.keys(fields).length === 1) {
+                return createGroup("or", flattenSingleChildGroups(groupChildren));
+            }
+            children.push(createGroup("or", flattenSingleChildGroups(groupChildren)));
+        } else if (value && typeof value === "object" && !Array.isArray(value)) {
+            // Field condition: split each operator into its own condition
+            for (const [operator, opValue] of Object.entries(value)) {
+                children.push(createCondition({
+                    fieldPath: key,
+                    operator,
+                    value: opValue,
+                }));
+            }
+        }
+    }
+
+    if (children.length === 0) {
+        return createGroup(defaultOperator);
+    }
+
+    return createGroup(defaultOperator, children);
+}
+
+/**
+ * If a group has only one child that is also a group, flatten it
+ * to avoid unnecessary nesting like AND > [AND > [condition]]
+ */
+function flattenSingleChildGroups(children: FilterNode[]): FilterNode[] {
+    return children.map(child => {
+        if (isFilterGroup(child) && child.children.length === 1 && isFilterGroup(child.children[0])) {
+            return child.children[0];
+        }
+        // If a sub-group has only conditions (no nested groups), extract them directly
+        if (isFilterGroup(child) && child.children.every(isFilterCondition)) {
+            return child;
+        }
+        return child;
+    });
+}

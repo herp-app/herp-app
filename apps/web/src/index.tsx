@@ -1,3 +1,4 @@
+import React from 'react';
 import { createRoot } from 'react-dom/client';
 import "./index.css";
 import '@fontsource/roboto/300.css';
@@ -10,31 +11,58 @@ import * as serviceWorker from './serviceWorker';
 import Login from "./components/user/Login";
 import Initializer from "./Initializer";
 import { TranslationLoader } from "./components/translation/Translation";
-import { MenuProvider } from "./components/menus/MenuContext";
-import { NotificationProvider } from './components/notifications/NotificationContext';
 import NotificationBar from './components/notifications/NotificationBar';
 import RouteActionMapper from './app/RouteActionMapper';
+import TabDataContextBridge from './app/tabs/TabDataContextBridge';
+import TabStateValidator from './app/tabs/TabStateValidator';
+import ServerAvailabilityBar from './components/serverAvailability/ServerAvailabilityBar';
+import InstallSection from './sections/InstallSection';
+import { ThemeProvider } from '@mui/material/styles';
+import { BrowserRouter } from 'react-router-dom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useThemeDetector } from './utils/useThemeDetector';
+import herpLightTheme from './ui/themes/herpLight';
+import herpDarkTheme from './ui/themes/herpDark';
+
+/** Minimal shell for /install — bypasses Login, root DataContext (socket sync),
+ *  the global TranslationLoader and the token-refresh flow. The install endpoints
+ *  are public, so no auth setup is needed. */
+function InstallApp() {
+    const darkMode = useThemeDetector();
+    const queryClient = React.useMemo(() => new QueryClient(), []);
+    return (
+        <QueryClientProvider client={queryClient}>
+            <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
+                <BrowserRouter>
+                    <InstallSection />
+                </BrowserRouter>
+            </ThemeProvider>
+        </QueryClientProvider>
+    );
+}
 
 function App() {
+    if (typeof window !== "undefined" && window.location.pathname === "/install") {
+        return <InstallApp />;
+    }
 
     return (
-      <Initializer>   
+      <Initializer>
+            <ServerAvailabilityBar />
             <Login>
 
                 {/* APP RELEVANT GLOBAL CONTEXTS */}
-                <MenuProvider>
                 <TranslationLoader>
-                <NotificationProvider>
                     <RouteActionMapper />
+                    <TabDataContextBridge />
+                    <TabStateValidator />
                     <AppGrid />
                     <NotificationBar />
-                </NotificationProvider>
                 </TranslationLoader>
-                </MenuProvider>
 
             </Login>
       </Initializer>
-              
+
     );
 };
 

@@ -1,15 +1,23 @@
-import * as Joi from 'joi';
-import IndexProvider from '../../utils/indexProvider';
-import Field, { IField } from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import { format as formatDate } from 'date-fns';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { IFieldSerial as IFieldSerialBase } from 'herp-types';
+import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import ReferenceValue from './ReferenceValue.js';
+import { parse, resolveExpressions } from 'herp-expressions';
+import ContextService from '../../contexts/ContextService.js';
 
-export interface IFieldSerial extends IField {
-    format: string;
-}
+export interface IFieldSerial extends OverrideKeys<IFieldSerialBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+import HerpId from '../../utils/idProvider/IdProvider.js';
+
 
 /**
  * A field handling serial number. This is mainly for human identification and is customizable
@@ -21,14 +29,26 @@ export interface IFieldSerial extends IField {
 export default class FieldSerial extends Field {
     public readonly storageType = StorageTypes.String;
 
-    static fieldType = 'serial';
+    static fieldType: IFieldSerial["fieldType"] = 'serial';
+    static fieldInformation = { 
+        label: "Serial", 
+        description: "An auto-generated serial number field",
+        expressions: {
+            mode: "store",
+            allowed: ['index', 'date', 'generate', 'parentIndex', 'text'],
+        },
+    };
+
     private _format: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__serial").toString()),
             fieldType: Joi.string().valid('serial').required(),
             defaultValue: Joi.string().optional(),
-            format: Joi.string().required(),
+            format: Joi.string().required().label("Format").meta({
+                expressions: { mode: 'store', allowed: ['index', 'date', 'generate', 'parentIndex', 'text'] },
+            }),
         })
         .id('FieldSerial');
 
@@ -40,66 +60,35 @@ export default class FieldSerial extends Field {
      * @memberof FieldSerial
      */
     constructor(field: IFieldSerial) {
-        super(field, FieldSerial.schema);
+        super({
+            ...field,
+            expressions: {
+                mode: 'resolve',
+                allowed: ['index', 'date', 'generate', 'parentIndex', 'text'],
+            },
+        }, FieldSerial.schema);
         this._format = field.format;
     }
 
     private _generateSerialNumber(format: string) {
-        // date token
-        const regexDate = /%date\((.*?)\)%/gi;
-        format = format.replace(regexDate, (match: string) => {
-            const matches: Array<any> = new RegExp(regexDate).exec(match);
-            const dateString: string = String(matches[1]);
-            return formatDate(new Date(), dateString);
-        });
+        const expressions = parse(format);
 
-        // generate token
-        const regexGenerate = /%generate\((\d+),(.*?)\)%/gi;
-        format = format.replace(regexGenerate, (match: string) => {
-            const matches: Array<any> = new RegExp(regexGenerate).exec(match);
-            const generateLength: number = Number(matches[1]);
-            const generateCharacters: string = String(matches[2]);
-            let generated = "";
-            for (var i = 0, n = generateCharacters.length; i < generateLength; ++i) {
-                generated += generateCharacters.charAt(Math.floor(Math.random() * n));
-            }
-            return generated;
-        });
+        const resolverContext = {
+            ...ContextService.getInstance().getSystemResolverContext(),
+            indices: {
+                _parent: Number(this._path[this._path.length - 2]) >= 0
+                    ? Number(this._path[this._path.length - 2]) + 1
+                    : 1,
+            },
+        };
 
-        // index token
-        const regexIndex = /%index\((.*?)\)%/gi;
-        format = format.replace(regexIndex, (match: string) => {
-            const [indexName, numberLength] = new RegExp(regexIndex).exec(match)[1].split(',');
-            IndexProvider.registerIndex(indexName);
-            let index = String(IndexProvider.indexUp(indexName).value);
-            while (index.length < Number(numberLength)) {
-                index = '0' + index;
-            }
-            return index;
-        });
-        // parentIndex token
-        const regexParentIndex = /%parentIndex\((.*?)\)%/gi;
-        format = format.replace(regexParentIndex, (match: string) => {
-            const [numberLength] = new RegExp(regexParentIndex).exec(match)[1].split(',');
-
-            const arrayIndexParent = this._path[this._path.length - 2];
-            if (Number(arrayIndexParent) >= 0) {
-                let index = String(Number(arrayIndexParent) + 1);
-                while (index.length < Number(numberLength)) {
-                    index = '0' + index;
-                }
-                return index;
-            }
-            return '1';
-        });
-
-        return format;
+        return String(resolveExpressions(expressions, resolverContext));
     }
 
     /**
      * Validates and returns the value. If not valid it throws an error. It also sets defaultValue if value is undefined and reset value if field is protected
      *
-     * @param {ValidationMode} [validationMode] create or update validation
+     * @param {IValidationOptions} validationOptions create or update validation
      * @param {unknown} [value] the data to validate
      * @param {unknown} [valueBeforeUpdate] holds the old data before overwritten by value in case of an update
      * @return {*}  {unknown}
@@ -107,7 +96,7 @@ export default class FieldSerial extends Field {
      */
     public validate(validationOptions: IValidationOptions, value?: unknown, valueBeforeUpdate?: unknown): unknown {
         const { validationMode } = validationOptions;
-        
+
         // its a non changing update - no value should be updated
         if (validationMode === ValidationMode.update && valueBeforeUpdate !== undefined) {
             return valueBeforeUpdate;
@@ -115,8 +104,8 @@ export default class FieldSerial extends Field {
 
         // this field is forbidden but on update return the value before
         if (
-            this._forbidden 
-            && validationMode === ValidationMode.update 
+            this._forbidden
+            && validationMode === ValidationMode.update
             && valueBeforeUpdate !== undefined ) {
             return valueBeforeUpdate;
         }
@@ -169,7 +158,7 @@ export default class FieldSerial extends Field {
         let output = joi.validate(value);
         if (output.error) {
             throw new ValidationError({
-                path: this._path, 
+                path: this._path,
                 message: output.error.details[0].message,
             });
         }
@@ -183,6 +172,6 @@ export default class FieldSerial extends Field {
             ...super.getDefinition(),
             fieldType: FieldSerial.fieldType,
             format: this._format,
-        };
+        } as IFieldSerial;
     }
 }

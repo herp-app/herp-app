@@ -1,0 +1,96 @@
+import type { IMicroservice } from "herp-types";
+import { useDataContextById } from "../../../app/dataContext/DataContext";
+import Section from "../../../ui/section/Section";
+import SectionContent from "../../../ui/section/SectionContent";
+import SectionHeader from "../../../ui/section/SectionHeader";
+import useConfiguration from "../../../utils/useConfiguration";
+import { Card, CardContent, CardHeader, Divider, Grid, List, ListItem, Typography } from "@mui/material";
+import T from "../../../components/translation/Translation";
+import React from "react";
+import ServiceManagerInstall from "./ServiceManagerInstall";
+import CodeView from "./ServiceCodeView";
+import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
+
+
+
+
+const ServiceManage = () => {
+    const serviceId = useDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
+    const {data: service, refetch} = useConfiguration<IMicroservice>(serviceId ? `/services/${serviceId}` : undefined);
+
+    if (!service) {
+        return <>
+            Loading service data
+        </>
+    }
+
+    const infoList: {key: keyof IMicroservice, label: string, value: string | number}[] = [
+        {key: "name", label: "Name", value: service.name},
+        {key: "version", label: "Version", value: service.version},
+        {key: "installed", label: "Installed", value: service.installed ? "Yes" : "No"},
+        {key: "installChecksum", label: "Installation Checksum", value: service.installationChecksum ?? "not requested yet"},
+        {key: "host", label: "Host", value: service.host},
+        {key: "port", label: "Port", value: service.port},
+    ];
+
+    return <Section>
+        <SectionHeader
+            title={`Manage Service ${service?.label}`}
+            subtitle={service.description}
+        />
+        <SectionContent>
+
+             <Grid container spacing={2}>
+                <Grid item xs={12} sm={6} md={4}>
+                    <Card>
+                        <CardHeader
+                            title={<T>General</T>}
+                            titleTypographyProps={{
+                                variant: "h4",
+                                component: "h2",
+                            }}
+                        />
+                        <CardContent>
+                            <List>
+                                {infoList.map((item) => (<React.Fragment key={item.key}>
+                                    <ListItem
+                                        sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}
+                                    >
+                                        <Typography variant="body2" color="text.secondary">
+                                            <T>{item.label}</T>
+                                        </Typography>
+                                        <Typography variant="body2">{item.value}</Typography>
+                                    </ListItem>
+                                    <Divider />
+                                </React.Fragment>))}
+
+                            </List>
+                        </CardContent>
+                    </Card>
+                </Grid>
+
+                { /* Install UI */}
+                {!service.installed && <Grid item xs={12} sm={6} md={4}>
+                    <ServiceManagerInstall id={service._hid.toString()} onInstalled={() => { refetch(); }} />
+                </Grid>}
+               
+                { /* Tasks UI */}
+                {service.installed && <Grid item xs={12} sm={6} md={4}>
+                    <ServiceManageTaskRunner service={service} />
+                </Grid>}
+
+
+                <Grid item xs={12} sm={6} md={4}>
+                    <CodeView>
+                        {JSON.stringify(service, undefined, 4)}
+                    </CodeView>
+                    
+                </Grid>
+            </Grid>
+
+            
+        </SectionContent>
+    </Section>
+}
+
+export default ServiceManage;

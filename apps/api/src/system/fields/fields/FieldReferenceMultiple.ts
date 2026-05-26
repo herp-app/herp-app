@@ -1,13 +1,15 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import { consoleError, isOfType } from '../../utils/helper';
-import HerpId from '../../utils/idProvider/IdProvider';
-import { IValues } from '../BaseCollection';
-import Field, { IField } from '../Field';
-import { FieldPath, IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import ReferenceValue from './ReferenceValue';
+import type { IValues } from '../BaseCollection.js';
+import type { IField } from '../Field.js';
+import type { FieldPath, IValidationOptions } from '../../schemas/ISchema.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import { consoleError, isOfType } from '../../utils/helper.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import Field from '../Field.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import ReferenceValue from './ReferenceValue.js';
 
 export interface IFieldReferenceMultiple extends IField {
     defaultValue?: string;
@@ -25,14 +27,16 @@ export interface IFieldReferenceMultiple extends IField {
  */
 export default class FieldReferenceMultiple extends Field {
     static fieldType = 'referenceMultiple';
-    
+    static fieldInformation = { label: "Reference Multiple", description: "References to multiple content types" };
+
     public readonly storageType = StorageTypes.Reference;
-    public readonly defaultValue: string;
+    declare public readonly defaultValue: string;
 
     private _references: IFieldReferenceMultiple["references"];
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__referenceMultiple").toString()),
             fieldType: Joi.string().valid('referenceMultiple').required(),
             defaultValue: Joi.string().optional(),
             references: Joi.array().items(Joi.object({

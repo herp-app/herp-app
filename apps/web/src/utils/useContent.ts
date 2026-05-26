@@ -1,8 +1,8 @@
-import { useNotificationDispatch } from "../components/notifications/NotificationContext";
-import { IListResponse, IQuery, IValues } from "../app/IApp";
-import { QueryKey, useQuery, UseQueryOptions, UseQueryResult } from '@tanstack/react-query'
-import queryErrorNotification, { ErrorResponse } from "./queryErrorNotification";
-import { useDataContext } from "../app/dataContext/DataContext";
+import type { QueryKey, UseQueryOptions, UseQueryResult } from '@tanstack/react-query'
+import type { IListResponse, IQuery, IValues } from "herp-types";
+import type { ErrorResponse } from "./queryErrorNotification";
+import { useQuery } from '@tanstack/react-query'
+import { useDataContextHid } from "../app/dataContext/DataContext";
 
 /**
  * Fetches a list of content
@@ -12,8 +12,7 @@ import { useDataContext } from "../app/dataContext/DataContext";
  * @param {string} path The path of the endpoint to call. should start with a /
  */
 export default function useContent<R extends IValues = IValues>(path?: string, query?: IQuery, options?: Omit<UseQueryOptions<IListResponse<R>, ErrorResponse, IListResponse<R>, QueryKey>, "queryKey">): UseQueryResult<IListResponse<R>, ErrorResponse> {
-    const notify = useNotificationDispatch();
-    const {_hid: contextId} = useDataContext();
+    const contextId = useDataContextHid();
     let queryString: Array<string> = [];
     if (path) {
         queryString.push(path);
@@ -36,11 +35,6 @@ export default function useContent<R extends IValues = IValues>(path?: string, q
         },
         ...options,
     });
-
-    if (queryState.error) {
-        const notification = queryErrorNotification(queryState.error);
-        notify({type: "NEW", notification});
-    }
 
     return queryState;
 }

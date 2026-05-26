@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayReferenceUsers: IFieldWidgetType = {
     _hid: "FieldWidgetType.627a29a49352b91ce12e6258",
@@ -11,7 +11,7 @@ const DisplayReferenceUsers: IFieldWidgetType = {
     label: "Reference Users Display",
     multiple: true,
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
         maxAvatars: {
             type: "field",

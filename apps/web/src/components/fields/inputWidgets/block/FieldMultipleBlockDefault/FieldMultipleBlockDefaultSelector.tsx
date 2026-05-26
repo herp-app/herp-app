@@ -1,9 +1,8 @@
+import type { IFieldBlock, IFieldMultiple } from 'herp-types';
 import { Button, Modal, Typography, MenuList, MenuItem, ListItemText, Paper } from '@mui/material';
 import React, { useCallback, useState } from 'react';
 import AddIcon from "@mui/icons-material/Add";
-import T,  { t } from '../../../../translation/Translation';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
-import { IFieldBlock } from '../../../types/IFieldBlock';
+import T,  { useT } from '../../../../translation/Translation';
 
 type BlockSelectorProps = {
     open?: boolean;
@@ -13,6 +12,7 @@ type BlockSelectorProps = {
 };
 
 const BlockSelector = (props: BlockSelectorProps) => {
+    const t = useT();
     const { open, handleClose, field, onSelect } = props;
 
     return <Modal
@@ -33,9 +33,14 @@ const BlockSelector = (props: BlockSelectorProps) => {
         >
             <Typography><T>Select a block</T></Typography>
           <MenuList>
-              {Object.entries(field.fields).map(([blockKey, block]) =><MenuItem key={blockKey} onClick={() => onSelect ? onSelect(blockKey) : null}>
-                    <ListItemText secondary={block.description ? t(block.description) : undefined}><T>{block.label}</T></ListItemText>
-                </MenuItem>)}
+              {Object.entries(field.fields ?? {}).map(([blockKey, block]) => {
+                if (!block || typeof block !== 'object') return null;
+                return (
+                    <MenuItem key={blockKey} onClick={() => onSelect ? onSelect(blockKey) : null}>
+                        <ListItemText secondary={block.description ? t(block.description) : undefined}><T>{block.label}</T></ListItemText>
+                    </MenuItem>
+                );
+              })}
             </MenuList>
         </Paper>
       </Modal>
@@ -50,6 +55,7 @@ type Props = {
 }
 
 export default function FieldMultipleBlockDefaultSelector(props: Props) {
+    const t = useT();
     const {children, field, numberOfElements, onBlockAdd} = props;
     const [openBlockSelector, setOpenBlockSelector] = useState<boolean>(false);
 

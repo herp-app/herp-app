@@ -1,18 +1,20 @@
-import { IBundle } from "../system/bundles/Bundle";
-import BundleService from "../system/bundles/BundleService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import BundleSchema from "../system/bundles/BundleSchema";
-import SocketService from "../api/websocket/SocketService";
-import { ISchema } from "../system/schemas/ISchema";
-import { IListFilter, IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
-import Schema from "../system/schemas/Schema";
-import FieldService from "../system/fields/FieldService";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
+import type { IBundle } from "../system/bundles/Bundle.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import BundleService from "../system/bundles/BundleService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import BundleSchema from "../system/bundles/BundleSchema.js";
+import SocketService from "../api/websocket/SocketService.js";
+import FilterService from "../system/filters/FilterService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
+
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -36,6 +38,13 @@ const permissionCreate = PermissionService.getInstance().createPermission({
     actions: ["create"],
 });
 
+const permissionDelete = PermissionService.getInstance().createPermission({
+    label: "Delete a Bundle",
+    type: "allow",
+    schema: "Bundle",
+    actions: ["delete"],
+});
+
 
 /**
  * Service singleton to work with bundles
@@ -53,6 +62,7 @@ class BundleResolver {
         const permissionService = PermissionService.getInstance();
         permissionService.register(permissionCreate);
         permissionService.register(permissionUpdate);
+        permissionService.register(permissionDelete);
         permissionService.register(permissionRead);
     }
 
@@ -80,19 +90,23 @@ class BundleResolver {
         skip?: number; 
         sort?: IListSort;
     }): Promise<IListResponse<Partial<IBundle>>> {
-        const { user, filter, limit, skip, sort } = args;
+        const { user, limit, skip, sort } = args;
         const roles = await user.getRoles();
         const permissionReadChecker = PermissionService.getInstance().checkPermission(permissionRead, roles);
         
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
 
         const filterMask: IFilter = {
-            deleted: {$ne: true},
-            ...filter ? filter : {},
-            ...permissionFilterAddition,
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
+        const bundleFilterSchema = FilterService.getInstance().getFilterSchema(new BundleSchema());
+        const filter = bundleFilterSchema.build(filterMask);
 
-        const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter: filterMask});
+        const bundles = BundleService.getInstance().getBundles({skip, limit, sort, filter});
 
         return {
             data: permissionReadChecker.applyPermissionOnContents(bundles.data),
@@ -145,10 +159,13 @@ class BundleResolver {
         });
         const bundleToReturn = await BundleService.getInstance().createBundle(bundleToCreate.values as IBundle);
 
-         // Trigger events
-         SocketService.getInstance().getNamespace("events").sendEvent({eventName: "bundles:update", payload: new Date()});
-
-
+        // Trigger events
+        EventLogService.getInstance().emit({
+            source: ["bundle", bundleToReturn.name], 
+            action: "create", 
+            name: "bundle:create", 
+            payload: {data: bundleToReturn._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn);
     }
@@ -177,9 +194,38 @@ class BundleResolver {
         const bundleToReturn = await BundleService.getInstance().updateBundle(id, bundleUpdateData.values);
         
         // Trigger events
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "bundles:update", payload: new Date()});
+        EventLogService.getInstance().emit({
+            source: ["bundle", bundleToReturn.name], 
+            action: "update", 
+            name: "bundle:update", 
+            payload: {data: bundleToReturn._hid.toString()},
+        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(bundleToReturn.values);
+    }
+
+
+    /**
+     * Delete a Bundle with user context
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof BundleResolver
+     */
+    public async deleteBundle(id: string, user: User): Promise<void> {
+        const roles = await user.getRoles();
+
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, {});
+
+        await BundleService.getInstance().deleteBundle(id);
+
+        // Trigger events
+        EventLogService.getInstance().emit({
+            source: ["bundle", id],
+            action: "delete",
+            name: "bundle:delete",
+            payload: { data: id },
+        });
     }
 
 
@@ -192,7 +238,7 @@ class BundleResolver {
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

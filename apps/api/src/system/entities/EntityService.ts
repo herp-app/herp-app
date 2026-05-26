@@ -1,17 +1,21 @@
-import EntitySchema from "./EntitySchema";
-import Entity, { IEntity } from "./Entity";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import * as _ from 'lodash';
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import { consoleLog, deepOmit } from "../utils/helper";
-import ValidationError from "../schemas/ValidationError";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { IListResponse, IListSort } from "../utils/query/IQuery";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
+import type { IEntity } from "./Entity.js";
+import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
+import type { IMigrationOperation } from "herp-types";
+import EntitySchema from "./EntitySchema.js";
+import Entity from "./Entity.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import _ from 'lodash';
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import ValidationError from "../schemas/ValidationError.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
-import SchemaService from "../schemas/SchemaService";
-import Filter from "../filters/Filter";
+import SchemaService from "../schemas/SchemaService.js";
+import Filter from "../filters/Filter.js";
+import BundleService from "../bundles/BundleService.js";
+import MigrationService from "../migrations/MigrationService.js";
 
 
 /**
@@ -37,6 +41,18 @@ class EntityService {
         }
 
         return EntityService.instance;
+    }
+
+    /** Lookup an entity by its bundle name (e.g. "system") and entity name. */
+    public getEntityByName(bundle: string, name: string): Entity | undefined {
+        const bundleHid = (() => {
+            try { return BundleService.getInstance().getBundleByName(bundle)?._hid?.toString(); }
+            catch { return undefined; }
+        })();
+        return this.entities.find(e =>
+            e.name === name
+            && (e.bundle.toString() === bundle || (bundleHid && e.bundle.toString() === bundleHid)),
+        );
     }
 
     public async init() {
@@ -67,61 +83,19 @@ class EntityService {
         const configurationService = ConfigurationService.getInstance();
         const configEntities = await configurationService.getConfigurationsByType("entity");
         for (const configuration of configEntities) {
-            this._setEntity(configuration as IEntity);
-        }
-    }
-
-
-    /**
-     * Creates or updates an entity with given data depending if the entity exists already or not.
-     *
-     * @param {IEntity} configuration
-     * @return {*}  {Entity}
-     * @memberof EntityService
-     */
-    private _setEntity(configuration: IEntity): Entity {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-
-
-
-        let entityConfiguration = {
-            ...configuration,
-            fields: {
-                ...configuration.fields,
-                ...this._systemFields,
-            }
-        };
-        const schema = SchemaService.getInstance().getSchema("entity");
-
-
-        // validate data with the entity schema
-        try {
-            const newEntity = schema.build(entityConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newEntity.values)) {
-                entityConfiguration = newEntity.values;
-                saveBack = true;
-            }
-
-
-            const existingEntityArrayIndex = this.entities.findIndex(entity => entity.name === entityConfiguration.name && entity.bundle.toString() === entityConfiguration.bundle);
-
-            if (existingEntityArrayIndex >= 0) {
-                this.entities[existingEntityArrayIndex] = this.entities[existingEntityArrayIndex].schema.build(entityConfiguration, this.entities[existingEntityArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.entities[existingEntityArrayIndex].values);
+            const entityConfig = {
+                ...(configuration as IEntity),
+                fields: {
+                    ...(configuration as IEntity).fields,
+                    ...this._systemFields,
                 }
-                return this.entities[existingEntityArrayIndex];
-            } else {
-                    this.entities.push(newEntity);
-                    if (saveBack) {
-                        ConfigurationDAO.getInstance().set(newEntity.values);
-                    }
-                    return newEntity;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${entityConfiguration.name} is not valid`, e);
+            };
+            await setConfiguration<IEntity, EntitySchema, Entity>(
+                entityConfig,
+                SchemaService.getInstance().getSchema("entity") as EntitySchema,
+                this.entities,
+                entity => entity.name === entityConfig.name && entity.bundle.toString() === entityConfig.bundle,
+            );
         }
     }
 
@@ -143,15 +117,27 @@ class EntityService {
             }
         });
 
-        const existingEntityArrayIndex = this.entities.findIndex(entity => entity.name === entityConfiguration.name && entity.bundle.toString() === entityConfiguration.bundle); // name property has to be unique
+        const existingEntityArrayIndex = this.entities.findIndex(entity => entity.name === entityConfiguration.name && entity.bundle.toString() === entityConfiguration.bundle);
 
-        if (existingEntityArrayIndex < 0) {
-            this.entities.push(newEntity);
-            await ConfigurationDAO.getInstance().set(newEntity.values);
-            return newEntity;
-        } else {
+        if (existingEntityArrayIndex >= 0) {
             throw new Error(`The Entity ${newEntity.name} can not be created. The entity already exists.`);
         }
+
+        const bundleName = BundleService.getInstance().getBundleById(newEntity.bundle.toString()).name;
+
+        // Create and apply migration (writes YAML + tracks in DB)
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName, 'form-designer', `Create entity ${newEntity.name}`,
+            [{ action: 'ensureEntity', params: {
+                name: newEntity.name, bundle: bundleName,
+                label: newEntity.label, description: newEntity.description,
+                _hid: newEntity._hid.toString(),
+            }}],
+        );
+
+        // In-memory update
+        this.entities.push(newEntity);
+        return newEntity;
     }
 
 
@@ -163,16 +149,68 @@ class EntityService {
      * @memberof EntityService
      */
     public async updateEntity(id: string, entityConfiguration: IEntity): Promise<Entity> {
+        const existingEntityArrayIndex = this.entities.findIndex(entity => entity._hid.toString() === id);
 
-        const existingEntityArrayIndex = this.entities.findIndex(entity => entity._hid.toString() === id); // name property has to be unique
-
-        if (existingEntityArrayIndex >= 0) {
-            this.entities[existingEntityArrayIndex] = this.entities[existingEntityArrayIndex].schema.build(entityConfiguration, this.entities[existingEntityArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.entities[existingEntityArrayIndex].values);
-            return this.entities[existingEntityArrayIndex];
-        } else {
+        if (existingEntityArrayIndex < 0) {
             throw new Error(`The Entity ${entityConfiguration.name} with the id ${id} does not exist.`);
         }
+
+        const oldEntity = this.entities[existingEntityArrayIndex];
+        const bundleName = BundleService.getInstance().getBundleById(oldEntity.bundle.toString()).name;
+
+        // Detect field changes
+        const oldFields = oldEntity.fields || {};
+        const newFields = entityConfiguration.fields || {};
+        const operations: IMigrationOperation[] = [];
+
+        // Lazy import to avoid circular dependency: EntityService ↔ FieldService
+        const { default: FieldService } = await import("../fields/FieldService.js");
+
+        // New fields (ignore system fields)
+        for (const [name, hid] of Object.entries(newFields)) {
+            if (!oldFields[name] && !this._isSystemField(name)) {
+                const field = FieldService.getInstance().getFieldById(hid.toString());
+                if (field) {
+                    operations.push({ action: 'ensureField', params: {
+                        entity: oldEntity.name, bundle: bundleName,
+                        name, fieldType: field.values.fieldType, label: field.label,
+                        _hid: field._hid.toString(),
+                    }});
+                }
+            }
+        }
+
+        // Removed fields (ignore system fields)
+        for (const name of Object.keys(oldFields)) {
+            if (!newFields[name] && !this._isSystemField(name)) {
+                operations.push({ action: 'removeField', params: {
+                    entity: oldEntity.name, bundle: bundleName, name,
+                }});
+            }
+        }
+
+        // Create migration for field changes
+        if (operations.length > 0) {
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName, 'form-designer', `Update entity ${oldEntity.name}`,
+                operations,
+            );
+        }
+
+        // In-memory update
+        this.entities[existingEntityArrayIndex] = this.entities[existingEntityArrayIndex].schema.build(entityConfiguration, this.entities[existingEntityArrayIndex].values);
+
+        // Non-field changes (label, description) still via ConfigurationDAO
+        if (operations.length === 0) {
+            await ConfigurationDAO.getInstance().set(this.entities[existingEntityArrayIndex].values);
+        }
+
+        return this.entities[existingEntityArrayIndex];
+    }
+
+
+    private _isSystemField(name: string): boolean {
+        return ['createdBy', 'createdAt', 'updatedBy', 'updatedAt', 'deleted'].includes(name);
     }
 
 
@@ -208,10 +246,10 @@ class EntityService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
-            const entitiesRaw = this.entities.map(e => e.getValuesSave());
-            let cursor = query.find(entitiesRaw);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
+            const entitiesRaw = this.entities.map(e => e.getValuesSave()); // To get filter work we need extracted raw values
+            let cursor = query.find<IEntity>(entitiesRaw);
 
             const count = query.find(entitiesRaw).count();
             
@@ -219,10 +257,10 @@ class EntityService {
             .skip(queryParams.skip)
             .limit(queryParams.limit);
             
-            const list = cursor.all() as Array<Entity>;
+            const list = cursor.all();
             
             return {
-                data: _.intersectionWith(this.entities, list, (a, b) => a._hid.toString() === b._hid.toString()),
+                data: _.intersectionWith(this.entities, list, (a, b) => a._hid.toString() === b._hid.toString()), // filter from result to return real instance
                 length: count,
             };
         }

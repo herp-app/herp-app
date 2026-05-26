@@ -1,32 +1,39 @@
-import * as Joi from "joi";
-import Field, { IField } from "../Field";
-import Schema from "../../schemas/Schema";
-import  { FieldPosition, IFieldWithSubFields, ISchema, IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import { IValues } from "../BaseCollection";
-import ValidationError from "../../schemas/ValidationError";
-import FieldString from "./FieldString";
-import FieldBoolean from "./FieldBoolean";
-import FieldSchema from "./FieldSchema";
-import FieldMultiple from "./FieldMultiple";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import FieldDate from "./FieldDate";
-import FieldEnumeration from "./FieldEnumeration";
-import FieldNumber from "./FieldNumber";
-import FieldPassword from "./FieldPassword";
-import FieldSerial from "./FieldSerial";
-import FieldHid from "./FieldHid";
-import FieldKeyValue from "./FieldKeyValue";
-import FieldService from "../FieldService";
-import FieldReference from "./FieldReference";
-import FieldReferenceMultiple from "./FieldReferenceMultiple";
-import ReferenceValue from "./ReferenceValue";
+import type { FieldPosition, IFieldWithSubFields, ISchema, IValidationOptions} from "../../schemas/ISchema.js";
+import type { IValues } from "../BaseCollection.js";
+import type { IFieldDocument as IFieldDocumentBase } from 'herp-types';
+import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import Joi from "joi";
+import Field from "../Field.js";
+import Schema from "../../schemas/Schema.js";
+import  { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import FieldString from "./FieldString.js";
+import FieldBoolean from "./FieldBoolean.js";
+import FieldSchema from "./FieldSchema.js";
+import FieldMultiple from "./FieldMultiple.js";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import FieldDate from "./FieldDate.js";
+import FieldEnumeration from "./FieldEnumeration.js";
+import FieldNumber from "./FieldNumber.js";
+import FieldPassword from "./FieldPassword.js";
+import FieldSerial from "./FieldSerial.js";
+import FieldHid from "./FieldHid.js";
+import FieldKeyValue from "./FieldKeyValue.js";
+import { getFieldServiceInstance } from "../fieldServiceAccessor.js";
+import FieldReference from "./FieldReference.js";
+import FieldReferenceMultiple from "./FieldReferenceMultiple.js";
+import ReferenceValue from "./ReferenceValue.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
 
 type KeyValue = {[key: string]: string | ReferenceValue};
 
-export interface IFieldDocument extends IField {
-    fields: ISchema | KeyValue;
-}
+export interface IFieldDocument extends OverrideKeys<IFieldDocumentBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+    fields: ISchema | KeyValue; 
+}> {}
 
 /**
  * A field handling sub documents
@@ -37,37 +44,52 @@ export interface IFieldDocument extends IField {
  */
 export default class FieldDocument extends Field implements IFieldWithSubFields {
 
-    static fieldType = "document";
+    static fieldType: IFieldDocument["fieldType"] = "document";
+    static fieldInformation = { label: "Document", description: "A nested object with sub-fields" };
+
     public readonly storageType = StorageTypes.Object;
     private _fields: Schema;
-    public readonly defaultValue: IValues;
+    declare public readonly defaultValue: IFieldDocument["defaultValue"];
     
-    static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
-        fieldType: Joi.string().valid('document').required(),
-        fields: Joi.object().required().keys().pattern(/./, 
-            Joi.alternatives(
-                FieldBoolean.schemaRaw,
-                FieldDate.schemaRaw,
-                FieldEnumeration.schemaRaw,
-                FieldMultiple.schemaRaw,
-                FieldNumber.schemaRaw,
-                FieldPassword.schemaRaw,
-                FieldSchema.schemaRaw,
-                FieldSerial.schemaRaw,
-                FieldString.schemaRaw,
-                FieldHid.schemaRaw,
-                FieldKeyValue.schemaRaw,
-                FieldReference.schemaRaw,
-                FieldReferenceMultiple.schemaRaw,
-                Joi.string(),
-                Joi.object().unknown(),
-                Joi.link("#FieldBlock"),
-                Joi.link("#FieldDocument"),
-            ),
-        ).min(1).required(),
-    }).id('FieldDocument');
+    private static _schemaRaw: Joi.ObjectSchema | null = null;
+    static get schemaRaw(): Joi.ObjectSchema {
+        if (!FieldDocument._schemaRaw) {
+            FieldDocument._schemaRaw = Field.schemaRaw.keys({
+                _hid: Joi.string().default(() => new HerpId("Field__document").toString()),
+                fieldType: Joi.string().valid('document').required(),
+                fields: Joi.object().required().keys().pattern(/./,
+                    Joi.alternatives(
+                        FieldBoolean.schemaRaw,
+                        FieldDate.schemaRaw,
+                        FieldEnumeration.schemaRaw,
+                        FieldMultiple.schemaRaw,
+                        FieldNumber.schemaRaw,
+                        FieldPassword.schemaRaw,
+                        FieldSchema.schemaRaw,
+                        FieldSerial.schemaRaw,
+                        FieldString.schemaRaw,
+                        FieldHid.schemaRaw,
+                        FieldKeyValue.schemaRaw,
+                        FieldReference.schemaRaw,
+                        FieldReferenceMultiple.schemaRaw,
+                        Joi.string(),
+                        Joi.object().unknown(),
+                        Joi.link("#FieldBlock"),
+                        Joi.link("#FieldDocument"),
+                    ),
+                ).min(1).required(),
+            }).id('FieldDocument');
+        }
+        return FieldDocument._schemaRaw;
+    }
 
-    static schema = new SchemaStarter("Field__" + FieldDocument.fieldType, FieldDocument.schemaRaw);
+    private static _schema: SchemaStarter | null = null;
+    static get schema(): SchemaStarter {
+        if (!FieldDocument._schema) {
+            FieldDocument._schema = new SchemaStarter("Field__" + FieldDocument.fieldType, FieldDocument.schemaRaw);
+        }
+        return FieldDocument._schema;
+    }
     
 
     /**
@@ -89,7 +111,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
                     continue;
                 }
                 
-                const fieldInstance = FieldService.getInstance().getFieldById(field.fields[fieldName].toString());
+                const fieldInstance = getFieldServiceInstance().getFieldById(field.fields[fieldName].toString());
                 if (!fieldInstance) {
                     throw Error(`The field ${fieldName} with reference to ${field.fields[fieldName].toString()} is not available. Maybe this field does not exist or the loading order is wrong.`);
                 }
@@ -97,7 +119,7 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
             }
             
             const schemaName = (field._hid + "__fields").replace(/__/g, "_").replace(".", "_");
-            this._fields = new Schema(schemaName).load(schemaDefinitionToLoad);
+            this._fields = new Schema(schemaName, { generateHid: false }).load(schemaDefinitionToLoad);
         } catch (e) {
             if (e instanceof ValidationError) {
                 throw new ValidationError({
@@ -239,19 +261,19 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
                 });
             }
 
-            const schemaName = (this._hid + "__fields2").replace(/__/g, "_").replace(".", "_");
+            const schemaName = (this._hid + "__fields").replace(/__/g, "_").replace(".", "_");
             
             if (schemaCache) {
                 let schema = schemaCache.getSchema(schemaName);
                     if (!schema) {
-                        schema = new Schema(schemaName).load(this._fields.getDefinition());
+                        schema = new Schema(schemaName, { generateHid: false }).load(this._fields.getDefinition());
                         schemaCache.setSchema(schema);
                     }
                 output =  schema.setPath(this._path).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
             }
 
             if (!schemaCache) {
-                output = new Schema(schemaName).setPath(this._path).load(this._fields.getDefinition()).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
+                output = new Schema(schemaName, { generateHid: false }).setPath(this._path).load(this._fields.getDefinition()).build(value as IValues, valueBeforeUpdate as IValues, validationOptions).values;
             }
         }
         

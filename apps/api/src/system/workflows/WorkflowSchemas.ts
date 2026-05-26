@@ -1,14 +1,14 @@
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import { IValues } from "../fields/BaseCollection";
-import { IFieldDocument } from "../fields/fields/FieldDocument";
-import FieldMultiple from "../fields/fields/FieldMultiple";
-import FieldNumber from "../fields/fields/FieldNumber";
-import FieldReference from "../fields/fields/FieldReference";
-import FieldString from "../fields/fields/FieldString";
-import FieldService from "../fields/FieldService";
-import Schema from "../schemas/Schema";
-import NodeConfigurationSchema from "./nodes/nodeConfiguration/NodeConfigurationSchema";
-import Workflow, { IWorkflow } from "./Workflow";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
+import type { IWorkflow } from "./Workflow.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import FieldNumber from "../fields/fields/FieldNumber.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldService from "../fields/FieldService.js";
+import Schema from "../schemas/Schema.js";
+import NodeConfigurationSchema from "./nodes/nodeConfiguration/NodeConfigurationSchema.js";
+import Workflow from "./Workflow.js";
 
 /**
  * A Schema that handles workflows
@@ -34,10 +34,11 @@ export default class WorkflowSchema extends Schema {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "number",
             name: 'timeout',
-            label: "timeout",
+            label: "Timeout",
             description: "The maximum time which this workflow can run before it will be aborted in seconds",
             optional: true,
             options: {
+                _hid: "",
                 suffix: "seconds"
             }
         }));
@@ -47,11 +48,11 @@ export default class WorkflowSchema extends Schema {
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "reference",
             name: 'runAsUser',
-            label: "runAsUser",
+            label: "Run as User",
             description: "The user which runs this workflow",
             optional: true,
             reference: {
-                type: "User",
+                type: "Content__system__users",
             },
         }));
 
@@ -68,6 +69,44 @@ export default class WorkflowSchema extends Schema {
                 name: "node",
                 label: "Node",
                 fields: new NodeConfigurationSchema().getDefinition(),
+            } as IFieldDocument,
+        }));
+
+        this.setField("edges", new FieldMultiple({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "edges",
+            label: "Edges",
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "document",
+                name: "node",
+                label: "Node",
+                fields: {
+                    id: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: 'id',
+                        label: "Edge ID",
+                    },
+                    target: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: 'target',
+                        label: "Target ID",
+                    },
+                    source: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: 'source',
+                        label: "Source ID",
+                    },
+                }
             } as IFieldDocument,
         }));
     }

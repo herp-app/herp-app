@@ -1,40 +1,35 @@
+import type { IViewKanban, IViewProps } from "herp-types";
 import { Box, Typography } from "@mui/material"
-import { useRef } from "react";
-import { useDrop } from "react-dnd";
-import { IValues } from "../../../app/IApp";
+import { useDroppable } from "@dnd-kit/core";
 import T from "../../translation/Translation";
-import { IViewKanban, IViewProps } from "../IView";
-import { useViewDispatch } from "../ViewContext";
+import { useSetAtom } from "jotai";
+import { clearViewSelectionAtom } from "../ViewContext";
+import { useKanbanDndState } from "./KanbanDndContext";
 
 type ColumnProps = {
     value: string;
     label: string;
     kanban: IViewKanban;
     columnWidth: number;
-    moveCard?: (change: {item: IValues, toColumn: string}) => void;
     children?: React.ReactNode;
     scrollColumnsSeparately?: boolean;
 } & IViewProps;
 
 export default function ViewKanbanColumn(props: ColumnProps) {
-    const { value, label, children, moveCard, scrollColumnsSeparately } = props;
-    const dispatchViewState = useViewDispatch();
-    const ref = useRef<HTMLDivElement>(null);
+    const { value, label, children, scrollColumnsSeparately } = props;
+    const clearSelection = useSetAtom(clearViewSelectionAtom);
+    const { activeOverColumn } = useKanbanDndState();
 
-    const [{ isOver }, drop] = useDrop(() => ({
-        accept: "card",
-        drop: (item: IValues) => {
-            if (moveCard) moveCard({
-                item: item,
-                toColumn: value,
-            });
+    const { setNodeRef } = useDroppable({
+        id: `kanban-column-${value}`,
+        data: {
+            type: "column",
+            value,
         },
-        collect: monitor => ({
-            isOver: !!monitor.isOver(),
-        }),
-    }));
+    });
 
-    drop(ref);
+    // Highlight when pointer is over this column — including when over cards inside it
+    const isOver = activeOverColumn === value;
 
     return <Box
         sx={{
@@ -43,7 +38,7 @@ export default function ViewKanbanColumn(props: ColumnProps) {
             height: "100%",
             flex: 1,
         }}
-        onClick={() => dispatchViewState({type: "SELECTION_CLEAR"})}
+        onClick={() => clearSelection()}
     >
         <Box
             sx={{
@@ -57,7 +52,7 @@ export default function ViewKanbanColumn(props: ColumnProps) {
             </Box>
 
             <Box
-                ref={ref}
+                ref={setNodeRef}
                 sx={{
                     overflow: scrollColumnsSeparately ? "auto" : "visible",
                     scrollbarWidth: "thin",

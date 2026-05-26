@@ -1,9 +1,9 @@
-import * as _ from 'lodash';
-import TestSetup from '../../../test/TestSetup';
-import FieldService from '../fields/FieldService';
-import FieldWidgetType from './FieldWidgetType';
-import FieldWidgetTypeService from "./FieldWidgetTypeService";
-import Widgets from "./widgetTypes";
+import _ from 'lodash';
+import TestSetup from '../../../test/TestSetup.js';
+import FieldService from '../fields/FieldService.js';
+import FieldWidgetType from './FieldWidgetType.js';
+import FieldWidgetTypeService from "./FieldWidgetTypeService.js";
+import Widgets from "./widgetTypes.js";
 
 describe("FieldWidgetType Service Tests", () => {
 

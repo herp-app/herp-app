@@ -1,22 +1,28 @@
-import * as Joi from 'joi';
-import { StorageTypes } from '../../../adapters/MongoAdapter';
-import { consoleError, isOfType } from '../../utils/helper';
-import HerpId from '../../utils/idProvider/IdProvider';
-import { IValues } from '../BaseCollection';
-import Field, { IField } from '../Field';
-import { IValidationOptions, ValidationMode } from '../../schemas/ISchema';
-import SchemaStarter from '../../schemas/SchemaStarter';
-import ValidationError from '../../schemas/ValidationError';
-import ReferenceValue from './ReferenceValue';
+import type { IValues } from '../BaseCollection.js';
+import type { IValidationOptions } from '../../schemas/ISchema.js';
+import type { OverrideKeys } from '../../utils/TypescriptHelpers.js';
+import type { IFieldReferenceBackwards as IFieldReferenceBackwardsBase } from 'herp-types';
+import Joi from "joi";
+import { StorageTypes } from '../../../adapters/MongoAdapter.js';
+import { consoleError, isOfType } from '../../utils/helper.js';
+import HerpId from '../../utils/idProvider/IdProvider.js';
+import Field from '../Field.js';
+import { ValidationMode } from '../../schemas/ISchema.js';
+import SchemaStarter from '../../schemas/SchemaStarter.js';
+import ValidationError from '../../schemas/ValidationError.js';
+import ReferenceValue from './ReferenceValue.js';
 
-export interface IFieldReferenceBackwards extends IField {
+export interface IFieldReferenceBackwards extends OverrideKeys<IFieldReferenceBackwardsBase, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
     reference: {
         type: string;
         field: string;
         fieldKey: string;
         multiple: boolean;
     };
-}
+}> {}
 
 /**
  * A field handling string values
@@ -25,8 +31,9 @@ export interface IFieldReferenceBackwards extends IField {
  * @extends {Field}
  */
 export default class FieldReferenceBackwards extends Field {
-    static fieldType = 'referenceBackwards';
-    
+    static fieldType: IFieldReferenceBackwards["fieldType"] = 'referenceBackwards';
+    static fieldInformation = { label: "Reference Backwards", description: "A virtual reverse relationship" };
+
     public readonly storageType = StorageTypes.Virtual;
     
     private _type: string;
@@ -36,6 +43,7 @@ export default class FieldReferenceBackwards extends Field {
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw
         .keys({
+            _hid: Joi.string().default(() => new HerpId("Field__referenceBackwards").toString()),
             fieldType: Joi.string().valid('referenceBackwards').required(),
             reference: Joi.object({
                 field: Joi.string(),
@@ -190,6 +198,6 @@ export default class FieldReferenceBackwards extends Field {
                 fieldKey: this._fieldKey,
                 multiple: this._multiple,
             },
-        };
+        } as IFieldReferenceBackwards;
     }
 }

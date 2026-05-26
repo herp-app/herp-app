@@ -1,9 +1,10 @@
 
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { IFields } from "../fields/fields";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IFields } from "../fields/fields/index.js";
+import type { ISchema } from "../schemas/ISchema.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import FieldWidgetTypeSchema from "./FieldWidgetTypeSchema.js";
 
 
 export interface IFieldWidgetType extends IValues {
@@ -15,6 +16,7 @@ export interface IFieldWidgetType extends IValues {
     widgetType: "input" | "display";
     forFieldsOf: IFields["fieldType"];
     configurationSchema?: ISchema;
+    exampleConfiguration?: IValues;
     multiple?: boolean;
 }
 
@@ -28,8 +30,8 @@ export interface IFieldWidgetType extends IValues {
  */
 export default class FieldWidgetType extends BaseCollection {
 
-    protected _schema: FieldWidgetTypeSchema;
-    protected _values: IFieldWidgetType;
+    declare protected _schema: FieldWidgetTypeSchema;
+    declare protected _values: IFieldWidgetType;
     public get values(): IFieldWidgetType {
         return this._values;
     }
@@ -42,6 +44,7 @@ export default class FieldWidgetType extends BaseCollection {
     public readonly widgetType: IFieldWidgetType["widgetType"];
     public readonly forFieldsOf: IFieldWidgetType["forFieldsOf"];
     public readonly configurationSchema: IFieldWidgetType["configurationSchema"];
+    public readonly exampleConfiguration: IFieldWidgetType["exampleConfiguration"];
     public readonly multiple?: boolean;
 
 
@@ -56,6 +59,7 @@ export default class FieldWidgetType extends BaseCollection {
         this.widgetType = this.values.widgetType;
         this.forFieldsOf = this.values.forFieldsOf;
         this.configurationSchema = this.values.configurationSchema;
+        this.exampleConfiguration = this.values.exampleConfiguration;
         this.multiple = this.values.multiple;
     }
 

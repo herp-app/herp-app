@@ -1,0 +1,125 @@
+import type { FilterCondition } from "./types";
+import { memo, useCallback, useMemo } from "react";
+import { Autocomplete, IconButton, MenuItem, Select, TextField } from "@mui/material";
+import { Box } from "@mui/system";
+import { Close } from "@mui/icons-material";
+import DragIndicatorIcon from "@mui/icons-material/DragIndicator";
+import { useFilterWidgetContext } from "./FilterWidgetContext";
+import FilterConditionValue from "./FilterConditionValue";
+import type { FieldOption } from "./useFilterSchema";
+
+type Props = {
+    condition: FilterCondition;
+    dragHandleProps?: Record<string, unknown>;
+};
+
+const FilterConditionRow = memo(function FilterConditionRow({condition, dragHandleProps}: Props) {
+    const {dispatch, schema, allowDataInput} = useFilterWidgetContext();
+
+    const operators = useMemo(
+        () => condition.fieldPath ? schema.getOperatorsForField(condition.fieldPath) : [],
+        [condition.fieldPath, schema]
+    );
+
+    const valueField = useMemo(
+        () => condition.fieldPath && condition.operator ? schema.getValueField(condition.fieldPath, condition.operator) : undefined,
+        [condition.fieldPath, condition.operator, schema]
+    );
+
+    const selectedFieldOption = useMemo(
+        () => condition.fieldPath ? schema.fieldOptions.find(f => f.path === condition.fieldPath) ?? null : null,
+        [condition.fieldPath, schema]
+    );
+
+    const handleFieldChange = useCallback((_: unknown, option: FieldOption | null) => {
+        if (option) {
+            dispatch({type: "SET_FIELD", conditionId: condition.id, fieldPath: option.path});
+        }
+    }, [dispatch, condition.id]);
+
+    const handleOperatorChange = useCallback((e: { target: { value: string } }) => {
+        dispatch({type: "SET_OPERATOR", conditionId: condition.id, operator: e.target.value});
+    }, [dispatch, condition.id]);
+
+    const handleValueChange = useCallback((value: unknown) => {
+        dispatch({type: "SET_VALUE", conditionId: condition.id, value});
+    }, [dispatch, condition.id]);
+
+    const handleRemove = useCallback(() => {
+        dispatch({type: "REMOVE_NODE", nodeId: condition.id});
+    }, [dispatch, condition.id]);
+
+    return (
+        <Box sx={{display: "flex", alignItems: "flex-start", gap: 1}}>
+            <Box {...dragHandleProps} sx={{cursor: "grab", display: "flex", alignItems: "center", pt: 1, color: "action.active"}}>
+                <DragIndicatorIcon fontSize="small" />
+            </Box>
+
+            <Autocomplete
+                size="small"
+                sx={{minWidth: 200, flex: 1}}
+                options={schema.fieldOptions}
+                groupBy={(option) => option.group}
+                getOptionLabel={(option) => option.label}
+                value={selectedFieldOption}
+                onChange={handleFieldChange}
+                isOptionEqualToValue={(option, value) => option.path === value.path}
+                renderInput={(params) => (
+                    <TextField
+                        {...params}
+                        variant="outlined"
+                        placeholder="Field"
+                        size="small"
+                    />
+                )}
+                renderOption={(props, option) => (
+                    <li {...props} key={option.path}>
+                        {option.label}
+                    </li>
+                )}
+            />
+
+            <Select
+                size="small"
+                sx={{minWidth: 140}}
+                value={condition.operator ?? ""}
+                onChange={handleOperatorChange}
+                displayEmpty
+                disabled={!condition.fieldPath}
+                variant="outlined"
+            >
+                <MenuItem value="" disabled><em>Operator</em></MenuItem>
+                {operators.map(op => (
+                    <MenuItem key={op.key} value={op.key}>
+                        {op.label}
+                    </MenuItem>
+                ))}
+            </Select>
+
+            <Box sx={{flex: 1, minWidth: 200}}>
+                {valueField ? (
+                    <FilterConditionValue
+                        field={valueField}
+                        value={condition.value}
+                        onChange={handleValueChange}
+                        allowDataInput={allowDataInput}
+                    />
+                ) : (
+                    <TextField
+                        size="small"
+                        variant="outlined"
+                        placeholder="Value"
+                        disabled
+                        fullWidth
+                    />
+                )}
+            </Box>
+
+            <IconButton size="small" onClick={handleRemove} sx={{mt: 0.5}}>
+                <Close fontSize="small" />
+            </IconButton>
+        </Box>
+    );
+});
+
+export default FilterConditionRow;

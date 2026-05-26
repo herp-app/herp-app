@@ -1,18 +1,21 @@
-import { IFieldReference } from '../../../../../fields/fields/FieldReference';
-import NodeTypeMeta, { INodeTypeMeta } from '../../NodeTypeMeta';
-import Entity from '../../../../../entities/Entity';
-import { ISchema } from '../../../../../schemas/ISchema';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import Content, { IContent } from '../../../../../content/Content';
-import TriggerNodeType from '../../TriggerNodeType';
-import ContentService from '../../../../../content/ContentService';
-import EntityService from '../../../../../entities/EntityService';
-import ReferenceValue from '../../../../../fields/fields/ReferenceValue';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { JobStartPayload } from '../../../../../workflowsExecution/job/JobService';
-import { IPortsData } from '../../../../IWorkflow';
-import User from '../../../../../user/User';
-import { IFieldMultiple } from '../../../../../fields/fields/FieldMultiple';
+import type { IFieldReference } from '../../../../../fields/fields/FieldReference.js';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { JobStartPayload } from '../../../../../workflowsExecution/job/JobService.js';
+import type { IPortsData } from '../../../../IWorkflow.js';
+import type { IFieldMultiple } from '../../../../../fields/fields/FieldMultiple.js';
+import type { IFieldDocument } from '../../../../../fields/fields/FieldDocument.js';
+import type { IValues } from '../../../../../fields/BaseCollection.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import Entity from '../../../../../entities/Entity.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import Content from '../../../../../content/Content.js';
+import TriggerNodeType from '../../TriggerNodeType.js';
+import ContentService from '../../../../../content/ContentService.js';
+import EntityService from '../../../../../entities/EntityService.js';
+import ReferenceValue from '../../../../../fields/fields/ReferenceValue.js';
+import User from '../../../../../user/User.js';
+import Schema from '../../../../../schemas/Schema.js';
 
 /**
  * A trigger NodeType for when a Content gets updated
@@ -22,12 +25,14 @@ import { IFieldMultiple } from '../../../../../fields/fields/FieldMultiple';
  * @extends {TriggerNodeType}
  */
 export default class ContentDidCreateNode extends TriggerNodeType {
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build({
-        _hid: 'nodeTypeMeta.61265a3fadae805b7bb9a852',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.61265a3fadae805b7bb9a852',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'ContentDidCreateNode',
-        label: 'Trigger on Content Did Create',
+        label: 'Content Did Create',
+        description: "This block will start an execution when new content is created. It will run after the content is added to the database. The values of the created content can be accessed from other nodes",
+        icon: "note_add",
         nodeType: 'trigger',
         configurationSchema: {
             entity: {
@@ -56,56 +61,39 @@ export default class ContentDidCreateNode extends TriggerNodeType {
                 } as IFieldReference,
             } as IFieldMultiple,
         },
-        inputs: {
+        staticOutputs: {
             content: {
-                unknown: {
                     type: 'field',
-                    fieldType: 'unknown',
+                    fieldType: 'document',
                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
+                    name: 'contentOutput',
+                    label: 'Content after creation',
                     optional: true,
-                } as IFieldUnknown,
-            } as ISchema,
-            user: {
-                unknown: {
-                    type: 'field',
-                    fieldType: 'unknown',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
-                    optional: true,
-                } as IFieldUnknown,
-            } as ISchema,
+                    fields: {
+                        emp: {
+                            type: 'field',
+                            fieldType: 'unknown',
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            name: 'input',
+                            label: 'input',
+                            optional: true,
+                        } as IFieldUnknown,
+                    }
+                } as IFieldDocument,
         },
-        outputs: {
-            content: {
-                unknown: {
-                    type: 'field',
-                    fieldType: 'unknown',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
-                    optional: true,
-                } as IFieldUnknown,
-            } as ISchema,
-        },
-    } as INodeTypeMeta);
+    };
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(ContentDidCreateNode.meta);
 
     async onInit() {
-        const entityId = this.nodeConfiguration.configuration['entity'] as ReferenceValue;
+        const entityId = this.nodeConfiguration.data.configurationData['entity'] as ReferenceValue;
         const entity = EntityService.getInstance().getEntityById(entityId.toString());
         const contentSchema = ContentService.getInstance().getContentSchemaByName(entity.bundle, entity.name);
 
         const newMetaData = {
             ...(this.metaData.getValuesSave() as INodeTypeMeta),
         } as INodeTypeMeta;
-        newMetaData.inputs = {
-            content: contentSchema.getDefinition(),
-        };
-        newMetaData.outputs = {
-            content: contentSchema.getDefinition(),
-        };
+        newMetaData.staticInputs.content.fields = contentSchema.getDefinition();
+        newMetaData.staticOutputs.content.fields = contentSchema.getDefinition();
 
         this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
     }
@@ -136,17 +124,9 @@ export default class ContentDidCreateNode extends TriggerNodeType {
     }
 
     public async parseJobData(jobData: string): Promise<JobStartPayload>  {
-        const raw = JSON.parse(jobData) as {[key: string]: IContent};
+        const raw = JSON.parse(jobData) as {[key: string]: IValues};
         
-        const data: JobStartPayload = {};
-        const promises = Object.entries(raw).map(async ([key, values]) => {
-            const contentHid = values._hid as string;
-            const [, bundle, entity] = contentHid.split(".")[0].split("__");
-            const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-            data[key] = schema.build(values);
-        });
-
-        await Promise.all(promises);
+        const data: JobStartPayload = new Schema("JobStartPayload").load(this.metaData.staticInputs).build(raw);
         return data;
     }
 

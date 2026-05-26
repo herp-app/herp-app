@@ -1,15 +1,13 @@
 
-import BaseCollection, { IValues } from "../../fields/BaseCollection";
-import ReferenceValue from "../../fields/fields/ReferenceValue";
-import { IMicroservice } from "../../microservices/Microservice";
-import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema";
+import type { ILayoutEmbedded as ILayoutEmbeddedBase } from "herp-types";
+import type { IMicroservice } from "../../microservices/Microservice.js";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import BaseCollection from "../../fields/BaseCollection.js";
+import ReferenceValue from "../../fields/fields/ReferenceValue.js";
+import LayoutEmbeddedSchema from "./LayoutEmbeddedSchema.js";
 
 
-export interface ILayoutEmbedded extends IValues {
-    type: "layoutEmbedded";
-    bundle: string;
-    name: string;
-    label: string;
+export interface ILayoutEmbedded extends OverrideKeys<ILayoutEmbeddedBase, {
     embeddedType: {
         microservice?: {
             microservice: ReferenceValue<"Microservice"> | IMicroservice | string;
@@ -19,7 +17,8 @@ export interface ILayoutEmbedded extends IValues {
             url: string;
         };
     };
-}
+}> {}
+
 
 
 /**
@@ -31,8 +30,8 @@ export interface ILayoutEmbedded extends IValues {
  */
 export default class LayoutEmbedded extends BaseCollection {
 
-    protected _schema: LayoutEmbeddedSchema;
-    protected _values: ILayoutEmbedded;
+    declare protected _schema: LayoutEmbeddedSchema;
+    declare protected _values: ILayoutEmbedded;
     public get values(): ILayoutEmbedded {
         return this._values;
     }

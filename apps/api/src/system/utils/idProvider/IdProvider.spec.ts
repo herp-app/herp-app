@@ -1,4 +1,4 @@
-import HerpId, { generateNewId, getSystemId } from "./IdProvider";
+import HerpId, { generateNewId, getSystemId } from "./IdProvider.js";
 
 describe("Tests for IdProvider", () => {
 
@@ -22,7 +22,7 @@ describe("Tests for IdProvider", () => {
     it("should throw an error when id is incorrect", () => {
         expect(() => {
             new HerpId("Bundle", "absei394832135%");
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should build a instance out ouf given id", () => {

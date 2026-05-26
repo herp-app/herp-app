@@ -1,42 +1,24 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../adapters/MongoAdapter";
-import { IFieldWidget } from "../fieldWidgets/FieldWidget";
-import HerpId from "../utils/idProvider/IdProvider";
-import BaseCollection, { IValues } from "./BaseCollection";
-import ReferenceValue from "./fields/ReferenceValue";
-import { FieldPath, FieldPosition, IValidationOptions, ValidationMode } from "../schemas/ISchema";
-import SchemaBase from "../schemas/SchemaBase";
+import type { FieldPath, FieldPosition, IValidationOptions } from "../schemas/ISchema.js";
+import type { IField as IFieldBase, IFieldExpressions, IFieldOptions } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import { StorageTypes } from "../../adapters/MongoAdapter.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
+import BaseCollection from "./BaseCollection.js";
+import ReferenceValue from "./fields/ReferenceValue.js";
+import SchemaBase from "../schemas/SchemaBase.js";
+import { BUNDLE_STICKY_INPUT_WIDGET, MACHINE_NAME_INPUT_WIDGET } from "./systemFieldWidgets.js";
 
-interface IFieldBase<Options = IFieldOptions> extends IValues {
-    type: "field";
-    fieldType: string;
+export interface IField<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    optional?: boolean;
-    description?: string;
-    protected?: boolean;
-    defaultValue?: unknown;
-    forbidden?: boolean;
-    options?: Options;
-    unique?: boolean;
-}
-
-export interface IField<Options = IFieldOptions> extends IFieldBase<Options> {
     defaultInputWidget?: string;
-    defaultDisplayWidget?:  string;
-}
+    defaultDisplayWidget?: string;
+}> {}
 
-export interface IFieldPopulated<Options = IFieldOptions> extends IFieldBase<Options> {
-    defaultInputWidget?: IFieldWidget;
-    defaultDisplayWidget?:  IFieldWidget;
-}
+export interface IFieldPopulated<Options = IFieldOptions> extends OverrideKeys<MakeHidOptional<IFieldBase<Options>>, {
+    bundle: string | ReferenceValue<"Bundle">;
+}> {}
 
-export interface IFieldOptions extends IValues {
-    prefix?: string;
-    suffix?: string;
-    disabled?: boolean;
-}
 
 /**
  * A base field containing identical configurations each field must have.
@@ -47,9 +29,9 @@ export interface IFieldOptions extends IValues {
  * @extends {BaseCollection}
  */
 export default abstract class Field extends BaseCollection {
-
-    public readonly _hid: HerpId;
+    declare public readonly _hid: HerpId;
     static fieldType: string;
+    static fieldInformation: { label: string; description: string };
     public abstract readonly storageType: StorageTypes;
     public readonly bundle: ReferenceValue<"Bundle">;
     public readonly name: string;
@@ -62,11 +44,12 @@ export default abstract class Field extends BaseCollection {
     protected  _forbidden: boolean = false;
     public readonly unique: boolean = false;
     public readonly options: IFieldOptions;
+    public readonly expressions?: IFieldExpressions;
     // public readonly defaultInputWidget?: ReferenceValue<"FieldWidget">;
     // public readonly defaultDisplayWidget?: ReferenceValue<"FieldWidget">;
     public readonly defaultInputWidget?: string;
     public readonly defaultDisplayWidget?: string;
-    protected _values: IField;
+    declare protected _values: IField;
     public get values(): IField {
         return this._values;
     }
@@ -75,19 +58,30 @@ export default abstract class Field extends BaseCollection {
         prefix: Joi.string().optional().label("Prefix"),
         suffix: Joi.string().optional().label("Suffix"),
         disabled: Joi.boolean().optional().label("Disabled"),
-    }).optional();
+    }).optional().label("Options");
+
+    // The `bundle` and `name` Joi schema entries embed full widget objects
+    // (not just hids) into `meta.defaultInputWidget` to bypass
+    // `populateSchemaWidgets`'s ReferenceValue lookup — which can fail
+    // silently on systems where the matching FieldWidget record hasn't
+    // reached the DB yet — and to guarantee the frontend's WidgetType
+    // registry resolves `widgetType` to `FieldReferenceValueSticky` for
+    // the bundle picker (remembering the last-chosen bundle in
+    // localStorage via `storageKey: "bundle"`). The widget objects
+    // themselves live in `./systemFieldWidgets.ts` so this file and
+    // `SystemConfigurationService` consume one canonical definition.
 
 
     static schemaRaw: Joi.ObjectSchema = Joi.object().keys({
-        _hid: Joi.string().optional(),
+        _hid: Joi.string().pattern(/^[A-Z][A-Za-z_]*\.[a-f0-9]{24}$/).default(() => new HerpId("Field").toString()),
         type: Joi.string().required().label("Type"),
         bundle: Joi.custom((value) => {
             if (typeof value === "object" && !(value instanceof ReferenceValue)) {
-                console.log("V before", value, "after", value.toString()); 
+                console.log("V before", value, "after", value.toString());
             }
-            return value.toString(); 
-        }).required().label("Bundle"),
-        name: Joi.string().required().label("Name"),
+            return value.toString();
+        }).required().label("Bundle").meta({fieldType: "reference", reference: {type: "Bundle"}, defaultInputWidget: BUNDLE_STICKY_INPUT_WIDGET}),
+        name: Joi.string().required().label("Name").meta({defaultInputWidget: MACHINE_NAME_INPUT_WIDGET}),
         fieldType: Joi.string().required().label("Field Type"),
         label: Joi.string().required().label("Label"),
         description: Joi.string().optional().label("Description"),
@@ -96,9 +90,13 @@ export default abstract class Field extends BaseCollection {
         forbidden: Joi.boolean().optional().label("Forbidden").description("The value of the field is not readable by anyone"),
         defaultValue: Joi.string().optional().label("Default Value"),
         options: Field.schemaOptions,
-        defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget"),
-        defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget"),
+        defaultInputWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default Input Widget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
+        defaultDisplayWidget: Joi.string().pattern(/^FieldWidget.[0-9a-f]{24}$/).optional().label("Default DisplayWidget").meta({ fieldType: "reference", reference: { type: "FieldWidget" } }),
         unique: Joi.boolean().optional().label("Unique Values"),
+        expressions: Joi.object({
+            mode: Joi.string().valid('store', 'resolve').required(),
+            allowed: Joi.array().items(Joi.string()).required(),
+        }).optional().label("Expressions"),
     })
     .id('Field');
 
@@ -127,6 +125,7 @@ export default abstract class Field extends BaseCollection {
         this._forbidden = data?.forbidden ? data.forbidden as boolean : undefined;
         this.unique = data?.unique ? data.unique as boolean : undefined;
         this.options = data?.options ? data.options as IField["options"] : undefined;
+        this.expressions = data?.expressions ? data.expressions as IFieldExpressions : undefined;
         this.defaultDisplayWidget = this.values.defaultDisplayWidget;
         this.defaultInputWidget = this.values.defaultInputWidget;
     }

@@ -1,0 +1,215 @@
+import type { IView, IViewBlockSettings, IValues } from 'herp-types';
+import {
+    Box,
+    Button,
+    Chip,
+    FormControlLabel,
+    Stack,
+    Switch,
+    Typography,
+} from '@mui/material';
+import { useCallback, useMemo } from 'react';
+import T from '../../../../components/translation/Translation';
+import ViewSettingsSidebar from './ViewSettingsSidebar';
+import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
+import { useViewMenu } from './viewSidebar/useViewMenu';
+import { extractActionHids } from './viewSidebar/extractActionHids';
+import { TableColumnsEditor } from './viewSidebar/TableColumnsEditor';
+import { KanbanBindingsEditor } from './viewSidebar/KanbanBindingsEditor';
+import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
+import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
+import { ActionsList } from './viewSidebar/ActionsList';
+
+export interface ViewSidebarProps {
+    view: IView;
+    /** Open the viewType-tile chooser modal. */
+    onChangeViewType: () => void;
+    /** Update an `IViewBlockSettings` flag on the active variant. */
+    onSettingsChange: (next: IViewBlockSettings) => void;
+    /** Replace the view-level `actions` array. */
+    onActionsChange: (next: string[]) => void;
+    /**
+     * Replace the view's `viewType` shape — used by the column / kanban
+     * editors to edit the active variant without each one re-implementing
+     * the variantEdits plumbing.
+     */
+    onViewTypeChange: (next: IView['viewType']) => void;
+    /** View-level metadata edits. */
+    metadata: { label?: string; name?: string; bundle?: string; description?: string };
+    onMetadataChange: (next: IValues) => void;
+}
+
+/**
+ * Sidebar root — viewType chip + block-settings switches + actions list
+ * + metadata. Drilldowns are gone (table columns + metadata moved inline)
+ * so this file stays a thin composition layer; the actual editors live
+ * next door in `viewSidebar/`.
+ */
+export default function ViewSidebar(props: ViewSidebarProps) {
+    return <RootPanel {...props} />;
+}
+
+function RootPanel({
+    view,
+    onChangeViewType,
+    onSettingsChange,
+    onActionsChange,
+    onViewTypeChange,
+    metadata,
+    onMetadataChange,
+}: ViewSidebarProps) {
+    const kind: 'table' | 'kanban' | undefined = view.viewType?.table
+        ? 'table'
+        : view.viewType?.kanban
+            ? 'kanban'
+            : undefined;
+    const settings: IViewBlockSettings = (kind === 'table'
+        ? view.viewType?.table?.settings
+        : kind === 'kanban'
+            ? view.viewType?.kanban?.settings
+            : undefined) ?? {};
+
+    const handleSwitch = useCallback((key: keyof IViewBlockSettings) => (
+        _e: unknown,
+        checked: boolean,
+    ) => {
+        // Switch is positive ("Show X"); persisted flag is "disable X" — invert.
+        onSettingsChange({ ...settings, [key]: !checked });
+    }, [settings, onSettingsChange]);
+
+    // Locate the menu that targets this view; actions hang underneath it.
+    const { allMenus, viewMenu, viewMenuHid } = useViewMenu(view);
+
+    const rowActionHids = useMemo<string[]>(() => {
+        const t = view.viewType?.table as undefined | { rowActions?: unknown };
+        return extractActionHids(t?.rowActions as IView['actions'] | undefined);
+    }, [view.viewType]);
+    const itemActionHids = useMemo<string[]>(() => {
+        const k = view.viewType?.kanban as undefined | { itemActions?: unknown };
+        return extractActionHids(k?.itemActions as IView['actions'] | undefined);
+    }, [view.viewType]);
+    const handleRowActionsChange = useCallback((next: string[]) => {
+        const table = view.viewType?.table;
+        if (!table) return;
+        onViewTypeChange({
+            ...view.viewType,
+            table: { ...table, rowActions: next } as unknown as NonNullable<IView['viewType']['table']>,
+        });
+    }, [view.viewType, onViewTypeChange]);
+    const handleItemActionsChange = useCallback((next: string[]) => {
+        const kanban = view.viewType?.kanban;
+        if (!kanban) return;
+        onViewTypeChange({
+            ...view.viewType,
+            kanban: { ...kanban, itemActions: next } as unknown as NonNullable<IView['viewType']['kanban']>,
+        });
+    }, [view.viewType, onViewTypeChange]);
+
+    return (
+        <Stack spacing={2} sx={{ p: 0 }}>
+            {/* View-type chip sits at the very top, outside any fieldset
+                — it's a context indicator, not a settings group. */}
+            <Box>
+                <Typography variant="caption" color="text.secondary">
+                    <T>View type</T>
+                </Typography>
+                <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Chip
+                        size="small"
+                        label={kind ? <T>{kind === 'table' ? 'Table' : 'Kanban'}</T> : <T>None</T>}
+                        color={kind ? 'primary' : 'default'}
+                        variant={kind ? 'filled' : 'outlined'}
+                    />
+                    <Button size="small" onClick={onChangeViewType}>
+                        <T>Change…</T>
+                    </Button>
+                </Box>
+            </Box>
+
+            {/* Section order is Columns → Menu → Display options →
+                Metadata. Each `LayoutFieldsetRaw` brings its own
+                collapsible header so the sidebar reads as discrete
+                groups instead of a single long flow. */}
+            {kind === 'table' && (
+                <LayoutFieldsetRaw _hid="" label="Columns" labelComponent="subtitle1">
+                    <TableColumnsEditor view={view} onViewTypeChange={onViewTypeChange} />
+                </LayoutFieldsetRaw>
+            )}
+            {kind === 'kanban' && (
+                <>
+                    <LayoutFieldsetRaw _hid="" label="Columns" labelComponent="subtitle1">
+                        <KanbanColumnItemsEditor view={view} onViewTypeChange={onViewTypeChange} />
+                    </LayoutFieldsetRaw>
+                    <LayoutFieldsetRaw _hid="" label="Card & sidebar" labelComponent="subtitle1">
+                        <KanbanBindingsEditor view={view} onViewTypeChange={onViewTypeChange} />
+                    </LayoutFieldsetRaw>
+                </>
+            )}
+
+            <LayoutFieldsetRaw _hid="" label="Menu" labelComponent="subtitle1">
+                <Stack spacing={2}>
+                    <ViewMenuBlock view={view} viewMenu={viewMenu} />
+                    {/* Action editors only appear once the view's nav
+                        menu exists — they auto-attach as its children. */}
+                    {viewMenuHid && (
+                        <ActionsList
+                            view={view}
+                            actions={extractActionHids(view.actions)}
+                            onActionsChange={onActionsChange}
+                            viewMenuHid={viewMenuHid}
+                            allMenus={allMenus}
+                        />
+                    )}
+                    {viewMenuHid && kind === 'table' && (
+                        <ActionsList
+                            view={view}
+                            actions={rowActionHids}
+                            onActionsChange={handleRowActionsChange}
+                            viewMenuHid={viewMenuHid}
+                            allMenus={allMenus}
+                            title="Row actions"
+                            subtitle="Per-row buttons shown beside each table row."
+                            suggestedActionKind="edit"
+                        />
+                    )}
+                    {viewMenuHid && kind === 'kanban' && (
+                        <ActionsList
+                            view={view}
+                            actions={itemActionHids}
+                            onActionsChange={handleItemActionsChange}
+                            viewMenuHid={viewMenuHid}
+                            allMenus={allMenus}
+                            title="Item actions"
+                            subtitle="Per-card buttons shown on each kanban card."
+                            suggestedActionKind="edit"
+                        />
+                    )}
+                </Stack>
+            </LayoutFieldsetRaw>
+
+            <LayoutFieldsetRaw _hid="" label="Display options" labelComponent="subtitle1">
+                <Typography variant="caption" color="text.secondary">
+                    <T>Toggle the filter bar, sorting and pagination.</T>
+                </Typography>
+                <Stack sx={{ mt: 1 }}>
+                    <FormControlLabel
+                        control={<Switch checked={!settings.disableFilter} onChange={handleSwitch('disableFilter')} />}
+                        label={<T>Filter bar</T>}
+                    />
+                    <FormControlLabel
+                        control={<Switch checked={!settings.disableSorting} onChange={handleSwitch('disableSorting')} />}
+                        label={<T>Sorting</T>}
+                    />
+                    <FormControlLabel
+                        control={<Switch checked={!settings.disablePagination} onChange={handleSwitch('disablePagination')} />}
+                        label={<T>Pagination</T>}
+                    />
+                </Stack>
+            </LayoutFieldsetRaw>
+
+            <LayoutFieldsetRaw _hid="" label="Metadata" labelComponent="subtitle1">
+                <ViewSettingsSidebar metadata={metadata} onMetadataChange={onMetadataChange} />
+            </LayoutFieldsetRaw>
+        </Stack>
+    );
+}

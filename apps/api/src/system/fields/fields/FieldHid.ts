@@ -1,15 +1,21 @@
-import * as Joi from "joi";
-import { StorageTypes } from "../../../adapters/MongoAdapter";
-import HerpId from "../../utils/idProvider/IdProvider";
-import Field, { IField } from "../Field";
-import { IValidationOptions, ValidationMode } from "../../schemas/ISchema";
-import SchemaStarter from "../../schemas/SchemaStarter";
-import ValidationError from "../../schemas/ValidationError";
+import type { IValidationOptions } from "../../schemas/ISchema.js";
+import type { IFieldHid as IFieldHidBase } from "herp-types";
+import type { MakeHidOptional, OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import Joi from "joi";
+import { StorageTypes } from "../../../adapters/MongoAdapter.js";
+import HerpId from "../../utils/idProvider/IdProvider.js";
+import Field from "../Field.js";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import SchemaStarter from "../../schemas/SchemaStarter.js";
+import ValidationError from "../../schemas/ValidationError.js";
+import ReferenceValue from "./ReferenceValue.js";
 
-export interface IFieldHid extends IField {
-    defaultValue?: string;
-    idType: string;
-}
+export interface IFieldHid extends OverrideKeys<MakeHidOptional<IFieldHidBase>, {
+    bundle: string | ReferenceValue<"Bundle">;
+    defaultInputWidget?: string;
+    defaultDisplayWidget?: string;
+}> {}
+
 
 
 /**
@@ -21,13 +27,15 @@ export interface IFieldHid extends IField {
  */
 export default class FieldHid extends Field {
 
-    static fieldType = "hid";
-    
+    static fieldType: IFieldHid["fieldType"] = "hid";
+    static fieldInformation = { label: "ID", description: "An identifier field" };
+
     public readonly storageType = StorageTypes.String;
-    public readonly defaultValue: string;
+    declare public readonly defaultValue: string;
     public readonly idType: string;
 
     static schemaRaw: Joi.ObjectSchema = Field.schemaRaw.keys({
+        _hid: Joi.string().default(() => new HerpId("Field__hid").toString()),
         fieldType: Joi.string().valid('hid').required(),
         defaultValue: Joi.string().optional(),
         idType: Joi.string().required(),
@@ -75,9 +83,10 @@ export default class FieldHid extends Field {
         }
 
         // no value is given
-        if (
-            value === undefined 
-        ) {
+        if (value === undefined) {
+            if (this.optional) {
+                return undefined;
+            }
             return new HerpId(this.idType).toString();
         }
 

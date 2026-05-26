@@ -1,19 +1,17 @@
-import { IEntity } from "../entities/Entity";
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { LayoutField } from "../layout/Layout";
-import FormSchema from "./FormSchema";
+import type { IForm as IFormBase } from "herp-types";
+import type { IEntity } from "../entities/Entity.js";
+import type { LayoutField } from "../layout/Layout.js";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import FormSchema from "./FormSchema.js";
 
 
-export interface IForm extends IValues {
-    type: "form";
+export interface IForm extends OverrideKeys<IFormBase, {
     bundle: string | ReferenceValue<"Bundle">;
-    name: string;
-    label: string;
-    description?: string;
     entity: string | ReferenceValue<"Entity"> | IEntity;
     layouts?: LayoutField;
-}
+}> {}
 
 
 /**
@@ -25,8 +23,8 @@ export interface IForm extends IValues {
  */
 export default class Form extends BaseCollection {
 
-    protected _schema: FormSchema;
-    protected _values: IForm;
+    declare protected _schema: FormSchema;
+    declare protected _values: IForm;
     public get values(): IForm {
         return this._values;
     }
@@ -48,7 +46,7 @@ export default class Form extends BaseCollection {
         this.label = this.values.label;
         this.description = this.values.description;
         this.entity = (this.values.entity instanceof ReferenceValue) ? this.values.entity : new ReferenceValue(this.values.entity);
-        this.layouts = this.values.layouts ? this.values.layouts : [];
+        this.layouts = (this.values.layouts ?? []) as LayoutField;
     }
 
 

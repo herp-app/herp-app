@@ -1,5 +1,6 @@
-import { ValidationMode } from "../../schemas/ISchema";
-import FieldBoolean, { IFieldBoolean } from "./FieldBoolean";
+import { ValidationMode } from "../../schemas/ISchema.js";
+import FieldBoolean from "./FieldBoolean.js";
+import type { IFieldBoolean } from "./FieldBoolean.js";
 
 describe("FieldBoolean Tests", () => {
 
@@ -87,7 +88,7 @@ describe("FieldBoolean Tests", () => {
         
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create}, "hello world");
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should throw error on empty data", async () => {
@@ -95,7 +96,7 @@ describe("FieldBoolean Tests", () => {
         
         expect(() => {
             const valid = field.validate({validationMode: ValidationMode.create});
-        }).toThrowError();
+        }).toThrow();
     });
 
     it("should protect the fields value on update", async () => {

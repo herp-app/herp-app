@@ -1,15 +1,13 @@
+import type { IFieldReferenceBackwardsViewFormConfiguration } from './FieldReferenceBackwardsViewForm';
+import type { IFieldMultiple, IFieldReferenceBackwards, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
 import { TextField, InputAdornment } from '@mui/material';
 import  { useState, useMemo } from 'react';
-import { useFormDispatch } from '../../../../forms/formContext/FormContext';
+import { useFormActions } from '../../../../forms/formContext/FormContext';
 import Autocomplete from '@mui/material/Autocomplete';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../../IFields";
-import { t } from '../../../../translation/Translation';
+import { useT } from '../../../../translation/Translation';
 import FieldFocusingUsers from '../../../../forms/fieldsLayer/FieldFocusingUsers';
 import FieldEditedUsers from '../../../../forms/fieldsLayer/FieldEditedUsers';
-import { IFieldMultiple } from '../../../types/IFieldMultiple';
 import { getOverrides } from '../../../FieldUtils';
-import { IFieldReferenceBackwards } from '../../../types/IFieldReferenceBackwards';
-import { IFieldReferenceBackwardsViewFormConfiguration } from './FieldReferenceBackwardsViewForm';
 import { getLabel, isOfType } from '../../../../../utils/helper';
 import useContent from '../../../../../utils/useContent';
 
@@ -19,11 +17,12 @@ type Option = {
 }
 
 function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetProps<string | Array<string>, IFieldReferenceBackwards | IFieldMultiple<IFieldReferenceBackwards>, IFieldWidget<IFieldReferenceBackwardsViewFormConfiguration>>) {
+    const t = useT();
     const { value, field, error, errorShow, schemaPath, onBlur, onFocus, editedUsers, focusingUsers, overrides } = props;
     const fieldValue: Array<string> = useMemo(() => (value === undefined || value === null) ? [] : Array.isArray(value) ? value : [value], [value]);
     const path = props.path ? props.path : [];
     const [, setNumberOfElements] = useState<number>(value ? value.length : 0);
-    const setForm = useFormDispatch();
+    const formActions = useFormActions();
     const overrideProps = getOverrides("TextField", overrides, path);
 
     const referenceField = isOfType<IFieldMultiple>(field, "items") ? field.items : field;
@@ -43,32 +42,18 @@ function FieldReferenceBackwardsSearchMultipleSelect(props: IFieldsInputWidgetPr
 
     const addElement = (value: string) => {
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "ADD_VALUE_TO_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path],
-                 value,
-                 source: "local",
-            });
-            return elementsCount + 1
+            formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value });
+            return elementsCount + 1;
         });
-    }
+    };
 
     const removeElement = (index: number) => {
-        setForm({
-            type: "TOUCHED",
-            fieldPath: path,
-        });
+        formActions.touched(path);
         setNumberOfElements(elementsCount => {
-            setForm({
-                type: "REMOVE_VALUE_FROM_MULTIPLE",
-                 schemaPath: schemaPath,
-                 fieldPath: [...path, index.toString()],
-                 source: "local",
-            });
-            return elementsCount - 1
+            formActions.removeValueFromMultiple({ schemaPath, fieldPath: [...path, index.toString()] });
+            return elementsCount - 1;
         });
-    }
+    };
 
     const options = optionsData?.data ? optionsData.data.map((item) => ({key: item._hid.toString(), label: getLabel(item, referenceField.reference.labelField)})) : [];
     const values: Array<Option> = fieldValue.map(key => {

@@ -1,78 +1,49 @@
-import React from 'react';
-import IMenu from './IMenu';
-import {produce} from "immer";
-import { createContainer } from 'react-tracked';
+import type { IMenu } from 'herp-types';
+import { atom } from 'jotai';
 
-type ActionSetMenusComplete = {
-    type: "SET_MENUS_COMPLETE";
-    menus: Array<IMenu>;
-}
+/** All loaded menus */
+export const menusAtom = atom<IMenu[]>([]);
+menusAtom.debugLabel = 'Menus';
 
-type ActionSetMenus = {
-    type: "SET_MENUS";
-    menus: Array<IMenu>;
-}
-type ActionAddWillNavigateHook = {
-    type: "ADD_WILL_NAVIGATE_HOOK";
-    hook: (next: () => void) => void;
-}
-type ActionRemoveWillNavigateHook = {
-    type: "REMOVE_WILL_NAVIGATE_HOOK";
-    hook: (next: () => void) => void;
-}
+/** Upsert menus into the atom — replace entries with matching `_hid`
+ *  and append the rest. Without the replace step, edits to an existing
+ *  menu (label/icon/parent/action change) coming back from the API
+ *  refetch would be silently dropped, leaving the sidebar pinned to the
+ *  shape captured at first load. */
+export const addMenusAtom = atom(null, (get, set, menus: IMenu[]) => {
+    const current = get(menusAtom);
+    const incomingByHid = new Map<string, IMenu>();
+    for (const m of menus) {
+        const hid = m && m._hid != null ? String(m._hid) : '';
+        if (hid) incomingByHid.set(hid, m);
+    }
+    const replaced = current.map(item => {
+        const hid = item && item._hid != null ? String(item._hid) : '';
+        const next = hid ? incomingByHid.get(hid) : undefined;
+        if (next) incomingByHid.delete(hid);
+        return next ?? item;
+    });
+    const appended = Array.from(incomingByHid.values());
+    if (appended.length === 0 && replaced.every((m, i) => m === current[i])) return;
+    set(menusAtom, [...replaced, ...appended]);
+});
+addMenusAtom.debugLabel = 'Menus:add';
 
-type Action = ActionSetMenus 
-                        | ActionAddWillNavigateHook
-                        | ActionRemoveWillNavigateHook
-                        | ActionSetMenusComplete;
+/** Navigation hooks that must resolve before navigation proceeds */
+export const willNavigateHooksAtom = atom<Array<(next: () => void) => void>>([]);
+willNavigateHooksAtom.debugLabel = 'Menus:willNavigateHooks';
 
-export interface IMenusState {
-    menus: Array<IMenu>,
-    willNavigateHooks: Array<(next: () => void) => void>,
-    dispatch: (action: Action) => void,
-}
+/** Add a willNavigate hook */
+export const addWillNavigateHookAtom = atom(null, (get, set, hook: (next: () => void) => void) => {
+    const hooks = get(willNavigateHooksAtom);
+    if (!hooks.includes(hook)) {
+        set(willNavigateHooksAtom, [...hooks, hook]);
+    }
+});
+addWillNavigateHookAtom.debugLabel = 'Menus:addWillNavigateHook';
 
-// INITIAL STATE FOR MENU CONTEXT
-let initialState: IMenusState = {
-    menus: [],
-    willNavigateHooks: [],
-    dispatch: () => {},
-};
-
-    // CONTEXT REDUCER
-    const reducer = (state: IMenusState , action: Action) => {
-        let newState: IMenusState = produce(state, draftState => {
-            switch (action.type) {
-                case "SET_MENUS_COMPLETE":
-                    draftState.menus = action.menus;
-                break;
-                case "SET_MENUS":
-                    for (const menu of action.menus) {
-                        if (draftState.menus.findIndex(item => menu._hid === item._hid) === -1) {
-                            draftState.menus.push(menu);
-                        }
-                    }
-                    break;
-                case "ADD_WILL_NAVIGATE_HOOK":
-                    const index = draftState.willNavigateHooks.findIndex(hook => hook === action.hook);
-                    if (index === -1) {
-                        draftState.willNavigateHooks.push(action.hook);
-                    }
-                    break;
-                case "REMOVE_WILL_NAVIGATE_HOOK":
-                    const indexToRemove = draftState.willNavigateHooks.findIndex(hook => hook === action.hook);
-                    draftState.willNavigateHooks.splice(indexToRemove, 1);
-                    break;
-            }
-        });
-        return newState;
-    };
-
-    const useValue = () => React.useReducer(reducer, initialState);
-
-
-    export const {
-        Provider: MenuProvider,
-        useTrackedState: useMenuState,
-        useUpdate: useMenuDispatch,
-    } = createContainer(useValue);
+/** Remove a willNavigate hook */
+export const removeWillNavigateHookAtom = atom(null, (get, set, hook: (next: () => void) => void) => {
+    set(willNavigateHooksAtom, get(willNavigateHooksAtom).filter(h => h !== hook));
+});
+removeWillNavigateHookAtom.debugLabel = 'Menus:removeWillNavigateHook';

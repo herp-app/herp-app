@@ -1,15 +1,16 @@
-import ConfigurationDAO from "../configurations/ConfigurationDAO";
-import ConfigurationService from "../configurations/ConfigurationService";
-import SystemConfigurationService from "../configurations/SystemConfigurationService";
-import { consoleLog } from "../utils/helper";
-import Form, { IForm } from "./Form";
-import FormSchema from "./FormSchema";
-import * as _ from 'lodash';
-import SchemaService from "../schemas/SchemaService";
-import Filter from "../filters/Filter";
+import type { IForm } from "./Form.js";
+import type { IListResponse } from "../utils/query/IQuery.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import Form from "./Form.js";
+import FormSchema from "./FormSchema.js";
+import SchemaService from "../schemas/SchemaService.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
+import Filter from "../filters/Filter.js";
 import { Query } from "mingo";
-import { buildQueryParameters } from "../utils/query/QueryUtils";
-import { IListResponse } from "../utils/query/IQuery";
+import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 
 class FormService {
     private static instance: FormService;
@@ -40,51 +41,12 @@ class FormService {
         const configurationService = ConfigurationService.getInstance();
         const configForms = await configurationService.getConfigurationsByType("form");
         for (const configuration of configForms) {
-            this._setForm(configuration as IForm);
-        }
-    }
-
-    /**
-     * Creates or updates an form with given data depending if the form exists already or not.
-     *
-     * @param {IForm} formConfiguration
-     * @return {*}  {Form}
-     * @memberof FormService
-     */
-     private _setForm(configuration: IForm): Form {
-        let saveBack: boolean = false; // at the and if saveBack is true the configuration will be updating on the filesystem
-        let formConfiguration = configuration;
-        const schema = SchemaService.getInstance().getSchema("form");
-
-
-        // validate data with the form schema
-        try {
-            const newForm = schema.build(formConfiguration);
-
-            // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newForm.values)) {
-                formConfiguration = newForm.values;
-                saveBack = true;
-            }
-
-
-            const existingFormArrayIndex = this.forms.findIndex(form => form.name === formConfiguration.name && form.bundle.toString() === formConfiguration.bundle.toString());
-
-            if (existingFormArrayIndex >= 0) {
-                this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, this.forms[existingFormArrayIndex].values);
-                if (saveBack) {
-                    ConfigurationDAO.getInstance().set(this.forms[existingFormArrayIndex].values);
-                }
-                return this.forms[existingFormArrayIndex];
-            } else {
-                    this.forms.push(newForm);
-                    if (saveBack) {
-                        ConfigurationDAO.getInstance().set(newForm.values);
-                    }
-                    return newForm;
-            }
-        } catch (e) {
-            consoleLog(`The configuration ${formConfiguration.name} is not valid`, e);
+            await setConfiguration<IForm, FormSchema, Form>(
+                configuration as IForm,
+                SchemaService.getInstance().getSchema("form") as FormSchema,
+                this.forms,
+                form => form.name === (configuration as IForm).name && form.bundle.toString() === (configuration as IForm).bundle.toString(),
+            );
         }
     }
 
@@ -96,7 +58,17 @@ class FormService {
      * @return {*}  {Promise<Form>}
      * @memberof FormService
      */
-    public async createForm(formConfiguration: IForm): Promise<Form> {
+    /**
+     * Resolves a bundle HID to the bundle's name for migration operations.
+     */
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+
+    public async createForm(formConfiguration: IForm, source: string = 'system'): Promise<Form> {
         const schema = SchemaService.getInstance().getSchema("form");
         const newForm = schema.build(formConfiguration);
 
@@ -104,7 +76,23 @@ class FormService {
 
         if (existingFormArrayIndex < 0) {
             this.forms.push(newForm);
-            await ConfigurationDAO.getInstance().set(newForm.values);
+            const values = newForm.values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                source,
+                `Create form ${values.name}`,
+                [{ action: 'ensureForm', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                    layouts: values.layouts,
+                }}],
+            );
             return newForm;
         } else {
             throw new Error(`The Form ${newForm.name} can not be created. The form already exists.`);
@@ -119,13 +107,29 @@ class FormService {
      * @return {*}  {Promise<Form>}
      * @memberof FormService
      */
-    public async updateForm(id: string, formConfiguration: IForm): Promise<Form> {
+    public async updateForm(id: string, formConfiguration: IForm, source: string = 'system'): Promise<Form> {
 
         const existingFormArrayIndex = this.forms.findIndex(form => form._hid.toString() === id); // name property has to be unique
 
         if (existingFormArrayIndex >= 0) {
             this.forms[existingFormArrayIndex] = this.forms[existingFormArrayIndex].schema.build(formConfiguration, this.forms[existingFormArrayIndex].values);
-            await ConfigurationDAO.getInstance().set(this.forms[existingFormArrayIndex].values);
+            const values = this.forms[existingFormArrayIndex].values;
+            const bundleName = this._getBundleName(values.bundle.toString());
+            await MigrationService.getInstance().createAndApplyMigration(
+                bundleName,
+                source,
+                `Update form ${values.name}`,
+                [{ action: 'ensureForm', params: {
+                    _hid: values._hid.toString(),
+                    name: values.name,
+                    bundle: bundleName,
+                    bundleHid: values.bundle.toString(),
+                    label: values.label,
+                    description: values.description,
+                    entity: values.entity?.toString(),
+                    layouts: values.layouts,
+                }}],
+            );
             return this.forms[existingFormArrayIndex];
         } else {
             throw new Error(`The Form ${formConfiguration.name} with the id ${id} does not exist.`);
@@ -166,23 +170,31 @@ class FormService {
                 filter: args.filter,
             });
 
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {};
-            let query = new Query(filter);
-            const formsRaw = this.forms.map(f => f.getValuesSave());
-            let cursor = query.find(formsRaw);
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            let query = new Query(filter.fields);
 
+            const formsRaw = this.forms.map(f => f.getValuesSave()); // To get filter work we need extracted raw values
             const count = query.find(formsRaw).count();
 
-            cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
-            
-            const list = cursor.all() as Array<Form>;
+            // Lookup-after-sort: hid-keyed map preserves the cursor's
+            // sort order (intersectionWith would lose it AND scan O(n²)).
+            const byHid = new Map<string, Form>();
+            for (const f of this.forms) byHid.set(f._hid.toString(), f);
 
-            return {
-                data: _.intersectionWith(this.forms, list, (a, b) => a._hid.toString() === b._hid.toString()),
-                length: count,
-            };
+            const sorted = query.find<IForm>(formsRaw)
+                .sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit)
+                .all();
+
+            const data: Form[] = [];
+            for (const raw of sorted) {
+                if (!raw?._hid) continue;
+                const f = byHid.get(raw._hid.toString());
+                if (f) data.push(f);
+            }
+
+            return { data, length: count };
         }
 
         return {

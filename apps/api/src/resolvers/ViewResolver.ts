@@ -1,25 +1,28 @@
-import View, { IView } from "../system/views/View";
-import ViewService from "../system/views/ViewService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import FilterService from "../system/filters/FilterService";
-import { isOfType } from "../system/utils/helper";
-import { IEntity } from "../system/entities/Entity";
-import { ISchema } from "../system/schemas/ISchema";
-import ContentService from "../system/content/ContentService";
-import Schema from "../system/schemas/Schema";
-import FieldService from "../system/fields/FieldService";
-import HerpId from "../system/utils/idProvider/IdProvider";
-import { IValues } from "../system/fields/BaseCollection";
-import { IContent } from "../system/content/Content";
-import SocketService from "../api/websocket/SocketService";
-import IndexProvider from "../system/utils/indexProvider";
-import { IFieldNumber } from "../system/fields/fields/FieldNumber";
-import SchemaService from "../system/schemas/SchemaService";
-import { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
+import type { IView } from "../system/views/View.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IValues } from "../system/fields/BaseCollection.js";
+import type { IContent } from "../system/content/Content.js";
+import type { IFieldNumber } from "../system/fields/fields/FieldNumber.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import View from "../system/views/View.js";
+import ViewService from "../system/views/ViewService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import ViewSchema from "../system/views/ViewSchema.js";
+import FilterService from "../system/filters/FilterService.js";
+import { consoleLog, isOfType } from "../system/utils/helper.js";
+import ContentService from "../system/content/ContentService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
+import HerpId from "../system/utils/idProvider/IdProvider.js";
+import IndexProvider from "../system/utils/indexProvider/index.js";
+import { parse } from "herp-expressions";
+import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -114,8 +117,12 @@ class ViewResolver {
         const schema = SchemaService.getInstance().getSchema("view");
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            _hid: "",
+            fields: {
+                deleted: {$ne: true},
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         const filterSchema = FilterService.getInstance().getFilterSchema(schema);
         const filter = filterSchema.build(filterMask);
@@ -156,12 +163,25 @@ class ViewResolver {
                 return undefined;
             }
             
-            // Populate the entity filter schema
+            // Populate the entity filter schema. A freshly-created entity
+            // may not yet have a registered content schema (content collection
+            // not provisioned), in which case `getContentSchemaByName` throws.
+            // Treat that as "no filter yet" and let the view load anyway —
+            // the designer needs to be reachable so the user can configure
+            // the new view.
             if (isOfType<IEntity>(populatedView.entity, "fields")) {
-                let filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
-                const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
-                const filterBC = filterSchemaSchema.build({structure: filterSchemaStructure});
-                populatedView.filterSchema = (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema;
+                try {
+                    let filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
+                    const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+                    const filterBC = filterSchemaSchema.build({structure: filterSchemaStructure});
+                    populatedView.filterSchema = (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema;
+                } catch (e) {
+                    // Missing content schema — skip filterSchema population
+                    // (the designer must still load so the user can finish
+                    // configuring the view). Log so operational silence
+                    // doesn't hide a deeper FilterService / Schema issue.
+                    consoleLog("ViewResolver._populate: filterSchema population skipped for view", populatedView._hid?.toString(), e);
+                }
             }
 
             return permissionReadChecker.applyPermissionOnContent(populatedView);
@@ -179,7 +199,7 @@ class ViewResolver {
      * @return {*}  {Promise<View>}
      * @memberof ViewResolver
      */
-    public async createView(view: IView, user: User): Promise<Partial<IView>> {
+    public async createView(view: IView, user: User, source: string = 'system'): Promise<Partial<IView>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, view);
@@ -192,7 +212,7 @@ class ViewResolver {
             type: "view",
             _hid: undefined,
         });
-        const viewCreated = await ViewService.getInstance().createView(viewToCreate.values as IView);
+        const viewCreated = await ViewService.getInstance().createView(viewToCreate.values as IView, source);
         const populated = await this._populate({data: viewCreated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
     }
@@ -205,7 +225,7 @@ class ViewResolver {
      * @return {*}  {Promise<View>}
      * @memberof ViewResolver
      */
-    public async updateView(id: string, view: Partial<IView>, user: User): Promise<Partial<IView>> {
+    public async updateView(id: string, view: Partial<IView>, user: User, source: string = 'system'): Promise<Partial<IView>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, view);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(view);
@@ -216,7 +236,7 @@ class ViewResolver {
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const viewUpdateData = schemaUpdate.build(toUpdateWithPermission as IView, loadedView.values);
 
-        const viewUpdated = await ViewService.getInstance().updateView(id, viewUpdateData.values);
+        const viewUpdated = await ViewService.getInstance().updateView(id, viewUpdateData.values, source);
 
         const populated = await this._populate({data: viewUpdated});
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
@@ -273,15 +293,18 @@ class ViewResolver {
         const parkingIndex = 999999999999999;
         // Check if parking index is free
         const contentWithParkingIndex = await ContentService.getInstance().get(bundleOfEntity.name, entityOfView.name, {
-            filter: FilterService.getInstance().getFilterSchema(contentSchema).build({
+            filter: FilterService.getInstance().getFilterSchema(contentSchema).build({fields: {
                 [indexKey]: {$gt: parkingIndex - 1000},
-            }),
+            }}),
         });
         if (contentWithParkingIndex.length > 0) {
             for (const toUpdate of contentWithParkingIndex.data) {
                 const weightField = await (await entityOfView.fields[indexKey].getPopulatedData()).getValuesSave();
-                if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string" && weightField.defaultValue.startsWith("%index")) {
-                    const newIndex = IndexProvider.indexUp(weightField.defaultValue.replace("%index(", "").replace(")%", ""));
+                if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string") {
+                    const expressions = parse(weightField.defaultValue);
+                    const indexExpr = expressions.find(e => e.type === 'index');
+                    if (!indexExpr || indexExpr.type !== 'index') continue;
+                    const newIndex = IndexProvider.indexUp(indexExpr.indexName);
                     const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.getValuesSave());
                     await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent);   
                 }
@@ -294,7 +317,16 @@ class ViewResolver {
 
         if (hasIndexPermission) {
             // Move all cards up or down
-            const oldIndex = Number(initialContent[indexKey]);
+            const rawOldIndex = Number(initialContent[indexKey]);
+            // Pre-existing rows (created before this kanban view added
+            // the weight field) have no value here, so `Number(...)` is
+            // NaN. The filter schema rejects NaN for a `$gte`/`$lte` on
+            // a number field, which blew up the whole drag. Fall back
+            // to `update.toIndex` — the card slots into the requested
+            // position without shifting others; the user can re-sort
+            // later. Subsequent saves go through the normal path
+            // because the move itself writes a numeric weight.
+            const oldIndex = Number.isFinite(rawOldIndex) ? rawOldIndex : (update.toIndex ?? 0);
             const direction = oldIndex > update.toIndex ? 1 : -1;
             const indexToSet = direction > 0 && update.place === "below" ? update.toIndex + 1
                                             : direction < 0 && update.place === "above" ? update.toIndex - 1
@@ -307,9 +339,9 @@ class ViewResolver {
                 updateObject[indexKey] = indexToSet;
             }
 
-            const filter = FilterService.getInstance().getFilterSchema(contentSchema).build({
+            const filter = FilterService.getInstance().getFilterSchema(contentSchema).build({fields: {
                 [indexKey]: { $gte: lowerIndex, $lte: upperIndex},
-            });
+            }});
 
             const contentBetween = await ContentService.getInstance().get(bundleOfEntity.name, entityOfView.name, {
                 filter,
@@ -331,9 +363,25 @@ class ViewResolver {
         const updateContent = contentSchema.build(updateObject, initialContent);
         const contentToReturn = await ContentService.getInstance().update(update._hid.toString(), updateContent);
 
-        SocketService.getInstance().getNamespace("events").sendEvent({eventName: "content:update", payload: {id: contentToReturn._hid.toString(), date: new Date()}});
+        EventLogService.getInstance().emit({
+            source: ["content", updateContent.bundle.toString(), updateContent.entity, updateContent._hid.toString()], 
+            action: "update", 
+            name: "content:update", 
+            payload: {content: updateContent._hid.toString()},
+        });
 
         return contentToReturn.getValuesSave();
+    }
+
+    /**
+     * Returns the View schema (with widgets populated) so the create form can render its fields.
+     * Mirrors `DisplayResolver.getDisplaySchema`.
+     */
+    public async getViewSchema(_user: User): Promise<{schema: ISchema}> {
+        const schema = new ViewSchema();
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+        };
     }
 
 }

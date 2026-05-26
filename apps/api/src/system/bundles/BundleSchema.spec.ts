@@ -1,7 +1,12 @@
-import Bundle, { IBundle } from "./Bundle";
-import BundleSchema from "./BundleSchema";
+import { jest } from '@jest/globals';
+import type { IBundle } from "./Bundle.js";
+import contentSystemConfiguration from "../content/ContentSystemConfigurations.js";
+import FieldService from "../fields/FieldService.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
 
-jest.mock('../utils/idProvider/IdProvider', () => {
+// Register mock BEFORE importing dependent modules
+jest.unstable_mockModule('../utils/idProvider/IdProvider', () => {
     return {
         default:  jest.fn().mockImplementation(() => {
             return {
@@ -13,23 +18,35 @@ jest.mock('../utils/idProvider/IdProvider', () => {
     };
 });
 
+// Dynamic imports of modules that depend on IdProvider
+const { default: Bundle } = await import("./Bundle.js");
+const { default: BundleSchema } = await import("./BundleSchema.js");
+
 
 describe("BundleSchema Tests", () => {
 
-    const schema: BundleSchema = new BundleSchema();
+    let schema: BundleSchema;
+
+    beforeAll(async () => {
+        contentSystemConfiguration();
+        jest.spyOn(ConfigurationService.getInstance(), "getConfigurationsByType").mockResolvedValue([]);
+        jest.spyOn(ConfigurationDAO.getInstance(), "set").mockResolvedValue(undefined);
+        await FieldService.getInstance().init();
+        schema = new BundleSchema();
+    });
 
     it("should build valid data", async () => {
         const values: IBundle = {
            name: "test",
            label: "Test bundle",
-           type: "bundle", 
+           type: "bundle",
         };
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Bundle);
-        expect(data.values).toEqual({
-            _hid: "Document.60225da27a5b7d4bff0bf776",
-            ...values
-        });
+        expect(data.values).toMatchObject(values);
+        expect(data.values._hid).toBeDefined();
+        expect(data.values._hid.toString()).toMatch(/^Bundle\./);
+
     });
 
 
@@ -38,7 +55,7 @@ describe("BundleSchema Tests", () => {
         const values: IBundle = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

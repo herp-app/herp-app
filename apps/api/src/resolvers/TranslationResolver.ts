@@ -1,4 +1,4 @@
-import TranslationService from "../system/translations/TranslationService";
+import TranslationService from "../system/translations/TranslationService.js";
 
 /**
  * Service singleton to work with entities

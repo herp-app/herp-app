@@ -1,10 +1,10 @@
-import NodeTypeMeta from '../../NodeTypeMeta';
-import NodeType from '../../NodeType';
-import { ISchema } from '../../../../../schemas/ISchema';
-import NodeTypeMetaSchema from '../../NodeTypeMetaSchema';
-import { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown';
-import { IFieldString } from '../../../../../fields/fields/FieldString';
-import BaseCollection from '../../../../../fields/BaseCollection';
+import type { INodeTypeMeta } from '../../NodeTypeMeta.js';
+import type { IFieldUnknown } from '../../../../../fields/fields/FieldUnknown.js';
+import type { IFieldString } from '../../../../../fields/fields/FieldString.js';
+import NodeTypeMeta from '../../NodeTypeMeta.js';
+import NodeType from '../../NodeType.js';
+import NodeTypeMetaSchema from '../../NodeTypeMetaSchema.js';
+import BaseCollection from '../../../../../fields/BaseCollection.js';
 import axios from 'axios';
 
 /**
@@ -15,12 +15,14 @@ import axios from 'axios';
  * @extends {NodeType}
  */
 export default class FetchNode extends NodeType {
-    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build({
-        _hid: 'nodeTypeMeta.61007b890ffb02fb6a61f9bf',
+    static meta: INodeTypeMeta = {
+        _hid: 'NodeTypeMeta.61007b890ffb02fb6a61f9bf',
         type: 'nodeTypeMeta',
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         name: 'FetchNode',
         label: 'Fetches data from a remote endpoint',
+        description: "This block will fetch content from hERP with given parameters like sort or filters. The fetched data can be accessed from other nodes",
+        icon: "storage",
         nodeType: 'output',
         configurationSchema: {
             url: {
@@ -31,19 +33,19 @@ export default class FetchNode extends NodeType {
                 label: 'URL to fetch from',
             } as IFieldString,
         },
-        inputs: {
+        staticInputs: {
             data: {
-                unknown: {
-                    type: 'field',
-                    fieldType: 'unknown',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'input',
-                    label: 'input',
-                    optional: true,
-                } as IFieldUnknown,
-            } as ISchema,
+                type: 'field',
+                fieldType: 'unknown',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'input',
+                label: 'input',
+                optional: true,
+            } as IFieldUnknown,
         },
-    });
+    };
+    
+    public metaData: NodeTypeMeta = new NodeTypeMetaSchema().build(FetchNode.meta);
 
     public async process(input: { data: BaseCollection }, configuration: { url: string }) {
         if (input?.data === undefined) {

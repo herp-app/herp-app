@@ -1,37 +1,45 @@
-import * as Configs from "./serverconfig";
-import { consoleLog, consoleError } from "./system/utils/helper";
-import SystemConfigurationService from "./system/configurations/SystemConfigurationService";
-import ConfigurationService from "./system/configurations/ConfigurationService";
-import BundleService from "./system/bundles/BundleService";
-import EntityService from "./system/entities/EntityService";
-import ContentService from "./system/content/ContentService";
-import MongoAdapter from "./adapters/MongoAdapter";
-import RestService from "./api/rest/RestService";
-import TranslationService from "./system/translations/TranslationService";
-import ContentResolver from "./resolvers/ContentResolver";
-import MenuService from "./system/menu/MenuService";
-import FieldService from "./system/fields/FieldService";
-import WorkflowService from "./system/workflows/WorkflowService";
-import NodeTypeService from "./system/workflows/nodes/nodeTypes/NodeTypeService";
-import JobService from "./system/workflowsExecution/job/JobService";
-import FormService from "./system/forms/FormService";
-import LayoutService from "./system/layout/LayoutService";
-import SocketService from "./api/websocket/SocketService";
-import ViewService from "./system/views/ViewService";
-import MicroserviceService from "./system/microservices/MicroserviceService";
-import FieldWidgetService from "./system/fieldWidgets/FieldWidgetService";
-import contentSystemConfiguration from "./system/content/ContentSystemConfigurations";
-import layoutSystemConfiguration from "./system/layout/LayoutSystemConfigurations";
-import userSystemConfiguration from "./system/user/UserSystemConfigurations";
-import roleSystemConfiguration from "./system/user/RoleSystemConfigurations";
-import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations";
-import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations";
-import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService";
-import DisplayService from "./system/displays/DisplayService";
-import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations";
-import PersonaService from "./system/personas/PersonaService";
-import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations";
-import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations";
+import * as Configs from "./serverconfig/index.js";
+import { consoleLog, consoleError } from "./system/utils/helper.js";
+import MigrationService from "./system/migrations/MigrationService.js";
+import ConfigMigrationAdapter from "./system/migrations/ConfigMigrationAdapter.js";
+import MongoMigrationAdapter from "./system/migrations/MongoMigrationAdapter.js";
+import SystemConfigurationService from "./system/configurations/SystemConfigurationService.js";
+import ConfigurationService from "./system/configurations/ConfigurationService.js";
+import BundleService from "./system/bundles/BundleService.js";
+import EntityService from "./system/entities/EntityService.js";
+import ContentService from "./system/content/ContentService.js";
+import MongoAdapter from "./adapters/MongoAdapter.js";
+import RestService from "./api/rest/RestService.js";
+import TranslationService from "./system/translations/TranslationService.js";
+import ContentResolver from "./resolvers/ContentResolver.js";
+import MenuService from "./system/menu/MenuService.js";
+import FieldService from "./system/fields/FieldService.js";
+import WorkflowService from "./system/workflows/WorkflowService.js";
+import NodeTypeService from "./system/workflows/nodes/nodeTypes/NodeTypeService.js";
+import JobService from "./system/workflowsExecution/job/JobService.js";
+import FormService from "./system/forms/FormService.js";
+import LayoutService from "./system/layout/LayoutService.js";
+import SocketService from "./api/websocket/SocketService.js";
+import ViewService from "./system/views/ViewService.js";
+import MicroserviceService from "./system/microservices/MicroserviceService.js";
+import FieldWidgetService from "./system/fieldWidgets/FieldWidgetService.js";
+import contentSystemConfiguration from "./system/content/ContentSystemConfigurations.js";
+import layoutSystemConfiguration from "./system/layout/LayoutSystemConfigurations.js";
+import userSystemConfiguration from "./system/user/UserSystemConfigurations.js";
+import tenantSystemConfiguration from "./system/configurations/TenantSystemConfigurations.js";
+import roleSystemConfiguration from "./system/user/RoleSystemConfigurations.js";
+import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations.js";
+import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations.js";
+import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService.js";
+import DisplayService from "./system/displays/DisplayService.js";
+import DashboardService from "./system/dashboards/DashboardService.js";
+import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
+import PersonaService from "./system/personas/PersonaService.js";
+import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
+import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations.js";
+import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
+import Schema from "./system/schemas/Schema.js";
+import ContextService from "./system/contexts/ContextService.js";
 
 
 // Load server configurations
@@ -51,13 +59,17 @@ process.on("unhandledRejection", (reason: any) => {
 });
 
 
-const start = async () => {
+const start = async ({config, db}) => {
+    // Init SystemLogMessageService early so all errors get logged
+    SystemLogMessageService.getInstance().init(serverConfigs.logDir ?? "logs");
+
     await MongoAdapter.getInstance().init();
 
     // Load all SystemConfigurations
     contentSystemConfiguration();
     layoutSystemConfiguration();
     userSystemConfiguration();
+    tenantSystemConfiguration();
     roleSystemConfiguration();
     userDevicesLoggedInSystemConfiguration();
     userApiKeysSystemConfiguration();
@@ -66,6 +78,9 @@ const start = async () => {
     personaSystemConfiguration();
 
     SystemConfigurationService.getInstance().init();
+    MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());
+    MigrationService.getInstance().registerAdapter(new MongoMigrationAdapter());
+    await MigrationService.getInstance().init();
     await ConfigurationService.getInstance().loadConfigurations();
     await FieldService.getInstance().init();
     await FieldWidgetTypeService.getInstance().init();
@@ -78,6 +93,9 @@ const start = async () => {
     
     // ContentResolver registers all permissions
     await ContentResolver.getInstance();
+
+    // Register system resolver context for expression resolution in Schema.build()
+    Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());
     
     // workflow init
     NodeTypeService.getInstance().init();
@@ -88,6 +106,7 @@ const start = async () => {
     await TranslationService.getInstance().init();
     await FormService.getInstance().init();
     await DisplayService.getInstance().init();
+    await DashboardService.getInstance().init();
     await LayoutService.getInstance().init();
     await ViewService.getInstance().init();
     
@@ -100,6 +119,7 @@ const start = async () => {
     const workflows = WorkflowService.getInstance().getWorkflows();
     const forms = FormService.getInstance().getForms();
     const displays = DisplayService.getInstance().getDisplays();
+    const dashboards = DashboardService.getInstance().getDashboards();
     const layouts = LayoutService.getInstance().getLayouts();
     const layoutEmbedded = LayoutService.getInstance().getLayoutEmbedded();
     const fields = FieldService.getInstance().getFields();
@@ -119,9 +139,10 @@ FieldWidgetTypes(${fieldWidgetTypes.length}),
 FieldWidgets(${fieldWidgets.length}), 
 Bundles(${bundles.length}), 
 Entities(${entities.length}), 
-Displays(${displays.length}), 
+Displays(${displays.length}),
+Dashboards(${dashboards.length}),
 Forms(${forms.length}), 
-Layouts(${layouts.length}), 
+Layouts(${layouts.length}),
 LayoutEmbedded(${layoutEmbedded.length}), 
 Views(${views.length}), 
 Menus(${menus.length}), 
@@ -133,4 +154,4 @@ Microservices(${microservices.length})`);
 
 
 // Start the server
-start();
+start({ config: serverConfigs, db: dbConfigs });

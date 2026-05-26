@@ -1,14 +1,17 @@
+import type { IViewKanbanSettings } from "herp-types";
 import { Button, ButtonGroup, Checkbox, FormControlLabel, FormGroup, Menu, MenuItem } from "@mui/material";
 import { useCallback, useState } from "react";
 import { isOfType } from "../../../utils/helper";
 import T from "../../translation/Translation";
-import { IViewKanbanSettings } from "../IView";
-import { useViewDispatch, useViewState } from "../ViewContext";
+import { useAtomValue, useSetAtom } from "jotai";
+import { viewSettingsAtom, viewQueryAtom, setViewSettingsAtom, setViewQueryAtom } from "../ViewContext";
 import SettingsIcon from '@mui/icons-material/Settings';
 
 export function ViewKanbanSettings() {
-    const {settings, query} = useViewState();
-    const dispatchViewState = useViewDispatch();
+    const settings = useAtomValue(viewSettingsAtom);
+    const query = useAtomValue(viewQueryAtom);
+    const setSettings = useSetAtom(setViewSettingsAtom);
+    const setQuery = useSetAtom(setViewQueryAtom);
     const scrollColumnsSeparately = settings && isOfType<IViewKanbanSettings>(settings, "type", "kanbanSettings") && settings.scrollColumnsSeparately !== undefined ? settings.scrollColumnsSeparately : true;
     
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
@@ -22,16 +25,13 @@ export function ViewKanbanSettings() {
     };
 
     const onScrollBehaviorChange = useCallback(() => {
-        dispatchViewState({type: "SET_SETTINGS", settings: {scrollColumnsSeparately: !scrollColumnsSeparately}})
-    }, [scrollColumnsSeparately, dispatchViewState]);
+        setSettings({scrollColumnsSeparately: !scrollColumnsSeparately})
+    }, [scrollColumnsSeparately, setSettings]);
 
     const changeLimit = (limit: number) => {
-        dispatchViewState({
-            type: "SET_QUERY", 
-            query: {
-                skip: 0,
-                limit,
-            }
+        setQuery({
+            skip: 0,
+            limit,
         });
     }
 

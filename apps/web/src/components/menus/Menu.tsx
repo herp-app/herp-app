@@ -1,9 +1,10 @@
+import type { IMenu } from 'herp-types';
 import { useEffect, useRef } from 'react';
-import IMenu from './IMenu';
 import ListMenu from './list/ListMenu';
-import { useMenuDispatch, useMenuState } from './MenuContext';
-import { useWebSocket } from '../../utils/useWebSocket';
+import { useAtomValue, useSetAtom } from 'jotai';
+import { menusAtom } from './MenuContext';
 import useConfiguration from '../../utils/useConfiguration';
+import useSystemEvents from '../../utils/socket/useSystemEvents';
 
 type MenuProps = {
     startItemHid: string;
@@ -11,8 +12,8 @@ type MenuProps = {
 }
 
 const Menu = (props: MenuProps) => {
-    const {menus} = useMenuState();
-    const dispatch = useMenuDispatch();
+    const menus = useAtomValue(menusAtom);
+    const setMenus = useSetAtom(menusAtom);
     const {startItemHid, maxDepth} = props;
 
     const {data: menuConfiguration, refetch: reloadMenu} = useConfiguration<Array<IMenu>>("/menus");
@@ -21,17 +22,20 @@ const Menu = (props: MenuProps) => {
     // Load all menus on rendering from backend
     useEffect(() => {
         if (!menuConfiguration) return;
-        dispatch({type: "SET_MENUS_COMPLETE", menus: menuConfiguration});
-    }, [menuConfiguration, dispatch]);
+        setMenus(menuConfiguration);
+    }, [menuConfiguration, setMenus]);
 
 
-    // Load all menus on rendering from backend
-    useWebSocket<string, string>((menusUpdateEvent) => {
-        if (menusUpdateEvent && menusUpdateEvent !== lastUpdateEvent.current) {
+    // Refetch on create/update/delete — the original subscription only
+    // listened for `update`, so newly-created menus from the View
+    // Designer (or any other create flow) never showed up in the
+    // sidebar until a manual page reload.
+    useSystemEvents(["menu"], ["create", "update", "delete"], (menusUpdateEvent) => {
+        if (menusUpdateEvent.payload?.data && menusUpdateEvent.payload.data !== lastUpdateEvent.current) {
             reloadMenu();
-            lastUpdateEvent.current = menusUpdateEvent;
+            lastUpdateEvent.current = menusUpdateEvent.payload.data.toString();
         }
-    }, "menus:update", "/events");
+    });
 
     return <ListMenu maxDepth={maxDepth ? maxDepth + 1 : undefined} menus={menus} hid={startItemHid} />;
 

@@ -1,7 +1,8 @@
-import ConfigurationGenerator from "../../../test/ConfigurationGenerator";
-import TestSetup from "../../../test/TestSetup";
-import Entity, { IEntity } from "./Entity";
-import EntitySchema from "./EntitySchema";
+import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../test/TestSetup.js";
+import Entity from "./Entity.js";
+import type { IEntity } from "./Entity.js";
+import EntitySchema from "./EntitySchema.js";
 
 
 describe("EntitySchema Tests", () => {
@@ -50,7 +51,7 @@ describe("EntitySchema Tests", () => {
         const values: IEntity = {text2: "Test Text"};
         expect(() => {
             schema.build(values);
-        }).toThrowError();
+        }).toThrow();
     });
 
 });

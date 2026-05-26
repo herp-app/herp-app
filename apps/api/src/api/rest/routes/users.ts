@@ -1,7 +1,7 @@
-import { FastifyInstance } from "fastify";
-import UserService from "../../../system/user/UserService";
-import * as Bcrypt from "bcryptjs";
-import * as Configs from "../../../serverconfig";
+import type { FastifyInstance } from "fastify";
+import UserService from "../../../system/user/UserService.js";
+import Bcrypt from "bcryptjs";
+import * as Configs from "../../../serverconfig/index.js";
 import { addSeconds } from "date-fns";
 
 export function routeUsers(fastify: FastifyInstance) {
@@ -15,17 +15,28 @@ export function routeUsers(fastify: FastifyInstance) {
             description: 'Get own user data',
             tags: ['users'],
             body: {
-                email: { type: 'string' },
-                password: { type: 'string' },
-                remember: { type: 'boolean' },
-                deviceName: { type: 'string' },
+                type: 'object',
+                properties: {
+                    email: { type: 'string' },
+                    password: { type: 'string' },
+                    remember: { type: 'boolean' },
+                    deviceName: { type: 'string' },
+                },
+                additionalProperties: false
             },
             response: 200,
         },
         handler: async function (request, reply) {
             const body = request.body;
-            
-            const user = await UserService.getInstance().getUserByEmail(body.email);
+
+            // Resolve user, but never leak whether the email exists — both unknown email
+            // and wrong password collapse into the same generic 401.
+            let user;
+            try {
+                user = await UserService.getInstance().getUserByEmail(body.email);
+            } catch {
+                return reply.status(401).send({});
+            }
 
             if (Bcrypt.compareSync(body.password, user.password)) {
                 const tokens = await UserService.getInstance().loginAccessToken({

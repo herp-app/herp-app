@@ -1,12 +1,9 @@
-import TestSetup from "../../../../test/TestSetup";
-import ContentGenerator from "../../../../test/ContentGenerator";
-import Job from "./Job";
-import JobSchema from "./JobSchema";
-import JobService from "./JobService";
-import { consoleError, consoleLog, consoleWarn } from "../../utils/helper";
+import { jest } from '@jest/globals';
+import TestSetup from "../../../../test/TestSetup.js";
+import ContentGenerator from "../../../../test/ContentGenerator.js";
 
-// Mock consoleLog
-jest.mock('../../utils/helper', () => {
+// Mock consoleLog - must be before any import that transitively uses helper
+jest.unstable_mockModule('../../utils/helper', () => {
     return {
       default: jest.fn().mockImplementation(() => {
         return {
@@ -18,6 +15,10 @@ jest.mock('../../utils/helper', () => {
       consoleError: jest.fn(),
     };
   });
+
+const { consoleError, consoleLog, consoleWarn } = await import("../../utils/helper.js");
+const { default: JobSchema } = await import("./JobSchema.js");
+const { default: JobService } = await import("./JobService.js");
 
 describe("Tests Job instance", () => {
 
@@ -93,7 +94,6 @@ describe("Tests Job instance", () => {
 
     it("should log an error message", async () => {
         const job = new JobSchema().build(ContentGenerator.workflows.job());
-        // test.spy(JobService.getInstance(), "updateJobStatus").mockImplementation(() => Promise.resolve(job));
 
         job.logError({
             callPath: "node1.node2",

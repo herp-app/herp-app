@@ -1,0 +1,108 @@
+import type { IDisplay } from "./IDisplay.js";
+import type { IEntity } from "./IEntity.js";
+import type { IField } from "./IFields.js";
+import type { IFilter, IQuery } from "./IFilter.js";
+import type { IForm } from "./IForm.js";
+import type { IMenu } from "./IMenu.js";
+import type { IFieldEnumeration } from "./fields/IFieldEnumeration.js";
+import type { IFieldNumber } from "./fields/IFieldNumber.js";
+import type { IValues } from "./general.js";
+
+/**
+ * Type-agnostic block settings carried on every viewType variant.
+ * The runtime view shell honours each flag — `disableFilter` hides the
+ * filter bar, `disableSorting` hides per-column sort affordances,
+ * `disablePagination` hides the pager.
+ *
+ * v1 is just these three booleans. Type-specific extensions (e.g.
+ * `groupBy` for table, `predefinedFilter` for any) land alongside as
+ * additive optional keys — existing ymls round-trip clean.
+ */
+export interface IViewBlockSettings {
+    disableFilter?: boolean;
+    disableSorting?: boolean;
+    disablePagination?: boolean;
+}
+
+export interface IViewTable {
+    columns: Array<{
+        field: IField;
+        sortable?: boolean;
+    }>;
+    rowActions?: Array<IMenu>;
+    settings?: IViewBlockSettings;
+}
+
+export interface IViewTableSettings {
+    type: "tableSettings";
+}
+
+export interface IViewKanban {
+    columns: IFieldEnumeration;
+    weight: IFieldNumber;
+    cardDisplay: IDisplay;
+    itemActions?: Array<IMenu>;
+    editForm?: IForm;
+    settings?: IViewBlockSettings;
+}
+
+export interface IViewKanbanSettings {
+    type: "kanbanSettings";
+    scrollColumnsSeparately: boolean;
+}
+
+
+export interface IView extends IValues {
+    type: "view";
+    bundle: string;
+    name: string;
+    label: string;
+    description?: string;
+    viewType: {
+        table?: IViewTable;
+        kanban?: IViewKanban;
+    };
+    entity: IEntity;
+    actions?: Array<IMenu>;
+    selection?: {
+        maxSelect?: number;
+    };
+    filterSchema?: IFilter;
+}
+
+export interface IViewSettings {
+    
+}
+
+export interface IViewType<T extends keyof IView["viewType"]> extends IView {
+    viewType: T extends "table" ? {
+        table: IViewTable;
+    }
+    : T extends "kanban" ? {
+        kanban: IViewKanban;
+    }
+    : {};
+}
+
+export type ViewSettings = IViewKanbanSettings | IViewTableSettings | {};
+
+export type ViewLocalSave = {query: IQuery, settings?: ViewSettings};
+
+export interface IViewState {
+    data?: {
+        data: Array<IValues>;
+        length: number;
+    };
+    dataFetching: boolean;
+    configuration: IView;
+    settings:  ViewSettings;
+    query: IQuery;
+    selected: Array<string>;
+    refetch: (query: IQuery) => void;
+}
+
+export interface IViewProps {
+    onSelect?: (id: Array<string>) => void;
+    maxSelect?: number;
+    disableActions?: boolean;
+}

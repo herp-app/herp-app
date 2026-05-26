@@ -1,21 +1,23 @@
 {
+  "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "outDir": "build",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "target": "ES2022",
+    "lib": ["ES2022"],
+    "types": ["node"],
     "rootDir": "src",
-    "target": "es6",
-    "module": "commonjs",
-    "moduleResolution": "node",
-    "skipLibCheck": true,
+    "outDir": "build",
+    "declaration": false,
+    "verbatimModuleSyntax": true,
     "sourceMap": true,
-    "typeRoots": ["node_modules/@types"]
+    "esModuleInterop": true
   },
   "include": [
     "src/**/**.ts",
     "test/**/**.ts"
   ],
   "exclude": [
-    "node_modules",
-    "test/**/**.ts",
-    "src/**/**.spec.ts"
+    "node_modules"
   ]
 }

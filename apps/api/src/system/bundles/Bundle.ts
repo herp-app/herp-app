@@ -1,15 +1,10 @@
-import BaseCollection, { IValues } from "../fields/BaseCollection";
-import { ISchema } from "../schemas/ISchema";
-import BundleSchema from "./BundleSchema";
+import type { IBundle as IBundleBase } from "herp-types";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { MakeHidOptional } from "../utils/TypescriptHelpers.js";
+import BaseCollection from "../fields/BaseCollection.js";
+import BundleSchema from "./BundleSchema.js";
 
-export interface IBundle extends IValues {
-    type: string;
-    name: string;
-    label: string;
-    description?: string;
-    icon?: string;
-}
-
+export interface IBundle extends MakeHidOptional<IBundleBase> {}
 
 /**
  * A bundle that contains data and the schema
@@ -30,14 +25,6 @@ export default class Bundle extends BaseCollection {
             protected: true,
             defaultValue: "bundle",
         },
-        name: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "name",
-            fieldType: "string",
-            label: "Name",
-            protected: true,
-        },
         label: {
             type: "field",
             name: "label",
@@ -52,23 +39,15 @@ export default class Bundle extends BaseCollection {
             fieldType: "string",
             label: "Description",
             optional: true,
-        },
-        icon: {
-            type: "field",
-            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-            name: "icon",
-            fieldType: "string",
-            label: "Icon",
-            optional: true,
-        },
+        }
     };
 
     public readonly name: string;
     public readonly label: string;
     public readonly description: string;
     public readonly icon: string;
-    protected _schema: BundleSchema;
-    protected _values: IBundle;
+    declare protected _schema: BundleSchema;
+    declare protected _values: IBundle;
     public get values(): IBundle {
         return this._values;
     }

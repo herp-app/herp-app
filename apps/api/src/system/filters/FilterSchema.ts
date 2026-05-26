@@ -1,20 +1,20 @@
-import ReferenceValue from "../fields/fields/ReferenceValue";
-import { ISchema } from "../schemas/ISchema";
-import Schema from "../schemas/Schema";
-import { eachFieldDeep } from "../schemas/SchemaUtils";
-import Filter, { IFilter } from "./Filter";
-import { getFiltersForField } from "./FilterUtils";
+import type { ISchema } from "../schemas/ISchema.js";
+import type { IFilter } from "./Filter.js";
+import ReferenceValue from "../fields/fields/ReferenceValue.js";
+import Schema from "../schemas/Schema.js";
+import { eachFieldDeep } from "../schemas/SchemaUtils.js";
+import Filter from "./Filter.js";
+import { getFiltersForField } from "./FilterUtils.js";
 
 
 class FilterSchema extends Schema {
 
-    constructor(schema: Schema) {
-        super("Filter" + schema.name);
+    constructor(contentSchema: Schema) {
+        super("Filter" + contentSchema.name);
 
+        // go through every field of given schema to generate a filter schema
         let filterSchemaToLoad: ISchema = {};
-
-        eachFieldDeep(schema, (path, fieldName, field, schemaPath) => {
-
+        eachFieldDeep(contentSchema, (path, fieldName, field, schemaPath) => {
             // filtering keyValue fields is not supported right now -> needs implementation
             if (field.fieldType === "keyValue") {
                 return;
@@ -38,50 +38,59 @@ class FilterSchema extends Schema {
         });
         
         this.load({
-            ...filterSchemaToLoad,
-            "$text": {
+            fields: {
                 type: "field",
                 fieldType: "document",
-                name: "$text",
-                label: "Fulltext",
+                name: "fields",
+                label: "Fields",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                optional: true,
                 fields: {
-                    $search: {
+                    ...filterSchemaToLoad,
+                    "$text": {
                         type: "field",
-                        fieldType: "string",
+                        fieldType: "document",
+                        name: "$text",
+                        label: "Fulltext",
                         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "search",
-                        label: "Search",
                         optional: true,
+                        fields: {
+                            $search: {
+                                type: "field",
+                                fieldType: "string",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "search",
+                                label: "Search",
+                                optional: true,
+                            },
+                            $language: {
+                                type: "field",
+                                fieldType: "string",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "language",
+                                label: "Language",
+                                description: "ISO 639-1 (Two letter codes)",
+                                optional: true,
+                            },
+                            $caseSensitive: {
+                                type: "field",
+                                fieldType: "boolean",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "caseSensetive",
+                                label: "Case Sensetive",
+                                optional: true,
+                            },
+                            $diacriticSensitive: {
+                                type: "field",
+                                fieldType: "boolean",
+                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                name: "diacriticSensetive",
+                                label: "Diacritic Sensetive",
+                                optional: true,
+                            },
+                        }
                     },
-                    $language: {
-                        type: "field",
-                        fieldType: "string",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "language",
-                        label: "Language",
-                        description: "ISO 639-1 (Two letter codes)",
-                        optional: true,
-                    },
-                    $caseSensitive: {
-                        type: "field",
-                        fieldType: "boolean",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "caseSensetive",
-                        label: "Case Sensetive",
-                        optional: true,
-                    },
-                    $diacriticSensitive: {
-                        type: "field",
-                        fieldType: "boolean",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        name: "diacriticSensetive",
-                        label: "Diacritic Sensetive",
-                        optional: true,
-                    },
-                }
-            },
+                },
+            }
         });
     }
 

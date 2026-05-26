@@ -1,0 +1,12 @@
+export { ensureBundle, removeBundle, hasBundleChanges } from './bundleOperations.js';
+export { ensureEntity, createEntity, removeEntity, renameEntity, hasEntityChanges } from './entityOperations.js';
+export { ensureField, addField, removeField, renameField, changeFieldType, setDefault, hasFieldChanges } from './fieldOperations.js';
+export { ensureMenu, removeMenu, hasMenuChanges } from './menuOperations.js';
+export { ensurePersona, removePersona, hasPersonaChanges } from './personaOperations.js';
+export { ensureLayout, removeLayout, hasLayoutChanges } from './layoutOperations.js';
+export { ensureFieldWidget, removeFieldWidget, hasFieldWidgetChanges } from './fieldWidgetOperations.js';
+export { ensureDisplay, removeDisplay, hasDisplayChanges } from './displayOperations.js';
+export { ensureDashboard, removeDashboard, hasDashboardChanges } from './dashboardOperations.js';
+export { ensureView, removeView, hasViewChanges } from './viewOperations.js';
+export { ensureForm, removeForm, hasFormChanges } from './formOperations.js';
+export type { ConfigOperationContext } from './types.js';

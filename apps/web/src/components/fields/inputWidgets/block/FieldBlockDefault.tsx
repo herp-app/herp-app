@@ -1,12 +1,10 @@
-import { InputAdornment, FormControl, InputLabel, Select, MenuItem, SelectChangeEvent, FormHelperText } from '@mui/material';
-import {  ISchema } from '../../ISchema';
+import type { IFieldBlock, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
+import type { SelectChangeEvent } from '@mui/material';
+import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperText } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
-import { IFieldsInputWidgetProps, IFieldWidget } from "../../IFields";
-import { IFieldBlock} from '../../types/IFieldBlock';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
-import { IValues } from '../../../../app/IApp';
 
 interface IFieldBlockDefaultConfiguration extends IValues {
 }
@@ -54,9 +52,11 @@ export default function FieldBlockDefault (props: Props) {
                     onFocus={onFocus}
                     label={label}
                 >
-                    {Object.entries(field.fields).map(([fieldName, blockField]) => (
-                        <MenuItem key={fieldName} value={fieldName}><T>{blockField.label}</T></MenuItem>
-                    ))}
+                    {Object.entries(field.fields)
+                        .filter(([fieldName]) => fieldName !== '_hid')
+                        .map(([fieldName, blockField]) => (
+                            <MenuItem key={fieldName} value={fieldName}><T>{blockField.label}</T></MenuItem>
+                        ))}
                 </Select>
                 { errorShow && <FormHelperText error={!!error}>{error ? <T>{error}</T>  : field.description ? <T>{field.description}</T> : ""}</FormHelperText>}
             </FormControl>

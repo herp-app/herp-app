@@ -1,0 +1,91 @@
+import type { ISchema } from "./ISchema.js";
+import type { ExpressionType } from "herp-expressions";
+import type { IFieldMultiple } from "./fields/IFieldMultiple.js";
+import type { IFormFieldState, IFormState } from "./IForm.js";
+import type { FieldPath, HerpId, IValues } from "./general.js";
+
+export interface IFieldExpressions {
+    mode: 'store' | 'resolve';
+    allowed: ExpressionType[];
+}
+
+export interface IFieldWidget<C extends IValues = IValues> extends IValues {
+    _hid: HerpId;
+    widgetType: string;
+    type: "fieldWidget";
+    bundle: string;
+    name: string;
+    description?: string;
+    label: string;
+    configuration: C;
+    forField?: string;
+}
+
+export interface IField<Options = IFieldOptions> extends IValues {
+    type: "field";
+    fieldType: string;
+    bundle: string;
+    name: string;
+    label: string;
+    optional?: boolean;
+    description?: string;
+    protected?: boolean;
+    defaultValue?: unknown;
+    forbidden?: boolean;
+    options?: Options;
+    defaultInputWidget?: IFieldWidget;
+    defaultDisplayWidget?: IFieldWidget;
+    unique?: boolean;
+    expressions?: IFieldExpressions;
+}
+
+export interface IFieldOptions extends IValues {
+    prefix?: string;
+    suffix?: string;
+    disabled?: boolean;
+}
+
+export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, Widget extends IValues = IValues, Overrides = any> extends IFormFieldState {
+    classes?: any;
+    id: HerpId;
+    field: Field;
+    multiple?: IFieldMultiple;
+    value: Value | null;
+    initialValue: Value | null;
+    path: FieldPath;
+    onChange: (value: Value | null | unknown, path?: FieldPath) => void;
+    onBlur: (value: Value | null | unknown, path?: FieldPath) => void;
+    onFocus: () => void;
+    focusingUsers?: IFormFieldState["focus"];
+    editedUsers?: IFormFieldState["edits"];
+    widget: Widget;
+    formConfiguration: IFormState["formConfiguration"];
+    overrides?: Overrides;
+    updating?: boolean;
+}
+
+export type DisplayLabelMode = "disable" | "above" | "aboveHide" | "inline" | "inlineHide";
+
+export interface IFieldsDisplayDefaultConfiguration extends IValues {
+    /** Cascading default for every widget in this display. A widget's own
+     *  `configuration.displayLabel` (if set) overrides this. */
+    displayLabel?: DisplayLabelMode;
+    hideItemLabels?: boolean;
+}
+
+export interface IFieldsDisplayWidgetProps<Value, Field extends IField = IField, Widget extends IValues = IValues, Display extends IFieldsDisplayDefaultConfiguration = IFieldsDisplayDefaultConfiguration> {
+    widget?: Widget;
+    display: Display;
+    classes?: any;
+    value: Value;
+    field: Field;
+}
+
+export type FieldDisplayVariant = "default" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6" | "body1" | "subtitle1" | "subtitle2" | "caption" | "overline";
+
+export interface IFieldTypeInformation {
+    fieldType: string;
+    label: string;
+    description: string;
+    schema: ISchema;
+}

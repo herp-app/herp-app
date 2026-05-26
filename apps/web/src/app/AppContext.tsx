@@ -1,118 +1,131 @@
-import React from 'react';
-import IAppState, { IAppStateMenu } from './IApp';
-import { createContainer } from 'react-tracked';
-import * as _ from "lodash";
-import produce from 'immer';
+import type IAppState from './IApp';
+import type { IAppStateMenu } from './IApp';
+import { atom } from 'jotai';
+import _ from "lodash";
 
-type ActionAppSetMenu = {
-    type: "APP_SET_MENU";
-    menu: IAppStateMenu;
-}
+const localStorageKey = "app";
 
-type ActionAppSetMenuWidth = {
-    type: "APP_SET_MENU_WIDTH";
-    width: number;
-}
-
-type ActionAppSetSidebarRightWidth = {
-    type: "APP_SET_SIDEBAR_RIGHT_WIDTH";
-    key: string;
-    width: number;
-}
-
-type ActionAppSetMode = {
-    type: "APP_SET_MODE";
-    mode: IAppState["appMode"];
-}
-
-type ActionAppSetPersona = {
-    type: "APP_SET_PERSONA";
-    persona: IAppState["persona"];
-}
-
-type ActionAppSetWidget = {
-    type: "APP_SET_WIDGET";
-    key: string;
-    value: unknown;
-}
-
-type Actions = ActionAppSetMenu
-                        | ActionAppSetMenuWidth
-                        | ActionAppSetSidebarRightWidth
-                        | ActionAppSetWidget
-                        | ActionAppSetPersona
-                        | ActionAppSetMode;
-
-const localStorageKey: string = "app";
-
-let initialState: IAppState = _.merge(
-    {
-        appMode: "user",
-        persona: "default",
-        menus: [],
-        ui: {
-            menuMode: "normal",
-            menuWidth: 300,
-            sidebarRightWidth: {},
-        },
-        widgets: {},
-    },
-    JSON.parse(localStorage.getItem(localStorageKey) ? String(localStorage.getItem(localStorageKey)) : "{}"),
+const stored: Partial<IAppState> = JSON.parse(
+    localStorage.getItem(localStorageKey) ?? "{}"
 );
 
-const reducer = (state: IAppState , action: Actions) => {
-    const newState = produce(state, (draft) => {
-        switch (action.type) {
-            case "APP_SET_MENU":
-                const index = draft.menus.findIndex(item => item._hid === action.menu._hid);
-                if (index >= 0) {
-                    draft.menus[index] = action.menu;
-                } else {
-                    draft.menus.push(action.menu);
-                }
-                break;
-    
-            case "APP_SET_MENU_WIDTH":
-                if (action.width <= 60) {
-                    draft.ui.menuWidth = 60;
-                    draft.ui.menuMode = "icon";
-                } else if (action.width >= 200) {
-                    draft.ui.menuWidth = action.width;
-                    draft.ui.menuMode = "normal";
-                }
-                break;
-
-            case "APP_SET_SIDEBAR_RIGHT_WIDTH": 
-                draft.ui.sidebarRightWidth[action.key] = action.width;
-                break;
-
-            case "APP_SET_MODE": 
-                draft.appMode = action.mode;
-                break;
-
-            case "APP_SET_PERSONA": 
-                draft.persona = action.persona;
-                break;
-
-            case "APP_SET_WIDGET": 
-                draft.widgets[action.key] = action.value;
-                break;
-        }
-
-    })
-
-    
-
-    // Save to LocalStorage
-    localStorage.setItem(localStorageKey, JSON.stringify(newState));
-
-    return newState;
+const defaults: IAppState = {
+    appMode: "user",
+    persona: undefined,
+    menus: [],
+    ui: {
+        menuMode: "normal",
+        menuWidth: 300,
+        sidebarRightWidth: {},
+    },
+    widgets: {},
 };
 
-const useValue = () => React.useReducer(reducer, initialState);
+const initial: IAppState = _.merge({}, defaults, stored);
 
-export const {
-    Provider: AppProvider,
-    useTrackedState: useAppState,
-    useUpdate: useAppDispatch,
-} = createContainer(useValue);
+// --- Individual Atoms ---
+
+export const appModeAtom = atom<IAppState["appMode"]>(initial.appMode);
+appModeAtom.debugLabel = 'App:mode';
+
+export const personaAtom = atom<IAppState["persona"]>(initial.persona);
+personaAtom.debugLabel = 'App:persona';
+
+/** Collapse state per menu (by _hid) */
+export const appMenusAtom = atom<IAppStateMenu[]>(initial.menus);
+appMenusAtom.debugLabel = 'App:menus';
+
+export const menuUiAtom = atom<{ menuMode: "normal" | "icon"; menuWidth: number }>({
+    menuMode: initial.ui.menuMode,
+    menuWidth: initial.ui.menuWidth,
+});
+menuUiAtom.debugLabel = 'App:menuUi';
+
+export const sidebarRightWidthAtom = atom<{ [key: string]: number }>(initial.ui.sidebarRightWidth);
+sidebarRightWidthAtom.debugLabel = 'App:sidebarRightWidth';
+
+export const widgetsAtom = atom<{ [key: string]: unknown }>(initial.widgets);
+widgetsAtom.debugLabel = 'App:widgets';
+
+/** Hide non-human users (services, future bot accounts) from user-facing UI lists.
+ *  Hardcoded to true for now — wire up to a setting later. */
+export const showOnlyHumanUsersAtom = atom<boolean>(true);
+showOnlyHumanUsersAtom.debugLabel = 'App:showOnlyHumanUsers';
+
+/** The tenant that scopes all content fetches and creates. Persisted, so a returning
+ *  user keeps their last context. The Axios interceptor mirrors this value into the
+ *  X-Tenant header on every request. */
+export const selectedTenantAtom = atom<string | undefined>(initial.selectedTenant);
+selectedTenantAtom.debugLabel = 'App:selectedTenant';
+
+// --- localStorage Persistence (write-only atom, call after any state change) ---
+
+const persistAtom = atom(null, (get) => {
+    const state: IAppState = {
+        appMode: get(appModeAtom),
+        persona: get(personaAtom),
+        menus: get(appMenusAtom),
+        ui: {
+            menuMode: get(menuUiAtom).menuMode,
+            menuWidth: get(menuUiAtom).menuWidth,
+            sidebarRightWidth: get(sidebarRightWidthAtom),
+        },
+        widgets: get(widgetsAtom),
+        selectedTenant: get(selectedTenantAtom),
+    };
+    localStorage.setItem(localStorageKey, JSON.stringify(state));
+});
+
+// --- Action Atoms ---
+
+export const setAppMenuAtom = atom(null, (get, set, menu: IAppStateMenu) => {
+    const menus = get(appMenusAtom);
+    const index = menus.findIndex(item => item._hid === menu._hid);
+    if (index >= 0) {
+        set(appMenusAtom, menus.map((m, i) => i === index ? menu : m));
+    } else {
+        set(appMenusAtom, [...menus, menu]);
+    }
+    set(persistAtom);
+});
+setAppMenuAtom.debugLabel = 'App:setMenu';
+
+export const setMenuWidthAtom = atom(null, (_get, set, width: number) => {
+    if (width <= 60) {
+        set(menuUiAtom, { menuWidth: 60, menuMode: "icon" });
+    } else if (width >= 200) {
+        set(menuUiAtom, { menuWidth: width, menuMode: "normal" });
+    }
+    set(persistAtom);
+});
+setMenuWidthAtom.debugLabel = 'App:setMenuWidth';
+
+export const setSidebarRightWidthAtom = atom(null, (get, set, payload: { key: string; width: number }) => {
+    set(sidebarRightWidthAtom, { ...get(sidebarRightWidthAtom), [payload.key]: payload.width });
+    set(persistAtom);
+});
+setSidebarRightWidthAtom.debugLabel = 'App:setSidebarRightWidth';
+
+export const setAppModeAtom = atom(null, (_get, set, mode: IAppState["appMode"]) => {
+    set(appModeAtom, mode);
+    set(persistAtom);
+});
+setAppModeAtom.debugLabel = 'App:setMode';
+
+export const setPersonaAtom = atom(null, (_get, set, persona: IAppState["persona"]) => {
+    set(personaAtom, persona);
+    set(persistAtom);
+});
+setPersonaAtom.debugLabel = 'App:setPersona';
+
+export const setWidgetAtom = atom(null, (get, set, payload: { key: string; value: unknown }) => {
+    set(widgetsAtom, { ...get(widgetsAtom), [payload.key]: payload.value });
+    set(persistAtom);
+});
+setWidgetAtom.debugLabel = 'App:setWidget';
+
+export const setSelectedTenantAtom = atom(null, (_get, set, tenant: string | undefined) => {
+    set(selectedTenantAtom, tenant);
+    set(persistAtom);
+});
+setSelectedTenantAtom.debugLabel = 'App:setSelectedTenant';

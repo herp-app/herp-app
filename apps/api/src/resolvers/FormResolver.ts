@@ -1,19 +1,21 @@
-import Form, { IForm } from "../system/forms/Form";
-import FormService from "../system/forms/FormService";
-import PermissionService from "../system/permissions/PermissionService";
-import User from "../system/user/User";
-import * as _ from 'lodash';
-import FormSchema from "../system/forms/FormSchema";
-import ReferenceValue from "../system/fields/fields/ReferenceValue";
-import { populateByLevel } from "../system/schemas/SchemaUtils";
-import { IEntity } from "../system/entities/Entity";
-import Filter, { IFilter } from "../system/filters/Filter";
-import { IListResponse, IListSort } from "../system/utils/query/IQuery";
-import FilterService from "../system/filters/FilterService";
-import { ISchema } from "../system/schemas/ISchema";
-import Schema from "../system/schemas/Schema";
-import FieldService from "../system/fields/FieldService";
-import SchemaService from "../system/schemas/SchemaService";
+import type { IForm } from "../system/forms/Form.js";
+import type { IEntity } from "../system/entities/Entity.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import Form from "../system/forms/Form.js";
+import FormService from "../system/forms/FormService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import User from "../system/user/User.js";
+import _ from 'lodash';
+import FormSchema from "../system/forms/FormSchema.js";
+import ReferenceValue from "../system/fields/fields/ReferenceValue.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import FilterService from "../system/filters/FilterService.js";
+import Schema from "../system/schemas/Schema.js";
+import FieldService from "../system/fields/FieldService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import EventLogService from "../system/eventLogs/EventLogService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -73,7 +75,8 @@ class FormResolver {
 
         // Populate Entitiy
         const entity = await data.entity.getPopulatedData();
-        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]}) as IEntity;
+        const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]], noFieldWidgets: true}) as IEntity;
+        (completePopulatedEntity as any).fields = await populateSchemaWidgets(completePopulatedEntity.fields as unknown as ISchema);
         output.entity = completePopulatedEntity;
 
          // Populate Layouts
@@ -109,8 +112,10 @@ class FormResolver {
         const schema = SchemaService.getInstance().getSchema("form");
         const permissionFilterAddition: IFilter = permissionReadChecker.getFilter();
         const filterMask: IFilter = {
-            ...args.filter ? args.filter : {},
-            ...permissionFilterAddition,
+            fields: {
+                ...args.filter?.fields ? args.filter.fields : {},
+                ...permissionFilterAddition.fields,
+            }
         };
         const filter = FilterService.getInstance().getFilterSchema(schema).build(filterMask);
 
@@ -161,7 +166,7 @@ class FormResolver {
      * @return {*}  {Promise<Form>}
      * @memberof FormResolver
      */
-    public async createForm(form: IForm, user: User): Promise<Partial<IForm>> {
+    public async createForm(form: IForm, user: User, source: string = 'system'): Promise<Partial<IForm>> {
         const roles = await user.getRoles();
 
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, form);
@@ -174,7 +179,15 @@ class FormResolver {
             _hid: undefined,
             type: "form",
         });
-        const formCreated = await FormService.getInstance().createForm(formToCreate.values as IForm);
+        const formCreated = await FormService.getInstance().createForm(formToCreate.values as IForm, source);
+
+        EventLogService.getInstance().emit({
+            source: ["form", formCreated.name],
+            action: "create",
+            name: "form:create",
+            payload: {data: formCreated._hid.toString()},
+        });
+
         const populated =  await this._populate({data: formCreated});
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
@@ -188,7 +201,7 @@ class FormResolver {
      * @return {*}  {Promise<Form>}
      * @memberof FormResolver
      */
-    public async updateForm(id: string, form: Partial<IForm>, user: User): Promise<Partial<IForm>> {
+    public async updateForm(id: string, form: Partial<IForm>, user: User, source: string = 'system'): Promise<Partial<IForm>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, form);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(form);
@@ -201,10 +214,17 @@ class FormResolver {
         const formUpdateData = schemaUpdate.build(toUpdateWithPermission as IForm, loadedForm.values);
 
         // // perform the update and getting the complete data without handling permission back
-        const formCreated = await FormService.getInstance().updateForm(id, formUpdateData.values);
+        const formCreated = await FormService.getInstance().updateForm(id, formUpdateData.values, source);
+
+        EventLogService.getInstance().emit({
+            source: ["form", formCreated.name],
+            action: "update",
+            name: "form:update",
+            payload: {data: id},
+        });
 
         const populated = await this._populate({data: formCreated});
-        return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
+        return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);
     }
 
 
@@ -217,7 +237,7 @@ class FormResolver {
         const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
-            schema: schema.getDefinition(),
+            schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
         };
     }

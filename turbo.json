@@ -1,17 +1,28 @@
 {
-    "$schema": "https://turbo.build/schema.json",
-    "globalDotEnv": [".env.local", ".env"],
-    "pipeline": {
-        "build": {
-            "outputs": ["build/**"],
-            "dependsOn": ["^build"]
-        },
-        "test": {},
-        "test:coverage": {},
-        "type-check": {},
-        "dev": {
-            "cache": false,
-            "persistent": true
-        }
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": [
+    "tsconfig.base.json",
+    "tsconfig.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    ".env.local",
+    ".env"
+  ],
+  "tasks": {
+    "build": {
+      "outputs": [
+        "build/**"
+      ],
+      "dependsOn": [
+        "^build"
+      ]
+    },
+    "test": {},
+    "test:coverage": {},
+    "type-check": {},
+    "dev": {
+      "cache": false,
+      "persistent": true
     }
+  }
 }

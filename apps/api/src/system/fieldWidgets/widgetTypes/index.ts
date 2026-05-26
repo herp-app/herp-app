@@ -1,59 +1,74 @@
-import { IFieldWidgetType } from "../FieldWidgetType";
-import DisplayBlockContent from "./block/DisplayBlockContent";
-import DisplayBlockDefault from "./block/DisplayBlockDefault";
-import InputBlockButtonGroup from "./block/InputBlockButtonGroup";
-import InputBlockDefault from "./block/InputBlockDefault";
-import InputBlockMultipleDefault from "./block/InputBlockMultipleDefault";
-import InputBlockMultipleDropDown from "./block/InputBlockMultipleDropDown";
-import DisplayBooleanDefault from "./boolean/DisplayBooleanDefault";
-import InputBooleanDefault from "./boolean/InputBooleanDefault";
-import DisplayDateDefault from "./date/DisplayDateDefault";
-import InputDateDefault from "./date/InputDateDefault";
-import DisplayDocumentContent from "./document/DisplayDocumentContent";
-import DisplayDocumentDefault from "./document/DisplayDocumentDefault";
-import InputDocumentDefault from "./document/InputDocumentDefault";
-import InputDocumentEmbedded from "./document/InputDocumentEmbedded";
-import DisplayEnumerationDefault from "./enumeration/DisplayEnumerationDefault";
-import DisplayEnumerationMultipleTags from "./enumeration/DisplayEnumerationMultipleTags";
-import InputEnumerationDefault from "./enumeration/InputEnumerationDefault";
-import InputEnumerationMultipleTags from "./enumeration/InputEnumerationMultipleTags";
-import DisplayMultipleDefault from "./multiple/DisplayMultipleDefault";
-import InputMultipleDefault from "./multiple/InputMultipleDefault";
-import InputMultipleOneLine from "./multiple/InputMultipleOneLine";
-import DisplayNumberDefault from "./number/DisplayNumberDefault";
-import DisplayNumberUnits from "./number/DisplayNumberUnits";
-import InputNumberDefault from "./number/InputNumberDefault";
-import InputNumberUnits from "./number/InputNumberUnits";
-import DisplayPasswordDefault from "./password/DisplayPasswordDefault";
-import InputPasswordDefault from "./password/InputPasswordDefault";
-import DisplayReferenceDisplay from "./reference/DisplayReferenceContent";
-import DisplayReferenceDefault from "./reference/DisplayReferenceDefault";
-import DisplayReferenceUser from "./reference/DisplayReferenceUser";
-import DisplayReferenceUsers from "./reference/DisplayReferenceUsers";
-import InputReferenceDefault from "./reference/InputReferenceDefault";
-import InputReferenceMultipleViewForm from "./reference/InputReferencesViewForm";
-import InputReferenceUser from "./reference/InputReferenceUser";
-import InputReferenceUsers from "./reference/InputReferenceUsers";
-import InputReferenceViewForm from "./reference/InputReferenceViewForm";
-import DisplayReferenceBackwardsDefault from "./referenceBackwards/DisplayReferenceBackwardsDefault";
-import InputReferenceBackwardsDefault from "./referenceBackwards/InputReferenceBackwardsDefault";
-import DisplayReferenceMultipleDefault from "./referenceMultiple/DisplayReferenceMultipleDefault";
-import InputReferenceMultipleDefault from "./referenceMultiple/InputReferenceMultipleDefault";
-import DisplaySerialDefault from "./serial/DisplaySerialDefault";
-import InputSerialDefault from "./serial/InputSerialDefault";
-import DisplayStringDefault from "./string/DisplayStringDefault";
-import DisplayStringMarkdown from "./string/DisplayStringMarkdown";
-import InputStringDefault from "./string/InputStringDefault";
-import InputStringMarkdown from "./string/InputStringMarkdown";
-import InputStringTextarea from "./string/InputStringTextarea";
+import type { IFieldWidgetType } from "../FieldWidgetType.js";
+import DisplayBlockContent from "./block/DisplayBlockContent.js";
+import DisplayBlockDefault from "./block/DisplayBlockDefault.js";
+import InputBlockButtonGroup from "./block/InputBlockButtonGroup.js";
+import InputBlockDefault from "./block/InputBlockDefault.js";
+import InputBlockMultipleDefault from "./block/InputBlockMultipleDefault.js";
+import InputBlockMultipleDropDown from "./block/InputBlockMultipleDropDown.js";
+import DisplayBooleanDefault from "./boolean/DisplayBooleanDefault.js";
+import InputBooleanDefault from "./boolean/InputBooleanDefault.js";
+import DisplayDateDefault from "./date/DisplayDateDefault.js";
+import InputDateDefault from "./date/InputDateDefault.js";
+import DisplayDocumentContent from "./document/DisplayDocumentContent.js";
+import DisplayDocumentDefault from "./document/DisplayDocumentDefault.js";
+import InputDocumentDefault from "./document/InputDocumentDefault.js";
+import InputDocumentEmbedded from "./document/InputDocumentEmbedded.js";
+import DisplayEnumerationDefault from "./enumeration/DisplayEnumerationDefault.js";
+import DisplayEnumerationMultipleTags from "./enumeration/DisplayEnumerationMultipleTags.js";
+import InputEnumerationDefault from "./enumeration/InputEnumerationDefault.js";
+import InputEnumerationMultipleTags from "./enumeration/InputEnumerationMultipleTags.js";
+import DisplayMultipleDefault from "./multiple/DisplayMultipleDefault.js";
+import InputMultipleDefault from "./multiple/InputMultipleDefault.js";
+import InputMultipleOneLine from "./multiple/InputMultipleOneLine.js";
+import DisplayNumberDefault from "./number/DisplayNumberDefault.js";
+import DisplayNumberUnits from "./number/DisplayNumberUnits.js";
+import InputNumberDefault from "./number/InputNumberDefault.js";
+import InputNumberUnits from "./number/InputNumberUnits.js";
+import DisplayPasswordDefault from "./password/DisplayPasswordDefault.js";
+import InputPasswordDefault from "./password/InputPasswordDefault.js";
+import DisplayReferenceDisplay from "./reference/DisplayReferenceContent.js";
+import DisplayReferenceDefault from "./reference/DisplayReferenceDefault.js";
+import DisplayReferenceUser from "./reference/DisplayReferenceUser.js";
+import DisplayReferenceUsers from "./reference/DisplayReferenceUsers.js";
+import InputReferenceDefault from "./reference/InputReferenceDefault.js";
+import InputReferenceMultipleViewForm from "./reference/InputReferencesViewForm.js";
+import InputReferenceUser from "./reference/InputReferenceUser.js";
+import InputReferenceUsers from "./reference/InputReferenceUsers.js";
+import InputReferenceValueSticky from "./reference/InputReferenceValueSticky.js";
+import InputReferenceViewForm from "./reference/InputReferenceViewForm.js";
+import DisplayReferenceBackwardsDefault from "./referenceBackwards/DisplayReferenceBackwardsDefault.js";
+import InputReferenceBackwardsDefault from "./referenceBackwards/InputReferenceBackwardsDefault.js";
+import DisplayReferenceMultipleDefault from "./referenceMultiple/DisplayReferenceMultipleDefault.js";
+import InputReferenceMultipleDefault from "./referenceMultiple/InputReferenceMultipleDefault.js";
+import InputReferenceMultipleModal from "./referenceMultiple/InputReferenceMultipleModal.js";
+import DisplaySerialDefault from "./serial/DisplaySerialDefault.js";
+import InputSerialDefault from "./serial/InputSerialDefault.js";
+import DisplayStringDefault from "./string/DisplayStringDefault.js";
+import DisplayStringMarkdown from "./string/DisplayStringMarkdown.js";
+import InputStringDefault from "./string/InputStringDefault.js";
+import InputStringMarkdown from "./string/InputStringMarkdown.js";
+import InputStringTextarea from "./string/InputStringTextarea.js";
+import InputStringIcon from "./string/InputStringIcon.js";
+import DisplayStringIcon from "./string/DisplayStringIcon.js";
+import InputStringColor from "./string/InputStringColor.js";
+import DisplayStringColor from "./string/DisplayStringColor.js";
+import InputStringMachineName from "./string/InputStringMachineName.js";
+import DisplayKeyValueDefault from "./keyValue/DisplayKeyValueDefault.js";
+import InputKeyValueDefault from "./keyValue/InputKeyValueDefault.js";
+import InputFilterChips from "./filter/InputFilterChips.js";
 
 const widgetList: Array<IFieldWidgetType> = [
     // string
     DisplayStringDefault,
     DisplayStringMarkdown,
+    DisplayStringIcon,
+    DisplayStringColor,
     InputStringDefault,
     InputStringTextarea,
     InputStringMarkdown,
+    InputStringIcon,
+    InputStringColor,
+    InputStringMachineName,
 
     // serial
     DisplaySerialDefault,
@@ -98,6 +113,7 @@ const widgetList: Array<IFieldWidgetType> = [
     DisplayReferenceDefault,
     
     InputReferenceDefault,
+    InputReferenceValueSticky,
     InputReferenceUser,
     InputReferenceUsers,
     InputReferenceViewForm,
@@ -110,6 +126,7 @@ const widgetList: Array<IFieldWidgetType> = [
     // Reference Multiple
     DisplayReferenceMultipleDefault,
     InputReferenceMultipleDefault,
+    InputReferenceMultipleModal,
     InputReferenceMultipleViewForm,
 
     // enumeration
@@ -122,6 +139,13 @@ const widgetList: Array<IFieldWidgetType> = [
     DisplayMultipleDefault,
     InputMultipleDefault,
     InputMultipleOneLine,
+
+    // keyValue
+    DisplayKeyValueDefault,
+    InputKeyValueDefault,
+
+    // filter
+    InputFilterChips,
 ];
 
 export default widgetList;

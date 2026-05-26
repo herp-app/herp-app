@@ -1,28 +1,33 @@
+import * as Configs from '../../serverconfig/index.js';
+import type { DefaultEventsMap } from "socket.io";
 import { Server } from "socket.io";
 import * as http from 'http';
-import { DefaultEventsMap } from "socket.io/dist/typed-events";
-import User from "../../system/user/User";
-import DefaultNamespace from "./namespaces/DefaultNamespace";
-import EventsNamespace from "./namespaces/EventsNamespace";
-import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace";
-import ContextsNamespace from "./namespaces/ContextNamespace";
-import * as Configs from '../../serverconfig';
+import User from "../../system/user/User.js";
+import DefaultNamespace from "./namespaces/DefaultNamespace.js";
+import EventsNamespace from "./namespaces/EventsNamespace.js";
+import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace.js";
+import ContextsNamespace from "./namespaces/ContextNamespace.js";
+import WorkflowDesignerNamespace from "./namespaces/WorkflowDesignerNamespace.js";
+import SystemLogMessagesNamespace from "./namespaces/SystemLogMessagesNamespace.js";
 
 declare module 'socket.io' {
     interface Socket {
       User: User;
+      checkDisconnect?: NodeJS.Timeout;
+      checkValidity?: NodeJS.Timeout;
+      token?: string;
+      signature?: string;
     }
 }
-
-export type SocketEvents<O> = {
-    [P in keyof O]: (set: O[P]) => void;
-};
 
 interface INamespaces {
     default: DefaultNamespace;
     events: EventsNamespace;
+    // context: ContextsNamespace;
     formCollaboration: FormCollaborationNamespace;
     contexts: ContextsNamespace;
+    workflowDesigner: WorkflowDesignerNamespace;
+    systemLogMessages: SystemLogMessagesNamespace;
 }
 
 /**
@@ -58,19 +63,21 @@ class SocketService {
             cors: {
                 origin: Configs.getServerConfigs().cors,
             },
+            transports: ["websocket", "polling"],
             connectionStateRecovery: {
-                // the backup duration of the sessions and the packets
                 maxDisconnectionDuration: 2 * 60 * 1000,
-                // whether to skip middlewares upon successful recovery
-                skipMiddlewares: true,
             },
+            maxHttpBufferSize: 1e8,
         });
 
         this._namespaces = {
             default: new DefaultNamespace(this._io),
             events: new EventsNamespace(this._io),
+            // context: new ContextsNamespace(this._io),
             formCollaboration: new FormCollaborationNamespace(this._io),
             contexts: new ContextsNamespace(this._io),
+            workflowDesigner: new WorkflowDesignerNamespace(this._io),
+            systemLogMessages: new SystemLogMessagesNamespace(this._io),
         };
     }
 

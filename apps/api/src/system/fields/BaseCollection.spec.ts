@@ -1,5 +1,5 @@
-import BaseCollection from "./BaseCollection";
-import Schema from "../schemas/Schema";
+import BaseCollection from "./BaseCollection.js";
+import Schema from "../schemas/Schema.js";
 
 describe("Tests for BaseCollection", () => {
 

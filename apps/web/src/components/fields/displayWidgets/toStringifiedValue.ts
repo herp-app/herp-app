@@ -1,13 +1,12 @@
-import { IField } from "../IFields";
+import type { IField } from "herp-types";
 import { toStringUnits } from "./number/FieldNumberUnits";
 import { getHid } from "../../../utils/helper";
-import IAppState from "../../../app/IApp";
 
 export type toStringConversion = (
-    value: unknown, 
-    field: IField, 
+    value: unknown,
+    field: IField,
     dependencies: {
-        appState: IAppState,
+        widgets: { [key: string]: unknown },
     }
 ) => string;
 

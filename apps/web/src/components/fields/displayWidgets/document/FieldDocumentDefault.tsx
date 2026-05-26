@@ -1,46 +1,81 @@
-import { Typography } from '@mui/material';
-import React from 'react';
-import { useAppState } from '../../../../app/AppContext';
-import { IValues } from '../../../../app/IApp';
+import type { DisplayLabelMode, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ILayout, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
+import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
-import { IFieldsDisplayWidgetProps, IFieldWidget } from '../../IFields';
-import { IFieldDocument } from '../../types/IFieldDocuments';
-import toStringifiedValue from '../toStringifiedValue';
+import useConfiguration from '../../../../utils/useConfiguration';
+import DisplayFieldsLayer from '../../../displays/DisplayFieldsLayer';
+import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { useResolvedLayout } from '../../../../sections/admin/designer/_shared/field/useResolved';
 
 interface IFieldDocumentDefaultWidgetConfiguration extends IValues {
-    hideLabel?: boolean;
+    displayLabel?: DisplayLabelMode;
+    layout?: {
+        layout: string;
+        slots: Array<ILayoutSlotMapping>;
+    };
 }
 
+/**
+ * "Subfields in a Display" — always renders the FieldDocument's sub-fields
+ * as a Display (each sub-field gets its own display widget, stacked or
+ * laid out via the optional `configuration.layout`). The companion
+ * `FieldDocumentContent` covers the inline-string-chain rendering; this
+ * widget always feels like a Display, with or without a custom layout.
+ *
+ * Layout resolution: a configured `configuration.layout = { layout, slots }`
+ * routes through `DisplayFieldsLayer`. Without one, we still route through
+ * `DisplayFieldsLayer` (no `layouts` prop) so the sub-fields stack with
+ * their default display widgets — distinct from the string-chain widget.
+ */
 function FieldDocumentDefault(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentDefaultWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
-    const appState = useAppState();
+    const labelMode = resolveDisplayLabel(widget, display);
 
-    if (typeof value !== "object") {
+    const wLayout = widget?.configuration?.layout;
+    const layoutRef = wLayout?.layout;
+    const layoutHid = typeof layoutRef === 'string' ? layoutRef
+        : (typeof layoutRef === 'object' && layoutRef !== null && '_hid' in (layoutRef as any)) ? (layoutRef as any)._hid?.toString()
+        : undefined;
+    // See `inputWidgets/document/FieldDocumentDefault` for the rationale —
+    // tempHid layouts forked in the designer live in the change-set only,
+    // and a runtime `/layouts/<hid>` fetch would 404 for them. Consult the
+    // designer scope first; fetch only for real (saved) hids.
+    const scopedLayout = useResolvedLayout(layoutHid);
+    const fetchNeeded = !!layoutHid && !scopedLayout && !layoutHid.startsWith('__tmp_');
+    const { data: fetchedLayout } = useConfiguration<ILayout>(
+        fetchNeeded ? `/layouts/${layoutHid}` : undefined,
+    );
+
+    const widgetLayout = useMemo((): LayoutField | undefined => {
+        if (!wLayout?.slots) return undefined;
+        const layoutObj = typeof layoutRef === 'object' && layoutRef !== null
+            ? layoutRef as ILayout
+            : scopedLayout ?? fetchedLayout ?? undefined;
+        if (!layoutObj?.root) return undefined;
+        return [{
+            layout: layoutObj,
+            slots: wLayout.slots.map((s) => ({ slotId: s.slotId, element: s.element })),
+        }];
+    }, [wLayout, layoutRef, scopedLayout, fetchedLayout]);
+
+    if (typeof value !== 'object' || value === null) {
         return null;
     }
+    const hasValue = Object.keys(value).some((k) => !k.startsWith('_'));
 
-    const output = Object.entries(value).map(([key, val]) => {
-        if (key.startsWith("_")) {
-            return undefined;
-        }
-        const label = field.fields[key] && field.fields[key].label ? field.fields[key].label : key;
-        if (typeof val !== "object") {
-            return <React.Fragment key={key}><strong><T>{label}</T></strong>: {toStringifiedValue(val, field.fields[key], {appState})} </React.Fragment>
-        }
-
-        return undefined;
-    }).filter(item => item);
-
-    return <div>
-        <HtmlComment text="Display Widget: FieldDocumentDefault " />
-        {!(display.hideLabel === true || widget?.configuration?.hideLabel === true) && <Typography variant="h6" component="h2">
-            <T>{field.label}</T>
-        </Typography>}
-        <Typography variant="body1">
-            {output}
-        </Typography>
-    </div>;
+    return (
+        <div>
+            <HtmlComment text="Display Widget: FieldDocumentDefault" />
+            <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
+                <DisplayFieldsLayer
+                    schema={field.fields as ISchema}
+                    layoutElementId={field._hid}
+                    layouts={widgetLayout}
+                    values={value}
+                    display={display}
+                />
+            </FieldDisplayLabel>
+        </div>
+    );
 }
 
 export default FieldDocumentDefault;

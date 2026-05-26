@@ -1,4 +1,4 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
 
 const InputBooleanDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6283ac35bbecd5dac8bf3451",
@@ -7,7 +7,8 @@ const InputBooleanDefault: IFieldWidgetType = {
     widgetType: "input",
     forFieldsOf: "Field__boolean",
     name: "booleanDefault",
-    label: "Boolean Default",
+    label: "Checkbox",
+    description: "A Checkbox to tag on or off",
     configurationSchema: {
         hideLabel: {
             type: "field",

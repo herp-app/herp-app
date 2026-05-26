@@ -1,5 +1,5 @@
-import { IFieldWidgetType } from "../../FieldWidgetType";
-import widgetPreset from "../widgetPresets";
+import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const DisplayStringDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6278f377f8755779ff3fbb85",
@@ -10,7 +10,7 @@ const DisplayStringDefault: IFieldWidgetType = {
     name: "stringDefaultDisplay",
     label: "String Default Display",
     configurationSchema: {
-        hideLabel: widgetPreset.hideLabel,
+        displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
         maxLength: widgetPreset.maxStringLength,
     },
