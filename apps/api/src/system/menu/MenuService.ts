@@ -207,16 +207,16 @@ class MenuService {
                 filter: args.filter,
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-            let query = new Query(filter.fields);
-            const menusRaw = this.menus.map(m => m.getValuesSave()); // To get filter work we need extracted raw values
-            const count = query.find(menusRaw).count();
+            const query = new Query(filter.fields);
+            // _values now holds primitive hid strings — mingo's `$eq`
+            // matches directly, no JSON roundtrip needed.
+            const docs = this.menus.map(m => m.values);
+            const count = query.find(docs).count();
 
-            // Lookup-after-sort: hid-keyed map preserves the cursor's
-            // sort order (intersectionWith would lose it AND scan O(n²)).
             const byHid = new Map<string, Menu>();
             for (const m of this.menus) byHid.set(m._hid.toString(), m);
 
-            const sorted = query.find<IMenu>(menusRaw)
+            const sorted = query.find<IMenu>(docs)
                 .sort(queryParams.sort)
                 .skip(queryParams.skip)
                 .limit(queryParams.limit)
@@ -225,7 +225,7 @@ class MenuService {
             const data: Menu[] = [];
             for (const raw of sorted) {
                 if (!raw?._hid) continue;
-                const m = byHid.get(raw._hid.toString());
+                const m = byHid.get(String(raw._hid));
                 if (m) data.push(m);
             }
 

@@ -107,21 +107,29 @@ class MicroserviceService {
                 filter: args.filter,
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-            let query = new Query(filter.fields);
-            const servicesRaw = this._microservices.map(e => e.getValuesSave());  // To get filter work we need extracted raw values
-            let cursor = query.find<IMicroservice>(servicesRaw);
-            const count = query.find(servicesRaw).count();
-            
-            cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
-            
-            const list = cursor.all();
+            const query = new Query(filter.fields);
+            // _values now holds primitive hid strings — mingo's `$eq`
+            // matches directly, no JSON roundtrip needed.
+            const docs = this._microservices.map(e => e.values);
+            const count = query.find(docs).count();
 
-            return {
-                data: _.intersectionWith(this._microservices, list, (a, b) => a._hid.toString() === b._hid.toString()),  // filter from result to return real instance,
-                length: count,
-            };
+            const byHid = new Map<string, Microservice>();
+            for (const m of this._microservices) byHid.set(m._hid.toString(), m);
+
+            const sorted = query.find<IMicroservice>(docs)
+                .sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit)
+                .all();
+
+            const data: Microservice[] = [];
+            for (const raw of sorted) {
+                if (!raw?._hid) continue;
+                const m = byHid.get(String(raw._hid));
+                if (m) data.push(m);
+            }
+
+            return { data, length: count };
         }
 
         return {

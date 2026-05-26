@@ -159,23 +159,28 @@ class DisplayService {
                 filter: args.filter,
             });
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-            let query = new Query(filter.fields);
+            const query = new Query(filter.fields);
 
-            // ReferenceValue fields (e.g. `entity`) only $eq-compare against strings if we serialize to raw values first — same pattern as FormService.getForms.
-            const displaysRaw = this._displays.map(d => d.getValuesSave()) as IDisplay[];
-            let cursor = query.find<IDisplay>(displaysRaw);
-            const count = query.find(displaysRaw).count();
+            // _values now holds primitive hid strings — mingo's `$eq`
+            // matches directly, no JSON roundtrip needed.
+            const docs = this._displays.map(d => d.values);
+            const count = query.find(docs).count();
 
-            cursor.sort(queryParams.sort)
+            const byHid = new Map<string, Display>();
+            for (const d of this._displays) byHid.set(d._hid.toString(), d);
+
+            const sorted = query.find<IDisplay>(docs)
+                .sort(queryParams.sort)
                 .skip(queryParams.skip)
-                .limit(queryParams.limit);
+                .limit(queryParams.limit)
+                .all() as IDisplay[];
 
-            const list = cursor.all() as IDisplay[];
-
-            // Map filter result back to real Display instances by _hid.
-            const data = list
-                .map(item => this._displays.find(d => d._hid.toString() === item._hid?.toString()))
-                .filter((d): d is Display => !!d);
+            const data: Display[] = [];
+            for (const raw of sorted) {
+                if (!raw?._hid) continue;
+                const d = byHid.get(String(raw._hid));
+                if (d) data.push(d);
+            }
 
             return {
                 data,

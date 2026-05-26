@@ -65,22 +65,19 @@ class ViewService {
             });
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-            let query = new Query(filter.fields);
+            const query = new Query(filter.fields);
 
-            // Extract raw values up-front — `entity` (and other references)
-            // live as ReferenceValue objects on the View instance, so
-            // mingo's `$eq` against a hid string never matches. The raw
-            // shape flattens those to hid strings, which is what callers
-            // filter by. Mirrors `FormService.getForms`.
-            const viewsRaw = this._views.map(v => v.getValuesSave());
-            const count = query.find(viewsRaw).count();
+            // _values now holds primitive hid strings — mingo's `$eq`
+            // matches directly, no JSON roundtrip needed.
+            const docs = this._views.map(v => v.values);
+            const count = query.find(docs).count();
 
-            // Lookup-after-sort: hid-keyed map preserves the cursor's
-            // sort order (intersectionWith would lose it AND scan O(n²)).
+            // Hid-keyed map preserves the cursor's sort order
+            // (the previous `intersectionWith` lost it).
             const byHid = new Map<string, View>();
             for (const v of this._views) byHid.set(v._hid.toString(), v);
 
-            const sorted = query.find<IView>(viewsRaw)
+            const sorted = query.find<IView>(docs)
                 .sort(queryParams.sort)
                 .skip(queryParams.skip)
                 .limit(queryParams.limit)
@@ -89,7 +86,7 @@ class ViewService {
             const data: View[] = [];
             for (const raw of sorted) {
                 if (!raw?._hid) continue;
-                const v = byHid.get(raw._hid.toString());
+                const v = byHid.get(String(raw._hid));
                 if (v) data.push(v);
             }
 

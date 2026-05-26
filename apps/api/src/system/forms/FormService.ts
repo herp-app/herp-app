@@ -171,17 +171,17 @@ class FormService {
             });
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-            let query = new Query(filter.fields);
+            const query = new Query(filter.fields);
 
-            const formsRaw = this.forms.map(f => f.getValuesSave()); // To get filter work we need extracted raw values
-            const count = query.find(formsRaw).count();
+            // _values now holds primitive hid strings — mingo's `$eq`
+            // matches directly, no JSON roundtrip needed.
+            const docs = this.forms.map(f => f.values);
+            const count = query.find(docs).count();
 
-            // Lookup-after-sort: hid-keyed map preserves the cursor's
-            // sort order (intersectionWith would lose it AND scan O(n²)).
             const byHid = new Map<string, Form>();
             for (const f of this.forms) byHid.set(f._hid.toString(), f);
 
-            const sorted = query.find<IForm>(formsRaw)
+            const sorted = query.find<IForm>(docs)
                 .sort(queryParams.sort)
                 .skip(queryParams.skip)
                 .limit(queryParams.limit)
@@ -190,7 +190,7 @@ class FormService {
             const data: Form[] = [];
             for (const raw of sorted) {
                 if (!raw?._hid) continue;
-                const f = byHid.get(raw._hid.toString());
+                const f = byHid.get(String(raw._hid));
                 if (f) data.push(f);
             }
 

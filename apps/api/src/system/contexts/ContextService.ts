@@ -99,19 +99,29 @@ class ContextService {
             });
 
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
-            let query = new Query(filter.fields);
+            const query = new Query(filter.fields);
             const contextsRaw = allContexts.map(c => c.document);
-            let cursor = query.find<IContext>(contextsRaw);
             const count = query.find(contextsRaw).count();
 
-            cursor.sort(queryParams.sort)
-            .skip(queryParams.skip)
-            .limit(queryParams.limit);
+            const byHid = new Map<string, ContextDocument>();
+            for (const c of allContexts) byHid.set(c.name, c);
 
-            const list = cursor.all();
+            const sorted = query.find<IContext>(contextsRaw)
+                .sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit)
+                .all();
+
+            const data: ContextDocument[] = [];
+            for (const raw of sorted) {
+                const hid = (raw as IContext)._hid;
+                if (!hid) continue;
+                const c = byHid.get(String(hid));
+                if (c) data.push(c);
+            }
 
             return {
-                data: _.intersectionWith(allContexts, list, (a, b) => a.name === (b as IContext)._hid?.toString()),
+                data,
                 length: count,
             };
         }

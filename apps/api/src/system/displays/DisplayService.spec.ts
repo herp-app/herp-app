@@ -106,7 +106,7 @@ describe("Display Service Tests", () => {
 
         expect(displayService.getDisplays().data).toHaveLength(1);
         expect(displayService.getDisplays().data[0].label).toEqual("Display Foobar");
-        expect(displayService.getDisplays().data[0].entity).toBeInstanceOf(ReferenceValue);
+        expect(typeof displayService.getDisplays().data[0].entity).toBe("string");
     });
 
 
