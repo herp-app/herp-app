@@ -4,11 +4,12 @@ import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
 import useConfiguration from "../../../utils/useConfiguration";
 import { useDataContextById, useDataContextSet } from "../../../app/dataContext/DataContext";
-import T, { useT } from "../../../components/translation/Translation";
-import { Box, Card, CardContent, Grid, Typography } from "@mui/material";
+import { useT } from "../../../components/translation/Translation";
+import { Grid } from "@mui/material";
 import EntityManageFieldsOverview from "./EntityManageFieldsOverview";
 import EntityManageFormsOverview from "./EntityManageFormsOverview";
 import EntityManageDisplaysOverview from "./EntityManageDisplaysOverview";
+import EntityManageViewsOverview from "./EntityManageViewsOverview";
 import { useEffect, useRef } from "react";
 
 type Props = {
@@ -64,13 +65,7 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
                             <EntityManageDisplaysOverview entity={entity} />
                         </Grid>
                         <Grid item xs={12} sm={6} md={6}>
-                            <Card>
-                                <CardContent>
-                                    <Box>
-                                        <Typography variant="h4" component="h1"><T>Views</T></Typography>
-                                    </Box>
-                                </CardContent>
-                            </Card>
+                            <EntityManageViewsOverview entity={entity} />
                         </Grid>
                     </Grid>
                </Grid>

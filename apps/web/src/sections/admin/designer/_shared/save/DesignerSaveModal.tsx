@@ -44,6 +44,7 @@ const GROUP_LABELS: Record<ResourceType, string> = {
     dashboard: 'Dashboards',
     view: 'Views',
     layoutEmbedded: 'Embedded Layouts',
+    menu: 'Menus',
 };
 
 interface GroupState {

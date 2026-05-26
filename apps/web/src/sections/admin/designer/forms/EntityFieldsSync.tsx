@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react';
 import { useChange, useChanges, useDesignerSave } from '../_shared/save/DesignerSave';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import { placedFieldHid, type PlacedField } from '../_shared/layout/placedField';
+import { getHid } from '../../../../utils/helper';
 
 /**
  * Side-effect-only sync that keeps `entity.fields` keyed by each pending
@@ -89,16 +90,8 @@ export function EntityFieldsSync({
         // no semantic change. Detect "already references this hid under
         // this name" and skip the override; only mutate for true creates
         // and true renames.
-        const extractHid = (v: unknown): string | undefined => {
-            if (typeof v === 'string') return v || undefined;
-            if (v && typeof v === 'object' && '_hid' in v
-                && typeof (v as { _hid: unknown })._hid === 'string') {
-                return (v as { _hid: string })._hid;
-            }
-            return undefined;
-        };
         for (const [hid, name] of Object.entries(namesByHid)) {
-            const existingKey = Object.keys(base).find((k) => extractHid(base[k]) === hid);
+            const existingKey = Object.keys(base).find((k) => getHid(base[k]) === hid);
             if (existingKey === name) continue; // already under the right name
             if (existingKey) delete out[existingKey]; // rename: drop old key
             out[name] = hid as unknown as IField;

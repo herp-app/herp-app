@@ -12,15 +12,22 @@ type Props = {
 export default function ViewActions (props: Props) {
     const { actions } = props;
 
-    if (!actions) {
+    if (!actions || actions.length === 0) {
         return null;
     }
-    
+
     return <SectionHeaderActions>
-        {actions.map(action => <ViewActionButton 
-            action={action} 
-            key={action._hid} 
-        />)}
+        {actions.map((action, i) => {
+            // Defensive: if the action is still a hid string (populate didn't
+            // resolve it), skip — there's nothing meaningful to render.
+            if (!action || typeof action !== 'object' || !action._hid) {
+                return null;
+            }
+            return <ViewActionButton
+                action={action}
+                key={String(action._hid) || i}
+            />;
+        })}
     </SectionHeaderActions>
 }
 

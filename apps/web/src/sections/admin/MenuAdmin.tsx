@@ -28,8 +28,11 @@ export default function MenuAdmin (props: MenuProps) {
         ]);
     }, [addMenus, menusFromBackend]);
 
-    // Reload menus when change event appears
-    useSystemEvents(["menu"], ["update"], (menusUpdateEvent) => {
+    // Refetch on create/update/delete — the original subscription only
+    // listened for `update`, so newly-created menus (e.g. action menus
+    // created from the View Designer) never showed up in the sidebar
+    // until a manual page reload.
+    useSystemEvents(["menu"], ["create", "update", "delete"], (menusUpdateEvent) => {
         if (menusUpdateEvent.payload?.data && menusUpdateEvent.payload.data !== lastUpdateEvent.current) {
             reloadMenusFromBackend();
             lastUpdateEvent.current = menusUpdateEvent.payload.data.toString();

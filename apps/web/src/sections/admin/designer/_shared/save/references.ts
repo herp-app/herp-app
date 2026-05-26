@@ -24,7 +24,8 @@ export type ResourceType =
     // declarations need a type tag so the rewriter's path-walker has a
     // homogeneous registry. `validateSaveOrder` treats them as leaves.
     | 'layoutEmbedded'
-    | 'view';
+    | 'view'
+    | 'menu';
 
 /**
  * Branded `TempHid` — structurally a `string` at runtime, but tagged so
@@ -206,6 +207,35 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layouts[].slots[].widget', refType: 'displayWidget' },
     ],
     entity: [{ path: 'fields[]', refType: 'field', recursive: true, flatten: true }],
+    // View resources carry references to the entity they operate on,
+    // the fields used by their viewType variant, and the menus they
+    // expose as actions. The kanban variant may also reference a
+    // Display (`cardDisplay`) and a Form (`editForm`).
+    view: [
+        // The view's payload may carry the entity / column field / etc.
+        // as either a hid string (designer-side state for chooser picks)
+        // or a populated `{ _hid, ... }` object (loaded from the API).
+        // The persisted yml/db shape is always a hid string, so flatten
+        // every cross-resource reference at the wire boundary — sending
+        // the embedded shape causes the backend's populate step to walk
+        // into the snapshot and re-validate stale nested data (e.g. an
+        // embedded `defaultInputWidget` object on a column field, which
+        // the Field schema then rejects as "must be a string").
+        { path: 'entity', refType: 'entity', flatten: true },
+        // Table variant — each column references a Field; per-row
+        // actions reference menus.
+        { path: 'viewType.table.columns[].field', refType: 'field', flatten: true },
+        { path: 'viewType.table.rowActions[]', refType: 'menu', flatten: true },
+        // Kanban variant — fields the kanban view binds to on the
+        // entity, the card display, the edit form, item actions.
+        { path: 'viewType.kanban.columns', refType: 'field', flatten: true },
+        { path: 'viewType.kanban.weight', refType: 'field', flatten: true },
+        { path: 'viewType.kanban.cardDisplay', refType: 'display', flatten: true },
+        { path: 'viewType.kanban.editForm', refType: 'form', flatten: true },
+        { path: 'viewType.kanban.itemActions[]', refType: 'menu', flatten: true },
+        // View-level toolbar actions.
+        { path: 'actions[]', refType: 'menu', flatten: true },
+    ],
 };
 
 // Layouts go first because widgets can embed a `configuration.layout.layout`
@@ -224,6 +254,7 @@ export const SAVE_ORDER: ResourceType[] = [
     // tempHid refs of their own today; placed before `form`/`display` so
     // `validateSaveOrder` sees them as already-saved when those resolve.
     'layoutEmbedded',
+    'menu',
     'view',
     'form',
     'display',
@@ -244,6 +275,7 @@ export const ENDPOINTS: Record<ResourceType, string> = {
     layout: '/layouts',
     display: '/displays',
     dashboard: '/dashboards',
+    menu: '/menus',
     // Both input + display widgets share the `/fieldWidgets` endpoint;
     // discrimination is via the `widgetType` field on the document itself.
     inputWidget: '/fieldWidgets',

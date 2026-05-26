@@ -69,6 +69,13 @@ export default function ViewTableHead (props: Props) {
         </StyledTableCell>}
 
         {table.columns.map((column, index) =>  {
+            // Defensive: the populate may leave `column.field` as a hid
+            // string instead of a populated IField (e.g. a saved view
+            // whose field reference can't be resolved). Skip rendering
+            // rather than crash on `.name` / `._hid`.
+            if (!column.field || typeof column.field !== 'object' || !column.field._hid) {
+                return null;
+            }
             const fieldName = getColumnNameEntity(column.field.name);
             const active = sort.hasOwnProperty(fieldName);
             const direction = sort.hasOwnProperty(fieldName) && sort[fieldName] === 1 ? 'desc' : 'asc';

@@ -83,10 +83,39 @@ export const getLabel = (item: IValues, labelField?: string, separator: string =
     return labelDetector(item, undefined, true);
 }
 
-export function getHid (object: IValues | HerpId): string {
-    return typeof object === "object" && object._hid ? object._hid.toString()
-            : typeof object === "string" ? object
-            : object.toString();
+/**
+ * Extract a hid string out of any of the shapes a backend reference can
+ * land in on the client:
+ *   - bare hid string (`"Menu.xxx"`)
+ *   - populated IValues with `_hid: "Menu.xxx"`
+ *   - populated IValues whose `_hid` is itself a wrapper (recurses)
+ *   - `HerpId`-class instance with a `.toString()` returning the hid
+ *   - `HerpId`-serialized blob `{ _type, _objectId, _value }` — happens
+ *     because `HerpId` has no `toJSON`, so a JSON roundtrip exposes its
+ *     private fields; the readable hid lives in `_value`.
+ *
+ * Returns `""` for shapes that don't carry an extractable hid (e.g.
+ * `undefined`, plain `{}`, numbers) — callers can guard with
+ * `getHid(x) || undefined` when they need to distinguish "no hid" from
+ * "empty string". `isValidHid` is the stricter cousin for "is this a
+ * fully-formed hid".
+ */
+export function getHid (object: unknown): string {
+    if (object === null || object === undefined) return "";
+    if (typeof object === "string") return object;
+    if (typeof object !== "object") return "";
+    const obj = object as { _hid?: unknown; _value?: unknown; toString?: () => string };
+    if (obj._hid !== undefined && obj._hid !== object) {
+        // Recurse — `_hid` may itself be a string, a HerpId, or a wrapper.
+        const nested = getHid(obj._hid);
+        if (nested) return nested;
+    }
+    if (typeof obj._value === "string") return obj._value;
+    if (typeof obj.toString === "function") {
+        const s = obj.toString();
+        return s === "[object Object]" ? "" : s;
+    }
+    return "";
 }
 
 /**

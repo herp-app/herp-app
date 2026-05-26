@@ -18,7 +18,7 @@ export default function View (props: Props) {
         if (onSelect) onSelect(selected);
     }, [selected, onSelect]);
     
-    switch (Object.keys(view.viewType).find(item => item !== "_hid")) {
+    switch (view.viewType && Object.keys(view.viewType).find(item => item !== "_hid")) {
 
         case "table":
             return <>

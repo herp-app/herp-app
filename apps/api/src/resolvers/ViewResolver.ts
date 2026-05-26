@@ -11,7 +11,8 @@ import ViewService from "../system/views/ViewService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
-import { populateByLevel } from "../system/schemas/SchemaUtils.js";
+import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import ViewSchema from "../system/views/ViewSchema.js";
 import FilterService from "../system/filters/FilterService.js";
 import { isOfType } from "../system/utils/helper.js";
 import ContentService from "../system/content/ContentService.js";
@@ -162,12 +163,21 @@ class ViewResolver {
                 return undefined;
             }
             
-            // Populate the entity filter schema
+            // Populate the entity filter schema. A freshly-created entity
+            // may not yet have a registered content schema (content collection
+            // not provisioned), in which case `getContentSchemaByName` throws.
+            // Treat that as "no filter yet" and let the view load anyway —
+            // the designer needs to be reachable so the user can configure
+            // the new view.
             if (isOfType<IEntity>(populatedView.entity, "fields")) {
-                let filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
-                const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
-                const filterBC = filterSchemaSchema.build({structure: filterSchemaStructure});
-                populatedView.filterSchema = (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema;
+                try {
+                    let filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
+                    const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
+                    const filterBC = filterSchemaSchema.build({structure: filterSchemaStructure});
+                    populatedView.filterSchema = (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema;
+                } catch (e) {
+                    // Missing content schema — skip filterSchema population.
+                }
             }
 
             return permissionReadChecker.applyPermissionOnContent(populatedView);
@@ -303,7 +313,16 @@ class ViewResolver {
 
         if (hasIndexPermission) {
             // Move all cards up or down
-            const oldIndex = Number(initialContent[indexKey]);
+            const rawOldIndex = Number(initialContent[indexKey]);
+            // Pre-existing rows (created before this kanban view added
+            // the weight field) have no value here, so `Number(...)` is
+            // NaN. The filter schema rejects NaN for a `$gte`/`$lte` on
+            // a number field, which blew up the whole drag. Fall back
+            // to `update.toIndex` — the card slots into the requested
+            // position without shifting others; the user can re-sort
+            // later. Subsequent saves go through the normal path
+            // because the move itself writes a numeric weight.
+            const oldIndex = Number.isFinite(rawOldIndex) ? rawOldIndex : (update.toIndex ?? 0);
             const direction = oldIndex > update.toIndex ? 1 : -1;
             const indexToSet = direction > 0 && update.place === "below" ? update.toIndex + 1
                                             : direction < 0 && update.place === "above" ? update.toIndex - 1
@@ -348,6 +367,17 @@ class ViewResolver {
         });
 
         return contentToReturn.getValuesSave();
+    }
+
+    /**
+     * Returns the View schema (with widgets populated) so the create form can render its fields.
+     * Mirrors `DisplayResolver.getDisplaySchema`.
+     */
+    public async getViewSchema(_user: User): Promise<{schema: ISchema}> {
+        const schema = new ViewSchema();
+        return {
+            schema: await populateSchemaWidgets(schema.getDefinition()),
+        };
     }
 
 }

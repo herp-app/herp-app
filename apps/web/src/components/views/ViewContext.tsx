@@ -161,7 +161,7 @@ export const selectViewItemAtom = atom(null, (get, set, id: string) => {
     const current = [...get(viewSelectedAtom)];
 
     // Kanban is only maxSelect 1
-    const maxSelect = config.viewType.kanban ? 1 : config.selection?.maxSelect;
+    const maxSelect = config.viewType?.kanban ? 1 : config.selection?.maxSelect;
 
     const index = current.indexOf(id);
     if (index >= 0) {
@@ -249,10 +249,10 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
 
     // generate settings depending on viewType
     let defaultSettings: IViewState["settings"] = {};
-    if (configuration.viewType.kanban) {
+    if (configuration.viewType?.kanban) {
         defaultSettings = {type: "kanbanSettings", scrollColumnsSeparately: true};
     }
-    if (configuration.viewType.table) {
+    if (configuration.viewType?.table) {
         defaultSettings = {type: "tableSettings"};
     }
 

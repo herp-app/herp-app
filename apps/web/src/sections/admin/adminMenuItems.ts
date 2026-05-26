@@ -354,6 +354,89 @@ const adminMenuItems: Array<IMenu> = [
         }
     },
 
+    // VIEWS
+    {
+        _hid: "Menu.6925a1b2c3d4e5f6a7b8c001",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Views",
+        name: "views",
+        icon: "table_view",
+        parent: "Menu.639830ae97358f8ef3d26835",
+        action: {
+            _hid: "Field__block__fields.6925a1b2c3d4e5f6a7b8c002",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "views",
+            },
+        }
+    },
+    {
+        _hid: "Menu.6925a1b2c3d4e5f6a7b8c003",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Edit",
+        name: "viewDesigner",
+        parent: "Menu.6925a1b2c3d4e5f6a7b8c001",
+        hiddenInLeftSidebar: true,
+        icon: "edit",
+        action: {
+            _hid: "Field__block__fields.6925a1b2c3d4e5f6a7b8c004",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "viewDesigner",
+            },
+        }
+    },
+    {
+        _hid: "Menu.6925a1b2c3d4e5f6a7b8c005",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Create View",
+        name: "viewCreate",
+        parent: "Menu.6925a1b2c3d4e5f6a7b8c001",
+        hiddenInLeftSidebar: true,
+        icon: "add",
+        action: {
+            _hid: "Field__block__fields.6925a1b2c3d4e5f6a7b8c006",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "viewCreate",
+            },
+        }
+    },
+    // Same admin route as `viewDesigner`, but parented under the
+    // `entityManage` menu (`Menu.63beddf01fe140d9202a08f5`) so a click
+    // from `EntityManageViewsOverview` extends the entityManage
+    // breadcrumb instead of replacing it. Mirrors how `formDesigner`
+    // sits under entityManage. EntityManageViewsOverview uses this
+    // entry; the standalone `/views/` list keeps using the original
+    // `viewDesigner` menu above so its breadcrumb stays consistent.
+    {
+        _hid: "Menu.6925a1b2c3d4e5f6a7b8c007",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Edit View",
+        name: "viewDesignerInEntity",
+        parent: "Menu.63beddf01fe140d9202a08f5",
+        hiddenInLeftSidebar: true,
+        icon: "edit",
+        action: {
+            _hid: "Field__block__fields.6925a1b2c3d4e5f6a7b8c008",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "viewDesigner",
+            },
+        }
+    },
 
 
     // MENU DESIGNER

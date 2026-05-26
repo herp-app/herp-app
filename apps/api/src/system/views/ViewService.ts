@@ -11,6 +11,7 @@ import BundleService from "../bundles/BundleService.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
+import _ from "lodash";
 
 class ViewService {
     private static instance: ViewService;
@@ -56,22 +57,35 @@ class ViewService {
      * @memberof ViewService
      */
      getViews(args?: { limit?: number; skip?: number; sort?: IListSort; filter?: Filter; }): IListResponse<View> {
-        if (args) {        
+        if (args) {
             const queryParams = buildQueryParameters({
                 limit: args.limit,
                 skip: args.skip,
                 sort: args.sort,
                 filter: args.filter,
             });
+
             const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            let cursor = query.find(this._views);
-            const count = query.find(this._views).count();
 
-            const list = cursor.all() as Array<View>;
+            // Extract raw values up-front — `entity` (and other references)
+            // live as ReferenceValue objects on the View instance, so
+            // mingo's `$eq` against a hid string never matches. The raw
+            // shape flattens those to hid strings, which is what callers
+            // filter by. Mirrors `FormService.getForms`.
+            const viewsRaw = this._views.map(v => v.getValuesSave());
+            let cursor = query.find<IView>(viewsRaw);
+
+            const count = query.find(viewsRaw).count();
+
+            cursor.sort(queryParams.sort)
+                .skip(queryParams.skip)
+                .limit(queryParams.limit);
+
+            const list = cursor.all();
 
             return {
-                data: list,
+                data: _.intersectionWith(this._views, list, (a, b) => a._hid.toString() === b._hid.toString()),
                 length: count,
             };
         }
@@ -169,6 +183,11 @@ class ViewService {
                     label: values.label,
                     description: values.description,
                     entity: values.entity?.toString(),
+                    // The structural fields — without these the columns,
+                    // viewType variant and toolbar actions never reach
+                    // the yml even though the in-memory view picks them up.
+                    viewType: values.viewType,
+                    actions: values.actions?.map(a => a?.toString()),
                 }}],
             );
             return this._views[existingViewArrayIndex];

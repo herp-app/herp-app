@@ -82,6 +82,12 @@ export interface MenuChooserCreateConfig {
      * through the create flow.
      */
     autoApplyOnCreate?: boolean;
+    /**
+     * When set, MenuQuickCreate skips its parent picker and creates the
+     * new menu as a child of this hid. Used by the View Designer so all
+     * actions auto-attach under the view's menu (breadcrumb stays sane).
+     */
+    lockedParent?: string;
 }
 
 export interface MenuChooserProps {
@@ -255,6 +261,7 @@ export default function MenuChooser({
                     suggestedLabel={createConfig.suggestedLabel}
                     suggestedIcon={createConfig.suggestedIcon}
                     defaultHiddenInLeftSidebar={createConfig.defaultHiddenInLeftSidebar ?? true}
+                    lockedParent={createConfig.lockedParent}
                     onCreated={(newHid) => {
                         // QuickCreate already invalidates `/menus`, so
                         // the chooser's `useConfiguration` will refetch

@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasViewChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'deleted']);
+    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'actions', 'deleted']);
 }
 
 
@@ -29,6 +29,7 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
         if (params.description !== undefined) data.description = params.description;
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.viewType !== undefined) data.viewType = params.viewType;
+        if (params.actions !== undefined) data.actions = params.actions;
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -52,6 +53,7 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
     if (params.description) viewData.description = params.description;
     if (params.entity) viewData.entity = params.entity;
     if (params.viewType) viewData.viewType = params.viewType;
+    if (params.actions) viewData.actions = params.actions;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('view'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

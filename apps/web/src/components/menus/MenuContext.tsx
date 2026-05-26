@@ -5,13 +5,27 @@ import { atom } from 'jotai';
 export const menusAtom = atom<IMenu[]>([]);
 menusAtom.debugLabel = 'Menus';
 
-/** Merge new menus (no duplicates by _hid) */
+/** Upsert menus into the atom — replace entries with matching `_hid`
+ *  and append the rest. Without the replace step, edits to an existing
+ *  menu (label/icon/parent/action change) coming back from the API
+ *  refetch would be silently dropped, leaving the sidebar pinned to the
+ *  shape captured at first load. */
 export const addMenusAtom = atom(null, (get, set, menus: IMenu[]) => {
     const current = get(menusAtom);
-    const newMenus = menus.filter(menu => !current.some(item => menu._hid === item._hid));
-    if (newMenus.length > 0) {
-        set(menusAtom, [...current, ...newMenus]);
+    const incomingByHid = new Map<string, IMenu>();
+    for (const m of menus) {
+        const hid = m && m._hid != null ? String(m._hid) : '';
+        if (hid) incomingByHid.set(hid, m);
     }
+    const replaced = current.map(item => {
+        const hid = item && item._hid != null ? String(item._hid) : '';
+        const next = hid ? incomingByHid.get(hid) : undefined;
+        if (next) incomingByHid.delete(hid);
+        return next ?? item;
+    });
+    const appended = Array.from(incomingByHid.values());
+    if (appended.length === 0 && replaced.every((m, i) => m === current[i])) return;
+    set(menusAtom, [...replaced, ...appended]);
 });
 addMenusAtom.debugLabel = 'Menus:add';
 

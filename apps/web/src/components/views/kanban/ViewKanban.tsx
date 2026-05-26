@@ -21,7 +21,7 @@ type Props = {
 export default function ViewKanban(props: Props) {
     const {view} = props;
 
-    if (!view.viewType.kanban) {
+    if (!view.viewType?.kanban) {
         return <>Error: This view is not a kanban</>
     }
 

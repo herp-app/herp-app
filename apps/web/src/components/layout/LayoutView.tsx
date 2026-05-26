@@ -6,6 +6,7 @@ import View from '../views/View';
 import useConfiguration from '../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../utils/helper';
 import HtmlComment from '../../utils/HtmlComment';
+import { ScopedSectionActions } from '../../ui/section/ScopedSectionActions';
 
 /**
  * Renderer for `slot.element = { view: { viewReference, filterOverride? } }`.
@@ -65,9 +66,18 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
     return (
         <Box sx={{ width: '100%' }}>
             {marker}
-            <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery}>
-                <View view={showDoc} disableActions={false} />
-            </ViewProvider>
+            {/* Keep this embedded view's action buttons local — without
+                the scope override, `SectionHeaderActions` portals up to
+                the host Dashboard/Display's own `SectionHeader`, mixing
+                multiple embedded views' actions together (BUG_BACKLOG
+                "Embedded view action menus escape to the host section
+                header"). The local anchor sits above the view's own
+                element container. */}
+            <ScopedSectionActions>
+                <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery}>
+                    <View view={showDoc} disableActions={false} />
+                </ViewProvider>
+            </ScopedSectionActions>
         </Box>
     );
 }

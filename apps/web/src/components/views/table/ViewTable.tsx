@@ -15,7 +15,7 @@ type Props = {
 export default function ViewTable(props: Props) {
     const {view} = props;
 
-    if (!view.viewType.table) {
+    if (!view.viewType?.table) {
         return <>Error: This view is not a table</>
     }
 
