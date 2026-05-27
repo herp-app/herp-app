@@ -9,7 +9,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import ContentSchema from "../system/content/ContentSchema.js";
-import { eachFieldDeep, populateByLevel, populateByPath } from "../system/schemas/SchemaUtils.js";
+import { eachFieldDeep, populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import ContentDidUpdateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode.js";
 import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
 import ContentDidCreateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidCreateNode.js";
@@ -19,8 +19,6 @@ import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
-import Schema from "../system/schemas/Schema.js";
-import FieldService from "../system/fields/FieldService.js";
 
 /**
  * Service singleton to work with contents
@@ -513,10 +511,8 @@ class ContentResolver {
 
         const contentSchema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
         const filterFormSchemaDefinition = FilterService.getInstance().getFilterFormSchema(contentSchema).getDefinition();
-        const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
-        const filterBC = filterSchemaSchema.build({structure: filterFormSchemaDefinition});
 
-        return (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure;
+        return populateSchemaWidgets(filterFormSchemaDefinition);
     }
 
 }

@@ -16,8 +16,6 @@ import ViewSchema from "../system/views/ViewSchema.js";
 import FilterService from "../system/filters/FilterService.js";
 import { consoleLog, isOfType } from "../system/utils/helper.js";
 import ContentService from "../system/content/ContentService.js";
-import Schema from "../system/schemas/Schema.js";
-import FieldService from "../system/fields/FieldService.js";
 import Resolver from "../system/resolver/Resolver.js";
 import HerpId from "../system/utils/idProvider/IdProvider.js";
 import IndexProvider from "../system/utils/indexProvider/index.js";
@@ -172,10 +170,8 @@ class ViewResolver {
             // the new view.
             if (isOfType<IEntity>(populatedView.entity, "fields")) {
                 try {
-                    let filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
-                    const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
-                    const filterBC = filterSchemaSchema.build({structure: filterSchemaStructure});
-                    populatedView.filterSchema = (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema;
+                    const filterSchemaStructure = FilterService.getInstance().getFilterFormSchema(ContentService.getInstance().getContentSchemaByName(populatedView.entity.bundle, populatedView.entity.name)).getDefinition();
+                    populatedView.filterSchema = await populateSchemaWidgets(filterSchemaStructure);
                 } catch (e) {
                     // Missing content schema — skip filterSchema population
                     // (the designer must still load so the user can finish

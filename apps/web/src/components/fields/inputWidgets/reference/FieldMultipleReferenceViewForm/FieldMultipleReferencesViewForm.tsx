@@ -81,7 +81,7 @@ export default function FieldMultipleReferencesViewForm (props: IFieldsInputWidg
                     mb: 1,
                 }}
             >
-            {!widget?.configuration.hideLabel && <FormLabel 
+            {!widget?.configuration?.hideLabel && <FormLabel 
                 component="legend" 
                 required={field.optional ? false : true}
             >

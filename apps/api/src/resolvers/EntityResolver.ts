@@ -10,8 +10,6 @@ import EntitySchema from "../system/entities/EntitySchema.js";
 import { populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import Resolver from "../system/resolver/Resolver.js";
 import FilterService from "../system/filters/FilterService.js";
-import Schema from "../system/schemas/Schema.js";
-import FieldService from "../system/fields/FieldService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
@@ -218,14 +216,22 @@ class EntityResolver {
     public async getEntitySchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
         const schema = new EntitySchema();
 
-        // Populate form filter to fill with widget data
+        // Populate form filter to fill with widget data. The earlier
+        // implementation wrapped the FilterFormSchema definition in a
+        // synthetic KeyValue-keyed BaseCollection and ran it through
+        // populateByLevel — which collapsed every inline Field via
+        // FieldReferenceMultiple.validate to its synthetic hid string,
+        // primed the cache fire-and-forget, then tried to re-resolve.
+        // Slow primes (e.g. the nested `filters` multiple-of-block) lost
+        // the race and arrived at the FE as raw hid strings instead of
+        // populated objects. populateSchemaWidgets walks the ISchema in
+        // place and only resolves the actual widget references — which
+        // is the only thing this endpoint ever needed.
         const filterFormSchema = FilterService.getInstance().getFilterFormSchema(schema).getDefinition();
-        const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
-        const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
             schema: await populateSchemaWidgets(schema.getDefinition()),
-            filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
+            filterSchema: await populateSchemaWidgets(filterFormSchema),
         };
     }
 }

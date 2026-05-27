@@ -8,9 +8,7 @@ import _ from 'lodash';
 import MicroserviceSchema from '../system/microservices/MicroserviceSchema.js';
 import MicroserviceService from '../system/microservices/MicroserviceService.js';
 import FilterService from '../system/filters/FilterService.js';
-import Schema from '../system/schemas/Schema.js';
-import FieldService from '../system/fields/FieldService.js';
-import { populateByLevel, populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
+import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -199,15 +197,11 @@ class MicroserviceResolver {
      */
     public async getMicroserviceSchema(user: User): Promise<{schema: ISchema, filterSchema: ISchema}> {
         const schema = new MicroserviceSchema();
-
-        // Populate form filter to fill with widget data
         const filterFormSchema = FilterService.getInstance().getFilterFormSchema(schema).getDefinition();
-        const filterSchemaSchema = new Schema("FilterSchemaSchema").setField("structure", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
-        const filterBC = filterSchemaSchema.build({structure: filterFormSchema});
 
         return {
             schema: await populateSchemaWidgets(schema.getDefinition()),
-            filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
+            filterSchema: await populateSchemaWidgets(filterFormSchema),
         };
     }
 }

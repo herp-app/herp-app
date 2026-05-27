@@ -86,7 +86,7 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
                     mb: 1,
                 }}
             >
-            {!widget?.configuration.hideLabel && <FormLabel 
+            {!widget?.configuration?.hideLabel && <FormLabel 
                 component="legend" 
                 required={field.optional ? false : true}
             >

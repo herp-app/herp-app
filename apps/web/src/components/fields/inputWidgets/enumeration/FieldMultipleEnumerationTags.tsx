@@ -63,7 +63,7 @@ function FieldMultipleEnumerationTags(props: IFieldsInputWidgetProps<Array<strin
     
 
     const getChipBg = (option: Option): string => {
-        const found: [string, string] | undefined = widget?.configuration.colors ? Object.entries(widget.configuration.colors).find(([optionKey, color]) => optionKey === option.key) : ["", ""];
+        const found: [string, string] | undefined = widget?.configuration?.colors ? Object.entries(widget.configuration.colors).find(([optionKey, color]) => optionKey === option.key) : ["", ""];
         return found ? found[1] : "";
     }
 

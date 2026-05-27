@@ -142,7 +142,7 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
         adornments.startAdornment = <InputAdornment position="start">{field.options.prefix}</InputAdornment>;
     }
 
-    if (widget?.configuration.default) {
+    if (widget?.configuration?.default) {
         adornments.endAdornment = <InputAdornment position="end">
             <Select
                 value={selectedUnit.label}

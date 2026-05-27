@@ -39,7 +39,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
     });
-    const {resolved: resolvedLocalFilter, error: resolveLocalFilterError} = useDataContextResolver(widget?.configuration.localFilter ? JSON.parse(widget?.configuration.localFilter) : undefined, {
+    const {resolved: resolvedLocalFilter, error: resolveLocalFilterError} = useDataContextResolver(widget?.configuration?.localFilter ? JSON.parse(widget?.configuration?.localFilter) : undefined, {
        currentPosition: path,
     });
 
@@ -82,10 +82,10 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         let options: Array<ReferenceOption> = [];
         if (optionsList?.data) {
             options = optionsList.data.map((item) => {
-                let name: string = getLabel(item, widget?.configuration.labelField);
+                let name: string = getLabel(item, widget?.configuration?.labelField);
 
                 let visible = true;
-                if (widget?.configuration.localFilter && !resolveLocalFilterError) {
+                if (widget?.configuration?.localFilter && !resolveLocalFilterError) {
                     visible = localFilterQuery.find([item]).count() > 0;
                     if (visible) {
                         visibleOptions++;
@@ -98,7 +98,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
 
         // add content when not in options but selected and initial value
         if (!touched && content && getHid(content) === value && initialValue === value  && options.length <= 0) {
-            let name: string = getLabel(content, widget?.configuration.labelField);
+            let name: string = getLabel(content, widget?.configuration?.labelField);
             if (content.deleted) {
                 name = t("deleted") + ": " + name;
             }
@@ -125,7 +125,7 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, value, initialValue, optionsList, widget?.configuration.labelField, formActions, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration.localFilter]);
+    }, [content, value, initialValue, optionsList, widget?.configuration?.labelField, formActions, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter]);
 
 
 

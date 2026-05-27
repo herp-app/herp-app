@@ -76,12 +76,12 @@ function FieldDocumentEmbedded (props: Props) {
     // Default Card Wrapper
     let Wrapper = WrapperCard;
 
-    if (widget?.configuration.disableCard) {
+    if (widget?.configuration?.disableCard) {
         Wrapper = WrapperBox;
     }
 
     return <Wrapper>
-            {!widget?.configuration.hideLabel && <Typography><T>{field.label}</T></Typography>}
+            {!widget?.configuration?.hideLabel && <Typography><T>{field.label}</T></Typography>}
             {field.description && <FormHelperText sx={{ml: 0}}><T>{field.description}</T></FormHelperText>}
             <LayoutEmbedded ref={iframe} configurationId={layoutEmbeddedId} />
     </Wrapper>

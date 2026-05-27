@@ -28,8 +28,8 @@ export default function ReferenceBackwardsItem(props: Props) {
     }}>
         <Box sx={{flexGrow: 1 }}>
             <>
-                {widget && widget?.configuration.display && item.values && <DisplayLoader displayId={ widget.configuration.display as string} values={item.values} />}
-                {!widget?.configuration.display && <Typography>{item.name}</Typography>}
+                {widget && widget?.configuration?.display && item.values && <DisplayLoader displayId={ widget.configuration.display as string} values={item.values} />}
+                {!widget?.configuration?.display && <Typography>{item.name}</Typography>}
             </>
         </Box>
 
