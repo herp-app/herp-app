@@ -12,10 +12,11 @@ import Section from "../../ui/section/Section";
 import SectionContent from "../../ui/section/SectionContent";
 import { useRef } from "react";
 import SaveIcon from '@mui/icons-material/Save';
+import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import LoadingButton from '@mui/lab/LoadingButton';
@@ -66,6 +67,7 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const [resetSignal, setResetSignal] = useState(0);
     const [isOutOfSync, setIsOutOfSync] = useState(false);
     const justSavedRef = useRef(false);
+    const navigate = useNavigate();
     let [searchParams] = useSearchParams();
 
     // Refetch server values and re-seed the form atoms (discards local edits).
@@ -143,6 +145,27 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
                             loadingPosition="start"
                         >
                             {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
+                        </LoadingButton>
+                        <LoadingButton
+                            startIcon={<SaveIcon />}
+                            endIcon={<ArrowBackIcon />}
+                            disabled={isOutOfSync}
+                            onClick={() => {
+                                if (actionRef.current) {
+                                    setSaving(true);
+                                    actionRef.current.saved((success) => {
+                                        setSaving(false);
+                                        // Only navigate after a successful save; validation
+                                        // failure keeps the user on the form so they can fix
+                                        // the offending field.
+                                        if (success) navigate(-1);
+                                    });
+                                }
+                            }}
+                            loading={saving}
+                            loadingPosition="start"
+                        >
+                            {t("Save & Back")}
                         </LoadingButton>
                     </>
                 }
