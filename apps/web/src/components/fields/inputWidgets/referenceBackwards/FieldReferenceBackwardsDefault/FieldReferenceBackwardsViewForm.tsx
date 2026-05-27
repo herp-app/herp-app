@@ -11,8 +11,8 @@ import { useFormInitialValues, useFormConfiguration } from '../../../../forms/fo
 import useContent from '../../../../../utils/useContent';
 import ReferenceBackwardsItem from './ReferenceBackwardsItem';
 import Config from '../../../../../Config';
-import { useSetAtom } from 'jotai';
-import { addNotificationAtom } from '../../../../notifications/NotificationContext';
+import { useSystemLogMessage } from '../../../../systemLogMessages/SystemLogMessagesContext';
+import { randomId } from '../../../../systemLogMessages/utils';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import useSystemEvents from '../../../../../utils/socket/useSystemEvents';
 
@@ -36,7 +36,7 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
     const t = useT();
     const {field, error, errorShow, widget } = props;
     const [open, setOpen] = useState(false);
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
     const initialValues = useFormInitialValues();
     const formConfiguration = useFormConfiguration();
     const hid = initialValues._hid;
@@ -118,9 +118,15 @@ function FieldReferenceBackwardsViewForm(props: IFieldsInputWidgetProps<string |
             
             const result = await axios.put(`${Config.backend_uri}/content/${bundle}/${entity}/${contentHid}`, toSave);
 
-            notify({
-                title: mode === "add" ? "Add Reference" : "Remove Reference",
-                message: mode === "add" ? `Added reference to ${getLabel(result.data)}` : `Removed reference from ${getLabel(result.data)}`,
+            addMessage({
+                id: randomId(),
+                title: t(mode === "add" ? "Add Reference" : "Remove Reference"),
+                message: `${t(mode === "add" ? "Added reference to" : "Removed reference from")} ${getLabel(result.data)}`,
+                category: "data",
+                variant: "success",
+                readableOnUi: true,
+                source: "client",
+                timestamp: new Date().toISOString(),
             });
 
         } catch (e: any) {

@@ -3,16 +3,16 @@ import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseH
 import type { FieldPath, IEntity, IForm } from "herp-types";
 import { FormValidationModes } from "herp-types";
 import { forwardRef, useRef  } from "react";
-import { useSetAtom } from "jotai";
-import { addNotificationAtom } from "../../../../notifications/NotificationContext";
 import axios from "axios";
 import Config from "../../../../../Config";
 import { Button, DialogActions, DialogContent, Grid, Skeleton } from "@mui/material";
 import Form from "../../../../forms/Form";
-import T from "../../../../translation/Translation";
+import T, { useT } from "../../../../translation/Translation";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { getBundleName, getHid } from "../../../../../utils/helper";
 import useContentById from "../../../../../utils/useContentById";
+import { useSystemLogMessage } from "../../../../systemLogMessages/SystemLogMessagesContext";
+import { randomId } from "../../../../systemLogMessages/utils";
 
 type Props = {
     formId: string;
@@ -24,7 +24,8 @@ type Props = {
 
 const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormCloseRef>) => {
     const { formId , handleClose, onChange, contentId} = props;
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
+    const t = useT();
     const actionRef = useRef<FormActionRef>(null);
     const {data: configuration} = useConfiguration<IForm>('/forms/' + formId);
     const {data: entity} = useConfiguration<IEntity>(configuration ? '/entities/' + getHid(configuration.entity) : undefined);
@@ -72,10 +73,16 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
-                                    notify({
-                                        title: entity.label,
-                                        message: `Saved a new entry`,
-                                    })
+                                    addMessage({
+                                        id: randomId(),
+                                        title: t(entity.label),
+                                        message: t("Saved a new entry"),
+                                        category: "data",
+                                        variant: "success",
+                                        readableOnUi: true,
+                                        source: "client",
+                                        timestamp: new Date().toISOString(),
+                                    });
                                 }
 
                                 // update content
@@ -84,10 +91,16 @@ const ReferenceSelectionForm = forwardRef((props: Props, ref: React.Ref<FormClos
                                     if (result.data._hid) {
                                         onChange(result.data._hid);
                                     }
-                                    notify({
-                                        title: entity.label,
-                                        message: `Updated data`,
-                                    })
+                                    addMessage({
+                                        id: randomId(),
+                                        title: t(entity.label),
+                                        message: t("Updated data"),
+                                        category: "data",
+                                        variant: "success",
+                                        readableOnUi: true,
+                                        source: "client",
+                                        timestamp: new Date().toISOString(),
+                                    });
                                 }
                             } catch (e: any) {
                                 if (e.response.data.name === "ValidationError") {
