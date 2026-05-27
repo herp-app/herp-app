@@ -49,6 +49,25 @@ export const getLabelKey = (item: IValues, labelField?: string, auto: boolean = 
         if (detector(item, "name")) return detector(item, "name");
         if (detector(item, "email")) return detector(item, "email");
         if (detector(item, "number")) return detector(item, "number");
+
+        // Last-resort: pick the first own enumerable string field that
+        // looks displayable. Skips system fields (anything `_`-prefixed
+        // plus the standard createdBy/At, updatedBy/At, deleted, type),
+        // empty strings, and hid-shaped values (those carry no
+        // user-facing text). Object.keys preserves insertion order,
+        // which on API responses mirrors the schema's field order —
+        // good enough to show *something* sensible without forcing the
+        // entity author to set a `labelField`.
+        const systemFields = new Set(["createdBy", "createdAt", "updatedBy", "updatedAt", "deleted", "type"]);
+        for (const key of Object.keys(item)) {
+            if (key.startsWith("_")) continue;
+            if (systemFields.has(key)) continue;
+            const value = (item as Record<string, unknown>)[key];
+            if (typeof value !== "string") continue;
+            if (value.length === 0) continue;
+            if (isValidHid(value)) continue;
+            return key;
+        }
 }
 
 
