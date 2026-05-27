@@ -27,7 +27,7 @@ export default function EntityManageViewsOverview(props: Props) {
             }}
             action={
             <MenuAction
-                menu={getAdminMenu("viewCreate")}
+                menu={getAdminMenu("viewCreateInEntity")}
             >
                 <Button>Add</Button>
             </MenuAction>

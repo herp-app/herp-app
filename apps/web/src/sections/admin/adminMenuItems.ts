@@ -323,7 +323,11 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Form Create",
         name: "formCreate",
-        parent: "Menu.6130bbae3db212cbbdf113c7",
+        // Parented under `entityManage` (Menu.63beddf01fe140d9202a08f5) so a
+        // click on "Add" inside EntityManageFormsOverview extends the
+        // breadcrumb instead of resetting it. formCreate is only invoked
+        // from EntityManageFormsOverview, so reparenting is safe.
+        parent: "Menu.63beddf01fe140d9202a08f5",
         hiddenInLeftSidebar: true,
         action: {
             _hid: "Field__block__fields.63f4e6a998a15cd274e5c440",
@@ -341,7 +345,8 @@ const adminMenuItems: Array<IMenu> = [
         bundle: "Bundle.60225c7f7b6d3248e45a5f00",
         label: "Display Create",
         name: "displayCreate",
-        parent: "Menu.6130bbae3db212cbbdf113c7",
+        // Reparented to entityManage — see the formCreate comment above.
+        parent: "Menu.63beddf01fe140d9202a08f5",
         hiddenInLeftSidebar: true,
         action: {
             _hid: "Field__block__fields.6920a0b1c2d3e4f5a6b7c004",
@@ -434,6 +439,30 @@ const adminMenuItems: Array<IMenu> = [
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 type: "admin",
                 name: "viewDesigner",
+            },
+        }
+    },
+    // Same admin route as `viewCreate`, but parented under entityManage
+    // so a click on "Add" inside EntityManageViewsOverview extends the
+    // breadcrumb. viewCreate stays parented under `views` for the
+    // standalone Views list (`ViewsListView`), which has its own
+    // breadcrumb chain to maintain.
+    {
+        _hid: "Menu.6925a1b2c3d4e5f6a7b8c009",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Create View",
+        name: "viewCreateInEntity",
+        parent: "Menu.63beddf01fe140d9202a08f5",
+        hiddenInLeftSidebar: true,
+        icon: "add",
+        action: {
+            _hid: "Field__block__fields.6925a1b2c3d4e5f6a7b8c00a",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "viewCreate",
             },
         }
     },
