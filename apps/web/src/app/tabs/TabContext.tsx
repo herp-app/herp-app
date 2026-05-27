@@ -22,7 +22,11 @@ function getTabsForPanel(state: ITabState, panelId: string): ITab[] {
     return state.tabs.filter(t => t.panelId === panelId);
 }
 
-function createTab(action: TabAction & { type: "TAB_OPEN" | "TAB_OPEN_IN_SPLIT" | "TAB_NAVIGATE" }, panelId: string): ITab {
+function createTab(
+    action: TabAction & { type: "TAB_OPEN" | "TAB_OPEN_IN_SPLIT" | "TAB_NAVIGATE" },
+    panelId: string,
+    inheritFrom?: ITab,
+): ITab {
     return {
         id: crypto.randomUUID(),
         navStack: [{
@@ -32,6 +36,10 @@ function createTab(action: TabAction & { type: "TAB_OPEN" | "TAB_OPEN_IN_SPLIT" 
         }],
         breadcrumbOverrides: {},
         panelId,
+        // Inherit the source tab's left-sidebar menu expansion so a new
+        // tab opens with the same menu tree the user just had in front
+        // of them — and then diverges independently when they toggle.
+        expandedMenus: inheritFrom?.expandedMenus ? { ...inheritFrom.expandedMenus } : undefined,
     };
 }
 
@@ -73,7 +81,7 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                         tab.breadcrumbOverrides = {};
                     }
                 } else {
-                    const newTab = createTab(action, panel.id);
+                    const newTab = createTab(action, panel.id, getActiveTab(draft));
                     draft.tabs.push(newTab);
                     panel.activeTabId = newTab.id;
                 }
@@ -95,23 +103,24 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const panel = draft.panels.find(p => p.id === draft.activePanelId);
                 if (!panel) break;
 
-                const newTab = createTab(action, panel.id);
+                const newTab = createTab(action, panel.id, getActiveTab(draft));
                 draft.tabs.push(newTab);
                 panel.activeTabId = newTab.id;
                 break;
             }
 
             case "TAB_OPEN_IN_SPLIT": {
+                const sourceTab = getActiveTab(draft);
                 if (draft.panels.length >= 2) {
                     const otherPanel = draft.panels.find(p => p.id !== draft.activePanelId);
                     if (!otherPanel) break;
-                    const newTab = createTab(action, otherPanel.id);
+                    const newTab = createTab(action, otherPanel.id, sourceTab);
                     draft.tabs.push(newTab);
                     otherPanel.activeTabId = newTab.id;
                     draft.activePanelId = otherPanel.id;
                 } else {
                     const newPanelId = crypto.randomUUID();
-                    const newTab = createTab(action, newPanelId);
+                    const newTab = createTab(action, newPanelId, sourceTab);
                     draft.tabs.push(newTab);
 
                     for (const panel of draft.panels) {
@@ -258,6 +267,15 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                 const activeTab = getActiveTab(draft);
                 if (activeTab) {
                     activeTab.breadcrumbOverrides[action.menuHid] = action.label;
+                }
+                break;
+            }
+
+            case "TAB_SET_MENU_EXPANSION": {
+                const activeTab = getActiveTab(draft);
+                if (activeTab) {
+                    if (!activeTab.expandedMenus) activeTab.expandedMenus = {};
+                    activeTab.expandedMenus[action.menuHid] = action.expanded;
                 }
                 break;
             }

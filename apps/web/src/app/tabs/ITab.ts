@@ -14,6 +14,14 @@ export interface ITab {
     label?: string;
     breadcrumbOverrides: Record<string, string>;
     panelId: string;
+    /**
+     * Left-sidebar menu expansion state, keyed by menu hid. Per-tab so a
+     * user can keep different parts of the menu tree open in different
+     * tabs without the global state flipping under them on every switch.
+     * `undefined` (key absent) falls back to the default-expanded behavior
+     * that's the user's first impression of any unseen menu.
+     */
+    expandedMenus?: Record<string, boolean>;
 }
 
 export interface ISplitPanel {
@@ -109,6 +117,12 @@ type TabSetBreadcrumbAction = {
     label: string;
 };
 
+type TabSetMenuExpansionAction = {
+    type: "TAB_SET_MENU_EXPANSION";
+    menuHid: string;
+    expanded: boolean;
+};
+
 type PanelCloseAction = {
     type: "PANEL_CLOSE";
     panelId: string;
@@ -145,6 +159,7 @@ export type TabAction =
     | TabMoveToPanelAction
     | TabSetLabelAction
     | TabSetBreadcrumbAction
+    | TabSetMenuExpansionAction
     | PanelCloseAction
     | PanelResizeAction
     | PanelToggleMaximizeAction

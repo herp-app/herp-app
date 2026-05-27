@@ -11,7 +11,8 @@ import ExpandMore from '@mui/icons-material/ExpandMore';
 import OpenInNewIcon from '@mui/icons-material/OpenInNew';
 import VerticalSplitIcon from '@mui/icons-material/VerticalSplit';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { appMenusAtom, setAppMenuAtom, menuUiAtom } from '../../../app/AppContext';
+import { menuUiAtom } from '../../../app/AppContext';
+import { tabAtom, useActiveTab } from '../../../app/tabs/TabContext';
 import useMenuItem from '../useMenuItem';
 import { prefetchConfiguration } from '../../../utils/useConfiguration';
 import useTabNavigate from '../../../app/tabs/useTabNavigate';
@@ -30,11 +31,16 @@ const MenuItemList = (props: ItemsProps) => {
     const theme = useTheme();
 
     const itemPath = [...path, menuItem.name];
-    const appMenus = useAtomValue(appMenusAtom);
-    const setAppMenu = useSetAtom(setAppMenuAtom);
     const { menuMode } = useAtomValue(menuUiAtom);
-    const appearance = appMenus.find(item => item._hid === menuItem._hid);
-    const [collapseOpen, setCollapseOpen] = React.useState<boolean>(appearance ? appearance.collapseOpen : true);
+    // Left-sidebar menu expansion lives per-tab so a user can keep one
+    // branch of the tree open in tab A and a different branch in tab B
+    // without the global atom flipping under them on every switch.
+    // Missing entry (never toggled) falls back to expanded — matches
+    // the prior default-expanded behavior of the global atom.
+    const activeTab = useActiveTab();
+    const dispatchTab = useSetAtom(tabAtom);
+    const expandedFromTab = activeTab?.expandedMenus?.[menuItem._hid];
+    const collapseOpen = expandedFromTab ?? true;
     const {go} = useMenuItem(menuItem);
     const { openInNewTab, openInSplit } = useTabNavigate();
     const iconMode = menuMode === "icon";
@@ -43,7 +49,7 @@ const MenuItemList = (props: ItemsProps) => {
     const isLinkMenu = !!rawAction.link;
 
     const match = useMatch("/" + itemPath.join("/"));
-      
+
     const onClick = () => {
         go();
     }
@@ -51,10 +57,7 @@ const MenuItemList = (props: ItemsProps) => {
     const toggleCollapse = (e: React.MouseEvent) => {
         e.preventDefault();
         e.stopPropagation();
-        setCollapseOpen(collapse => {
-            setAppMenu({_hid: menuItem._hid, collapseOpen: !collapse})
-            return !collapse
-        });
+        dispatchTab({ type: "TAB_SET_MENU_EXPANSION", menuHid: menuItem._hid, expanded: !collapseOpen });
     }
 
     const childrenExist: boolean = menus.filter(menu => menu.hiddenInLeftSidebar !== true).find(items => items.parent === menuItem._hid) && (maxDepth ? path.length < maxDepth : true) ? true : false;
