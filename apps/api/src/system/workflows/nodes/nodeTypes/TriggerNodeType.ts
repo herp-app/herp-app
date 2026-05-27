@@ -36,7 +36,7 @@ export default abstract class TriggerNodeType<Cnf extends IValues = IValues, Inp
         const data = {};
         Object.entries(jobData).forEach(([key, value]) => {
             data[key] = {
-                values: value.getValuesSave(),
+                values: value.cloneValues(),
                 schemaName: value.schema.name,
                 schemaDefinition: value.schema.getDefinition(),
             };

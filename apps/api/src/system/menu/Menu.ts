@@ -80,7 +80,7 @@ export default class Menu extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IMenu {
-        return super.getValuesSave() as IMenu;
+    cloneValues(): IMenu {
+        return super.cloneValues() as IMenu;
     }
 }

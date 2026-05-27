@@ -86,7 +86,7 @@ class DisplayResolver {
         if (Array.isArray(data.layouts)) {
             for (const [index, layout] of data.layouts.entries()) {
                 const link = await Resolver.resolve("Layout", layout.layout as string);
-                output.layouts[index].layout = link.getValuesSave();
+                output.layouts[index].layout = link.cloneValues();
             }
         }
 
@@ -134,7 +134,7 @@ class DisplayResolver {
                 continue;
             }
             // add items unpopulated
-            populatedDisplays.push(item.getValuesSave());
+            populatedDisplays.push(item.cloneValues());
         }
 
         return {
@@ -165,7 +165,7 @@ class DisplayResolver {
             if (display.entity) {
                 output =  await this._populate({data: display});
             } else {
-                output = display.getValuesSave();
+                output = display.cloneValues();
             }
         }
 

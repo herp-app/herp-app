@@ -51,7 +51,7 @@ export default class Persona extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IPersona {
-        return super.getValuesSave() as IPersona;
+    cloneValues(): IPersona {
+        return super.cloneValues() as IPersona;
     }
 }

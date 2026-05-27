@@ -167,7 +167,7 @@ class ContentResolver {
         const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
         const contentList = await ContentService.getInstance().get(bundle, entity, {...args, filter, validationOptions, populate});
 
-        let outputs: IValues[] = contentList.data.map(d => d.getValuesSave());
+        let outputs: IValues[] = contentList.data.map(d => d.cloneValues());
 
         // populate
         if (args.populate || args.populateLevel) {
@@ -250,7 +250,7 @@ class ContentResolver {
         }
 
         if (fetchedContent) {
-            let output: IValues = fetchedContent.getValuesSave();
+            let output: IValues = fetchedContent.cloneValues();
             if (args.populate) {
                 output = await populateByPath({
                     populate: args.populate,
@@ -346,7 +346,7 @@ class ContentResolver {
 
         // Special case for user creation -> Proxy information to UserService
         if (contentToCreate.bundle.toString() === "Bundle.60225c7f7b6d3248e45a5f00" && contentToCreate.entity === "users") {
-            contentCreated = await UserService.getInstance().createUser(contentToCreate.getValuesSave() as IUser);
+            contentCreated = await UserService.getInstance().createUser(contentToCreate.cloneValues() as IUser);
         } else {
             contentCreated = await ContentService.getInstance().create(contentToCreate);
         }
@@ -430,7 +430,20 @@ class ContentResolver {
 
         // perform the update with a schema
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const contentUpdateData = schema.build(contentToUpdate, loadedContent.values);
+        let contentUpdateData;
+        try {
+            contentUpdateData = schema.build(contentToUpdate, loadedContent.values);
+        } catch (e) {
+            // eslint-disable-next-line no-console
+            console.error("[updateContent BUILD FAIL]", entity, id, {
+                contentToUpdateKeys: Object.keys(contentToUpdate ?? {}),
+                bodyHasCustomer: Object.prototype.hasOwnProperty.call(content ?? {}, "customer"),
+                loadedHasCustomer: Object.prototype.hasOwnProperty.call(loadedContent?.values ?? {}, "customer"),
+                loadedCustomer: JSON.stringify((loadedContent.values as any)?.customer ?? null),
+                err: { name: (e as any)?.name, message: (e as any)?.message, path: (e as any)?.path, schemaName: (e as any)?.schemaName },
+            });
+            throw e;
+        }
 
         // perform the update and getting the complete data without handling permission back
         const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);

@@ -147,7 +147,7 @@ describe.skip("Tests ContentDidCreateNode", () => {
         const node = new ContentDidCreateNode(nodeConfiguration, job);
         node.scope = new Scope(null, null);
 
-        const output = await node.parseJobData(JSON.stringify({content: userData.getValuesSave()}));
+        const output = await node.parseJobData(JSON.stringify({content: userData.cloneValues()}));
 
         expect(output.content).toBeInstanceOf(Content);
     });

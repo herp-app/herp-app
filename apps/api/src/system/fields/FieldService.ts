@@ -119,7 +119,7 @@ class FieldService {
             const newField = getFieldInstance(fieldConfiguration);
 
             // if the schema manipulates the data e.g. missing _hid then we have to save it back to configuration files.
-            if (!_.isEqual(configuration, newField.getValuesSave())) {
+            if (!_.isEqual(configuration, newField.cloneValues())) {
                 fieldConfiguration = newField.values;
                 saveBack = true;
             }
@@ -212,7 +212,7 @@ class FieldService {
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Create field ${newField.name}`,
                 [{ action: 'ensureField', params: {
-                    ...newField.getValuesSave(),
+                    ...newField.cloneValues(),
                     bundle: bundleName,
                     bundleHid: newField.bundle.toString(),
                 }}],
@@ -277,7 +277,7 @@ class FieldService {
             await MigrationService.getInstance().createAndApplyMigration(
                 bundleName, source, `Update field ${oldField.name}`,
                 [{ action: 'ensureField', params: {
-                    ...this.fields[existingFieldArrayIndex].getValuesSave(),
+                    ...this.fields[existingFieldArrayIndex].cloneValues(),
                     bundle: bundleName,
                     bundleHid: this.fields[existingFieldArrayIndex].bundle.toString(),
                 }}],
@@ -319,10 +319,10 @@ class FieldService {
                 filter: args?.filter,
             });
 
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : queryParams.filter;
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : queryParams.filter;
             const filterFields = filter?.fields ?? {};
             let query = new Query(filterFields);
-            const fieldsRaw = this.fields.map(f => f.getValuesSave()); // raw values so mingo can compare plain strings
+            const fieldsRaw = this.fields.map(f => f.cloneValues()); // raw values so mingo can compare plain strings
 
             let cursor = query.find<IValues>(fieldsRaw);
 

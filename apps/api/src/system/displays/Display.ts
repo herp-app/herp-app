@@ -52,7 +52,7 @@ export default class Display extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IDisplay {
-        return super.getValuesSave() as IDisplay;
+    cloneValues(): IDisplay {
+        return super.cloneValues() as IDisplay;
     }
 }

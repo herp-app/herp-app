@@ -64,7 +64,7 @@ export default class Workflow extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IWorkflow {
-        return super.getValuesSave() as IWorkflow;
+    cloneValues(): IWorkflow {
+        return super.cloneValues() as IWorkflow;
     }
 }

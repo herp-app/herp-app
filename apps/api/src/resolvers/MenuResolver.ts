@@ -77,7 +77,7 @@ class MenuResolver {
                 const linkHid = String(data.action.link);
                 const type = linkHid.split(".")[0];
                 const populated = await Resolver.resolve(type as "BaseCollection", linkHid);
-                output.action = { ...output.action as object, link: populated.getValuesSave() } as IMenu["action"];
+                output.action = { ...output.action as object, link: populated.cloneValues() } as IMenu["action"];
             } catch { /* reference could not be resolved */ }
         }
 

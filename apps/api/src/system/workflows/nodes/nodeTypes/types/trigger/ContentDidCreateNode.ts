@@ -91,12 +91,12 @@ export default class ContentDidCreateNode extends TriggerNodeType {
         const contentSchema = ContentService.getInstance().getContentSchemaByName(entity.bundle, entity.name);
 
         const newMetaData = {
-            ...(this.metaData.getValuesSave() as INodeTypeMeta),
+            ...(this.metaData.cloneValues() as INodeTypeMeta),
         } as INodeTypeMeta;
         newMetaData.staticInputs.content.fields = contentSchema.getDefinition();
         newMetaData.staticOutputs.content.fields = contentSchema.getDefinition();
 
-        this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
+        this.metaData = this.metaData.schema.build(newMetaData, this.metaData.cloneValues());
     }
 
     public async onTriggerCheck(input: { content: Content, user: User}, configuration: { entity: Hid<"Entity">, excludeTriggerBy?: Hid<"User">[] }) {
@@ -118,7 +118,7 @@ export default class ContentDidCreateNode extends TriggerNodeType {
     public convertJobData(jobData: IPortsData): string {
         const data = {};
         Object.entries(jobData).forEach(([key, value]) => {
-            data[key] = value.getValuesSave();
+            data[key] = value.cloneValues();
         });
 
         return JSON.stringify(data);

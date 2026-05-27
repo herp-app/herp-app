@@ -119,7 +119,7 @@ export default class ContentDidUpdateNode extends TriggerNodeType {
     public convertJobData(jobData: IPortsData): string {
         const data = {};
         Object.entries(jobData).forEach(([key, value]) => {
-            data[key] = value.getValuesSave();
+            data[key] = value.cloneValues();
         });
 
         return JSON.stringify(data);

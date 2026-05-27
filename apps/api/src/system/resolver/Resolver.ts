@@ -257,7 +257,7 @@ class ResolverImpl {
         const id = String(hid);
         if (this._cache.has(id)) return;
 
-        if (raw && typeof (raw as BaseCollection).getValuesSave === "function") {
+        if (raw && typeof (raw as BaseCollection).cloneValues === "function") {
             this._cache.set(id, raw as BaseCollection);
             return;
         }

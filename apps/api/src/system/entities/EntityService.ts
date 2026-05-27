@@ -245,9 +245,9 @@ class EntityService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
-            const entitiesRaw = this.entities.map(e => e.getValuesSave()); // To get filter work we need extracted raw values
+            const entitiesRaw = this.entities.map(e => e.cloneValues()); // To get filter work we need extracted raw values
             let cursor = query.find<IEntity>(entitiesRaw);
 
             const count = query.find(entitiesRaw).count();

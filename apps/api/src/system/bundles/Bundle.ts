@@ -64,7 +64,7 @@ export default class Bundle extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IBundle {
-        return super.getValuesSave() as IBundle;
+    cloneValues(): IBundle {
+        return super.cloneValues() as IBundle;
     }
 }

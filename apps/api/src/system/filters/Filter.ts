@@ -36,8 +36,8 @@ export default class Filter extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IFilter {
-        const output = deepOmit(super.getValuesSave(), ["_hid"]) as IFilter;
+    cloneValues(): IFilter {
+        const output = deepOmit(super.cloneValues(), ["_hid"]) as IFilter;
 
         return {fields: {}, ...output};
     }

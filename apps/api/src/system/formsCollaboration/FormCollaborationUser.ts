@@ -94,7 +94,7 @@ export default class FormCollaborationUser extends SharedDocumentUser<IFormColla
         const userInCollaborators = newDocument.collaborators.find(u => u.user._hid === this.user._hid.toString());
         if (!userInCollaborators) {
             newDocument.collaborators.push({
-                user: this.user.getValuesSave(),
+                user: this.user.cloneValues(),
                 lastSeen: new Date(),
             });
         }

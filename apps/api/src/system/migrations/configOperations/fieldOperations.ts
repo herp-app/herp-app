@@ -43,7 +43,7 @@ export async function hasFieldChanges(ctx: ConfigOperationContext, params: IMigr
         for (const [key, value] of Object.entries(params)) {
             if (FIELD_EXCLUDE_KEYS.has(key)) continue;
             // Skip when disk has no value and param is falsy (default) —
-            // getValuesSave() includes defaults like protected:false that
+            // cloneValues() includes defaults like protected:false that
             // are not stored in the YAML config file.
             if (data[key] === undefined && !value) continue;
             if (!_.isEqual(data[key], value)) return true;

@@ -13,7 +13,7 @@ describe("Resolver", () => {
             const fakeHid = "Entity.aaaaaaaaaaaaaaaaaaaaaaaa";
             const fakeBC = {
                 _hid: fakeHid,
-                getValuesSave: () => ({ _hid: fakeHid, name: "fake" }),
+                cloneValues: () => ({ _hid: fakeHid, name: "fake" }),
                 values: { _hid: fakeHid, name: "fake" },
                 schema: { name: "Entity" } as any,
             };
@@ -24,8 +24,8 @@ describe("Resolver", () => {
 
         it("does not overwrite an existing cache entry on primeCache", async () => {
             const fakeHid = "Form.bbbbbbbbbbbbbbbbbbbbbbbb";
-            const first = { _hid: fakeHid, getValuesSave: () => ({}), values: {}, schema: { name: "Form" } as any };
-            const second = { _hid: fakeHid, getValuesSave: () => ({}), values: {}, schema: { name: "Form" } as any };
+            const first = { _hid: fakeHid, cloneValues: () => ({}), values: {}, schema: { name: "Form" } as any };
+            const second = { _hid: fakeHid, cloneValues: () => ({}), values: {}, schema: { name: "Form" } as any };
 
             await Resolver.primeCache(fakeHid, first as any);
             await Resolver.primeCache(fakeHid, second as any);
@@ -39,13 +39,13 @@ describe("Resolver", () => {
     describe("invalidate", () => {
         it("drops the cache entry so subsequent resolve has to refetch", async () => {
             const fakeHid = "View.cccccccccccccccccccccccc";
-            const first = { _hid: fakeHid, getValuesSave: () => ({}), values: {}, schema: { name: "View" } as any };
+            const first = { _hid: fakeHid, cloneValues: () => ({}), values: {}, schema: { name: "View" } as any };
             await Resolver.primeCache(fakeHid, first as any);
             expect(await Resolver.resolve("View", fakeHid)).toBe(first);
 
             Resolver.invalidate(fakeHid);
 
-            const second = { _hid: fakeHid, getValuesSave: () => ({}), values: {}, schema: { name: "View" } as any };
+            const second = { _hid: fakeHid, cloneValues: () => ({}), values: {}, schema: { name: "View" } as any };
             await Resolver.primeCache(fakeHid, second as any);
             expect(await Resolver.resolve("View", fakeHid)).toBe(second);
         });

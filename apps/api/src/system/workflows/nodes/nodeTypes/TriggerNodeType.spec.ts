@@ -123,7 +123,7 @@ describe.skip("Tests TriggerNodeType", () => {
         expect(parsed).toHaveProperty("fieldName");
         expect(parsed.fieldName).toBeInstanceOf(BaseCollection);
         expect(parsed.fieldName.schema.name).toBe("data");
-        expect(parsed.fieldName.getValuesSave()).toEqual(data.getValuesSave());
+        expect(parsed.fieldName.cloneValues()).toEqual(data.cloneValues());
 
     });
 

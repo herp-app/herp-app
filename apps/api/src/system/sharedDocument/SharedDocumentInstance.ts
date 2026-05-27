@@ -113,7 +113,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
     public setInitialDocument(values: IValues) {
         if (Object.keys(this._document).length <= 1) { // 1 because of _hid
-            this._document = this._schema.build(values).getValuesSave();
+            this._document = this._schema.build(values).cloneValues();
             this._version = 0;
 
             for (const [userId, doc] of this._users.entries()) {
@@ -182,9 +182,9 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
 
                 const doc = this._schema.build(documentToCheck, undefined, {validationMode: ValidationMode.update, strict: true});
 
-                const diff = jsonPatch.compare(this._document, doc.getValuesSave());
+                const diff = jsonPatch.compare(this._document, doc.cloneValues());
 
-                this._document = doc.getValuesSave();
+                this._document = doc.cloneValues();
 
                 this._patchHistory.push({
                     operations: diff,
@@ -225,7 +225,7 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
         
         if (alreadyPresentIndex < 0) {
             this._presence.push({
-               user: user.getValuesSave(),
+               user: user.cloneValues(),
                lastSeen: new Date(),
             });
 

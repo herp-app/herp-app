@@ -159,7 +159,7 @@ describe.skip("Tests FormCollaborationEventNode", () => {
         const node = new FormCollaborationEventNode(nodeConfiguration, job);
         node.scope = new Scope(null, null);
 
-        const output = await node.parseJobData(JSON.stringify({changed: userData.getValuesSave(), formId: {formId: "Form.6135e6083239bb6ee38142c8", collaborationId: "myCollaborationId"}}));
+        const output = await node.parseJobData(JSON.stringify({changed: userData.cloneValues(), formId: {formId: "Form.6135e6083239bb6ee38142c8", collaborationId: "myCollaborationId"}}));
 
         expect(output.changed).toBeInstanceOf(Content);
     });

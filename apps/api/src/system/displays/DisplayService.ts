@@ -158,7 +158,7 @@ class DisplayService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : {fields: {}, _hid: ""};
             const query = new Query(filter.fields);
 
             // _values now holds primitive hid strings — mingo's `$eq`

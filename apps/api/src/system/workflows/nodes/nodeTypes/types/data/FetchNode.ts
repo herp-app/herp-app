@@ -52,7 +52,7 @@ export default class FetchNode extends NodeType {
             await axios.get(configuration.url);
             return;
         }
-        const payload = input.data instanceof BaseCollection ? input.data.getValuesSave() : input.data;
+        const payload = input.data instanceof BaseCollection ? input.data.cloneValues() : input.data;
         await axios.post(configuration.url, {
             method: "POST",
             body: JSON.stringify(payload),

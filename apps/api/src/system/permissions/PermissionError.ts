@@ -6,7 +6,7 @@ export default class PermissionError extends SystemLogMessageError {
     private _permission: IPermission;
 
     constructor(permission: IPermission | Permission) {
-        const p = permission instanceof Permission ? permission.getValuesSave() : permission;
+        const p = permission instanceof Permission ? permission.cloneValues() : permission;
         const message = `You don't have the permission for ${p.label}`;
         super({
             message,

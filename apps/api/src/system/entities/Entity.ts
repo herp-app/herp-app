@@ -49,7 +49,7 @@ export default class Entity extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IEntity {
-        return super.getValuesSave() as IEntity;
+    cloneValues(): IEntity {
+        return super.cloneValues() as IEntity;
     }
 }

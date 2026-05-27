@@ -70,7 +70,7 @@ class DashboardResolver {
         if (Array.isArray(data.layouts)) {
             for (const [index, layout] of data.layouts.entries()) {
                 const link = await Resolver.resolve("Layout", layout.layout as string);
-                output.layouts[index].layout = link.getValuesSave();
+                output.layouts[index].layout = link.cloneValues();
             }
         }
 

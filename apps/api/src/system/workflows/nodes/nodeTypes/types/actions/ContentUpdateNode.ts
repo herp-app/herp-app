@@ -56,7 +56,7 @@ export default class ContentUpdateNode extends NodeType {
     
 
     public async process(input: { content: BaseCollection}, configuration: { entity: Hid<"Entity"> }) {
-        const values = input.content.getValuesSave().data as IContent;
+        const values = input.content.cloneValues().data as IContent;
         const entityBC = await Resolver.resolve("Entity", configuration.entity);
         const entity = entityBC.name;
         const bundle = (await Resolver.resolve("Bundle", entityBC.bundle)).name;

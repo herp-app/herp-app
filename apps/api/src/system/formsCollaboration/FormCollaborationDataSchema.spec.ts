@@ -9,12 +9,12 @@ describe("FormCollaborationDataSchema", () => {
         const schema = new FormCollaborationDataSchema();
         const values = schema.build({});
 
-        expect(_.omit(values.getValuesSave(), "_hid")).toEqual({
+        expect(_.omit(values.cloneValues(), "_hid")).toEqual({
             collaborators: [],
             initialContent: {},
             renderedFields: {},
         });
-        expect(values.getValuesSave()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
+        expect(values.cloneValues()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
     });
 
     it("should validate renderedFields", () => {
@@ -45,12 +45,12 @@ describe("FormCollaborationDataSchema", () => {
             renderedFields,
         });
 
-        expect(deepOmit(values.getValuesSave(), ["_hid"])).toEqual({
+        expect(deepOmit(values.cloneValues(), ["_hid"])).toEqual({
             collaborators: [],
             initialContent: {},
             renderedFields,
         });
-        expect(values.getValuesSave()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
+        expect(values.cloneValues()._hid.toString().startsWith("FormCollaborationData.")).toBeTruthy();
     });
 
     it("should validate renderedFields without field property", () => {
@@ -74,7 +74,7 @@ describe("FormCollaborationDataSchema", () => {
             renderedFields,
         });
 
-        expect(deepOmit(values.getValuesSave(), ["_hid"])).toEqual({
+        expect(deepOmit(values.cloneValues(), ["_hid"])).toEqual({
             collaborators: [],
             initialContent: {},
             renderedFields,
@@ -100,7 +100,7 @@ describe("FormCollaborationDataSchema", () => {
             { validationMode: ValidationMode.update }
         );
 
-        const result = values.getValuesSave().renderedFields as Record<string, any>;
+        const result = values.cloneValues().renderedFields as Record<string, any>;
         expect(result).toHaveProperty("title");
         expect(result.title.changed).toBe(true);
     });
@@ -121,7 +121,7 @@ describe("FormCollaborationDataSchema", () => {
 
         const values = schema.build({ collaborators });
 
-        const result = values.getValuesSave().collaborators as any[];
+        const result = values.cloneValues().collaborators as any[];
         expect(result).toHaveLength(1);
         expect(result[0].user).toEqual(collaborators[0].user);
         expect(result[0].lastSeen).toBeDefined();
@@ -133,6 +133,6 @@ describe("FormCollaborationDataSchema", () => {
 
         const values = schema.build({ initialContent });
 
-        expect(values.getValuesSave().initialContent).toEqual(initialContent);
+        expect(values.cloneValues().initialContent).toEqual(initialContent);
     });
 });

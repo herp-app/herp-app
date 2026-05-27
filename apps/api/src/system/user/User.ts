@@ -54,8 +54,8 @@ export default class User extends Content {
         return this._roles;
     }
 
-    getValuesSave(): IUser {
-        return super.getValuesSave() as IUser;
+    cloneValues(): IUser {
+        return super.cloneValues() as IUser;
     }
 
 }

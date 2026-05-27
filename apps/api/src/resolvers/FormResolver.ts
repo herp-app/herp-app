@@ -82,7 +82,7 @@ class FormResolver {
          // Populate Layouts
          for (const [index, layout] of data.layouts.entries()) {
             const link = await Resolver.resolve("Layout", layout.layout as string);
-            output.layouts[index].layout = link.getValuesSave();
+            output.layouts[index].layout = link.cloneValues();
         }
 
         return output;
@@ -150,7 +150,7 @@ class FormResolver {
         if (form.entity) {
             output =  await this._populate({data: form});
         } else {
-            output = form.getValuesSave();
+            output = form.cloneValues();
         }
 
         return permissionReadChecker.applyPermissionOnContent(output);

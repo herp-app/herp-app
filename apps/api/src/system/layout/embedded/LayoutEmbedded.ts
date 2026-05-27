@@ -56,7 +56,7 @@ export default class LayoutEmbedded extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): ILayoutEmbedded {
-        return super.getValuesSave() as ILayoutEmbedded;
+    cloneValues(): ILayoutEmbedded {
+        return super.cloneValues() as ILayoutEmbedded;
     }
 }

@@ -57,7 +57,7 @@ export default class View extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IView {
-        return super.getValuesSave() as IView;
+    cloneValues(): IView {
+        return super.cloneValues() as IView;
     }
 }

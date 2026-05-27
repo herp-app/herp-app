@@ -113,8 +113,8 @@ export default class Job extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IJob {
-        return super.getValuesSave() as IJob;
+    cloneValues(): IJob {
+        return super.cloneValues() as IJob;
     }
 
     private async _saveJob() {

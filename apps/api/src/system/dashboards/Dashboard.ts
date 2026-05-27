@@ -46,7 +46,7 @@ export default class Dashboard extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IDashboard {
-        return super.getValuesSave() as IDashboard;
+    cloneValues(): IDashboard {
+        return super.cloneValues() as IDashboard;
     }
 }

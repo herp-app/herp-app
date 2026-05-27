@@ -51,7 +51,7 @@ describe("Testing FilterSchema", () => {
         expect(() => {
             filterSchema.build(filterToBuild);
         }).not.toThrow();
-        expect(filterSchema.build(filterToBuild).getValuesSave()).toEqual(filterToBuild);
+        expect(filterSchema.build(filterToBuild).cloneValues()).toEqual(filterToBuild);
     });
 
 

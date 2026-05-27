@@ -139,11 +139,14 @@ export default class FieldDocument extends Field implements IFieldWithSubFields 
 
         // After the Hid-string refactor, `values.fields` stays as a flat
         // record of hid strings — no need to rewrap into ReferenceValue.
+        // Only normalize actual string-likes; leave embedded IField
+        // objects and null/undefined untouched (the old code coerced
+        // those via `String()` which produced the literal "null" /
+        // "undefined" strings).
         for (const [fieldName, id] of Object.entries(this.values.fields)) {
-            if (id != null && typeof id !== "string" && !(id instanceof String)) {
-                continue;
+            if (typeof id === "string" || id instanceof String) {
+                this.values.fields[fieldName] = String(id);
             }
-            this.values.fields[fieldName] = String(id);
         }
     }
 

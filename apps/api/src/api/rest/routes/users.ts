@@ -122,7 +122,7 @@ export function routeUsers(fastify: FastifyInstance) {
         
         handler: async function (request, reply) {
             reply.status(200).send({
-                user: request.User.getValuesSave(),
+                user: request.User.cloneValues(),
             });
         }
     });

@@ -41,7 +41,7 @@ describe("MicroserviceSchema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Microservice);
-        expect(data.getValuesSave()).toMatchObject({
+        expect(data.cloneValues()).toMatchObject({
             ...values,
             _hid: "Microservice.5e464570b8bb5fe826741c97",
         });

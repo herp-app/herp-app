@@ -32,7 +32,7 @@ describe("MenuSchema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Menu);
-        expect(data.getValuesSave()).toMatchObject({
+        expect(data.cloneValues()).toMatchObject({
             ...values,
             _hid: "Menu.5e464570b8bb5fe826741c97",
         });

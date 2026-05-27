@@ -88,11 +88,11 @@ it("", () => {
 //             content: ConfigurationGenerator.fields.fieldString(),
 //         }).build({content: "Hello World"});
         
-//         test.mocks.FormCollaborationResolver.getValues.mockReturnValue({...content.getValuesSave(), content: "Hello"});
+//         test.mocks.FormCollaborationResolver.getValues.mockReturnValue({...content.cloneValues(), content: "Hello"});
 
 //         const unchanged = new Schema("content").load({
 //             content: ConfigurationGenerator.fields.fieldString(),
-//         }).build({...content.getValuesSave(), content: "Hello"});
+//         }).build({...content.cloneValues(), content: "Hello"});
 
 //         const collaborationId = new Schema("collaborationId").load({
 //             collaborationId: ConfigurationGenerator.fields.fieldString(),
@@ -110,7 +110,7 @@ it("", () => {
 
 //         expect(processSpy).toHaveBeenCalled();
 //         setTimeout(() => {
-//             expect(test.mocks.FormCollaborationResolver.setValue).toHaveBeenCalledWith("customCollaborationId", content.getValuesSave(), "Pumuckl", false);
+//             expect(test.mocks.FormCollaborationResolver.setValue).toHaveBeenCalledWith("customCollaborationId", content.cloneValues(), "Pumuckl", false);
 //             done();
 //         }, 100);
 //     });
@@ -120,11 +120,11 @@ it("", () => {
 //             content: ConfigurationGenerator.fields.fieldString(),
 //         }).build({content: "Hello World"});
         
-//         test.mocks.FormCollaborationResolver.getValues.mockReturnValue({...content.getValuesSave(), content: "Hello Folks!"});
+//         test.mocks.FormCollaborationResolver.getValues.mockReturnValue({...content.cloneValues(), content: "Hello Folks!"});
 
 //         const unchanged = new Schema("content").load({
 //             content: ConfigurationGenerator.fields.fieldString(),
-//         }).build({...content.getValuesSave(), content: "Hello"});
+//         }).build({...content.cloneValues(), content: "Hello"});
 
 //         const collaborationId = new Schema("collaborationId").load({
 //             collaborationId: ConfigurationGenerator.fields.fieldString(),

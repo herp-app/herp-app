@@ -277,7 +277,7 @@ class ViewResolver {
         ).hasAccess();
 
         const contentToUpdate = await ContentService.getInstance().getByHerpId(update._hid);
-        const initialContent = contentToUpdate.getValuesSave();
+        const initialContent = contentToUpdate.cloneValues();
         const contentSchema = ContentService.getInstance().getContentSchemaByName(bundleOfEntity.name, entityOfView.name);
 
 
@@ -300,13 +300,13 @@ class ViewResolver {
         });
         if (contentWithParkingIndex.length > 0) {
             for (const toUpdate of contentWithParkingIndex.data) {
-                const weightField = (await Resolver.resolve("BaseCollection", (entityOfView.fields as Record<string, string>)[indexKey])).getValuesSave();
+                const weightField = (await Resolver.resolve("BaseCollection", (entityOfView.fields as Record<string, string>)[indexKey])).cloneValues();
                 if (isOfType<IFieldNumber>(weightField, "fieldType", "number") && typeof weightField.defaultValue === "string") {
                     const expressions = parse(weightField.defaultValue);
                     const indexExpr = expressions.find(e => e.type === 'index');
                     if (!indexExpr || indexExpr.type !== 'index') continue;
                     const newIndex = IndexProvider.indexUp(indexExpr.indexName);
-                    const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.getValuesSave());
+                    const updateParkingContent = contentSchema.build({[indexKey]: newIndex.value}, toUpdate.cloneValues());
                     await ContentService.getInstance().update(updateParkingContent._hid.toString(), updateParkingContent);   
                 }
                 // here could be implemented an alternative approach to reset the parking index when index resolution is not working.
@@ -352,7 +352,7 @@ class ViewResolver {
             });
     
             for (const content of contentBetween.data) {
-                const contentRaw = content.getValuesSave();
+                const contentRaw = content.cloneValues();
                 const cardBetweenToChange = contentSchema.build({
                     [indexKey]: Number(contentRaw[indexKey]) + direction,
                 }, contentRaw);
@@ -371,7 +371,7 @@ class ViewResolver {
             payload: {content: updateContent._hid.toString()},
         });
 
-        return contentToReturn.getValuesSave();
+        return contentToReturn.cloneValues();
     }
 
     /**

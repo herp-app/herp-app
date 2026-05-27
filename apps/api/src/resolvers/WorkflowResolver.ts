@@ -89,7 +89,7 @@ class WorkflowResolver {
         PermissionService.getInstance().checkPermission(permissionRead, roles);
 
         const workflows = WorkflowService.getInstance().getWorkflows({filter, limit, skip, sort});
-        const workflowsList = workflows.data.map(item => item.getValuesSave());
+        const workflowsList = workflows.data.map(item => item.cloneValues());
         return {
             data: workflowsList,
             length: workflows.length,

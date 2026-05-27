@@ -58,7 +58,7 @@ export default class FieldWidget extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IFieldWidget {
-        return super.getValuesSave() as IFieldWidget;
+    cloneValues(): IFieldWidget {
+        return super.cloneValues() as IFieldWidget;
     }
 }

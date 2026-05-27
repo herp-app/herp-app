@@ -128,11 +128,11 @@ class DashboardService {
                 sort: args.sort,
                 filter: args.filter,
             });
-            const filter = queryParams.filter instanceof Filter ? queryParams.filter.getValuesSave() : {fields: {}, _hid: ""};
+            const filter = queryParams.filter instanceof Filter ? queryParams.filter.cloneValues() : {fields: {}, _hid: ""};
             let query = new Query(filter.fields);
 
             // Same ReferenceValue serialization pattern as DisplayService.getDisplays — query against raw values so $eq compares against strings.
-            const dashboardsRaw = this._dashboards.map(d => d.getValuesSave()) as IDashboard[];
+            const dashboardsRaw = this._dashboards.map(d => d.cloneValues()) as IDashboard[];
             let cursor = query.find<IDashboard>(dashboardsRaw);
             const count = query.find(dashboardsRaw).count();
 

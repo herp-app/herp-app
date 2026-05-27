@@ -229,7 +229,7 @@ export default class FormCollaborationDataSchema extends Schema {
             for (const [path, value] of Object.entries(data.renderedFields)) {
                 try {
                     const fieldState = this._renderedFieldsSchema.build(value, undefined, {keepEmptyValues: true, validationMode: options?.validationMode});
-                    fieldsValues.renderedFields[path] = fieldState.getValuesSave() as unknown as IFormFieldState;
+                    fieldsValues.renderedFields[path] = fieldState.cloneValues() as unknown as IFormFieldState;
                 } catch (e) {
                     console.log("Validation error", e);
                 }

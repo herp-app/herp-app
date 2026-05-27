@@ -156,7 +156,7 @@ export default class PermissionChecker {
      * Tells access strict based on a given content
      */
     public hasAccessStrict(content: IValues | BaseCollection) {
-        const c = isOfType<BaseCollection>(content, "getValuesSave") ? content.getValuesSave() : content;
+        const c = isOfType<BaseCollection>(content, "cloneValues") ? content.cloneValues() : content;
 
         let access = false;
 
@@ -215,7 +215,7 @@ export default class PermissionChecker {
      * @param roles 
      */
     public getNotPermittedFieldPaths(content: IValues | BaseCollection, args?: {populate: Populate}): FieldPath[] {
-        const c = isOfType<BaseCollection>(content, "getValuesSave") ? content.getValuesSave() : content;
+        const c = isOfType<BaseCollection>(content, "cloneValues") ? content.cloneValues() : content;
         let paths: FieldPath[] = [];
 
         // Add general disallow from schema when no permission
@@ -287,7 +287,7 @@ export default class PermissionChecker {
                     field.fieldType === "reference" &&
                     _.has(c, fieldPath)
                 ) {
-                    const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.getValuesSave(), schema: field.reference.type, actions: ["read"]}); // Populated content only needs read permission
+                    const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: field.reference.type, actions: ["read"]}); // Populated content only needs read permission
                     const childChecker = new PermissionChecker(newPermissionToCheck, this._roles);
                     
                     if (!childChecker.hasAccess()) {
@@ -314,7 +314,7 @@ export default class PermissionChecker {
 
                     const referenceType = isOfType<IValues>(childContent, "_hid") && childContent._hid ? childContent._hid.toString().split(".")[0] : childContent;
 
-                    const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.getValuesSave(), schema: referenceType});
+                    const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: referenceType});
                     const childChecker = new PermissionChecker(newPermissionToCheck, this._roles);
                     
                     if (!childChecker.hasAccess()) {
@@ -343,7 +343,7 @@ export default class PermissionChecker {
      * @returns 
      */
     public applyPermissionOnContent<T extends IValues, U extends BaseCollection>(content: T | U, args?: {populate: Populate}): Partial<T> {
-        const c = typeof content.getValuesSave === "function" ? content.getValuesSave() : content;
+        const c = typeof content.cloneValues === "function" ? content.cloneValues() : content;
 
         if (!this.hasAccessStrict(content)) {
             return {} as T;

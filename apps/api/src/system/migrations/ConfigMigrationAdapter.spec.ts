@@ -698,7 +698,7 @@ describe('ConfigMigrationAdapter', () => {
                     fieldType: 'string',
                     label: 'title',
                     _hid: TEST_FIELD_HID,
-                    // These come from getValuesSave() but are not in the YAML config
+                    // These come from cloneValues() but are not in the YAML config
                     protected: false,
                     forbidden: false,
                     unique: false,

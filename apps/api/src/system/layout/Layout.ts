@@ -60,7 +60,7 @@ export default class Layout extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): ILayout {
-        return super.getValuesSave() as ILayout;
+    cloneValues(): ILayout {
+        return super.cloneValues() as ILayout;
     }
 }

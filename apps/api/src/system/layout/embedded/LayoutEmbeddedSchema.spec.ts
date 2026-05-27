@@ -29,7 +29,7 @@ describe("LayoutEmbeddedSchema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(LayoutEmbedded);
-        expect(data.getValuesSave()).toMatchObject({
+        expect(data.cloneValues()).toMatchObject({
             ...values,
             _hid: "LayoutEmbedded.5e464570b8bb5fe826741c97",
         });

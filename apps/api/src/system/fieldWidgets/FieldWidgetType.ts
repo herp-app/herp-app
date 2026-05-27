@@ -68,7 +68,7 @@ export default class FieldWidgetType extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IFieldWidgetType {
-        return super.getValuesSave() as IFieldWidgetType;
+    cloneValues(): IFieldWidgetType {
+        return super.cloneValues() as IFieldWidgetType;
     }
 }

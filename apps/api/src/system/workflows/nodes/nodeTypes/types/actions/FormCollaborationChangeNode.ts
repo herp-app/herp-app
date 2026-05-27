@@ -71,9 +71,9 @@ export default class FormCollaborationChangeNode extends NodeType {
     
 
     public async process(input: { content: BaseCollection, collaborationId: BaseCollection, unchanged: BaseCollection }, configuration: { formId: string }) {
-        const collaborationId: string = input.collaborationId.getValuesSave().collaborationId as string;
-        const values = input.content.getValuesSave() as IValues;
-        const unchanged = deepOmit(input.unchanged.getValuesSave(), ["_id", "_hid"]);
+        const collaborationId: string = input.collaborationId.cloneValues().collaborationId as string;
+        const values = input.content.cloneValues() as IValues;
+        const unchanged = deepOmit(input.unchanged.cloneValues(), ["_id", "_hid"]);
 
        try {
         //    const user = await this._job.createdBy.getPopulatedData();

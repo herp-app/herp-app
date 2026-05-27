@@ -140,7 +140,7 @@ export default abstract class NodeType {
     private _validateData(port: string, data: BaseCollection): boolean {
         const schema = new Schema('NodeInput').load(this.metaData.staticInputs);
         try {
-            schema.build(data.getValuesSave());
+            schema.build(data.cloneValues());
             return true;
         } catch (error) {
             this.logError(`${this.metaData.name} | Error on Port: ${port} \n ${error}`);

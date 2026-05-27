@@ -366,7 +366,7 @@ describe.skip("Tests NodeType", () => {
             expect(node.isDone).toBeTruthy();
             const outputData = node.getOutputData("text");
             expect(outputData).toBeInstanceOf(BaseCollection);
-            expect(outputData.getValuesSave().text).toEqual("Hello from the other node");
+            expect(outputData.cloneValues().text).toEqual("Hello from the other node");
             done();
         }, 100);
     });

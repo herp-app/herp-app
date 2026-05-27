@@ -60,7 +60,7 @@ export default class Microservice extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IMicroservice {
-        return super.getValuesSave() as IMicroservice;
+    cloneValues(): IMicroservice {
+        return super.cloneValues() as IMicroservice;
     }
 }

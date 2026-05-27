@@ -162,16 +162,42 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
 
         // Validate the data with the schema
         const validation = getSchemaValidation(schema, {mode: formConfiguration?.mode});
+        // eslint-disable-next-line no-console
+        console.log("[SAVE DBG] before yup.validate", {
+            schemaKeys: Object.keys(schema ?? {}),
+            toSaveKeys: Object.keys(toSave ?? {}),
+            toSavePreview: (() => { try { return JSON.stringify(toSave).slice(0, 800); } catch { return "<unstringifiable>"; } })(),
+            hasOnSubmit: !!onSubmit,
+            formMode: formConfiguration?.mode,
+        });
         validation.validate(toSave).then(valid => {
-            if (onSubmit) {
-                onSubmit(valid as IValues, dispatch).then(() => {
-                    if (callback) callback(true);
-                }).catch((e) => {
-                    if (callback) callback(false);
-                    console.log("Error in Form validation", e);
-                });
+            // eslint-disable-next-line no-console
+            console.log("[SAVE DBG] yup PASSED", {
+                hasOnSubmit: !!onSubmit,
+                validKeys: Object.keys(valid ?? {}),
+            });
+            if (!onSubmit) {
+                // eslint-disable-next-line no-console
+                console.warn("[SAVE DBG] no onSubmit wired → callback never fires, button hangs");
+                return;
             }
+            onSubmit(valid as IValues, dispatch).then(() => {
+                if (callback) callback(true);
+            }).catch((e) => {
+                if (callback) callback(false);
+                // eslint-disable-next-line no-console
+                console.log("[SAVE DBG] onSubmit rejected", e);
+            });
         }).catch(error => {
+            // eslint-disable-next-line no-console
+            console.log("[SAVE DBG] yup FAILED", {
+                name: error?.name,
+                type: error?.type,
+                path: error?.path,
+                message: error?.message,
+                inner: Array.isArray(error?.inner) ? error.inner.map((e: any) => ({ path: e.path, type: e.type, message: e.message })) : undefined,
+                value: (() => { try { return JSON.stringify(error?.value).slice(0, 400); } catch { return "<unstringifiable>"; } })(),
+            });
             const path = _.toPath(error.path);
             formActions.touched(path);
             formActions.setError(path, error.message);

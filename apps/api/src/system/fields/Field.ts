@@ -214,8 +214,8 @@ export default abstract class Field extends BaseCollection {
         };
     }
 
-    getValuesSave(): IField {
-        return super.getValuesSave() as IField;
+    cloneValues(): IField {
+        return super.cloneValues() as IField;
     }
 
 }

@@ -53,8 +53,8 @@ export default class NodeConfiguration<Cnf extends IValues = IValues, Inp extend
         return this._schema;
     }
 
-    getValuesSave(): INodeConfiguration<Cnf, Inp> {
-        return super.getValuesSave() as INodeConfiguration<Cnf, Inp>;
+    cloneValues(): INodeConfiguration<Cnf, Inp> {
+        return super.cloneValues() as INodeConfiguration<Cnf, Inp>;
     }
 
     /**

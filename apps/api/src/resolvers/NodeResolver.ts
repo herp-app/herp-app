@@ -89,7 +89,7 @@ class NodeResolver {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionRead, roles);
         
-        return NodeTypeService.getInstance().getNodeTypeMetaById(id)?.getValuesSave() as INodeTypeMeta;
+        return NodeTypeService.getInstance().getNodeTypeMetaById(id)?.cloneValues() as INodeTypeMeta;
     }
 
     /**
@@ -105,7 +105,7 @@ class NodeResolver {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionRead, roles);
 
-        return NodeTypeService.getInstance().getNodeTypeByCategory(type)?.map((node) => node.getValuesSave() as INodeTypeMeta);
+        return NodeTypeService.getInstance().getNodeTypeByCategory(type)?.map((node) => node.cloneValues() as INodeTypeMeta);
     }
 } 
 

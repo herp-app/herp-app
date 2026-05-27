@@ -119,7 +119,7 @@ class PersonaResolver {
                 continue;
             }
             
-            data.push(item.getValuesSave());
+            data.push(item.cloneValues());
         }
         
         return {

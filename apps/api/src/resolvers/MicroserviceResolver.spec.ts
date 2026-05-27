@@ -71,7 +71,7 @@ describe('Test MicroserviceResolver', () => {
             ]));
             const registerMicroserviceMock = jest.spyOn(MicroserviceService.getInstance(), 'registerMicroservice');
             //@ts-ignore
-            registerMicroserviceMock.mockReturnValue(Promise.resolve({getValuesSave: jest.fn()}));
+            registerMicroserviceMock.mockReturnValue(Promise.resolve({cloneValues: jest.fn()}));
 
             // Act
             await MicroserviceResolver.getInstance().registerMicroservice(

@@ -126,7 +126,7 @@ class MicroserviceResolver {
      */
     public async registerMicroservice(microserviceConfiguration: IMicroservice, user: User) {
         const registeredMicroservice = await MicroserviceService.getInstance().registerMicroservice(microserviceConfiguration);
-        return registeredMicroservice.getValuesSave();
+        return registeredMicroservice.cloneValues();
     }
 
     /**

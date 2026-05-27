@@ -945,7 +945,7 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // Letzter Aufruf sollte eine Presence-Liste OHNE user1 haben
             const lastCall = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0];
-            const user1InPresence = lastCall.find((p: any) => p.user._hid === user1.getValuesSave()._hid);
+            const user1InPresence = lastCall.find((p: any) => p.user._hid === user1.cloneValues()._hid);
             expect(user1InPresence).toBeUndefined();
         });
 
@@ -1789,7 +1789,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             expect(presenceCb).toHaveBeenCalledTimes(1);
             const presenceList = presenceCb.mock.calls[0][0];
             expect(presenceList).toHaveLength(1);
-            expect(presenceList[0].user._hid).toBe(user1.getValuesSave()._hid);
+            expect(presenceList[0].user._hid).toBe(user1.cloneValues()._hid);
         });
 
 
@@ -1851,8 +1851,8 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             // Presence enthält die richtigen User-Daten
             const hids = sharedDocument.presence.map(p => p.user._hid);
-            expect(hids).toContain(user1.getValuesSave()._hid);
-            expect(hids).toContain(user2.getValuesSave()._hid);
+            expect(hids).toContain(user1.cloneValues()._hid);
+            expect(hids).toContain(user2.cloneValues()._hid);
         });
 
 
@@ -1875,7 +1875,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             // Der Namespace kann jetzt room.presence nutzen um die aktuelle Liste zu senden
             const currentPresence = sharedDocument.presence;
             expect(currentPresence).toHaveLength(1);
-            expect(currentPresence[0].user._hid).toBe(user1.getValuesSave()._hid);
+            expect(currentPresence[0].user._hid).toBe(user1.cloneValues()._hid);
             expect(currentPresence[0].lastSeen).toBeInstanceOf(Date);
         });
 
@@ -1962,7 +1962,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             expect(presenceCb2).toHaveBeenCalled();
             const lastCall = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0];
             expect(lastCall).toHaveLength(1);
-            expect(lastCall[0].user._hid).toBe(user2.getValuesSave()._hid);
+            expect(lastCall[0].user._hid).toBe(user2.cloneValues()._hid);
 
             // Presence getter auch aktuell
             expect(sharedDocument.presence).toHaveLength(1);

@@ -143,7 +143,7 @@ describe("LayoutSchema Tests", () => {
     it("should build valid data", async () => {
         const data = schema.build(smallLayout);
         expect(data).toBeInstanceOf(Layout);
-        expect(data.getValuesSave()).toMatchObject({
+        expect(data.cloneValues()).toMatchObject({
             ...smallLayout,
             _hid: "Layout.5e464570b8bb5fe826741c97",
         });
@@ -160,7 +160,7 @@ describe("LayoutSchema Tests", () => {
     it("should build nested complex layout", async () => {
         const data = schema.build(bigLayout);
         expect(data).toBeInstanceOf(Layout);
-        expect(data.getValuesSave()).toMatchObject({
+        expect(data.cloneValues()).toMatchObject({
             ...bigLayout,
             _hid: "Layout.5e464570b8bb5fe826741c97",
         });
@@ -169,7 +169,7 @@ describe("LayoutSchema Tests", () => {
     it("should update a layout correctly", async () => {
         const data = schema.build(bigLayout, smallLayout);
         expect(data).toBeInstanceOf(Layout);
-        expect(data.getValuesSave()).toMatchObject({
+        expect(data.cloneValues()).toMatchObject({
             ...bigLayout,
             _hid: "Layout.5e464570b8bb5fe826741c97",
         });
@@ -179,7 +179,7 @@ describe("LayoutSchema Tests", () => {
         const data = schema.build(smallLayout);
         const data2 = data.schema.build(bigLayout);
         expect(data2).toBeInstanceOf(Layout);
-        expect(data2.getValuesSave()).toMatchObject({
+        expect(data2.cloneValues()).toMatchObject({
             ...bigLayout,
             _hid: "Layout.5e464570b8bb5fe826741c97",
         });

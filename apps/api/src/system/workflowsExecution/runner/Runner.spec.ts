@@ -20,7 +20,7 @@ jest.unstable_mockModule('../job/Job', () => {
         return {
           logError: jest.fn(),
           log: jest.fn(),
-          getValuesSave: jest.fn(),
+          cloneValues: jest.fn(),
           setStatus: jobSetStatusSpy,
           status: "running",
         };

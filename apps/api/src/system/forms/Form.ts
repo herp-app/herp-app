@@ -53,7 +53,7 @@ export default class Form extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IForm {
-        return super.getValuesSave() as IForm;
+    cloneValues(): IForm {
+        return super.cloneValues() as IForm;
     }
 }

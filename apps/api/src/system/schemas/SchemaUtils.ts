@@ -219,7 +219,7 @@ async function resolveReference(hid: string): Promise<BaseCollection | undefined
 
 export async function populateByPath (props: {populate: string[], data: BaseCollection, validationOptions?: ISchemaValidationOptions}): Promise<IValues> {
     const {populate, data, validationOptions} = props;
-    let output: IValues = data.getValuesSave();
+    let output: IValues = data.cloneValues();
 
     // populateByPath is explicitly asked to resolve specific paths, so
     // the schema-driven gate doesn't apply here — the caller is the
@@ -235,7 +235,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                             populationJobs.push(
                                 resolveReference(referenceValue).then(async (populatedData) => {
                                     if (!populatedData) return;
-                                    let output2 = populatedData.getValuesSave();
+                                    let output2 = populatedData.cloneValues();
 
                                     // extract all paths that contains this path. This paths are siblings of the current path and need to run a separate population
                                     const subPopulationPath = populate.filter(pathItem => pathItem.startsWith(pathToPopulate) && pathItem !== pathToPopulate);
@@ -281,7 +281,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
  export async function populateByLevel(props: {maxLevel?: number, data: BaseCollection, exclude?: Array<FieldPath>, noFieldWidgets?: boolean, validationOptions?:  ISchemaValidationOptions}): Promise<IValues> {
     const {maxLevel, data, exclude, noFieldWidgets, validationOptions} = props;
 
-    let output: IValues = data.getValuesSave();
+    let output: IValues = data.cloneValues();
     const exclusions = exclude ? exclude.map(paths => paths.join(".")) : [];
 
     const runValue = async (
@@ -303,7 +303,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
             if (isHidString(hid)) {
                 const populated = await resolveReference(hid);
                 if (populated) {
-                    _.set(output, path, populated.getValuesSave());
+                    _.set(output, path, populated.cloneValues());
                     if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
                         await runValuesObject(populated.values, populated.schema, path, level + 1);
                     }
@@ -327,7 +327,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                     if (!isHidString(hid)) continue;
                     const populated = await resolveReference(hid);
                     if (populated) {
-                        _.set(output, [...path, String(i)], populated.getValuesSave());
+                        _.set(output, [...path, String(i)], populated.cloneValues());
                         if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
                             await runValuesObject(populated.values, populated.schema, [...path, String(i)], level + 1);
                         }
@@ -367,7 +367,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
         if (isOfType<IField>(values, "defaultInputWidget") && values.defaultInputWidget) {
             try {
                 const widget = await Resolver.resolve("FieldWidget", values.defaultInputWidget as string);
-                const widgetValues = widget.getValuesSave();
+                const widgetValues = widget.cloneValues();
                 const widgetType = await Resolver.resolve("FieldWidgetType", widget.widgetType as string);
                 const forFieldsOf = String(widgetType.forFieldsOf ?? "");
                 if (!widgetValues.forField && fieldHid.startsWith(forFieldsOf) || widgetValues.forField === fieldHid) {
@@ -380,7 +380,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
         if (isOfType<IField>(values, "defaultDisplayWidget") && values.defaultDisplayWidget) {
             try {
                 const widget = await Resolver.resolve("FieldWidget", values.defaultDisplayWidget as string);
-                const widgetValues = widget.getValuesSave();
+                const widgetValues = widget.cloneValues();
                 const widgetType = await Resolver.resolve("FieldWidgetType", widget.widgetType as string);
                 const forFieldsOf = String(widgetType.forFieldsOf ?? "");
                 if (!widgetValues.forField && fieldHid.startsWith(forFieldsOf) || widgetValues.forField === fieldHid) {
@@ -428,7 +428,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
             if (typeof items === "string" && isHidString(items)) {
                 const populated = await resolveReference(items);
                 if (populated) {
-                    _.set(output, [...path, "items"], populated.getValuesSave());
+                    _.set(output, [...path, "items"], populated.cloneValues());
                     if (canRecurse) {
                         await runValuesObject(populated.values, populated.schema, [...path, "items"], level + 1);
                     }
@@ -443,7 +443,7 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                     if (typeof val !== "string" || !isHidString(val)) continue;
                     const populated = await resolveReference(val);
                     if (!populated) continue;
-                    _.set(output, [...path, "fields", key], populated.getValuesSave());
+                    _.set(output, [...path, "fields", key], populated.cloneValues());
                     if (canRecurse) {
                         await runValuesObject(populated.values, populated.schema, [...path, "fields", key], level + 1);
                     }
@@ -466,7 +466,7 @@ export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
         if (field.defaultInputWidget && typeof field.defaultInputWidget === "string") {
             try {
                 const widget = await Resolver.resolve("FieldWidget", field.defaultInputWidget);
-                (field as any).defaultInputWidget = widget.getValuesSave();
+                (field as any).defaultInputWidget = widget.cloneValues();
             } catch (e) {
                 console.warn(`[populateSchemaWidgets] Failed to resolve defaultInputWidget "${field.defaultInputWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
             }
@@ -474,7 +474,7 @@ export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
         if (field.defaultDisplayWidget && typeof field.defaultDisplayWidget === "string") {
             try {
                 const widget = await Resolver.resolve("FieldWidget", field.defaultDisplayWidget);
-                (field as any).defaultDisplayWidget = widget.getValuesSave();
+                (field as any).defaultDisplayWidget = widget.cloneValues();
             } catch (e) {
                 console.warn(`[populateSchemaWidgets] Failed to resolve defaultDisplayWidget "${field.defaultDisplayWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
             }

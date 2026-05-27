@@ -610,7 +610,7 @@ describe("FormCollaborationResolver", () => {
 //                 {
 //                     user: user1,
 //                     formId: form._hid,
-//                     initialContent: user1.getValuesSave(),
+//                     initialContent: user1.cloneValues(),
 //                 }
 //                 );
 //         });
@@ -625,7 +625,7 @@ describe("FormCollaborationResolver", () => {
 //                 user1,
 //             );
 //             expect(changed).toEqual({
-//                 ...user1.getValuesSave(),
+//                 ...user1.cloneValues(),
 //                 email: "changed@example.com",
 //             });
 //         });
@@ -666,14 +666,14 @@ describe("FormCollaborationResolver", () => {
 //                 {
 //                     user: user1,
 //                     formId: form._hid,
-//                     initialContent: user1.getValuesSave(),
+//                     initialContent: user1.cloneValues(),
 //                 }
 //                 );
 //         });
 
 //         it("should get all values with overall permission rights", async () => {
 //             const data = await FormCollaborationResolver.getInstance().getValues(collaborationId,  user1);
-//             expect(data).toEqual(user1.getValuesSave());
+//             expect(data).toEqual(user1.cloneValues());
 //         });
 
 //         it("should get partial values with partial permission rights", async () => {
@@ -684,7 +684,7 @@ describe("FormCollaborationResolver", () => {
 //             ]));
 
 //             const data = await FormCollaborationResolver.getInstance().getValues(collaborationId,  user2);
-//             let expectedResult = user1.getValuesSave();
+//             let expectedResult = user1.cloneValues();
 //             delete expectedResult.language;
 //             delete expectedResult.password;
 

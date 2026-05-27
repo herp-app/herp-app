@@ -93,7 +93,7 @@ describe.skip("Tests FetchNode", () => {
 
         expect(processSpy).toHaveBeenCalled();
         setTimeout(() => {
-            expect(axiosMock).toHaveBeenCalledWith("http://localhost/endpoint", {body: JSON.stringify(content.getValuesSave()), method: "POST"});
+            expect(axiosMock).toHaveBeenCalledWith("http://localhost/endpoint", {body: JSON.stringify(content.cloneValues()), method: "POST"});
             done();
         }, 100);
     });

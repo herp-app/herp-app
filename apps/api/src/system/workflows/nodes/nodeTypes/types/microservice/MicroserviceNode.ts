@@ -64,7 +64,7 @@ export default class MicroserviceNode extends NodeType {
         // const endpoint = microservice.endpoints.find(item => item._hid.toString() === this.nodeConfiguration.configuration.endpointId);
 
         // const newMetaData = {
-        //     ...(this.metaData.getValuesSave() as INodeTypeMeta),
+        //     ...(this.metaData.cloneValues() as INodeTypeMeta),
         // } as INodeTypeMeta;
 
         // // Set inputs and outputs based on the endpoints configuration!
@@ -76,7 +76,7 @@ export default class MicroserviceNode extends NodeType {
         //     newMetaData.outputs = endpoint.outputs;
         // }
 
-        // this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
+        // this.metaData = this.metaData.schema.build(newMetaData, this.metaData.cloneValues());
     }
 
 
@@ -87,14 +87,14 @@ export default class MicroserviceNode extends NodeType {
 
         // let postData: {[key: string]: IValues} = {};
         // for (const [port, data] of Object.entries(input)) {
-        //     postData[port] = data.getValuesSave();
+        //     postData[port] = data.cloneValues();
         // }
 
         // // add configuration to post data
         // if (endpoint.configuration) {
         //     const configurationSchema = new Schema("configuration").load(endpoint.configuration);
         //     const configurationBaseCollection = configurationSchema.build(configuration.configuration);
-        //     postData.configuration = configurationBaseCollection.getValuesSave();
+        //     postData.configuration = configurationBaseCollection.cloneValues();
         // }
 
         // const result = await axios.post(

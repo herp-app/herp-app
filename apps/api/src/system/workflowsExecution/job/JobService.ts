@@ -80,8 +80,8 @@ class JobService {
      * @memberof JobService
      */
     public async updateJob(job: Job): Promise<Job> {
-        const changedJobData: IJob = {...job.getValuesSave(), updatedAt: new Date()};
-        const changedJob = job.schema.build(changedJobData, job.getValuesSave());
+        const changedJobData: IJob = {...job.cloneValues(), updatedAt: new Date()};
+        const changedJob = job.schema.build(changedJobData, job.cloneValues());
         await MongoAdapter.getInstance().updateDocumentById(this._collectionName, job._hid.toString(), changedJob);
         return changedJob;
     }

@@ -29,7 +29,7 @@ export default class FieldWidgetSchema extends Schema {
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
         this.setField("forField", 
             new FieldReferenceMultiple({
-                ...FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "field")).getValuesSave() as IFieldReferenceMultiple,
+                ...FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "field")).cloneValues() as IFieldReferenceMultiple,
                 optional: true,
             })
         );

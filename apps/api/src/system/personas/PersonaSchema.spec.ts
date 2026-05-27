@@ -40,7 +40,7 @@ describe("PersonaSchema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Persona);
-        expect(data.getValuesSave()).toMatchObject({
+        expect(data.cloneValues()).toMatchObject({
             ...values,
             _hid: "Persona.5e464570b8bb5fe826741c97",
         });

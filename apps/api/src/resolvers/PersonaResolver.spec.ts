@@ -147,7 +147,7 @@ describe("Test PersonaResolver", () => {
            expect(
                 omit(allReferenceValuesToString(createdPersona), ["_hid"])
             ).toMatchObject(
-                omit({...newPersona, primaryMenu: MenuService.getInstance().getMenuById("Menu.6058c25d2b7824c9382005c7").getValuesSave()}, ["_hid"])
+                omit({...newPersona, primaryMenu: MenuService.getInstance().getMenuById("Menu.6058c25d2b7824c9382005c7").cloneValues()}, ["_hid"])
             );
         });
 
@@ -228,7 +228,7 @@ describe("Test PersonaResolver", () => {
            expect(allReferenceValuesToString(updatedPersona)).toMatchObject({
                _hid: persona._hid,
                ...newPersona,
-               primaryMenu: MenuService.getInstance().getMenuById("Menu.6058c25d2b7824c9382005c7").getValuesSave(),
+               primaryMenu: MenuService.getInstance().getMenuById("Menu.6058c25d2b7824c9382005c7").cloneValues(),
                name: persona.name,
                bundle: "Bundle.60225c7f7b6d3248e45a5f00", // no bundle switch allowed
            });

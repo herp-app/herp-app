@@ -53,7 +53,7 @@ describe.skip("Tests JobService", () => {
         expect(job).toBeInstanceOf(Job);
         expect(job.workflowId.toString()).toEqual(workflow._hid.toString());
         expect(job.status).toEqual("pending");
-        expect(job.jobData).toEqual(JSON.stringify({content: user.getValuesSave()}));
+        expect(job.jobData).toEqual(JSON.stringify({content: user.cloneValues()}));
     });
 
     it("should update a Job", async () => {
@@ -61,7 +61,7 @@ describe.skip("Tests JobService", () => {
 
         const job = await jobService.createJob(workflow, user, triggerNode, {content: user});
 
-        const changes = job.schema.build({...job.getValuesSave(), priority: 4});
+        const changes = job.schema.build({...job.cloneValues(), priority: 4});
 
         await jobService.updateJob(changes);
 

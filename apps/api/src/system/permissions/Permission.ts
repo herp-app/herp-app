@@ -39,7 +39,7 @@ export default class Permission extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IPermission {
-        return super.getValuesSave() as IPermission;
+    cloneValues(): IPermission {
+        return super.cloneValues() as IPermission;
     }
 }

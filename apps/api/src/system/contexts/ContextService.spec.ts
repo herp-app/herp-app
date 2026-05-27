@@ -87,7 +87,7 @@ describe("Context Service Tests", () => {
         const createdContext = await contextService.createContext(ContentGenerator.contexts.empty());
         
         const updatedContext = await contextService.updateContext(createdContext._hid.toString(), {
-            ...createdContext.getValuesSave(),
+            ...createdContext.cloneValues(),
             data: {
                 someKey: {
                     values: {

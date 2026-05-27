@@ -45,7 +45,7 @@ export default class EventLog extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IEventLog {
-        return super.getValuesSave() as IEventLog;
+    cloneValues(): IEventLog {
+        return super.cloneValues() as IEventLog;
     }
 }

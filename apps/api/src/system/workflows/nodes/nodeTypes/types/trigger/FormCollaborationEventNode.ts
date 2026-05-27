@@ -141,19 +141,19 @@ export default class FormCollaborationEventNode extends TriggerNodeType {
         const contentSchema = ContentService.getInstance().getContentSchemaByName(entity.bundle, entity.name);
 
         const newMetaData = {
-            ...(this.metaData.getValuesSave() as INodeTypeMeta),
+            ...(this.metaData.cloneValues() as INodeTypeMeta),
         } as INodeTypeMeta;
 
         // Alter inputs of the node
         newMetaData.staticInputs.unchanged.fields = partialSchema(contentSchema).getDefinition();
         newMetaData.staticInputs.changed.fields = partialSchema(contentSchema).getDefinition();
 
-        this.metaData = this.metaData.schema.build(newMetaData, this.metaData.getValuesSave());
+        this.metaData = this.metaData.schema.build(newMetaData, this.metaData.cloneValues());
     }
 
     public async onTriggerCheck(input, configuration: { form: Hid<"Form"> }) {
         const form = await Resolver.resolve("Form", configuration.form);
-        if (form._hid.toString() === input.formId.getValuesSave().formId) {
+        if (form._hid.toString() === input.formId.cloneValues().formId) {
             return true;
         }
         return false;
@@ -162,7 +162,7 @@ export default class FormCollaborationEventNode extends TriggerNodeType {
     public convertJobData(jobData: IPortsData): string {
         const data = {};
         Object.entries(jobData).forEach(([key, value]) => {
-            data[key] = value.getValuesSave();
+            data[key] = value.cloneValues();
         });
 
         return JSON.stringify(data);

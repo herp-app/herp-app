@@ -55,7 +55,7 @@ export default class Context extends BaseCollection {
         return this._schema;
     }
 
-    getValuesSave(): IContext {
-        return super.getValuesSave() as IContext;
+    cloneValues(): IContext {
+        return super.cloneValues() as IContext;
     }
 }
