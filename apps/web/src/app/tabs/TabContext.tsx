@@ -40,6 +40,10 @@ function createTab(
         // tab opens with the same menu tree the user just had in front
         // of them — and then diverges independently when they toggle.
         expandedMenus: inheritFrom?.expandedMenus ? { ...inheritFrom.expandedMenus } : undefined,
+        // Snapshot the persona active when the tab was opened. Falls back
+        // to inheriting the source tab's persona if the caller didn't
+        // provide one (e.g. menu clicks within a tab).
+        personaHid: action.personaHid ?? inheritFrom?.personaHid,
     };
 }
 
@@ -76,6 +80,13 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                                 action: action.action,
                                 contentId: action.contentId,
                             }];
+                        }
+                        // Snapshot the persona active at navigation time.
+                        // Only overwrite when the caller provided one — a
+                        // bare menu click without persona context keeps the
+                        // tab's previous persona binding intact.
+                        if (action.personaHid !== undefined) {
+                            tab.personaHid = action.personaHid;
                         }
                         tab.label = undefined;
                         tab.breadcrumbOverrides = {};

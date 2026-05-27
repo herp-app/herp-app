@@ -1,8 +1,9 @@
 import type { IMenu } from "herp-types";
-import { useSetAtom } from "jotai";
+import { useAtomValue, useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
+import { personaAtom } from "../AppContext";
 
 /**
  * Check if targetMenu is a direct child of the menu identified by currentMenuHid.
@@ -21,6 +22,7 @@ function isDirectChildMenu(targetMenu: IMenu, currentMenuHid: string): boolean {
 export default function useTabNavigate() {
     const dispatch = useSetAtom(tabAtom);
     const activeTab = useActiveTab();
+    const activePersona = useAtomValue(personaAtom);
     const [, setDelete] = useDataContextSet("delete");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentId = useDataContextClear("contentId");
@@ -42,7 +44,7 @@ export default function useTabNavigate() {
      * Navigate the active tab to the given menu.
      * Determines push/replace/pop based on menu hierarchy.
      */
-    const go = (menu: IMenu, item?: { _hid: string }) => {
+    const go = (menu: IMenu, item?: { _hid: string }, opts?: { personaHid?: string }) => {
         const action = cloneAction(menu);
 
         if (action.custom) {
@@ -127,6 +129,10 @@ export default function useTabNavigate() {
                     contentId: item?._hid.toString(),
                     push: shouldPush,
                     currentResolvedLabel: shouldPush ? rawTab?.label : undefined,
+                    // Caller-provided override wins over the live atom read —
+                    // PersonaSwitcher needs this because persistPersona's atom
+                    // update isn't visible yet inside the same event handler.
+                    personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
                 });
             });
             return;
@@ -165,22 +171,24 @@ export default function useTabNavigate() {
     /**
      * Open a menu in a new tab in the active panel.
      */
-    const openInNewTab = (menu: IMenu) => {
+    const openInNewTab = (menu: IMenu, opts?: { personaHid?: string }) => {
         dispatch({
             type: "TAB_OPEN",
             action: cloneAction(menu),
             menuHid: menu._hid,
+            personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
         });
     };
 
     /**
      * Open a menu in a new split panel.
      */
-    const openInSplit = (menu: IMenu) => {
+    const openInSplit = (menu: IMenu, opts?: { personaHid?: string }) => {
         dispatch({
             type: "TAB_OPEN_IN_SPLIT",
             action: cloneAction(menu),
             menuHid: menu._hid,
+            personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
         });
     };
 

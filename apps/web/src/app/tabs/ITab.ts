@@ -22,6 +22,15 @@ export interface ITab {
      * that's the user's first impression of any unseen menu.
      */
     expandedMenus?: Record<string, boolean>;
+    /**
+     * The persona snapshot active when the tab was opened or last
+     * navigated. Lets multi-pane / multi-tab workflows keep one pane on
+     * persona A and another on persona B — focusing a pane restores its
+     * tab's persona globally so the left sidebar shows the right menu
+     * tree. Missing on tabs created before this field existed; the
+     * sync effect treats absent as "leave personaAtom alone".
+     */
+    personaHid?: string;
 }
 
 export interface ISplitPanel {
@@ -61,6 +70,9 @@ type TabNavigateAction = {
     push?: boolean;
     /** When pushing, snapshot the current entry's resolved label for breadcrumb display */
     currentResolvedLabel?: string;
+    /** Persona active at dispatch time. Stored on the tab so a focus
+     *  swap can re-activate it. */
+    personaHid?: string;
 };
 
 type TabNavBackAction = {
@@ -73,6 +85,7 @@ type TabOpenAction = {
     action: IMenuAction;
     menuHid: string;
     contentId?: string;
+    personaHid?: string;
 };
 
 type TabOpenInSplitAction = {
@@ -80,6 +93,7 @@ type TabOpenInSplitAction = {
     action: IMenuAction;
     menuHid: string;
     contentId?: string;
+    personaHid?: string;
 };
 
 type TabCloseAction = {

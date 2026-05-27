@@ -1,6 +1,6 @@
 import type { AvatarProps } from "@mui/material";
-import type {IPersona} from "herp-types";
-import { Stack, Tooltip, styled, Badge, Box, ClickAwayListener } from "@mui/material";
+import type {IMenu, IPersona} from "herp-types";
+import { Stack, Tooltip, styled, Badge, Box, ClickAwayListener, Portal } from "@mui/material";
 import AvatarUnstyled from "@mui/material/Avatar";
 import Icon from "../../ui/Icon";
 import useConfiguration from "../../utils/useConfiguration"
@@ -11,6 +11,7 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { personaAtom, setPersonaAtom } from "../../app/AppContext";
 import { menusAtom } from "../menus/MenuContext";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
+import { useActiveTab } from "../../app/tabs/TabContext";
 import { addNotificationAtom } from "../notifications/NotificationContext";
 import { useT } from "../translation/Translation";
 import { resolvePersonaColor } from "../../utils/helper";
@@ -83,6 +84,45 @@ export default function PersonaSwitcher() {
         }
     }, [activePersona, personas, persistPersona]);
 
+    // Per-tab persona sync. When the active tab changes — be it across
+    // split panes or via tab-switch within a single pane — restore the
+    // persona the tab belongs to. Uses the explicit `personaHid` snapshot
+    // first (set by useTabNavigate at dispatch time); falls back to
+    // walking the active menu's parent chain up to the root and matching
+    // that root against `persona.primaryMenu`, so tabs created BEFORE
+    // this snapshot field existed (and any in-flight tab that didn't go
+    // through useTabNavigate) still sync correctly.
+    const activeTab = useActiveTab();
+    const activeMenuHid = activeTab?.navStack[activeTab.navStack.length - 1]?.menuHid;
+    useEffect(() => {
+        if (!personas || !activeTab) return;
+
+        const explicitHid = activeTab.personaHid;
+        let targetPersona: IPersona | undefined = explicitHid
+            ? personas.find(p => p._hid?.toString() === explicitHid)
+            : undefined;
+
+        // Fallback: walk the menu tree up from the tab's current entry to
+        // find the root menu, then match against persona.primaryMenu.
+        if (!targetPersona && activeMenuHid) {
+            let current: IMenu | undefined = menus.find(m => m._hid === activeMenuHid);
+            while (current) {
+                const match = personas.find(p => p.primaryMenu === current!._hid);
+                if (match) {
+                    targetPersona = match;
+                    break;
+                }
+                if (!current.parent) break;
+                const parentHid: string = current.parent;
+                current = menus.find(m => m._hid === parentHid);
+            }
+        }
+
+        if (!targetPersona) return;
+        if (activePersona?._hid?.toString() === targetPersona._hid?.toString()) return;
+        persistPersona(targetPersona);
+    }, [activeTab, activeMenuHid, personas, menus, activePersona, persistPersona]);
+
     // Apply the persona switch's side effects (activate persona + warn
     // when leaving administration) without performing any navigation —
     // useful when the navigation is to be done into a new tab / pane
@@ -118,11 +158,16 @@ export default function PersonaSwitcher() {
    </Stack>
     }
 
+    // persistPersona's atom update isn't visible synchronously inside
+    // the same event handler — useTabNavigate's useAtomValue(personaAtom)
+    // captures the previous persona until the next render. Pass the new
+    // persona explicitly so the navigation dispatch tags the tab with the
+    // persona the user just selected, not the one they're leaving.
     const setPersona = (persona: IPersona) => {
         applyPersonaSelection(persona);
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);
         if (personaMenu) {
-            go(personaMenu);
+            go(personaMenu, undefined, { personaHid: persona._hid?.toString() });
         }
     }
 
@@ -130,7 +175,7 @@ export default function PersonaSwitcher() {
         applyPersonaSelection(persona);
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);
         if (personaMenu) {
-            openInNewTab(personaMenu);
+            openInNewTab(personaMenu, { personaHid: persona._hid?.toString() });
         }
     }
 
@@ -138,7 +183,7 @@ export default function PersonaSwitcher() {
         applyPersonaSelection(persona);
         const personaMenu = menus.find(menu => menu._hid === persona.primaryMenu);
         if (personaMenu) {
-            openInSplit(personaMenu);
+            openInSplit(personaMenu, { personaHid: persona._hid?.toString() });
         }
     }
 
@@ -182,8 +227,11 @@ const HOVER_DELAY_MS = 2000;
 function PersonaAvatar(props: PersonaAvatarProps) {
     const { persona, active, label, onClick, onOpenInNewTab, onOpenInSplit } = props;
     const [menuOpen, setMenuOpen] = useState(false);
+    const [avatarRect, setAvatarRect] = useState<DOMRect | null>(null);
+    const avatarRef = useRef<HTMLDivElement>(null);
     const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const hoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const longPressFiredRef = useRef(false);
 
     const clearLongPress = () => {
@@ -198,19 +246,55 @@ function PersonaAvatar(props: PersonaAvatarProps) {
             hoverTimerRef.current = null;
         }
     };
+    const clearClose = () => {
+        if (closeTimerRef.current) {
+            clearTimeout(closeTimerRef.current);
+            closeTimerRef.current = null;
+        }
+    };
 
     // Clean up timers if the component unmounts mid-press.
     useEffect(() => () => {
         clearLongPress();
         clearHover();
+        clearClose();
     }, []);
+
+    // Snapshot the avatar's viewport rect when the menu opens so the
+    // portalled action circles can be positioned with `position: fixed`.
+    // The portal sidesteps the parent's stacking context (the MUI
+    // Tooltip portal would otherwise paint over the circles) and stops
+    // the menu from inflating the avatar row's height.
+    const captureRect = () => {
+        if (avatarRef.current) {
+            setAvatarRect(avatarRef.current.getBoundingClientRect());
+        }
+    };
+
+    const openMenu = () => {
+        captureRect();
+        setMenuOpen(true);
+    };
+
+    const scheduleClose = () => {
+        clearClose();
+        // Small grace window so the user can move the mouse from the
+        // avatar onto a portalled action circle without the menu
+        // closing in between — the portal renders outside the avatar's
+        // DOM subtree, so a direct mouseleave on the avatar fires even
+        // when the cursor lands on a circle next.
+        closeTimerRef.current = setTimeout(() => {
+            clearHover();
+            setMenuOpen(false);
+        }, 150);
+    };
 
     const handleMouseDown = () => {
         longPressFiredRef.current = false;
         clearLongPress();
         longPressTimerRef.current = setTimeout(() => {
             longPressFiredRef.current = true;
-            setMenuOpen(true);
+            openMenu();
         }, LONG_PRESS_MS);
     };
 
@@ -229,18 +313,18 @@ function PersonaAvatar(props: PersonaAvatarProps) {
         onClick();
     };
 
-    const handleMouseEnter = () => {
+    const handleAvatarMouseEnter = () => {
+        clearClose();
         clearHover();
-        // Hover delay only triggers when the menu isn't already open —
-        // otherwise re-entering the avatar would re-fire the timer.
         if (menuOpen) return;
         hoverTimerRef.current = setTimeout(() => {
-            setMenuOpen(true);
+            openMenu();
         }, HOVER_DELAY_MS);
     };
 
-    const handleMouseLeave = () => {
+    const handleAvatarMouseLeave = () => {
         clearHover();
+        if (menuOpen) scheduleClose();
     };
 
     const avatar = active
@@ -259,60 +343,72 @@ function PersonaAvatar(props: PersonaAvatarProps) {
 
     return (
         <ClickAwayListener onClickAway={() => setMenuOpen(false)}>
-            <Box
-                sx={{ position: "relative" }}
-                onMouseDown={handleMouseDown}
-                onMouseUp={handleMouseUp}
-                onMouseLeave={handleMouseLeave}
-            >
-                <Tooltip title={label}>
+            <Box sx={{ position: "relative" }}>
+                <Tooltip
+                    title={label}
+                    // Suppress the avatar's hover tooltip while the
+                    // action menu is open — otherwise the tooltip popper
+                    // would paint over the action circles.
+                    disableHoverListener={menuOpen}
+                    open={menuOpen ? false : undefined}
+                >
                     <Box
+                        ref={avatarRef}
                         onClick={handleClick}
-                        onMouseEnter={handleMouseEnter}
+                        onMouseDown={handleMouseDown}
+                        onMouseUp={handleMouseUp}
+                        onMouseEnter={handleAvatarMouseEnter}
+                        onMouseLeave={handleAvatarMouseLeave}
                     >
                         {avatar}
                     </Box>
                 </Tooltip>
-                {menuOpen && (
-                    <Stack
-                        direction="column"
-                        spacing={1}
-                        sx={{
-                            position: "absolute",
-                            top: "calc(100% + 8px)",
-                            left: "50%",
-                            transform: "translateX(-50%)",
-                            zIndex: (theme) => theme.zIndex.tooltip,
-                            alignItems: "center",
-                        }}
-                    >
-                        <Tooltip title="Open in new tab" placement="right">
+                {menuOpen && avatarRect && (
+                    <Portal>
+                        <Box
+                            onMouseEnter={clearClose}
+                            onMouseLeave={scheduleClose}
+                            sx={{
+                                position: "fixed",
+                                // Tuck the action row right against the
+                                // avatar's bottom edge (slight overlap
+                                // matches the reference mockup) and
+                                // center horizontally on the avatar.
+                                top: avatarRect.bottom - 4,
+                                left: avatarRect.left + avatarRect.width / 2,
+                                transform: "translateX(-50%)",
+                                display: "flex",
+                                flexDirection: "row",
+                                gap: 1.5,
+                                zIndex: (theme) => theme.zIndex.tooltip + 2,
+                            }}
+                        >
                             <Avatar
                                 color={persona.color}
                                 sx={{ width: 28, height: 28, cursor: "pointer" }}
                                 onClick={(e) => {
                                     e.stopPropagation();
+                                    clearClose();
                                     setMenuOpen(false);
                                     onOpenInNewTab();
                                 }}
                             >
                                 <OpenInNewIcon sx={{ fontSize: 16 }} />
                             </Avatar>
-                        </Tooltip>
-                        <Tooltip title="Open in new pane" placement="right">
                             <Avatar
                                 color={persona.color}
                                 sx={{ width: 28, height: 28, cursor: "pointer" }}
                                 onClick={(e) => {
                                     e.stopPropagation();
+                                    clearClose();
                                     setMenuOpen(false);
                                     onOpenInSplit();
                                 }}
                             >
                                 <VerticalSplitIcon sx={{ fontSize: 16 }} />
                             </Avatar>
-                        </Tooltip>
-                    </Stack>
+                        </Box>
+                    </Portal>
                 )}
             </Box>
         </ClickAwayListener>
