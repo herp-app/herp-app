@@ -142,29 +142,9 @@ class ContentService {
     async update(id: string, content: Content): Promise<Content> {
         const schema = this._getSchema(content.bundle, content.entity);
         if (schema) {
-            let contentToUpdate;
-            try {
-                contentToUpdate = schema.build(content.values);
-            } catch (e) {
-                // eslint-disable-next-line no-console
-                console.error("[ContentService.update BUILD-IN FAIL]", content.entity, id, {
-                    err: { name: (e as any)?.name, message: (e as any)?.message, path: (e as any)?.path, schemaName: (e as any)?.schemaName },
-                    inputCustomer: JSON.stringify((content.values as any)?.customer ?? null)?.slice(0, 300),
-                });
-                throw e;
-            }
-
+            const contentToUpdate = schema.build(content.values);
             const contentUpdated = await MongoAdapter.getInstance().updateDocumentById(this._getCollectionName(content.bundle, content.entity), id, contentToUpdate);
-
-            try {
-                return schema.build(contentUpdated); // No SaveLoad here because the freshly updated content has to be valid strict!
-            } catch (e) {
-                // eslint-disable-next-line no-console
-                console.error("[ContentService.update BUILD-OUT FAIL]", content.entity, id, {
-                    err: { name: (e as any)?.name, message: (e as any)?.message, path: (e as any)?.path, schemaName: (e as any)?.schemaName },
-                });
-                throw e;
-            }
+            return schema.build(contentUpdated); // No SaveLoad here because the freshly updated content has to be valid strict!
         } else {
             throw new Error("Schema not found");
         }

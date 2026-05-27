@@ -430,20 +430,7 @@ class ContentResolver {
 
         // perform the update with a schema
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        let contentUpdateData;
-        try {
-            contentUpdateData = schema.build(contentToUpdate, loadedContent.values);
-        } catch (e) {
-            // eslint-disable-next-line no-console
-            console.error("[updateContent BUILD FAIL]", entity, id, {
-                contentToUpdateKeys: Object.keys(contentToUpdate ?? {}),
-                bodyHasCustomer: Object.prototype.hasOwnProperty.call(content ?? {}, "customer"),
-                loadedHasCustomer: Object.prototype.hasOwnProperty.call(loadedContent?.values ?? {}, "customer"),
-                loadedCustomer: JSON.stringify((loadedContent.values as any)?.customer ?? null),
-                err: { name: (e as any)?.name, message: (e as any)?.message, path: (e as any)?.path, schemaName: (e as any)?.schemaName },
-            });
-            throw e;
-        }
+        const contentUpdateData = schema.build(contentToUpdate, loadedContent.values);
 
         // perform the update and getting the complete data without handling permission back
         const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
