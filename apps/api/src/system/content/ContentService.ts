@@ -59,6 +59,48 @@ class ContentService {
        }
     }
 
+
+    /**
+     * Rebuilds the cached ContentSchema + mongoose model for a single entity.
+     * Must run after the entity's field set changes at runtime (e.g. a field
+     * was added/removed via the form designer, or a field's type changed via
+     * the field editor). Without it both the `_contentSchemas` cache and the
+     * Mongoose model the next save uses keep the old shape — unknown fields
+     * are stripped on write, and the user-visible symptom is that newly added
+     * fields silently lose their value until the API process is restarted.
+     */
+    public async refreshSchema(bundleName: string, entityName: string): Promise<void> {
+        const entity = EntityService.getInstance().getEntities().data
+            .find(e => e.name === entityName
+                && BundleService.getInstance().getBundleById(e.bundle.toString()).name === bundleName);
+
+        if (!entity) {
+            throw new Error(`Cannot refresh content schema: entity ${bundleName}/${entityName} not found`);
+        }
+
+        const populatedEntity: IEntityPopulated = await populateByLevel({data: entity, noFieldWidgets: true}) as IEntityPopulated;
+        const newSchema = new ContentSchema(populatedEntity.fields, bundleName, entityName);
+
+        // Replace cached ContentSchema in-place so callers holding `_getSchema`
+        // results from before the refresh don't see a dangling old instance.
+        const idx = this._contentSchemas.findIndex(s => s.bundle === bundleName && s.entity === entityName);
+        if (idx >= 0) {
+            this._contentSchemas[idx] = newSchema;
+        } else {
+            this._contentSchemas.push(newSchema);
+        }
+
+        // SchemaService keyed by schema.name — same name overwrites the previous generic.
+        SchemaService.getInstance().setSchemaGeneric(newSchema);
+
+        // Deregister + re-register the mongoose model. Mongoose throws
+        // OverwriteModelError on a second `model(name, …)` call otherwise.
+        await MongoAdapter.getInstance().updateSchema(
+            this._getCollectionName(bundleName, entityName),
+            newSchema,
+        );
+    }
+
     private _getSchema(bundleId: string | Hid<"Bundle"> | IBundle, entity: string) {
         // bundleId is one of: populated IBundle (has `_hid`), hid string
         // ("Bundle.xxx"), bundle name ("system"), or a legacy String-

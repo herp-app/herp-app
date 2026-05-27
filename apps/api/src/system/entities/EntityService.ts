@@ -204,6 +204,19 @@ class EntityService {
             await ConfigurationDAO.getInstance().set(this.entities[existingEntityArrayIndex].values);
         }
 
+        // Rebuild the entity's ContentSchema + mongoose model when the field
+        // set changed. Without this both the cached schema in ContentService
+        // and the mongoose model registered at startup keep the pre-change
+        // shape, so the next content save silently strips the new field's
+        // value (the user has to restart the API process to see new fields
+        // accepted). Lazy import — ContentService.init runs after this
+        // service exists, so a top-level import would create a circular
+        // dependency.
+        if (operations.length > 0) {
+            const { default: ContentService } = await import("../content/ContentService.js");
+            await ContentService.getInstance().refreshSchema(bundleName, oldEntity.name);
+        }
+
         return this.entities[existingEntityArrayIndex];
     }
 

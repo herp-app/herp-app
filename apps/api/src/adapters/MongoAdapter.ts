@@ -442,6 +442,24 @@ class MongoAdapter {
     }
 
     /**
+     * Re-registers an existing collection's mongoose model with a new schema
+     * shape. Used when the entity definition changes at runtime (e.g. a new
+     * field is added via the form designer) — Mongoose's internal model cache
+     * would otherwise throw OverwriteModelError on a second `model(name, ...)`
+     * call, and silently strip unknown fields on writes against the stale
+     * model. Falls through to `createSchema` when the model isn't registered
+     * yet so callers can use this as an idempotent upsert.
+     */
+    public async updateSchema(collectionName: string, schema: SchemaBase) {
+        if (this._models.has(collectionName)) {
+            this._db.deleteModel(collectionName);
+            this._models.delete(collectionName);
+            this._schemas.delete(collectionName);
+        }
+        await this.createSchema(collectionName, schema);
+    }
+
+    /**
      * Fetches one entry by an id
      *
      * @param {string} collectionName

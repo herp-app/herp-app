@@ -284,6 +284,18 @@ class FieldService {
             );
         }
 
+        // Refresh the affected entity's ContentSchema + mongoose model so the
+        // updated Field instance is what the next save sees. The cached
+        // ContentSchema holds resolved Field references that are now stale
+        // (in-memory update above replaced the entry in `this.fields`), and
+        // for changeFieldType migrations the mongoose model's storage type
+        // is also out of date. Lazy import to avoid the FieldService ↔
+        // ContentService ↔ EntityService cycle.
+        if (entity) {
+            const { default: ContentService } = await import("../content/ContentService.js");
+            await ContentService.getInstance().refreshSchema(bundleName, entity.name);
+        }
+
         return this.fields[existingFieldArrayIndex];
     }
 
