@@ -325,14 +325,28 @@ class MicroserviceService {
      */
     public async getTaskStatus(id: string, taskName: string): Promise<IMicroserviceTaskResponse<any>> {
         const microservice = this._getMicroserviceById(id);
-        const task = microservice.endpoints.find(e => e.task && e.task.name === taskName);
+        const endpoints = (microservice.endpoints ?? []) as Array<{ task?: { name: string; path: string } }>;
+        const task = endpoints.find(e => e.task && e.task.name === taskName);
 
-        console.log("Path", `http://${microservice.host}:${microservice.port}${task.task.path}`);
-        const response = await Axios.get<IMicroserviceTaskResponse<any>>(`http://${microservice.host}:${microservice.port}${task.task.path}`).catch((e) => {
-            throw new ServiceError('noConnection', "no connection to service");
-        });
+        // A status poll is a soft request: the UI checks every task when
+        // the manage page opens. An unknown task, an instant task with no
+        // status route, or an offline service are all "nothing running"
+        // here — return done:true instead of throwing, so the poll never
+        // surfaces a 500 the user sees as an error toast. Genuine offline
+        // is reported by the dedicated health probe instead.
+        if (!task?.task?.path) {
+            return { data: undefined, done: true };
+        }
 
-        return response.data;
+        try {
+            const response = await Axios.get<IMicroserviceTaskResponse<any>>(
+                `http://${microservice.host}:${microservice.port}${task.task.path}`,
+                { timeout: 5000 },
+            );
+            return response.data;
+        } catch (e) {
+            return { data: undefined, done: true };
+        }
     }
 
     /**

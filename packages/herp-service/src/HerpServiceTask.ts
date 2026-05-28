@@ -51,7 +51,12 @@ export default class HerpServiceTask<Start, Status = Start, Done = Start, Abort 
                 return;
             }
 
-            throw Error("No status mechanic available");
+            // "Instant" tasks (only onStart, no onStatus — e.g. restart,
+            // clear-cache) have no ongoing status to report. A status
+            // poll on such a task is normal (the UI checks every task on
+            // open), so answer "nothing running" instead of throwing a
+            // 500 the caller would surface as an error.
+            res.code(200).send({ done: true } as IMicroserviceTaskResponse<Status | Done>);
         });
 
         this._service.fastify.delete<{

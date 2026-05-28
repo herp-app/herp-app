@@ -53,7 +53,14 @@ const Task = (props: {task: IServiceTask, service: IMicroservice}) => {
     const [taskStarted, setTaskStarted] = useState(false);
     const [updateInterval, setUpdateInterval] = useState<number | false>(false);
     const [status, setStatus] = useState<IMicroserviceTaskResponse<any>>();
-    const {data: taskStatus, refetch} = useQuery<IMicroserviceTaskResponse<any>>([`/services/${service._hid.toString()}/task/${task.name}`], {refetchInterval: updateInterval, retry: false});
+    // Poll the task status once when the page opens (to pick up a task
+    // still running from an earlier session), then only keep polling
+    // while it reports running via `updateInterval`. No refetch on window
+    // focus — opening the page shouldn't re-hammer every task's status.
+    const {data: taskStatus, refetch} = useQuery<IMicroserviceTaskResponse<any>>(
+        [`/services/${service._hid.toString()}/task/${task.name}`],
+        { refetchInterval: updateInterval, retry: false, refetchOnWindowFocus: false },
+    );
 
     const running = status && status?.done !== true;
 
