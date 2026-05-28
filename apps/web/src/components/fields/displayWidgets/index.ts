@@ -17,6 +17,7 @@ import FieldReferenceContent from "./reference/FieldReferenceContent";
 import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceBackwardsDefault";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
+import FieldBooleanDefault from "./boolean/FieldBooleanDefault";
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
 const Widgets: {[key: string]: any} = {
@@ -30,6 +31,7 @@ const Widgets: {[key: string]: any} = {
     FieldBlockDefault: FieldBlockDefault,
     FieldNumberDefault: FieldNumberDefault,
     FieldDocumentDefault: FieldDocumentDefault,
+    FieldBooleanDefault: FieldBooleanDefault,
 }
 
 const WidgetsById: {[key: string]: any} = {
@@ -39,6 +41,9 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.61e53e157c62f97ffb5b2401": FieldStringMarkdown,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e002": FieldStringIcon,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e004": FieldStringColor,
+
+    // Boolean
+    "FieldWidgetType.6283ac55c90b46975df3c679": FieldBooleanDefault,
 
     // Number
     "FieldWidgetType.6283919b4b435487213731d6": FieldNumberDefault,
