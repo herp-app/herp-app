@@ -175,6 +175,22 @@ class MicroserviceResolver {
 
 
     /**
+     * On-demand liveness probe of a registered microservice. A read-level
+     * operation — it only pings the service's /health and reports back.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async checkHealth(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        return await MicroserviceService.getInstance().checkHealth(id);
+    }
+
+
+    /**
      * Checks the status of a specific task of a service
      *
      * @param {string} id

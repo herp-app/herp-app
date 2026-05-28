@@ -43,6 +43,20 @@ export default class HerpServiceInstance {
             res.send(this._installationData);
         });
 
+        // Auto-registered health probe. Every service built on
+        // HerpService answers GET /health with a small liveness payload
+        // so herp can show an online indicator without the service
+        // author wiring anything up.
+        this._fastify.get('/health', (req, res) => {
+            res.send({
+                status: "ok",
+                name: this._config.name,
+                version: this._config.version,
+                uptime: process.uptime(),
+                timestamp: new Date().toISOString(),
+            });
+        });
+
         this._fastify.post<{Body: IServiceInstallationResponse}>('/install', (req, res) => {
             const data = req.body;
 

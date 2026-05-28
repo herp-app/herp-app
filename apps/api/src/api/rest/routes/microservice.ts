@@ -283,6 +283,36 @@ export function routeMicroservices(fastify: FastifyInstance) {
     });
 
 
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/services/:id/health',
+        schema: {
+            description: 'On-demand liveness probe of a registered microservice',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            // checkHealth never throws on a dead service — it returns
+            // {online:false,...}. So this always answers 200 with the
+            // structured status; the UI decides how to render offline.
+            const status = await MicroserviceResolver.getInstance().checkHealth(request.params.id, request.User);
+            reply.status(200).send(status);
+        },
+    });
+
+
     fastify.route({
         method: 'GET',
         url: '/api/services/schema',

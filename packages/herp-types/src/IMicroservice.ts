@@ -52,6 +52,26 @@ export interface IMicroserviceTaskResponse<D> {
     done: boolean;
 }
 
+/** Payload returned by a microservice's auto-registered GET /health. */
+export interface IServiceHealth {
+    status: "ok";
+    name: string;
+    version: string;
+    /** Process uptime in seconds. */
+    uptime: number;
+    timestamp: string;
+}
+
+/** API → UI shape for an on-demand health probe of a registered service.
+ *  `online: false` carries a human-readable `message` describing why the
+ *  probe failed (unreachable, timeout, bad status). */
+export interface IMicroserviceHealthStatus {
+    online: boolean;
+    message?: string;
+    health?: IServiceHealth;
+    checkedAt: string;
+}
+
 export interface IServiceTask {
     name: string;
     title: string;

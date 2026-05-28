@@ -1,7 +1,7 @@
 import type { IMicroservice } from './Microservice.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IMicroserviceTaskResponse } from 'herp-types';
+import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus } from 'herp-types';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
@@ -351,6 +351,31 @@ class MicroserviceService {
         });
 
         return response.data;
+    }
+
+    /**
+     * On-demand liveness probe. Pings the service's auto-registered
+     * GET /health and reports whether it answered. Never throws on a
+     * dead service — an offline result is a normal answer here, so the
+     * caller (UI indicator) gets a structured `{online:false, message}`
+     * instead of an error to render.
+     *
+     * @param {string} id identification of a registered microservice
+     */
+    public async checkHealth(id: string): Promise<IMicroserviceHealthStatus> {
+        const microservice = this._getMicroserviceById(id);
+        const checkedAt = new Date().toISOString();
+
+        try {
+            const response = await Axios.get<IServiceHealth>(
+                `http://${microservice.host}:${microservice.port}/health`,
+                { timeout: 5000 },
+            );
+            return { online: true, health: response.data, checkedAt };
+        } catch (e) {
+            const message = e instanceof Error ? e.message : "Service did not respond";
+            return { online: false, message, checkedAt };
+        }
     }
 }
 
