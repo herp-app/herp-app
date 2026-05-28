@@ -335,15 +335,26 @@ export function FormDesignerInner({
     }, [form.bundle, form.entity, entityHid, entityChange, liveEntityFields, pushChange, setSelection]);
 
     // Seed placed elements + slot assignments from the form's saved layout.
+    // Live form change-set carries the current placements (FormSync keeps it
+    // in sync). Seeding the placer from it — not only the saved
+    // form.layouts — means a brand-new form's in-session placements survive
+    // the layout-switch remount: they never exist in the saved layout, so a
+    // saved-only seed would re-mount the placer empty and wipe them.
+    const liveFormChange = useChange('form', String(form._hid));
+
     // Each slot mapping becomes one PlacedField; multiple slots referencing
     // the same field create independent placements.
     const { initialElements, initialSlotAssignments } = useMemo(() => {
         const elements: PlacedField[] = [];
         const assignments: Record<string, string[]> = {};
-        if (!mainConfig?.slots) return { initialElements: elements, initialSlotAssignments: assignments };
+        const liveSlots = liveFormChange?.kind === 'update'
+            ? (liveFormChange.data as IForm).layouts?.[0]?.slots
+            : undefined;
+        const slots = liveSlots ?? mainConfig?.slots;
+        if (!slots) return { initialElements: elements, initialSlotAssignments: assignments };
 
         let counter = 0;
-        for (const slot of mainConfig.slots) {
+        for (const slot of slots) {
             // Normalize depth-1-populated `*Reference` values back to bare hid
             // strings so the placer carries the same wire shape FormSync emits.
             const normalized = normalizeSlotElementRefs(slot.element);
@@ -378,7 +389,7 @@ export function FormDesignerInner({
             (assignments[slot.slotId] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments };
-    }, [mainConfig, fieldsByHid, embeddedByHid]);
+    }, [liveFormChange, mainConfig, fieldsByHid, embeddedByHid]);
 
     if (!chosenLayout) {
         return (

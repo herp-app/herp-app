@@ -7,7 +7,7 @@ import { useHistory } from '../_shared/history/HistoryProvider';
 import LayoutDesigner from '../_shared/layout/LayoutDesigner';
 import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
 import type { SaveAction } from '../_shared/save/DesignerSaveModal';
-import { useDesignerSave } from '../_shared/save/DesignerSave';
+import { useDesignerSave, useChange } from '../_shared/save/DesignerSave';
 import { newTempHid } from '../_shared/save/references';
 import { FieldChip } from '../_shared/field/FieldChip';
 import {
@@ -235,13 +235,24 @@ export function DisplayDesignerInner({
         dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: id, index });
     }, []);
 
+    // Live display change-set carries the current placements (DisplaySync
+    // keeps it in sync). Seeding from it — not only the saved
+    // display.layouts — means a brand-new display's in-session placements
+    // survive the layout-switch remount (they never exist in the saved
+    // layout, so a saved-only seed would re-mount the placer empty).
+    const liveDisplayChange = useChange('display', String(display._hid));
+
     const { initialElements, initialSlotAssignments } = useMemo(() => {
         const elements: PlacedField[] = [];
         const assignments: Record<string, string[]> = {};
-        if (!mainConfig?.slots) return { initialElements: elements, initialSlotAssignments: assignments };
+        const liveSlots = liveDisplayChange?.kind === 'update'
+            ? (liveDisplayChange.data as IDisplay).layouts?.[0]?.slots
+            : undefined;
+        const slots = liveSlots ?? mainConfig?.slots;
+        if (!slots) return { initialElements: elements, initialSlotAssignments: assignments };
 
         let counter = 0;
-        for (const slot of mainConfig.slots) {
+        for (const slot of slots) {
             const normalized = normalizeSlotElementRefs(slot.element);
             const kind = getSlotElementKind(normalized);
             if (!kind) continue;
@@ -264,7 +275,7 @@ export function DisplayDesignerInner({
             (assignments[slot.slotId] ??= []).push(id);
         }
         return { initialElements: elements, initialSlotAssignments: assignments };
-    }, [mainConfig, fieldsByHid]);
+    }, [liveDisplayChange, mainConfig, fieldsByHid]);
 
     if (!chosenLayout) {
         return (
