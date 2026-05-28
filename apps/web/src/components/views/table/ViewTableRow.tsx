@@ -1,4 +1,5 @@
 import type { IValues, IView, IViewProps, IViewTable } from "herp-types";
+import type { ViewColumnComponent } from "./viewColumnComponents";
 import { Checkbox, TableCell, TableRow } from "@mui/material";
 import { DisplayProvider } from "../../displays/DisplayContext";
 import FieldDisplay from "../../fields/FieldDisplay";
@@ -6,19 +7,30 @@ import useTabNavigate from "../../../app/tabs/useTabNavigate";
 import { useAtomValue, useSetAtom } from "jotai";
 import { viewConfigAtom, viewSelectedAtom, selectViewItemAtom } from "../ViewContext";
 import ViewTableRowActions from "./ViewTableRowActions";
+import { getReplaceOverride, getSyntheticColumns } from "./viewColumnComponents";
 
 type Props = {
     view: IView;
     table: IViewTable;
     row: IValues;
+    columnComponents?: ViewColumnComponent[];
 } & IViewProps;
 
 export default function ViewTableRow(props: Props) {
-    const {view, table, row,  onSelect, disableActions } = props;
+    const {view, table, row,  onSelect, disableActions, columnComponents } = props;
     const configuration = useAtomValue(viewConfigAtom);
     const selected = useAtomValue(viewSelectedAtom);
     const selectItem = useSetAtom(selectViewItemAtom);
     const {go} = useTabNavigate();
+    const leadingColumns = getSyntheticColumns(columnComponents, table.columns, "start");
+    const trailingColumns = getSyntheticColumns(columnComponents, table.columns, "end");
+
+    const resolveEntityKey = (fieldName: string): string => {
+        for (const [key, field] of Object.entries(configuration.entity.fields)) {
+            if (field.name === fieldName) return key;
+        }
+        return fieldName;
+    };
 
     const rowSelect = (id: string) => {
         selectItem(id);
@@ -52,30 +64,43 @@ export default function ViewTableRow(props: Props) {
                             />
                         </TableCell>}
                         
-                        {table.columns.map((column) =>  {
-                            let entityFieldKey: string = column.field.name;
-                            for (const [key, field] of Object.entries(configuration.entity.fields)) {
-                                if (field.name === column.field.name) {
-                                    entityFieldKey = key;
-                                }
-                            }
+                        {leadingColumns.map((col, i) => {
+                            const Cell = col.component;
+                            return <TableCell key={`lead-${col.id ?? i}`}>
+                                <Cell row={row} value={undefined} />
+                            </TableCell>;
+                        })}
 
-                            return <TableCell 
+                        {table.columns.map((column) =>  {
+                            const entityFieldKey = resolveEntityKey(column.field.name);
+                            const value = row.hasOwnProperty(entityFieldKey) ? row[entityFieldKey] : undefined;
+                            const override = getReplaceOverride(columnComponents, column);
+
+                            return <TableCell
                                 key={column.field._hid.toString()}
                             >
-                                {row.hasOwnProperty(entityFieldKey) 
-                                    ? <FieldDisplay 
-                                        value={row[entityFieldKey]}
-                                        field={column.field}
-                                        display={{_hid: "", displayLabel: "disable", hideItemLabels: true}}
-                                        widget={column.field.defaultDisplayWidget}
-                                    /> 
-                                    : ""
+                                {override
+                                    ? <override.component row={row} value={value} field={column.field} />
+                                    : row.hasOwnProperty(entityFieldKey)
+                                        ? <FieldDisplay
+                                            value={value}
+                                            field={column.field}
+                                            display={{_hid: "", displayLabel: "disable", hideItemLabels: true}}
+                                            widget={column.field.defaultDisplayWidget}
+                                        />
+                                        : ""
                                 }
                             </TableCell>
                         })}
 
-                        {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell> 
+                        {trailingColumns.map((col, i) => {
+                            const Cell = col.component;
+                            return <TableCell key={`trail-${col.id ?? i}`}>
+                                <Cell row={row} value={undefined} />
+                            </TableCell>;
+                        })}
+
+                        {table.rowActions && table.rowActions.length > 0 && !disableActions && <TableCell>
                         <ViewTableRowActions
                                 actions={table.rowActions}
                                 item={row}

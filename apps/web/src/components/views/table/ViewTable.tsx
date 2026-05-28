@@ -1,4 +1,5 @@
 import type { IView, IViewProps } from 'herp-types';
+import type { ViewColumnComponent } from "./viewColumnComponents";
 import Table from '@mui/material/Table';
 import TableContainer from '@mui/material/TableContainer';
 import ViewTableBody from "./ViewTableBody";
@@ -9,6 +10,7 @@ import { Box } from "@mui/system";
 
 type Props = {
     view: IView;
+    columnComponents?: ViewColumnComponent[];
 } & IViewProps;
 
 

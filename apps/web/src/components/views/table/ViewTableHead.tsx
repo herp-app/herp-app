@@ -1,10 +1,12 @@
 import type { IEntity, IViewProps, IViewTable } from "herp-types";
+import type { ViewColumnComponent } from "./viewColumnComponents";
 import { TableHead, TableRow, TableSortLabel } from "@mui/material";
 import TableCell, { tableCellClasses } from '@mui/material/TableCell';
 import T from "../../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { viewQueryAtom, viewConfigAtom, setViewQueryAtom } from "../ViewContext";
 import { styled } from "@mui/material/styles"
+import { getSyntheticColumns } from "./viewColumnComponents";
 
 const VisuallyHidden = styled("span")(({theme}) => ({
     border: 0,
@@ -32,10 +34,13 @@ const StyledTableCell = styled(TableCell)(({ theme }) => ({
 
 type Props = {
     table: IViewTable;
+    columnComponents?: ViewColumnComponent[];
 } & IViewProps;
 
 export default function ViewTableHead (props: Props) {
-    const {table, disableActions, onSelect} = props;
+    const {table, disableActions, onSelect, columnComponents} = props;
+    const leadingColumns = getSyntheticColumns(columnComponents, table.columns, "start");
+    const trailingColumns = getSyntheticColumns(columnComponents, table.columns, "end");
     const query = useAtomValue(viewQueryAtom);
     const configuration = useAtomValue(viewConfigAtom);
     const setQuery = useSetAtom(setViewQueryAtom);
@@ -65,8 +70,14 @@ export default function ViewTableHead (props: Props) {
 
     return <TableHead>
     <TableRow>
-        {onSelect && <StyledTableCell> 
+        {onSelect && <StyledTableCell>
         </StyledTableCell>}
+
+        {leadingColumns.map((col, i) => (
+            <StyledTableCell key={`lead-${col.id ?? i}`}>
+                {col.header ? <T>{col.header}</T> : null}
+            </StyledTableCell>
+        ))}
 
         {table.columns.map((column, index) =>  {
             // Defensive: the populate may leave `column.field` as a hid
@@ -100,8 +111,14 @@ export default function ViewTableHead (props: Props) {
             </StyledTableCell>
         })}
 
+        {trailingColumns.map((col, i) => (
+            <StyledTableCell key={`trail-${col.id ?? i}`}>
+                {col.header ? <T>{col.header}</T> : null}
+            </StyledTableCell>
+        ))}
+
         {table.rowActions && table.rowActions.length > 0 && !disableActions && <StyledTableCell>
-            <T>Actions</T>    
+            <T>Actions</T>
         </StyledTableCell>}
     </TableRow>
 </TableHead>

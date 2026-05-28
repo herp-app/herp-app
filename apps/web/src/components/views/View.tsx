@@ -1,4 +1,5 @@
 import type { IView, IViewProps } from "herp-types";
+import type { ViewColumnComponent } from "./table/viewColumnComponents";
 import { useEffect } from "react";
 import ViewKanban from "./kanban/ViewKanban";
 import ViewTable from "./table/ViewTable";
@@ -7,7 +8,10 @@ import { useAtomValue } from "jotai";
 import { viewSelectedAtom } from "./ViewContext";
 
 type Props = {
-    view: IView
+    view: IView;
+    /** Custom table-cell renderers — replace existing column cells or
+     *  add synthetic columns. Table-view only. */
+    columnComponents?: ViewColumnComponent[];
 } & IViewProps;
 
 export default function View (props: Props) {
