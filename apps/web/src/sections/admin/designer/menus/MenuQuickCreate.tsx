@@ -1,4 +1,4 @@
-import type { IMenu, IPersona, ISchema, IValues } from 'herp-types';
+import type { IBundle, IListResponse, IMenu, IPersona, ISchema, IValues } from 'herp-types';
 import {
     Box,
     Button,
@@ -8,6 +8,7 @@ import {
     DialogTitle,
     FormControlLabel,
     IconButton,
+    ListSubheader,
     MenuItem,
     Radio,
     RadioGroup,
@@ -28,6 +29,12 @@ import { useT } from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
 
 const BUNDLE_SYSTEM = 'Bundle.60225c7f7b6d3248e45a5f00';
+
+// The bundle picker's sticky widget persists the active bundle hid to
+// localStorage under this key (systemFieldWidgets `storageKey: "bundle"` +
+// FieldReferenceValueSticky's `herp:sticky:` prefix). The Target select
+// surfaces that bundle's group first for fast access.
+const ACTIVE_BUNDLE_STORAGE_KEY = 'herp:sticky:bundle';
 
 /**
  * Compact form that creates a single menu entry with a pre-bound link
@@ -126,7 +133,7 @@ const TARGET_TYPES_FOR_KIND: Record<Exclude<ActionKind, 'delete'>, TargetType[]>
     display: ['display'],
 };
 
-interface TargetResource { _hid: IValues['_hid']; label?: string; name?: string }
+interface TargetResource { _hid: IValues['_hid']; label?: string; name?: string; bundle?: string | { _hid?: unknown } }
 
 interface FormValues extends IValues {
     label?: string;
@@ -239,6 +246,58 @@ export default function MenuQuickCreate({
         () => resourceList?.data ?? [],
         [resourceList],
     );
+
+    // Group the target list by bundle, surfacing the active bundle (the one
+    // persisted by the sticky bundle picker, see ACTIVE_BUNDLE_STORAGE_KEY)
+    // first so its entries are immediately reachable. Bundle labels come
+    // from /bundles; resources carry their bundle as a bare hid (the list
+    // endpoints exclude bundle from population).
+    const { data: bundlesData } = useConfiguration<IBundle[] | IListResponse<IBundle>>(
+        (open && targetEditable) ? '/bundles' : undefined,
+    );
+    const bundleLabelByHid = useMemo<Record<string, string>>(() => {
+        const list = Array.isArray(bundlesData) ? bundlesData : bundlesData?.data ?? [];
+        const out: Record<string, string> = {};
+        for (const b of list) out[String(b._hid)] = b.label || b.name;
+        return out;
+    }, [bundlesData]);
+    const activeBundleHid = useMemo(
+        () => (open ? localStorage.getItem(ACTIVE_BUNDLE_STORAGE_KEY) ?? undefined : undefined),
+        [open],
+    );
+    const groupedResources = useMemo(() => {
+        const bundleHidOf = (r: TargetResource): string => {
+            const b = r.bundle;
+            if (!b) return '';
+            if (typeof b === 'string') return b;
+            if (typeof b === 'object' && '_hid' in b) return String((b as { _hid: unknown })._hid);
+            return '';
+        };
+        const labelOf = (r: TargetResource) => r.label || r.name || String(r._hid);
+        const groups = new Map<string, TargetResource[]>();
+        for (const r of resources) {
+            const key = bundleHidOf(r);
+            const arr = groups.get(key) ?? [];
+            arr.push(r);
+            groups.set(key, arr);
+        }
+        for (const arr of groups.values()) {
+            arr.sort((a, b) => labelOf(a).localeCompare(labelOf(b)));
+        }
+        // Active bundle first, then the rest by bundle label, ungrouped last.
+        const orderedKeys = [...groups.keys()].sort((a, b) => {
+            if (a === activeBundleHid) return -1;
+            if (b === activeBundleHid) return 1;
+            if (a === '') return 1;
+            if (b === '') return -1;
+            return (bundleLabelByHid[a] ?? a).localeCompare(bundleLabelByHid[b] ?? b);
+        });
+        return orderedKeys.map((key) => ({
+            bundleHid: key,
+            bundleLabel: key ? (bundleLabelByHid[key] ?? key) : t('Other'),
+            items: groups.get(key) ?? [],
+        }));
+    }, [resources, activeBundleHid, bundleLabelByHid, t]);
 
     // Resolve the parent hid to a `Persona › Menu › Submenu` breadcrumb so
     // the picker shows something readable instead of the bare hid string.
@@ -469,11 +528,16 @@ export default function MenuQuickCreate({
                                             SelectProps={{ displayEmpty: true }}
                                         >
                                             <MenuItem value=""><em>{t('Pick a target…')}</em></MenuItem>
-                                            {resources.map((r) => (
-                                                <MenuItem key={String(r._hid)} value={String(r._hid)}>
-                                                    {r.label || r.name || String(r._hid)}
-                                                </MenuItem>
-                                            ))}
+                                            {groupedResources.flatMap((g) => [
+                                                <ListSubheader key={`group-${g.bundleHid || 'other'}`}>
+                                                    {g.bundleLabel}
+                                                </ListSubheader>,
+                                                ...g.items.map((r) => (
+                                                    <MenuItem key={String(r._hid)} value={String(r._hid)}>
+                                                        {r.label || r.name || String(r._hid)}
+                                                    </MenuItem>
+                                                )),
+                                            ])}
                                         </TextField>
                                     </Box>
                                 )}
