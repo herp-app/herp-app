@@ -10,6 +10,7 @@ import React from "react";
 import ServiceManagerInstall from "./ServiceManagerInstall";
 import CodeView from "./ServiceCodeView";
 import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
+import ServiceHealthIndicator from "./ServiceHealthIndicator";
 
 
 
@@ -52,6 +53,15 @@ const ServiceManage = () => {
                         />
                         <CardContent>
                             <List>
+                                <ListItem
+                                    sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}
+                                >
+                                    <Typography variant="body2" color="text.secondary">
+                                        <T>Status</T>
+                                    </Typography>
+                                    <ServiceHealthIndicator serviceId={service._hid.toString()} />
+                                </ListItem>
+                                <Divider />
                                 {infoList.map((item) => (<React.Fragment key={item.key}>
                                     <ListItem
                                         sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}
