@@ -312,7 +312,20 @@ export default class PermissionChecker {
                 ) {
                     const childContent = _.get(c, fieldPath);
 
-                    const referenceType = isOfType<IValues>(childContent, "_hid") && childContent._hid ? childContent._hid.toString().split(".")[0] : childContent;
+                    // A referenceMultiple value is an array of references —
+                    // bare hid strings until populated, objects once
+                    // populated. Derive the referenced TYPE NAME from a hid
+                    // ("Entity.123" -> "Entity"); never feed the raw hid into
+                    // Permission.schema, which expects a type-name string and
+                    // rejects a hid.
+                    const firstItem = Array.isArray(childContent) ? childContent[0] : childContent;
+                    const referenceHid = isOfType<IValues>(firstItem, "_hid") && firstItem._hid
+                        ? firstItem._hid.toString()
+                        : (typeof firstItem === "string" ? firstItem : undefined);
+                    const referenceType = referenceHid?.split(".")[0];
+                    if (!referenceType) {
+                        return;
+                    }
 
                     const newPermissionToCheck = this._permissionToCheck.schema.build({...this._permissionToCheck.cloneValues(), schema: referenceType});
                     const childChecker = new PermissionChecker(newPermissionToCheck, this._roles);

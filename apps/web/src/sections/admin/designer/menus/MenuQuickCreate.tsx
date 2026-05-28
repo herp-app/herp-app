@@ -376,7 +376,7 @@ export default function MenuQuickCreate({
         setError(null);
         try {
             const action: IValues = effectiveActionKind === 'delete'
-                ? { delete: [deleteEntityHid] } as unknown as IValues
+                ? { delete: deleteEntityHid } as unknown as IValues
                 : { [effectiveActionKind]: effectiveTarget } as unknown as IValues;
             const payload: IValues = {
                 type: 'menu',
