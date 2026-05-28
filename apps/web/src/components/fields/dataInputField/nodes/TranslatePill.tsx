@@ -89,13 +89,23 @@ export default function TranslatePill({
             sx={{
                 display: 'inline-flex',
                 alignItems: 'flex-start',
-                gap: 0.25,
+                gap: 0.4,
                 verticalAlign: 'middle',
-                color: COLOR,
             }}
         >
-            <TranslateIcon sx={{ fontSize: '1em', mr: 0.25, mt: '2px' }} />
-            <Box component="span" sx={{ opacity: 0.6 }}>{'{'}</Box>
+            {/* Left cap: a filled rounded chip like the neighbouring pills. */}
+            <Box
+                component="span"
+                sx={{
+                    display: 'inline-flex', alignItems: 'center', gap: 0.25,
+                    backgroundColor: COLOR, color: '#fff', borderRadius: 2,
+                    px: 0.6, py: 0.2, fontSize: '0.85em', lineHeight: 1.4,
+                    userSelect: 'none',
+                }}
+            >
+                <TranslateIcon sx={{ fontSize: '1em' }} />
+                <Box component="span">{'{'}</Box>
+            </Box>
             <Box
                 component="textarea"
                 value={localText}
@@ -122,12 +132,23 @@ export default function TranslatePill({
                     minWidth: '6ch',
                 }}
             />
-            <Box component="span" sx={{ opacity: 0.6 }}>{'}'}</Box>
-            <Tooltip title="Replacer & plural">
-                <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0.25, color: COLOR }}>
-                    <SettingsIcon sx={{ fontSize: '0.9em' }} />
-                </IconButton>
-            </Tooltip>
+            {/* Right cap: closing brace + the config cog, same filled chip. */}
+            <Box
+                component="span"
+                sx={{
+                    display: 'inline-flex', alignItems: 'center', gap: 0.25,
+                    backgroundColor: COLOR, color: '#fff', borderRadius: 2,
+                    px: 0.6, py: 0.2, fontSize: '0.85em', lineHeight: 1.4,
+                    userSelect: 'none',
+                }}
+            >
+                <Box component="span">{'}'}</Box>
+                <Tooltip title="Replacer & plural">
+                    <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} sx={{ p: 0, color: 'inherit' }}>
+                        <SettingsIcon sx={{ fontSize: '0.9em' }} />
+                    </IconButton>
+                </Tooltip>
+            </Box>
 
             <Popover
                 open={!!anchor}
