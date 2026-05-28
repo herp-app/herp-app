@@ -225,6 +225,13 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // Table variant — each column references a Field; per-row
         // actions reference menus.
         { path: 'viewType.table.columns[].field', refType: 'field', flatten: true },
+        // Per-column display-widget override. A freshly-picked widget
+        // rides as a tempHid until its displayWidget create resolves —
+        // register the path so the rewrite walker swaps it for the real
+        // hid, and flatten so a loaded populated widget object collapses
+        // to its hid at the wire boundary (same reasoning as the column
+        // field above).
+        { path: 'viewType.table.columns[].widget', refType: 'displayWidget', flatten: true },
         { path: 'viewType.table.rowActions[]', refType: 'menu', flatten: true },
         // Kanban variant — fields the kanban view binds to on the
         // entity, the card display, the edit form, item actions.

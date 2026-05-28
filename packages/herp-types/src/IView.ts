@@ -1,6 +1,6 @@
 import type { IDisplay } from "./IDisplay.js";
 import type { IEntity } from "./IEntity.js";
-import type { IField } from "./IFields.js";
+import type { IField, IFieldWidget } from "./IFields.js";
 import type { IFilter, IQuery } from "./IFilter.js";
 import type { IForm } from "./IForm.js";
 import type { IMenu } from "./IMenu.js";
@@ -28,6 +28,11 @@ export interface IViewTable {
     columns: Array<{
         field: IField;
         sortable?: boolean;
+        /** Per-column display-widget override. Stored as a FieldWidget
+         *  hid; populated to the widget object by the view resolver
+         *  (same lifecycle as `IField.defaultDisplayWidget`). When unset
+         *  the cell falls back to the field's default display widget. */
+        widget?: IFieldWidget | string;
     }>;
     rowActions?: Array<IMenu>;
     settings?: IViewBlockSettings;

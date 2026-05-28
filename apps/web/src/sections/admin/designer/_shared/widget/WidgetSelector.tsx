@@ -228,14 +228,23 @@ export function WidgetSelector({
     );
     // Embedded widget on the field (e.g. structure modal's auto-sync inlined
     // it). Used as fallback when fetch + change-set + savedSnapshot are empty.
+    //
+    // ONLY in field-default-chooser mode (`existingWidgetHidOverride ===
+    // undefined`). When the caller manages its own widget slot via an
+    // override (column display widget, placement widget), the field's
+    // `defaultDisplayWidget` / `defaultInputWidget` must NOT leak into the
+    // selector — otherwise opening the chooser with no override yet would
+    // load the field default, and editing would rewrite it instead of
+    // creating a fresh independent override.
     const widgetFromField = useMemo<IFieldWidget | undefined>(() => {
+        if (existingWidgetHidOverride !== undefined) return undefined;
         const loaded = field?.[widgetField];
         if (loaded && typeof loaded === 'object' && 'widgetType' in loaded
             && (loaded as IFieldWidget).widgetType) {
             return loaded as IFieldWidget;
         }
         return undefined;
-    }, [field, widgetField]);
+    }, [field, widgetField, existingWidgetHidOverride]);
     // Unified resolver: change-set → savedSnapshot → embedded fallback.
     // Backend-fetch result fed in alongside the embedded shape so the chain
     // resolves whichever lands first.
@@ -389,6 +398,13 @@ export function WidgetSelector({
             widgetTypeLabel: wt.label,
             widgetTypeHid: currentTypeHid,
             configuration: changedValues,
+            // Must mirror handleSelectType's nameMode — otherwise a config
+            // edit re-derives the widget name in `default` shape
+            // (`<field>…Default`), which collides with the field's default
+            // widget name and makes the backend's name+bundle dedup UPDATE
+            // the field default instead of keeping the override a fresh,
+            // independently-named widget.
+            nameMode,
         });
         const widgetHid = pushWidget(widgetData);
         // Also notify the host (FieldEdit form) so its `defaultInputWidget`

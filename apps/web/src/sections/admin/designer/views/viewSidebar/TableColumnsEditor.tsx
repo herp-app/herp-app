@@ -1,7 +1,10 @@
-import type { IView } from 'herp-types';
+import type { IField, IFieldWidget, IView } from 'herp-types';
 import {
     Box,
     Button,
+    Dialog,
+    DialogContent,
+    DialogTitle,
     FormControlLabel,
     IconButton,
     Popover,
@@ -12,9 +15,11 @@ import {
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
+import WidgetsIcon from '@mui/icons-material/Widgets';
 import { useMemo, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import { SortableList } from '../SortableList';
+import { WidgetSelector } from '../../_shared/widget/WidgetSelector';
 
 /**
  * Table columns editor — list each column with a sortable toggle + remove
@@ -73,6 +78,24 @@ export function TableColumnsEditor({
     const handleToggleSortable = (idx: number, sortable: boolean) => {
         const next = columns.slice();
         next[idx] = { ...next[idx], sortable };
+        updateColumns(next);
+    };
+
+    // Per-column display-widget override. `widget` is a FieldWidget hid
+    // (or, freshly loaded from the resolver, a populated object) — extract
+    // the hid for the selector + label.
+    const widgetHidFor = (col: typeof columns[number]): string | undefined => {
+        const w = (col as { widget?: unknown }).widget;
+        if (!w) return undefined;
+        if (typeof w === 'string') return w;
+        if (typeof w === 'object' && w !== null && '_hid' in w) {
+            return String((w as { _hid: unknown })._hid);
+        }
+        return undefined;
+    };
+    const handleSetWidget = (idx: number, widgetHid: string | undefined) => {
+        const next = columns.slice();
+        next[idx] = { ...next[idx], widget: widgetHid } as typeof columns[number];
         updateColumns(next);
     };
 
@@ -151,6 +174,11 @@ export function TableColumnsEditor({
                                 label={<Typography variant="caption"><T>Sort</T></Typography>}
                                 sx={{ mr: 0 }}
                             />
+                            <ColumnWidgetChooserButton
+                                field={col.field as unknown as IField}
+                                currentWidgetHid={widgetHidFor(col)}
+                                onCommit={(hid) => handleSetWidget(idx, hid)}
+                            />
                             <IconButton size="small" onClick={() => handleRemove(idx)}>
                                 <CloseIcon fontSize="small" />
                             </IconButton>
@@ -188,5 +216,66 @@ export function TableColumnsEditor({
                 </Stack>
             </Popover>
         </Stack>
+    );
+}
+
+
+/**
+ * Per-column display-widget override picker. Opens a dialog hosting the
+ * shared WidgetSelector in display mode, bound to THIS column's own
+ * widget via `existingWidgetHidOverride`. The selector is handed a field
+ * stripped of its default widgets — it only ever sees/edits the column's
+ * override, never the field's `defaultDisplayWidget` (which is the
+ * fallback used when a column has no override). Picking the selector's
+ * "Use default" option commits null, clearing the column override so the
+ * runtime falls back to that field default — so a separate reset button
+ * here would be redundant.
+ */
+function ColumnWidgetChooserButton({
+    field, currentWidgetHid, onCommit,
+}: {
+    field: IField;
+    currentWidgetHid?: string;
+    onCommit: (widgetHid: string | undefined) => void;
+}) {
+    const [open, setOpen] = useState(false);
+    const fieldHid = String((field as { _hid?: unknown })?._hid ?? '');
+
+    return (
+        <>
+            <IconButton
+                size="small"
+                onClick={() => setOpen(true)}
+                title="Display widget"
+                color={currentWidgetHid ? 'primary' : 'default'}
+            >
+                <WidgetsIcon fontSize="small" />
+            </IconButton>
+
+            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="lg" fullWidth>
+                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <T>Select Column Display Widget</T>
+                    <IconButton size="small" onClick={() => setOpen(false)}>
+                        <CloseIcon fontSize="small" />
+                    </IconButton>
+                </DialogTitle>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                    {fieldHid
+                        ? <WidgetSelector
+                            hid={fieldHid}
+                            mode="display"
+                            field={field}
+                            nameMode="variant"
+                            existingWidgetHidOverride={currentWidgetHid ?? null}
+                            onWidgetCommit={(widget: IFieldWidget | null) => {
+                                onCommit(widget && widget._hid ? String(widget._hid) : undefined);
+                            }}
+                        />
+                        : <Typography variant="caption" color="text.secondary">
+                            <T>This column's field could not be resolved.</T>
+                        </Typography>}
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }

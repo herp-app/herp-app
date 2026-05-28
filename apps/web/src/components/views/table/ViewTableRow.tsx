@@ -1,4 +1,4 @@
-import type { IValues, IView, IViewProps, IViewTable } from "herp-types";
+import type { IFieldWidget, IValues, IView, IViewProps, IViewTable } from "herp-types";
 import type { ViewColumnComponent } from "./viewColumnComponents";
 import { Checkbox, TableCell, TableRow } from "@mui/material";
 import { DisplayProvider } from "../../displays/DisplayContext";
@@ -8,6 +8,63 @@ import { useAtomValue, useSetAtom } from "jotai";
 import { viewConfigAtom, viewSelectedAtom, selectViewItemAtom } from "../ViewContext";
 import ViewTableRowActions from "./ViewTableRowActions";
 import { getReplaceOverride, getSyntheticColumns } from "./viewColumnComponents";
+import { useResolvedWidget } from "../../../sections/admin/designer/_shared/field/useResolved";
+
+type Column = IViewTable["columns"][number];
+
+/**
+ * A single data cell. Resolves the column's display widget through
+ * useResolvedWidget so a per-column widget chosen/configured in the View
+ * Designer updates the live preview immediately (the designer change-set
+ * overlay). At runtime the column.widget is already a populated object —
+ * passed as `loaded`, returned as-is, no fetch. Falls back to the field's
+ * default display widget when the column has no override.
+ */
+function ViewTableCell(props: {
+    row: IValues;
+    column: Column;
+    value: unknown;
+    hasValue: boolean;
+    override?: ViewColumnComponent;
+}) {
+    const { row, column, value, hasValue, override } = props;
+    const columnWidget = (column as { widget?: unknown }).widget;
+    const columnWidgetHid = typeof columnWidget === "string"
+        ? columnWidget
+        : (columnWidget && typeof columnWidget === "object" && "_hid" in columnWidget)
+            ? String((columnWidget as { _hid: unknown })._hid)
+            : "";
+    const loadedColumnWidget = (columnWidget && typeof columnWidget === "object")
+        ? columnWidget as IFieldWidget
+        : undefined;
+    const resolvedColumnWidget = useResolvedWidget(columnWidgetHid, "display", loadedColumnWidget);
+    // When the column has an override, hand it to FieldDisplay as the
+    // resolved object if we have it, else the raw value (object or bare
+    // hid). FieldDisplay resolves a hid string itself (designer overlay
+    // or /fieldWidgets fetch), so the override applies even when the view
+    // populate didn't inline it. Only fall back to the field default when
+    // the column carries no override at all.
+    const widget = columnWidgetHid
+        ? (resolvedColumnWidget ?? (columnWidget as IFieldWidget | string))
+        : column.field.defaultDisplayWidget;
+
+    return <TableCell>
+        {override
+            ? <override.component row={row} value={value} field={column.field} />
+            : hasValue
+                ? <FieldDisplay
+                    value={value}
+                    field={column.field}
+                    display={{_hid: "", displayLabel: "disable", hideItemLabels: true}}
+                    // FieldDisplay accepts an embedded widget object OR a bare
+                    // hid string at runtime (it resolves/fetches either); the
+                    // prop type only models the object, hence the cast.
+                    widget={widget as IFieldWidget | undefined}
+                />
+                : ""
+        }
+    </TableCell>;
+}
 
 type Props = {
     view: IView;
@@ -73,24 +130,18 @@ export default function ViewTableRow(props: Props) {
 
                         {table.columns.map((column) =>  {
                             const entityFieldKey = resolveEntityKey(column.field.name);
-                            const value = row.hasOwnProperty(entityFieldKey) ? row[entityFieldKey] : undefined;
+                            const hasValue = row.hasOwnProperty(entityFieldKey);
+                            const value = hasValue ? row[entityFieldKey] : undefined;
                             const override = getReplaceOverride(columnComponents, column);
 
-                            return <TableCell
+                            return <ViewTableCell
                                 key={column.field._hid.toString()}
-                            >
-                                {override
-                                    ? <override.component row={row} value={value} field={column.field} />
-                                    : row.hasOwnProperty(entityFieldKey)
-                                        ? <FieldDisplay
-                                            value={value}
-                                            field={column.field}
-                                            display={{_hid: "", displayLabel: "disable", hideItemLabels: true}}
-                                            widget={column.field.defaultDisplayWidget}
-                                        />
-                                        : ""
-                                }
-                            </TableCell>
+                                row={row}
+                                column={column}
+                                value={value}
+                                hasValue={hasValue}
+                                override={override}
+                            />;
                         })}
 
                         {trailingColumns.map((col, i) => {

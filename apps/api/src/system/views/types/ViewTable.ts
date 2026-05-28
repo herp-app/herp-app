@@ -7,6 +7,7 @@ export interface IViewTable extends OverrideKeys<IViewTableBase, {
     columns: Array<{
         field: Hid<"Field">;
         sortable?: boolean;
+        widget?: Hid<"FieldWidget">;
     }>;
 }> {}
 
@@ -40,6 +41,21 @@ const tableSchema: IFieldDocument = {
                         defaultValue: true,
                     },
                     field: "Field__referenceMultiple.603fa96c6b1f762929c58e60", // ID of a system field that can reference any other field!
+                    // Optional per-column display-widget override. Stored
+                    // as a FieldWidget hid; the ViewResolver populates it
+                    // to the widget object. Runtime falls back to the
+                    // field's default display widget when unset.
+                    widget: {
+                        type: "field",
+                        fieldType: "reference",
+                        name: "widget",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        label: "Display Widget",
+                        optional: true,
+                        reference: {
+                            type: "FieldWidget",
+                        },
+                    },
                 }
             }
         },

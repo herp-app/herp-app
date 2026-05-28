@@ -87,6 +87,30 @@ class ViewResolver {
         const entity = await Resolver.resolve("Entity", data.entity);
         const completePopulatedEntity = await populateByLevel({data: entity, exclude: [["bundle"]]});
 
+        // Populate per-column display-widget overrides. The column
+        // `widget` is a FieldWidget reference nested deep in the table
+        // structure; the maxLevel:3 walk above may not reach it, so
+        // resolve any still-string hids explicitly here. Already-
+        // populated objects (resolved by the walk) are left as-is.
+        const columns = (output as { viewType?: { table?: { columns?: Array<{ widget?: unknown }> } } })
+            .viewType?.table?.columns;
+        if (columns) {
+            for (const column of columns) {
+                if (column.widget && typeof column.widget === "string") {
+                    try {
+                        const widget = await Resolver.resolve("FieldWidget", column.widget);
+                        column.widget = widget.cloneValues();
+                    } catch (e) {
+                        // Unresolvable widget hid — drop the override so the
+                        // runtime falls back to the field's default widget
+                        // instead of choking on a bare hid string.
+                        consoleLog("ViewResolver._populate: column widget could not be resolved", column.widget, e);
+                        delete column.widget;
+                    }
+                }
+            }
+        }
+
         //  merge both populations together
         return {
             ...output,
