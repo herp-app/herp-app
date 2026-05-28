@@ -28,6 +28,7 @@ const pillConfig: Record<Exclude<ExpressionType, 'text' | 'depending'>, PillStyl
     link:        { color: '#0277bd', icon: LinkIcon,            label: 'Link' },
     menuLink:    { color: '#00838f', icon: MenuOpenIcon,        label: 'Menu Link' },
     translation: { color: '#4527a0', icon: TranslateIcon,      label: 'Translation' },
+    translate:   { color: '#4527a0', icon: TranslateIcon,      label: 'Translate' },
 };
 
 export default pillConfig;

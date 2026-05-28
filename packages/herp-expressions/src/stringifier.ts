@@ -1,4 +1,5 @@
 import type { Expression } from './types.js';
+import { encodeBase64 } from './base64.js';
 
 /**
  * Convert an array of Expression objects back to a template string.
@@ -40,5 +41,10 @@ function stringifyExpression(expr: Expression): string {
       return `{{menuLink(${expr.menuHid};${expr.text};${expr.style})}}`;
     case 'translation':
       return `{{t(${expr.textId})}}`;
+    case 'translate':
+      return `{{translate(${encodeBase64(JSON.stringify({
+        text: expr.text,
+        ...(expr.replacer ? { replacer: expr.replacer } : {}),
+      }))})}}`;
   }
 }

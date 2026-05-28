@@ -1,5 +1,6 @@
 import type { Expression, ResolverContext } from './types.js';
 import { parse } from './parser.js';
+import { translateText } from './translate.js';
 import { format as formatDate } from 'date-fns';
 
 /** Result of a detailed resolve call. `usedFallback` is true when at least one
@@ -145,6 +146,18 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
 
     case 'translation': {
       return { value: ctx.translations?.[expr.textId] ?? expr.textId };
+    }
+
+    case 'translate': {
+      // Resolve each replacer value-template against the context, then run
+      // the shared translation templating (lookup + {{r}}/{{d}}/replace).
+      const replacements: Record<string, unknown> = {};
+      if (expr.replacer) {
+        for (const [name, valueTemplate] of Object.entries(expr.replacer)) {
+          replacements[name] = resolve(valueTemplate, ctx);
+        }
+      }
+      return { value: translateText(expr.text, replacements, ctx.translations ?? {}) };
     }
 
     case 'depending': {

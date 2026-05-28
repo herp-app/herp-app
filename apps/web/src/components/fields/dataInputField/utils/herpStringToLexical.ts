@@ -54,6 +54,13 @@ function expressionToLexicalNode(expr: Expression) {
                 type: "menuLink" as const,
                 version: 1,
             };
+        case 'translate':
+            return {
+                text: expr.text,
+                replacer: expr.replacer ?? {},
+                type: "translate" as const,
+                version: 1,
+            };
         default:
             return {
                 detail: 0,

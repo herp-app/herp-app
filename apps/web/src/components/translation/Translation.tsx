@@ -3,6 +3,7 @@ import Axios from 'axios';
 import Config from '../../Config';
 import { CircularProgress } from '@mui/material';
 import { useAtomValue } from 'jotai';
+import { translateText } from 'herp-expressions';
 import { userAtom } from '../user/UserContext';
 
 let translation: {[key: string]: string} = {};
@@ -32,109 +33,28 @@ export function setTranslationStrings(strings: {[key: string]: string}) {
     translation = strings;
 }
 
+/** The current in-memory translation map. Used to feed `ctx.translations`
+ *  to the herp-expressions resolver so data-input `translate` pills resolve
+ *  against the loaded strings. */
+export function getTranslations(): {[key: string]: string} {
+    return translation;
+}
+
 function translateInternal(textId: string, replace?: {[key: string]: any}, sendRequests: boolean = true): string {
-    if (textId === undefined || textId === null) {
-        return "";
-    }
-    // Defensive: callers occasionally pass non-string values (e.g. a half-
-    // filled enumeration entry where the label is null/number/object). The
-    // string-only `match`/`replace` chain below would crash; coerce to string.
-    if (typeof textId !== "string") {
-        textId = String(textId);
-    }
-
-    let textToTranslate = textId;
-
-    let replacements: {[key: string]: any} = replace ? replace : {};
-    // extract {{r()}} with given replacements
-    // r stands for replacement
-    textId.match(/(\{\{r\()(.*?)(\)\}\})/g)?.forEach((replace, key) => {
-        const subText = replace.replace("{{r(", "").replace(")}}", "");
-        const [replaceKey, replaceValue] = subText.split(",");
-        if (replaceKey && replaceValue) {
-            replacements[replaceKey.trim()] = replaceValue.trim();
+    // The templating logic ({{r}} replacements, {{t}} nesting, key lookup,
+    // {{d}} conditionals/plurals, final substitution) lives in the shared
+    // `translateText` (herp-expressions) so the data-input `translate` pill
+    // resolves identically. The frontend-only concern — registering and
+    // reporting missing keys — stays here via the `onMissingKey` callback.
+    return translateText(textId, replace ?? {}, translation, (key) => {
+        // Cache the key so it isn't requested again, and log it to the
+        // backend (only when requests are enabled).
+        translation[key] = key;
+        if (sendRequests) {
+            Axios.post(Config.backend_uri + '/translations/' + selectedCountryCode, { stringId: key })
+                .catch((e) => console.error("Could not load the translations", e));
         }
-        textToTranslate = textToTranslate.replace("{{r(" + subText + ")}}", "");
     });
-
-    // look if a {{t()}} is in the string
-    // t stands for translation
-    textId.match(/(\{\{t\()(.*?)(\)\}\})/g)?.forEach((replace, key) => {
-        const subText = replace.replace("{{t(", "").replace(")}}", "");
-        replacements["$t" + key + "$"] = translateInternal(subText, undefined, sendRequests);
-        textToTranslate = textToTranslate.replace("{{t(" + subText + ")}}", "$t" + key + "$");
-    });
-
-
-    let output: string = textToTranslate.trim();
-
-    if (translation && translation.hasOwnProperty(output)) {
-        output = translation[output];
-    } else {
-        if (textToTranslate) {
-            // add textid to translations to prevent further requesting of the untranslated textId
-            translation[textToTranslate] = textToTranslate;
-            // only send request to log missing translation when requests are enabled
-            if (sendRequests) {
-                Axios.post(Config.backend_uri +'/translations/' + selectedCountryCode, { stringId: textToTranslate }).catch((e) => console.error("Could not load the translations", e));
-            }
-        }
-    }
-
-    // look if a {{d()}} is in the string
-    // d stands for depending
-    output.match(/(\{\{d\()(.*?)(\)\}\})/g)?.forEach((replace, key) => {
-        const subText = replace.replace("{{d(", "").replace(")}}", "");
-        const cleanText = subText.replace(/\s{2,}/g, ' '); // remove doubled whitespaces
-
-        let dependentString = "";
-
-        // split clean text in conditions
-        const conditions = cleanText.split(";");
-
-        if (!conditions) {
-            return;
-        }
-
-        // check if last condition is default
-        const lastCondition = conditions[conditions.length - 1].trim().split(">>");
-        if (lastCondition.length === 2) {
-            dependentString = lastCondition[1].trim();
-        }
-
-        // check if a condition matches
-        for (const condition of conditions) {
-            const logicalParts = condition.split(">>");
-
-            if (logicalParts.length !== 2) {
-                continue;
-            }
-
-            const fragments = logicalParts[0].trim().split(" ");
-            if (fragments.length === 3) {
-                const [replaceMatcher, condition, value] = fragments;
-                const translation = logicalParts[1].trim();
-                const valueToReplace = replacements[replaceMatcher];
-                if (valueToReplace) {
-                    const conditionValue = typeof valueToReplace === "number" ? Number(value) : String(value);
-
-                    if (condition === "=" && valueToReplace === conditionValue) dependentString = translation;
-                    if (condition === "!=" && valueToReplace !== conditionValue) dependentString = translation;
-                    if (condition === ">" && valueToReplace > conditionValue) dependentString = translation;
-                    if (condition === "<" && valueToReplace < conditionValue) dependentString = translation;
-                    if (condition === ">=" && valueToReplace >= conditionValue) dependentString = translation;
-                    if (condition === "<=" && valueToReplace <= conditionValue) dependentString = translation;
-                }
-            }
-        }
-
-        output = output.replace("{{d(" + subText + ")}}", dependentString);
-    });
-
-    for (const matcher in replacements) {
-        output = output.replace(matcher, replacements[matcher]);
-    }
-    return output;
 }
 
 export function t(textId: string, replace?: {[key: string]: any}): string {

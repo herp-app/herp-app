@@ -11,7 +11,9 @@ import type {
   LinkExpression,
   MenuLinkExpression,
   TranslationExpression,
+  TranslateExpression,
 } from './types.js';
+import { decodeBase64 } from './base64.js';
 
 /**
  * Registry of expression parsers.
@@ -75,6 +77,22 @@ const expressionParsers: Record<string, (paramString: string) => Expression> = {
 
   t(paramString: string): TranslationExpression {
     return { type: 'translation', textId: paramString };
+  },
+
+  translate(paramString: string): TranslateExpression {
+    // Param is a base64-encoded JSON blob: { text, replacer? }.
+    try {
+      const decoded = JSON.parse(decodeBase64(paramString)) as Partial<TranslateExpression>;
+      return {
+        type: 'translate',
+        text: typeof decoded.text === 'string' ? decoded.text : '',
+        ...(decoded.replacer && typeof decoded.replacer === 'object'
+          ? { replacer: decoded.replacer }
+          : {}),
+      };
+    } catch {
+      return { type: 'translate', text: '' };
+    }
   },
 };
 

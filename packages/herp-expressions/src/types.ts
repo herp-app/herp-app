@@ -13,6 +13,7 @@ export type ExpressionType =
   | 'link'
   | 'menuLink'
   | 'translation'
+  | 'translate'
   | 'text';
 
 /**
@@ -31,6 +32,7 @@ export type Expression =
   | LinkExpression
   | MenuLinkExpression
   | TranslationExpression
+  | TranslateExpression
   | TextExpression;
 
 export interface ContextExpression {
@@ -99,6 +101,25 @@ export interface MenuLinkExpression {
 export interface TranslationExpression {
   type: 'translation';
   textId: string;
+}
+
+/**
+ * A translate region authored in the data-input editor as a `{ … }` wrapper
+ * with text + markdown between the pills. Serialized atomically as
+ * `{{translate(<base64 JSON>)}}` so the inner text — which may carry `$var`
+ * placeholders and `{{r(...)}}` / `{{d(...)}}` markers — is opaque to the
+ * expression parser (avoids the nested-`{{}}` limit and the `{{d}}` clash
+ * with the `depending` expression). At resolve time the `replacer` value
+ * templates are resolved against the context and fed to `translateText`.
+ */
+export interface TranslateExpression {
+  type: 'translate';
+  /** Source text / translation key, with optional `$var` placeholders and
+   *  `{{d(...)}}` plural conditionals. */
+  text: string;
+  /** Replacement variables: placeholder name → a herp-expression template
+   *  string that resolves to the value (e.g. `{{context(formValues:/n)}}`). */
+  replacer?: Record<string, string>;
 }
 
 export interface TextExpression {

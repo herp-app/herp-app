@@ -8,11 +8,13 @@ import TagIcon from '@mui/icons-material/Tag';
 import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import SettingsIcon from '@mui/icons-material/Settings';
 import MenuOpenIcon from '@mui/icons-material/MenuOpen';
+import TranslateIcon from '@mui/icons-material/Translate';
 import { INSERT_INDEX_COMMAND } from "../plugins/IndexPlugin";
 import { INSERT_CONFIG_COMMAND } from "../plugins/ConfigPlugin";
 import { INSERT_GENERATE_COMMAND } from "../plugins/GeneratePlugin";
 import { INSERT_PARENT_INDEX_COMMAND } from "../plugins/ParentIndexPlugin";
 import { INSERT_MENU_LINK_COMMAND } from "../plugins/MenuLinkPlugin";
+import { INSERT_TRANSLATE_COMMAND } from "../plugins/TranslatePlugin";
 import pillConfig from "../pillConfig";
 import MenuChooser from "../../../menus/MenuChooser";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -97,6 +99,14 @@ export default function PillUtilsSelect(props: PillSelectorProps) {
             // Opens MenuChooser; INSERT_MENU_LINK_COMMAND fires on Apply
             // via the chooser's `onSelect` callback (`handleMenuPick`).
             action: () => setChooserOpen(true),
+        });
+    }
+    if (!allowed || allowed.includes('translate')) {
+        options.push({
+            label: 'Translate text',
+            expressionType: 'translate',
+            icon: TranslateIcon,
+            action: () => editor.dispatchCommand(INSERT_TRANSLATE_COMMAND, { text: '', replacer: {} }),
         });
     }
 
