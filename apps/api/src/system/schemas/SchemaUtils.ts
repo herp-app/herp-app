@@ -460,43 +460,70 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
 /**
  * Populates defaultInputWidget and defaultDisplayWidget references in a plain ISchema definition.
  * Use this when returning schema definitions from resolvers that don't go through populateByLevel.
+ *
+ * Returns a NEW schema tree — the input is treated as immutable. This
+ * matters because schema definitions handed in here routinely share
+ * object references with live Field instances' internal `_values`:
+ * `FieldDocument.getDefinition()` returns `this.values.fields` by
+ * reference, and `FilterSchema` / `FilterFormSchema` shallow-spread
+ * (`{...field}`) those nested definitions when building filter blocks.
+ * Mutating a widget hid into a widget object in place therefore used to
+ * corrupt the cached ContentSchema's Field `_values` — the next attempt
+ * to rebuild a Field from that definition (any `Schema.load` →
+ * `getFieldInstance`) then hit Joi's `defaultInputWidget` must-be-a-
+ * string rule with an `[object Object]` and threw. Building fresh field
+ * objects keeps the resolution side-effect-free.
  */
 export async function populateSchemaWidgets(schema: ISchema): Promise<ISchema> {
-    const populateField = async (field: IField) => {
-        if (field.defaultInputWidget && typeof field.defaultInputWidget === "string") {
-            try {
-                const widget = await Resolver.resolve("FieldWidget", field.defaultInputWidget);
-                (field as any).defaultInputWidget = widget.cloneValues();
-            } catch (e) {
-                console.warn(`[populateSchemaWidgets] Failed to resolve defaultInputWidget "${field.defaultInputWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
-            }
-        }
-        if (field.defaultDisplayWidget && typeof field.defaultDisplayWidget === "string") {
-            try {
-                const widget = await Resolver.resolve("FieldWidget", field.defaultDisplayWidget);
-                (field as any).defaultDisplayWidget = widget.cloneValues();
-            } catch (e) {
-                console.warn(`[populateSchemaWidgets] Failed to resolve defaultDisplayWidget "${field.defaultDisplayWidget}" for field "${field.name ?? field._hid}": ${e instanceof Error ? e.message : e}`);
-            }
+    const resolveWidget = async (hid: string, fieldLabel: string, kind: string): Promise<IValues | undefined> => {
+        try {
+            const widget = await Resolver.resolve("FieldWidget", hid);
+            return widget.cloneValues();
+        } catch (e) {
+            console.warn(`[populateSchemaWidgets] Failed to resolve ${kind} "${hid}" for field "${fieldLabel}": ${e instanceof Error ? e.message : e}`);
+            return undefined;
         }
     };
 
-    const runner = async (schemaLevel: ISchema) => {
-        for (const field of Object.values(schemaLevel)) {
-            if (!field || typeof field !== 'object') continue;
-            await populateField(field);
+    const populateField = async (field: IField): Promise<IField> => {
+        // Shallow copy so the caller's field object (which may be shared
+        // with a live Field's _values) is never mutated.
+        const out: IField = { ...field };
+        const label = String(field.name ?? field._hid ?? "");
 
-            if (field.hasOwnProperty("fields") && field.fields && typeof field.fields === 'object') {
-                await runner(field.fields as ISchema);
-            }
-            if (field.hasOwnProperty("items") && field.items && typeof field.items === 'object') {
-                await runner({ items: field.items } as ISchema);
-            }
+        if (typeof out.defaultInputWidget === "string") {
+            const widget = await resolveWidget(out.defaultInputWidget, label, "defaultInputWidget");
+            if (widget) (out as any).defaultInputWidget = widget;
         }
+        if (typeof out.defaultDisplayWidget === "string") {
+            const widget = await resolveWidget(out.defaultDisplayWidget, label, "defaultDisplayWidget");
+            if (widget) (out as any).defaultDisplayWidget = widget;
+        }
+
+        // Recurse into document/block sub-fields, producing new objects.
+        if (out.fields && typeof out.fields === "object" && !Array.isArray(out.fields)) {
+            (out as any).fields = await populateLevel(out.fields as ISchema);
+        }
+        // Recurse into multiple/keyValue item field.
+        if (out.items && typeof out.items === "object" && !Array.isArray(out.items)) {
+            (out as any).items = await populateField(out.items as IField);
+        }
+
+        return out;
     };
 
-    await runner(schema);
-    return schema;
+    const populateLevel = async (schemaLevel: ISchema): Promise<ISchema> => {
+        const result: ISchema = {};
+        for (const [key, field] of Object.entries(schemaLevel)) {
+            // Leave hid strings / non-field entries untouched.
+            result[key] = (field && typeof field === "object" && !Array.isArray(field))
+                ? await populateField(field as IField)
+                : field;
+        }
+        return result;
+    };
+
+    return populateLevel(schema);
 }
 
 
