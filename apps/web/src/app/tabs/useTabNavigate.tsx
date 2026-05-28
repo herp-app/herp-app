@@ -69,6 +69,7 @@ export default function useTabNavigate() {
                     menuHid: menu._hid,
                     push: shouldPush,
                     currentResolvedLabel: shouldPush ? rawTab?.label : undefined,
+                    personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
                 });
             });
             return;
@@ -96,6 +97,7 @@ export default function useTabNavigate() {
                     menuHid: menu._hid,
                     push: shouldPush,
                     currentResolvedLabel: shouldPush ? rawTab?.label : undefined,
+                    personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
                 });
             });
             return;
