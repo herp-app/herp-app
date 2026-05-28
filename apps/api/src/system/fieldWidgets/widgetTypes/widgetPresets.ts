@@ -34,7 +34,12 @@ const widgetPreset: IPresetTypes = {
             inline: "Always show Label inline",
             inlineHide: "Show label inline when value exists",
         },
-        defaultValue: "above",
+        // No baked-in default: leaving this unset lets the render context's
+        // `display.displayLabel` cascade govern (see resolveDisplayLabel). A
+        // default here would always be "set" and so always override the
+        // context, defeating the documented cascade. Optional so an unset
+        // value validates instead of being required.
+        optional: true,
     },
     displayVariant: {
         type: "field",
