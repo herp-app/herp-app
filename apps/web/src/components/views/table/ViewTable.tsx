@@ -5,7 +5,7 @@ import TableContainer from '@mui/material/TableContainer';
 import ViewTableBody from "./ViewTableBody";
 import ViewTablePagination from "./ViewTablePagination";
 import ViewTableHead from "./ViewTableHead";
-import ViewTableFilter from "./ViewTableFilter";
+import ViewFilter from "../viewFilter/ViewFilter";
 import { Box } from "@mui/system";
 
 type Props = {
@@ -35,7 +35,7 @@ export default function ViewTable(props: Props) {
             height: "100%",
         }}
     >
-        {showFilter && <ViewTableFilter filterSchema={view.filterSchema!} />}
+        {showFilter && <ViewFilter filterSchema={view.filterSchema!} />}
         <TableContainer sx={{flexGrow: 1}}>
             <Table stickyHeader sx={{minWidth: 650}} aria-label="simple table">
                 <ViewTableHead table={view.viewType.table} {...props} />

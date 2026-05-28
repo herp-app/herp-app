@@ -1,5 +1,5 @@
 import type { IView, IViewKanban, IViewKanbanSettings, IViewProps } from "herp-types";
-import ViewTableFilter from "../table/ViewTableFilter";
+import ViewFilter from "../viewFilter/ViewFilter";
 import { useAtomValue, useSetAtom } from "jotai";
 import { viewSelectedAtom, viewSettingsAtom, clearViewSelectionAtom } from "../ViewContext";
 import ViewKanbanBoard from "./ViewKanbanBoard";
@@ -91,7 +91,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
                 height: "100%",
             }}>
                 <Box>
-                    {showFilterBar && <ViewTableFilter
+                    {showFilterBar && <ViewFilter
                         filterSchema={view.filterSchema!}
                         disableFilter={disableFilter || !view.filterSchema}
                         filterAddons={filterAddons}

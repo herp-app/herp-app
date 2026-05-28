@@ -1,4 +1,3 @@
-import type { IFilterFormValues } from "../../filter/useFilterState";
 import type { IFilter, IFilterFields, IValuesFilter } from "herp-types";
 import { Close, FilterList, Search } from "@mui/icons-material";
 import { Badge, Button, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
@@ -19,7 +18,13 @@ type Props = {
     disableFilter?: boolean;
 }
 
-export default function ViewTableFilter(props: Props) {
+/**
+ * Generic view filter bar — full-text search + collapsible filter form,
+ * driven by the view's `viewQueryAtom`. Shared by every view type (table,
+ * kanban, …) since it only depends on the view query, not on any
+ * view-type-specific layout.
+ */
+export default function ViewFilter(props: Props) {
     const {filterSchema, filterAddons, disableFilter} = props;
     const setQuery = useSetAtom(setViewQueryAtom);
     const query = useAtomValue(viewQueryAtom);
@@ -34,11 +39,9 @@ export default function ViewTableFilter(props: Props) {
         return filterDefault && filterDefault.fields ? omit(filterDefault, ["fields.$text"]) : {_hid: "", fields: {}};
     }, [filterDefault]);
 
-    console.log("Loaded Filters", loadedFilters);
-
     const setSearchDelayed = (value: string, filter: IFilter) => {
         let filterToSet: IFilter = filter ? structuredClone(filter) : {_hid: "", fields: {}};
-        
+
         // add search to query when set but not in the newFilter
         if (value) {
             filterToSet.fields = {
@@ -57,7 +60,7 @@ export default function ViewTableFilter(props: Props) {
                 delete filterToSet.fields.$text;
             }
         }
-        
+
         setQuery({
             skip: 0,
             filter: (Object.keys(filterToSet).length > 0) ? filterToSet : undefined,
@@ -86,7 +89,7 @@ export default function ViewTableFilter(props: Props) {
     }
 
     const resetSearch = () => {
-        setSearchDelayed("", filter); 
+        setSearchDelayed("", filter);
         setSearch("");
     }
 
@@ -148,6 +151,6 @@ export default function ViewTableFilter(props: Props) {
         >
             <FilterWidgetComponent filterSchema={filterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
         </Collapse>
-        
+
     </Box>
 }
