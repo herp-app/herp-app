@@ -11,6 +11,7 @@ import {
     computeSlotRenames,
     remapSlotAssignments,
 } from './elementPlacerReducer';
+import { newPlacementId } from './placementId';
 import { createScopedReducerStore } from '../history/createScopedReducerStore';
 import { useHistory, useHistoryFlags } from '../history/HistoryProvider';
 import { usePlacerRegistryRef } from './useDesignerDnd';
@@ -171,10 +172,6 @@ const Store = createScopedReducerStore<IElementPlacerState, ElementPlacerAction>
 });
 
 const MODULE_ID = 'placer';
-
-// Counter for default-generated placed-element ids when consumer doesn't
-// provide a custom onPaletteDrop.
-let defaultPlacedCounter = 0;
 
 // ── React contexts ───────────────────────────────────────────────────
 
@@ -412,7 +409,7 @@ function ElementPlacerInner<T extends IPlacedElement>({
                     onPaletteDrop(activeData, slotId, index, wrappedDispatch as (action: ElementPlacerAction) => void);
                     return;
                 }
-                const id = `placed-${++defaultPlacedCounter}`;
+                const id = newPlacementId();
                 const { type: _t, ...rest } = activeData;
                 const element = { id, ...(rest as object) } as unknown as T;
                 wrappedDispatch({ type: 'PLACED_SET', element } as ElementPlacerAction<T>);

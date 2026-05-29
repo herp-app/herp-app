@@ -18,6 +18,7 @@ import {
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
+import { newPlacementId } from '../_shared/layout/placementId';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
@@ -193,7 +194,6 @@ export function DisplayDesignerInner({
         return out;
     }, [display.entity?.fields]);
 
-    const placedCounterRef = useRef(0);
     const handlePaletteDrop = useCallback((
         activeData: Record<string, unknown>,
         slotId: string,
@@ -204,7 +204,7 @@ export function DisplayDesignerInner({
         // FormDesigner branch — see FormDesignerInner.handlePaletteDrop.
         const layoutKind = activeData.layoutElementKind;
         if (layoutKind === 'text' || layoutKind === 'display' || layoutKind === 'view') {
-            const placedId = `placed-${layoutKind}-${++placedCounterRef.current}`;
+            const placedId = newPlacementId();
             dispatch({
                 type: 'PLACED_SET',
                 element: {
@@ -218,9 +218,7 @@ export function DisplayDesignerInner({
 
         const fieldHid = typeof activeData.fieldHid === 'string' ? activeData.fieldHid : undefined;
         if (!fieldHid) return;
-        // Prefix to avoid id collision with the saved-layout seed loop below.
-        // See FormDesignerInner for the longer note.
-        const id = `placed-existing-${++placedCounterRef.current}`;
+        const id = newPlacementId();
         const fieldName = typeof activeData.fieldName === 'string' ? activeData.fieldName : undefined;
         const label = typeof activeData.label === 'string' ? activeData.label : undefined;
         dispatch({
@@ -251,7 +249,6 @@ export function DisplayDesignerInner({
         const slots = liveSlots ?? mainConfig?.slots;
         if (!slots) return { initialElements: elements, initialSlotAssignments: assignments };
 
-        let counter = 0;
         for (const slot of slots) {
             const normalized = normalizeSlotElementRefs(slot.element);
             const kind = getSlotElementKind(normalized);
@@ -264,7 +261,7 @@ export function DisplayDesignerInner({
                 : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
-            const id = `placed-${++counter}`;
+            const id = newPlacementId();
             elements.push({
                 id,
                 element: normalized,

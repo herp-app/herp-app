@@ -27,6 +27,7 @@ import {
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
+import { newPlacementId } from '../_shared/layout/placementId';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
@@ -218,7 +219,6 @@ export function FormDesignerInner({
     //  - Embedded layout: place by real hid, no creates.
     //  - New field (`isNew`): create field + entity update + place + select.
     //  - Existing field: default placement from the activeData payload.
-    const placedCounterRef = useRef(0);
     const handlePaletteDrop = useCallback((
         activeData: Record<string, unknown>,
         slotId: string,
@@ -228,7 +228,7 @@ export function FormDesignerInner({
         if (activeData.isEmbedded) {
             const embeddedHid = String(activeData.embeddedHid ?? '');
             if (!embeddedHid) return;
-            const placedId = `placed-embedded-${++placedCounterRef.current}`;
+            const placedId = newPlacementId();
             dispatch({
                 type: 'PLACED_SET',
                 element: {
@@ -248,7 +248,7 @@ export function FormDesignerInner({
         // these variants don't live in `entity.fields`.
         const layoutKind = activeData.layoutElementKind;
         if (layoutKind === 'text' || layoutKind === 'display' || layoutKind === 'view') {
-            const placedId = `placed-${layoutKind}-${++placedCounterRef.current}`;
+            const placedId = newPlacementId();
             dispatch({
                 type: 'PLACED_SET',
                 element: {
@@ -284,7 +284,7 @@ export function FormDesignerInner({
             });
 
             // 2. Place on the layout slot.
-            const placedId = `placed-new-${++placedCounterRef.current}`;
+            const placedId = newPlacementId();
             dispatch({
                 type: 'PLACED_SET',
                 element: {
@@ -310,14 +310,7 @@ export function FormDesignerInner({
         // keyed by every placed field's name, including cross-entity reuses
         // dropped via advanced mode. We just attach `fieldName` to the
         // placement so the sync has it without needing a separate lookup.
-        //
-        // Prefix `placed-existing-` to avoid id collisions with the saved-
-        // layout seed loop (which also produces `placed-N` ids from its own
-        // counter). Without this disambiguation the first existing-field
-        // drop's `placed-1` collides with the first seeded placement and
-        // PLACED_SET upserts it out of state — silently deleting the
-        // already-placed field.
-        const id = `placed-existing-${++placedCounterRef.current}`;
+        const id = newPlacementId();
         const droppedHid = typeof activeData.fieldHid === 'string' ? activeData.fieldHid : '';
         if (!droppedHid) return;
         const droppedFieldName = typeof activeData.fieldName === 'string' ? activeData.fieldName : undefined;
@@ -353,7 +346,6 @@ export function FormDesignerInner({
         const slots = liveSlots ?? mainConfig?.slots;
         if (!slots) return { initialElements: elements, initialSlotAssignments: assignments };
 
-        let counter = 0;
         for (const slot of slots) {
             // Normalize depth-1-populated `*Reference` values back to bare hid
             // strings so the placer carries the same wire shape FormSync emits.
@@ -378,7 +370,7 @@ export function FormDesignerInner({
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
 
-            const id = `placed-${++counter}`;
+            const id = newPlacementId();
             elements.push({
                 id,
                 element: normalized,
