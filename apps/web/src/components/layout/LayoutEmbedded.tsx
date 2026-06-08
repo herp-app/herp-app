@@ -108,8 +108,6 @@ export default forwardRef(function LayoutEmbedded(props: Props, ref: React.Ref<H
     };
 
 
-
-    console.log("LAyout Embedded", configuration);
     return <ClickAwayListener onClickAway={handleClickAway}>
         <Box
             sx={{
