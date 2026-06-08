@@ -88,12 +88,15 @@ export function EntityFieldsSync({
         // turning the next `isEqual(currentFields, out)` check into a
         // permanent false negative and pushing an `entity:update` that has
         // no semantic change. Detect "already references this hid under
-        // this name" and skip the override; only mutate for true creates
-        // and true renames.
+        // this name" and skip the override. The fieldKey is independent of
+        // field.name (it may differ and is edited only via yml), so a field
+        // already referenced under SOME key keeps that key — we never re-key
+        // it to field.name. Auto-re-keying would drop the chosen key and make
+        // the backend's field diff see remove-old + add-new, duplicating the
+        // field. Only genuinely new fields are added, under field.name.
         for (const [hid, name] of Object.entries(namesByHid)) {
             const existingKey = Object.keys(base).find((k) => getHid(base[k]) === hid);
-            if (existingKey === name) continue; // already under the right name
-            if (existingKey) delete out[existingKey]; // rename: drop old key
+            if (existingKey) continue;
             out[name] = hid as unknown as IField;
         }
         return out;

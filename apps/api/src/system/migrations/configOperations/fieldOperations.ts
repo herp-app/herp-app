@@ -52,12 +52,18 @@ export async function hasFieldChanges(ctx: ConfigOperationContext, params: IMigr
         return false;
     }
 
-    // Entity field — check if field already exists on entity
+    // Entity field — check if field already exists on entity. Match by the
+    // field hid (under ANY key), not just by `name`: the entity may reference
+    // this field under a fieldKey that differs from `field.name` (editable in
+    // yml). A pure name-key check would miss it and re-add the field.
     const entityFile = await findEntity(ctx, params.entity, bundleHid);
     if (!entityFile) return true;
 
     const fields = entityFile.data.fields;
-    return !fields?.[params.name as string];
+    if (fields?.[params.name as string]) return false;
+    const checkHid = params._hid ? String(params._hid) : undefined;
+    if (checkHid && fields && Object.values(fields).some((h) => String(h) === checkHid)) return false;
+    return true;
 }
 
 
@@ -80,6 +86,13 @@ export async function ensureField(ctx: ConfigOperationContext, params: IMigratio
         consoleLog(`Field "${name}" already exists on entity "${entity}", skipping`);
         return;
     }
+    // Guard against re-adding a field that is already referenced under a
+    // DIFFERENT key (fieldKey ≠ field.name is allowed via yml). Match by hid.
+    const ensureHid = params._hid ? String(params._hid) : undefined;
+    if (ensureHid && entityData.fields && Object.values(entityData.fields).some((h) => String(h) === ensureHid)) {
+        consoleLog(`Field "${ensureHid}" already referenced on entity "${entity}" under a different key, skipping`);
+        return;
+    }
 
     await addFieldToEntity(ctx, entityFile, name, fieldType, bundle, bundleHid, label || name, params);
 }
@@ -96,6 +109,13 @@ export async function addField(ctx: ConfigOperationContext, params: IMigrationOp
     const entityData = entityFile.data as EntityConfig;
     if (entityData.fields?.[name]) {
         throw new Error(`Field "${name}" already exists on entity "${entity}"`);
+    }
+    // Same field hid already referenced under a different key — don't add it
+    // a second time (matches ensureField's guard).
+    const addHid = params._hid ? String(params._hid) : undefined;
+    if (addHid && entityData.fields && Object.values(entityData.fields).some((h) => String(h) === addHid)) {
+        consoleLog(`Field "${addHid}" already referenced on entity "${entity}" under a different key, skipping`);
+        return;
     }
 
     await addFieldToEntity(ctx, entityFile, name, fieldType, bundle, bundleHid, label || name, params);

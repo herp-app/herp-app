@@ -157,18 +157,32 @@ class EntityService {
         const oldEntity = this.entities[existingEntityArrayIndex];
         const bundleName = BundleService.getInstance().getBundleById(oldEntity.bundle.toString()).name;
 
-        // Detect field changes
+        // Detect field changes by field HID (under any key) — not by key. The
+        // entity may reference a field under a fieldKey that differs from
+        // field.name (editable in yml). A key-based diff would treat the same
+        // field as both "removed" (old key) and "new" (name key) and emit a
+        // spurious removeField + ensureField that duplicates the field.
         const oldFields = oldEntity.fields || {};
         const newFields = entityConfiguration.fields || {};
         const operations: IMigrationOperation[] = [];
 
+        // Normalise a fields-map value to its hid string (hid string |
+        // embedded field object | hid object).
+        const fieldHidOf = (v: unknown): string => {
+            if (typeof v === 'string') return v;
+            if (v && typeof v === 'object' && '_hid' in v) return String((v as { _hid: unknown })._hid);
+            return String(v);
+        };
+        const oldHids = new Set(Object.values(oldFields).map(fieldHidOf));
+        const newHids = new Set(Object.values(newFields).map(fieldHidOf));
+
         // Lazy import to avoid circular dependency: EntityService ↔ FieldService
         const { default: FieldService } = await import("../fields/FieldService.js");
 
-        // New fields (ignore system fields)
+        // New fields: a field hid not referenced before, under any key.
         for (const [name, hid] of Object.entries(newFields)) {
-            if (!oldFields[name] && !this._isSystemField(name)) {
-                const field = FieldService.getInstance().getFieldById(hid.toString());
+            if (!oldHids.has(fieldHidOf(hid)) && !this._isSystemField(name)) {
+                const field = FieldService.getInstance().getFieldById(fieldHidOf(hid));
                 if (field) {
                     operations.push({ action: 'ensureField', params: {
                         entity: oldEntity.name, bundle: bundleName,
@@ -179,9 +193,9 @@ class EntityService {
             }
         }
 
-        // Removed fields (ignore system fields)
-        for (const name of Object.keys(oldFields)) {
-            if (!newFields[name] && !this._isSystemField(name)) {
+        // Removed fields: a field hid no longer referenced under any key.
+        for (const [name, hid] of Object.entries(oldFields)) {
+            if (!newHids.has(fieldHidOf(hid)) && !this._isSystemField(name)) {
                 operations.push({ action: 'removeField', params: {
                     entity: oldEntity.name, bundle: bundleName, name,
                 }});
