@@ -20,6 +20,7 @@ import layoutSystemConfiguration from "../src/system/layout/LayoutSystemConfigur
 import userSystemConfiguration from "../src/system/user/UserSystemConfigurations";
 import roleSystemConfiguration from "../src/system/user/RoleSystemConfigurations";
 import tenantSystemConfiguration from "../src/system/configurations/TenantSystemConfigurations";
+import versionSystemConfiguration from "../src/system/versions/VersionSystemConfigurations";
 import filterSystemConfiguration from "../src/system/filters/FilterSystemConfigurations";
 import { nodeTypeMetaSystemConfiguration } from "../src/system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations";
 import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
@@ -161,6 +162,7 @@ export default class TestSetup {
             userSystemConfiguration();
             roleSystemConfiguration();
             tenantSystemConfiguration();
+            versionSystemConfiguration();
             nodeTypeMetaSystemConfiguration();
             filterSystemConfiguration();
             userApiKeysSystemConfiguration();

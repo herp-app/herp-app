@@ -5,6 +5,8 @@ import { jest } from "@jest/globals";
 import "../../../test/ConfigurationGenerator.js";
 import VersionService from "./VersionService.js";
 import ContentService from "../content/ContentService.js";
+import EntityService from "../entities/EntityService.js";
+import VersionSnapshotService from "./VersionSnapshotService.js";
 
 describe("VersionService.record", () => {
 
@@ -12,6 +14,8 @@ describe("VersionService.record", () => {
     let buildMock: jest.Mock;
     let getSchemaMock: ReturnType<typeof jest.spyOn>;
     let createMock: ReturnType<typeof jest.spyOn>;
+    let snapshotMock: ReturnType<typeof jest.spyOn>;
+    let entityMock: ReturnType<typeof jest.spyOn>;
 
     beforeEach(() => {
         buildMock = jest.fn().mockReturnValue(built);
@@ -21,6 +25,13 @@ describe("VersionService.record", () => {
         createMock = jest
             .spyOn(ContentService.getInstance(), "create")
             .mockResolvedValue(built as any);
+        snapshotMock = jest
+            .spyOn(VersionSnapshotService.getInstance(), "write")
+            .mockResolvedValue(undefined as any);
+        // Default: entity not found -> snapshots on.
+        entityMock = jest
+            .spyOn(EntityService.getInstance(), "getEntityByName")
+            .mockReturnValue(undefined as any);
     });
 
     afterEach(() => {
@@ -61,5 +72,40 @@ describe("VersionService.record", () => {
         expect(values.action).toBe("create");
         expect(values.changes).toBe("[]");
         expect(createMock).toHaveBeenCalled();
+    });
+
+    it("writes a full snapshot of the post-change state", async () => {
+        await VersionService.getInstance().record({
+            action: "update",
+            parentHid: "Content__his__order.1",
+            before: { name: "old" },
+            after: { name: "new", amount: 2 },
+            actor: "User.7",
+            tenant: "Content__system__tenants.T1",
+        });
+
+        expect(snapshotMock).toHaveBeenCalledTimes(1);
+        const snap = snapshotMock.mock.calls[0][0] as any;
+        expect(snap.parent).toBe("Content__his__order.1");
+        expect(snap.action).toBe("update");
+        expect(JSON.parse(snap.snapshot)).toEqual({ name: "new", amount: 2 });
+        expect(snap.version).toBe("Content__system__versions.x");
+        expect(snap.createdBy).toBe("User.7");
+        expect(snap.tenant).toBe("Content__system__tenants.T1");
+    });
+
+    it("skips the snapshot when the entity opts out (versionSnapshot:false)", async () => {
+        entityMock.mockReturnValue({ values: { versionSnapshot: false } } as any);
+
+        await VersionService.getInstance().record({
+            action: "update",
+            parentHid: "Content__his__order.1",
+            before: { name: "old" },
+            after: { name: "new" },
+            actor: "User.7",
+        });
+
+        expect(createMock).toHaveBeenCalled(); // light history still written
+        expect(snapshotMock).not.toHaveBeenCalled(); // snapshot skipped
     });
 });

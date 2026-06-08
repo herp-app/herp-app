@@ -26,6 +26,7 @@ export default class EntitySchema extends Schema {
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
         this.setField("fields", FieldService.getInstance().getFieldById("Field__keyValue.603fa96c6b1f762929c58e62"));
         this.setField("tenantScoped", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "entityTenantScoped")));
+        this.setField("versionSnapshot", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "versionSnapshot")));
     }
 
     /**

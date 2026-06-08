@@ -39,6 +39,7 @@ import personaSystemConfiguration from "./system/personas/PersonaSystemConfigura
 import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations.js";
 import versionSystemConfiguration from "./system/versions/VersionSystemConfigurations.js";
 import VersionService from "./system/versions/VersionService.js";
+import VersionSnapshotService from "./system/versions/VersionSnapshotService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -97,8 +98,10 @@ const start = async ({config, db}) => {
     // ContentResolver registers all permissions
     await ContentResolver.getInstance();
 
-    // Versions module — subscribe to content changes (requires the
-    // system__versions collection from ContentService.init above).
+    // Versions module — register the snapshot store on the versions DB, then
+    // subscribe to content changes (light history requires the system__versions
+    // collection from ContentService.init above).
+    await VersionSnapshotService.getInstance().init();
     VersionService.getInstance().init();
 
     // Register system resolver context for expression resolution in Schema.build()

@@ -69,6 +69,24 @@ export default function versionSystemConfiguration() {
         protectedFields: [],
     });
 
+    // Entity opt-out flag: when set to false on an entity definition, the
+    // Versions module skips writing a full snapshot for that entity (the
+    // light-history record is still written). Default (absent/true) = on.
+    // Read by VersionService; registered on EntitySchema like tenantScoped.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__boolean.6a0000000000000000000004",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "versionSnapshot",
+            fieldType: "boolean",
+            label: "Store version snapshots",
+            description: "Whether full snapshots are stored for this entity's changes.",
+            optional: true,
+        },
+        protectedFields: [],
+    });
+
     // Version entity (light history)
     sysConf.setConfiguration({
         configuration: {
