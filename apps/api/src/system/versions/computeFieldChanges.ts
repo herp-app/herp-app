@@ -1,21 +1,11 @@
 import _ from "lodash";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFieldChange } from "herp-types";
 
-/**
- * A single field-level change between two versions of a content document.
- * This is the "compact patch" shape from the Timeline plan (§5.7): richer
- * than RFC-6902 JSON Patch (it carries `before`), and renderable directly
- * into human phrasing ("changed X from a to b", "set X", "cleared X").
- *
- * `before` / `after` are omitted (not set to undefined) when the field was
- * absent on that side, so the renderer can distinguish set vs. cleared.
- */
-export interface IFieldChange {
-    /** Dotted field path, e.g. "address.city". */
-    path: string;
-    before?: unknown;
-    after?: unknown;
-}
+// The field-change "compact patch" shape (carries `before`, omitted when a
+// side is absent) is shared with the frontend renderer — defined in
+// herp-types. Re-exported so existing in-module imports keep working.
+export type { IFieldChange };
 
 /**
  * Fields that carry no timeline value — system bookkeeping and identity.

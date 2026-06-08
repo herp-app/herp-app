@@ -8,6 +8,17 @@ import { eventToContentChange } from "./eventToContentChange.js";
 import VersionSnapshotService from "./VersionSnapshotService.js";
 import type EventLog from "../eventLogs/EventLog.js";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IVersion as IVersionBase, Hid } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+
+/**
+ * API-side version record: references are hids (the herp-types base uses the
+ * populated form). Mirrors the IContext convention.
+ */
+export interface IVersion extends OverrideKeys<IVersionBase, {
+    createdBy: Hid<"User">;
+    updatedBy: Hid<"User">;
+}> {}
 
 const VERSION_BUNDLE = "system";
 const VERSION_ENTITY = "versions";
@@ -105,12 +116,12 @@ class VersionService {
     /**
      * The light-history records for a content document, newest first.
      */
-    public async getHistory(parentHid: string): Promise<IValues[]> {
+    public async getHistory(parentHid: string): Promise<IVersion[]> {
         const result = await ContentService.getInstance().get(VERSION_BUNDLE, VERSION_ENTITY, {
             filter: { _hid: "", fields: { parent: parentHid } } as never,
             sort: { createdAt: -1 },
         });
-        return result.data.map((c) => c.cloneValues());
+        return result.data.map((c) => c.cloneValues() as IVersion);
     }
 
     /**

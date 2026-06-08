@@ -1,8 +1,10 @@
 import type { IValues } from "../fields/BaseCollection.js";
 import { computeFieldChanges } from "./computeFieldChanges.js";
-import type { IFieldChange } from "./computeFieldChanges.js";
+import type { IFieldChange, VersionAction } from "herp-types";
 
-export type VersionAction = "create" | "update" | "delete";
+// VersionAction is shared with the frontend — defined in herp-types.
+// Re-exported so existing in-module imports keep working.
+export type { VersionAction };
 
 /**
  * Normalised content-change input for the Versions module. Derived from an

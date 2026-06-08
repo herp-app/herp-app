@@ -2,6 +2,7 @@ import type { IValues } from "../system/fields/BaseCollection.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import ContentService from "../system/content/ContentService.js";
 import VersionService from "../system/versions/VersionService.js";
+import type { IVersion } from "../system/versions/VersionService.js";
 import User from "../system/user/User.js";
 
 /**
@@ -84,7 +85,7 @@ class VersionResolver {
     }
 
     /** Change history for a content document — requires Version[…]:read. */
-    public async getHistory(args: { user: User; parentHid: string }): Promise<IValues[]> {
+    public async getHistory(args: { user: User; parentHid: string }): Promise<IVersion[]> {
         await this._check(args.user, args.parentHid, "read");
         return VersionService.getInstance().getHistory(args.parentHid);
     }
