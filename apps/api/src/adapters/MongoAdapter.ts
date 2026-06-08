@@ -35,12 +35,39 @@ type Query = Mongoose.Query<
 >;
 export type FilterQuery = Mongoose.FilterQuery<Mongoose.Document<Pick<Mongoose.Document<IValues>, '_id'>>>;
 
+/**
+ * Which physical store a collection lives in. "main" is the primary database
+ * (`database.main`); "versions" is the secondary connection (`database.versions`,
+ * falling back to main) used for heavy, rarely-read data like full version
+ * snapshots — so it can be hosted on a separate / slower server. A future
+ * adapter (Postgres, …) implements the same `store` switch on these methods.
+ */
+export type StorageTarget = "main" | "versions";
+
 class MongoAdapter {
     private static _instance: MongoAdapter;
     private _db: Mongoose.Mongoose;
     private _dbPatch: Mongoose.Connection;
     private _models = new Map<string, Mongoose.Model<Mongoose.Document<IValues>>>();
     private _schemas = new Map<string, SchemaBase>();
+    // Parallel registries for the "versions" store (the _dbPatch connection).
+    private _versionModels = new Map<string, Mongoose.Model<Mongoose.Document<IValues>>>();
+    private _versionSchemas = new Map<string, SchemaBase>();
+
+    /** The mongoose connection backing a given store target. */
+    private _connectionFor(store: StorageTarget): Mongoose.Mongoose | Mongoose.Connection {
+        return store === "versions" ? this._dbPatch : this._db;
+    }
+
+    /** The model registry backing a given store target. */
+    private _modelsFor(store: StorageTarget): Map<string, Mongoose.Model<Mongoose.Document<IValues>>> {
+        return store === "versions" ? this._versionModels : this._models;
+    }
+
+    /** The schema registry backing a given store target. */
+    private _schemasFor(store: StorageTarget): Map<string, SchemaBase> {
+        return store === "versions" ? this._versionSchemas : this._schemas;
+    }
 
 
     private constructor() {}
@@ -331,15 +358,16 @@ class MongoAdapter {
     }
 
     private _createAggregation(
-        collectionName: string, 
-        schema: SchemaBase, 
-        fQuery: FilterQuery, 
-        options?: { 
-            aggregationPipeline?: Mongoose.PipelineStage[], 
+        collectionName: string,
+        schema: SchemaBase,
+        fQuery: FilterQuery,
+        options?: {
+            aggregationPipeline?: Mongoose.PipelineStage[],
             isDocumentCount?: boolean, // when a document count is coming in only resolving for set filter is necessary to speed up query
+            store?: StorageTarget,
         }
     ) {
-        const selectedModel = this._models.get(collectionName);
+        const selectedModel = this._modelsFor(options?.store ?? "main").get(collectionName);
         const lookups: Mongoose.PipelineStage[] = [];
 
         for (const [fieldName, field] of Object.entries(schema.fields)) {
@@ -431,14 +459,14 @@ class MongoAdapter {
      * @return {*}
      * @memberof MongoAdapter
      */
-    public async createSchema(collectionName: string, schema: SchemaBase) {
+    public async createSchema(collectionName: string, schema: SchemaBase, store: StorageTarget = "main") {
         const mongooseSchema = new Mongoose.Schema<Mongoose.Document<IValues>>(this._convertToSchema(schema));
 
         // add text index out of all text fields
         mongooseSchema.index({'$**': 'text'});
-        const newModel = await this._db.model<Mongoose.Document<IValues>>(collectionName, mongooseSchema);
-        this._models.set(collectionName, newModel);
-        this._schemas.set(collectionName, schema);
+        const newModel = await this._connectionFor(store).model<Mongoose.Document<IValues>>(collectionName, mongooseSchema);
+        this._modelsFor(store).set(collectionName, newModel);
+        this._schemasFor(store).set(collectionName, schema);
     }
 
     /**
@@ -474,9 +502,10 @@ class MongoAdapter {
         id: string,
         fieldsToReturn?: any,
         populate?: Populate,
+        store: StorageTarget = "main",
     ) {
         const dbId = this._convertToMongoId(id);
-        const selectedModel = this._models.get(collectionName);
+        const selectedModel = this._modelsFor(store).get(collectionName);
         let query = selectedModel.findById(dbId, fieldsToReturn ? { fieldsToReturn } : null).lean();
         let mongooseResults: IValues = await query.exec();
         let result: IValues = mongooseResults;
@@ -505,8 +534,9 @@ class MongoAdapter {
     public async findDocuments(
         collectionName: string,
         schema: SchemaBase,
-        args?: { limit?: number; skip?: number; sort?: any; fieldsToReturn?: any, filter?: Filter, populate?: Populate, },
+        args?: { limit?: number; skip?: number; sort?: any; fieldsToReturn?: any, filter?: Filter, populate?: Populate, store?: StorageTarget },
     ) {
+        const store: StorageTarget = args?.store ?? "main";
 
         let filter: FilterQuery = {};
         if (args?.filter) {
@@ -530,7 +560,7 @@ class MongoAdapter {
             ...filter,
         };
         
-        const query = this._createAggregation(collectionName, schema, fQuery, {aggregationPipeline: [
+        const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
             ...args?.sort ? [{
                 $sort: args.sort
             }] : [],
@@ -562,7 +592,7 @@ class MongoAdapter {
      * @return {*}  {Promise<number>}
      * @memberof MongoAdapter
      */
-    public async countDocuments(collectionName: string, schema: SchemaBase, filterQuery?: Filter): Promise<number> {
+    public async countDocuments(collectionName: string, schema: SchemaBase, filterQuery?: Filter, store: StorageTarget = "main"): Promise<number> {
 
         let filter: FilterQuery = {};
         if (filterQuery) {
@@ -585,7 +615,7 @@ class MongoAdapter {
             ...filter,
         };
 
-        const query = this._createAggregation(collectionName, schema, fQuery, {aggregationPipeline: [
+        const query = this._createAggregation(collectionName, schema, fQuery, {store, aggregationPipeline: [
                 {
                     $count: "length",
                 }
@@ -606,8 +636,8 @@ class MongoAdapter {
      * @return {*}  {Promise<string>}
      * @memberof MongoAdapter
      */
-    public async createDocument(collectionName: string, baseCollection: BaseCollection): Promise<IValues> {
-        const selectedModel = this._models.get(collectionName);
+    public async createDocument(collectionName: string, baseCollection: BaseCollection, store: StorageTarget = "main"): Promise<IValues> {
+        const selectedModel = this._modelsFor(store).get(collectionName);
         // transforms _hid to _id
         let data = this._addMongoId(baseCollection);
 

@@ -232,4 +232,40 @@ describe('Mongo Adapter Tests', () => {
         });
 
     });
+
+
+    describe('versions store target', () => {
+        const versionsCollection = 'testing__versions';
+        const versionDoc = simpleSchema.build({
+            _hid: `Content__${versionsCollection}.5e46457051e6aab371ec6667`,
+            name: 'Snapshot',
+            age: 7,
+        });
+
+        beforeAll(async () => {
+            await MongoAdapter.getInstance().createSchema(versionsCollection, simpleSchema, "versions");
+        });
+
+        it('writes and reads back through the versions connection', async () => {
+            await MongoAdapter.getInstance().createDocument(versionsCollection, versionDoc, "versions");
+
+            const results = await MongoAdapter.getInstance().findDocuments(versionsCollection, simpleSchema, { store: "versions" });
+            expect(results).toHaveLength(1);
+            expect(results[0].name).toBe('Snapshot');
+
+            const count = await MongoAdapter.getInstance().countDocuments(versionsCollection, simpleSchema, undefined, "versions");
+            expect(count).toBe(1);
+
+            const byId = await MongoAdapter.getInstance().findDocumentById(versionsCollection, versionDoc._hid.toString(), undefined, undefined, "versions");
+            expect(byId.name).toBe('Snapshot');
+        });
+
+        it('keeps the versions model separate from the main registry', async () => {
+            // The collection only exists on the versions store; reading it via
+            // the default main store finds no registered model.
+            await expect(
+                MongoAdapter.getInstance().findDocuments(versionsCollection, simpleSchema),
+            ).rejects.toBeTruthy();
+        });
+    });
 });
