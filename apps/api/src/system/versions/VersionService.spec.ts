@@ -108,4 +108,33 @@ describe("VersionService.record", () => {
         expect(createMock).toHaveBeenCalled(); // light history still written
         expect(snapshotMock).not.toHaveBeenCalled(); // snapshot skipped
     });
+
+    it("getHistory reads system__versions newest-first", async () => {
+        const getMock = jest.spyOn(ContentService.getInstance(), "get").mockResolvedValue({
+            data: [{ cloneValues: () => ({ parent: "Content__his__order.1", action: "update" }) }],
+            length: 1,
+        } as any);
+
+        const history = await VersionService.getInstance().getHistory("Content__his__order.1");
+
+        expect(getMock).toHaveBeenCalledWith("system", "versions", expect.objectContaining({ sort: { createdAt: -1 } }));
+        expect(history).toEqual([{ parent: "Content__his__order.1", action: "update" }]);
+    });
+
+    it("reconstruct parses the matching snapshot (or latest)", async () => {
+        jest.spyOn(VersionSnapshotService.getInstance(), "getForParent").mockResolvedValue([
+            { version: "Content__system__versions.v2", snapshot: JSON.stringify({ name: "newest" }) },
+            { version: "Content__system__versions.v1", snapshot: JSON.stringify({ name: "older" }) },
+        ] as any);
+
+        expect(await VersionService.getInstance().reconstruct("Content__his__order.1", "Content__system__versions.v1"))
+            .toEqual({ name: "older" });
+        expect(await VersionService.getInstance().reconstruct("Content__his__order.1"))
+            .toEqual({ name: "newest" });
+    });
+
+    it("reconstruct returns undefined when there is no snapshot", async () => {
+        jest.spyOn(VersionSnapshotService.getInstance(), "getForParent").mockResolvedValue([] as any);
+        expect(await VersionService.getInstance().reconstruct("Content__his__order.1")).toBeUndefined();
+    });
 });

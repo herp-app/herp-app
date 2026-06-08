@@ -40,6 +40,7 @@ import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfi
 import versionSystemConfiguration from "./system/versions/VersionSystemConfigurations.js";
 import VersionService from "./system/versions/VersionService.js";
 import VersionSnapshotService from "./system/versions/VersionSnapshotService.js";
+import VersionResolver from "./resolvers/VersionResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -103,6 +104,8 @@ const start = async ({config, db}) => {
     // collection from ContentService.init above).
     await VersionSnapshotService.getInstance().init();
     VersionService.getInstance().init();
+    // Register the version read/reconstruct permissions.
+    VersionResolver.getInstance();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

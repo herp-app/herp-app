@@ -7,6 +7,7 @@ import type { IContentChangeInput } from "./buildVersionValues.js";
 import { eventToContentChange } from "./eventToContentChange.js";
 import VersionSnapshotService from "./VersionSnapshotService.js";
 import type EventLog from "../eventLogs/EventLog.js";
+import type { IValues } from "../fields/BaseCollection.js";
 
 const VERSION_BUNDLE = "system";
 const VERSION_ENTITY = "versions";
@@ -97,6 +98,37 @@ class VersionService {
         if (!bundle || !entity) return true;
         const entityDef = EntityService.getInstance().getEntityByName(bundle, entity);
         return (entityDef?.values as { versionSnapshot?: boolean } | undefined)?.versionSnapshot !== false;
+    }
+
+    // ── Read side (permission-less; gating lives in VersionResolver) ──
+
+    /**
+     * The light-history records for a content document, newest first.
+     */
+    public async getHistory(parentHid: string): Promise<IValues[]> {
+        const result = await ContentService.getInstance().get(VERSION_BUNDLE, VERSION_ENTITY, {
+            filter: { _hid: "", fields: { parent: parentHid } } as never,
+            sort: { createdAt: -1 },
+        });
+        return result.data.map((c) => c.cloneValues());
+    }
+
+    /**
+     * Reconstruct the full content state at a given version from its snapshot.
+     * Without `versionHid` the most recent snapshot is returned. Returns
+     * undefined when no snapshot exists (e.g. the entity opted out).
+     */
+    public async reconstruct(parentHid: string, versionHid?: string): Promise<IValues | undefined> {
+        const snapshots = await VersionSnapshotService.getInstance().getForParent(parentHid);
+        const match = versionHid
+            ? snapshots.find((s) => String(s.version) === versionHid)
+            : snapshots[0];
+        if (!match || typeof match.snapshot !== "string") return undefined;
+        try {
+            return JSON.parse(match.snapshot) as IValues;
+        } catch {
+            return undefined;
+        }
     }
 }
 
