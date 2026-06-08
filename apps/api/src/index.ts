@@ -38,9 +38,11 @@ import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
 import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations.js";
 import versionSystemConfiguration from "./system/versions/VersionSystemConfigurations.js";
+import commentSystemConfiguration from "./system/comments/CommentSystemConfigurations.js";
 import VersionService from "./system/versions/VersionService.js";
 import VersionSnapshotService from "./system/versions/VersionSnapshotService.js";
 import VersionResolver from "./resolvers/VersionResolver.js";
+import CommentResolver from "./resolvers/CommentResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -81,6 +83,7 @@ const start = async ({config, db}) => {
     filterSystemConfiguration();
     personaSystemConfiguration();
     versionSystemConfiguration();
+    commentSystemConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());
@@ -106,6 +109,8 @@ const start = async ({config, db}) => {
     VersionService.getInstance().init();
     // Register the version read/reconstruct permissions.
     VersionResolver.getInstance();
+    // Register the comment permissions.
+    CommentResolver.getInstance();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

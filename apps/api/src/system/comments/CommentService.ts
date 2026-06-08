@@ -1,0 +1,109 @@
+import ContentService from "../content/ContentService.js";
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IComment as ICommentBase, Hid } from "herp-types";
+import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
+
+const COMMENT_BUNDLE = "system";
+const COMMENT_ENTITY = "comments";
+
+/**
+ * API-side comment shape: references are stored/returned as hids (the
+ * herp-types base uses the populated form). Mirrors the IContext convention.
+ */
+export interface IComment extends OverrideKeys<ICommentBase, {
+    mentions?: Hid<"User">[];
+    createdBy: Hid<"User">;
+    updatedBy: Hid<"User">;
+}> {}
+
+export interface ICommentInput {
+    parentHid: string;
+    body: string;
+    /** Hid of the authoring user (stored as createdBy). */
+    author?: string;
+    /** Hids of mentioned users. */
+    mentions?: string[];
+    /** Tenant of the parent content, when tenant-scoped. */
+    tenant?: string;
+}
+
+/**
+ * Comment module — persistence primitives (permission-less). Permission gating
+ * and author-only edit/delete live in CommentResolver. Comments are a regular
+ * content entity, so persistence goes through ContentService.
+ */
+class CommentService {
+    private static instance: CommentService;
+
+    public static getInstance(): CommentService {
+        if (!CommentService.instance) {
+            CommentService.instance = new CommentService();
+        }
+        return CommentService.instance;
+    }
+
+    private _schema() {
+        return ContentService.getInstance().getContentSchemaByName(COMMENT_BUNDLE, COMMENT_ENTITY);
+    }
+
+    /** Create a comment on a content document. */
+    public async create(input: ICommentInput): Promise<IComment> {
+        const now = new Date();
+        const values: IValues = {
+            parent: input.parentHid,
+            body: input.body,
+            ...(input.mentions ? { mentions: input.mentions } : {}),
+            ...(input.author ? { createdBy: input.author, updatedBy: input.author } : {}),
+            createdAt: now,
+            updatedAt: now,
+            ...(input.tenant ? { tenant: input.tenant } : {}),
+        };
+        const created = await ContentService.getInstance().create(this._schema().build(values));
+        return created.values as IComment;
+    }
+
+    /** Comments on a content document, oldest first (chronological). */
+    public async getForParent(parentHid: string): Promise<IComment[]> {
+        const result = await ContentService.getInstance().get(COMMENT_BUNDLE, COMMENT_ENTITY, {
+            filter: { _hid: "", fields: { parent: parentHid } } as never,
+            sort: { createdAt: 1 },
+        });
+        return result.data.map((c) => c.cloneValues() as IComment);
+    }
+
+    /** A single comment by id (used by the resolver for author checks). */
+    public async getById(id: string): Promise<IComment | undefined> {
+        const content = await ContentService.getInstance().getByNameAndId({ bundle: COMMENT_BUNDLE, entity: COMMENT_ENTITY, id });
+        return content?.cloneValues() as IComment | undefined;
+    }
+
+    /** Update a comment's editable fields (body / mentions). */
+    public async update(id: string, patch: { body?: string; mentions?: string[]; updatedBy?: string }): Promise<IComment> {
+        const existing = await ContentService.getInstance().getByNameAndId({ bundle: COMMENT_BUNDLE, entity: COMMENT_ENTITY, id });
+        const merged: IValues = {
+            ...existing.values,
+            ...(patch.body !== undefined ? { body: patch.body } : {}),
+            ...(patch.mentions !== undefined ? { mentions: patch.mentions } : {}),
+            ...(patch.updatedBy ? { updatedBy: patch.updatedBy } : {}),
+            updatedAt: new Date(),
+        };
+        const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+        return updated.values as IComment;
+    }
+
+    /** Soft-delete a comment. */
+    public async remove(id: string, updatedBy?: string): Promise<IComment> {
+        const existing = await ContentService.getInstance().getByNameAndId({ bundle: COMMENT_BUNDLE, entity: COMMENT_ENTITY, id });
+        const merged: IValues = {
+            ...existing.values,
+            deleted: true,
+            ...(updatedBy ? { updatedBy } : {}),
+            updatedAt: new Date(),
+        };
+        const removed = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+        return removed.values as IComment;
+    }
+}
+
+export default CommentService;
+export { COMMENT_BUNDLE, COMMENT_ENTITY };
