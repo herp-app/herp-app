@@ -143,6 +143,10 @@ const ConfigurationGenerator = {
                 bundle: options.bundle ? options.bundle : "Bundle.60225c7f7b6d3248e45a5f00",
                 label: Faker.lorem.word(),
                 name: name ? name : nameFaker(),
+                // Default to non-tenant-scoped: generated test entities carry
+                // no tenant on their content (mirrors system entities like
+                // users/roles). Tenant-specific tests set this explicitly.
+                tenantScoped: false,
                 fields: {
                     // add system fields
                     createdAt: ("Field__date.6075958f7f15687dd627c75e"),
@@ -153,20 +157,20 @@ const ConfigurationGenerator = {
                 }
             };
 
+            // Entity fields carry the field definition inline (embedded
+            // object) rather than a hid string: generated fields are not
+            // registered with FieldService, so a hid would not resolve, but
+            // populateByLevel passes an embedded field object through as-is.
             if (numberOfFields) {
                 for (let i: number = 0; i < numberOfFields; i++) {
                     const field = ConfigurationGenerator.fields.fieldString();
-                    const fieldReference = (field._hid);
-                    fieldReference.setPopulatedDataRaw(field);
-                    entity.fields[Faker.lorem.word().toLowerCase()] = fieldReference;
+                    (entity.fields as Record<string, unknown>)[Faker.lorem.word().toLowerCase()] = field;
                 }
             }
 
             if (fields) {
                 for (const field of fields) {
-                    const fieldReference = (field._hid);
-                    fieldReference.setPopulatedDataRaw(field);
-                    entity.fields[field.name] = fieldReference;
+                    (entity.fields as Record<string, unknown>)[field.name] = field;
                 }
             }
 

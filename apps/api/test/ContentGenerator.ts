@@ -1,6 +1,7 @@
 import {faker as Faker} from "@faker-js/faker";
 import HerpId from "../src/system/utils/idProvider/IdProvider";
 import Resolver from "../src/system/resolver/Resolver";
+import ContentService from "../src/system/content/ContentService";
 import type { IUser } from "../src/system/user/User";
 import type { IRole } from "../src/system/user/Role";
 import type { IJob } from "../src/system/workflowsExecution/job/Job";
@@ -10,11 +11,25 @@ const ContentGenerator = {
   users: {
       user(permissions?: Array<IPermission>): IUser {
 
-        const roleHid = "Content__system__roles.5e46457051e6aab371ec6667";
-        // Prime the Resolver cache with the populated role so callers
-        // doing `Resolver.resolve("BaseCollection", roleHid)` get the
-        // generated role without hitting any service.
-        void Resolver.primeCache(roleHid, ContentGenerator.users.role(permissions)).catch(() => {});
+        // Unique role hid per user: the Resolver cache is a shared singleton
+        // and primeCache is first-write-wins, so a fixed hid would make every
+        // user share whichever role was primed first (breaking restricted
+        // permission tests). A fresh hid isolates each user's role.
+        const roleHid = new HerpId("Content__system__roles").toString();
+        // Prime the Resolver cache with the populated role so callers doing
+        // `Resolver.resolve("BaseCollection", roleHid)` get the generated
+        // role without hitting any service. Prime a *built* role instance:
+        // primeCache then takes its direct-cache branch and skips the
+        // dynamic `import()` in getSchema, which the jest ESM sandbox blocks.
+        // Falls back to the raw object for setups without ContentService.
+        try {
+            const builtRole = ContentService.getInstance()
+                .getContentSchemaByName("system", "roles")
+                .build({ ...ContentGenerator.users.role(permissions), _hid: roleHid });
+            void Resolver.primeCache(roleHid, builtRole).catch(() => {});
+        } catch {
+            void Resolver.primeCache(roleHid, ContentGenerator.users.role(permissions)).catch(() => {});
+        }
 
         return {
             _hid: new HerpId("Content__system__users").toString(),
@@ -43,7 +58,7 @@ const ContentGenerator = {
           ];
           const permissions: IRole["permissions"] = permissionsToSet ? permissionsToSet : defaultPermissions;
             return {
-                _hid: new HerpId("Entity").toString(),
+                _hid: new HerpId("Content__system__roles").toString(),
                 title: "Admin",
                 type: "custom",
                 permissions,

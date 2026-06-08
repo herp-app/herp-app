@@ -70,8 +70,7 @@ describe("Test ContentResolver", () => {
         } as any));
 
         const author = test.createUser(ContentGenerator.users.user());
-        const authorReference = (author._hid);
-        authorReference.setPopulatedDataRaw(author.values);
+        const authorReference = author._hid;
 
         systemFieldsValues   = {
             createdBy: authorReference,
@@ -216,9 +215,9 @@ describe("Test ContentResolver", () => {
             expect(content.bills[1].item).toBe("mounting");
             expect(content.calculation).toBe(110);
             expect(content.createdBy.toString()).toBe(user._hid.toString());
-            expect(content.createdAt).toEqual('2018-11-03T14:10:00.000Z');
+            expect(content.createdAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
             expect(content.updatedBy.toString()).toBe(user._hid.toString());
-            expect(content.updatedAt).toEqual('2018-11-03T14:10:00.000Z');
+            expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
         });
  
  
@@ -256,7 +255,19 @@ describe("Test ContentResolver", () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Content", ["all"]),
             ]));
+            // Stub the real createUser: this test only asserts that
+            // createContent delegates user creation to UserService. Calling
+            // through would re-build a structuredClone'd date that fails
+            // `instanceof Date` under jest fake timers (cross-realm artifact,
+            // not a production bug). Rebuild with fresh dates in the stub.
             test.spy(UserService.getInstance(), "createUser");
+            test.mocks.UserService.createUser.mockImplementation(async (data: any) =>
+                ContentService.getInstance().getContentSchemaByName("system", "users").build({
+                    ...data,
+                    createdAt: new Date(),
+                    updatedAt: new Date(),
+                }),
+            );
             const newUser = ContentGenerator.users.user();
             await ContentResolver.getInstance().createContent({user, bundle: "Bundle.60225c7f7b6d3248e45a5f00", entity: "users", content: newUser});
             expect(test.mocks.UserService.createUser).toHaveBeenCalled();
@@ -299,7 +310,7 @@ describe("Test ContentResolver", () => {
             expect(content.bills[1].item).toBe("mounting");
             expect(content.calculation).toBe(1000);
             expect(content.updatedBy.toString()).toBe(user._hid.toString());
-            expect(content.updatedAt).toEqual('2018-11-03T14:10:00.000Z');
+            expect(content.updatedAt).toEqual(new Date('2018-11-03T14:10:00.000Z'));
         });
 
         it("should update a content with partial permission", async () => {
