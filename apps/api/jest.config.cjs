@@ -114,7 +114,9 @@ module.exports = {
   // runner: "jest-runner",
 
   // The paths to modules that run some code to configure or set up the testing environment before each test
-  // setupFiles: [],
+  // Primes the module graph to avoid an ESM circular-import TDZ
+  // ("Cannot access 'Schema' before initialization"); see test/jestPrime.ts.
+  setupFiles: ["<rootDir>/test/jestPrime.ts"],
 
   // A list of paths to modules that run some code to configure or set up the testing framework before each test
   // setupFilesAfterEnv: [],
