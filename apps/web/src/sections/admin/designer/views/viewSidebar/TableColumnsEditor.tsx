@@ -18,7 +18,7 @@ import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import { useMemo, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
-import { SortableList } from '../SortableList';
+import { SortableList } from '../../_shared/SortableList';
 import { WidgetSelector } from '../../_shared/widget/WidgetSelector';
 
 /**

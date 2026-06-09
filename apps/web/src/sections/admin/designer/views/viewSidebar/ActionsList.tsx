@@ -7,7 +7,7 @@ import EditIcon from '@mui/icons-material/Edit';
 import { useCallback, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import MenuQuickCreate from '../../menus/MenuQuickCreate';
-import { SortableList } from '../SortableList';
+import { SortableList } from '../../_shared/SortableList';
 import { getHid } from '../../../../../utils/helper';
 
 export function ActionsList({

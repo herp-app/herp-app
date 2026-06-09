@@ -5,10 +5,10 @@ import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import { useCallback, useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
-import { SortableList } from '../SortableList';
+import { SortableList } from '../../_shared/SortableList';
 import { useFieldResolver } from '../../_shared/field/FieldResolver';
 import { getHid } from '../../../../../utils/helper';
-import { labelToKey } from './labelToKey';
+import { labelToKey } from '../../_shared/labelToKey';
 
 /**
  * Editor for the kanban column-driver enum field's `items` map. Each
@@ -139,9 +139,7 @@ export function KanbanColumnItemsEditor({
                                 style={rowProps.style}
                                 sx={{
                                     display: 'flex', alignItems: 'center', gap: 0.5,
-                                    px: 1, py: 0.5, borderRadius: 1,
-                                    border: 1, borderColor: 'divider',
-                                    bgcolor: 'background.paper',
+                                    py: 0.5,
                                 }}
                             >
                                 <Box
@@ -158,17 +156,16 @@ export function KanbanColumnItemsEditor({
                                 </Box>
                                 <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                                     <TextField
-                                        variant="standard"
+                                        variant="outlined"
                                         size="small"
                                         fullWidth
+                                        label={<T>Label</T>}
                                         value={label}
                                         onChange={(e) => handleRename(key, e.target.value)}
                                         onBlur={(e) => handleKeyBlur(key, e.target.value)}
-                                        InputProps={{ disableUnderline: true }}
+                                        helperText={key}
+                                        FormHelperTextProps={{ sx: { mx: 0.5 } }}
                                     />
-                                    <Typography variant="caption" color="text.secondary" noWrap>
-                                        {key}
-                                    </Typography>
                                 </Box>
                                 <IconButton size="small" onClick={() => handleRemove(key)}>
                                     <CloseIcon fontSize="small" />

@@ -15,6 +15,7 @@ import { makePlacementWidgetChooserButton } from '../widget/PlacementWidgetChoos
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
+import EnumerationItemsEditor from '../structure/EnumerationItemsEditor';
 import DefaultValueOverride from '../widget/DefaultValueOverride';
 import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { useSaveVersion } from '../save/DesignerSave';
@@ -176,6 +177,7 @@ export default function FieldEdit({
     const isMultiple = field?.fieldType === 'multiple';
     const hasSubFields = field?.fieldType === 'document' || field?.fieldType === 'block';
     const isReference = field?.fieldType === 'reference';
+    const isEnumeration = field?.fieldType === 'enumeration';
     const items: IField | undefined = isMultiple ? (field as IFieldMultiple).items : undefined;
 
     const showsInput = designerMode === 'input' || designerMode === 'all';
@@ -406,6 +408,11 @@ export default function FieldEdit({
                 {hasSubFields && (
                     <LayoutFieldsetRaw _hid="" label="Structure">
                         <ManageStructureButton />
+                    </LayoutFieldsetRaw>
+                )}
+                {isEnumeration && showsInput && (
+                    <LayoutFieldsetRaw _hid="" label="Items">
+                        <EnumerationItemsEditor />
                     </LayoutFieldsetRaw>
                 )}
                 <Form
