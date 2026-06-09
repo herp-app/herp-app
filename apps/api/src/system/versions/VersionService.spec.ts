@@ -7,6 +7,7 @@ import VersionService from "./VersionService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import VersionSnapshotService from "./VersionSnapshotService.js";
+import FilterService from "../filters/FilterService.js";
 
 describe("VersionService.record", () => {
 
@@ -32,6 +33,9 @@ describe("VersionService.record", () => {
         entityMock = jest
             .spyOn(EntityService.getInstance(), "getEntityByName")
             .mockReturnValue(undefined as any);
+        // getHistory builds a Filter via FilterService — stub it (schema is mocked).
+        jest.spyOn(FilterService.getInstance(), "getFilterSchema")
+            .mockReturnValue({ build: () => ({}) } as any);
     });
 
     afterEach(() => {

@@ -3,6 +3,7 @@ import { jest } from "@jest/globals";
 import "../../../test/ConfigurationGenerator.js";
 import CommentService from "./CommentService.js";
 import ContentService from "../content/ContentService.js";
+import FilterService from "../filters/FilterService.js";
 
 describe("CommentService", () => {
 
@@ -13,6 +14,9 @@ describe("CommentService", () => {
         buildMock = jest.fn().mockReturnValue(built);
         jest.spyOn(ContentService.getInstance(), "getContentSchemaByName")
             .mockReturnValue({ build: buildMock } as any);
+        // getForParent builds a Filter via FilterService — stub it (schema is mocked).
+        jest.spyOn(FilterService.getInstance(), "getFilterSchema")
+            .mockReturnValue({ build: () => ({}) } as any);
     });
 
     afterEach(() => {

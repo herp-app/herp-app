@@ -1,5 +1,6 @@
 import Schema from "../schemas/Schema.js";
 import MongoAdapter from "../../adapters/MongoAdapter.js";
+import FilterService from "../filters/FilterService.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { VersionAction } from "./buildVersionValues.js";
 
@@ -67,10 +68,11 @@ class VersionSnapshotService {
 
     /** All snapshots for a content document, newest first. */
     public async getForParent(parentHid: string): Promise<IValues[]> {
+        const filter = FilterService.getInstance().getFilterSchema(this._schema).build({ _hid: "", fields: { parent: { $eq: parentHid } } });
         return MongoAdapter.getInstance().findDocuments(SNAPSHOT_COLLECTION, this._schema, {
             store: "versions",
             sort: { createdAt: -1 },
-            filter: { _hid: "", fields: { parent: parentHid } } as any,
+            filter,
         });
     }
 }

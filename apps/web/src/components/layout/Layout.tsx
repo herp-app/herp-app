@@ -5,6 +5,7 @@ import LayoutEmbedded from '../layout/LayoutEmbedded';
 import LayoutText from './LayoutText';
 import LayoutDisplay from './LayoutDisplay';
 import LayoutView from './LayoutView';
+import LayoutTimeline from '../timeline/LayoutTimeline';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -82,6 +83,13 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         const view = slot.element.view;
         if (!view) return undefined;
         return <LayoutView view={view} />;
+    },
+    timeline: ({ slot }) => {
+        const timeline = slot.element.timeline;
+        if (!timeline) return undefined;
+        const hid = getHid(timeline.timelineReference);
+        if (!hid) return undefined;
+        return <LayoutTimeline configurationId={hid} />;
     },
 };
 

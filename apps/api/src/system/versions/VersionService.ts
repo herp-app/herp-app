@@ -1,6 +1,7 @@
 import EventLogService from "../eventLogs/EventLogService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
+import FilterService from "../filters/FilterService.js";
 import { consoleError } from "../utils/helper.js";
 import { buildVersionValues } from "./buildVersionValues.js";
 import type { IContentChangeInput } from "./buildVersionValues.js";
@@ -117,8 +118,10 @@ class VersionService {
      * The light-history records for a content document, newest first.
      */
     public async getHistory(parentHid: string): Promise<IVersion[]> {
+        const schema = ContentService.getInstance().getContentSchemaByName(VERSION_BUNDLE, VERSION_ENTITY);
+        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: { parent: { $eq: parentHid } } });
         const result = await ContentService.getInstance().get(VERSION_BUNDLE, VERSION_ENTITY, {
-            filter: { _hid: "", fields: { parent: parentHid } } as never,
+            filter,
             sort: { createdAt: -1 },
         });
         return result.data.map((c) => c.cloneValues() as IVersion);

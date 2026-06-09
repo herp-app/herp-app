@@ -24,8 +24,8 @@ const FIELD_TYPES = [
 
 /**
  * Shared schema factory for `ILayoutSlotElement` — the Block-shape discriminated
- * union (`field` / `embeddedLayout` / `text` / `display` / `view`) introduced
- * by notes/STANDALONE_LAYOUT_ELEMENTS.md.
+ * union (`field` / `embeddedLayout` / `text` / `display` / `view` / `timeline`)
+ * introduced by notes/STANDALONE_LAYOUT_ELEMENTS.md.
  *
  * Three call sites need the same shape:
  *   1. LayoutSystemConfigurations — the top-level `layouts[].slots[].element`
@@ -118,6 +118,17 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                         type: "field", fieldType: "reference", bundle: B,
                         name: "viewReference", label: "View",
                         reference: { type: "View" },
+                    } as IFieldReference,
+                },
+            } as IFieldDocument,
+            timeline: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementTimeline", label: "Timeline reference",
+                fields: {
+                    timelineReference: {
+                        type: "field", fieldType: "reference", bundle: B,
+                        name: "timelineReference", label: "Timeline",
+                        reference: { type: "Timeline" },
                     } as IFieldReference,
                 },
             } as IFieldDocument,

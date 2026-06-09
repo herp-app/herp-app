@@ -1,5 +1,6 @@
 import ContentService from "../content/ContentService.js";
 import EventLogService from "../eventLogs/EventLogService.js";
+import FilterService from "../filters/FilterService.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IComment as ICommentBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
@@ -85,8 +86,10 @@ class CommentService {
 
     /** Comments on a content document, oldest first (chronological). */
     public async getForParent(parentHid: string): Promise<IComment[]> {
+        const schema = this._schema();
+        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: { parent: { $eq: parentHid } } });
         const result = await ContentService.getInstance().get(COMMENT_BUNDLE, COMMENT_ENTITY, {
-            filter: { _hid: "", fields: { parent: parentHid } } as never,
+            filter,
             sort: { createdAt: 1 },
         });
         return result.data.map((c) => c.cloneValues() as IComment);

@@ -129,13 +129,18 @@ export interface IElementViewVariant {
     filterOverride?: IValues;
 }
 
+export interface IElementTimelineVariant {
+    timelineReference: HerpId;
+}
+
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
     text?: IElementTextVariant;
     display?: IElementDisplayVariant;
     view?: IElementViewVariant;
-    // Timeline / heading / spacer / divider land here as their kinds ship.
+    timeline?: IElementTimelineVariant;
+    // Heading / spacer / divider land here as their kinds ship.
 }
 
 /** Discriminator key of `ILayoutSlotElement`. Use `slotElementVariantKey()` to
@@ -174,6 +179,7 @@ export function slotElementVariantKey(
     if (element.text) return "text";
     if (element.display) return "display";
     if (element.view) return "view";
+    if (element.timeline) return "timeline";
     return undefined;
 }
 
