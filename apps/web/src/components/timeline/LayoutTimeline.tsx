@@ -1,6 +1,10 @@
-import type { IComment, IDisplay, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IValues, IVersion } from "herp-types";
+import type { IComment, IDisplay, IEntity, IField, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IUser, IValues, IVersion, VersionAction } from "herp-types";
 import { useState } from "react";
 import { Avatar, Box, Card, CardContent, Skeleton, Stack, Typography } from "@mui/material";
+import EditOutlined from "@mui/icons-material/EditOutlined";
+import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
+import DeleteOutline from "@mui/icons-material/DeleteOutline";
+import formatDistanceToNow from "date-fns/formatDistanceToNow";
 import Axios from "axios";
 import Config from "../../Config";
 import useConfiguration from "../../utils/useConfiguration";
@@ -9,16 +13,54 @@ import generateTemporaryHid from "../../utils/generateTemporaryHid";
 import { useFormInitialValues } from "../forms/formContext/hooks";
 import Form from "../forms/Form";
 import Display from "../displays/Display";
+import useSystemEvents from "../../utils/socket/useSystemEvents";
+import UserAvatar from "../user/UserAvatar";
+import FieldDisplay from "../fields/FieldDisplay";
+import { MarkdownRenderer } from "../fields/displayWidgets/string/FieldStringMarkdown";
 import { useTimeline } from "./useTimeline";
 import { parseChanges, changeKind, changeValueToString } from "./fieldChanges";
 
+/** Field types whose display widget renders a value richer than plain text
+ *  (tags/chips, resolved references, booleans, dates) — worth routing through
+ *  FieldDisplay. Plain string/number stay as text. */
+const RICH_FIELD_TYPES = new Set(["enumeration", "multiple", "reference", "referenceMultiple", "boolean", "date", "keyValue"]);
+
+// Markdown input widget type — gives the comment composer the herp-expressions
+// pill picker (links, field references, …).
+const MARKDOWN_INPUT_WIDGET_TYPE = "FieldWidgetType.61e53d8783cb2a7fa58547c1";
+const COMMENT_WIDGET_HID = generateTemporaryHid("FieldWidget");
+
+/** Resolves a field path to its definition (from the target entity schema). */
+type FieldOf = (path: string) => IField | undefined;
+
+function relativeTime(ts: string): string {
+    if (!ts) return "";
+    try {
+        return formatDistanceToNow(new Date(ts), { addSuffix: true });
+    } catch {
+        return "";
+    }
+}
+
+function actionIcon(action: VersionAction) {
+    const sx = { fontSize: 18 };
+    if (action === "create") return <AddCircleOutline color="success" sx={sx} />;
+    if (action === "delete") return <DeleteOutline color="error" sx={sx} />;
+    return <EditOutlined color="action" sx={sx} />;
+}
+
+function actionVerb(action: VersionAction): string {
+    if (action === "create") return "hat erstellt";
+    if (action === "delete") return "hat gelöscht";
+    return "hat geändert";
+}
+
 /**
- * LayoutTimeline — renders the aggregated activity feed (versions + comments +
- * plug-in entries) for the open content document. Mirrors LayoutEmbedded:
- * config fetched by hid, parent document taken from form context.
- *
- * Plug-in entries render through their source's configured Display, so their
- * appearance is fully author-controlled (a dedicated Display per source).
+ * LayoutTimeline — aggregated activity feed for the open content document,
+ * rendered GitHub-style: a vertical rail on the left; comments as cards,
+ * changes inline (no card). Config + parent come from form context, like
+ * LayoutEmbedded. Plug-in entries render through their source's configured
+ * Display (author-controlled appearance).
  */
 export default function LayoutTimeline({ configurationId }: { configurationId: string }) {
     const { _hid: parentRaw } = useFormInitialValues();
@@ -29,109 +71,196 @@ export default function LayoutTimeline({ configurationId }: { configurationId: s
     );
     const { data: feed, isLoading, refetch } = useTimeline(parentHid);
 
-    // With a config, comments are explicit; without one, the feed defaults them on.
+    // Target entity → field definitions for the change lines (labels + display widgets).
+    const targetHid = getHid(config?.target);
+    const { data: entity } = useConfiguration<IEntity>(isValidHid(targetHid) ? `/entities/${targetHid}` : undefined);
+    const fieldOf: FieldOf = (path) => entity?.fields?.[path as keyof typeof entity.fields] as IField | undefined;
+
+    // Refresh when the open document changes (a version is written) or a comment
+    // fires the timeline:refresh signal — even while staying in the form.
+    useSystemEvents(["content"], ["create", "update", "delete"], (event) => {
+        if (event.payload?.content === parentHid) refetch();
+    });
+    useSystemEvents(["timeline"], ["refresh"], (event) => {
+        if (event.payload?.content === parentHid) refetch();
+    });
+
     const commentsEnabled = config ? config.sources?.comments === true : true;
 
     if (!isValidHid(parentHid)) return null;
 
+    // Backend returns newest-first; display oldest-top / newest-bottom.
+    const entries = feed ? [...feed.data].reverse() : [];
+
     return (
         <Box sx={{ width: "100%" }}>
-            {commentsEnabled && (
-                <CommentInput parentHid={parentHid} onPosted={() => refetch()} />
-            )}
-
             {isLoading && !feed && (
-                <Stack spacing={1} sx={{ mt: 1 }}>
-                    {[0, 1, 2].map((i) => <Skeleton key={i} variant="rectangular" height={48} />)}
+                <Stack spacing={1}>
+                    {[0, 1, 2].map((i) => <Skeleton key={i} variant="rectangular" height={40} />)}
                 </Stack>
             )}
 
-            <Stack spacing={1} sx={{ mt: 1 }}>
-                {feed?.data.map((entry) => (
-                    <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} />
+            <TimelineRail>
+                {entries.map((entry) => (
+                    <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} fieldOf={fieldOf} />
                 ))}
-            </Stack>
+            </TimelineRail>
+
+            {commentsEnabled && (
+                <Box sx={{ mt: 1.5, pl: 5 }}>
+                    <CommentInput parentHid={parentHid} onPosted={() => refetch()} />
+                </Box>
+            )}
         </Box>
     );
 }
 
 
-/** Dispatch a single entry to the right renderer by its source. */
-function TimelineEntry({ entry, config }: { entry: ITimelineEntry; config?: ITimeline }) {
-    if (entry.source === "version") return <VersionEntry version={entry.data as unknown as IVersion} ts={entry.ts} />;
-    if (entry.source === "comment") return <CommentEntry comment={entry.data as unknown as IComment} ts={entry.ts} />;
-
-    // Plug-in entry: render through the source's configured Display.
-    const plugin = (config?.sources?.plugins ?? []).find((p) => getHid(p.entity) === entry.source);
-    return <PluginEntry source={plugin} values={entry.data} ts={entry.ts} />;
+/** Vertical rail behind the entries; each row places its marker on the line. */
+function TimelineRail({ children }: { children: React.ReactNode }) {
+    return (
+        <Box sx={{ position: "relative" }}>
+            <Box sx={{ position: "absolute", left: 15, top: 6, bottom: 6, width: "2px", bgcolor: "divider", zIndex: 0 }} />
+            <Stack spacing={1.5} sx={{ position: "relative", zIndex: 1 }}>{children}</Stack>
+        </Box>
+    );
 }
 
-
-function EntryShell({ ts, actor, children }: { ts: string; actor?: unknown; children: React.ReactNode }) {
+/** Fixed-width rail gutter holding a marker centred on the line. The marker's
+ *  paper background masks the line behind it. */
+function RailMarker({ children }: { children: React.ReactNode }) {
     return (
-        <Card variant="outlined">
-            <CardContent sx={{ py: 1.5 }}>
-                <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 0.5 }}>
-                    <Avatar sx={{ width: 24, height: 24, fontSize: 12 }}>{" "}</Avatar>
-                    {actor !== undefined && <UserName hid={getHid(actor) || String(actor ?? "")} />}
-                    <Typography variant="caption" color="text.secondary">
-                        {ts ? new Date(ts).toLocaleString() : ""}
-                    </Typography>
-                </Stack>
+        <Box sx={{ width: 32, flexShrink: 0, display: "flex", justifyContent: "center" }}>
+            <Box sx={{ bgcolor: "background.paper", borderRadius: "50%", display: "flex", p: 0.25 }}>
                 {children}
-            </CardContent>
-        </Card>
+            </Box>
+        </Box>
     );
 }
 
 
-function VersionEntry({ version, ts }: { version: IVersion; ts: string }) {
+function TimelineEntry({ entry, config, fieldOf }: { entry: ITimelineEntry; config?: ITimeline; fieldOf: FieldOf }) {
+    if (entry.source === "version") return <ChangeRow version={entry.data as unknown as IVersion} ts={entry.ts} fieldOf={fieldOf} />;
+    if (entry.source === "comment") return <CommentRow comment={entry.data as unknown as IComment} ts={entry.ts} />;
+    const plugin = (config?.sources?.plugins ?? []).find((p) => getHid(p.entity) === entry.source);
+    return <PluginRow source={plugin} values={entry.data} ts={entry.ts} />;
+}
+
+
+/** Render a change value through the field's display widget for rich types
+ *  (tags, references, booleans, dates); plain text otherwise. */
+function ChangeValue({ field, value }: { field?: IField; value: unknown }) {
+    if (value === undefined || value === null || value === "") return <Box component="em" sx={{ opacity: 0.6 }}>—</Box>;
+    if (field?.fieldType && RICH_FIELD_TYPES.has(field.fieldType)) {
+        return (
+            <Box component="span" sx={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle" }}>
+                <FieldDisplay
+                    field={field}
+                    value={value}
+                    widget={field.defaultDisplayWidget as never}
+                    display={{ displayLabel: "disable" } as never}
+                />
+            </Box>
+        );
+    }
+    return <>{changeValueToString(value)}</>;
+}
+
+
+/** A change (version) entry — inline, no card, action icon on the rail. */
+function ChangeRow({ version, ts, fieldOf }: { version: IVersion; ts: string; fieldOf: FieldOf }) {
     const changes = parseChanges(version);
+    const actor = getHid(version.createdBy) || String(version.createdBy ?? "");
     return (
-        <EntryShell ts={ts} actor={version.createdBy}>
-            <Typography variant="body2" sx={{ fontWeight: 500 }}>{version.action}</Typography>
-            {changes.map((change, i) => {
-                const kind = changeKind(change);
-                return (
-                    <Typography key={i} variant="body2" color="text.secondary">
-                        {kind === "set" && <>set <b>{change.path}</b> to {changeValueToString(change.after)}</>}
-                        {kind === "cleared" && <>cleared <b>{change.path}</b></>}
-                        {kind === "changed" && <>changed <b>{change.path}</b> from {changeValueToString(change.before)} to {changeValueToString(change.after)}</>}
-                    </Typography>
-                );
-            })}
-        </EntryShell>
+        <Stack direction="row" spacing={1} alignItems="flex-start">
+            <RailMarker>{actionIcon(version.action)}</RailMarker>
+            <Box sx={{ flex: 1, minWidth: 0, pt: 0.25 }}>
+                <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
+                    <UserAvatarById hid={actor} size={20} />
+                    <UserNameById hid={actor} />
+                    <Typography variant="body2" color="text.secondary">{actionVerb(version.action)}</Typography>
+                    <Typography variant="caption" color="text.secondary">· {relativeTime(ts)}</Typography>
+                </Stack>
+                {changes.map((change, i) => {
+                    const kind = changeKind(change);
+                    const field = fieldOf(change.path);
+                    const label = field?.label ?? change.path;
+                    return (
+                        <Box key={i} sx={{ ml: 3.5, display: "flex", gap: 0.5, flexWrap: "wrap", alignItems: "center", typography: "body2", color: "text.secondary" }}>
+                            <b>{label}</b>:
+                            {kind === "set" && <ChangeValue field={field} value={change.after} />}
+                            {kind === "cleared" && <Box component="em" sx={{ opacity: 0.6 }}>geleert</Box>}
+                            {kind === "changed" && (
+                                <>
+                                    <ChangeValue field={field} value={change.before} />
+                                    <span>→</span>
+                                    <ChangeValue field={field} value={change.after} />
+                                </>
+                            )}
+                        </Box>
+                    );
+                })}
+            </Box>
+        </Stack>
     );
 }
 
 
-function CommentEntry({ comment, ts }: { comment: IComment; ts: string }) {
+/** A comment entry — avatar on the rail, body in a card. */
+function CommentRow({ comment, ts }: { comment: IComment; ts: string }) {
+    const actor = getHid(comment.createdBy) || String(comment.createdBy ?? "");
     return (
-        <EntryShell ts={ts} actor={comment.createdBy}>
-            <Typography variant="body2" sx={{ whiteSpace: "pre-wrap" }}>{comment.body}</Typography>
-        </EntryShell>
+        <Stack direction="row" spacing={1} alignItems="flex-start">
+            <RailMarker><UserAvatarById hid={actor} size={26} /></RailMarker>
+            <Card variant="outlined" sx={{ flex: 1, minWidth: 0 }}>
+                <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
+                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
+                        <UserNameById hid={actor} />
+                        <Typography variant="caption" color="text.secondary">hat kommentiert · {relativeTime(ts)}</Typography>
+                    </Stack>
+                    {comment.body ? <MarkdownRenderer>{String(comment.body)}</MarkdownRenderer> : null}
+                </CardContent>
+            </Card>
+        </Stack>
     );
 }
 
 
-/** A plug-in entry rendered through its source's configured Display. */
-function PluginEntry({ source, values, ts }: { source?: ITimelineSource; values: IValues; ts: string }) {
+/** A plug-in entry — avatar on the rail, the source's configured Display in a card. */
+function PluginRow({ source, values, ts }: { source?: ITimelineSource; values: IValues; ts: string }) {
     const displayHid = source ? getHid(source.display) : "";
     const { data: displayDoc } = useConfiguration<IDisplay>(isValidHid(displayHid) ? `/displays/${displayHid}` : undefined);
-
+    const actor = getHid((values as { createdBy?: unknown }).createdBy) || String((values as { createdBy?: unknown }).createdBy ?? "");
     return (
-        <EntryShell ts={ts} actor={(values as { createdBy?: unknown }).createdBy}>
-            {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
-            {displayDoc
-                ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} />
-                : <Skeleton variant="rectangular" height={32} />}
-        </EntryShell>
+        <Stack direction="row" spacing={1} alignItems="flex-start">
+            <RailMarker><UserAvatarById hid={actor} size={26} /></RailMarker>
+            <Card variant="outlined" sx={{ flex: 1, minWidth: 0 }}>
+                <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
+                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
+                        {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
+                        <Typography variant="caption" color="text.secondary">· {relativeTime(ts)}</Typography>
+                    </Stack>
+                    {displayDoc
+                        ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} />
+                        : <Skeleton variant="rectangular" height={32} />}
+                </CardContent>
+            </Card>
+        </Stack>
     );
 }
 
 
-/** Resolve a user hid to a display name (react-query caches, so N entries by the same author share one fetch). */
-function UserName({ hid }: { hid: string }) {
+/** User avatar by hid (react-query caches; entries by the same author share the fetch). */
+function UserAvatarById({ hid, size }: { hid: string; size: number }) {
+    const { data: user } = useConfiguration<IValues>(isValidHid(hid) ? `/content/system/users/${hid}` : undefined);
+    const initial = ((user?.realName as string) || (user?.username as string) || hid || "?").charAt(0).toUpperCase();
+    return user?.realName
+        ? <UserAvatar user={user as unknown as IUser} sx={{ width: size, height: size, fontSize: size / 2 }} />
+        : <Avatar sx={{ width: size, height: size, fontSize: size / 2 }}>{initial}</Avatar>;
+}
+
+/** User display name by hid. */
+function UserNameById({ hid }: { hid: string }) {
     const { data: user } = useConfiguration<IValues>(isValidHid(hid) ? `/content/system/users/${hid}` : undefined);
     const name = (user?.realName as string) || (user?.username as string) || hid;
     return <Typography variant="body2" sx={{ fontWeight: 500 }}>{name}</Typography>;
@@ -141,7 +270,7 @@ function UserName({ hid }: { hid: string }) {
 const COMMENT_FORM_HID = generateTemporaryHid("Form");
 const COMMENT_FIELD_HID = generateTemporaryHid("Field__string");
 
-/** Comment composer: a single-field <Form>; on submit POSTs and refreshes the feed. */
+/** Comment composer: a single markdown field <Form>; on submit POSTs and refreshes. */
 function CommentInput({ parentHid, onPosted }: { parentHid: string; onPosted: () => void }) {
     const [formKey, setFormKey] = useState(0); // remount to clear after submit
 
@@ -153,6 +282,15 @@ function CommentInput({ parentHid, onPosted }: { parentHid: string; onPosted: ()
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: "body",
             label: "Add a comment",
+            defaultInputWidget: {
+                _hid: COMMENT_WIDGET_HID,
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "commentMarkdown",
+                forField: COMMENT_FIELD_HID,
+                widgetType: MARKDOWN_INPUT_WIDGET_TYPE,
+                configuration: {},
+            },
         } as unknown as ISchema[string],
     };
 
