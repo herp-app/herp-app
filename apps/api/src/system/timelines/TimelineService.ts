@@ -5,6 +5,7 @@ import CommentService from "../comments/CommentService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
 import BundleService from "../bundles/BundleService.js";
+import FilterService from "../filters/FilterService.js";
 
 /** Which sources to aggregate (already permission-filtered by the resolver). */
 export interface ITimelineFetch {
@@ -38,15 +39,18 @@ class TimelineService {
     public async getTimeline(parentHid: string, fetch: ITimelineFetch): Promise<ITimelineEntry[]> {
         const entries: ITimelineEntry[] = [];
 
+        // Built-in sources are scoped by their `parent` field.
+        const parentFilter = { parent: { $eq: parentHid } };
+
         if (fetch.versions) {
-            const versions = await VersionService.getInstance().getHistory(parentHid);
+            const versions = await VersionService.getInstance().list(parentFilter);
             for (const v of versions) {
                 entries.push({ source: "version", hid: String(v._hid ?? ""), ts: toIso(v.createdAt), data: v as IValues });
             }
         }
 
         if (fetch.comments) {
-            const comments = await CommentService.getInstance().getForParent(parentHid);
+            const comments = await CommentService.getInstance().list(parentFilter);
             for (const c of comments) {
                 entries.push({ source: "comment", hid: String(c._hid ?? ""), ts: toIso(c.createdAt), data: c as IValues });
             }
@@ -56,8 +60,13 @@ class TimelineService {
             const entity = EntityService.getInstance().getEntityById(String(plugin.entity));
             if (!entity) continue;
             const bundleName = BundleService.getInstance().getBundleById(String(entity.bundle)).name;
+            // Plug-ins reference the parent via their configured parentReferenceField.
+            const pluginSchema = ContentService.getInstance().getContentSchemaByName(bundleName, entity.name);
+            const filter = FilterService.getInstance().getFilterSchema(pluginSchema).build({
+                _hid: "", fields: { [plugin.parentReferenceField]: { $eq: parentHid } },
+            });
             const result = await ContentService.getInstance().get(bundleName, entity.name, {
-                filter: { _hid: "", fields: { [plugin.parentReferenceField]: parentHid } } as never,
+                filter,
                 sort: { [plugin.datetimeField]: -1 },
             });
             for (const doc of result.data) {

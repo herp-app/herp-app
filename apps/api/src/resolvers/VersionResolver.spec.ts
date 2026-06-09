@@ -32,43 +32,47 @@ describe("VersionResolver", () => {
             ContentGenerator.users.permission(perm.schema, perm.actions),
         ]));
 
-    it("getHistory: entity-level read grants the entity", async () => {
+    // The list is broad and filterable; permission is enforced per result — each
+    // record is dropped unless the caller may read its content type.
+    const orderFilter = { _hid: "", fields: { parent: { $eq: "Content__his__order.1" } } } as any;
+
+    it("list: entity-level read keeps the entity's records", async () => {
         const user = grantHistory({ schema: "Version__his__order", actions: ["read"] });
-        const historyMock = jest.spyOn(VersionService.getInstance(), "getHistory")
+        const listMock = jest.spyOn(VersionService.getInstance(), "list")
             .mockResolvedValue([{ parent: "Content__his__order.1" }] as any);
 
-        const result = await VersionResolver.getInstance().getHistory({ user, parentHid: "Content__his__order.1" });
+        const result = await VersionResolver.getInstance().list({ user, filter: orderFilter });
 
-        expect(historyMock).toHaveBeenCalledWith("Content__his__order.1");
-        expect(result).toEqual([{ parent: "Content__his__order.1" }]);
+        expect(listMock).toHaveBeenCalledWith(orderFilter.fields);
+        expect(result).toEqual({ data: [{ parent: "Content__his__order.1" }], length: 1 });
     });
 
-    it("getHistory: global Version:read covers any entity", async () => {
+    it("list: global Version:read covers any entity", async () => {
         const user = grantHistory({ schema: "Version", actions: ["read"] });
-        const historyMock = jest.spyOn(VersionService.getInstance(), "getHistory").mockResolvedValue([] as any);
-        await VersionResolver.getInstance().getHistory({ user, parentHid: "Content__his__order.1" });
-        expect(historyMock).toHaveBeenCalled();
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([{ parent: "Content__his__order.1" }] as any);
+        const result = await VersionResolver.getInstance().list({ user, filter: orderFilter });
+        expect(result.length).toBe(1);
     });
 
-    it("getHistory: bundle-level Version__his:read covers entities of that bundle", async () => {
+    it("list: bundle-level Version__his:read covers entities of that bundle", async () => {
         const user = grantHistory({ schema: "Version__his", actions: ["read"] });
-        const historyMock = jest.spyOn(VersionService.getInstance(), "getHistory").mockResolvedValue([] as any);
-        await VersionResolver.getInstance().getHistory({ user, parentHid: "Content__his__order.1" });
-        expect(historyMock).toHaveBeenCalled();
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([{ parent: "Content__his__order.1" }] as any);
+        const result = await VersionResolver.getInstance().list({ user, filter: orderFilter });
+        expect(result.length).toBe(1);
     });
 
-    it("getHistory: read on a different entity is denied", async () => {
+    it("list: records of an entity the caller can't read are filtered out", async () => {
         const user = grantHistory({ schema: "Version__his__invoice", actions: ["read"] });
-        await expect(
-            VersionResolver.getInstance().getHistory({ user, parentHid: "Content__his__order.1" }),
-        ).rejects.toBeInstanceOf(PermissionError);
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([{ parent: "Content__his__order.1" }] as any);
+        const result = await VersionResolver.getInstance().list({ user, filter: orderFilter });
+        expect(result).toEqual({ data: [], length: 0 });
     });
 
-    it("getHistory: content permissions do not grant version access", async () => {
+    it("list: content permissions do not grant version access", async () => {
         const user = grantHistory({ schema: "Content__his__order", actions: ["all"] });
-        await expect(
-            VersionResolver.getInstance().getHistory({ user, parentHid: "Content__his__order.1" }),
-        ).rejects.toBeInstanceOf(PermissionError);
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([{ parent: "Content__his__order.1" }] as any);
+        const result = await VersionResolver.getInstance().list({ user, filter: orderFilter });
+        expect(result).toEqual({ data: [], length: 0 });
     });
 
     it("reconstruct requires the reconstruct action, not just read", async () => {

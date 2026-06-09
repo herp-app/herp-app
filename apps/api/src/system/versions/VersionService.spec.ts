@@ -33,7 +33,7 @@ describe("VersionService.record", () => {
         entityMock = jest
             .spyOn(EntityService.getInstance(), "getEntityByName")
             .mockReturnValue(undefined as any);
-        // getHistory builds a Filter via FilterService — stub it (schema is mocked).
+        // list builds a Filter via FilterService — stub it (schema is mocked).
         jest.spyOn(FilterService.getInstance(), "getFilterSchema")
             .mockReturnValue({ build: () => ({}) } as any);
     });
@@ -113,13 +113,13 @@ describe("VersionService.record", () => {
         expect(snapshotMock).not.toHaveBeenCalled(); // snapshot skipped
     });
 
-    it("getHistory reads system__versions newest-first", async () => {
+    it("list reads system__versions newest-first", async () => {
         const getMock = jest.spyOn(ContentService.getInstance(), "get").mockResolvedValue({
             data: [{ cloneValues: () => ({ parent: "Content__his__order.1", action: "update" }) }],
             length: 1,
         } as any);
 
-        const history = await VersionService.getInstance().getHistory("Content__his__order.1");
+        const history = await VersionService.getInstance().list({ parent: { $eq: "Content__his__order.1" } });
 
         expect(getMock).toHaveBeenCalledWith("system", "versions", expect.objectContaining({ sort: { createdAt: -1 } }));
         expect(history).toEqual([{ parent: "Content__his__order.1", action: "update" }]);

@@ -10,6 +10,7 @@ import EntityManageFieldsOverview from "./EntityManageFieldsOverview";
 import EntityManageFormsOverview from "./EntityManageFormsOverview";
 import EntityManageDisplaysOverview from "./EntityManageDisplaysOverview";
 import EntityManageViewsOverview from "./EntityManageViewsOverview";
+import EntityManageTimelinesOverview from "./EntityManageTimelinesOverview";
 import { useEffect, useRef } from "react";
 
 type Props = {
@@ -66,6 +67,9 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
                         </Grid>
                         <Grid item xs={12} sm={6} md={6}>
                             <EntityManageViewsOverview entity={entity} />
+                        </Grid>
+                        <Grid item xs={12} sm={6} md={6}>
+                            <EntityManageTimelinesOverview entity={entity} />
                         </Grid>
                     </Grid>
                </Grid>

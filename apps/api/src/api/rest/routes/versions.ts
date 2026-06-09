@@ -8,27 +8,26 @@ import VersionResolver from "../../../resolvers/VersionResolver.js";
  */
 export function routeVersions(fastify: FastifyInstance) {
 
-    // Change history for a content document.
-    fastify.route<{ Params: { parentHid: string } }>({
+    // Version list — generic herp filter (e.g. by parent / target / action),
+    // or unfiltered for all. Each record is permission-filtered per result.
+    fastify.route<{ Querystring: { filter?: string } }>({
         method: "GET",
-        url: "/api/versions/:parentHid",
+        url: "/api/versions",
         schema: {
-            description: "Get the change history (light records) of a content document",
+            description: "List version records, filterable via the generic herp filter",
             tags: ["versions"],
             response: 200,
             security: [{ "Authorization": [] }],
-            params: {
+            querystring: {
                 type: "object",
-                properties: { parentHid: { type: "string" } },
+                properties: { filter: { type: "string" } },
                 additionalProperties: false,
             },
         },
         handler: async function (request, reply) {
-            const data = await VersionResolver.getInstance().getHistory({
-                user: request.User,
-                parentHid: request.params.parentHid,
-            });
-            reply.status(200).send({ data, length: data.length });
+            const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
+            const result = await VersionResolver.getInstance().list({ user: request.User, filter });
+            reply.status(200).send(result);
         },
     });
 

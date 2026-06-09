@@ -115,11 +115,13 @@ class VersionService {
     // ── Read side (permission-less; gating lives in VersionResolver) ──
 
     /**
-     * The light-history records for a content document, newest first.
+     * List light-history records matching a generic filter (newest first). The
+     * filter is built by the caller (resolver / aggregator) — e.g.
+     * `{ parent: { $eq: hid } }` to scope to one content, or `{}` for all.
      */
-    public async getHistory(parentHid: string): Promise<IVersion[]> {
+    public async list(filterFields: IValues = {}): Promise<IVersion[]> {
         const schema = ContentService.getInstance().getContentSchemaByName(VERSION_BUNDLE, VERSION_ENTITY);
-        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: { parent: { $eq: parentHid } } });
+        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: filterFields });
         const result = await ContentService.getInstance().get(VERSION_BUNDLE, VERSION_ENTITY, {
             filter,
             sort: { createdAt: -1 },

@@ -6,25 +6,39 @@ import TimelineResolver from "../../../resolvers/TimelineResolver.js";
  * Timeline endpoints:
  *   - config CRUD on /api/timelines (gated by Timeline permissions, persisted
  *     via migration)
- *   - the aggregated feed on /api/timeline/:parentHid (per-source permission
- *     filtering)
+ *   - the aggregated feed on /api/timelines/:id/feed/:parentHid (per-source
+ *     permission filtering)
+ *
+ * The config decides *what* the feed shows; the aggregator builds the per-source
+ * filters from it. The client passes only the two identifiers: which timeline
+ * (`id`) and which content document (`parentHid`). The generic `?filter=` lives
+ * on the config list, not here.
  */
 export function routeTimelines(fastify: FastifyInstance) {
 
     // ── Aggregated feed ────────────────────────────────────────────────
-    fastify.route<{ Params: { parentHid: string } }>({
+    // Keyed on the timeline config (id) and the content document (parentHid).
+    // The aggregator maps the parent onto each source (versions/comments via
+    // `parent`, plug-ins via their parentReferenceField) — the client builds no
+    // filter.
+    fastify.route<{ Params: { id: string, parentHid: string } }>({
         method: "GET",
-        url: "/api/timeline/:parentHid",
+        url: "/api/timelines/:id/feed/:parentHid",
         schema: {
-            description: "Get the aggregated timeline feed for a content document",
+            description: "Get the aggregated feed of a timeline for a content document",
             tags: ["timelines"],
             response: 200,
             security: [{ "Authorization": [] }],
-            params: { type: "object", properties: { parentHid: { type: "string" } }, additionalProperties: false },
+            params: {
+                type: "object",
+                properties: { id: { type: "string" }, parentHid: { type: "string" } },
+                additionalProperties: false,
+            },
         },
         handler: async function (request, reply) {
             const data = await TimelineResolver.getInstance().getTimeline({
                 user: request.User,
+                timelineId: request.params.id,
                 parentHid: request.params.parentHid,
             });
             reply.status(200).send({ data, length: data.length });

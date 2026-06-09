@@ -8,27 +8,26 @@ import CommentResolver from "../../../resolvers/CommentResolver.js";
  */
 export function routeComments(fastify: FastifyInstance) {
 
-    // List comments on a content document.
-    fastify.route<{ Params: { parentHid: string } }>({
+    // Comment list — generic herp filter (e.g. by parent), or unfiltered for
+    // all comments (activity views). Each record is permission-filtered per result.
+    fastify.route<{ Querystring: { filter?: string } }>({
         method: "GET",
-        url: "/api/comments/:parentHid",
+        url: "/api/comments",
         schema: {
-            description: "Get the comments on a content document",
+            description: "List comments, filterable via the generic herp filter",
             tags: ["comments"],
             response: 200,
             security: [{ "Authorization": [] }],
-            params: {
+            querystring: {
                 type: "object",
-                properties: { parentHid: { type: "string" } },
+                properties: { filter: { type: "string" } },
                 additionalProperties: false,
             },
         },
         handler: async function (request, reply) {
-            const data = await CommentResolver.getInstance().getComments({
-                user: request.User,
-                parentHid: request.params.parentHid,
-            });
-            reply.status(200).send({ data, length: data.length });
+            const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
+            const result = await CommentResolver.getInstance().list({ user: request.User, filter });
+            reply.status(200).send(result);
         },
     });
 

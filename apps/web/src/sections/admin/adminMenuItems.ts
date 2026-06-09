@@ -359,6 +359,44 @@ const adminMenuItems: Array<IMenu> = [
         }
     },
 
+    // TIMELINES
+    {
+        _hid: "Menu.6a27e00100000000000000c1",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Timeline Designer",
+        name: "timelineDesigner",
+        parent: "Menu.63beddf01fe140d9202a08f5",
+        hiddenInLeftSidebar: true,
+        action: {
+            _hid: "Field__block__fields.6a27e00100000000000000c2",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "timelineDesigner",
+            },
+        }
+    },
+    {
+        _hid: "Menu.6a27e00100000000000000c3",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Timeline Create",
+        name: "timelineCreate",
+        parent: "Menu.63beddf01fe140d9202a08f5",
+        hiddenInLeftSidebar: true,
+        action: {
+            _hid: "Field__block__fields.6a27e00100000000000000c4",
+            edit: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "timelineCreate",
+            },
+        }
+    },
+
     // VIEWS
     {
         _hid: "Menu.6925a1b2c3d4e5f6a7b8c001",

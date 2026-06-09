@@ -1,9 +1,12 @@
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse } from "../system/utils/query/IQuery.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
 import CommentService from "../system/comments/CommentService.js";
 import type { IComment } from "../system/comments/CommentService.js";
 import User from "../system/user/User.js";
+import type Role from "../system/user/Role.js";
 
 /**
  * Comment permissions form their own hierarchy, mirroring Content / Version:
@@ -70,10 +73,25 @@ class CommentResolver {
         PermissionService.getInstance().checkPermission(permission, roles);
     }
 
-    /** Comments on a content document — requires Comment[…]:read. */
-    public async getComments(args: { user: User; parentHid: string }): Promise<IComment[]> {
-        await this._check(args.user, args.parentHid, "read");
-        return CommentService.getInstance().getForParent(args.parentHid);
+    /** Non-throwing permission check (for per-result filtering). */
+    private _can(roles: Role[], schema: string, action: CommentAction): boolean {
+        return Boolean(PermissionService.getInstance().permission(
+            PermissionService.getInstance().createPermission({ label: `${schema}:${action}`, type: "allow", schema, actions: [action] }),
+            roles,
+        ).hasAccess());
+    }
+
+    /**
+     * Filterable comment list. Each record is kept only if the caller may read
+     * its content type (per-result). The filter is the generic herp filter —
+     * `{ fields: { parent: { $eq: hid } } }` to scope to one content, or `{}`
+     * for all comments (activity views).
+     */
+    public async list(args: { user: User; filter?: IFilter }): Promise<IListResponse<IComment>> {
+        const roles = await args.user.getRoles();
+        const comments = await CommentService.getInstance().list((args.filter?.fields ?? {}) as any);
+        const data = comments.filter((c) => this._can(roles, this._commentSchemaFor(String(c.parent ?? "")), "read"));
+        return { data, length: data.length };
     }
 
     /** Create a comment — requires Comment[…]:create; author is the caller. */

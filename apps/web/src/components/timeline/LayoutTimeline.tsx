@@ -69,7 +69,7 @@ export default function LayoutTimeline({ configurationId }: { configurationId: s
     const { data: config } = useConfiguration<ITimeline>(
         isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
     );
-    const { data: feed, isLoading, refetch } = useTimeline(parentHid);
+    const { data: feed, isLoading, refetch } = useTimeline(configurationId);
 
     // Target entity → field definitions for the change lines (labels + display widgets).
     const targetHid = getHid(config?.target);

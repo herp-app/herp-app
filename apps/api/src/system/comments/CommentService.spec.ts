@@ -14,7 +14,7 @@ describe("CommentService", () => {
         buildMock = jest.fn().mockReturnValue(built);
         jest.spyOn(ContentService.getInstance(), "getContentSchemaByName")
             .mockReturnValue({ build: buildMock } as any);
-        // getForParent builds a Filter via FilterService — stub it (schema is mocked).
+        // list builds a Filter via FilterService — stub it (schema is mocked).
         jest.spyOn(FilterService.getInstance(), "getFilterSchema")
             .mockReturnValue({ build: () => ({}) } as any);
     });
@@ -44,13 +44,13 @@ describe("CommentService", () => {
         expect(result).toEqual(built.values);
     });
 
-    it("getForParent reads comments oldest-first", async () => {
+    it("list reads comments oldest-first", async () => {
         const getMock = jest.spyOn(ContentService.getInstance(), "get").mockResolvedValue({
             data: [{ cloneValues: () => ({ body: "first" }) }, { cloneValues: () => ({ body: "second" }) }],
             length: 2,
         } as any);
 
-        const result = await CommentService.getInstance().getForParent("Content__his__order.1");
+        const result = await CommentService.getInstance().list({ parent: { $eq: "Content__his__order.1" } });
 
         expect(getMock).toHaveBeenCalledWith("system", "comments", expect.objectContaining({ sort: { createdAt: 1 } }));
         expect(result).toEqual([{ body: "first" }, { body: "second" }]);

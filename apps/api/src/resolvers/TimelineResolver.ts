@@ -1,4 +1,4 @@
-import type { ITimelineEntry } from "herp-types";
+import type { ITimelineEntry, ITimelineSources } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import PermissionService from "../system/permissions/PermissionService.js";
@@ -100,25 +100,21 @@ class TimelineResolver {
     // ── Aggregated feed ────────────────────────────────────────────────
 
     /**
-     * The merged, permission-filtered timeline feed for a content document.
-     * Sources the caller cannot read are silently dropped (not an error).
+     * The merged, permission-filtered feed of a specific timeline for a content
+     * document. The timeline config is identified by `timelineId`; `parentHid`
+     * is the content whose activity is shown. The config decides which sources
+     * run; the aggregator builds the per-source filters from the parent. Sources
+     * the caller cannot read are silently dropped (not an error).
      */
-    public async getTimeline(args: { user: User; parentHid: string }): Promise<ITimelineEntry[]> {
+    public async getTimeline(args: { user: User; timelineId: string; parentHid: string }): Promise<ITimelineEntry[]> {
+        const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
+        const parentHid = args.parentHid;
+        if (!config || !parentHid) return [];
+
         const roles = await args.user.getRoles();
-        // Parse the content hid via HerpId: getType() -> "Content__bundle__entity".
-        const [, bundleName, entityName] = new HerpId(args.parentHid).getType().split("__");
-
-        const entity = bundleName && entityName
-            ? EntityService.getInstance().getEntityByName(bundleName, entityName)
-            : undefined;
-        const config = entity
-            ? TimelineConfigService.getInstance().getTimelineByTarget(entity._hid.toString())
-            : undefined;
-        const sources = config?.values.sources;
-
-        // No config → default the built-ins on. With a config → explicit opt-in.
-        const versionsEnabled = config ? sources?.versions === true : true;
-        const commentsEnabled = config ? sources?.comments === true : true;
+        // Permission schemas derive from the parent content's type.
+        const [, bundleName, entityName] = new HerpId(parentHid).getType().split("__");
+        const sources = config.values.sources as ITimelineSources | undefined;
 
         const can = (schema: string, action: string) =>
             PermissionService.getInstance().permission(
@@ -133,9 +129,9 @@ class TimelineResolver {
             return can(`Content__${bundle.name}__${e.name}`, "read");
         });
 
-        return TimelineService.getInstance().getTimeline(args.parentHid, {
-            versions: Boolean(versionsEnabled && can(`Version__${bundleName}__${entityName}`, "read")),
-            comments: Boolean(commentsEnabled && can(`Comment__${bundleName}__${entityName}`, "read")),
+        return TimelineService.getInstance().getTimeline(parentHid, {
+            versions: Boolean(sources?.versions === true && can(`Version__${bundleName}__${entityName}`, "read")),
+            comments: Boolean(sources?.comments === true && can(`Comment__${bundleName}__${entityName}`, "read")),
             plugins: allowedPlugins,
         });
     }

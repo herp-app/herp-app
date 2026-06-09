@@ -9,10 +9,10 @@ describe("TimelineService.getTimeline", () => {
     afterEach(() => jest.restoreAllMocks());
 
     it("merges versions and comments newest-first", async () => {
-        jest.spyOn(VersionService.getInstance(), "getHistory").mockResolvedValue([
+        jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([
             { _hid: "Content__system__versions.v1", action: "update", createdAt: new Date("2026-05-10T00:00:00Z") },
         ] as any);
-        jest.spyOn(CommentService.getInstance(), "getForParent").mockResolvedValue([
+        jest.spyOn(CommentService.getInstance(), "list").mockResolvedValue([
             { _hid: "Content__system__comments.c1", body: "hi", createdAt: new Date("2026-05-12T00:00:00Z") },
         ] as any);
 
@@ -26,8 +26,8 @@ describe("TimelineService.getTimeline", () => {
     });
 
     it("omits a source that is not requested", async () => {
-        const versionMock = jest.spyOn(VersionService.getInstance(), "getHistory").mockResolvedValue([] as any);
-        const commentMock = jest.spyOn(CommentService.getInstance(), "getForParent").mockResolvedValue([
+        const versionMock = jest.spyOn(VersionService.getInstance(), "list").mockResolvedValue([] as any);
+        const commentMock = jest.spyOn(CommentService.getInstance(), "list").mockResolvedValue([
             { _hid: "Content__system__comments.c1", body: "hi", createdAt: new Date("2026-05-12T00:00:00Z") },
         ] as any);
 
@@ -36,7 +36,7 @@ describe("TimelineService.getTimeline", () => {
         });
 
         expect(versionMock).not.toHaveBeenCalled();
-        expect(commentMock).toHaveBeenCalledWith("Content__his__order.1");
+        expect(commentMock).toHaveBeenCalledWith({ parent: { $eq: "Content__his__order.1" } });
         expect(feed).toHaveLength(1);
         expect(feed[0].source).toBe("comment");
     });

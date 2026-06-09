@@ -22,27 +22,44 @@ describe("TimelineResolver", () => {
         test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission(schema, actions)]));
 
     describe("feed", () => {
-        it("includes only sources the user may read (no config → built-ins default on)", async () => {
+        const bothSourcesConfig = { values: { sources: { versions: true, comments: true } } };
+
+        it("includes only sources the user may read", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig as any);
             const user = userWith("Version__his__order", ["read"]);
             const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue([] as any);
 
-            await TimelineResolver.getInstance().getTimeline({ user, parentHid: "Content__his__order.5e46457051e6aab371ec6667" });
+            await TimelineResolver.getInstance().getTimeline({
+                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+            });
 
             const fetch = mock.mock.calls[0][1] as any;
-            expect(fetch.versions).toBe(true);   // Version read granted
+            expect(fetch.versions).toBe(true);   // Version read granted + source enabled
             expect(fetch.comments).toBe(false);  // Comment read missing
             expect(fetch.plugins).toEqual([]);
         });
 
         it("drops versions when the user lacks Version read", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(bothSourcesConfig as any);
             const user = userWith("Comment__his__order", ["read"]);
             const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue([] as any);
 
-            await TimelineResolver.getInstance().getTimeline({ user, parentHid: "Content__his__order.5e46457051e6aab371ec6667" });
+            await TimelineResolver.getInstance().getTimeline({
+                user, timelineId: "Timeline.6a16fadff77f06604de51400", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+            });
 
             const fetch = mock.mock.calls[0][1] as any;
             expect(fetch.versions).toBe(false);
             expect(fetch.comments).toBe(true);
+        });
+
+        it("returns empty when the timeline config does not exist", async () => {
+            jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById").mockReturnValue(undefined as any);
+            const user = userWith("Version__his__order", ["read"]);
+            const result = await TimelineResolver.getInstance().getTimeline({
+                user, timelineId: "Timeline.missing", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+            });
+            expect(result).toEqual([]);
         });
     });
 

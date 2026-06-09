@@ -84,10 +84,13 @@ class CommentService {
         return created.values as IComment;
     }
 
-    /** Comments on a content document, oldest first (chronological). */
-    public async getForParent(parentHid: string): Promise<IComment[]> {
-        const schema = this._schema();
-        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: { parent: { $eq: parentHid } } });
+    /**
+     * List comments matching a generic filter (oldest first / chronological).
+     * The filter is built by the caller — e.g. `{ parent: { $eq: hid } }` to
+     * scope to one content, or `{}` for all comments (activity views).
+     */
+    public async list(filterFields: IValues = {}): Promise<IComment[]> {
+        const filter = FilterService.getInstance().getFilterSchema(this._schema()).build({ _hid: "", fields: filterFields });
         const result = await ContentService.getInstance().get(COMMENT_BUNDLE, COMMENT_ENTITY, {
             filter,
             sort: { createdAt: 1 },

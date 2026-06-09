@@ -20,26 +20,32 @@ describe("CommentResolver", () => {
     const userWith = (schema: string, actions: string[]) =>
         test.createUser(ContentGenerator.users.user([ContentGenerator.users.permission(schema, actions)]));
 
-    it("getComments delegates when Comment[…]:read is granted", async () => {
+    // The list is broad and filterable; permission is enforced per result.
+    const orderFilter = { _hid: "", fields: { parent: { $eq: "Content__his__order.1" } } } as any;
+
+    it("list keeps records when Comment[…]:read is granted", async () => {
         const user = userWith("Comment__his__order", ["read"]);
-        const mock = jest.spyOn(CommentService.getInstance(), "getForParent").mockResolvedValue([{ body: "hi" }] as any);
-        const result = await CommentResolver.getInstance().getComments({ user, parentHid: "Content__his__order.1" });
-        expect(mock).toHaveBeenCalledWith("Content__his__order.1");
-        expect(result).toEqual([{ body: "hi" }]);
+        const mock = jest.spyOn(CommentService.getInstance(), "list")
+            .mockResolvedValue([{ parent: "Content__his__order.1", body: "hi" }] as any);
+        const result = await CommentResolver.getInstance().list({ user, filter: orderFilter });
+        expect(mock).toHaveBeenCalledWith(orderFilter.fields);
+        expect(result).toEqual({ data: [{ parent: "Content__his__order.1", body: "hi" }], length: 1 });
     });
 
-    it("getComments: bundle-level grant covers entities of the bundle", async () => {
+    it("list: bundle-level grant covers entities of the bundle", async () => {
         const user = userWith("Comment__his", ["read"]);
-        const mock = jest.spyOn(CommentService.getInstance(), "getForParent").mockResolvedValue([] as any);
-        await CommentResolver.getInstance().getComments({ user, parentHid: "Content__his__order.1" });
-        expect(mock).toHaveBeenCalled();
+        jest.spyOn(CommentService.getInstance(), "list")
+            .mockResolvedValue([{ parent: "Content__his__order.1", body: "hi" }] as any);
+        const result = await CommentResolver.getInstance().list({ user, filter: orderFilter });
+        expect(result.length).toBe(1);
     });
 
-    it("getComments throws without read", async () => {
-        const user = userWith("Comment__his__order", ["create"]);
-        await expect(
-            CommentResolver.getInstance().getComments({ user, parentHid: "Content__his__order.1" }),
-        ).rejects.toBeInstanceOf(PermissionError);
+    it("list filters out records the caller can't read", async () => {
+        const user = userWith("Comment__his__order", ["create"]); // no read
+        jest.spyOn(CommentService.getInstance(), "list")
+            .mockResolvedValue([{ parent: "Content__his__order.1", body: "hi" }] as any);
+        const result = await CommentResolver.getInstance().list({ user, filter: orderFilter });
+        expect(result).toEqual({ data: [], length: 0 });
     });
 
     it("createComment sets the caller as author", async () => {
