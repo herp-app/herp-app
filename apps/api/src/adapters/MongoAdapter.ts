@@ -84,18 +84,25 @@ class MongoAdapter {
         // set mongo settings
         Mongoose.pluralize(null);
 
-        // connect to default, main database
+        // connect to default, main database. The main DB is required — fail
+        // fast with a clear message instead of letting the first query buffer
+        // and time out 10s later with a cryptic error. serverSelectionTimeoutMS
+        // bounds how long we wait for a reachable server before erroring.
         try {
-            this._db = await Mongoose.connect(config.main);
+            this._db = await Mongoose.connect(config.main, { serverSelectionTimeoutMS: 5000 });
             consoleLog(`Connected to main database: ${config.main}`);
         } catch (error) {
-            consoleLog(`Unable to connect to main database: ${config.main}`);
+            throw new Error(
+                `Unable to connect to main database "${config.main}". Is MongoDB running? ` +
+                `${error instanceof Error ? error.message : String(error)}`,
+            );
         }
 
-        // Connect to patch database
+        // Connect to versions database (best-effort: falls back to main, and a
+        // failure here must not abort startup — only snapshot writes use it).
         const versionConnection: string = config.versions || config.main;
         try {
-            this._dbPatch = await Mongoose.createConnection(versionConnection);
+            this._dbPatch = await Mongoose.createConnection(versionConnection, { serverSelectionTimeoutMS: 5000 }).asPromise();
             consoleLog(`Connected to versions database: ${versionConnection}`);
         } catch (error) {
             consoleLog(`Unable to connect to versions database: ${versionConnection}`);
