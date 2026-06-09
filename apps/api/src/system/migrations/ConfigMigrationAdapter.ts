@@ -24,6 +24,7 @@ const HAS_CHANGES_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     ensurePersona: ops.hasPersonaChanges,
     ensureLayout: ops.hasLayoutChanges,
     ensureFieldWidget: ops.hasFieldWidgetChanges,
+    ensureTimeline: ops.hasTimelineChanges,
 };
 
 
@@ -50,6 +51,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureDisplay', 'removeDisplay',
         'ensureDashboard', 'removeDashboard',
         'ensureFieldWidget', 'removeFieldWidget',
+        'ensureTimeline', 'removeTimeline',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -225,6 +227,17 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     public async removeFieldWidget(params: IMigrationOperationParams): Promise<void> {
         return ops.removeFieldWidget(this._ctx, params);
+    }
+
+
+    // ── Timeline Operations ────────────────────────────────────────────
+
+    public async ensureTimeline(params: IMigrationOperationParams): Promise<void> {
+        return ops.ensureTimeline(this._ctx, params);
+    }
+
+    public async removeTimeline(params: IMigrationOperationParams): Promise<void> {
+        return ops.removeTimeline(this._ctx, params);
     }
 }
 

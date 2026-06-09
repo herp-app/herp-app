@@ -1,0 +1,92 @@
+import type { IValues } from "../fields/BaseCollection.js";
+import type { ITimeline } from "./Timeline.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Schema from "../schemas/Schema.js";
+import Timeline from "./Timeline.js";
+import FieldService from "../fields/FieldService.js";
+import FieldReference from "../fields/fields/FieldReference.js";
+import FieldDocument from "../fields/fields/FieldDocument.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import { getFieldInstance } from "../fields/fields/index.js";
+
+const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+
+/**
+ * Schema for timeline configuration documents (`*.timeline.yml`).
+ */
+export default class TimelineSchema extends Schema {
+
+    constructor() {
+        super("Timeline");
+
+        const sysConf = SystemConfigurationService.getInstance();
+        this.setField("type", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "type")));
+        this.setField("bundle", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "bundle")));
+        const nameDef = FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "timeline" } }));
+        this.setField("label", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "description")));
+
+        // The content type this timeline serves.
+        this.setField("target", new FieldReference({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "reference",
+            name: "target",
+            label: "Target",
+            description: "The content type this timeline serves",
+            reference: { type: "Entity" },
+        }));
+
+        // Which sources flow into the timeline.
+        this.setField("sources", new FieldDocument({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "document",
+            name: "sources",
+            label: "Sources",
+            optional: true,
+            fields: {
+                versions: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "versions", label: "Versions", optional: true },
+                comments: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "comments", label: "Comments", optional: true },
+                plugins: {
+                    type: "field", bundle: BUNDLE, fieldType: "multiple", name: "plugins", label: "Plug-in sources", optional: true,
+                    items: {
+                        type: "field", bundle: BUNDLE, fieldType: "document", name: "items", label: "Source",
+                        fields: {
+                            entity: { type: "field", bundle: BUNDLE, fieldType: "reference", name: "entity", label: "Entity", reference: { type: "Entity" } },
+                            parentReferenceField: { type: "field", bundle: BUNDLE, fieldType: "string", name: "parentReferenceField", label: "Parent reference field" },
+                            datetimeField: { type: "field", bundle: BUNDLE, fieldType: "string", name: "datetimeField", label: "Datetime field" },
+                            display: { type: "field", bundle: BUNDLE, fieldType: "reference", name: "display", label: "Display", optional: true, reference: { type: "Display" } },
+                            label: { type: "field", bundle: BUNDLE, fieldType: "string", name: "label", label: "Label", optional: true },
+                            icon: { type: "field", bundle: BUNDLE, fieldType: "string", name: "icon", label: "Icon", optional: true },
+                        },
+                    },
+                },
+            },
+        }));
+
+        // Menu actions rendered above the comment input.
+        this.setField("actions", new FieldMultiple({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "multiple",
+            name: "actions",
+            label: "Actions",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: BUNDLE,
+                fieldType: "reference",
+                name: "items",
+                label: "Action",
+                reference: { type: "Menu" },
+            },
+        }));
+    }
+
+    build(data: ITimeline, dataBeforeUpdate?: IValues): Timeline {
+        const fieldsValues = super.build(data, dataBeforeUpdate);
+        return new Timeline(fieldsValues.values as ITimeline, this);
+    }
+}

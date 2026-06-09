@@ -45,6 +45,9 @@ export type MigrationAction =
     // FieldWidget operations
     | 'ensureFieldWidget'
     | 'removeFieldWidget'
+    // Timeline operations
+    | 'ensureTimeline'
+    | 'removeTimeline'
     // Free-form
     | 'script'
     // Custom database script (file-based) — runs an external .ts/.js module

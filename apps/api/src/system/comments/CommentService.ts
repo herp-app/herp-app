@@ -1,4 +1,5 @@
 import ContentService from "../content/ContentService.js";
+import EventLogService from "../eventLogs/EventLogService.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IComment as ICommentBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
@@ -46,6 +47,25 @@ class CommentService {
         return ContentService.getInstance().getContentSchemaByName(COMMENT_BUNDLE, COMMENT_ENTITY);
     }
 
+    /**
+     * Signal that a parent's timeline should refresh. Keyed to the parent (not
+     * the comment) so the parent's timeline feed can re-fetch; versions already
+     * emit content:* events for their parent.
+     */
+    private _emitRefresh(parentHid: string) {
+        // Best-effort: a failed refresh signal must never break a comment write.
+        try {
+            EventLogService.getInstance().emit({
+                source: ["timeline", parentHid],
+                action: "refresh",
+                name: "timeline:refresh",
+                payload: { content: parentHid },
+            });
+        } catch {
+            /* ignore — signal is non-critical */
+        }
+    }
+
     /** Create a comment on a content document. */
     public async create(input: ICommentInput): Promise<IComment> {
         const now = new Date();
@@ -59,6 +79,7 @@ class CommentService {
             ...(input.tenant ? { tenant: input.tenant } : {}),
         };
         const created = await ContentService.getInstance().create(this._schema().build(values));
+        this._emitRefresh(input.parentHid);
         return created.values as IComment;
     }
 
@@ -88,6 +109,7 @@ class CommentService {
             updatedAt: new Date(),
         };
         const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+        if (existing.values.parent) this._emitRefresh(String(existing.values.parent));
         return updated.values as IComment;
     }
 
@@ -101,6 +123,7 @@ class CommentService {
             updatedAt: new Date(),
         };
         const removed = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+        if (existing.values.parent) this._emitRefresh(String(existing.values.parent));
         return removed.values as IComment;
     }
 }

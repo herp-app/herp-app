@@ -1,0 +1,133 @@
+import type { ITimeline } from "./Timeline.js";
+import type { IListResponse } from "../utils/query/IQuery.js";
+import ConfigurationService from "../configurations/ConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Timeline from "./Timeline.js";
+import TimelineSchema from "./TimelineSchema.js";
+import SchemaService from "../schemas/SchemaService.js";
+import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import MigrationService from "../migrations/MigrationService.js";
+import BundleService from "../bundles/BundleService.js";
+
+/**
+ * Manages timeline configuration documents (`*.timeline.yml`). Reads at boot
+ * via ConfigurationService; all writes go through MigrationService
+ * (ensureTimeline / removeTimeline) — ConfigurationDAO is read-only here.
+ */
+class TimelineConfigService {
+    private static instance: TimelineConfigService;
+
+    private _timelines: Array<Timeline> = [];
+
+    public static getInstance(): TimelineConfigService {
+        if (!TimelineConfigService.instance) {
+            TimelineConfigService.instance = new TimelineConfigService();
+        }
+        return TimelineConfigService.instance;
+    }
+
+    private constructor() {}
+
+    public async init() {
+        const systemTimelines = SystemConfigurationService.getInstance().getConfigurationsByType("timeline");
+        for (const configuration of systemTimelines) {
+            const schema = new TimelineSchema();
+            schema.protectFields(configuration.protectedFields);
+            this._timelines.push(schema.build(configuration.configuration as ITimeline));
+        }
+
+        const configTimelines = await ConfigurationService.getInstance().getConfigurationsByType("timeline");
+        for (const configuration of configTimelines) {
+            await setConfiguration<ITimeline, TimelineSchema, Timeline>(
+                configuration as ITimeline,
+                new TimelineSchema(),
+                this._timelines,
+                t => t.name === configuration.name && t.bundle.toString() === configuration.bundle,
+            );
+        }
+    }
+
+    private _getBundleName(bundleHid: string): string {
+        const bundle = BundleService.getInstance().getBundleById(bundleHid);
+        if (!bundle) throw new Error(`Bundle "${bundleHid}" not found`);
+        return bundle.name;
+    }
+
+    private _migrationParams(values: ITimeline, bundleName: string) {
+        return {
+            _hid: values._hid.toString(),
+            name: values.name,
+            bundle: bundleName,
+            bundleHid: values.bundle.toString(),
+            label: values.label,
+            description: values.description,
+            target: values.target?.toString(),
+            sources: values.sources,
+            actions: values.actions,
+        };
+    }
+
+    public async createTimeline(configuration: ITimeline, source: string = "system"): Promise<Timeline> {
+        const schema = SchemaService.getInstance().getSchema("timeline");
+        const newTimeline = schema.build(configuration);
+
+        const exists = this._timelines.some(t => t.name === configuration.name && t.bundle.toString() === configuration.bundle);
+        if (exists) {
+            throw new Error(`The Timeline ${newTimeline.name} can not be created. It already exists.`);
+        }
+
+        this._timelines.push(newTimeline);
+        const values = newTimeline.values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName, source, `Create timeline ${values.name}`,
+            [{ action: "ensureTimeline", params: this._migrationParams(values, bundleName) }],
+        );
+        return newTimeline;
+    }
+
+    public async updateTimeline(id: string, configuration: ITimeline, source: string = "system"): Promise<Timeline> {
+        const index = this._timelines.findIndex(t => t._hid.toString() === id);
+        if (index < 0) {
+            throw new Error(`The Timeline with the id ${id} does not exist.`);
+        }
+
+        this._timelines[index] = this._timelines[index].schema.build(configuration, this._timelines[index].values);
+        const values = this._timelines[index].values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName, source, `Update timeline ${values.name}`,
+            [{ action: "ensureTimeline", params: this._migrationParams(values, bundleName) }],
+        );
+        return this._timelines[index];
+    }
+
+    public async deleteTimeline(id: string, source: string = "system"): Promise<void> {
+        const index = this._timelines.findIndex(t => t._hid.toString() === id);
+        if (index < 0) {
+            throw new Error(`The Timeline with the id ${id} does not exist.`);
+        }
+        const values = this._timelines[index].values;
+        const bundleName = this._getBundleName(values.bundle.toString());
+        await MigrationService.getInstance().createAndApplyMigration(
+            bundleName, source, `Delete timeline ${values.name}`,
+            [{ action: "removeTimeline", params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
+        );
+        this._timelines.splice(index, 1);
+    }
+
+    public getTimelineById(id: string): Timeline | undefined {
+        return this._timelines.find(t => t._hid.toString() === id);
+    }
+
+    /** The timeline config serving a given target entity (hid), if any. */
+    public getTimelineByTarget(entityHid: string): Timeline | undefined {
+        return this._timelines.find(t => t.target?.toString() === entityHid);
+    }
+
+    public getTimelines(): IListResponse<Timeline> {
+        return { data: this._timelines, length: this._timelines.length };
+    }
+}
+
+export default TimelineConfigService;

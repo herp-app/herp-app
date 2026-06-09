@@ -9,4 +9,5 @@ export { ensureDisplay, removeDisplay, hasDisplayChanges } from './displayOperat
 export { ensureDashboard, removeDashboard, hasDashboardChanges } from './dashboardOperations.js';
 export { ensureView, removeView, hasViewChanges } from './viewOperations.js';
 export { ensureForm, removeForm, hasFormChanges } from './formOperations.js';
+export { ensureTimeline, removeTimeline, hasTimelineChanges } from './timelineOperations.js';
 export type { ConfigOperationContext } from './types.js';

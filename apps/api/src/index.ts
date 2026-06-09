@@ -43,6 +43,8 @@ import VersionService from "./system/versions/VersionService.js";
 import VersionSnapshotService from "./system/versions/VersionSnapshotService.js";
 import VersionResolver from "./resolvers/VersionResolver.js";
 import CommentResolver from "./resolvers/CommentResolver.js";
+import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
+import TimelineResolver from "./resolvers/TimelineResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -111,6 +113,9 @@ const start = async ({config, db}) => {
     VersionResolver.getInstance();
     // Register the comment permissions.
     CommentResolver.getInstance();
+    // Timeline host — load configs (read), register permissions.
+    await TimelineConfigService.getInstance().init();
+    TimelineResolver.getInstance();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

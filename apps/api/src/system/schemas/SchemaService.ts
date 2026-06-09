@@ -2,6 +2,7 @@ import BundleSchema from "../bundles/BundleSchema.js";
 import ContextSchema from "../contexts/ContextSchema.js";
 import DashboardSchema from "../dashboards/DashboardSchema.js";
 import DisplaySchema from "../displays/DisplaySchema.js";
+import TimelineSchema from "../timelines/TimelineSchema.js";
 import EntitySchema from "../entities/EntitySchema.js";
 import EventLogSchema from "../eventLogs/EventLogSchema.js";
 import FieldWidgetSchema from "../fieldWidgets/FieldWidgetSchema.js";
@@ -37,6 +38,7 @@ type SchemaRegistry = {
     context?: ContextSchema;
     permission?: PermissionSchema;
     eventLog?: EventLogSchema;
+    timeline?: TimelineSchema;
 };
 
 class SchemaService {
@@ -147,6 +149,9 @@ class SchemaService {
                     break;
                 case "eventLog":
                     this._registry.eventLog = new EventLogSchema();
+                    break;
+                case "timeline":
+                    this._registry.timeline = new TimelineSchema();
                     break;
             }
         }

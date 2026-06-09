@@ -1,0 +1,58 @@
+import type { HerpId, IValues, IEntity, IDisplay, IMenu } from "./types.js";
+
+/**
+ * A configured plug-in source on a timeline: any user-defined entity whose
+ * records reference the timeline's parent. `parentReferenceField` is the field
+ * on the source pointing back to the parent; `datetimeField` is what the entry
+ * sorts by; `display` is how an entry of this type renders.
+ */
+export interface ITimelineSource {
+    entity: IEntity;
+    parentReferenceField: string;
+    datetimeField: string;
+    display?: IDisplay;
+    label?: string;
+    icon?: string;
+}
+
+/**
+ * Which sources flow into a timeline. `versions` / `comments` are the built-in
+ * sources (on by default-ish, explicit here); `plugins` are configured
+ * user-entity sources.
+ */
+export interface ITimelineSources {
+    versions?: boolean;
+    comments?: boolean;
+    plugins?: ITimelineSource[];
+}
+
+/**
+ * Timeline configuration document (`*.timeline.yml`). Placed into a form/display
+ * slot by hid (like LayoutEmbedded). Reference fields are the populated form
+ * here; the API overrides them to hids.
+ */
+export interface ITimeline extends IValues {
+    _hid: HerpId;
+    type: "timeline";
+    bundle: string;
+    name: string;
+    label: string;
+    description?: string;
+    /** The content type this timeline serves. */
+    target: IEntity;
+    sources: ITimelineSources;
+    /** Menu actions rendered above the comment input (e.g. "Create E-Mail"). */
+    actions?: IMenu[];
+}
+
+/**
+ * A normalised entry in an aggregated timeline feed. `source` identifies the
+ * origin ("version" | "comment" | a plug-in entity hid); `data` is that
+ * source's raw payload; `ts` is the ISO timestamp used for ordering.
+ */
+export interface ITimelineEntry {
+    source: string;
+    hid: string;
+    ts: string;
+    data: IValues;
+}
