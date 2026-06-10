@@ -1,6 +1,6 @@
 import type { IComment, IDisplay, IEntity, IField, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IUser, IValues, IVersion, VersionAction } from "herp-types";
 import { useState } from "react";
-import { Avatar, Box, Card, CardContent, Skeleton, Stack, Typography } from "@mui/material";
+import { Avatar, Box, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
@@ -235,18 +235,25 @@ function CommentRow({ comment, ts }: { comment: IComment; ts: string }) {
 }
 
 
-/** A plug-in entry — avatar on the rail, the source's configured Display in a card. */
+/** A plug-in entry — the source's configured icon on the rail (distinct from
+ *  comments, which show the author avatar), the source's Display in a card. Any
+ *  user/avatar is the Display's concern, not the rail. */
 function PluginRow({ source, values, ts }: { source?: ITimelineSource; values: IValues; ts: string }) {
     const displayHid = source ? getHid(source.display) : "";
     const { data: displayDoc } = useConfiguration<IDisplay>(isValidHid(displayHid) ? `/displays/${displayHid}` : undefined);
     const actor = getHid((values as { createdBy?: unknown }).createdBy) || String((values as { createdBy?: unknown }).createdBy ?? "");
     return (
         <Stack direction="row" spacing={1} alignItems="flex-start">
-            <RailMarker><UserAvatarById hid={actor} size={26} /></RailMarker>
+            <RailMarker><MuiIcon fontSize="small" color="action">{source?.icon || "extension"}</MuiIcon></RailMarker>
             <Card variant="outlined" sx={{ flex: 1, minWidth: 0 }}>
                 <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
-                    <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
+                    <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ mb: 0.5 }}>
                         {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
+                        {isValidHid(actor) && <>
+                            <Typography variant="body2" color="text.secondary">von</Typography>
+                            <UserAvatarById hid={actor} size={20} />
+                            <UserNameById hid={actor} />
+                        </>}
                         <Typography variant="caption" color="text.secondary">· {relativeTime(ts)}</Typography>
                     </Stack>
                     {displayDoc
