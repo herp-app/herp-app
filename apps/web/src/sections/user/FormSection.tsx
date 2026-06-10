@@ -13,6 +13,7 @@ import SectionContent from "../../ui/section/SectionContent";
 import { useRef } from "react";
 import SaveIcon from '@mui/icons-material/Save';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import { Alert, AlertTitle } from "@mui/material";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
@@ -44,10 +45,29 @@ const FormSection= (props: Props) => {
     const mode: "create" | "edit" = action && action.hasOwnProperty("edit") ? "edit" : "create";
 
     if (mode === "edit" && !contentId) {
-        return <>Not loadable</>;
+        return <NoRecordNotice form={props.form} />;
     }
 
     return <FormSectionLoader {...props} contentId={contentId} />
+}
+
+
+/**
+ * Shown when a form is opened in EDIT mode but no record (contentId) is in
+ * context. The usual cause is a menu whose action is an `edit` arm (which needs
+ * an existing record) where a `link` arm (create a new entry) was intended.
+ */
+const NoRecordNotice = ({ form }: { form: Props["form"] }) => {
+    const t = useT();
+    return <Section>
+        <SectionHeader title={t(form.label)} subtitle={form.description ? t(form.description) : undefined} />
+        <SectionContent>
+            <Alert severity="warning" variant="outlined">
+                <AlertTitle>{t("No record to edit")}</AlertTitle>
+                {t("This form opened in edit mode, but no record was selected. Open it from a record, or — if this menu should create a new entry — change its action from “edit” to “link” (create).")}
+            </Alert>
+        </SectionContent>
+    </Section>;
 }
 
 

@@ -62,14 +62,23 @@ function actionVerb(action: VersionAction): string {
  * LayoutEmbedded. Plug-in entries render through their source's configured
  * Display (author-controlled appearance).
  */
-export default function LayoutTimeline({ configurationId }: { configurationId: string }) {
+export default function LayoutTimeline({ configurationId, configOverride, feedOverride }: {
+    configurationId: string;
+    /** Designer preview: render this in-progress config instead of fetching the saved one. */
+    configOverride?: ITimeline;
+    /** Designer preview: render this feed (from the preview endpoint) instead of fetching. */
+    feedOverride?: ITimelineEntry[];
+}) {
     const { _hid: parentRaw } = useFormInitialValues();
     const parentHid = getHid(parentRaw) || String(parentRaw ?? "");
 
-    const { data: config } = useConfiguration<ITimeline>(
-        isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
+    const { data: fetchedConfig } = useConfiguration<ITimeline>(
+        !configOverride && isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
     );
-    const { data: feed, isLoading, refetch } = useTimeline(configurationId);
+    const config = configOverride ?? fetchedConfig;
+    // Skip the network feed when a preview feed is supplied.
+    const { data: fetchedFeed, isLoading, refetch } = useTimeline(configurationId, !feedOverride);
+    const feed = feedOverride ? { data: feedOverride } : fetchedFeed;
 
     // Target entity → field definitions for the change lines (labels + display widgets).
     const targetHid = getHid(config?.target);

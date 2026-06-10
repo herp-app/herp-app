@@ -55,11 +55,23 @@ export default class TimelineSchema extends Schema {
                         type: "field", bundle: BUNDLE, fieldType: "document", name: "items", label: "Source",
                         fields: {
                             entity: { type: "field", bundle: BUNDLE, fieldType: "reference", name: "entity", label: "Entity", reference: { type: "Entity" } },
-                            parentReferenceField: { type: "field", bundle: BUNDLE, fieldType: "string", name: "parentReferenceField", label: "Parent reference field" },
-                            datetimeField: { type: "field", bundle: BUNDLE, fieldType: "string", name: "datetimeField", label: "Datetime field" },
+                            // Field-selector widget (system-only): pick a field of the chosen entity (sibling `entity`).
+                            parentReferenceField: {
+                                type: "field", bundle: BUNDLE, fieldType: "string", name: "parentReferenceField", label: "Parent reference field",
+                                defaultInputWidget: "FieldWidget.6a27e00200000000000000d2",
+                            },
+                            datetimeField: {
+                                type: "field", bundle: BUNDLE, fieldType: "string", name: "datetimeField", label: "Datetime field",
+                                defaultInputWidget: "FieldWidget.6a27e00200000000000000d2",
+                            },
                             display: { type: "field", bundle: BUNDLE, fieldType: "reference", name: "display", label: "Display", optional: true, reference: { type: "Display" } },
                             label: { type: "field", bundle: BUNDLE, fieldType: "string", name: "label", label: "Label", optional: true },
-                            icon: { type: "field", bundle: BUNDLE, fieldType: "string", name: "icon", label: "Icon", optional: true },
+                            // Reuse the system icon chooser widget (Material icon picker).
+                            icon: {
+                                type: "field", bundle: BUNDLE, fieldType: "string", name: "icon", label: "Icon", optional: true,
+                                defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e020",
+                                defaultDisplayWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e021",
+                            },
                         },
                     },
                 },

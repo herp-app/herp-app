@@ -1,0 +1,239 @@
+import type { FormActionRef } from "../../../../components/forms/FormAction";
+import type { ITimeline, ITimelineEntry, IEntity, IBundle, ISchema, IValues } from "herp-types";
+import { Box, MenuItem, Paper, Select, Typography } from "@mui/material";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useAtomValue } from "jotai";
+import Axios from "axios";
+import Config from "../../../../Config";
+import Form from "../../../../components/forms/Form";
+import { getSchemaValidation } from "../../../../components/forms/SchemaValidator";
+import { FormProvider } from "../../../../components/forms/formContext/FormContext";
+import { userAtom } from "../../../../components/user/UserContext";
+import LayoutTimeline from "../../../../components/timeline/LayoutTimeline";
+import T, { useT } from "../../../../components/translation/Translation";
+import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
+import Section from "../../../../ui/section/Section";
+import SectionContent from "../../../../ui/section/SectionContent";
+import SectionHeader from "../../../../ui/section/SectionHeader";
+import { Button } from "@mui/material";
+import useConfiguration from "../../../../utils/useConfiguration";
+import useContent from "../../../../utils/useContent";
+import { getHid, isValidHid, getBundleName, getLabel } from "../../../../utils/helper";
+import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
+import { useDataContextById } from "../../../../app/dataContext/DataContext";
+import { useSystemLogMessage } from "../../../../components/systemLogMessages/SystemLogMessagesContext";
+import { randomId } from "../../../../components/systemLogMessages/utils";
+
+const PREVIEW_FORM_HID = generateTemporaryHid("Form");
+
+/**
+ * TimelineDesigner — edits a timeline configuration. Two panes:
+ *   - left: a LIVE preview. The in-progress (unsaved) config + the chosen example
+ *     record are POSTed to `/timelines/preview`, which returns a capped feed
+ *     (2 per source). That config + feed are handed to the runtime
+ *     `LayoutTimeline` as overrides, so edits show instantly without saving.
+ *   - right: the configuration form (sources, plug-ins, actions). Saving PUTs to
+ *     `/timelines/:id` to persist.
+ *
+ * Simpler than the DisplayDesigner: a timeline only plugs in modules, so there
+ * is no field palette / element placer — just the config form and the preview.
+ */
+export default function TimelineDesigner() {
+    const hid = useDataContextById<{ _hid: string; contentId: string }>("contentId")?.contentId;
+    const { data: timeline } = useConfiguration<ITimeline>(isValidHid(hid) ? `/timelines/${hid}` : undefined);
+    const { data: schemaLoaded } = useConfiguration<{ schema: ISchema }>("/timelines/schema");
+
+    if (!hid || !timeline || !schemaLoaded) return <LoadingConfiguration />;
+
+    return <TimelineDesignerInner hid={hid} timeline={timeline} schema={schemaLoaded.schema} />;
+}
+
+function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timeline: ITimeline; schema: ISchema }) {
+    const t = useT();
+    const { addMessage } = useSystemLogMessage();
+    const formRef = useRef<FormActionRef>(null);
+
+    // The in-progress config (right form) + selected preview record (left).
+    const [liveConfig, setLiveConfig] = useState<ITimeline>(timeline);
+    const [contentId, setContentId] = useState<string>("");
+    const [previewFeed, setPreviewFeed] = useState<ITimelineEntry[] | undefined>(undefined);
+    const [previewInvalid, setPreviewInvalid] = useState(false);
+
+    // Right pane: the config form schema — identity/wiring fields are fixed.
+    const configSchema = useMemo(() => {
+        const s = { ...schema };
+        delete s._hid;
+        delete s.type;
+        delete s.bundle;
+        delete s.target;
+        return s;
+    }, [schema]);
+
+    // Live preview: debounce config/record changes, then ask the preview endpoint
+    // to build a capped feed from the unsaved config. Only fire when the config is
+    // valid (yup from the timeline schema) so an in-progress source doesn't trigger
+    // a useless request; render only on success (2xx), keeping the last good feed.
+    useEffect(() => {
+        if (!isValidHid(contentId)) { setPreviewFeed(undefined); return; }
+        const previewConfig = { ...liveConfig, type: "timeline", target: timeline.target, bundle: timeline.bundle };
+        try {
+            getSchemaValidation(schema).validateSync(previewConfig);
+        } catch {
+            setPreviewInvalid(true);
+            return; // incomplete config — leave the previous feed in place
+        }
+        setPreviewInvalid(false);
+        const handle = setTimeout(async () => {
+            try {
+                const res = await Axios.post<{ data: ITimelineEntry[] }>(`${Config.backend_uri}/timelines/preview`, {
+                    config: previewConfig,
+                    parentHid: contentId,
+                    limitPerSource: 2,
+                });
+                setPreviewFeed(res.data?.data ?? []); // only render on success
+            } catch (e) {
+                console.log("Error building timeline preview", e);
+            }
+        }, 400);
+        return () => clearTimeout(handle);
+    }, [liveConfig, contentId, timeline.target, timeline.bundle, schema]);
+
+    const save = async (values: IValues) => {
+        try {
+            await Axios.put(`${Config.backend_uri}/timelines/${hid}`, values);
+            addMessage({
+                id: randomId(),
+                title: timeline.label || t("Timeline"),
+                message: t("Saved"),
+                category: "data",
+                variant: "success",
+                readableOnUi: true,
+                source: "client",
+                timestamp: new Date().toISOString(),
+            });
+        } catch (e) {
+            console.log("Error saving timeline", hid, e);
+            addMessage({
+                id: randomId(),
+                title: timeline.label || t("Timeline"),
+                message: t("Could not save the timeline"),
+                category: "data",
+                variant: "error",
+                readableOnUi: true,
+                source: "client",
+                timestamp: new Date().toISOString(),
+            });
+        }
+    };
+
+    return <Section>
+        <SectionHeader
+            title={timeline.label || t("Timeline Designer")}
+            subtitle={t("Configure which sources flow into this timeline and preview the result")}
+            actions={<Button onClick={() => formRef.current?.saved()}><T>Save</T></Button>}
+        />
+        <SectionContent>
+            <Box sx={{ display: "flex", gap: 2, alignItems: "flex-start" }}>
+                <Box sx={{ flex: 1, minWidth: 0 }}>
+                    <TimelinePreview
+                        hid={hid}
+                        timeline={timeline}
+                        contentId={contentId}
+                        onContentIdChange={setContentId}
+                        configOverride={liveConfig}
+                        feedOverride={previewFeed}
+                        invalid={previewInvalid}
+                    />
+                </Box>
+                <Box sx={{ width: 400, flexShrink: 0 }}>
+                    <Form
+                        hid={`timelineConfig:${hid}`}
+                        key={`timelineConfig:${hid}`}
+                        name="timelineConfiguration"
+                        schema={configSchema}
+                        values={timeline}
+                        onChange={(values) => setLiveConfig(values as ITimeline)}
+                        onSubmit={save}
+                        actionRef={formRef}
+                    />
+                </Box>
+            </Box>
+        </SectionContent>
+    </Section>;
+}
+
+/**
+ * Left pane preview. Loads example records of the target entity for the content
+ * switcher, then renders the runtime LayoutTimeline against the chosen record
+ * (its `_hid` supplied via a minimal form context) using the in-progress config
+ * + preview feed handed down from the designer.
+ */
+function TimelinePreview({ hid, timeline, contentId, onContentIdChange, configOverride, feedOverride, invalid }: {
+    hid: string;
+    timeline: ITimeline;
+    contentId: string;
+    onContentIdChange: (id: string) => void;
+    configOverride: ITimeline;
+    feedOverride?: ITimelineEntry[];
+    invalid?: boolean;
+}) {
+    const t = useT();
+    const user = useAtomValue(userAtom);
+
+    const targetHid = getHid(timeline.target);
+    const { data: entity } = useConfiguration<IEntity>(isValidHid(targetHid) ? `/entities/${targetHid}` : undefined);
+    const bundleHid = entity ? getHid(entity.bundle) : "";
+    const { data: bundle } = useConfiguration<IBundle>(isValidHid(bundleHid) ? `/bundles/${bundleHid}` : undefined);
+
+    const bundleName = bundle ? getBundleName(bundle) : "";
+    const listPath = bundleName && entity?.name ? `/content/${bundleName}/${entity.name}` : undefined;
+    const { data: list, isFetching } = useContent<IValues>(listPath);
+
+    const records = useMemo(() => list?.data ?? [], [list]);
+
+    // Default to the first record once the list arrives.
+    useEffect(() => {
+        if (!contentId && records.length > 0) onContentIdChange(String(records[0]._hid));
+    }, [records, contentId, onContentIdChange]);
+
+    return <Paper variant="outlined" sx={{ p: 2 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 2 }}>
+            <Typography variant="body2" color="text.secondary"><T>Preview record</T>:</Typography>
+            <Select
+                size="small"
+                value={contentId}
+                onChange={(e) => onContentIdChange(e.target.value)}
+                displayEmpty
+                sx={{ minWidth: 220 }}
+            >
+                {records.length === 0 && <MenuItem value="" disabled>{isFetching ? t("Loading…") : t("No records")}</MenuItem>}
+                {records.map((c) => {
+                    const id = String(c._hid);
+                    return <MenuItem key={id} value={id}>{getLabel(c) || id}</MenuItem>;
+                })}
+            </Select>
+            {invalid && (
+                <Typography variant="caption" color="warning.main">
+                    <T>Config incomplete — preview shows the last valid state.</T>
+                </Typography>
+            )}
+        </Box>
+
+        {isValidHid(contentId)
+            ? <FormProvider
+                // FormProvider seeds its context once; remount on record change so
+                // the preview's parent _hid actually updates.
+                key={contentId}
+                name="timelinePreview"
+                _hid={PREVIEW_FORM_HID}
+                schema={{}}
+                values={{ _hid: contentId, _preview: true } as IValues}
+                user={user}
+            >
+                <LayoutTimeline configurationId={hid} configOverride={configOverride} feedOverride={feedOverride} />
+            </FormProvider>
+            : <Typography variant="body2" color="text.secondary">
+                <T>Pick a record to preview the timeline.</T>
+            </Typography>}
+    </Paper>;
+}

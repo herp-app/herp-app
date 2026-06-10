@@ -18,6 +18,9 @@ export interface IFieldWidgetType extends IValues {
     configurationSchema?: ISchema;
     exampleConfiguration?: IValues;
     multiple?: boolean;
+    /** When true the widget is reserved for system use and hidden from the
+     *  user-facing widget chooser (still renderable when wired explicitly). */
+    systemOnly?: boolean;
 }
 
 
@@ -46,6 +49,7 @@ export default class FieldWidgetType extends BaseCollection {
     public readonly configurationSchema: IFieldWidgetType["configurationSchema"];
     public readonly exampleConfiguration: IFieldWidgetType["exampleConfiguration"];
     public readonly multiple?: boolean;
+    public readonly systemOnly?: boolean;
 
 
 
@@ -61,6 +65,7 @@ export default class FieldWidgetType extends BaseCollection {
         this.configurationSchema = this.values.configurationSchema;
         this.exampleConfiguration = this.values.exampleConfiguration;
         this.multiple = this.values.multiple;
+        this.systemOnly = this.values.systemOnly;
     }
 
 

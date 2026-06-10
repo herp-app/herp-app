@@ -12,6 +12,8 @@ export interface ITimelineFetch {
     versions: boolean;
     comments: boolean;
     plugins: ITimelineSource[];
+    /** Cap entries per source (designer preview keeps it concise). Unset = all. */
+    limitPerSource?: number;
 }
 
 function toIso(value: unknown): string {
@@ -38,25 +40,29 @@ class TimelineService {
 
     public async getTimeline(parentHid: string, fetch: ITimelineFetch): Promise<ITimelineEntry[]> {
         const entries: ITimelineEntry[] = [];
+        const cap = <T>(arr: T[]): T[] => fetch.limitPerSource && fetch.limitPerSource > 0 ? arr.slice(0, fetch.limitPerSource) : arr;
 
         // Built-in sources are scoped by their `parent` field.
         const parentFilter = { parent: { $eq: parentHid } };
 
         if (fetch.versions) {
-            const versions = await VersionService.getInstance().list(parentFilter);
+            const versions = cap(await VersionService.getInstance().list(parentFilter));
             for (const v of versions) {
                 entries.push({ source: "version", hid: String(v._hid ?? ""), ts: toIso(v.createdAt), data: v as IValues });
             }
         }
 
         if (fetch.comments) {
-            const comments = await CommentService.getInstance().list(parentFilter);
+            const comments = cap(await CommentService.getInstance().list(parentFilter));
             for (const c of comments) {
                 entries.push({ source: "comment", hid: String(c._hid ?? ""), ts: toIso(c.createdAt), data: c as IValues });
             }
         }
 
         for (const plugin of fetch.plugins) {
+            // Skip incomplete plug-in sources (e.g. mid-configuration) — a missing
+            // parentReferenceField/datetimeField would otherwise build a broken query.
+            if (!plugin.entity || !plugin.parentReferenceField || !plugin.datetimeField) continue;
             const entity = EntityService.getInstance().getEntityById(String(plugin.entity));
             if (!entity) continue;
             const bundleName = BundleService.getInstance().getBundleById(String(entity.bundle)).name;
@@ -69,7 +75,7 @@ class TimelineService {
                 filter,
                 sort: { [plugin.datetimeField]: -1 },
             });
-            for (const doc of result.data) {
+            for (const doc of cap(result.data)) {
                 const v = doc.cloneValues();
                 entries.push({
                     source: String(plugin.entity),

@@ -6,6 +6,7 @@ import TimelineResolver from "./TimelineResolver.js";
 import TimelineService from "../system/timelines/TimelineService.js";
 import TimelineConfigService from "../system/timelines/TimelineConfigService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
+import ValidationError from "../system/schemas/ValidationError.js";
 
 void ConfigurationGenerator;
 
@@ -60,6 +61,54 @@ describe("TimelineResolver", () => {
                 user, timelineId: "Timeline.missing", parentHid: "Content__his__order.5e46457051e6aab371ec6667",
             });
             expect(result).toEqual([]);
+        });
+    });
+
+    describe("preview", () => {
+        // A complete, schema-valid timeline config (preview validates via the schema).
+        const validConfig = (sources: any) => ({
+            bundle: "Bundle.63a075cd2126653ed166c502",
+            name: "previewTimeline",
+            label: "Preview",
+            target: "Entity.60225caf44a0b4492923d4f3",
+            sources,
+        });
+
+        it("builds a capped feed from an in-flight config (no stored timeline)", async () => {
+            const lookup = jest.spyOn(TimelineConfigService.getInstance(), "getTimelineById");
+            const user = userWith("Version__his__order", ["read"]);
+            const mock = jest.spyOn(TimelineService.getInstance(), "getTimeline").mockResolvedValue([] as any);
+
+            await TimelineResolver.getInstance().previewTimeline({
+                user,
+                config: validConfig({ versions: true, comments: true }) as any,
+                parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+            });
+
+            // The config is passed in, not loaded from the store.
+            expect(lookup).not.toHaveBeenCalled();
+            const fetch = mock.mock.calls[0][1] as any;
+            expect(fetch.versions).toBe(true);          // permission-filtered like the live feed
+            expect(fetch.comments).toBe(false);
+            expect(fetch.limitPerSource).toBe(2);       // capped for the designer
+        });
+
+        it("returns empty without a parent", async () => {
+            const user = userWith("Version__his__order", ["read"]);
+            const result = await TimelineResolver.getInstance().previewTimeline({
+                user, config: validConfig({ versions: true }) as any, parentHid: "",
+            });
+            expect(result).toEqual([]);
+        });
+
+        it("rejects an incomplete plug-in source with a ValidationError (400)", async () => {
+            const user = userWith("Version__his__order", ["read"]);
+            await expect(TimelineResolver.getInstance().previewTimeline({
+                user,
+                // plug-in missing parentReferenceField / datetimeField
+                config: validConfig({ plugins: [{ entity: "Entity.60225caf44a0b4492923d4f3" }] }) as any,
+                parentHid: "Content__his__order.5e46457051e6aab371ec6667",
+            })).rejects.toBeInstanceOf(ValidationError);
         });
     });
 

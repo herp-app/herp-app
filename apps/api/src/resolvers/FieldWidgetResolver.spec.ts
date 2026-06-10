@@ -257,6 +257,47 @@ describe("Test FieldWidgetResolver", () => {
     });
 
 
+    describe("systemOnly widgets", () => {
+        const SYSTEM_ONLY_TYPE = "FieldWidgetType.6a27e00200000000000000d1"; // stringFieldSelector
+
+        it("excludes system-only widgets from the chooser list", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("FieldWidget", ["read"]),
+            ]));
+
+            const list = await fieldWidgetResolver.getFieldWidgetTypes({ user });
+            expect(list.data.some((w) => w._hid?.toString() === SYSTEM_ONLY_TYPE)).toBe(false);
+        });
+
+        it("still returns a system-only widget by id (for admin rendering)", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("FieldWidget", ["read"]),
+            ]));
+
+            const type = await fieldWidgetResolver.getFieldWidgetTypeById(SYSTEM_ONLY_TYPE, user);
+            expect(type.systemOnly).toBe(true);
+        });
+
+        it("rejects assigning a system-only widget via the API", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Bundle", ["all"]),
+                ContentGenerator.users.permission("Field", ["all"]),
+                ContentGenerator.users.permission("FieldWidget", ["all"]),
+            ]));
+
+            const newFieldWidget: IFieldWidget = {
+                ...ConfigurationGenerator.fieldWidgets.stringMultiline(field1["_hid"].toString()),
+                name: "sneaky",
+                widgetType: SYSTEM_ONLY_TYPE,
+            };
+
+            await expect(
+                fieldWidgetResolver.createFieldWidget(newFieldWidget, user, "rest-api"),
+            ).rejects.toBeInstanceOf(ValidationError);
+        });
+    });
+
+
     describe("getFieldWidgetType by ID", () => {
         it("should get a FieldWidgetType with permission", async () => {
             const user = test.createUser(ContentGenerator.users.user([

@@ -6,6 +6,8 @@ import FormCreateForm from "./designer/forms/FormCreateForm";
 import FormDesigner from "./designer/forms/FormDesigner";
 import DisplayCreateForm from "./designer/displays/DisplayCreateForm";
 import DisplayDesigner from "./designer/displays/DisplayDesigner";
+import TimelineCreateForm from "./designer/timelines/TimelineCreateForm";
+import TimelineDesigner from "./designer/timelines/TimelineDesigner";
 import DashboardCreateForm from "./designer/dashboards/DashboardCreateForm";
 import DashboardDesigner from "./designer/dashboards/DashboardDesigner";
 import DashboardsListView from "./designer/dashboards/DashboardsListView";
@@ -57,6 +59,11 @@ export default function AdminRouting (props: Props) {
             return <DisplayDesigner />
         case "displayCreate":
             return <DisplayCreateForm />
+
+        case "timelineDesigner":
+            return <TimelineDesigner />
+        case "timelineCreate":
+            return <TimelineCreateForm />
 
         case "dashboards":
             return <DashboardsListView />

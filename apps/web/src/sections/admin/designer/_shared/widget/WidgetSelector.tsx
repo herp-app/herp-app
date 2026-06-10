@@ -178,6 +178,8 @@ export function WidgetSelector({
         // references the user collection. Outside that scope the widgets
         // crash at render time ("This widget is only for User references"),
         // so hiding them avoids the dead choice in the chooser.
+        // System-only widgets are excluded server-side (FieldWidgetResolver
+        // .getFieldWidgetTypes), so the list here is already free of them.
         return all.filter((wt) => {
             if (!isUserReferenceWidgetName(wt.name)) return true;
             return referenceContentType === 'Content__system__users';

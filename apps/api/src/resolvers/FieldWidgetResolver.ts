@@ -10,6 +10,7 @@ import { populateByLevel, populateSchemaWidgets } from "../system/schemas/Schema
 import SchemaService from "../system/schemas/SchemaService.js";
 import FieldWidgetTypeService from "../system/fieldWidgets/FieldWidgetTypeService.js";
 import FilterService from "../system/filters/FilterService.js";
+import ValidationError from "../system/schemas/ValidationError.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a FieldWidget",
@@ -144,6 +145,7 @@ class FieldWidgetResolver {
     public async createFieldWidget(fieldWidget: IFieldWidget, user: User, source: string = 'system'): Promise<Partial<IFieldWidget>> {
         const roles = await user.getRoles();
 
+        this._assertNotSystemOnly(fieldWidget.widgetType, source);
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionCreate, roles, fieldWidget);
 
         const schema = SchemaService.getInstance().getSchema("fieldWidget");
@@ -164,6 +166,7 @@ class FieldWidgetResolver {
     public async updateFieldWidget(id: string, fieldWidget: Partial<IFieldWidget>, user: User, source: string = 'system'): Promise<Partial<IFieldWidget>> {
         const roles = await user.getRoles();
 
+        this._assertNotSystemOnly(fieldWidget.widgetType, source);
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, fieldWidget);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(fieldWidget);
 
@@ -198,6 +201,25 @@ class FieldWidgetResolver {
 
 
     /**
+     * Reject assigning a system-only widget through the public API. System
+     * schemas wire these widgets themselves (source "system"); a request coming
+     * from the REST layer must not be able to set one on a field. A no-op when
+     * the widget type is absent (partial update) or not system-only.
+     */
+    private _assertNotSystemOnly(widgetType: IFieldWidget["widgetType"] | undefined, source: string): void {
+        if (source === "system" || !widgetType) return;
+        const type = FieldWidgetTypeService.getInstance().getFieldWidgetTypeById(String(widgetType));
+        if (type?.values?.systemOnly) {
+            throw new ValidationError({
+                path: ["widgetType"],
+                message: "This widget is reserved for system use and cannot be assigned via the API",
+                schemaName: "FieldWidget",
+                readableOnUi: true,
+            });
+        }
+    }
+
+    /**
      * Returns all FieldWidgetTypes for api endpoints
      *
      * @param {User} user
@@ -222,13 +244,18 @@ class FieldWidgetResolver {
             let populatedFieldWidget = await populateByLevel({data: fieldWidget, exclude: [["bundle"]]}) as Partial<IFieldWidgetType>;
             if (populatedFieldWidget.configurationSchema) {
                 populatedFieldWidget.configurationSchema = await populateSchemaWidgets(populatedFieldWidget.configurationSchema);
-            }            
+            }
             return populatedFieldWidget as IFieldWidgetType;
         }));
 
+        // System-only widgets are wired explicitly by system schemas — never offer
+        // them in the chooser list. (getFieldWidgetTypeById still returns them so
+        // the admin UI can render/configure a field that already uses one.)
+        const selectable = fieldWidgetsList.filter(w => !w.systemOnly);
+
         return {
-            data: permissionReadChecker.applyPermissionOnContents(fieldWidgetsList),
-            length: fieldWidgets.length,
+            data: permissionReadChecker.applyPermissionOnContents(selectable),
+            length: selectable.length,
         };
     }
 

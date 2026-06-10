@@ -2,6 +2,7 @@ import type { ITimelineEntry, ITimelineSources } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import PermissionService from "../system/permissions/PermissionService.js";
+import ValidationError from "../system/schemas/ValidationError.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import TimelineSchema from "../system/timelines/TimelineSchema.js";
 import TimelineConfigService from "../system/timelines/TimelineConfigService.js";
@@ -108,13 +109,52 @@ class TimelineResolver {
      */
     public async getTimeline(args: { user: User; timelineId: string; parentHid: string }): Promise<ITimelineEntry[]> {
         const config = TimelineConfigService.getInstance().getTimelineById(args.timelineId);
-        const parentHid = args.parentHid;
-        if (!config || !parentHid) return [];
+        if (!config || !args.parentHid) return [];
+        const fetch = await this._buildFetch(args.user, config.values.sources as ITimelineSources | undefined, args.parentHid);
+        return TimelineService.getInstance().getTimeline(args.parentHid, fetch);
+    }
 
-        const roles = await args.user.getRoles();
+    /**
+     * Designer-only preview: builds the feed from a config passed in-flight (the
+     * in-progress, unsaved form values) instead of a stored timeline, so the
+     * designer reflects edits live. Capped per source to stay concise. Same
+     * per-source permission filtering as the live feed.
+     */
+    public async previewTimeline(args: { user: User; config: ITimeline; parentHid: string; limitPerSource?: number }): Promise<ITimelineEntry[]> {
+        if (!args.parentHid) return [];
+        const sources = args.config?.sources as ITimelineSources | undefined;
+
+        // Validate the in-flight config through the timeline schema itself —
+        // consistent with create/update and automatically covers future schema
+        // additions. Schema ValidationErrors already map to 400; refine a plug-in
+        // source error into a clearer message before re-throwing.
+        try {
+            SchemaService.getInstance().getSchema("timeline").build({ ...args.config, type: "timeline" } as ITimeline);
+        } catch (e) {
+            if (e instanceof ValidationError && e.path[0] === "sources" && e.path[1] === "plugins") {
+                throw new ValidationError({
+                    path: e.path,
+                    message: `Plug-in source is incomplete or invalid (${e.path.join(".")})`,
+                    schemaName: TIMELINE_SCHEMA,
+                    readableOnUi: true,
+                });
+            }
+            throw e;
+        }
+
+        const fetch = await this._buildFetch(args.user, sources, args.parentHid);
+        return TimelineService.getInstance().getTimeline(args.parentHid, { ...fetch, limitPerSource: args.limitPerSource ?? 2 });
+    }
+
+    /**
+     * Turn a timeline's `sources` config into the permission-filtered fetch set:
+     * each source is enabled only if the caller may read it (versions/comments by
+     * the parent's type, plug-ins by their entity's Content permission).
+     */
+    private async _buildFetch(user: User, sources: ITimelineSources | undefined, parentHid: string) {
+        const roles = await user.getRoles();
         // Permission schemas derive from the parent content's type.
         const [, bundleName, entityName] = new HerpId(parentHid).getType().split("__");
-        const sources = config.values.sources as ITimelineSources | undefined;
 
         const can = (schema: string, action: string) =>
             PermissionService.getInstance().permission(
@@ -129,11 +169,11 @@ class TimelineResolver {
             return can(`Content__${bundle.name}__${e.name}`, "read");
         });
 
-        return TimelineService.getInstance().getTimeline(parentHid, {
+        return {
             versions: Boolean(sources?.versions === true && can(`Version__${bundleName}__${entityName}`, "read")),
             comments: Boolean(sources?.comments === true && can(`Comment__${bundleName}__${entityName}`, "read")),
             plugins: allowedPlugins,
-        });
+        };
     }
 }
 

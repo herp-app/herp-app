@@ -86,6 +86,16 @@ export default class FieldWidgetTypeSchema extends Schema {
             optional: true,
         }));
 
+        this.setField("systemOnly", new FieldBoolean({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "systemOnly",
+            label: "System only",
+            description: "If true this widget is reserved for system use and hidden from the widget chooser.",
+            optional: true,
+        }));
+
 
 
 

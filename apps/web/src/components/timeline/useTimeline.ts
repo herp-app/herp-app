@@ -15,12 +15,12 @@ export interface ITimelineFeedResponse {
  * per-source filters from it — the client passes no filter, only the two
  * identifiers (timeline + parent). Returns the react-query result.
  */
-export function useTimeline(timelineId: string) {
+export function useTimeline(timelineId: string, enabled = true) {
     const { _hid } = useFormInitialValues();
     const parentHid = getHid(_hid) || String(_hid ?? "");
 
     return useConfiguration<ITimelineFeedResponse>(
-        isValidHid(timelineId) && isValidHid(parentHid)
+        enabled && isValidHid(timelineId) && isValidHid(parentHid)
             ? `/timelines/${timelineId}/feed/${parentHid}`
             : undefined,
     );

@@ -29,6 +29,7 @@ import FieldReferenceValueSticky from "./reference/FieldReferenceValueSticky";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
 import FieldStringMachineName from "./string/FieldStringMachineName";
+import FieldStringFieldSelector from "./string/FieldStringFieldSelector";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 import FieldFilterChips from "./filter/FieldFilterChips";
 
@@ -63,6 +64,7 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e001": FieldStringIcon,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e003": FieldStringColor,
     "FieldWidgetType.67ce1a01b3f4e7a1c0d5e005": FieldStringMachineName,
+    "FieldWidgetType.6a27e00200000000000000d1": FieldStringFieldSelector, // system-only
 
     // Field__boolean
     "FieldWidgetType.6283ac35bbecd5dac8bf3451": FieldBooleanDefault,

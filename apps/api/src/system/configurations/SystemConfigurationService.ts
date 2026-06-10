@@ -272,6 +272,27 @@ class SystemConfigurationService {
         };
         this._systemConfigurations.push(iconDisplayWidget);
 
+        // Field-selector input widget (system-only): picks a field key of a
+        // referenced entity (sibling field given by configuration.entityField).
+        const fieldSelectorInputWidget = {
+            configuration: {
+                _hid: "FieldWidget.6a27e00200000000000000d2",
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "fieldSelectorInputWidget",
+                label: "Field Selector Input Widget",
+                forField: "Field__string.611cd7729f4658698208c2b7",
+                widgetType: "FieldWidgetType.6a27e00200000000000000d1",
+                configuration: { entityField: "entity" },
+            },
+            protectedFields: [
+                "forField",
+                "name",
+                "widgetType",
+            ],
+        };
+        this._systemConfigurations.push(fieldSelectorInputWidget);
+
         // color field
         const colorField = {
             configuration: {

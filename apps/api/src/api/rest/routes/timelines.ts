@@ -45,6 +45,39 @@ export function routeTimelines(fastify: FastifyInstance) {
         },
     });
 
+    // ── Designer preview ───────────────────────────────────────────────
+    // Builds a capped feed from an in-flight (unsaved) config so the designer
+    // previews edits live without touching the stored timeline.
+    fastify.route<{ Body: { config: ITimeline; parentHid: string; limitPerSource?: number } }>({
+        method: "POST",
+        url: "/api/timelines/preview",
+        schema: {
+            description: "Preview a timeline feed for an in-progress (unsaved) config",
+            tags: ["timelines"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            body: {
+                type: "object",
+                properties: {
+                    config: { type: "object", additionalProperties: true },
+                    parentHid: { type: "string" },
+                    limitPerSource: { type: "number" },
+                },
+                required: ["config", "parentHid"],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await TimelineResolver.getInstance().previewTimeline({
+                user: request.User,
+                config: request.body.config,
+                parentHid: request.body.parentHid,
+                limitPerSource: request.body.limitPerSource,
+            });
+            reply.status(200).send({ data, length: data.length });
+        },
+    });
+
     // ── Config CRUD ────────────────────────────────────────────────────
     fastify.route({
         method: "GET",
