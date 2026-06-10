@@ -10,12 +10,12 @@ import { useDesignerSave } from '../_shared/save/DesignerSave';
 import { newTempHid } from '../_shared/save/references';
 import { FieldChip } from '../_shared/field/FieldChip';
 import {
-    emptyPlacementElement,
     placedFieldHid,
     type PlacedField,
 } from '../_shared/layout/placedField';
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
+import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DashboardDesignerEditor } from './DashboardDesignerEditor';
 import { DashboardSync } from './DashboardSync';
 import { useDashboardPreview } from './DashboardPreviewContext';
@@ -174,13 +174,13 @@ export function DashboardDesignerInner({
         // If something else comes through the drag handler (e.g. a stray
         // field drag from a shared palette component), drop it silently.
         const layoutKind = activeData.layoutElementKind;
-        if (layoutKind === 'text' || layoutKind === 'display' || layoutKind === 'view') {
+        if (isStandaloneKind(layoutKind)) {
             const placedId = `placed-${layoutKind}-${++placedCounterRef.current}`;
             dispatch({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
-                    element: emptyPlacementElement(layoutKind),
+                    element: emptyStandaloneElement(layoutKind),
                 },
             });
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });

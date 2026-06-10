@@ -18,7 +18,6 @@ import { FormSync } from './FormSync';
 import { EntityFieldsSync } from './EntityFieldsSync';
 import {
     embeddedLayoutPlacementElement,
-    emptyPlacementElement,
     fieldPlacementElement,
     placedFieldHid,
     placedEmbeddedHid,
@@ -28,6 +27,7 @@ import {
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { newPlacementId } from '../_shared/layout/placementId';
+import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
@@ -247,13 +247,13 @@ export function FormDesignerInner({
         // (Phase 4) opens for first-config. No field-create / entity-update —
         // these variants don't live in `entity.fields`.
         const layoutKind = activeData.layoutElementKind;
-        if (layoutKind === 'text' || layoutKind === 'display' || layoutKind === 'view') {
+        if (isStandaloneKind(layoutKind)) {
             const placedId = newPlacementId();
             dispatch({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
-                    element: emptyPlacementElement(layoutKind),
+                    element: emptyStandaloneElement(layoutKind),
                 },
             } as ElementPlacerAction);
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });

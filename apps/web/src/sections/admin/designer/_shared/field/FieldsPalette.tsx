@@ -6,7 +6,8 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { useElementPlacer } from '../layout/ElementPlacer';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
 import { matchesSearch, sortByLabel } from './paletteHelpers';
-import { EmbeddedDraggable, FieldDraggable, LayoutElementDraggable, NewFieldDraggable } from './FieldDraggables';
+import { EmbeddedDraggable, FieldDraggable, NewFieldDraggable } from './FieldDraggables';
+import { StandaloneElementPalette } from '../layout/standaloneElements';
 import { placedReferenceHid, type EmbeddedLayout, type PlacedField } from '../layout/placedField';
 
 /** Left-sidebar palette: search + Existing/New tabs over draggable cards.
@@ -190,16 +191,10 @@ function ExistingFieldsList({
                 </>
             )}
 
-            {/* Standalone layout elements — text / display / view. These are
-                always available (independent of entity / bundle context) and
-                placed by `kind` rather than by a hid reference. See
-                notes/STANDALONE_LAYOUT_ELEMENTS.md. */}
-            <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
-                Layout Elements
-            </Typography>
-            <LayoutElementDraggable kind="text" />
-            <LayoutElementDraggable kind="display" />
-            <LayoutElementDraggable kind="view" />
+            {/* Standalone layout elements (text / display / view / timeline) —
+                always available, placed by `kind`. Centralised in
+                standaloneElements.tsx. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */}
+            <StandaloneElementPalette />
         </Box>
     );
 }

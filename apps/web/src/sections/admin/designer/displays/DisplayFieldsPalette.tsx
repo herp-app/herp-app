@@ -3,7 +3,8 @@ import { Box, InputAdornment, TextField, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import { useMemo, useState } from 'react';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
-import { FieldDraggable, LayoutElementDraggable } from '../_shared/field/FieldDraggables';
+import { FieldDraggable } from '../_shared/field/FieldDraggables';
+import { StandaloneElementPalette } from '../_shared/layout/standaloneElements';
 import { matchesSearch, sortByLabel } from '../_shared/field/paletteHelpers';
 import { placedReferenceHid, type PlacedField } from '../_shared/layout/placedField';
 
@@ -64,14 +65,8 @@ export function DisplayFieldsPalette({ fields }: { fields: IField[] }) {
                     return <FieldDraggable key={fHid} field={field} />;
                 })}
 
-                {/* Standalone layout elements — always available regardless
-                    of entity context. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */}
-                <Typography variant="overline" sx={{ px: 0.5, pt: 1.5, display: 'block' }}>
-                    Layout Elements
-                </Typography>
-                <LayoutElementDraggable kind="text" />
-                <LayoutElementDraggable kind="display" />
-                <LayoutElementDraggable kind="view" />
+                {/* Standalone layout elements — centralised in standaloneElements.tsx. */}
+                <StandaloneElementPalette />
             </Box>
         </Box>
     );

@@ -3,9 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
 import { placedElementKind, type PlacedField } from './placedField';
-import { TextElementSettings } from './TextElementSettings';
-import { ViewElementSettings } from './ViewElementSettings';
-import { DisplayElementSettings } from './DisplayElementSettings';
+import { renderStandaloneSettings } from './standaloneElements';
 
 /**
  * Right-sidebar entry point for non-field placement settings. Dispatches by
@@ -59,33 +57,11 @@ export function PlacementSettings({ placementId }: { placementId: string }) {
         );
     }
 
+    // Dispatch to the matching standalone-element settings panel (registry).
+    const settings = renderStandaloneSettings(placement.element, updateElement);
+    if (settings) return <>{settings}</>;
+
     const kind = placedElementKind(placement);
-
-    if (kind === 'text' && placement.element.text) {
-        return (
-            <TextElementSettings
-                value={placement.element.text}
-                onChange={(next) => updateElement({ text: next })}
-            />
-        );
-    }
-    if (kind === 'display' && placement.element.display) {
-        return (
-            <DisplayElementSettings
-                value={placement.element.display}
-                onChange={(next) => updateElement({ display: next })}
-            />
-        );
-    }
-    if (kind === 'view' && placement.element.view) {
-        return (
-            <ViewElementSettings
-                value={placement.element.view}
-                onChange={(next) => updateElement({ view: next })}
-            />
-        );
-    }
-
     return (
         <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
             <Typography variant="body2">

@@ -104,25 +104,8 @@ export function embeddedLayoutPlacementElement(embeddedHid: string): ILayoutSlot
     return { embeddedLayout: { embeddedReference: embeddedHid } };
 }
 
-/**
- * Build an "empty" placement element of the given variant — used by the
- * standalone-layout-element palette drops (text / display / view) where
- * the user hasn't configured anything yet. The settings sidebar (Phase 4)
- * fills in the variant payload from there.
- *
- * `field` and `embeddedLayout` are intentionally excluded — those always
- * arrive with a target hid from the palette drag payload, so callers use
- * `fieldPlacementElement` / `embeddedLayoutPlacementElement` instead.
- */
-export function emptyPlacementElement(
-    kind: 'text' | 'display' | 'view',
-): ILayoutSlotElement {
-    switch (kind) {
-        case 'text': return { text: { body: '' } };
-        case 'display': return { display: { displayReference: '', contentId: '' } };
-        case 'view': return { view: { viewReference: '' } };
-    }
-}
+// `emptyPlacementElement` moved to `standaloneElements.tsx` (the central
+// standalone-element registry) — see `emptyStandaloneElement`.
 
 /**
  * Return a copy of `element` with whichever variant's `*Reference` field is

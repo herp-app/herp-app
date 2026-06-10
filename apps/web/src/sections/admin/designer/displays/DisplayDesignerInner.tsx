@@ -11,7 +11,6 @@ import { useDesignerSave, useChange } from '../_shared/save/DesignerSave';
 import { newTempHid } from '../_shared/save/references';
 import { FieldChip } from '../_shared/field/FieldChip';
 import {
-    emptyPlacementElement,
     fieldPlacementElement,
     placedFieldHid,
     type PlacedField,
@@ -19,6 +18,7 @@ import {
 import { getSlotElementKind, normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 import { normalizeLayoutRoot } from '../_shared/layout/normalizeLayoutRoot';
 import { newPlacementId } from '../_shared/layout/placementId';
+import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
 import { useDisplayPreview } from './DisplayPreviewContext';
@@ -203,13 +203,13 @@ export function DisplayDesignerInner({
         // Standalone layout element (text / display / view). Same shape as the
         // FormDesigner branch — see FormDesignerInner.handlePaletteDrop.
         const layoutKind = activeData.layoutElementKind;
-        if (layoutKind === 'text' || layoutKind === 'display' || layoutKind === 'view') {
+        if (isStandaloneKind(layoutKind)) {
             const placedId = newPlacementId();
             dispatch({
                 type: 'PLACED_SET',
                 element: {
                     id: placedId,
-                    element: emptyPlacementElement(layoutKind),
+                    element: emptyStandaloneElement(layoutKind),
                 },
             });
             dispatch({ type: 'SLOT_ASSIGN', slotId, elementId: placedId, index });

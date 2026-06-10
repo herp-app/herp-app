@@ -1,9 +1,7 @@
 import type { IField, IFieldTypeInformation, LayoutSlotElementVariantKey } from 'herp-types';
 import { Box, Typography } from '@mui/material';
+import type { SvgIconComponent } from '@mui/icons-material';
 import WebIcon from '@mui/icons-material/Web';
-import TextFieldsIcon from '@mui/icons-material/TextFields';
-import VisibilityIcon from '@mui/icons-material/Visibility';
-import TableChartIcon from '@mui/icons-material/TableChart';
 import { useDraggable } from '@dnd-kit/core';
 import type { EmbeddedLayout } from '../layout/placedField';
 
@@ -125,26 +123,24 @@ export function EmbeddedDraggable({ item }: { item: EmbeddedLayout }) {
     );
 }
 
-/** Drag-card for a standalone layout element variant (text / display / view).
- *  Drag data carries `kind: 'text' | 'display' | 'view'`; the drop handler
- *  routes to a branch that creates a placement with an empty initial element
- *  block of that variant. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */
-const LAYOUT_ELEMENT_META: Record<'text' | 'display' | 'view', { label: string; description: string; Icon: typeof WebIcon }> = {
-    text: { label: 'Text', description: 'Inline markdown block', Icon: TextFieldsIcon },
-    display: { label: 'Display', description: 'Embedded display of a content record', Icon: VisibilityIcon },
-    view: { label: 'View', description: 'Embedded list / table / kanban', Icon: TableChartIcon },
-};
-
-export function LayoutElementDraggable({ kind }: { kind: 'text' | 'display' | 'view' }) {
-    const meta = LAYOUT_ELEMENT_META[kind];
+/** Drag-card for a standalone layout element variant (text / display / view /
+ *  timeline). Presentational: label/description/Icon come from the central
+ *  registry (see standaloneElements.tsx). Drag data carries `layoutElementKind`;
+ *  the designer drop handlers create a placement with an empty element block of
+ *  that variant. See notes/STANDALONE_LAYOUT_ELEMENTS.md. */
+export function LayoutElementDraggable({ kind, label, description, Icon }: {
+    kind: LayoutSlotElementVariantKey;
+    label: string;
+    description: string;
+    Icon: SvgIconComponent;
+}) {
     const { attributes, listeners, setNodeRef, isDragging } = useDraggable({
         id: `layout-element-${kind}`,
         // Mark the payload kind so `handlePaletteDrop` can dispatch:
         // - `type: 'element'` keeps the existing palette-element drop path.
         // - `layoutElementKind` is the new branch discriminator.
-        data: { type: 'element', layoutElementKind: kind satisfies LayoutSlotElementVariantKey },
+        data: { type: 'element', layoutElementKind: kind },
     });
-    const { Icon, label, description } = meta;
     return (
         <Box
             ref={setNodeRef}
