@@ -5,7 +5,7 @@ import { useChange, useDesignerSave } from '../_shared/save/DesignerSave';
 import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { PlacedField } from '../_shared/layout/placedField';
 import { getHid } from '../../../../utils/helper';
-import { asSlotElementBlock } from '../../../../components/layout/elementUtils';
+import { normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
 
 /** Mirror of FormSync's loaded-form normalizer: collapse depth-1-populated
  *  slot.element values into the wire Block shape (`*Reference` carries a
@@ -21,7 +21,7 @@ function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
                 : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
             slots: (e.slots ?? []).map((slot) => {
                 const s = slot as { slotId?: string; element?: unknown; widget?: unknown };
-                const element = normalizeElement(s.element);
+                const element = normalizeSlotElementRefs(s.element as ILayoutSlotElement | undefined);
                 const widget = s.widget
                     ? (typeof s.widget === 'string'
                         ? s.widget
@@ -37,52 +37,8 @@ function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
     }) as IValues['layouts'];
 }
 
-/** Mirror of FormSync's element normalizer. The API populates each variant's
- *  `*Reference` to depth 1 (embedded `{_hid, …}` object); collapse those back
- *  to a bare hid string so the wire-shape compare against the in-memory
- *  snapshot succeeds. */
-function normalizeElement(raw: unknown): ILayoutSlotElement {
-    const block = asSlotElementBlock(raw as ILayoutSlotMapping['element']);
-    const out: ILayoutSlotElement = {};
-    if (block.field) {
-        const ref = block.field.fieldReference as unknown;
-        out.field = {
-            ...block.field,
-            fieldReference: typeof ref === 'string'
-                ? ref
-                : getHid(ref as Parameters<typeof getHid>[0]),
-        };
-    }
-    if (block.embeddedLayout) {
-        const ref = block.embeddedLayout.embeddedReference as unknown;
-        out.embeddedLayout = {
-            ...block.embeddedLayout,
-            embeddedReference: typeof ref === 'string'
-                ? ref
-                : getHid(ref as Parameters<typeof getHid>[0]),
-        };
-    }
-    if (block.text) out.text = block.text;
-    if (block.display) {
-        const ref = block.display.displayReference as unknown;
-        out.display = {
-            ...block.display,
-            displayReference: typeof ref === 'string'
-                ? ref
-                : getHid(ref as Parameters<typeof getHid>[0]),
-        };
-    }
-    if (block.view) {
-        const ref = block.view.viewReference as unknown;
-        out.view = {
-            ...block.view,
-            viewReference: typeof ref === 'string'
-                ? ref
-                : getHid(ref as Parameters<typeof getHid>[0]),
-        };
-    }
-    return out;
-}
+// Loaded `slot.element` normalization is the shared, variant-agnostic
+// `normalizeSlotElementRefs` (collapses populated `*Reference` fields to hids).
 
 /**
  * Side-effect-only sync that watches the active layout choice and the

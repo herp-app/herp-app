@@ -1,6 +1,6 @@
-import type { ILayoutSlotElement } from 'herp-types';
+import type { ILayoutSlotElement, ITimeline } from 'herp-types';
 import type { SvgIconComponent } from '@mui/icons-material';
-import { Stack, Typography } from '@mui/material';
+import { Box, Stack, Typography } from '@mui/material';
 import TextFieldsIcon from '@mui/icons-material/TextFields';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import TableChartIcon from '@mui/icons-material/TableChart';
@@ -10,6 +10,11 @@ import { TextElementSettings } from './TextElementSettings';
 import { DisplayElementSettings } from './DisplayElementSettings';
 import { ViewElementSettings } from './ViewElementSettings';
 import { TimelineElementSettings } from './TimelineElementSettings';
+import LayoutText from '../../../../../components/layout/LayoutText';
+import LayoutView from '../../../../../components/layout/LayoutView';
+import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
+import useConfiguration from '../../../../../utils/useConfiguration';
+import { getHid, isValidHid } from '../../../../../utils/helper';
 
 /**
  * Single source of truth for the "standalone" slot-element variants — the ones a
@@ -34,6 +39,12 @@ interface StandaloneElementDef {
         element: ILayoutSlotElement,
         update: (next: ILayoutSlotElement) => void,
     ): React.ReactNode | null;
+    /** Placeholder shown on the designer canvas while unconfigured. */
+    placeholder: string;
+    /** Whether the element has enough config to render a live canvas preview. */
+    isConfigured(element: ILayoutSlotElement): boolean;
+    /** The designer-canvas preview node (assumes `isConfigured`). */
+    renderCanvas(element: ILayoutSlotElement): React.ReactNode;
 }
 
 export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
@@ -45,6 +56,9 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         empty: () => ({ text: { body: '' } }),
         renderSettings: (el, update) =>
             el.text ? <TextElementSettings value={el.text} onChange={(next) => update({ text: next })} /> : null,
+        placeholder: 'Text — click to edit body',
+        isConfigured: (el) => !!el.text?.body,
+        renderCanvas: (el) => <LayoutText text={el.text!} />,
     },
     {
         kind: 'display',
@@ -54,6 +68,9 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         empty: () => ({ display: { displayReference: '', contentId: '' } }),
         renderSettings: (el, update) =>
             el.display ? <DisplayElementSettings value={el.display} onChange={(next) => update({ display: next })} /> : null,
+        placeholder: 'Display — pick a display + content',
+        isConfigured: (el) => !!el.display?.displayReference && !!el.display?.contentId,
+        renderCanvas: (el) => <LayoutDisplay display={el.display!} />,
     },
     {
         kind: 'view',
@@ -63,6 +80,9 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         empty: () => ({ view: { viewReference: '' } }),
         renderSettings: (el, update) =>
             el.view ? <ViewElementSettings value={el.view} onChange={(next) => update({ view: next })} /> : null,
+        placeholder: 'View — pick a view',
+        isConfigured: (el) => !!el.view?.viewReference,
+        renderCanvas: (el) => <LayoutView view={el.view!} />,
     },
     {
         kind: 'timeline',
@@ -72,8 +92,29 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         empty: () => ({ timeline: { timelineReference: '' } }),
         renderSettings: (el, update) =>
             el.timeline ? <TimelineElementSettings value={el.timeline} onChange={(next) => update({ timeline: next })} /> : null,
+        placeholder: 'Timeline — pick a timeline',
+        isConfigured: (el) => !!el.timeline?.timelineReference,
+        // The designer has no content record, so a live feed can't render — show a
+        // labelled card identifying the chosen timeline instead.
+        renderCanvas: (el) => <TimelineCanvasPreview reference={el.timeline!.timelineReference} />,
     },
 ];
+
+/** Canvas preview for a placed timeline element — a labelled card (no live feed,
+ *  the designer has no parent record). Resolves the timeline's label for clarity. */
+function TimelineCanvasPreview({ reference }: { reference: ITimeline['_hid'] }) {
+    const hid = getHid(reference);
+    const { data: timeline } = useConfiguration<ITimeline>(isValidHid(hid) ? `/timelines/${hid}` : undefined);
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
+            <TimelineIcon sx={{ fontSize: 18, color: 'info.main' }} />
+            <Typography variant="body2" sx={{ color: 'info.main', flexGrow: 1 }}>
+                {timeline?.label || timeline?.name || 'Timeline'}
+            </Typography>
+            <Typography variant="caption" sx={{ color: 'text.disabled' }}>timeline</Typography>
+        </Box>
+    );
+}
 
 /** True for a standalone element kind (used by the designer drop handlers, where
  *  the drag payload field is loosely typed). */

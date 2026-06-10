@@ -61,11 +61,18 @@ export function getSlotEmbeddedHid(
 export function getSlotReferenceHid(
     element: ILayoutSlotMapping['element'] | undefined,
 ): string | undefined {
-    const block = asSlotElementBlock(element);
-    return refToHid(block.field?.fieldReference)
-        ?? refToHid(block.embeddedLayout?.embeddedReference)
-        ?? refToHid(block.display?.displayReference)
-        ?? refToHid(block.view?.viewReference);
+    // Convention-based: a slot element has exactly one variant arm whose target
+    // reference (if any) is named `*Reference` (fieldReference, displayReference,
+    // viewReference, timelineReference, …). Looking it up by suffix means new
+    // element variants need no edit here.
+    const block = asSlotElementBlock(element) as Record<string, unknown>;
+    for (const payload of Object.values(block)) {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) continue;
+        for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
+            if (key.endsWith('Reference')) return refToHid(value as HerpId | undefined);
+        }
+    }
+    return undefined;
 }
 
 /** Build a `field`-variant block — the most common construction at write
@@ -89,31 +96,25 @@ export function embeddedLayoutBlock(embeddedHid: string): ILayoutSlotElement {
  * `text` has no reference; its payload passes through unchanged.
  */
 export function normalizeSlotElementRefs(element: ILayoutSlotElement | undefined): ILayoutSlotElement {
-    const block = asSlotElementBlock(element);
-    const out: ILayoutSlotElement = {};
-    if (block.field) {
-        out.field = { ...block.field, fieldReference: refToHidStr(block.field.fieldReference) };
+    const block = asSlotElementBlock(element) as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    // Convention-based and variant-agnostic: copy each variant arm, collapsing
+    // any `*Reference` field (the populated-to-depth-1 ones) to a bare hid
+    // string. Non-reference payload (text.body, view.filterOverride,
+    // display.contentId, wrapper, …) passes through untouched. New element
+    // variants are handled automatically — no per-variant branch.
+    for (const [variantKey, payload] of Object.entries(block)) {
+        if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+            out[variantKey] = payload;
+            continue;
+        }
+        const collapsed: Record<string, unknown> = {};
+        for (const [key, value] of Object.entries(payload as Record<string, unknown>)) {
+            collapsed[key] = key.endsWith('Reference') ? refToHidStr(value as HerpId) : value;
+        }
+        out[variantKey] = collapsed;
     }
-    if (block.embeddedLayout) {
-        out.embeddedLayout = {
-            ...block.embeddedLayout,
-            embeddedReference: refToHidStr(block.embeddedLayout.embeddedReference),
-        };
-    }
-    if (block.text) out.text = block.text;
-    if (block.display) {
-        out.display = {
-            ...block.display,
-            displayReference: refToHidStr(block.display.displayReference),
-        };
-    }
-    if (block.view) {
-        out.view = {
-            ...block.view,
-            viewReference: refToHidStr(block.view.viewReference),
-        };
-    }
-    return out;
+    return out as ILayoutSlotElement;
 }
 
 function refToHidStr(ref: HerpId): string {

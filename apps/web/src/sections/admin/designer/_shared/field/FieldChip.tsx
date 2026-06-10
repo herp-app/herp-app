@@ -16,9 +16,7 @@ import {
 } from '../layout/placedField';
 import { useDesignerMode } from '../state/designerMode.atom';
 import useConfiguration from '../../../../../utils/useConfiguration';
-import LayoutText from '../../../../../components/layout/LayoutText';
-import LayoutView from '../../../../../components/layout/LayoutView';
-import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
+import { STANDALONE_ELEMENTS, isStandaloneKind } from '../layout/standaloneElements';
 import { DiagnosticBoundary } from './DiagnosticBoundary';
 
 /**
@@ -89,7 +87,7 @@ export function FieldChip({
         );
     }
 
-    if (kind === 'text' || kind === 'display' || kind === 'view') {
+    if (isStandaloneKind(kind)) {
         return (
             <StandaloneVariantChip
                 placement={placement}
@@ -248,32 +246,25 @@ function StandaloneVariantChip({
     placement, kind, isSelected, onClick,
 }: {
     placement: PlacedField;
-    kind: 'text' | 'display' | 'view';
+    kind: string;
     isSelected: boolean;
     onClick: () => void;
 }) {
-    const isEmpty = kind === 'text'
-        ? !placement.element.text?.body
-        : kind === 'display'
-            ? !placement.element.display?.displayReference || !placement.element.display?.contentId
-            : !placement.element.view?.viewReference;
-    const placeholderLabel = kind === 'text' ? 'Text — click to edit body'
-        : kind === 'display' ? 'Display — pick a display + content'
-        : 'View — pick a view';
+    // Per-kind specifics (placeholder / configured-check / canvas preview) come
+    // from the central standalone-element registry; this component owns only the
+    // shared canvas chrome (selection box + two-phase mount).
+    const def = STANDALONE_ELEMENTS.find((e) => e.kind === kind);
+    const isEmpty = !def || !def.isConfigured(placement.element);
     const inner = (
         <Box sx={{ p: 1, color: 'text.secondary', fontStyle: 'italic', fontSize: 13 }}>
-            {placeholderLabel}
+            {def?.placeholder ?? 'Element'}
         </Box>
     );
-    const live = isEmpty
+    const live = isEmpty || !def
         ? null
         : (
             <DiagnosticBoundary label={`StandaloneChip:${kind}:${placement.id}`}>
-                {kind === 'text'
-                    ? <LayoutText text={placement.element.text!} />
-                    : kind === 'display'
-                        ? <LayoutDisplay display={placement.element.display!} />
-                        : <LayoutView view={placement.element.view!} />}
+                {def.renderCanvas(placement.element)}
             </DiagnosticBoundary>
         );
     const stableInner = useTwoPhaseMount(isEmpty ? 'empty' : 'live', isEmpty ? inner : live ?? inner);
