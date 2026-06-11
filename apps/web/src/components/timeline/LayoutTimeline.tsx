@@ -1,4 +1,4 @@
-import type { IComment, IDisplay, IEntity, IField, IMenu, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IUser, IValues, IVersion, VersionAction } from "herp-types";
+import type { IBundle, IComment, IDisplay, IEntity, IField, IMenu, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IUser, IValues, IVersion, VersionAction } from "herp-types";
 import { useState } from "react";
 import { useAtomValue } from "jotai";
 import { Avatar, Box, Button, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
@@ -107,6 +107,14 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
     return (
         <Box sx={{ width: "100%" }}>
+            {/* Plug-in records are separate documents — their content events carry
+                their own hid, not the parent's, so the parent-scoped listener above
+                misses them. One listener per plug-in source refetches on changes to
+                that entity. */}
+            {(config?.sources?.plugins ?? []).map((p) => (
+                <PluginChangeListener key={String(p.entity)} entityHid={getHid(p.entity)} onChange={refetch} />
+            ))}
+
             {isLoading && !feed && (
                 <Stack spacing={1}>
                     {[0, 1, 2].map((i) => <Skeleton key={i} variant="rectangular" height={40} />)}
@@ -163,6 +171,24 @@ function TimelineActions({ actions, item }: { actions?: IMenu[]; item: IValues }
             ))}
         </Stack>
     );
+}
+
+
+/** Refetches the feed when a record of a configured plug-in entity changes.
+ *  Plug-in entries are separate documents, so their content events carry their
+ *  own hid (not the parent's) and the parent-scoped listener misses them. This
+ *  resolves the plug-in entity's bundle/name and subscribes to its content
+ *  events (`["content", <bundle>, <entity>]`). Renders nothing. */
+function PluginChangeListener({ entityHid, onChange }: { entityHid: string; onChange: () => void }) {
+    const { data: entity } = useConfiguration<IEntity>(isValidHid(entityHid) ? `/entities/${entityHid}` : undefined);
+    const bundleHid = entity ? getHid(entity.bundle) : "";
+    const { data: bundle } = useConfiguration<IBundle>(isValidHid(bundleHid) ? `/bundles/${bundleHid}` : undefined);
+    const bundleName = bundle?.name ?? "";
+    const entityName = entity?.name ?? "";
+    useSystemEvents(["content", bundleName, entityName], ["create", "update", "delete"], () => {
+        if (bundleName && entityName) onChange();
+    });
+    return null;
 }
 
 

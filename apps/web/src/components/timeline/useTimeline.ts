@@ -23,5 +23,10 @@ export function useTimeline(timelineId: string, enabled = true) {
         enabled && isValidHid(timelineId) && isValidHid(parentHid)
             ? `/timelines/${timelineId}/feed/${parentHid}`
             : undefined,
+        // The timeline unmounts during navigation (e.g. opening a create-form via
+        // an action, then "save & back"). Refetch on every mount so the feed
+        // reflects records created while it was away; the per-source listeners
+        // (LayoutTimeline) cover live updates while it stays mounted.
+        { refetchOnMount: "always" },
     );
 }
