@@ -1,6 +1,8 @@
 import ContentService from "../content/ContentService.js";
 import EventLogService from "../eventLogs/EventLogService.js";
 import FilterService from "../filters/FilterService.js";
+import CronService from "../cron/CronService.js";
+import { getAppConfigs } from "../../serverconfig/index.js";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { INotificationRecord as INotificationRecordBase, INotificationInput, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
@@ -113,6 +115,37 @@ class NotificationService {
         const merged: IValues = { ...existing.values, deleted: true, updatedAt: new Date() };
         const removed = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
         return removed.values as INotificationRecord;
+    }
+
+    /** Register the retention cron job. Called at boot. */
+    public init(): void {
+        CronService.getInstance().register({
+            name: "notifications:retention",
+            schedule: "0 3 * * *", // daily at 03:00
+            runOnInit: true,
+            handler: () => this.purgeExpired(),
+        });
+    }
+
+    /**
+     * Hard-delete soft-deleted (dismissed) notifications older than the
+     * configured retention window (`app.notifications.retentionDays`, default
+     * 7). Idempotent — safe to run repeatedly / from any instance.
+     */
+    public async purgeExpired(): Promise<void> {
+        const retentionDays = getAppConfigs()?.notifications?.retentionDays ?? 7;
+        const cutoff = Date.now() - retentionDays * 24 * 60 * 60 * 1000;
+        const dismissed = await this.list({ deleted: { $eq: true } });
+        for (const n of dismissed) {
+            if (n.deleted !== true) continue;
+            const ts = n.updatedAt ? new Date(n.updatedAt).getTime() : 0;
+            if (!ts || ts >= cutoff) continue;
+            try {
+                await ContentService.getInstance().deleteByNameAndId(NOTIFICATION_BUNDLE, NOTIFICATION_ENTITY, String(n._hid));
+            } catch {
+                /* individual failure — keep going */
+            }
+        }
     }
 }
 

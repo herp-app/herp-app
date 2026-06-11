@@ -21,6 +21,9 @@
     "app": {
         "workflow": {
             "defaultUser": ""
+        },
+        "notifications": {
+            "retentionDays": 7
         }
     }
 }

@@ -129,23 +129,6 @@ export default function PersonaSwitcher() {
     // and the caller already has the navigation handle.
     const applyPersonaSelection = useCallback((persona: IPersona) => {
         persistPersona(persona);
-        if (activePersona && activePersona.name === "administration" && persona !== activePersona) {
-            notify({
-                title: "You are leaving administration",
-                message: "Reload to get your latest changes visible?",
-                severity: "info",
-                actions: [
-                    {
-                        label: "Reload",
-                        onClick: (id, close) => { window.location.reload();}
-                    },
-                    {
-                        label: "No",
-                        onClick: (id, close) => {close(); }
-                    }
-                ]
-            });
-        }
     }, [activePersona, notify, persistPersona]);
 
     if (isLoading) {

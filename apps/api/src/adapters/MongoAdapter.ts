@@ -80,6 +80,15 @@ class MongoAdapter {
         return MongoAdapter._instance;
     }
 
+    /**
+     * The native (driver-level) main database handle. Used for low-level
+     * operations that bypass the schema/model layer — e.g. CronService's
+     * atomic lock collection (unique insert + TTL index).
+     */
+    public getNativeDb(): Mongoose.mongo.Db {
+        return this._db.connection.db;
+    }
+
     public async init(config: IDataConfiguration = Configs.getDatabaseConfig()) {
         // set mongo settings
         Mongoose.pluralize(null);

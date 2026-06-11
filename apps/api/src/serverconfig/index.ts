@@ -56,6 +56,11 @@ export interface IAppConfigurations {
     workflow: {
         defaultUser: string;
     };
+    notifications?: {
+        /** Days a soft-deleted (dismissed) notification is kept before it is
+         *  hard-deleted by the retention job. Default 7. */
+        retentionDays?: number;
+    };
   }
 
 export interface IDataConfiguration {

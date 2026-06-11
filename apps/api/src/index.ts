@@ -45,6 +45,8 @@ import VersionSnapshotService from "./system/versions/VersionSnapshotService.js"
 import VersionResolver from "./resolvers/VersionResolver.js";
 import CommentResolver from "./resolvers/CommentResolver.js";
 import NotificationResolver from "./resolvers/NotificationResolver.js";
+import NotificationService from "./system/notifications/NotificationService.js";
+import CronService from "./system/cron/CronService.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
@@ -118,6 +120,10 @@ const start = async ({config, db}) => {
     CommentResolver.getInstance();
     // Register the notification permissions.
     NotificationResolver.getInstance();
+    // Cron infrastructure: prepare the lock collection, then let services
+    // register their scheduled jobs (e.g. notification retention).
+    await CronService.getInstance().init();
+    NotificationService.getInstance().init();
     // Timeline host — load configs (read), register permissions.
     await TimelineConfigService.getInstance().init();
     TimelineResolver.getInstance();
@@ -141,6 +147,12 @@ const start = async ({config, db}) => {
     await RestService.getInstance().start();
     const server = RestService.getInstance().getServer();
     SocketService.getInstance().init(server);
+
+    // Arm scheduled jobs now that all services have registered.
+    CronService.getInstance().start();
+    const stopCron = () => CronService.getInstance().stop();
+    process.on("SIGTERM", stopCron);
+    process.on("SIGINT", stopCron);
 
     const bundles = BundleService.getInstance().getBundles();
     const entities = EntityService.getInstance().getEntities();

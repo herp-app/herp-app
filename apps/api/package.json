@@ -58,6 +58,7 @@
     "axios": "^1.12.2",
     "bcryptjs": "3.0.2",
     "chalk": "^5.6.2",
+    "croner": "^10.0.1",
     "date-fns": "^4.1.0",
     "fast-json-patch": "^3.1.1",
     "fastify": "^5.6.1",
