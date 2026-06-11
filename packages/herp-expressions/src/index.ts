@@ -17,6 +17,7 @@ export type {
   ParentIndexExpression,
   GenerateExpression,
   UserExpression,
+  MentionExpression,
   LinkExpression,
   MenuLinkExpression,
   TranslationExpression,

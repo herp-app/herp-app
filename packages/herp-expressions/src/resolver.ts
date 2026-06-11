@@ -129,6 +129,11 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
       return { value: ctx.currentUser?.name ?? expr.userId };
     }
 
+    case 'mention': {
+      // Display as @username (label captured at insert; falls back to the id).
+      return { value: `@${expr.label || expr.userId}` };
+    }
+
     case 'link': {
       return { value: expr.label || expr.url };
     }

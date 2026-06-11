@@ -8,6 +8,7 @@ import type {
   ParentIndexExpression,
   GenerateExpression,
   UserExpression,
+  MentionExpression,
   LinkExpression,
   MenuLinkExpression,
   TranslationExpression,
@@ -60,6 +61,12 @@ const expressionParsers: Record<string, (paramString: string) => Expression> = {
 
   user(paramString: string): UserExpression {
     return { type: 'user', userId: paramString };
+  },
+
+  mention(paramString: string): MentionExpression {
+    // Syntax: mention(<userHid|all>;<username>) — username captured at insert.
+    const [userId = '', label = ''] = paramString.split(';');
+    return { type: 'mention', userId: userId.trim(), label: label.trim() };
   },
 
   link(paramString: string): LinkExpression {

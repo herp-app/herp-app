@@ -10,6 +10,7 @@ export type ExpressionType =
   | 'parentIndex'
   | 'generate'
   | 'user'
+  | 'mention'
   | 'link'
   | 'menuLink'
   | 'translation'
@@ -29,6 +30,7 @@ export type Expression =
   | ParentIndexExpression
   | GenerateExpression
   | UserExpression
+  | MentionExpression
   | LinkExpression
   | MenuLinkExpression
   | TranslationExpression
@@ -78,6 +80,17 @@ export interface GenerateExpression {
 export interface UserExpression {
   type: 'user';
   userId: string;
+}
+
+/**
+ * A user mention authored via the `@` picker. `userId` is the mentioned user's
+ * hid, or the literal `"all"` for `@all`. `label` is the username captured at
+ * insert time (display); the backend extracts `userId` to create notifications.
+ */
+export interface MentionExpression {
+  type: 'mention';
+  userId: string;
+  label: string;
 }
 
 export interface LinkExpression {

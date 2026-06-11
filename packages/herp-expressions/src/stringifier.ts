@@ -35,6 +35,8 @@ function stringifyExpression(expr: Expression): string {
       return `{{generate(${expr.length};${expr.characters})}}`;
     case 'user':
       return `{{user(${expr.userId})}}`;
+    case 'mention':
+      return `{{mention(${expr.userId};${expr.label})}}`;
     case 'link':
       return `{{link(${expr.url};${expr.label})}}`;
     case 'menuLink':
