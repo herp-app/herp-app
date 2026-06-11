@@ -1,4 +1,4 @@
-import type { IMenu } from "herp-types";
+import type { IMenu, IValues } from "herp-types";
 import { useAtomValue, useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
@@ -26,6 +26,10 @@ export default function useTabNavigate() {
     const [, setDelete] = useDataContextSet("delete");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentId = useDataContextClear("contentId");
+    // Pre-fill values for a create-form opened via a `link` action (already
+    // resolved against the source context by the caller). Read by FormSection.
+    const [, setPrefill] = useDataContextSet<IValues>("prefill");
+    const clearPrefill = useDataContextClear("prefill");
 
     /** Clone menu action so it can be safely mutated */
     const cloneAction = (menu: IMenu) => structuredClone(menu.action);
@@ -44,7 +48,7 @@ export default function useTabNavigate() {
      * Navigate the active tab to the given menu.
      * Determines push/replace/pop based on menu hierarchy.
      */
-    const go = (menu: IMenu, item?: { _hid: string }, opts?: { personaHid?: string }) => {
+    const go = (menu: IMenu, item?: { _hid: string }, opts?: { personaHid?: string; prefill?: IValues }) => {
         const action = cloneAction(menu);
 
         if (action.custom) {
@@ -76,6 +80,13 @@ export default function useTabNavigate() {
         }
 
         if (action.link) {
+            // Pre-fill the create-form (resolved by the caller). Clear otherwise
+            // so a previous action's prefill doesn't leak into this one.
+            if (opts?.prefill && Object.keys(opts.prefill).filter((k) => k !== "_hid").length > 0) {
+                setPrefill(opts.prefill);
+            } else {
+                clearPrefill();
+            }
             runHooks(() => {
                 const rawTab = getRawTab();
                 // Check if this menu exists in the navStack (pop back)

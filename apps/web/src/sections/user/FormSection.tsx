@@ -97,22 +97,27 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
         setIsOutOfSync(false);
     };
 
-    // Prefilling form values via url params
+    // Prefilling form values: from the url `?prefill=` param AND from the
+    // `prefill` data context set by a menu `link` action (already resolved
+    // against the source context, e.g. the timeline's current record). Both are
+    // validated against the entity schema (unknown/invalid fields dropped).
+    const contextPrefill = useDataContextById<IValues>("prefill");
     let prefilledValues: IValues = useMemo(() => {
-        const prefill = searchParams.get("prefill");
-        if (prefill && !contentId && configuration) {
-            const notValidatedPrefill = JSON.parse(prefill);
-            const validator = getSchemaValidation(configuration.entity.fields as ISchema, {mode: FormValidationModes.edit, forceOptional: true});
-            try {
-                const validatedData = validator.validateSync(notValidatedPrefill);
-                return validatedData as IValues;
-            } catch (e: any) {
-                console.log("The prefill data is not valid", e.message);
-                return {_hid: ""};
-            }
+        if (contentId || !configuration) return { _hid: "" };
+        const urlPrefill = searchParams.get("prefill");
+        const merged: IValues = {
+            ...(urlPrefill ? JSON.parse(urlPrefill) : {}),
+            ...(contextPrefill ?? {}),
+        };
+        if (Object.keys(merged).filter((k) => k !== "_hid").length === 0) return { _hid: "" };
+        const validator = getSchemaValidation(configuration.entity.fields as ISchema, {mode: FormValidationModes.edit, forceOptional: true});
+        try {
+            return validator.validateSync(merged) as IValues;
+        } catch (e: any) {
+            console.log("The prefill data is not valid", e.message);
+            return {_hid: ""};
         }
-        return {_hid: ""};
-    }, [searchParams, configuration, contentId])
+    }, [searchParams, contextPrefill, configuration, contentId])
 
 
     // Show a reload prompt when the server signals an external update on this contentId.

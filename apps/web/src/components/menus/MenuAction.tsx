@@ -1,6 +1,8 @@
 import type { IMenu, IValues } from "herp-types";
+import { useMemo } from "react";
 import ActionDelete from "./actions/DeleteAction";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
+import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
 
 type Props = {
     children: React.ReactNode;
@@ -13,6 +15,19 @@ export default function MenuAction (props: Props) {
     const { children, menu, beforeOnClick, item} = props;
     const { go } = useTabNavigate();
 
+    // Resolve the menu's prefill mapping (`{ field: <herp-expression> }`) against
+    // the current data context — so e.g. "{{contentId}}" yields the open record
+    // (the timeline's parent). Resolution happens HERE, where the source context
+    // lives; `go` just transports the resolved values to the create-form.
+    const prefillInput = useMemo<IValues | undefined>(() => {
+        const prefill = menu && typeof menu === "object" ? menu.prefill : undefined;
+        if (!prefill || prefill.length === 0) return undefined;
+        const input: IValues = { _hid: "" };
+        for (const p of prefill) if (p.field) input[p.field] = p.source;
+        return input;
+    }, [menu]);
+    const { resolved: resolvedPrefill } = useDataContextResolver<IValues>(prefillInput);
+
     // `menu` can arrive in an unpopulated form (just a hid string or an
     // object whose `action` block hasn't been resolved yet, e.g. when a
     // view's `rowActions` reference a freshly-created menu the
@@ -24,7 +39,12 @@ export default function MenuAction (props: Props) {
 
     const onClickHandler = () => {
         if (beforeOnClick) beforeOnClick();
-        go(menu, item as { _hid: string } | undefined);
+        // Drop empty values from the resolved prefill before navigating.
+        const prefill: IValues = { _hid: "" };
+        for (const [k, v] of Object.entries(resolvedPrefill ?? {})) {
+            if (k !== "_hid" && v !== undefined && v !== null && v !== "") prefill[k] = v;
+        }
+        go(menu, item as { _hid: string } | undefined, { prefill });
     };
 
     return <>

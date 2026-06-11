@@ -10,6 +10,7 @@ import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FieldBlock from "../fields/fields/FieldBlock.js";
 import FieldReference from "../fields/fields/FieldReference.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
 
 /**
  * A Schema that handles translations
@@ -148,6 +149,30 @@ export default class MenuSchema extends Schema {
                 },
             }
         }, { generateHid: true }));
+
+        // Pre-fill the create-form opened by a `link` action. Lives on the menu
+        // (the action block is exclusive-or, so prefill can't sit beside link).
+        // `source` is a herp-expression resolved against the data context at
+        // click time (e.g. "{{contentId}}" → the open record's hid).
+        this.setField("prefill", new FieldMultiple({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "prefill",
+            label: "Prefill",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "document",
+                name: "items",
+                label: "Prefill",
+                fields: {
+                    field: { type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", name: "field", label: "Target field" },
+                    source: { type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", name: "source", label: "Source" },
+                },
+            },
+        }));
     }
 
     /**
