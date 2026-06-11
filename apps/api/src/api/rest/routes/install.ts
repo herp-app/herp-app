@@ -264,6 +264,49 @@ export function routeInstall(fastify: FastifyInstance) {
                             "actions" : [
                                 "read"
                             ]
+                        },
+                        {
+                            "label" : "Dashboards",
+                            "type" : "allow",
+                            "schema" : "Dashboard",
+                            "actions" : [
+                                "read"
+                            ]
+                        },
+                        {
+                            "label" : "Timelines",
+                            "type" : "allow",
+                            "schema" : "Timeline",
+                            "actions" : [
+                                "read"
+                            ]
+                        },
+                        {
+                            "label" : "Comments",
+                            "type" : "allow",
+                            "schema" : "Comment",
+                            "actions" : [
+                                "read",
+                                "create"
+                            ]
+                        },
+                        {
+                            "label" : "Versions",
+                            "type" : "allow",
+                            "schema" : "Version",
+                            "actions" : [
+                                "read"
+                            ]
+                        },
+                        {
+                            "label" : "Notifications",
+                            "type" : "allow",
+                            "schema" : "Notification",
+                            "actions" : [
+                                "read",
+                                "update",
+                                "delete"
+                            ]
                         }
                         // { id : "workflow::all" },
                     ],
