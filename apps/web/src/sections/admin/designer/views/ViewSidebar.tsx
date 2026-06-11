@@ -10,6 +10,7 @@ import {
 } from '@mui/material';
 import { useCallback, useMemo } from 'react';
 import T from '../../../../components/translation/Translation';
+import { getHid } from '../../../../utils/helper';
 import ViewSettingsSidebar from './ViewSettingsSidebar';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { useViewMenu } from './viewSidebar/useViewMenu';
@@ -153,19 +154,21 @@ function RootPanel({
                         menu exists — they auto-attach as its children. */}
                     {viewMenuHid && (
                         <ActionsList
-                            view={view}
+                            bundle={view.bundle}
+                            entityHid={getHid(view.entity?._hid) || undefined}
                             actions={extractActionHids(view.actions)}
                             onActionsChange={onActionsChange}
-                            viewMenuHid={viewMenuHid}
+                            parentMenuHid={viewMenuHid}
                             allMenus={allMenus}
                         />
                     )}
                     {viewMenuHid && kind === 'table' && (
                         <ActionsList
-                            view={view}
+                            bundle={view.bundle}
+                            entityHid={getHid(view.entity?._hid) || undefined}
                             actions={rowActionHids}
                             onActionsChange={handleRowActionsChange}
-                            viewMenuHid={viewMenuHid}
+                            parentMenuHid={viewMenuHid}
                             allMenus={allMenus}
                             title="Row actions"
                             subtitle="Per-row buttons shown beside each table row."
@@ -174,10 +177,11 @@ function RootPanel({
                     )}
                     {viewMenuHid && kind === 'kanban' && (
                         <ActionsList
-                            view={view}
+                            bundle={view.bundle}
+                            entityHid={getHid(view.entity?._hid) || undefined}
                             actions={itemActionHids}
                             onActionsChange={handleItemActionsChange}
-                            viewMenuHid={viewMenuHid}
+                            parentMenuHid={viewMenuHid}
                             allMenus={allMenus}
                             title="Item actions"
                             subtitle="Per-card buttons shown on each kanban card."

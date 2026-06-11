@@ -1,6 +1,9 @@
-import type { IComment, IDisplay, IEntity, IField, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IUser, IValues, IVersion, VersionAction } from "herp-types";
+import type { IComment, IDisplay, IEntity, IField, IMenu, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IUser, IValues, IVersion, VersionAction } from "herp-types";
 import { useState } from "react";
-import { Avatar, Box, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
+import { useAtomValue } from "jotai";
+import { Avatar, Box, Button, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
+import { menusAtom } from "../menus/MenuContext";
+import MenuAction from "../menus/MenuAction";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
@@ -69,7 +72,8 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     /** Designer preview: render this feed (from the preview endpoint) instead of fetching. */
     feedOverride?: ITimelineEntry[];
 }) {
-    const { _hid: parentRaw } = useFormInitialValues();
+    const parentValues = useFormInitialValues();
+    const parentRaw = parentValues._hid;
     const parentHid = getHid(parentRaw) || String(parentRaw ?? "");
 
     const { data: fetchedConfig } = useConfiguration<ITimeline>(
@@ -115,12 +119,49 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                 ))}
             </TimelineRail>
 
+            <TimelineActions actions={config?.actions} item={parentValues} />
+
             {commentsEnabled && (
                 <Box sx={{ mt: 1.5, pl: 5 }}>
                     <CommentInput parentHid={parentHid} onPosted={() => refetch()} />
                 </Box>
             )}
         </Box>
+    );
+}
+
+
+/** Configured menu actions rendered above the comment input (e.g. "Create
+ *  E-Mail"). Each resolves to a full menu (from the global menu store) and
+ *  navigates via the standard MenuAction with the parent record as context —
+ *  same pattern as a view's row actions. */
+function TimelineActions({ actions, item }: { actions?: IMenu[]; item: IValues }) {
+    const allMenus = useAtomValue(menusAtom);
+    const menus = (actions ?? [])
+        .map((a) => {
+            // Already-populated menu object, or resolve a hid against the store.
+            if (a && typeof a === "object" && (a as IMenu).action) return a as IMenu;
+            const hid = getHid(a) || String((a as { _hid?: unknown })?._hid ?? a ?? "");
+            return allMenus.find((m) => String(m._hid) === hid);
+        })
+        .filter(Boolean) as IMenu[];
+
+    if (menus.length === 0) return null;
+
+    return (
+        <Stack direction="row" spacing={1} flexWrap="wrap" sx={{ mt: 1.5, pl: 5 }}>
+            {menus.map((menu) => (
+                <MenuAction key={String(menu._hid)} menu={menu} item={item}>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={menu.icon ? <MuiIcon fontSize="small">{menu.icon}</MuiIcon> : undefined}
+                    >
+                        {menu.label}
+                    </Button>
+                </MenuAction>
+            ))}
+        </Stack>
     );
 }
 

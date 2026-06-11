@@ -1,4 +1,4 @@
-import type { IMenu, IView } from 'herp-types';
+import type { IMenu } from 'herp-types';
 import { Box, Button, IconButton, Stack, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CloseIcon from '@mui/icons-material/Close';
@@ -11,21 +11,27 @@ import { SortableList } from '../../_shared/SortableList';
 import { getHid } from '../../../../../utils/helper';
 
 export function ActionsList({
-    view,
+    bundle,
+    entityHid,
     actions,
     onActionsChange,
-    viewMenuHid,
+    parentMenuHid,
     allMenus,
     title = 'Actions',
     subtitle = 'Toolbar actions shown above the view.',
     suggestedActionKind = 'link',
 }: {
-    view: IView;
+    /** Bundle the created action menus belong to. */
+    bundle: string;
+    /** Entity hid for delete-action targets (the content type the action acts on). */
+    entityHid?: string;
     actions: string[];
     onActionsChange: (next: string[]) => void;
-    viewMenuHid: string | undefined;
+    /** Fixed parent menu for created actions; omit to let the dialog pick one
+     *  (views pass their nav menu; timelines have none). */
+    parentMenuHid?: string;
     allMenus: IMenu[] | undefined;
-    /** Override section title — same component is reused for row/item actions. */
+    /** Override section title — same component is reused for row/item/timeline actions. */
     title?: string;
     subtitle?: string;
     /** Initial action arm selected in the create dialog. */
@@ -36,8 +42,6 @@ export function ActionsList({
     // create/edit flows share `MenuQuickCreate` — passing `editMenu`
     // flips it to PUT mode.
     const [editingMenu, setEditingMenu] = useState<IMenu | undefined>(undefined);
-
-    const viewBundle = view.bundle;
 
     const menuFor = useCallback((hid: string): IMenu | undefined => {
         return allMenus?.find((x) => getHid(x._hid) === hid);
@@ -136,31 +140,26 @@ export function ActionsList({
                     />
                 </Stack>
             )}
-            {viewMenuHid && (
-                <MenuQuickCreate
-                    open={createOpen}
-                    onClose={() => setCreateOpen(false)}
-                    // `linkHid` seeds the picker only; in target-editable
-                    // mode the user picks a real target (Form / Display /
-                    // Delete / …) — the view itself is rarely the action's
-                    // target.
-                    linkHid=""
-                    actionKind={suggestedActionKind}
-                    bundle={viewBundle}
-                    suggestedIcon="play_arrow"
-                    defaultHiddenInLeftSidebar={true}
-                    lockedParent={viewMenuHid}
-                    targetEditable
-                    // Delete actions target an Entity (the row/card's
-                    // content type). The view is bound to one entity,
-                    // so we wire it through here — MenuQuickCreate
-                    // can't infer it.
-                    deleteEntityHid={getHid(view.entity?._hid) || undefined}
-                    onCreated={(newHid) => {
-                        if (newHid) handleAdd(newHid);
-                    }}
-                />
-            )}
+            <MenuQuickCreate
+                open={createOpen}
+                onClose={() => setCreateOpen(false)}
+                // `linkHid` seeds the picker only; in target-editable mode the
+                // user picks a real target (Form / Display / Delete / …).
+                linkHid=""
+                actionKind={suggestedActionKind}
+                bundle={bundle}
+                suggestedIcon="play_arrow"
+                defaultHiddenInLeftSidebar={true}
+                // Omitted parent → the dialog shows a parent picker (timelines);
+                // views pass their nav menu so actions stay children of it.
+                lockedParent={parentMenuHid}
+                targetEditable
+                // Delete actions target an Entity (the content type acted on).
+                deleteEntityHid={entityHid || undefined}
+                onCreated={(newHid) => {
+                    if (newHid) handleAdd(newHid);
+                }}
+            />
             {editingMenu && (
                 <MenuQuickCreate
                     open={true}
@@ -169,9 +168,9 @@ export function ActionsList({
                     // actionKind / suggestions — pass placeholders for
                     // the rest.
                     linkHid=""
-                    bundle={viewBundle}
+                    bundle={bundle}
                     targetEditable
-                    deleteEntityHid={getHid(view.entity?._hid) || undefined}
+                    deleteEntityHid={entityHid || undefined}
                     editMenu={editingMenu}
                 />
             )}

@@ -9,6 +9,9 @@ import Form from "../../../../components/forms/Form";
 import { getSchemaValidation } from "../../../../components/forms/SchemaValidator";
 import { FormProvider } from "../../../../components/forms/formContext/FormContext";
 import { userAtom } from "../../../../components/user/UserContext";
+import { menusAtom } from "../../../../components/menus/MenuContext";
+import { ActionsList } from "../views/viewSidebar/ActionsList";
+import { extractActionHids } from "../views/viewSidebar/extractActionHids";
 import LayoutTimeline from "../../../../components/timeline/LayoutTimeline";
 import T, { useT } from "../../../../components/translation/Translation";
 import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
@@ -58,14 +61,20 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
     const [contentId, setContentId] = useState<string>("");
     const [previewFeed, setPreviewFeed] = useState<ITimelineEntry[] | undefined>(undefined);
     const [previewInvalid, setPreviewInvalid] = useState(false);
+    // `actions` (menu buttons above the comment input) are edited via the shared
+    // ActionsList chooser (pick existing + create), not the generic form field.
+    const allMenus = useAtomValue(menusAtom);
+    const [actions, setActions] = useState<string[]>(() => extractActionHids(timeline.actions as never));
 
-    // Right pane: the config form schema — identity/wiring fields are fixed.
+    // Right pane: the config form schema — identity/wiring + actions are handled
+    // outside the generic form.
     const configSchema = useMemo(() => {
         const s = { ...schema };
         delete s._hid;
         delete s.type;
         delete s.bundle;
         delete s.target;
+        delete s.actions;
         return s;
     }, [schema]);
 
@@ -75,7 +84,7 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
     // a useless request; render only on success (2xx), keeping the last good feed.
     useEffect(() => {
         if (!isValidHid(contentId)) { setPreviewFeed(undefined); return; }
-        const previewConfig = { ...liveConfig, type: "timeline", target: timeline.target, bundle: timeline.bundle };
+        const previewConfig = { ...liveConfig, actions, type: "timeline", target: timeline.target, bundle: timeline.bundle };
         try {
             getSchemaValidation(schema).validateSync(previewConfig);
         } catch {
@@ -96,11 +105,11 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
             }
         }, 400);
         return () => clearTimeout(handle);
-    }, [liveConfig, contentId, timeline.target, timeline.bundle, schema]);
+    }, [liveConfig, contentId, actions, timeline.target, timeline.bundle, schema]);
 
     const save = async (values: IValues) => {
         try {
-            await Axios.put(`${Config.backend_uri}/timelines/${hid}`, values);
+            await Axios.put(`${Config.backend_uri}/timelines/${hid}`, { ...values, actions });
             addMessage({
                 id: randomId(),
                 title: timeline.label || t("Timeline"),
@@ -156,6 +165,18 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
                         onSubmit={save}
                         actionRef={formRef}
                     />
+                    <Box sx={{ mt: 2 }}>
+                        <ActionsList
+                            bundle={getHid(timeline.bundle) || String(timeline.bundle ?? "")}
+                            entityHid={getHid(timeline.target) || undefined}
+                            actions={actions}
+                            onActionsChange={setActions}
+                            allMenus={allMenus}
+                            title="Actions"
+                            subtitle="Buttons shown above the comment input."
+                            suggestedActionKind="link"
+                        />
+                    </Box>
                 </Box>
             </Box>
         </SectionContent>
