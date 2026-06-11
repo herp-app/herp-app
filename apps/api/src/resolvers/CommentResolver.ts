@@ -5,6 +5,7 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
 import CommentService from "../system/comments/CommentService.js";
 import type { IComment } from "../system/comments/CommentService.js";
+import MentionNotificationService from "../system/notifications/MentionNotificationService.js";
 import User from "../system/user/User.js";
 import type Role from "../system/user/Role.js";
 
@@ -94,18 +95,30 @@ class CommentResolver {
         return { data, length: data.length };
     }
 
-    /** Create a comment — requires Comment[…]:create; author is the caller. */
+    /** Create a comment — requires Comment[…]:create; author is the caller.
+     *  After saving, any @-mentions in the body fan out to per-role
+     *  notifications deep-linking back to this comment. */
     public async createComment(args: {
         user: User; parentHid: string; body: string; mentions?: string[]; tenant?: string;
     }): Promise<IComment> {
         await this._check(args.user, args.parentHid, "create");
-        return CommentService.getInstance().create({
+        const created = await CommentService.getInstance().create({
             parentHid: args.parentHid,
             body: args.body,
             author: args.user._hid.toString(),
             mentions: args.mentions,
             tenant: args.tenant,
         });
+        await MentionNotificationService.getInstance().process({
+            values: { body: args.body } as IValues,
+            actor: args.user._hid.toString(),
+            tenant: args.tenant,
+            title: "New mention",
+            message: args.body,
+            // Deep-link to the parent document's timeline, scrolling to this comment.
+            source: { contentId: args.parentHid, elementId: String(created._hid ?? "") },
+        });
+        return created;
     }
 
     /** Edit a comment — requires Comment[…]:update AND being the author. */
