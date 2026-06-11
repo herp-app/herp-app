@@ -39,10 +39,12 @@ import personaSystemConfiguration from "./system/personas/PersonaSystemConfigura
 import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfigurations.js";
 import versionSystemConfiguration from "./system/versions/VersionSystemConfigurations.js";
 import commentSystemConfiguration from "./system/comments/CommentSystemConfigurations.js";
+import notificationSystemConfiguration from "./system/notifications/NotificationSystemConfigurations.js";
 import VersionService from "./system/versions/VersionService.js";
 import VersionSnapshotService from "./system/versions/VersionSnapshotService.js";
 import VersionResolver from "./resolvers/VersionResolver.js";
 import CommentResolver from "./resolvers/CommentResolver.js";
+import NotificationResolver from "./resolvers/NotificationResolver.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
@@ -86,6 +88,7 @@ const start = async ({config, db}) => {
     personaSystemConfiguration();
     versionSystemConfiguration();
     commentSystemConfiguration();
+    notificationSystemConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());
@@ -113,6 +116,8 @@ const start = async ({config, db}) => {
     VersionResolver.getInstance();
     // Register the comment permissions.
     CommentResolver.getInstance();
+    // Register the notification permissions.
+    NotificationResolver.getInstance();
     // Timeline host — load configs (read), register permissions.
     await TimelineConfigService.getInstance().init();
     TimelineResolver.getInstance();

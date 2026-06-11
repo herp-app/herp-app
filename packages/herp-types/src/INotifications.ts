@@ -1,3 +1,4 @@
+import type { HerpId, IValues, IUser, IRole } from "./types.js";
 
 export interface INotificationState {
     notifications: Array<INotificationInstance>;
@@ -26,4 +27,54 @@ export interface INotification {
 export interface INotificationAction {
     label: string;
     onClick: (id: number, hide: () => void) => void;
+}
+
+/** Deep-link target carried by a persisted notification: which menu to open,
+ *  which content to scope to, and an optional element (e.g. a comment hid) to
+ *  scroll to / flash. */
+export interface INotificationSource {
+    menu?: string;
+    contentId?: string;
+    elementId?: string;
+}
+
+/**
+ * A persisted notification (the `system__notifications` content entity).
+ * Delivery is per-role: `recipientRole` is the role whose users receive it.
+ * Reference fields are the populated form here; the API overrides them to hids.
+ */
+export interface INotificationRecord extends IValues {
+    _hid: HerpId;
+    recipientRole: IRole | HerpId;
+    type?: string;
+    title?: string;
+    message: string;
+    severity?: "success" | "warning" | "error" | "info";
+    icon?: string;
+    removeAfter?: "hovered" | "clicked" | "action" | number;
+    source?: INotificationSource;
+    mentions?: IUser[];
+    read?: boolean;
+    createdBy?: IUser | HerpId;
+    createdAt?: Date;
+    updatedBy?: IUser | HerpId;
+    updatedAt?: Date;
+    tenant?: string;
+    deleted?: boolean;
+}
+
+/** Payload a client/service sends to create a notification (refs as hids). */
+export interface INotificationInput {
+    recipientRole: string;
+    message: string;
+    type?: string;
+    title?: string;
+    severity?: string;
+    icon?: string;
+    removeAfter?: string;
+    source?: INotificationSource;
+    mentions?: string[];
+    /** Authoring user (createdBy); optional for system-generated notifications. */
+    author?: string;
+    tenant?: string;
 }
