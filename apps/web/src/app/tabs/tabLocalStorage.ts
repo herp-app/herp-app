@@ -55,9 +55,12 @@ export function loadTabState(): ITabState | null {
  */
 export function validateTabState(state: ITabState, menuHids: Set<string>): ITabState | null {
     const validTabs = state.tabs.filter(tab => {
-        // Validate all navStack entries have valid menus
+        // Validate all navStack entries have valid menus. Synthetic menuHids
+        // (`__content__…` menu-less deep-links, `__custom__…` hardcoded pages)
+        // don't map to a real menu but are still restorable from their action,
+        // so they pass.
         if (!tab.navStack || tab.navStack.length === 0) return false;
-        return tab.navStack.every(entry => menuHids.has(entry.menuHid));
+        return tab.navStack.every(entry => menuHids.has(entry.menuHid) || entry.menuHid.startsWith("__"));
     });
 
     if (validTabs.length === 0) {

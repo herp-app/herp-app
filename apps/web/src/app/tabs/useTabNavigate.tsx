@@ -184,11 +184,24 @@ export default function useTabNavigate() {
             });
         } catch { /* fall through to display-less no-op */ }
 
+        // Deep-links always open in a NEW tab so they never replace (and
+        // menu-less-ify) whatever the user currently has active.
+        const personaHid = activePersona?._hid?.toString();
+
         // 1. Explicit default menu — full navigation context.
         const defaultMenuHid = entity?.defaultMenu ? getHid(entity.defaultMenu) : "";
         if (defaultMenuHid) {
             const menu = allMenus.find((m) => String(m._hid) === defaultMenuHid);
-            if (menu) { go(menu, { _hid: contentId }); return; }
+            if (menu) {
+                dispatch({
+                    type: "TAB_OPEN",
+                    action: cloneAction(menu),
+                    menuHid: menu._hid,
+                    contentId,
+                    personaHid,
+                });
+                return;
+            }
         }
 
         // 2. Default display (explicit, else the entity's first registered Display).
@@ -207,14 +220,12 @@ export default function useTabNavigate() {
         if (!displayHid) return;
 
         const action = { _hid: "", display: { _hid: displayHid, type: "display", bundle, name: entityName } } as IMenu["action"];
-        runHooks(() => {
-            dispatch({
-                type: "TAB_NAVIGATE",
-                action,
-                menuHid: `__content__${contentId}`,
-                contentId,
-                personaHid: activePersona?._hid?.toString(),
-            });
+        dispatch({
+            type: "TAB_OPEN",
+            action,
+            menuHid: `__content__${contentId}`,
+            contentId,
+            personaHid,
         });
     };
 

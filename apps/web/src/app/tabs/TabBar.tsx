@@ -108,6 +108,7 @@ function DraggableTab({
     onClose,
     onActivate,
     onDoubleClick,
+    canClose,
 }: {
     tab: ITab;
     isActive: boolean;
@@ -118,6 +119,7 @@ function DraggableTab({
     onClose: (e: React.MouseEvent, tabId: string) => void;
     onActivate: (tabId: string) => void;
     onDoubleClick: () => void;
+    canClose: boolean;
 }) {
     const {
         attributes,
@@ -148,7 +150,7 @@ function DraggableTab({
                 </Box>
             )}
             <TabLabel>{label}</TabLabel>
-            <IconButton
+            {canClose && <IconButton
                 className="tab-close"
                 size="small"
                 onClick={(e) => onClose(e, tab.id)}
@@ -156,7 +158,7 @@ function DraggableTab({
                 sx={{ padding: "2px", ml: "auto" }}
             >
                 <CloseIcon sx={{ fontSize: 14 }} />
-            </IconButton>
+            </IconButton>}
         </TabStyled>
     );
 }
@@ -166,6 +168,9 @@ export default function TabBar({ panelId, panelHasFocus }: Props) {
     const activeTab = useActiveTabForPanel(panelId);
     const dispatch = useSetAtom(tabAtom);
     const menus = useAtomValue(menusAtom);
+    // The last remaining tab (across all panels) must not be closable — the
+    // workspace always keeps one tab open.
+    const totalTabs = useAtomValue(tabAtom).tabs.length;
     const t = useT();
 
     const { setNodeRef: setDropRef } = useDroppable({
@@ -217,6 +222,7 @@ export default function TabBar({ panelId, panelHasFocus }: Props) {
                         onClose={onTabClose}
                         onActivate={onTabActivate}
                         onDoubleClick={onTabDoubleClick}
+                        canClose={totalTabs > 1}
                     />
                 ))}
             </SortableContext>

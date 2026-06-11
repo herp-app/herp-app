@@ -1,18 +1,43 @@
+import type { IMenu } from "herp-types";
 import { useEffect, useRef } from "react";
 import { useAtomValue, useSetAtom } from "jotai";
 import { menusAtom } from "../../components/menus/MenuContext";
+import { personaAtom } from "../AppContext";
 import { tabAtom } from "./TabContext";
+import useTabNavigate from "./useTabNavigate";
 import { validateTabState } from "./tabLocalStorage";
 
+/** Whether a menu actually navigates somewhere (vs. a pure grouping node). */
+function isNavigable(menu: IMenu): boolean {
+    const a = menu.action;
+    return !!a && (!!a.link || !!a.edit || !!a.display || !!a.custom || !!a.delete);
+}
+
+/** First navigable, non-hidden menu in the persona's primary-menu subtree,
+ *  depth-first by weight. Used as the home tab when none is open. */
+function firstNavigableMenu(menus: IMenu[], rootHid: string): IMenu | undefined {
+    const children = menus
+        .filter(m => String(m.parent ?? "") === rootHid && !m.hiddenInLeftSidebar)
+        .sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0));
+    for (const child of children) {
+        if (isNavigable(child)) return child;
+        const deep = firstNavigableMenu(menus, String(child._hid));
+        if (deep) return deep;
+    }
+    return undefined;
+}
+
 /**
- * Validates restored tab state against the current menu list.
- * Runs once when menus are loaded. Prunes tabs whose menuHid no longer exists.
- * Renders null — side-effect only component.
+ * Validates restored tab state against the current menu list (pruning tabs
+ * whose menuHid no longer exists) and guarantees a home tab is always open —
+ * if no tab remains, the persona's first primary menu is opened. Renders null.
  */
 export default function TabStateValidator() {
     const menus = useAtomValue(menusAtom);
     const tabState = useAtomValue(tabAtom);
+    const persona = useAtomValue(personaAtom);
     const dispatch = useSetAtom(tabAtom);
+    const { go } = useTabNavigate();
     const hasValidated = useRef(false);
 
     useEffect(() => {
@@ -33,6 +58,16 @@ export default function TabStateValidator() {
             dispatch({ type: "TAB_RESTORE", state: validated });
         }
     }, [menus, tabState, dispatch]);
+
+    // Always keep a tab open: when none remain (fresh start, closed last tab,
+    // or pruned-away tabs), open the persona's first primary menu.
+    useEffect(() => {
+        if (menus.length === 0 || tabState.tabs.length > 0) return;
+        const primaryMenuHid = persona?.primaryMenu ? String(persona.primaryMenu) : "";
+        if (!primaryMenuHid) return;
+        const home = firstNavigableMenu(menus, primaryMenuHid);
+        if (home) go(home);
+    }, [menus, persona, tabState.tabs.length, go]);
 
     return null;
 }
