@@ -26,7 +26,7 @@ export default function NotificationBar () {
         {notifications.map(notification =>
             <Slide key={notification.id} direction="left" in={!notification.hidden} mountOnEnter unmountOnExit>
                 <Box>
-                    <NotificationMessage {...notification} />
+                    <NotificationMessage {...notification} variant="toast" />
                 </Box>
             </Slide>
         )}

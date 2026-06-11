@@ -10,6 +10,14 @@ export interface INotificationInstance extends INotification {
     hidden: boolean; //  hides the notification from the top left popup but adds a badge to notifications until its closed
     date: Date;
     modified: Date;
+    /** Hid of the persisted notification record (server-backed). Set for
+     *  notifications loaded from / pushed by the backend; absent for purely
+     *  client-side ones. Used to mark-read / dismiss on the server. */
+    serverId?: string;
+    read?: boolean;
+    /** Hid of the user that triggered the notification (createdBy). Resolved to
+     *  a username for the "from: …" header. */
+    author?: string;
 }
 
 export interface INotification {
@@ -22,6 +30,12 @@ export interface INotification {
     removeAfter?: "hovered" | "clicked" | "action" | number;
     actions?: Array<INotificationAction>;
     onClick?: (id: number, hide: () => void) => void;
+    /** Persist this notification on the server (POST /api/notifications) in
+     *  addition to showing it locally. Default false (e.g. the admin-reload
+     *  toast needs no persistence). */
+    persist?: boolean;
+    /** Deep-link target — clicking the notification navigates here. */
+    source?: INotificationSource;
 }
 
 export interface INotificationAction {

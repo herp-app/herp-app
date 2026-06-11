@@ -113,9 +113,13 @@ class CommentResolver {
             values: { body: args.body } as IValues,
             actor: args.user._hid.toString(),
             tenant: args.tenant,
-            title: "New mention",
+            // Stable translation key; $author$/$content$ are filled on the client
+            // (resolved from createdBy / source.contentId) so the key never churns.
+            title: "New mention from: $author$ in $content$",
             message: args.body,
-            // Deep-link to the parent document's timeline, scrolling to this comment.
+            // Deep-link target: the content + this comment. The client resolves
+            // *how* to open it (the entity's default display), so no menu is
+            // baked into the notification.
             source: { contentId: args.parentHid, elementId: String(created._hid ?? "") },
         });
         return created;

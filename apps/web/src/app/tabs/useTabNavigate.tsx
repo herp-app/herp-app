@@ -1,9 +1,12 @@
-import type { IMenu, IValues } from "herp-types";
+import type { IMenu, IValues, IEntity, IDisplay } from "herp-types";
 import { useAtomValue, useSetAtom } from "jotai";
 import { tabAtom, useActiveTab, runWillNavigateHooks } from "./TabContext";
 import { getTabMenuHid } from "./ITab";
 import { useDataContextSet, useDataContextClear } from "../dataContext/DataContext";
 import { personaAtom } from "../AppContext";
+import { menusAtom } from "../../components/menus/MenuContext";
+import { queryClient } from "../../Initializer";
+import { getHid } from "../../utils/helper";
 
 /**
  * Check if targetMenu is a direct child of the menu identified by currentMenuHid.
@@ -23,6 +26,7 @@ export default function useTabNavigate() {
     const dispatch = useSetAtom(tabAtom);
     const activeTab = useActiveTab();
     const activePersona = useAtomValue(personaAtom);
+    const allMenus = useAtomValue(menusAtom);
     const [, setDelete] = useDataContextSet("delete");
     const [, setContentId] = useDataContextSet<{ contentId: string }>("contentId");
     const clearContentId = useDataContextClear("contentId");
@@ -157,6 +161,64 @@ export default function useTabNavigate() {
     };
 
     /**
+     * Menu-less deep-link: open a single content document by its hid in the
+     * entity's canonical view. Resolution order:
+     *   1. the entity's `defaultMenu` → standard `go(menu, { _hid })`
+     *   2. the entity's `defaultDisplay` (or, if unset, the first Display
+     *      registered for the entity) → rendered in a synthetic display tab
+     * Used by deep-links that don't (and shouldn't) carry a menu, e.g. opening
+     * a notification's source content. Resolves config at click time (cached).
+     */
+    const goToContent = async (contentId: string) => {
+        const contentType = String(contentId).split(".")[0];
+        const parts = contentType.split("__");
+        if (parts[0] !== "Content" || parts.length < 3) return;
+        const bundle = parts[1];
+        const entityName = parts.slice(2).join("__");
+
+        let entity: IEntity | undefined;
+        try {
+            entity = await queryClient.fetchQuery<IEntity>({
+                queryKey: [`/entities/${bundle}/${entityName}`],
+                staleTime: Infinity,
+            });
+        } catch { /* fall through to display-less no-op */ }
+
+        // 1. Explicit default menu — full navigation context.
+        const defaultMenuHid = entity?.defaultMenu ? getHid(entity.defaultMenu) : "";
+        if (defaultMenuHid) {
+            const menu = allMenus.find((m) => String(m._hid) === defaultMenuHid);
+            if (menu) { go(menu, { _hid: contentId }); return; }
+        }
+
+        // 2. Default display (explicit, else the entity's first registered Display).
+        let displayHid = entity?.defaultDisplay ? getHid(entity.defaultDisplay) : "";
+        if (!displayHid && entity?._hid) {
+            try {
+                const filter = JSON.stringify({ fields: { entity: { $eq: String(entity._hid) } } });
+                const res = await queryClient.fetchQuery<IDisplay[] | { data: IDisplay[] }>({
+                    queryKey: [`/displays`, `filter=${filter}`],
+                    staleTime: Infinity,
+                });
+                const list = Array.isArray(res) ? res : res?.data;
+                if (list && list[0]?._hid) displayHid = String(list[0]._hid);
+            } catch { /* no display available */ }
+        }
+        if (!displayHid) return;
+
+        const action = { _hid: "", display: { _hid: displayHid, type: "display", bundle, name: entityName } } as IMenu["action"];
+        runHooks(() => {
+            dispatch({
+                type: "TAB_NAVIGATE",
+                action,
+                menuHid: `__content__${contentId}`,
+                contentId,
+                personaHid: activePersona?._hid?.toString(),
+            });
+        });
+    };
+
+    /**
      * Navigate the active tab to a custom page identified by `customId`.
      * Custom pages are hardcoded components (AdminSection, ProfileSection, LogsPage, ...)
      * rendered by ComponentSelector based on action.custom.
@@ -205,5 +267,5 @@ export default function useTabNavigate() {
         });
     };
 
-    return { go, goCustom, back, openInNewTab, openInSplit };
+    return { go, goToContent, goCustom, back, openInNewTab, openInSplit };
 }

@@ -106,6 +106,7 @@ class MentionNotificationService {
             await NotificationService.getInstance().create({
                 recipientRole: roleHid,
                 type: "mention",
+                severity: "info",
                 title: args.title,
                 message: args.message,
                 source: args.source,
