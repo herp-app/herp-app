@@ -13,14 +13,13 @@ import Config from "../../Config";
 import useConfiguration from "../../utils/useConfiguration";
 import { getHid, isValidHid } from "../../utils/helper";
 import generateTemporaryHid from "../../utils/generateTemporaryHid";
-import { useFormInitialValues } from "../forms/formContext/hooks";
 import Form from "../forms/Form";
 import Display from "../displays/Display";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 import UserAvatar from "../user/UserAvatar";
 import FieldDisplay from "../fields/FieldDisplay";
 import { MarkdownRenderer } from "../fields/displayWidgets/string/FieldStringMarkdown";
-import { useTimeline } from "./useTimeline";
+import { useTimeline, useHostRecordHid } from "./useTimeline";
 import { parseChanges, changeKind, changeValueToString } from "./fieldChanges";
 
 /** Field types whose display widget renders a value richer than plain text
@@ -72,9 +71,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
     /** Designer preview: render this feed (from the preview endpoint) instead of fetching. */
     feedOverride?: ITimelineEntry[];
 }) {
-    const parentValues = useFormInitialValues();
-    const parentRaw = parentValues._hid;
-    const parentHid = getHid(parentRaw) || String(parentRaw ?? "");
+    const parentHid = useHostRecordHid();
 
     const { data: fetchedConfig } = useConfiguration<ITimeline>(
         !configOverride && isValidHid(configurationId) ? `/timelines/${configurationId}` : undefined,
@@ -127,7 +124,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                 ))}
             </TimelineRail>
 
-            <TimelineActions actions={config?.actions} item={parentValues} />
+            <TimelineActions actions={config?.actions} item={{ _hid: parentHid } as IValues} />
 
             {commentsEnabled && (
                 <Box sx={{ mt: 1.5, pl: 5 }}>
