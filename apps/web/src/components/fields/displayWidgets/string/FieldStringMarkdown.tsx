@@ -5,6 +5,7 @@ import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
+import AlternateEmailIcon from '@mui/icons-material/AlternateEmail';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -29,7 +30,35 @@ function MarkdownAnchor({ href, children, ...rest }: { href?: string; children?:
     if (typeof href === 'string' && href.startsWith('herp-menu://')) {
         return <MenuLinkAnchor href={href}>{children}</MenuLinkAnchor>;
     }
+    if (typeof href === 'string' && href.startsWith('herp-mention://')) {
+        return <MentionPill>{children}</MentionPill>;
+    }
     return <Link href={href} {...rest}>{children}</Link>;
+}
+
+/** Inline mention pill for the read-only renderer — mirrors the editor pill
+ *  (primary background + `@` icon + username). */
+function MentionPill({ children }: { children?: React.ReactNode }) {
+    return (
+        <Box
+            component="span"
+            sx={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 0.25,
+                bgcolor: 'primary.main',
+                color: 'primary.contrastText',
+                borderRadius: 1,
+                px: 0.5,
+                py: 0.1,
+                fontSize: '0.85em',
+                verticalAlign: 'middle',
+            }}
+        >
+            <AlternateEmailIcon sx={{ fontSize: '1em' }} />
+            {children}
+        </Box>
+    );
 }
 
 function MenuLinkAnchor({ href, children }: { href: string; children?: React.ReactNode }) {
@@ -70,8 +99,17 @@ const options = {
     },
 };
 
-export function MarkdownRenderer(props: any) {
-    return <ReactMarkdown options={options} {...props} />;
+// `{{mention(<hid>;<username>)}}` → a markdown link the anchor override renders
+// as a pill. Link text is the username (no `@` — the pill's icon supplies it).
+const MENTION_RE = /\{\{mention\(([^;}]+)(?:;([^}]*))?\)\}\}/g;
+function transformMentions(md: string): string {
+    return md.replace(MENTION_RE, (_m, hid: string, label?: string) =>
+        `[${(label || hid).trim()}](herp-mention://${hid.trim()})`);
+}
+
+export function MarkdownRenderer({ children, ...rest }: { children?: React.ReactNode } & Record<string, unknown>) {
+    const content = typeof children === 'string' ? transformMentions(children) : children;
+    return <ReactMarkdown options={options} {...rest}>{content as string}</ReactMarkdown>;
 }
 
 export default function FieldStringMarkdown(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldStringMarkdownConfiguration>>) {

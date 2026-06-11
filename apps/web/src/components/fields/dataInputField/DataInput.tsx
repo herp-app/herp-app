@@ -15,6 +15,7 @@ import { ConfigNode } from './nodes/ConfigNode';
 import { GenerateNode } from './nodes/GenerateNode';
 import { ParentIndexNode } from './nodes/ParentIndexNode';
 import { MenuLinkNode } from './nodes/MenuLinkNode';
+import { MentionNode } from './nodes/MentionNode';
 import { TranslateNode } from './nodes/TranslateNode';
 import DataPlugin from './plugins/DataPlugin';
 import DatePlugin from './plugins/DatePlugin';
@@ -23,8 +24,10 @@ import ConfigPlugin from './plugins/ConfigPlugin';
 import GeneratePlugin from './plugins/GeneratePlugin';
 import ParentIndexPlugin from './plugins/ParentIndexPlugin';
 import MenuLinkPlugin from './plugins/MenuLinkPlugin';
+import MentionPlugin from './plugins/MentionPlugin';
 import TranslatePlugin from './plugins/TranslatePlugin';
 import SlashCommandPlugin from './plugins/SlashCommandPlugin';
+import MentionTypeahead from './mention/MentionTypeahead';
 import NotchedOutline from "@mui/material/OutlinedInput/NotchedOutline";
 import PillSelector from './pillSelector/PillSelector';
 import lexicalToHerpStringifier from './utils/lexicalToHerpStringifier';
@@ -97,6 +100,7 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
             GenerateNode,
             ParentIndexNode,
             MenuLinkNode,
+            MentionNode,
             TranslateNode,
         ],
         editorState: herpStringToLexical(value),
@@ -136,8 +140,10 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
                 <GeneratePlugin />
                 <ParentIndexPlugin />
                 <MenuLinkPlugin />
+                <MentionPlugin />
                 <TranslatePlugin />
                 <SlashCommandPlugin onOpen={handleOpen} onClose={handleClose} onQueryChange={handleQueryChange} isOpen={open} />
+                <MentionTypeahead allowMention={!!expressions?.allowed?.includes('mention')} />
 
                 <FormControl
                     ref={fieldRef}

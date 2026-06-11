@@ -25,6 +25,7 @@ import T, { useT } from '../../../translation/Translation';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import { herpPillsPlugin } from './FieldStringMarkdown/herpPillsPlugin';
 import HerpPillsToolbarButton from './FieldStringMarkdown/HerpPillsToolbarButton';
+import MentionTypeahead from '../../dataInputField/mention/MentionTypeahead';
 
 interface IFieldStringMarkdownConfiguration extends IValues {}
 
@@ -46,6 +47,9 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
     const fieldValue = (value === null || value === undefined) ? '' : String(value);
     const path = props.path ? props.path : [];
     const editorRef = useRef<MDXEditorMethods>(null);
+    // `@`-mention is opt-in per field: enabled when the field allows the
+    // `mention` expression (e.g. the comment widget). Default off.
+    const allowMention = !!field.expressions?.allowed?.includes('mention');
     // Capture initial markdown — MDXEditor reads `markdown` only on mount;
     // subsequent setValue must go through the imperative ref. We don't push
     // outside-driven updates back into the editor here because the only
@@ -86,10 +90,12 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     <CreateLink />
                     <Separator />
                     <HerpPillsToolbarButton acceptData={field} />
+                    {/* Renders nothing in the toolbar — only a caret popover on `@`. */}
+                    <MentionTypeahead allowMention={allowMention} />
                 </>
             ),
         }),
-    ], [field]);
+    ], [field, allowMention]);
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>

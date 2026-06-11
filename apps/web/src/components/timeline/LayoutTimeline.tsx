@@ -365,6 +365,10 @@ function CommentInput({ parentHid, onPosted }: { parentHid: string; onPosted: ()
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: "body",
             label: "Add a comment",
+            // Enable @-mentions in the comment composer (off everywhere else).
+            // `store` keeps the raw {{mention(...)}} template for the backend scan
+            // + @username rendering.
+            expressions: { mode: "store", allowed: ["mention"] },
             defaultInputWidget: {
                 _hid: COMMENT_WIDGET_HID,
                 type: "fieldWidget",

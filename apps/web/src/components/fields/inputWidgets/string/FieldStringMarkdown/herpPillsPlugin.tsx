@@ -22,6 +22,7 @@ import { INSERT_CONFIG_COMMAND } from '../../../dataInputField/plugins/ConfigPlu
 import { INSERT_GENERATE_COMMAND } from '../../../dataInputField/plugins/GeneratePlugin';
 import { INSERT_PARENT_INDEX_COMMAND } from '../../../dataInputField/plugins/ParentIndexPlugin';
 import { INSERT_MENU_LINK_COMMAND } from '../../../dataInputField/plugins/MenuLinkPlugin';
+import { INSERT_MENTION_COMMAND } from '../../../dataInputField/plugins/MentionPlugin';
 import { INSERT_TRANSLATE_COMMAND } from '../../../dataInputField/plugins/TranslatePlugin';
 
 import { $createDataNode, $isDataNode, DataNode } from '../../../dataInputField/nodes/DataNode';
@@ -32,6 +33,7 @@ import { $createConfigNode, $isConfigNode, ConfigNode } from '../../../dataInput
 import { $createGenerateNode, $isGenerateNode, GenerateNode } from '../../../dataInputField/nodes/GenerateNode';
 import { $createParentIndexNode, $isParentIndexNode, ParentIndexNode } from '../../../dataInputField/nodes/ParentIndexNode';
 import { $createMenuLinkNode, $isMenuLinkNode, MenuLinkNode } from '../../../dataInputField/nodes/MenuLinkNode';
+import { $createMentionNode, $isMentionNode, MentionNode } from '../../../dataInputField/nodes/MentionNode';
 
 /**
  * MDXEditor plugin that teaches the editor about the herp expression
@@ -58,7 +60,7 @@ export const herpPillsPlugin = realmPlugin({
         // plugins registered before us.
         const pillNodes = [
             DataNode, DateNode, IndexNode, ConfigNode,
-            GenerateNode, ParentIndexNode, MenuLinkNode, TranslateNode,
+            GenerateNode, ParentIndexNode, MenuLinkNode, MentionNode, TranslateNode,
         ];
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         realm.pub(addLexicalNode$, pillNodes as unknown as KlassConstructor<typeof LexicalNode>[] as any);
@@ -128,6 +130,14 @@ export const herpPillsPlugin = realmPlugin({
                     COMMAND_PRIORITY_EDITOR,
                 ),
                 editor.registerCommand(
+                    INSERT_MENTION_COMMAND,
+                    (payload) => {
+                        $insertNodes([$createMentionNode(payload.userId, payload.label)]);
+                        return true;
+                    },
+                    COMMAND_PRIORITY_EDITOR,
+                ),
+                editor.registerCommand(
                     INSERT_TRANSLATE_COMMAND,
                     (payload) => {
                         $insertNodes([$createTranslateNode(payload.text, payload.replacer ?? {})]);
@@ -180,6 +190,7 @@ export const herpPillsPlugin = realmPlugin({
             makeExportVisitor<GenerateNode>((n) => $isGenerateNode(n as never), (n) => `{{generate(${n.getLength()};${n.getCharacters()})}}`),
             makeExportVisitor<ParentIndexNode>((n) => $isParentIndexNode(n as never), (n) => `{{parentIndex(${n.getLength()})}}`),
             makeExportVisitor<MenuLinkNode>((n) => $isMenuLinkNode(n as never), (n) => `{{menuLink(${n.getMenuHid()};${n.getText()};${n.getStyle()})}}`),
+            makeExportVisitor<MentionNode>((n) => $isMentionNode(n as never), (n) => `{{mention(${n.getUserId()};${n.getLabel()})}}`),
             makeExportVisitor<TranslateNode>((n) => $isTranslateNode(n as never), (n) => stringify([{ type: 'translate', text: n.getTextValue(), replacer: n.getReplacer() }])),
         ];
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -224,6 +235,8 @@ function expressionToLexicalNode(expr: Expression) {
             return $createParentIndexNode(expr.length);
         case 'menuLink':
             return $createMenuLinkNode(expr.menuHid, expr.text, expr.style);
+        case 'mention':
+            return $createMentionNode(expr.userId, expr.label);
         case 'translate':
             return $createTranslateNode(expr.text, expr.replacer ?? {});
         // Expression types without a dedicated pill node fall back to text
