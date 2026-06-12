@@ -5,7 +5,7 @@ import SectionContent from "../../../ui/section/SectionContent";
 import useConfiguration from "../../../utils/useConfiguration";
 import { useDataContextById, useDataContextSet } from "../../../app/dataContext/DataContext";
 import { useT } from "../../../components/translation/Translation";
-import { Grid } from "@mui/material";
+import { Box, Grid } from "@mui/material";
 import EntityManageFieldsOverview from "./EntityManageFieldsOverview";
 import EntityManageFormsOverview from "./EntityManageFormsOverview";
 import EntityManageDisplaysOverview from "./EntityManageDisplaysOverview";
@@ -54,23 +54,24 @@ const EntityManageUi= (props: Props & {contentId?: string}) => {
             subtitle="Change forms, displays or views of this entity"
         />
         <SectionContent>
-               <Grid container spacing={2}>
-                    <Grid item xs={12} sm={6} md={4}>
+               {/* Three columns: the (often long) Fields list on the left; the
+                   middle and right columns each hold two stacked cards at their
+                   natural height — independent of the Fields column's height. */}
+               <Grid container spacing={2} alignItems="flex-start">
+                    <Grid item xs={12} md={4}>
                         <EntityManageFieldsOverview entity={entity} />
                     </Grid>
-                    <Grid item xs={12} sm={6} md={8} spacing={2} container>
-                        <Grid item xs={12} sm={6} md={6}>
+                    <Grid item xs={12} sm={6} md={4}>
+                        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                             <EntityManageFormsOverview entity={entity} />
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={6}>
                             <EntityManageDisplaysOverview entity={entity} />
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={6}>
+                        </Box>
+                    </Grid>
+                    <Grid item xs={12} sm={6} md={4}>
+                        <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
                             <EntityManageViewsOverview entity={entity} />
-                        </Grid>
-                        <Grid item xs={12} sm={6} md={6}>
                             <EntityManageTimelinesOverview entity={entity} />
-                        </Grid>
+                        </Box>
                     </Grid>
                </Grid>
         </SectionContent>

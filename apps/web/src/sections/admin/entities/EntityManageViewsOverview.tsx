@@ -1,93 +1,39 @@
-import type { IEntity, IView } from "herp-types"
-import { Box, Button, Card, CardContent, CardHeader, Chip, Divider, IconButton, List, ListItem, ListItemText, Typography } from "@mui/material";
-import T from "../../../components/translation/Translation";
+import type { IEntity, IView } from "herp-types";
+import { Box, Button, Chip } from "@mui/material";
+import TableChartOutlinedIcon from "@mui/icons-material/TableChartOutlined";
 import useConfiguration from "../../../utils/useConfiguration";
 import MenuAction from "../../../components/menus/MenuAction";
 import { getAdminMenu } from "../adminMenuItems";
-import React from "react";
-import EditIcon from '@mui/icons-material/Edit';
+import EntityResourceOverviewCard, { entityResourceFilterPath } from "./EntityResourceOverviewCard";
 
 type Props = {
     entity: IEntity;
 }
 
-export default function EntityManageViewsOverview(props: Props) {
-    const {entity} = props;
-    const {data: views, isLoading} = useConfiguration<{data: Array<IView>; length: number}>(
-        `/views?filter={"_hid": "", "fields": {"entity": {"$eq": "${entity._hid.toString()}"}}}`
+const viewKind = (view: IView): string =>
+    view.viewType?.table ? "Table" : view.viewType?.kanban ? "Kanban" : "—";
+
+export default function EntityManageViewsOverview({ entity }: Props) {
+    const { data, isLoading } = useConfiguration<{ data: Array<IView>; length: number }>(
+        entityResourceFilterPath("views", "entity", entity._hid.toString()),
     );
 
-    return <Card>
-        <CardHeader
-            title={<T>Views</T>}
-            subheader={<T>Manage all views of this entity. Configure tables, kanban boards and the data they expose.</T>}
-            titleTypographyProps={{
-                variant: "h4",
-                component: "h2",
-            }}
-            action={
-            <MenuAction
-                menu={getAdminMenu("viewCreateInEntity")}
-            >
-                <Button>Add</Button>
-            </MenuAction>
-            }
-        />
-        <CardContent>
-
-            {(!views || views.length <= 0) && !isLoading && <Box>
-                <T>No views where created yet</T>
-            </Box>}
-
-            {views && <List>
-                {views.data.map(view => {
-                    const kind = view.viewType?.table
-                        ? 'Table'
-                        : view.viewType?.kanban
-                            ? 'Kanban'
-                            : '—';
-                    return <React.Fragment key={view.name}>
-                        <ListItem
-                            alignItems="flex-start"
-                            secondaryAction={
-                                <MenuAction
-                                    menu={getAdminMenu("viewDesignerInEntity")}
-                                    item={view}
-                                >
-                                    <IconButton edge="end" aria-label="edit">
-                                        <EditIcon />
-                                    </IconButton>
-                                </MenuAction>
-                              }
-                        >
-                            <ListItemText
-                                primary={
-                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        <span>{view.label}</span>
-                                        <Chip size="small" label={kind} variant="outlined" />
-                                    </Box>
-                                }
-                                secondary={
-                                    <React.Fragment>
-                                        <Typography
-                                            sx={{ display: 'inline' }}
-                                            component="span"
-                                            variant="body2"
-                                            color="text.primary"
-                                        >
-                                            {view.description}
-                                        </Typography>
-                                    </React.Fragment>
-                                }
-                            />
-
-                    </ListItem>
-                    <Divider variant="inset" component="li" />
-                 </React.Fragment>;
-                })}
-            </List>}
-
-
-        </CardContent>
-    </Card>
+    return <EntityResourceOverviewCard<IView>
+        title="Views"
+        subheader="Manage all views of this entity. Configure tables, kanban boards and the data they expose."
+        icon={<TableChartOutlinedIcon />}
+        items={data?.data ?? []}
+        isLoading={isLoading}
+        emptyText="No views were created yet"
+        getKey={(v) => v.name}
+        getPrimary={(v) => (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <span>{v.label}</span>
+                <Chip size="small" label={viewKind(v)} variant="outlined" />
+            </Box>
+        )}
+        getSecondary={(v) => v.description}
+        editMenu="viewDesignerInEntity"
+        headerAction={<MenuAction menu={getAdminMenu("viewCreateInEntity")}><Button>Add</Button></MenuAction>}
+    />;
 }

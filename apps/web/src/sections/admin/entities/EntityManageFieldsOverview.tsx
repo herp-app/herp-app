@@ -1,78 +1,48 @@
-import type { IEntity } from "herp-types"
-import { Box, Button, Card, CardContent, CardHeader, Divider, IconButton, List, ListItem, ListItemText, Typography } from "@mui/material";
-import T from "../../../components/translation/Translation";
-import React, { useState } from "react";
-import MenuAction from "../../../components/menus/MenuAction";
-import { getAdminMenu } from "../adminMenuItems";
-import EditIcon from '@mui/icons-material/Edit';
+import type { IEntity, IField } from "herp-types";
+import { Box, Button, Chip } from "@mui/material";
+import ViewColumnOutlinedIcon from "@mui/icons-material/ViewColumnOutlined";
+import { useState } from "react";
+import T, { useT } from "../../../components/translation/Translation";
+import EntityResourceOverviewCard from "./EntityResourceOverviewCard";
 
 type Props = {
-    entity: IEntity
+    entity: IEntity;
 }
 
-export default function EntityManageFieldsOverview(props: Props) {
-    const {entity} = props;
+type FieldEntry = [string, IField];
+
+/** Per-entity Fields card. Fields live on `entity.fields` (no separate fetch)
+ *  and are edited through the form designer. The field type is shown inline as
+ *  a chip (like the Views card); extra metadata appears under "Show Details". */
+export default function EntityManageFieldsOverview({ entity }: Props) {
+    const t = useT();
     const [showDetails, setShowDetails] = useState(false);
+    const items = Object.entries(entity.fields) as FieldEntry[];
 
-    return <Card>
-        <CardHeader
-            title={<T>Fields</T>}
-            subheader={<T>Fields can be added via a form</T>}
-            titleTypographyProps={{
-                variant: "h4",
-                component: "h2",
-            }}
-            action={ <Button onClick={() => setShowDetails(show => !show)}>{showDetails ? <T>Hide Details</T> : <T>Show Details</T>}</Button> }
-        />
-        <CardContent>
-
-            {Object.keys(entity.fields).length <= 0 &&<Box>
-                <T>No fields where created yet</T>
-            </Box>}
-
-            {Object.keys(entity.fields).length > 0 && <List>
-                {Object.entries(entity.fields).map(([fieldName, field]) => <React.Fragment key={fieldName}>
-                    <ListItem
-                        alignItems="flex-start"
-                        secondaryAction={
-                            <MenuAction
-                                menu={getAdminMenu("formDesigner")}
-                                item={field}
-                            >
-                                <IconButton edge="end" aria-label="edit">
-                                    <EditIcon />
-                                </IconButton>
-                            </MenuAction>
-                          }
-                    >
-                        <ListItemText
-                            primary={field.label + (field.optional ? "" : "*")}
-                            secondary={
-                                <React.Fragment>
-                                    <Typography
-                                        sx={{ display: 'inline' }}
-                                        component="span"
-                                        variant="body2"
-                                        color="text.primary"
-                                    >
-                                        <T>{field.fieldType}</T>
-                                    </Typography>
-                                    {showDetails && <>
-                                        — 
-                                         <T>Data key:</T> {fieldName}
-                                         {field.unique ? <T>Unique</T> : " "}
-                                         {field.defaultInputWidget ? <><T>Default Input Widget:</T> {field.defaultInputWidget?.label}</> : " "}
-                                    </>}
-                                    
-                                </React.Fragment>
-                            }
-                        />
-                        
-                </ListItem>
-                <Divider variant="inset" component="li" />
-             </React.Fragment>)}
-            </List>}
-
-        </CardContent>
-    </Card>
+    return <EntityResourceOverviewCard<FieldEntry>
+        title="Fields"
+        subheader="Fields can be added via a form"
+        icon={<ViewColumnOutlinedIcon />}
+        items={items}
+        emptyText="No fields were created yet"
+        getKey={([name]) => name}
+        getPrimary={([, field]) => (
+            <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <span>{field.label + (field.optional ? "" : "*")}</span>
+                <Chip size="small" label={t(field.fieldType)} variant="outlined" />
+            </Box>
+        )}
+        getSecondary={([name, field]) => showDetails ? <>
+            <T>Data key:</T> {name}
+            {field.unique ? <> · <T>Unique</T></> : ""}
+            {field.defaultInputWidget ? <> · <T>Default Input Widget:</T> {(field.defaultInputWidget as { label?: string })?.label}</> : ""}
+        </> : undefined}
+        editMenu="formDesigner"
+        getEditItem={([, field]) => field}
+        headerAction={
+            <Button onClick={() => setShowDetails((s) => !s)}>
+                {showDetails ? <T>Hide Details</T> : <T>Show Details</T>}
+            </Button>
+        }
+    />;
 }
