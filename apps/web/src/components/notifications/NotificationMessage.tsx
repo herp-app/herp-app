@@ -1,7 +1,7 @@
 import type { INotificationInstance, IUser, IValues } from "herp-types";
 import { Button, IconButton } from "@mui/material";
 import { Alert, AlertTitle } from '@mui/material';
-import CloseIcon from "@mui/icons-material/Close";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import React from "react";
 import { useSetAtom } from "jotai";
 import { closeNotificationAtom, hideNotificationAtom, removeNotificationAtom, markReadAtom } from "./NotificationContext";
@@ -14,6 +14,7 @@ import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { getLabel } from "../../utils/helper";
 import useContentById from "../../utils/useContentById";
 import { resolve as resolveExpressions } from "herp-expressions";
+import { timelineHighlightAtom } from "../timeline/timelineHighlight";
 
 /** Max length of the comment/body excerpt shown in a notification. */
 const MESSAGE_EXCERPT_LENGTH = 130;
@@ -34,6 +35,7 @@ export default function NotificationMessage(props: Props) {
     const hideNotification = useSetAtom(hideNotificationAtom);
     const removeNotification = useSetAtom(removeNotificationAtom);
     const markRead = useSetAtom(markReadAtom);
+    const setTimelineHighlight = useSetAtom(timelineHighlightAtom);
     const variant = props.variant ?? "toast";
     const { goToContent } = useTabNavigate();
 
@@ -133,10 +135,13 @@ export default function NotificationMessage(props: Props) {
     const openSource = React.useCallback(() => {
         markReadNow();
         if (source?.contentId) {
+            // Flag the target entry (e.g. the comment) so the timeline scrolls
+            // to and flashes it once it renders.
+            if (source.elementId) setTimelineHighlight(source.elementId);
             goToContent(source.contentId);
         }
         hide();
-    }, [markReadNow, source, goToContent, hide]);
+    }, [markReadNow, source, goToContent, hide, setTimelineHighlight]);
 
     const onMessageClick = (e: React.MouseEvent) => {
         if (props.onClick) {
@@ -163,7 +168,7 @@ export default function NotificationMessage(props: Props) {
 
     return   <Alert 
                 severity={severity} 
-                onClose={removeAfter !== "action" && !hidden ? hide : undefined}
+                onClose={removeAfter !== "action" && !hidden ? (e?: React.SyntheticEvent) => { e?.stopPropagation(); hide(); } : undefined}
                 onMouseEnter={onMouseEnter}
                 onMouseLeave={onMouseLeave}
                 onClick={onMessageClick}
@@ -187,7 +192,7 @@ export default function NotificationMessage(props: Props) {
                         transition: "opacity 0.15s",
                     }}
                 >
-                    <CloseIcon sx={{ fontSize: "0.9rem" }} />
+                    <DeleteOutlineIcon sx={{ fontSize: "0.9rem" }} />
                 </IconButton>
                 {unread && <Box sx={{
                     position: "absolute",

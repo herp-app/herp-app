@@ -1,6 +1,9 @@
 import type { INotification, INotificationInstance, INotificationRecord } from 'herp-types';
 import { atom } from 'jotai';
+import Axios from 'axios';
 import { getHid } from '../../utils/helper';
+import Config from '../../Config';
+import { userAtom } from '../user/UserContext';
 
 let idCounter: number = 0;
 const MAX_NOTIFICATIONS = 50;
@@ -66,6 +69,28 @@ setServerNotificationsAtom.debugLabel = 'Notifications:setServer';
 
 /** Add a new notification (deduplicates same message in sequence) */
 export const addNotificationAtom = atom(null, (get, set, notification: INotification) => {
+    // Persistent notifications are stored on the server (self-notification: the
+    // caller's own personal role) and delivered back over the /notifications
+    // socket — so they survive reload and aren't duplicated locally here.
+    if (notification.persist) {
+        const recipientRole = get(userAtom).roles?.[0];
+        if (recipientRole) {
+            Axios.post(`${Config.backend_uri}/notifications`, {
+                recipientRole: String(recipientRole),
+                message: notification.message,
+                title: notification.title,
+                severity: notification.severity,
+                icon: notification.icon,
+                removeAfter: typeof notification.removeAfter === 'number'
+                    ? String(notification.removeAfter)
+                    : notification.removeAfter,
+                source: notification.source,
+            }).catch(() => { /* best-effort */ });
+            return;
+        }
+        // No role to target — fall through to a local-only notification.
+    }
+
     const current = get(notificationsAtom);
     const last = current[current.length - 1];
 
@@ -127,20 +152,23 @@ export const removeNotificationAtom = atom(null, (get, set, id: number) => {
 });
 removeNotificationAtom.debugLabel = 'Notifications:remove';
 
-/** Close a notification by id */
+/** Close a notification by id. Guard on `hidden` (not `closed`): a toast that
+ *  was already marked read on hover (closed=true) must still be removable from
+ *  the snack stack. */
 export const closeNotificationAtom = atom(null, (get, set, id: number) => {
     set(notificationsAtom, get(notificationsAtom).map(n =>
-        n.id === id && !n.closed
+        n.id === id && !n.hidden
             ? { ...n, closed: true, hidden: true, modified: new Date() }
             : n
     ));
 });
 closeNotificationAtom.debugLabel = 'Notifications:close';
 
-/** Hide a notification by id (keeps it in history) */
+/** Hide a notification by id (keeps it in history). Guard on `hidden` so an
+ *  already-read (closed) toast can still be dismissed from the snack stack. */
 export const hideNotificationAtom = atom(null, (get, set, id: number) => {
     set(notificationsAtom, get(notificationsAtom).map(n =>
-        n.id === id && !n.closed
+        n.id === id && !n.hidden
             ? { ...n, hidden: true, modified: new Date() }
             : n
     ));

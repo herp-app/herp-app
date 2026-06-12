@@ -1,6 +1,6 @@
 import type { IBundle, IComment, IDisplay, IEntity, IField, IMenu, ISchema, ITimeline, ITimelineEntry, ITimelineSource, IUser, IValues, IVersion, VersionAction } from "herp-types";
-import { useState } from "react";
-import { useAtomValue } from "jotai";
+import { useState, useRef, useEffect } from "react";
+import { useAtomValue, useSetAtom } from "jotai";
 import { Avatar, Box, Button, Card, CardContent, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
 import { menusAtom } from "../menus/MenuContext";
 import MenuAction from "../menus/MenuAction";
@@ -20,6 +20,7 @@ import UserAvatar from "../user/UserAvatar";
 import FieldDisplay from "../fields/FieldDisplay";
 import { MarkdownRenderer } from "../fields/displayWidgets/string/FieldStringMarkdown";
 import { useTimeline, useHostRecordHid } from "./useTimeline";
+import { timelineHighlightAtom } from "./timelineHighlight";
 import { parseChanges, changeKind, changeValueToString } from "./fieldChanges";
 
 /** Field types whose display widget renders a value richer than plain text
@@ -213,10 +214,41 @@ function RailMarker({ children }: { children: React.ReactNode }) {
 
 
 function TimelineEntry({ entry, config, fieldOf }: { entry: ITimelineEntry; config?: ITimeline; fieldOf: FieldOf }) {
-    if (entry.source === "version") return <ChangeRow version={entry.data as unknown as IVersion} ts={entry.ts} fieldOf={fieldOf} />;
-    if (entry.source === "comment") return <CommentRow comment={entry.data as unknown as IComment} ts={entry.ts} />;
-    const plugin = (config?.sources?.plugins ?? []).find((p) => getHid(p.entity) === entry.source);
-    return <PluginRow source={plugin} values={entry.data} ts={entry.ts} />;
+    const highlight = useAtomValue(timelineHighlightAtom);
+    const setHighlight = useSetAtom(timelineHighlightAtom);
+    const ref = useRef<HTMLDivElement>(null);
+    const isHighlight = !!entry.hid && entry.hid === highlight;
+
+    // When this entry is the deep-link target, scroll it into view and flash it,
+    // then clear the highlight so it doesn't re-trigger.
+    useEffect(() => {
+        if (!isHighlight) return;
+        ref.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+        const tid = setTimeout(() => setHighlight(""), 2000);
+        return () => clearTimeout(tid);
+    }, [isHighlight, setHighlight]);
+
+    const row = entry.source === "version"
+        ? <ChangeRow version={entry.data as unknown as IVersion} ts={entry.ts} fieldOf={fieldOf} />
+        : entry.source === "comment"
+            ? <CommentRow comment={entry.data as unknown as IComment} ts={entry.ts} />
+            : <PluginRow source={(config?.sources?.plugins ?? []).find((p) => getHid(p.entity) === entry.source)} values={entry.data} ts={entry.ts} />;
+
+    return (
+        <Box
+            ref={ref}
+            sx={isHighlight ? {
+                borderRadius: 1,
+                animation: "timelineFlash 1.8s ease-out",
+                "@keyframes timelineFlash": {
+                    "0%": { backgroundColor: "warning.light" },
+                    "100%": { backgroundColor: "transparent" },
+                },
+            } : undefined}
+        >
+            {row}
+        </Box>
+    );
 }
 
 

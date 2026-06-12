@@ -74,9 +74,15 @@ class NotificationResolver {
         return { data, length: data.length };
     }
 
-    /** Create a notification (UI-created persistent notifications / system use). */
+    /** Create a notification (UI-created persistent notifications / system use).
+     *  Self-notifications (recipientRole is one of the caller's own roles) are
+     *  always allowed — a user may persist a notification for themselves;
+     *  targeting any other role requires the Notification:create permission. */
     public async createNotification(args: { user: User; input: INotificationInput }): Promise<INotificationRecord> {
-        await this._check(args.user, "create");
+        const selfTargeted = args.user.roles.map((r) => String(r)).includes(String(args.input.recipientRole));
+        if (!selfTargeted) {
+            await this._check(args.user, "create");
+        }
         return NotificationService.getInstance().create({
             ...args.input,
             author: args.input.author ?? args.user._hid.toString(),
