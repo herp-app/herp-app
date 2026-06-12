@@ -1,0 +1,59 @@
+import type { ISchema, IValues } from "herp-types";
+import { useState } from "react";
+import Axios from "axios";
+import Config from "../../Config";
+import generateTemporaryHid from "../../utils/generateTemporaryHid";
+import Form from "../forms/Form";
+
+// Markdown input widget type — gives the comment composer the herp-expressions
+// pill picker (links, field references, …).
+const MARKDOWN_INPUT_WIDGET_TYPE = "FieldWidgetType.61e53d8783cb2a7fa58547c1";
+const COMMENT_WIDGET_HID = generateTemporaryHid("FieldWidget");
+const COMMENT_FORM_HID = generateTemporaryHid("Form");
+const COMMENT_FIELD_HID = generateTemporaryHid("Field__string");
+
+/** Comment composer: a single markdown field <Form>; on submit POSTs and refreshes. */
+export default function CommentInput({ parentHid, onPosted }: { parentHid: string; onPosted: () => void }) {
+    const [formKey, setFormKey] = useState(0); // remount to clear after submit
+
+    const schema: ISchema = {
+        body: {
+            _hid: COMMENT_FIELD_HID,
+            type: "field",
+            fieldType: "string",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            name: "body",
+            label: "Add a comment",
+            // Enable @-mentions in the comment composer (off everywhere else).
+            // `store` keeps the raw {{mention(...)}} template for the backend scan
+            // + @username rendering.
+            expressions: { mode: "store", allowed: ["mention"] },
+            defaultInputWidget: {
+                _hid: COMMENT_WIDGET_HID,
+                type: "fieldWidget",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: "commentMarkdown",
+                forField: COMMENT_FIELD_HID,
+                widgetType: MARKDOWN_INPUT_WIDGET_TYPE,
+                configuration: {},
+            },
+        } as unknown as ISchema[string],
+    };
+
+    return (
+        <Form
+            key={formKey}
+            hid={COMMENT_FORM_HID}
+            name="timelineComment"
+            schema={schema}
+            values={{ _hid: "", body: "" } as IValues}
+            onSubmit={async (values: IValues) => {
+                const body = String((values as { body?: unknown }).body ?? "").trim();
+                if (!body) return;
+                await Axios.post(`${Config.backend_uri}/comments/${parentHid}`, { body });
+                setFormKey((k) => k + 1);
+                onPosted();
+            }}
+        />
+    );
+}
