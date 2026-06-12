@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useAtomValue } from "jotai";
 import Axios from "axios";
 import Config from "../../../../Config";
+import { queryClient } from "../../../../Initializer";
 import Form from "../../../../components/forms/Form";
 import { getSchemaValidation } from "../../../../components/forms/SchemaValidator";
 import { FormProvider } from "../../../../components/forms/formContext/FormContext";
@@ -110,6 +111,8 @@ function TimelineDesignerInner({ hid, timeline, schema }: { hid: string; timelin
     const save = async (values: IValues) => {
         try {
             await Axios.put(`${Config.backend_uri}/timelines/${hid}`, { ...values, actions });
+            // Refresh any cached timeline lists (e.g. the per-entity overview).
+            queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey?.[0] ?? "").startsWith("/timelines") });
             addMessage({
                 id: randomId(),
                 title: timeline.label || t("Timeline"),

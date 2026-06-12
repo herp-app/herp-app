@@ -12,6 +12,7 @@ import SectionHeader from "../../../../ui/section/SectionHeader";
 import useConfiguration from "../../../../utils/useConfiguration";
 import Axios from "axios";
 import Config from "../../../../Config";
+import { queryClient } from "../../../../Initializer";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
@@ -70,6 +71,8 @@ export default function TimelineCreateForm() {
                     };
                     try {
                         const created = await Axios.post<IValues>(`${Config.backend_uri}/timelines`, timelineToSave);
+                        // Refresh cached timeline lists (e.g. the per-entity overview).
+                        queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey?.[0] ?? "").startsWith("/timelines") });
                         if (created?.data?._hid) {
                             go(getAdminMenu("timelineDesigner"), { _hid: created.data._hid.toString() });
                         }

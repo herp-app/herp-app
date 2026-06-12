@@ -79,17 +79,23 @@ export function routeTimelines(fastify: FastifyInstance) {
     });
 
     // ── Config CRUD ────────────────────────────────────────────────────
-    fastify.route({
+    fastify.route<{ Querystring: { filter?: string } }>({
         method: "GET",
         url: "/api/timelines",
         schema: {
-            description: "List timeline configurations",
+            description: "List timeline configurations, filterable via the generic herp filter (e.g. by `target`)",
             tags: ["timelines"],
             response: 200,
             security: [{ "Authorization": [] }],
+            querystring: {
+                type: "object",
+                properties: { filter: { type: "string" } },
+                additionalProperties: false,
+            },
         },
         handler: async function (request, reply) {
-            const data = await TimelineResolver.getInstance().getTimelines(request.User);
+            const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
+            const data = await TimelineResolver.getInstance().getTimelines(request.User, filter);
             reply.status(200).send({ data, length: data.length });
         },
     });

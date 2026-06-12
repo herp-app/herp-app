@@ -1,6 +1,8 @@
 import type { ITimelineEntry, ITimelineSources } from "herp-types";
 import type { ITimeline } from "../system/timelines/Timeline.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import FilterService from "../system/filters/FilterService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import ValidationError from "../system/schemas/ValidationError.js";
 import SchemaService from "../system/schemas/SchemaService.js";
@@ -57,9 +59,12 @@ class TimelineResolver {
 
     // ── Config CRUD ────────────────────────────────────────────────────
 
-    public async getTimelines(user: User): Promise<ITimeline[]> {
+    public async getTimelines(user: User, filter?: IFilter<ITimeline>): Promise<ITimeline[]> {
         await this._checkConfig(user, "read");
-        return TimelineConfigService.getInstance().getTimelines().data.map(t => t.cloneValues());
+        const built = filter
+            ? FilterService.getInstance().getFilterSchema(new TimelineSchema()).build(filter)
+            : undefined;
+        return TimelineConfigService.getInstance().getTimelines({ filter: built }).data.map(t => t.cloneValues());
     }
 
     public async getTimelineById(user: User, id: string): Promise<ITimeline | undefined> {

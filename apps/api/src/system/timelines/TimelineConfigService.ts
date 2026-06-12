@@ -1,5 +1,7 @@
 import type { ITimeline } from "./Timeline.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
+import { Query } from "mingo";
+import Filter from "../filters/Filter.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import Timeline from "./Timeline.js";
@@ -125,7 +127,24 @@ class TimelineConfigService {
         return this._timelines.find(t => t.target?.toString() === entityHid);
     }
 
-    public getTimelines(): IListResponse<Timeline> {
+    public getTimelines(args?: { filter?: Filter }): IListResponse<Timeline> {
+        if (args?.filter) {
+            const filter = args.filter.cloneValues();
+            const query = new Query(filter.fields ?? {});
+            // _values hold primitive hid strings — mingo `$eq` (e.g. on `target`)
+            // matches directly.
+            const docs = this._timelines.map(t => t.values);
+            const byHid = new Map<string, Timeline>();
+            for (const t of this._timelines) byHid.set(t._hid.toString(), t);
+            const matched = query.find<ITimeline>(docs).all() as ITimeline[];
+            const data: Timeline[] = [];
+            for (const raw of matched) {
+                if (!raw?._hid) continue;
+                const t = byHid.get(String(raw._hid));
+                if (t) data.push(t);
+            }
+            return { data, length: data.length };
+        }
         return { data: this._timelines, length: this._timelines.length };
     }
 }
