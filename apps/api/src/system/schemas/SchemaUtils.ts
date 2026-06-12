@@ -284,6 +284,15 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
     let output: IValues = data.cloneValues();
     const exclusions = exclude ? exclude.map(paths => paths.join(".")) : [];
 
+    // Cycle guard: hids already expanded on this populate run. The config
+    // reference graph is cyclic (e.g. Entity → defaultMenu → Menu → action →
+    // Display → entity → …), so without this a reference that loops back would
+    // recurse forever. A populated value is still set for a revisited hid — we
+    // just don't recurse into it again.
+    const visited = new Set<string>();
+    const rootHid = data.values?._hid ? String(data.values._hid) : "";
+    if (rootHid) visited.add(rootHid);
+
     const runValue = async (
         value: unknown,
         field: Field | undefined,
@@ -304,7 +313,8 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                 const populated = await resolveReference(hid);
                 if (populated) {
                     _.set(output, path, populated.cloneValues());
-                    if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
+                    if (!visited.has(hid) && ((maxLevel && level + 1 < maxLevel) || !maxLevel)) {
+                        visited.add(hid);
                         await runValuesObject(populated.values, populated.schema, path, level + 1);
                     }
                 }
@@ -328,7 +338,8 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                     const populated = await resolveReference(hid);
                     if (populated) {
                         _.set(output, [...path, String(i)], populated.cloneValues());
-                        if ((maxLevel && level + 1 < maxLevel) || !maxLevel) {
+                        if (!visited.has(hid) && ((maxLevel && level + 1 < maxLevel) || !maxLevel)) {
+                            visited.add(hid);
                             await runValuesObject(populated.values, populated.schema, [...path, String(i)], level + 1);
                         }
                     }
@@ -429,7 +440,8 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                 const populated = await resolveReference(items);
                 if (populated) {
                     _.set(output, [...path, "items"], populated.cloneValues());
-                    if (canRecurse) {
+                    if (!visited.has(items) && canRecurse) {
+                        visited.add(items);
                         await runValuesObject(populated.values, populated.schema, [...path, "items"], level + 1);
                     }
                 }
@@ -444,7 +456,8 @@ export async function populateByPath (props: {populate: string[], data: BaseColl
                     const populated = await resolveReference(val);
                     if (!populated) continue;
                     _.set(output, [...path, "fields", key], populated.cloneValues());
-                    if (canRecurse) {
+                    if (!visited.has(val) && canRecurse) {
+                        visited.add(val);
                         await runValuesObject(populated.values, populated.schema, [...path, "fields", key], level + 1);
                     }
                 }

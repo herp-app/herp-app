@@ -6,7 +6,7 @@ import SectionContent from "../../../ui/section/SectionContent";
 import useConfiguration from "../../../utils/useConfiguration";
 import Form from "../../../components/forms/Form";
 import { useDataContextById } from "../../../app/dataContext/DataContext";
-import { useRef, useState } from "react";
+import { useRef, useState, type ComponentType } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from '@mui/icons-material/Save';
 import { useNavigate } from "react-router-dom";
@@ -15,6 +15,16 @@ import Axios from "axios";
 import Config from "../../../Config";
 import { useSetAtom } from "jotai";
 import { addNotificationAtom } from "../../../components/notifications/NotificationContext";
+import type { IFormOverrides } from "../../../components/forms/FormInterfaces";
+import FieldReferenceMenu from "../../../components/fields/inputWidgets/reference/FieldReferenceMenu";
+
+/** Render the entity's `defaultMenu` reference with the menu-tree chooser
+ *  instead of the generic reference autocomplete. */
+const ENTITY_FORM_OVERRIDES: IFormOverrides = {
+    // Cast: FieldReferenceMenu is typed for a string Menu-reference value, which
+    // is narrower than the override registry's IFieldsInputWidgetProps<any>.
+    componentByPath: [[/^defaultMenu$/, FieldReferenceMenu as unknown as ComponentType<any>]],
+};
 
 type Props = {
 
@@ -77,6 +87,7 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
                     schema={schema.schema}
                     values={values}
                     actionRef={actionRef}
+                    overrides={ENTITY_FORM_OVERRIDES}
                     onSubmit={async (values, dispatch) => {
                         let valuesToSend: any = {
                             ...values,
