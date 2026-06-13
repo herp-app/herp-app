@@ -7,6 +7,7 @@ import { getHid, isValidHid } from "../../utils/helper";
 import Display from "../displays/Display";
 import FieldDisplay from "../fields/FieldDisplay";
 import { MarkdownRenderer } from "../fields/displayWidgets/string/FieldStringMarkdown";
+import T from "../translation/Translation";
 import { timelineHighlightAtom } from "./timelineHighlight";
 import { parseChanges, changeKind, changeValueToString } from "./fieldChanges";
 import { RICH_FIELD_TYPES, RailMarker, UserAvatarById, UserNameById, actionIcon, actionVerb, relativeTime, type FieldOf } from "./timelineShared";
@@ -82,7 +83,7 @@ function ChangeRow({ version, ts, fieldOf }: { version: IVersion; ts: string; fi
                 <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
                     <UserAvatarById hid={actor} size={20} />
                     <UserNameById hid={actor} />
-                    <Typography variant="body2" color="text.secondary">{actionVerb(version.action)}</Typography>
+                    <Typography variant="body2" color="text.secondary"><T>{actionVerb(version.action)}</T></Typography>
                     <Typography variant="caption" color="text.secondary">· {relativeTime(ts)}</Typography>
                 </Stack>
                 {changes.map((change, i) => {
@@ -93,7 +94,7 @@ function ChangeRow({ version, ts, fieldOf }: { version: IVersion; ts: string; fi
                         <Box key={i} sx={{ ml: 3.5, display: "flex", gap: 0.5, flexWrap: "wrap", alignItems: "center", typography: "body2", color: "text.secondary" }}>
                             <b>{label}</b>:
                             {kind === "set" && <ChangeValue field={field} value={change.after} />}
-                            {kind === "cleared" && <Box component="em" sx={{ opacity: 0.6 }}>geleert</Box>}
+                            {kind === "cleared" && <Box component="em" sx={{ opacity: 0.6 }}><T>cleared</T></Box>}
                             {kind === "changed" && (
                                 <>
                                     <ChangeValue field={field} value={change.before} />
@@ -119,7 +120,7 @@ function CommentRow({ comment, ts }: { comment: IComment; ts: string }) {
                 <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
                     <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
                         <UserNameById hid={actor} />
-                        <Typography variant="caption" color="text.secondary">hat kommentiert · {relativeTime(ts)}</Typography>
+                        <Typography variant="caption" color="text.secondary"><T>commented</T> · {relativeTime(ts)}</Typography>
                     </Stack>
                     {comment.body ? <MarkdownRenderer>{String(comment.body)}</MarkdownRenderer> : null}
                 </CardContent>
@@ -143,7 +144,7 @@ function PluginRow({ source, values, ts }: { source?: ITimelineSource; values: I
                     <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap" sx={{ mb: 0.5 }}>
                         {source?.label && <Typography variant="body2" sx={{ fontWeight: 500 }}>{source.label}</Typography>}
                         {isValidHid(actor) && <>
-                            <Typography variant="body2" color="text.secondary">von</Typography>
+                            <Typography variant="body2" color="text.secondary"><T>by</T></Typography>
                             <UserAvatarById hid={actor} size={20} />
                             <UserNameById hid={actor} />
                         </>}

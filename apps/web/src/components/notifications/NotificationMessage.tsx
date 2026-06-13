@@ -8,8 +8,7 @@ import { closeNotificationAtom, hideNotificationAtom, removeNotificationAtom, ma
 import formatRelative from 'date-fns/formatRelative'
 import T, { useT } from "../translation/Translation";
 import { Box } from "@mui/system";
-import Axios from "axios";
-import Config from "../../Config";
+import { dismissServerNotification, markServerNotificationRead } from "./notificationsApi";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { getLabel } from "../../utils/helper";
 import useContentById from "../../utils/useContentById";
@@ -67,18 +66,14 @@ export default function NotificationMessage(props: Props) {
     // hide and closes the notification — for server-backed ones this also
     // dismisses them on the server (soft delete → cleared for the whole role).
     const close = () => {
-        if (serverId) {
-            Axios.delete(`${Config.backend_uri}/notifications/${serverId}`).catch(() => { /* best-effort */ });
-        }
+        if (serverId) dismissServerNotification(serverId);
         closeNotification(id);
     }
 
     // The per-item delete button removes the notification from the stack
     // entirely (not just moving it to history) and soft-deletes it server-side.
     const deleteSelf = () => {
-        if (serverId) {
-            Axios.delete(`${Config.backend_uri}/notifications/${serverId}`).catch(() => { /* best-effort */ });
-        }
+        if (serverId) dismissServerNotification(serverId);
         removeNotification(id);
     }
 
@@ -109,9 +104,7 @@ export default function NotificationMessage(props: Props) {
     // Mark read locally and (for server-backed) on the server.
     const markReadNow = React.useCallback(() => {
         if (!unread) return;
-        if (serverId) {
-            Axios.patch(`${Config.backend_uri}/notifications/${serverId}/read`, { read: true }).catch(() => { /* best-effort */ });
-        }
+        if (serverId) markServerNotificationRead(serverId);
         markRead(id);
     }, [unread, serverId, id, markRead]);
 
@@ -120,12 +113,6 @@ export default function NotificationMessage(props: Props) {
     const onMouseEnter = () => {
         if (variant === "toast") markReadNow();
     };
-
-    const onMouseLeave = (e: React.MouseEvent) => {
-        if (removeAfter === "hovered" && !hidden) {
-            hide();
-        }
-    }
 
     // Whether the notification deep-links somewhere (has a source content).
     const hasSource = !!source?.contentId;
@@ -170,7 +157,6 @@ export default function NotificationMessage(props: Props) {
                 severity={severity} 
                 onClose={removeAfter !== "action" && !hidden ? (e?: React.SyntheticEvent) => { e?.stopPropagation(); hide(); } : undefined}
                 onMouseEnter={onMouseEnter}
-                onMouseLeave={onMouseLeave}
                 onClick={onMessageClick}
                 sx={{
                     margin: 1,

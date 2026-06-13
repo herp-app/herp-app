@@ -1,12 +1,11 @@
 import { Button, Divider, Grow, Typography } from "@mui/material";
 import DeleteSweepIcon from "@mui/icons-material/DeleteSweep";
 import { Box } from "@mui/system";
-import Axios from "axios";
 import T from "../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
 import { clearAllNotificationsAtom, notificationsAtom } from "./NotificationContext";
 import NotificationMessage from "./NotificationMessage";
-import Config from "../../Config";
+import { dismissServerNotification } from "./notificationsApi";
 
 export default function NotificationHistory () {
     const notifications = useAtomValue(notificationsAtom);
@@ -20,9 +19,7 @@ export default function NotificationHistory () {
     // backend (role-wide), then the whole list is cleared locally.
     const handleDeleteAll = () => {
         notifications.forEach((n) => {
-            if (n.serverId) {
-                Axios.delete(`${Config.backend_uri}/notifications/${n.serverId}`).catch(() => { /* best-effort */ });
-            }
+            if (n.serverId) dismissServerNotification(n.serverId);
         });
         clearAll();
     };

@@ -33,10 +33,11 @@ export function actionIcon(action: VersionAction) {
     return <EditOutlined color="action" sx={sx} />;
 }
 
+/** Verb for a version action — an English translation key (rendered via <T>). */
 export function actionVerb(action: VersionAction): string {
-    if (action === "create") return "hat erstellt";
-    if (action === "delete") return "hat gelöscht";
-    return "hat geändert";
+    if (action === "create") return "created";
+    if (action === "delete") return "deleted";
+    return "changed";
 }
 
 /** Fixed-width rail gutter holding a marker centred on the line. The marker's

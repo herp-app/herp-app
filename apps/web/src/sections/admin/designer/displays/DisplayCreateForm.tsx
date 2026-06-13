@@ -12,6 +12,7 @@ import SectionHeader from "../../../../ui/section/SectionHeader";
 import useConfiguration from "../../../../utils/useConfiguration";
 import Axios from "axios";
 import Config from "../../../../Config";
+import { queryClient } from "../../../../Initializer";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
@@ -66,6 +67,8 @@ export default function DisplayCreateForm() {
                     };
                     try {
                         const newDisplay = await Axios.post<IValues>(`${Config.backend_uri}/displays`, displayToSave);
+                        // Refresh cached display lists (e.g. the per-entity overview).
+                        queryClient.invalidateQueries({ predicate: (q) => String(q.queryKey?.[0] ?? "").startsWith("/displays") });
 
                         if (newDisplay?.data?._hid) {
                             // Pass the new display as `item` so useTabNavigate sets the contentId

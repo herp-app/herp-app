@@ -2,9 +2,8 @@ import { IconButton, Badge, Popover } from "@mui/material";
 import NotificationsIcon from '@mui/icons-material/Notifications';
 import React from "react";
 import { useAtomValue, useSetAtom } from "jotai";
-import Axios from "axios";
-import Config from "../../Config";
 import { markAllReadAtom, notificationsAtom } from "./NotificationContext";
+import { markServerNotificationRead } from "./notificationsApi";
 import NotificationHistory from "./NotificationHistory";
 import NotificationSync from "./NotificationSync";
 
@@ -23,9 +22,7 @@ export default function NotificationBell () {
       // Closing the bell counts as "seen" — mark all read (sync the
       // server-backed ones) so the unread dots and the badge clear.
       notifications.forEach((n) => {
-        if (n.serverId && !n.read) {
-          Axios.patch(`${Config.backend_uri}/notifications/${n.serverId}/read`, { read: true }).catch(() => { /* best-effort */ });
-        }
+        if (n.serverId && !n.read) markServerNotificationRead(n.serverId);
       });
       markAllRead();
     };
