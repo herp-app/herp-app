@@ -2,20 +2,16 @@ import type { IValues } from "../system/fields/BaseCollection.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
 import PermissionService from "../system/permissions/PermissionService.js";
-import ContentService from "../system/content/ContentService.js";
+import PermissionError from "../system/permissions/PermissionError.js";
 import VersionService from "../system/versions/VersionService.js";
 import type { IVersion } from "../system/versions/VersionService.js";
 import User from "../system/user/User.js";
-import type Role from "../system/user/Role.js";
+import ModulePermissionResolver from "./ModulePermissionResolver.js";
 
 /**
- * Version permissions form their own hierarchy, mirroring Content:
- *   - Version                       → all versions
- *   - Version__<bundle>             → all versions of a bundle
- *   - Version__<bundle>__<entity>   → versions of one entity only
- * with two actions: `read` (change history) and `reconstruct` (full
- * point-in-time snapshot). PermissionChecker matches a role's schema as a
- * regex against the needed one, so a grant on a parent level covers children.
+ * Version permissions form their own hierarchy, mirroring Content (see
+ * {@link ModulePermissionResolver}), with two actions: `read` (change history)
+ * and `reconstruct` (full point-in-time snapshot).
  */
 const VERSION_ROOT = "Version";
 const VERSION_ACTIONS = ["read", "reconstruct"] as const;
@@ -28,29 +24,11 @@ type VersionAction = typeof VERSION_ACTIONS[number];
  * the caller may read it (per-result), and `reconstruct` checks the specific
  * content's permission.
  */
-class VersionResolver {
+class VersionResolver extends ModulePermissionResolver<VersionAction> {
     private static instance: VersionResolver;
 
     private constructor() {
-        const permissionService = PermissionService.getInstance();
-        const register = (schema: string, label: string) => {
-            permissionService.register(permissionService.createPermission({
-                label, type: "allow", schema, actions: [...VERSION_ACTIONS],
-            }));
-        };
-
-        register(VERSION_ROOT, "Version permissions for all content");
-        const bundles = new Set<string>();
-        for (const schema of ContentService.getInstance().getContentSchemas()) {
-            bundles.add(schema.bundle);
-            register(
-                `${VERSION_ROOT}__${schema.bundle}__${schema.entity}`,
-                `Version permissions for {{t(${schema.entity}}} of bundle {{t(${schema.bundle}}}`,
-            );
-        }
-        for (const bundle of bundles) {
-            register(`${VERSION_ROOT}__${bundle}`, `Version permissions for bundle {{t(${bundle}}}`);
-        }
+        super(VERSION_ROOT, VERSION_ACTIONS);
     }
 
     public static getInstance(): VersionResolver {
@@ -58,19 +36,6 @@ class VersionResolver {
             VersionResolver.instance = new VersionResolver();
         }
         return VersionResolver.instance;
-    }
-
-    /** The Version permission schema for a content hid, e.g. `Version__his__order`. */
-    private _versionSchemaFor(contentHid: string): string {
-        return `${VERSION_ROOT}__${contentHid.split(".")[0].replace(/^Content__/, "")}`;
-    }
-
-    /** Non-throwing permission check (for per-result filtering). */
-    private _can(roles: Role[], schema: string, action: VersionAction): boolean {
-        return Boolean(PermissionService.getInstance().permission(
-            PermissionService.getInstance().createPermission({ label: `${schema}:${action}`, type: "allow", schema, actions: [action] }),
-            roles,
-        ).hasAccess());
     }
 
     /**
@@ -81,7 +46,7 @@ class VersionResolver {
     public async list(args: { user: User; filter?: IFilter }): Promise<IListResponse<IVersion>> {
         const roles = await args.user.getRoles();
         const versions = await VersionService.getInstance().list((args.filter?.fields ?? {}) as IValues);
-        const data = versions.filter((v) => this._can(roles, this._versionSchemaFor(String(v.parent ?? "")), "read"));
+        const data = versions.filter((v) => this.can(roles, String(v.parent ?? ""), "read"));
         return { data, length: data.length };
     }
 
@@ -91,10 +56,9 @@ class VersionResolver {
      */
     public async reconstruct(args: { user: User; parentHid: string; versionHid?: string }): Promise<IValues | undefined> {
         const roles = await args.user.getRoles();
-        if (!this._can(roles, this._versionSchemaFor(args.parentHid), "reconstruct")) {
-            const { default: PermissionError } = await import("../system/permissions/PermissionError.js");
+        if (!this.can(roles, args.parentHid, "reconstruct")) {
             throw new PermissionError(PermissionService.getInstance().createPermission({
-                label: "reconstruct", type: "allow", schema: this._versionSchemaFor(args.parentHid), actions: ["reconstruct"],
+                label: "reconstruct", type: "allow", schema: this.schemaFor(args.parentHid), actions: ["reconstruct"],
             }));
         }
         return VersionService.getInstance().reconstruct(args.parentHid, args.versionHid);
