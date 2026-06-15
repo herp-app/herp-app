@@ -1,6 +1,7 @@
 import type { HerpId, IValues } from "./general.js";
 import type { IBundle } from "./IBundle.js";
 import type { ISchema } from "./ISchema.js";
+import type { ISchemaSearchConfig } from "./ISearch.js";
 
 export interface IEntity extends IValues {
     _hid: HerpId;
@@ -20,4 +21,7 @@ export interface IEntity extends IValues {
      *  registered for the entity is used. Stored as a hid. */
     defaultMenu?: string;
     defaultDisplay?: string;
+    /** Search indexing for this entity's content. `enabled` opts the whole type
+     *  in; absent = not indexed. See {@link ISchemaSearchConfig}. */
+    search?: ISchemaSearchConfig;
 }

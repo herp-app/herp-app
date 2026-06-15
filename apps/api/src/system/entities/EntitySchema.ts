@@ -5,6 +5,7 @@ import FieldService from "../fields/FieldService.js";
 import Schema from "../schemas/Schema.js";
 import Entity from "./Entity.js";
 import FieldReference from "../fields/fields/FieldReference.js";
+import FieldDocument from "../fields/fields/FieldDocument.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -54,6 +55,44 @@ export default class EntitySchema extends Schema {
             description: "Display used for a document of this entity when no default menu is set",
             optional: true,
             reference: { type: "Display" },
+        }));
+
+        // Search indexing configuration for this entity's content. `enabled`
+        // opts the whole type into the search index; once enabled, fields follow
+        // the opt-out model declared per field. Mirrors ISchemaSearchConfig.
+        this.setField("search", new FieldDocument({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "document",
+            name: "search",
+            label: "Search",
+            description: "Search indexing configuration for this entity's content",
+            optional: true,
+            fields: {
+                enabled: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "enabled", label: "Enabled", description: "Index this entity's content", optional: true },
+                populateByLevel: { type: "field", bundle: BUNDLE, fieldType: "number", name: "populateByLevel", label: "Populate by level", description: "Reference levels resolved into the index document (default 1)", optional: true },
+                populateByPath: {
+                    type: "field", bundle: BUNDLE, fieldType: "multiple", name: "populateByPath", label: "Populate by path", description: "Additional reference paths resolved into the index document", optional: true,
+                    items: { type: "field", bundle: BUNDLE, fieldType: "string", name: "items", label: "Path" },
+                },
+                // Per-field-path indexing overrides. Paths not listed are indexed
+                // with defaults; list a path to tune or exclude it. Mirrors IFieldSearchConfig.
+                fields: {
+                    type: "field", bundle: BUNDLE, fieldType: "multiple", name: "fields", label: "Field overrides", description: "Per-field-path search indexing overrides", optional: true,
+                    items: {
+                        type: "field", bundle: BUNDLE, fieldType: "document", name: "items", label: "Field",
+                        fields: {
+                            path: { type: "field", bundle: BUNDLE, fieldType: "string", name: "path", label: "Path", description: "Field path within the entity (dot notation)" },
+                            indexed: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "indexed", label: "Indexed", description: "Set off to exclude this path", optional: true },
+                            searchable: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "searchable", label: "Searchable", optional: true },
+                            filterable: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "filterable", label: "Filterable", optional: true },
+                            sortable: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "sortable", label: "Sortable", optional: true },
+                            boost: { type: "field", bundle: BUNDLE, fieldType: "number", name: "boost", label: "Boost", description: "Ranking weight", optional: true },
+                            as: { type: "field", bundle: BUNDLE, fieldType: "enumeration", name: "as", label: "Match mode", optional: true, items: { exact: "Exact", fulltext: "Full-text", autocomplete: "Autocomplete" } },
+                        },
+                    },
+                },
+            },
         }));
     }
 
