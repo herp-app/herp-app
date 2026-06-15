@@ -1,4 +1,4 @@
-import { buildIndexSchema, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
+import { buildIndexSchema, excludedPaths, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
 
 describe("searchDocument helpers", () => {
     describe("naming", () => {
@@ -16,6 +16,22 @@ describe("searchDocument helpers", () => {
         it("returns undefined for non-content hids", () => {
             expect(parseContentHid("Entity__system.507f1f77bcf86cd799439011")).toBeUndefined();
             expect(parseContentHid("Content__system")).toBeUndefined();
+        });
+    });
+
+    describe("excludedPaths", () => {
+        it("excludes audit references by default", () => {
+            expect(excludedPaths(undefined)).toEqual(["createdBy", "updatedBy"]);
+        });
+        it("adds indexed:false paths and de-duplicates", () => {
+            expect(excludedPaths({
+                enabled: true,
+                fields: [
+                    { path: "secret", indexed: false },
+                    { path: "createdBy", indexed: false },
+                    { path: "title", searchable: true },
+                ],
+            })).toEqual(["createdBy", "updatedBy", "secret"]);
         });
     });
 

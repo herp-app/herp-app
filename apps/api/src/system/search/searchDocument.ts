@@ -4,9 +4,26 @@ import type BaseCollection from "../fields/BaseCollection.js";
 import type { SearchDocument, SearchIndexSchema } from "./SearchEngine.js";
 import { populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
 
+/**
+ * Reference fields excluded from population by default. The audit fields point
+ * to users whose (temporary) base64 avatar blobs would bloat every document.
+ * They are kept out of the index entirely.
+ */
+const DEFAULT_EXCLUDE_PATHS = ["createdBy", "updatedBy"];
+
 /** Meilisearch index name for a content type, e.g. `content__system__products`. */
 export function indexNameFor(bundle: string, entity: string): string {
     return `content__${bundle}__${entity}`;
+}
+
+/**
+ * Paths excluded from the index document: the default audit references plus any
+ * `indexed: false` entry in the entity's search config. These are neither
+ * populated (avoids pulling heavy referenced data) nor kept in the document.
+ */
+export function excludedPaths(search: ISchemaSearchConfig | undefined): string[] {
+    const optedOut = (search?.fields ?? []).filter((f) => f.indexed === false).map((f) => f.path);
+    return _.uniq([...DEFAULT_EXCLUDE_PATHS, ...optedOut]);
 }
 
 /** The `_type` carried on each indexed document, e.g. `system__products`. */
@@ -59,13 +76,23 @@ export async function buildSearchDocument(
     type: string,
 ): Promise<SearchDocument> {
     const level = search?.populateByLevel ?? 1;
-    const values = await populateByLevel({ maxLevel: level, data: content });
+    const exclude = excludedPaths(search);
+    const values = await populateByLevel({
+        maxLevel: level,
+        data: content,
+        exclude: exclude.map((p) => p.split(".")),
+    });
 
     if (search?.populateByPath?.length) {
         const byPath = await populateByPath({ populate: search.populateByPath, data: content });
         for (const path of search.populateByPath) {
             _.set(values as object, path, _.get(byPath, path));
         }
+    }
+
+    // Drop excluded paths entirely — they must not appear in the index document.
+    for (const path of exclude) {
+        _.unset(values as object, path);
     }
 
     const doc: SearchDocument = {
