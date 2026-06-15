@@ -230,16 +230,22 @@ class ContentResolver {
         limit?: number;
         highlight?: Array<string>;
         facets?: Array<string>;
-    }): Promise<SearchResult> {
+    }): Promise<SearchResult & { displays?: Record<string, string> }> {
         const roles = await args.user.getRoles();
         const targets = args.types?.length ? args.types.map(this._parseTypeKey) : this._allSearchEnabledTypes();
 
         const typeQueries: SearchTypeQuery[] = [];
+        const displays: Record<string, string> = {};
         for (const target of targets) {
             if (!target) {
                 continue;
             }
             const { bundle, entity } = target;
+            const search = EntityService.getInstance().getEntityByName(bundle, entity)?.values.search as ISchemaSearchConfig | undefined;
+            const resultDisplay = search?.resultDisplay;
+            if (resultDisplay) {
+                displays[`${bundle}__${entity}`] = String(resultDisplay);
+            }
             const permissionRead = PermissionService.getInstance().createPermission({
                 label: `Read Content {{t(${entity}}}`,
                 type: "allow",
@@ -266,7 +272,7 @@ class ContentResolver {
             typeQueries.push({ bundle, entity, filter: filter as unknown as SearchTypeQuery["filter"] });
         }
 
-        return SearchService.getInstance().search(typeQueries, {
+        const result = await SearchService.getInstance().search(typeQueries, {
             q: args.q,
             sort: args.sort,
             page: args.page,
@@ -274,6 +280,7 @@ class ContentResolver {
             highlight: args.highlight,
             facets: args.facets,
         });
+        return Object.keys(displays).length > 0 ? { ...result, displays } : result;
     }
 
     /** Parse a `bundle/entity` type key. */

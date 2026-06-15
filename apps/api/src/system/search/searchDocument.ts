@@ -100,8 +100,33 @@ export async function buildSearchDocument(
         _hid: String(values._hid),
         _type: type,
     };
-    if (values.tenant !== undefined && values.tenant !== null) {
-        doc._tenant = String(values.tenant);
+
+    // Tenant is a scoping reference, not search content. Collapse it to its hid
+    // (it would otherwise be inlined as a full object — bloating the doc and
+    // breaking the `tenant`/`_tenant` equality filter the resolver applies).
+    const tenantHid = hidOf(values.tenant);
+    if (tenantHid) {
+        doc.tenant = tenantHid;
+        doc._tenant = tenantHid;
+    } else {
+        delete (doc as Record<string, unknown>).tenant;
     }
     return doc;
+}
+
+/** Extract a hid string from a value that may be a hid string or a populated object. */
+function hidOf(value: unknown): string | undefined {
+    if (typeof value === "string") {
+        return value;
+    }
+    if (value && typeof value === "object") {
+        const inner = (value as { _hid?: unknown })._hid;
+        if (typeof inner === "string") {
+            return inner;
+        }
+        if (inner && typeof inner === "object") {
+            return hidOf(inner);
+        }
+    }
+    return undefined;
 }

@@ -92,6 +92,13 @@ export default class EntitySchema extends Schema {
                         },
                     },
                 },
+                // Display used to render a search-result row for this type. When
+                // unset, the UI falls back to an auto-detected label.
+                resultDisplay: {
+                    type: "field", bundle: BUNDLE, fieldType: "reference", name: "resultDisplay", label: "Result display",
+                    description: "Display used to render a search-result row", optional: true,
+                    reference: { type: "Display" },
+                },
             },
         }));
     }

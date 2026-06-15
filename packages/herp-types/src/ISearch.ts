@@ -49,4 +49,10 @@ export interface ISchemaSearchConfig {
      * defaults; list a path to tune or exclude it.
      */
     fields?: IFieldSearchConfig[];
+    /**
+     * Optional Display (hid) used to render a search-result row for this type.
+     * When set, the UI renders each hit through this (compact) display instead
+     * of an auto-detected label.
+     */
+    resultDisplay?: string;
 }
