@@ -1,0 +1,86 @@
+import type { IFilter } from "herp-types";
+
+/**
+ * Index definition the engine needs to set up an index: which attributes are
+ * full-text searchable, filterable and sortable. Attribute names may be nested
+ * paths (dot notation, e.g. `customer.name`) when reference subdocs are inlined.
+ */
+export interface SearchIndexSchema {
+    searchableAttributes?: string[];
+    filterableAttributes?: string[];
+    sortableAttributes?: string[];
+}
+
+export interface SearchSort {
+    field: string;
+    dir: "asc" | "desc";
+}
+
+/**
+ * A search request, expressed in herp domain terms (the existing {@link IFilter}
+ * AST, not an engine DSL). The engine adapter decides what it can express and
+ * throws on anything it cannot translate.
+ */
+export interface SearchQuery {
+    /** Free-text query. */
+    q?: string;
+    /** Structured filter (existing AST). */
+    filter?: IFilter;
+    sort?: SearchSort[];
+    /** 1-based page number. Default 1. */
+    page?: number;
+    /** Page size. Default 20. */
+    limit?: number;
+    /** Attribute paths to return highlighted snippets for. */
+    highlight?: string[];
+    /** Attribute paths to compute facet counts for. */
+    facets?: string[];
+}
+
+export interface SearchHit {
+    _hid: string;
+    _type: string;
+    _highlight?: Record<string, string>;
+    _facetSnippets?: Record<string, string>;
+}
+
+export interface SearchResult {
+    hits: SearchHit[];
+    total: number;
+    /** 1-based page number echoed back. */
+    page: number;
+    facets?: Record<string, Record<string, number>>;
+}
+
+/**
+ * A document as stored in the index: identity plus the (possibly
+ * reference-inlined) entity field values.
+ *
+ * No denormalized access control. Read permissions are enforced live at query
+ * time — `ContentResolver.search` merges the user's current permission
+ * read-filter (an IFilter over field values) into the query, and hydration runs
+ * through the Provider, which applies field-level masking. `_tenant` is kept as
+ * a normalized filterable attribute (Decision 6).
+ */
+export interface SearchDocument {
+    _hid: string;
+    _type: string;
+    _tenant?: string;
+    [key: string]: unknown;
+}
+
+/**
+ * The persistence-independent search engine contract. Shaped around herp domain
+ * needs (FilterAST, schema flags), not engine-feature parity. Two implementations
+ * exist: {@link MeilisearchAdapter} (production) and an in-memory adapter (tests,
+ * port discipline).
+ */
+export interface SearchEngine {
+    defineIndex(name: string, schema: SearchIndexSchema): Promise<void>;
+    dropIndex(name: string): Promise<void>;
+
+    upsert(name: string, docs: SearchDocument[]): Promise<void>;
+    delete(name: string, hids: string[]): Promise<void>;
+
+    search(name: string | string[], query: SearchQuery): Promise<SearchResult>;
+}
