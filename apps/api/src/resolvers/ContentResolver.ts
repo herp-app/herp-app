@@ -6,6 +6,7 @@ import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
+import PermissionChecker from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import ContentSchema from "../system/content/ContentSchema.js";
@@ -19,6 +20,11 @@ import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
+import EntityService from "../system/entities/EntityService.js";
+import SearchService from "../system/search/SearchService.js";
+import type { SearchTypeQuery } from "../system/search/SearchService.js";
+import type { SearchResult, SearchSort } from "../system/search/SearchEngine.js";
+import type { ISchemaSearchConfig } from "herp-types";
 
 /**
  * Service singleton to work with contents
@@ -199,6 +205,100 @@ class ContentResolver {
             data: outputs,
             length: contentList.length,
         };
+    }
+
+
+    /**
+     * Full-text + filter search across one or more content types via the search
+     * engine. Returns ranked `_hid` candidates only — hydration is a separate
+     * call through this resolver (which applies field-level masking).
+     *
+     * Permissions are applied live, per type: a type the user cannot read is
+     * skipped (`hasAccess()` gate); its read-filter (`getFilter()`) plus the
+     * tenant filter are merged with the caller filter into that type's query.
+     * No denormalized `_acl`, so permission changes take effect immediately.
+     */
+    public async search(args: {
+        user: User;
+        tenant?: string;
+        q?: string;
+        /** Content types as `bundle/entity`; omit to search all search-enabled types. */
+        types?: Array<string>;
+        filter?: IFilter;
+        sort?: SearchSort[];
+        page?: number;
+        limit?: number;
+        highlight?: Array<string>;
+        facets?: Array<string>;
+    }): Promise<SearchResult> {
+        const roles = await args.user.getRoles();
+        const targets = args.types?.length ? args.types.map(this._parseTypeKey) : this._allSearchEnabledTypes();
+
+        const typeQueries: SearchTypeQuery[] = [];
+        for (const target of targets) {
+            if (!target) {
+                continue;
+            }
+            const { bundle, entity } = target;
+            const permissionRead = PermissionService.getInstance().createPermission({
+                label: `Read Content {{t(${entity}}}`,
+                type: "allow",
+                schema: `Content__${bundle}__${entity}`,
+                actions: ["read"],
+            });
+            // Use the checker directly (not PermissionService.checkPermission,
+            // which throws on no access): a type the user cannot read is silently
+            // skipped so a cross-type search never leaks which types exist.
+            const checker = new PermissionChecker(permissionRead, roles);
+            if (!checker.hasAccess()) {
+                continue;
+            }
+
+            const isTenantsEntity = bundle === "system" && entity === "tenants";
+            const tenantAddition = (args.tenant && !isTenantsEntity) ? { tenant: { $eq: args.tenant } } : {};
+            const filter = {
+                fields: {
+                    ...tenantAddition,
+                    ...(args.filter?.fields ?? {}),
+                    ...checker.getFilter().fields,
+                },
+            };
+            typeQueries.push({ bundle, entity, filter: filter as unknown as SearchTypeQuery["filter"] });
+        }
+
+        return SearchService.getInstance().search(typeQueries, {
+            q: args.q,
+            sort: args.sort,
+            page: args.page,
+            limit: args.limit,
+            highlight: args.highlight,
+            facets: args.facets,
+        });
+    }
+
+    /** Parse a `bundle/entity` type key. */
+    private _parseTypeKey(key: string): { bundle: string; entity: string } | undefined {
+        const [bundle, entity] = key.split("/");
+        return bundle && entity ? { bundle, entity } : undefined;
+    }
+
+    /** All search-enabled content types, as `{ bundle, entity }` (bundle names). */
+    private _allSearchEnabledTypes(): Array<{ bundle: string; entity: string }> {
+        const types: Array<{ bundle: string; entity: string }> = [];
+        for (const entity of EntityService.getInstance().getEntities().data) {
+            const search = entity.values.search as ISchemaSearchConfig | undefined;
+            if (!search?.enabled) {
+                continue;
+            }
+            const bundleId = String(entity.bundle);
+            const bundle = bundleId.startsWith("Bundle.")
+                ? BundleService.getInstance().getBundleById(bundleId)?.name
+                : bundleId;
+            if (bundle) {
+                types.push({ bundle, entity: entity.name });
+            }
+        }
+        return types;
     }
 
 

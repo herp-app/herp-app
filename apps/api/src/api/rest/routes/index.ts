@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { routeBundles } from "./bundles.js";
 import { routeContent } from "./content.js";
+import { routeContentSearch } from "./contentSearch.js";
 import { routeEntities } from "./entities.js";
 import { routeInstall } from "./install.js";
 import { routeUsers } from "./users.js";
@@ -37,6 +38,7 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeFieldWidgets(fastify);
     routeEntities(fastify);
     routeContent(fastify);
+    routeContentSearch(fastify);
     routeTranslations(fastify);
     routePersonas(fastify);
     routeMenus(fastify);

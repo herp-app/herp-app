@@ -1,0 +1,89 @@
+import SearchService from "./SearchService.js";
+import { setSearchEngine } from "./SearchEngineFactory.js";
+import { indexNameFor } from "./searchDocument.js";
+import { UnsupportedSearchFilterError } from "../../adapters/search/MeilisearchAdapter.js";
+import type { SearchEngine, SearchQuery, SearchResult } from "./SearchEngine.js";
+
+class FakeEngine implements SearchEngine {
+    public readonly calls: Array<{ name: string | string[]; query: SearchQuery }> = [];
+    constructor(private readonly responses: Record<string, SearchResult | Error>) {}
+    async defineIndex(): Promise<void> {}
+    async dropIndex(): Promise<void> {}
+    async upsert(): Promise<void> {}
+    async delete(): Promise<void> {}
+    async health(): Promise<boolean> { return true; }
+    async search(name: string | string[], query: SearchQuery): Promise<SearchResult> {
+        this.calls.push({ name, query });
+        const r = this.responses[name as string];
+        if (r instanceof Error) {
+            throw r;
+        }
+        return r ?? { hits: [], total: 0, page: query.page ?? 1 };
+    }
+}
+
+afterEach(() => setSearchEngine(undefined));
+
+const hit = (h: string, t: string) => ({ _hid: h, _type: t });
+
+describe("SearchService", () => {
+    it("passes a single type through with its filter", async () => {
+        const engine = new FakeEngine({
+            [indexNameFor("crm", "customer")]: { hits: [hit("Content__crm__customer.1", "crm__customer")], total: 1, page: 1 },
+        });
+        setSearchEngine(engine);
+        const res = await SearchService.getInstance().search(
+            [{ bundle: "crm", entity: "customer", filter: { fields: { status: { $eq: "active" } } } as any }],
+            { q: "acme", page: 1, limit: 10 },
+        );
+        expect(res.total).toBe(1);
+        expect(engine.calls[0].name).toBe("content__crm__customer");
+        expect(engine.calls[0].query.filter).toEqual({ fields: { status: { $eq: "active" } } });
+        expect(engine.calls[0].query.q).toBe("acme");
+    });
+
+    it("merges hits, totals and facets across types", async () => {
+        const engine = new FakeEngine({
+            [indexNameFor("crm", "customer")]: { hits: [hit("Content__crm__customer.1", "crm__customer")], total: 3, page: 1, facets: { city: { Berlin: 2 } } },
+            [indexNameFor("sales", "order")]: { hits: [hit("Content__sales__order.7", "sales__order")], total: 5, page: 1, facets: { city: { Berlin: 1, Munich: 4 } } },
+        });
+        setSearchEngine(engine);
+        const res = await SearchService.getInstance().search(
+            [{ bundle: "crm", entity: "customer" }, { bundle: "sales", entity: "order" }],
+            {},
+        );
+        expect(res.hits.map((h) => h._hid)).toEqual(["Content__crm__customer.1", "Content__sales__order.7"]);
+        expect(res.total).toBe(8);
+        expect(res.facets).toEqual({ city: { Berlin: 3, Munich: 4 } });
+    });
+
+    it("keeps the search alive when one type errors (non-filter error)", async () => {
+        const engine = new FakeEngine({
+            [indexNameFor("crm", "customer")]: { hits: [hit("Content__crm__customer.1", "crm__customer")], total: 1, page: 1 },
+            [indexNameFor("sales", "order")]: new Error("index not found"),
+        });
+        setSearchEngine(engine);
+        const res = await SearchService.getInstance().search(
+            [{ bundle: "crm", entity: "customer" }, { bundle: "sales", entity: "order" }],
+            {},
+        );
+        expect(res.total).toBe(1);
+        expect(res.hits).toHaveLength(1);
+    });
+
+    it("propagates an unsupported-filter error", async () => {
+        const engine = new FakeEngine({
+            [indexNameFor("crm", "customer")]: new UnsupportedSearchFilterError("$regex not supported"),
+        });
+        setSearchEngine(engine);
+        await expect(
+            SearchService.getInstance().search([{ bundle: "crm", entity: "customer" }], {}),
+        ).rejects.toThrow(UnsupportedSearchFilterError);
+    });
+
+    it("returns empty for no types", async () => {
+        setSearchEngine(new FakeEngine({}));
+        const res = await SearchService.getInstance().search([], { page: 2 });
+        expect(res).toEqual({ hits: [], total: 0, page: 2 });
+    });
+});
