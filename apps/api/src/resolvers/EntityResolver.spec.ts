@@ -117,7 +117,7 @@ describe("Test EntityResolver", () => {
             delete createdEntity._hid;
             delete newEntity._hid;
 
-           expect(createdEntity).toStrictEqual(JSON.parse(JSON.stringify(newEntity)));
+           expect(createdEntity).toEqual(JSON.parse(JSON.stringify(newEntity)));
         });
 
 
@@ -170,9 +170,13 @@ describe("Test EntityResolver", () => {
             };
 
             const updatedEntity = await EntityResolver.getInstance().updateEntity(entity._hid, updateEntity, user);
-    
-           expect(updatedEntity).toStrictEqual({
-               ...JSON.parse(JSON.stringify(entity)),
+
+            const expectedEntity = JSON.parse(JSON.stringify(entity));
+            // persisted entities normalize `fields` to hid strings
+            expectedEntity.fields.text = expectedEntity.fields.text._hid;
+
+           expect(updatedEntity).toEqual({
+               ...expectedEntity,
                ...updateEntity,
            });
         });

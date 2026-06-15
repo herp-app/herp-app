@@ -1,8 +1,11 @@
+import { Mocked, vi } from 'vitest';
 import { render } from '../../../test/util/test-utils';
 import Axios from 'axios';
 import T, {t, TranslationLoader} from './Translation';
 
-const axiosMock: jest.Mocked<typeof Axios> = Axios as any;
+vi.mock('axios');
+
+const axiosMock: Mocked<typeof Axios> = Axios as any;
 
 describe("<TranslationLoader> <T> t()", () => {
 
@@ -21,8 +24,8 @@ describe("<TranslationLoader> <T> t()", () => {
 
         axiosMock.post.mockImplementation(async (url, data, config) => { return data});
 
-        // @ts-ignore
-        t.mockRestore();
+        // @ts-ignore - defensive no-op when t was spied on in a prior test
+        if (typeof (t as any).mockRestore === 'function') (t as any).mockRestore();
     });
 
 
@@ -31,8 +34,8 @@ describe("<TranslationLoader> <T> t()", () => {
     });
 
     it("load translations from backend", async () => {
-        // @ts-ignore
-        TranslationLoader.mockRestore();
+        // @ts-ignore - defensive no-op when TranslationLoader was spied on in a prior test
+        if (typeof (TranslationLoader as any).mockRestore === 'function') (TranslationLoader as any).mockRestore();
 
         const {findByText} = render(
             <TranslationLoader>

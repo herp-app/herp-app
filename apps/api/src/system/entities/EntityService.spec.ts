@@ -8,6 +8,7 @@ import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import FilterService from "../filters/FilterService.js";
 import EntitySchema from "./EntitySchema.js";
+import ContentService from "../content/ContentService.js";
 
 // @ts-ignore 
 const entityServiceInstance = EntityService.getInstance = jest.fn().mockImplementation(() => { return new EntityService(); });
@@ -30,6 +31,7 @@ describe("Entity Service Tests", () => {
     beforeAll(async () => {
         await test.beforeAll();
         test.spy(SystemConfigurationService.getInstance() , "getConfigurationsByType");
+        jest.spyOn(ContentService.prototype, "refreshSchema").mockResolvedValue(undefined);
     });
 
     beforeEach(() => {

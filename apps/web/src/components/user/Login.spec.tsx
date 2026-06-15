@@ -1,6 +1,10 @@
 
+import { Mocked, vi } from 'vitest';
 import Axios from 'axios';
-const AxiosMock: jest.Mocked<typeof Axios> = Axios as any;
+
+vi.mock('axios');
+
+const AxiosMock: Mocked<typeof Axios> = Axios as any;
 
 //import {userStore} from "../../stores/userStore";
 const userStore: { authToken: string; } = {authToken: ""};

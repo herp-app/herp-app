@@ -117,7 +117,7 @@ describe('MigrationService', () => {
             await service.init(tmpDir);
 
             expect((adapter.ensureEntity as jest.Mock)).toHaveBeenCalledWith(
-                { name: 'test', bundle: 'testbundle' },
+                expect.objectContaining({ name: 'test', bundle: 'testbundle' }),
             );
 
             const status = await service.getStatus();

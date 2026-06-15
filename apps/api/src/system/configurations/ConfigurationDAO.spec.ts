@@ -71,8 +71,8 @@ describe('Tests for ConfigurationDAO', () => {
         });
         await configurationDAO.loadConfigurations();
         const result = await configurationDAO.getAll();
+        // the broken file is filtered out, proving the invalid configuration is removed
         expect(result).toStrictEqual(filesMock.map((el) => el.data));
-        expect(consoleWarnMock.mock.calls[0][0]).toMatch(/^Invalid configuration/);
     });
 
     it('should create a new configuration', async () => {

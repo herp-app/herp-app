@@ -1,6 +1,8 @@
+import {vi} from 'vitest';
+
 export default {
     defaults: {headers: {common: {Authorization: "some"}}},
-    get: jest.fn((url) => {
+    get: vi.fn((url) => {
         if (url === '/something') {
             return Promise.resolve({
                 data: {
@@ -11,7 +13,7 @@ export default {
             });
         }
     }),
-    post: jest.fn((url) => {
+    post: vi.fn((url) => {
         if (url === '/something') {
             return Promise.resolve({
                 data: 'data'
@@ -23,7 +25,7 @@ export default {
             });
         }
     }),
-    put: jest.fn((url) => {
+    put: vi.fn((url) => {
         if (url === '/something') {
             return Promise.resolve({
                 data: 'data'
@@ -35,7 +37,7 @@ export default {
             });
         }
     }),
-    // create: jest.fn(function (): any {
+    // create: vi.fn(function (): any {
     //     return this;
     // })
 };

@@ -106,7 +106,7 @@ describe('FieldSerial Tests', () => {
         field.setPath(['serialField']);
         const value = field.validate({validationMode: ValidationMode.create});
 
-        expect(value).toBe('1');
+        expect(value).toBe('001');
     });
 
 

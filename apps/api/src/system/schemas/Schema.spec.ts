@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import _ from "lodash";
 import type { IValues } from "../fields/BaseCollection.js";
 import type { IFieldBoolean } from "../fields/fields/FieldBoolean.js";
 
@@ -55,10 +56,8 @@ describe("Schema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(BaseCollection);
-        expect(data.values).toEqual({
-            _hid: "BaseCollection.60225da27a5b7d4bff0bf776",
-            ...values
-        });
+        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(_.omit(data.values, "_hid")).toEqual(values);
     });
 
 

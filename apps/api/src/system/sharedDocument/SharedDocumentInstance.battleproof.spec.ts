@@ -802,16 +802,13 @@ describe("SharedDocument Battle Proof Tests", () => {
 
             const docBefore = sharedDocument.document;
 
-            // Patch nach leave - _main ist undefined, sollte nicht crashen
-            // SharedDocumentUser.patch() prüft this._version !== this._main.version
-            // aber nach leave ist _main undefined -> TypeError
-            expect(() => {
-                user1Doc.patch({
-                    fromVersion: 0,
-                    toVersion: 1,
-                    operations: [{ op: "replace", path: "/quantity", value: 99 }],
-                });
-            }).toThrow();
+            // Patch nach leave - der User ist nicht mehr Teil des Dokuments,
+            // daher wird der Patch abgelehnt ("rejected") statt zu crashen.
+            expect(user1Doc.patch({
+                fromVersion: 0,
+                toVersion: 1,
+                operations: [{ op: "replace", path: "/quantity", value: 99 }],
+            })).toBe("rejected");
 
             expect(sharedDocument.document).toEqual(docBefore);
         });

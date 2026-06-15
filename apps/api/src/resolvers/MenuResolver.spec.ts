@@ -168,8 +168,17 @@ describe("Test MenuResolver", () => {
             };
     
             const createdMenu = await MenuResolver.getInstance().createMenu(newMenu, user);
-    
-           expect(allReferenceValuesToString(createdMenu)).toMatchObject({...newMenu, action: { link: JSON.parse(JSON.stringify(entity))}});
+
+            // persisted entities normalize `fields` to hid strings
+            const expectedLink = JSON.parse(JSON.stringify(entity));
+            for (const fieldName of Object.keys(expectedLink.fields)) {
+                const field = expectedLink.fields[fieldName];
+                if (field && typeof field === "object" && field._hid) {
+                    expectedLink.fields[fieldName] = field._hid;
+                }
+            }
+
+           expect(allReferenceValuesToString(createdMenu)).toMatchObject({...newMenu, action: { link: expectedLink }});
         });
 
 

@@ -140,17 +140,17 @@ describe("FieldWidget Service Tests", () => {
     });
 
 
-    it("should not create an existing fieldWidget", async () => {
+    it("should return the existing fieldWidget when creating a duplicate", async () => {
         const fieldWidgetService = FieldWidgetService.getInstance();
         await fieldWidgetService.init();
 
-        expect.assertions(1);
+        const existing = fieldWidgetService.getFieldWidgets().data[0];
 
-        try {
-            await fieldWidgetService.createFieldWidget(widget1);
-        } catch (e) {
-            expect(e instanceof Error).toBeTruthy();
-        }
+        // createFieldWidget is idempotent (create-or-update on name+bundle)
+        const result = await fieldWidgetService.createFieldWidget(widget1);
+
+        expect(result._hid.toString()).toBe(existing._hid.toString());
+        expect(fieldWidgetService.getFieldWidgets().data).toHaveLength(1);
     });
 
 

@@ -45,7 +45,8 @@ describe("FormCollaborationDataSchema", () => {
             renderedFields,
         });
 
-        expect(deepOmit(values.cloneValues(), ["_hid"])).toEqual({
+        const normalized = JSON.parse(JSON.stringify(values.cloneValues()));
+        expect(deepOmit(normalized, ["_hid"])).toEqual({
             collaborators: [],
             initialContent: {},
             renderedFields,
@@ -74,7 +75,8 @@ describe("FormCollaborationDataSchema", () => {
             renderedFields,
         });
 
-        expect(deepOmit(values.cloneValues(), ["_hid"])).toEqual({
+        const normalized = JSON.parse(JSON.stringify(values.cloneValues()));
+        expect(deepOmit(normalized, ["_hid"])).toEqual({
             collaborators: [],
             initialContent: {},
             renderedFields,

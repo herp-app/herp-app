@@ -138,12 +138,12 @@ describe('FieldReference Tests', () => {
             description: 'My custom description of this field',
             optional: false,
             reference: {
-                type: 'Content_tasks_task.5e46457051e6aab371ec6667',
+                type: 'Content__tasks__task.5e46457051e6aab371ec6667',
             },
         };
 
         const task: IValues = {
-            _hid: "Content_tasks_task.5e46457051e6aab371ec6667",
+            _hid: "Content__tasks__task.5e46457051e6aab371ec6667",
             title: "Homework",
             done: false,
             ...systemFieldsValues,
@@ -193,7 +193,7 @@ describe('FieldReference Tests', () => {
 
         it("should take value but fetch data on request.", async () => {
             const field = new FieldReference(fieldConfigurationContent);
-            const value = field.validate({validationMode: ValidationMode.create}, "Content_tasks_task.5e46457051e6aab371ec6667");
+            const value = field.validate({validationMode: ValidationMode.create}, "Content__tasks__task.5e46457051e6aab371ec6667");
 
             expect(typeof value).toBe("string");
             expect(value).toBe(task._hid);

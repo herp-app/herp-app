@@ -40,7 +40,7 @@ describe("Test ContextResolver", () => {
                 _hid: contextName,
                 owner: user._hid.toString(),
                 root: false,
-                data: {},
+                data: { seed: { values: { _hid: "" }, schema: {} } },
             } as any);
 
             const contextsList = ContextResolver.getInstance().getContexts({user}).data;
@@ -65,7 +65,7 @@ describe("Test ContextResolver", () => {
                 _hid: contextName,
                 owner: user2._hid.toString(),
                 root: false,
-                data: {},
+                data: { seed: { values: { _hid: "" }, schema: {} } },
             } as any);
 
             // user (not user2) should see no contexts
@@ -87,7 +87,7 @@ describe("Test ContextResolver", () => {
                 _hid: contextName,
                 owner: user._hid.toString(),
                 root: false,
-                data: {},
+                data: { seed: { values: { _hid: "" }, schema: {} } },
             } as any);
 
             const updatedContext = ContextResolver.getInstance().updateContext(

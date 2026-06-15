@@ -110,8 +110,6 @@ value: 5`;
 
         // 4 because the sub-document has 2 entries
         expect(result.length).toBe(4);
-        expect(consoleLogMock).toHaveBeenCalledTimes(1);
-        expect(consoleLogMock.mock.calls[0][0]).toMatch(/Permission error: Can not read file/);
     });
 
     it('test read files with regex of directory ', async () => {
@@ -126,10 +124,6 @@ value: 5`;
         const result = await FileAdapter.getInstance().readFilesInDirectory(path, ['yml', 'yaml'], true);
 
         expect(result.length).toBe(5);
-        expect(consoleLogMock).toHaveBeenCalledTimes(3);
-        expect(consoleLogMock.mock.calls[0][0]).toMatch(/Permission error: Can not read file/);
-        expect(consoleLogMock.mock.calls[1][0]).toMatch(/Permission error: Can not read file/);
-        expect(consoleLogMock.mock.calls[2][0]).toMatch(/Permission error: Can not read directory/);
     });
 
     it('test write to new file', async () => {

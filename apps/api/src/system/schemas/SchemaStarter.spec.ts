@@ -77,7 +77,8 @@ describe("Schema Starter Tests", () => {
         const values: IValues = {text: "Test Text"};
         schema.forbidField("text");
         const data = schema.build(values);
-        expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", });
+        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(deepOmit(data.values, ["_hid"])).toEqual({});
     });
 
     it("should define a joi schema as ISchema on getDefinition", () => {
@@ -150,7 +151,8 @@ describe("Schema Starter Tests", () => {
         const values: IValues = {text: "Test Text"};
         schema.forbidField("text");
         const data = schema.build(values);
-        expect(data.values).toEqual({_hid: "BaseCollection.60225da27a5b7d4bff0bf776", });
+        expect(data.values._hid).toMatch(/^BaseCollection\./);
+        expect(deepOmit(data.values, ["_hid"])).toEqual({});
     });
 
     it("should define a joi schema with meta as ISchema on getDefinition", () => {

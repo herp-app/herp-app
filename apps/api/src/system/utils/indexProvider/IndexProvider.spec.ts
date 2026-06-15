@@ -11,14 +11,19 @@ jest.unstable_mockModule('./IndexProviderUtils.js', () => {
     };
 });
 
-const { default: IndexProvider } = await import("./index.js");
-
+// The IndexProvider keeps its index store in module-level state. To avoid that
+// state leaking between tests, the module is reset and freshly re-imported
+// before every test, giving each test an isolated, empty index store.
+let IndexProvider: typeof import("./index.js").default;
 
 describe("IndexProvider Tests", () => {
 
     beforeEach(async () => {
         writeYamlFileMock.mockImplementation(() => { });
         readYamlFileMock.mockImplementation(() => ([{ oldIndex: {name: "oldIndex", value: 300 } }]));
+
+        jest.resetModules();
+        ({ default: IndexProvider } = await import("./index.js"));
     });
 
     afterEach(async () => {
@@ -52,6 +57,7 @@ describe("IndexProvider Tests", () => {
     });
 
     it("rise up index", async () => {
+        IndexProvider.registerIndex("myCustomIndex");
         let output: IIndex = IndexProvider.indexUp("myCustomIndex");
         expect(output.value).toBe(1);
         expect(output.name).toBe("myCustomIndex");
@@ -59,6 +65,8 @@ describe("IndexProvider Tests", () => {
     });
 
     it("rise up index second time", async () => {
+        IndexProvider.registerIndex("myCustomIndex");
+        IndexProvider.indexUp("myCustomIndex");
         let output: IIndex = IndexProvider.indexUp("myCustomIndex");
         expect(output.value).toBe(2);
         expect(output.name).toBe("myCustomIndex");

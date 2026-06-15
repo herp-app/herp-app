@@ -11,7 +11,7 @@ export function buildQueryParameters(params?: {
     populate?: string | string[], 
     populateLevel?: number; 
 }) {
-    const limit = params && params.limit !== undefined ? params.limit : undefined;
+    const limit = params && params.limit !== undefined ? params.limit : -1;
     const skip = params && params.skip ? params.skip : 0;
     
     const sortRaw = params && params.sort ? typeof params.sort === "string" ? JSON.parse(params.sort) : params.sort : {};
@@ -31,8 +31,8 @@ export function buildQueryParameters(params?: {
         skip,
         sort: sort.value,
         filter,
-        populate: params.populate,
-        populateByLevel: params.populateLevel,
+        populate: params?.populate,
+        populateByLevel: params?.populateLevel,
     };
 
 }

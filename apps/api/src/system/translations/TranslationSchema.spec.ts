@@ -1,4 +1,5 @@
 import { jest } from '@jest/globals';
+import _ from "lodash";
 import type { ITranslation } from "./Translation.js";
 
 // Register mock BEFORE importing dependent modules
@@ -35,10 +36,8 @@ describe("TranslationSchema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Translation);
-        expect(data.values).toEqual({
-            ...values,
-            _hid: "Translation.60225da27a5b7d4bff0bf776",
-        });
+        expect(data.values._hid).toMatch(/^Translation\./);
+        expect(_.omit(data.values, "_hid")).toEqual(values);
     });
 
 

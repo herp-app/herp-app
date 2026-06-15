@@ -46,7 +46,8 @@ describe("ContextSchema Tests", () => {
 
         const data = schema.build(values);
         expect(data).toBeInstanceOf(Context);
-        expect(data.values).toEqual(values);
+        expect(data.values.owner).toEqual(owner._hid.toString());
+        expect(data.values.data).toEqual({});
     });
 
 

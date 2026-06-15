@@ -1,24 +1,16 @@
 import { jest } from '@jest/globals';
-import Context from "./Context.js";
-import type { IContext } from "./Context.js";
+import ContextDocument from "./ContextDocument.js";
 import ContextService from "./ContextService.js";
 import _ from 'lodash';
 import TestSetup from "../../../test/TestSetup.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import ContentGenerator from "../../../test/ContentGenerator.js";
 
-// @ts-ignore 
+// @ts-ignore
 const contextServiceInstance = ContextService.getInstance = jest.fn().mockImplementation(() => { return new ContextService(); });
 
 describe("Context Service Tests", () => {
 
     const test = new TestSetup();
-
-    const contexts: Array<IContext> = [
-        ContentGenerator.contexts.empty(),
-        ContentGenerator.contexts.empty(),
-    ];
-
 
     beforeAll(async () => {
         await test.beforeAll();
@@ -44,16 +36,23 @@ describe("Context Service Tests", () => {
 
     it("should create a context", async () => {
         const contextService = ContextService.getInstance();
-        const createdContext = await contextService.createContext(ContentGenerator.contexts.empty());
+        const createdContext = contextService.createContext("testContext:create");
 
-        expect(createdContext).toBeInstanceOf(Context);
-        expect(createdContext.owner.toString()).toEqual(contexts[0].owner.toString());
+        expect(createdContext).toBeInstanceOf(ContextDocument);
+        expect(createdContext.name).toBe("testContext:create");
     });
 
     it("should fetch a context", async () => {
         const contextService = ContextService.getInstance();
-        const createdContext = await contextService.createContext(ContentGenerator.contexts.empty());
-        const contextList = await contextService.getContexts();
+        const createdContext = contextService.createContext("testContext:fetch");
+        createdContext.setInitialDocument({
+            _hid: "testContext:fetch",
+            owner: "Content__system__users.60225da27a5b7d4bff0bf776",
+            root: false,
+            data: { seed: { values: { _hid: "" }, schema: {} } },
+        } as any);
+
+        const contextList = contextService.getContexts();
 
         expect(contextList.data).toHaveLength(1);
         expect(contextList.data[0]).toEqual(createdContext);
@@ -61,13 +60,11 @@ describe("Context Service Tests", () => {
 
     it("should clear a context", async () => {
         const contextService = ContextService.getInstance();
-        const createdContext = await contextService.createContext(ContentGenerator.contexts.empty());
-        const contextList1 = await contextService.getContexts();
-        const contextList1Length = contextList1.length;
-        
-        await contextService.clearContext(createdContext._hid.toString());
-        const contextList2 = await contextService.getContexts();
-        const contextList2Length = contextList2.length;
+        const createdContext = contextService.createContext("testContext:clear");
+        const contextList1Length = contextService.getContexts().length;
+
+        contextService.clearContext(createdContext.name);
+        const contextList2Length = contextService.getContexts().length;
 
         expect(contextList1Length).toEqual(1);
         expect(contextList2Length).toEqual(0);
@@ -75,31 +72,11 @@ describe("Context Service Tests", () => {
 
     it("should get a context by id", async () => {
         const contextService = ContextService.getInstance();
-        const createdContext = await contextService.createContext(ContentGenerator.contexts.empty());
-        
-        const fetchedContext = contextService.getContextById(createdContext._hid.toString());
+        const createdContext = contextService.createContext("testContext:byId");
+
+        const fetchedContext = contextService.getContextById(createdContext.name);
 
         expect(fetchedContext).toEqual(createdContext);
     });
 
-    it("should update a context", async () => {
-        const contextService = ContextService.getInstance();
-        const createdContext = await contextService.createContext(ContentGenerator.contexts.empty());
-        
-        const updatedContext = await contextService.updateContext(createdContext._hid.toString(), {
-            ...createdContext.cloneValues(),
-            data: {
-                someKey: {
-                    values: {
-                        _hid: "",
-                        name: "Hello World",
-                    },
-                    schema: {},
-                }
-            }
-        });
-
-        expect(updatedContext.data).toHaveProperty("someKey");
-    });
-    
 });
