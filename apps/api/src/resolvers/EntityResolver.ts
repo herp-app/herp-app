@@ -100,7 +100,11 @@ class EntityResolver {
 
         const entities = EntityService.getInstance().getEntities({filter, limit, skip, sort});
         const entitiesList = await Promise.all(entities.data.map(async item => {
-            const entityItemByLevel = await populateByLevel({data: item, exclude: [populateLevel ? ["bundle"] : []], maxLevel: populateLevel}) as IEntityPopulated;
+            // Always keep `bundle` as a hid (consistent with getEntityById; the
+            // list consumer handles `string | IBundle`). The previous
+            // `[populateLevel ? ["bundle"] : []]` populated bundle into an object
+            // when no populateLevel was given.
+            const entityItemByLevel = await populateByLevel({data: item, exclude: [["bundle"]], maxLevel: populateLevel}) as IEntityPopulated;
             const entityItemPath = populate ? await populateByPath({data: item, populate: Array.isArray(populate) ? populate : [populate]}) as IEntityPopulated : [];
             return _.merge(entityItemByLevel, entityItemPath);
         }));
