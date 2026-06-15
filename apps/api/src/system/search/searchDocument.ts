@@ -1,0 +1,80 @@
+import _ from "lodash";
+import type { ISchemaSearchConfig } from "herp-types";
+import type BaseCollection from "../fields/BaseCollection.js";
+import type { SearchDocument, SearchIndexSchema } from "./SearchEngine.js";
+import { populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
+
+/** Meilisearch index name for a content type, e.g. `content__system__products`. */
+export function indexNameFor(bundle: string, entity: string): string {
+    return `content__${bundle}__${entity}`;
+}
+
+/** The `_type` carried on each indexed document, e.g. `system__products`. */
+export function searchTypeFor(bundle: string, entity: string): string {
+    return `${bundle}__${entity}`;
+}
+
+/**
+ * Extract bundle and entity from a content hid
+ * (`Content__<bundle>__<entity>.<hex>`).
+ */
+export function parseContentHid(hid: string): { bundle: string; entity: string } | undefined {
+    const [type] = hid.split(".");
+    const parts = type.split("__");
+    if (parts[0] !== "Content" || parts.length < 3) {
+        return undefined;
+    }
+    return { bundle: parts[1], entity: parts[2] };
+}
+
+/**
+ * Derive the engine index settings from an entity's search config.
+ *
+ * `searchable` defaults to all attributes (`["*"]`) unless specific paths opt in.
+ * `filterable`/`sortable` must be declared explicitly (a Meilisearch requirement),
+ * so they come from the per-path `fields` entries; the identity/tenant meta
+ * attributes are always filterable so ACL/tenant filters work.
+ */
+export function buildIndexSchema(search: ISchemaSearchConfig | undefined): SearchIndexSchema {
+    const fields = search?.fields ?? [];
+    const searchableOptIn = fields.filter((f) => f.searchable === true).map((f) => f.path);
+    const filterable = fields.filter((f) => f.indexed !== false && f.filterable !== false).map((f) => f.path);
+    const sortable = fields.filter((f) => f.indexed !== false && f.sortable === true).map((f) => f.path);
+    return {
+        searchableAttributes: searchableOptIn.length > 0 ? searchableOptIn : ["*"],
+        filterableAttributes: _.uniq(["_hid", "_type", "_tenant", "tenant", ...filterable]),
+        sortableAttributes: _.uniq(sortable),
+    };
+}
+
+/**
+ * Build the index document for a content entity: its (reference-inlined) field
+ * values plus `_hid`, `_type` and `_tenant`. References are resolved
+ * `populateByLevel` deep (default 1) so nested fields are searchable/filterable;
+ * additional `populateByPath` entries reach selected deeper references.
+ */
+export async function buildSearchDocument(
+    content: BaseCollection,
+    search: ISchemaSearchConfig | undefined,
+    type: string,
+): Promise<SearchDocument> {
+    const level = search?.populateByLevel ?? 1;
+    const values = await populateByLevel({ maxLevel: level, data: content });
+
+    if (search?.populateByPath?.length) {
+        const byPath = await populateByPath({ populate: search.populateByPath, data: content });
+        for (const path of search.populateByPath) {
+            _.set(values as object, path, _.get(byPath, path));
+        }
+    }
+
+    const doc: SearchDocument = {
+        ...values,
+        _hid: String(values._hid),
+        _type: type,
+    };
+    if (values.tenant !== undefined && values.tenant !== null) {
+        doc._tenant = String(values.tenant);
+    }
+    return doc;
+}
