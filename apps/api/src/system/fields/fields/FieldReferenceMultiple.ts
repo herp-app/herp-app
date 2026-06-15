@@ -145,7 +145,7 @@ export default class FieldReferenceMultiple extends Field {
             hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
-            void Resolver.primeCache(hidString, value).catch((e) => consoleError(e));
+            Resolver.primeRaw(hidString, value);
         } else if (value instanceof HerpId) {
             hidString = value.toString();
         } else if (typeof value === "object") {
@@ -154,7 +154,7 @@ export default class FieldReferenceMultiple extends Field {
                 hidString = new HerpId(value["_type"], value["_objectId"]).toString();
                 const doc = value["_document"];
                 if (doc && typeof doc === "object" && doc.constructor.name === "Object") {
-                    void Resolver.primeCache(hidString, doc).catch((e) => consoleError(e));
+                    Resolver.primeRaw(hidString, doc as IValues);
                 }
             } else {
                 throw new ValidationError({

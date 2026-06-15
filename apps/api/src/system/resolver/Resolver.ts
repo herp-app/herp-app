@@ -101,6 +101,14 @@ class ResolverImpl {
 
     private _cache: Map<string, BaseCollection> = new Map();
     /**
+     * Populated raw values handed in synchronously by `FieldReference.validate`
+     * (an embedded `{_hid, …}` object). Built lazily on the next `resolve` so a
+     * just-validated reference doesn't re-fetch from the service. Kept separate
+     * from `_cache` because building needs an async schema import that
+     * `validate` (Joi, synchronous) can't await.
+     */
+    private _pendingRaw: Map<string, { raw: IValues; schemaName?: string }> = new Map();
+    /**
      * Per-hid version counter bumped by EventLog `update`/`create`/`delete`.
      * A cache entry is valid iff its captured version matches the current
      * counter for the same hid (or both are absent).
@@ -144,6 +152,7 @@ class ResolverImpl {
      */
     public invalidate(hid: string): void {
         this._cache.delete(hid);
+        this._pendingRaw.delete(hid);
         const current = this._versions.get(hid) ?? 0;
         this._versions.set(hid, current + 1);
     }
@@ -155,8 +164,20 @@ class ResolverImpl {
      */
     public clearCache(): void {
         this._cache.clear();
+        this._pendingRaw.clear();
         this._versions.clear();
         this._cachedAt.clear();
+    }
+
+    /**
+     * Synchronously stage an already-populated raw value (embedded `{_hid, …}`)
+     * so the next `resolve(hid)` builds it instead of hitting the service. The
+     * synchronous counterpart to `primeCache` for `validate`, which can't await.
+     */
+    public primeRaw(hid: string, raw: IValues, schemaName?: string): void {
+        const id = String(hid);
+        if (this._cache.has(id)) return;
+        this._pendingRaw.set(id, { raw, schemaName });
     }
 
 
@@ -198,6 +219,16 @@ class ResolverImpl {
         const id = String(hid);
         const cached = this._cache.get(id);
         if (cached) return cached as ResolverOutputs[T]["value"];
+
+        // A populated value staged by `validate` — build it instead of fetching.
+        const pending = this._pendingRaw.get(id);
+        if (pending) {
+            this._pendingRaw.delete(id);
+            const schema = await this.getSchema((pending.schemaName ?? id.split(".")[0]) as keyof ResolverOutputs);
+            const built = schema.build(pending.raw, undefined, { validationMode: ValidationMode.saveLoad });
+            this._cache.set(id, built);
+            return built as ResolverOutputs[T]["value"];
+        }
 
         const typePrefix = id.split(".")[0];
         let loaded: BaseCollection;

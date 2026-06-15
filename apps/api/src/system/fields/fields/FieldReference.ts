@@ -163,7 +163,7 @@ export default class FieldReference extends Field {
             hidString = hid.toString();
         } else if (value && isOfType<IValues>(value, "_hid")) {
             hidString = String(value._hid);
-            void Resolver.primeCache(hidString, value).catch((e) => consoleError(e));
+            Resolver.primeRaw(hidString, value);
         } else if (typeof value === "object") {
             // case it is an ObjectID-like type with a toString
             const hid = new HerpId(this._type, value.toString());
