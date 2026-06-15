@@ -74,6 +74,7 @@
     "jsonwebtoken": "9.0.2",
     "lib0": "^0.2.114",
     "lodash": "^4.17.21",
+    "meilisearch": "^0.58.0",
     "mingo": "^6.7.1",
     "mongoose": "^8.19.2",
     "nconf": "0.13.0",

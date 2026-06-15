@@ -1,0 +1,279 @@
+import _ from "lodash";
+import { Meilisearch, MeilisearchApiError } from "meilisearch";
+import type { Index, SearchParams } from "meilisearch";
+import type { IFilter } from "herp-types";
+import type {
+    SearchDocument,
+    SearchEngine,
+    SearchIndexSchema,
+    SearchQuery,
+    SearchResult,
+    SearchHit,
+} from "../../system/search/SearchEngine.js";
+
+/** Document key Meilisearch uses as primary key. `_hid` cannot be used directly
+ *  because it contains a `.`, which is not a valid Meilisearch document id. */
+const PRIMARY_KEY = "_id";
+
+/** Map a herp `_hid` ("Type.<24hex>") to a Meilisearch-safe document id. */
+function meiliId(hid: string): string {
+    return hid.replace(/[^a-zA-Z0-9_-]/g, "_");
+}
+
+/**
+ * Thrown when an {@link IFilter} contains an operator the Meilisearch engine
+ * cannot express. The REST layer maps this to a 400 — never a silent fallback.
+ */
+export class UnsupportedSearchFilterError extends Error {
+    constructor(message: string) {
+        super(message);
+        this.name = "UnsupportedSearchFilterError";
+    }
+}
+
+const COMPARISON: Record<string, string> = { $gt: ">", $lt: "<", $gte: ">=", $lte: "<=" };
+
+function formatValue(value: unknown): string {
+    if (typeof value === "number" || typeof value === "boolean") {
+        return String(value);
+    }
+    if (typeof value === "string") {
+        return JSON.stringify(value);
+    }
+    throw new UnsupportedSearchFilterError(
+        `Unsupported filter value type: ${value === null ? "null" : typeof value}`,
+    );
+}
+
+function translateOps(field: string, ops: Record<string, unknown>): string {
+    const clauses: string[] = [];
+    for (const [op, val] of Object.entries(ops)) {
+        switch (op) {
+            case "$eq":
+                clauses.push(val === null ? `${field} IS NULL` : `${field} = ${formatValue(val)}`);
+                break;
+            case "$ne":
+                clauses.push(val === null ? `${field} IS NOT NULL` : `${field} != ${formatValue(val)}`);
+                break;
+            case "$in":
+                if (!Array.isArray(val)) {
+                    throw new UnsupportedSearchFilterError(`$in expects an array on "${field}"`);
+                }
+                clauses.push(`${field} IN [${val.map(formatValue).join(", ")}]`);
+                break;
+            case "$gt":
+            case "$lt":
+            case "$gte":
+            case "$lte":
+                clauses.push(`${field} ${COMPARISON[op]} ${formatValue(val)}`);
+                break;
+            case "$exists":
+                clauses.push(val === false ? `${field} NOT EXISTS` : `${field} EXISTS`);
+                break;
+            case "$not":
+                clauses.push(`NOT (${translateOps(field, val as Record<string, unknown>)})`);
+                break;
+            case "$regex":
+                throw new UnsupportedSearchFilterError(`$regex is not supported by the Meilisearch engine ("${field}")`);
+            default:
+                throw new UnsupportedSearchFilterError(`Unsupported filter operator "${op}" on "${field}"`);
+        }
+    }
+    return clauses.length > 1 ? `(${clauses.join(" AND ")})` : clauses[0];
+}
+
+function translateFields(fields: Record<string, unknown>): string | undefined {
+    const clauses: string[] = [];
+    for (const [key, value] of Object.entries(fields)) {
+        // `$text` is free-text, handled by the adapter before translation.
+        if (key === "$text") {
+            continue;
+        }
+        if (key === "$and" || key === "$or" || key === "$nor") {
+            if (!Array.isArray(value)) {
+                throw new UnsupportedSearchFilterError(`${key} expects an array`);
+            }
+            const sub = value
+                .map((v) => translateFields(v as Record<string, unknown>))
+                .filter((s): s is string => Boolean(s));
+            if (sub.length === 0) {
+                continue;
+            }
+            if (key === "$nor") {
+                clauses.push(`NOT (${sub.join(" OR ")})`);
+            } else {
+                clauses.push(`(${sub.join(key === "$or" ? " OR " : " AND ")})`);
+            }
+            continue;
+        }
+        if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+            clauses.push(translateOps(key, value as Record<string, unknown>));
+        } else if (value === null) {
+            clauses.push(`${key} IS NULL`);
+        } else {
+            clauses.push(`${key} = ${formatValue(value)}`);
+        }
+    }
+    return clauses.length > 0 ? clauses.join(" AND ") : undefined;
+}
+
+/**
+ * Translate the herp {@link IFilter} AST into a Meilisearch filter expression.
+ * Pure and exported so it can be unit-tested without a live Meilisearch.
+ * Throws {@link UnsupportedSearchFilterError} for anything outside the supported
+ * operator subset (no silent fallback).
+ */
+export function buildMeiliFilter(filter?: IFilter): string | undefined {
+    if (!filter?.fields) {
+        return undefined;
+    }
+    return translateFields(filter.fields as Record<string, unknown>);
+}
+
+function isMeiliCode(error: unknown, code: string): boolean {
+    return error instanceof MeilisearchApiError && error.cause?.code === code;
+}
+
+/**
+ * Production {@link SearchEngine} backed by Meilisearch. Maps the herp domain
+ * model (index schema flags, IFilter AST) onto the Meilisearch SDK.
+ */
+export default class MeilisearchAdapter implements SearchEngine {
+    private _client: Meilisearch;
+
+    constructor(config: { host: string; apiKey?: string }) {
+        this._client = new Meilisearch({ host: config.host, apiKey: config.apiKey });
+    }
+
+    async defineIndex(name: string, schema: SearchIndexSchema): Promise<void> {
+        try {
+            await this._client.createIndex(name, { primaryKey: PRIMARY_KEY }).waitTask();
+        } catch (error) {
+            if (!isMeiliCode(error, "index_already_exists")) {
+                throw error;
+            }
+        }
+        await this._client.index(name).updateSettings({
+            searchableAttributes: schema.searchableAttributes ?? ["*"],
+            filterableAttributes: schema.filterableAttributes ?? [],
+            sortableAttributes: schema.sortableAttributes ?? [],
+        }).waitTask();
+    }
+
+    async dropIndex(name: string): Promise<void> {
+        try {
+            await this._client.deleteIndex(name).waitTask();
+        } catch (error) {
+            if (!isMeiliCode(error, "index_not_found")) {
+                throw error;
+            }
+        }
+    }
+
+    async upsert(name: string, docs: SearchDocument[]): Promise<void> {
+        if (docs.length === 0) {
+            return;
+        }
+        const withId = docs.map((doc) => ({ ...doc, [PRIMARY_KEY]: meiliId(doc._hid) }));
+        await this._client.index(name).addDocuments(withId, { primaryKey: PRIMARY_KEY }).waitTask();
+    }
+
+    async delete(name: string, hids: string[]): Promise<void> {
+        if (hids.length === 0) {
+            return;
+        }
+        await this._client.index(name).deleteDocuments(hids.map(meiliId)).waitTask();
+    }
+
+    async search(name: string | string[], query: SearchQuery): Promise<SearchResult> {
+        const { q, filter, sort } = this._prepare(query);
+        const page = Math.max(1, query.page ?? 1);
+        const limit = query.limit ?? 20;
+
+        if (Array.isArray(name)) {
+            return this._multiSearch(name, query, q, filter, sort, page, limit);
+        }
+
+        const params: SearchParams = {
+            ...(filter ? { filter } : {}),
+            ...(sort ? { sort } : {}),
+            page,
+            hitsPerPage: limit,
+            ...(query.highlight?.length
+                ? { attributesToHighlight: query.highlight, highlightPreTag: "<em>", highlightPostTag: "</em>" }
+                : {}),
+            ...(query.facets?.length ? { facets: query.facets } : {}),
+        };
+
+        const res = await this._client.index(name).search(q ?? null, params);
+        const result: SearchResult = {
+            hits: res.hits.map((hit) => this._toHit(hit, query.highlight)),
+            total: res.totalHits ?? res.estimatedTotalHits ?? res.hits.length,
+            page,
+        };
+        if (res.facetDistribution) {
+            result.facets = res.facetDistribution;
+        }
+        return result;
+    }
+
+    private async _multiSearch(
+        names: string[],
+        query: SearchQuery,
+        q: string | undefined,
+        filter: string | undefined,
+        sort: string[] | undefined,
+        page: number,
+        limit: number,
+    ): Promise<SearchResult> {
+        const res = await this._client.multiSearch({
+            federation: { limit, offset: (page - 1) * limit },
+            queries: names.map((indexUid) => ({
+                indexUid,
+                q: q ?? "",
+                ...(filter ? { filter } : {}),
+                ...(sort ? { sort } : {}),
+                ...(query.highlight?.length
+                    ? { attributesToHighlight: query.highlight, highlightPreTag: "<em>", highlightPostTag: "</em>" }
+                    : {}),
+            })),
+        });
+        return {
+            hits: res.hits.map((hit) => this._toHit(hit, query.highlight)),
+            total: res.estimatedTotalHits ?? res.hits.length,
+            page,
+        };
+    }
+
+    private _prepare(query: SearchQuery): { q?: string; filter?: string; sort?: string[] } {
+        let q = query.q;
+        const fields = query.filter?.fields ? { ...query.filter.fields } : undefined;
+        if (fields && (fields as any).$text) {
+            const search = (fields as any).$text?.$search;
+            if (typeof search === "string") {
+                q = [q, search].filter(Boolean).join(" ");
+            }
+            delete (fields as any).$text;
+        }
+        const filter = fields ? buildMeiliFilter({ fields } as IFilter) : undefined;
+        const sort = query.sort?.map((s) => `${s.field}:${s.dir}`);
+        return { q, filter, sort };
+    }
+
+    private _toHit(hit: Record<string, any>, highlightPaths?: string[]): SearchHit {
+        const result: SearchHit = { _hid: hit._hid, _type: hit._type };
+        if (highlightPaths?.length && hit._formatted) {
+            const highlight: Record<string, string> = {};
+            for (const path of highlightPaths) {
+                const value = _.get(hit._formatted, path);
+                if (typeof value === "string") {
+                    highlight[path] = value;
+                }
+            }
+            if (Object.keys(highlight).length > 0) {
+                result._highlight = highlight;
+            }
+        }
+        return result;
+    }
+}
