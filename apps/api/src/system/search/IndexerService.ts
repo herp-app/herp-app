@@ -9,6 +9,7 @@ import { consoleError, consoleLog } from "../utils/helper.js";
 import { getSearchEngine } from "./SearchEngineFactory.js";
 import { eventToContentChange } from "../versions/eventToContentChange.js";
 import { buildIndexSchema, buildSearchDocument, indexNameFor, parseContentHid, searchTypeFor } from "./searchDocument.js";
+import ReferenceGraphService from "./ReferenceGraphService.js";
 
 interface ContentChange {
     action: string;
@@ -44,6 +45,7 @@ export default class IndexerService {
 
     public init(): void {
         this._engine = getSearchEngine();
+        ReferenceGraphService.getInstance().build();
         EventLogService.getInstance().on(["content"], ["create", "update", "delete"], this._handler);
         consoleLog("Search: indexer listening for content changes");
     }
@@ -97,25 +99,78 @@ export default class IndexerService {
             return;
         }
         const { bundle, entity } = parsed;
+
+        // 1. Index the changed document itself, if its own type is search-enabled.
+        const search = this._searchConfig(bundle, entity);
+        if (search?.enabled) {
+            if (change.action === "delete") {
+                await this._engine.delete(indexNameFor(bundle, entity), [change.hid]);
+            } else {
+                await this._reindexOne(change.hid, bundle, entity, search);
+            }
+        }
+
+        // 2. Refresh documents that inline this one. Runs even when the changed
+        // type is not itself indexed — enabled entities may still embed it.
+        await this._invalidateReferrers(bundle, entity, change.hid, new Set([change.hid]), 0);
+    }
+
+    /** Build and upsert the index document for a single content hid. */
+    private async _reindexOne(hid: string, bundle: string, entity: string, search: ISchemaSearchConfig): Promise<void> {
+        await this._ensureIndex(indexNameFor(bundle, entity), search);
+        const content = await ContentService.getInstance().getByHerpId(new HerpId(hid));
+        const doc = await buildSearchDocument(content, search, searchTypeFor(bundle, entity));
+        await this._engine.upsert(indexNameFor(bundle, entity), [doc]);
+    }
+
+    /**
+     * Re-index every search-enabled document that inlines the changed content,
+     * cascading up to the configured max populate level (cycle-guarded).
+     */
+    private async _invalidateReferrers(
+        bundle: string,
+        entity: string,
+        hid: string,
+        visited: Set<string>,
+        depth: number,
+    ): Promise<void> {
+        if (depth >= ReferenceGraphService.getInstance().maxPopulateLevel()) {
+            return;
+        }
+        for (const referrer of ReferenceGraphService.getInstance().referrersOf(bundle, entity)) {
+            const search = this._searchConfig(referrer.bundle, referrer.entity);
+            if (!search?.enabled) {
+                continue;
+            }
+            let skip = 0;
+            for (;;) {
+                const page = await ContentService.getInstance().get(referrer.bundle, referrer.entity, {
+                    filter: { fields: { [referrer.fieldPath]: { $eq: hid } } } as any,
+                    limit: 500,
+                    skip,
+                });
+                for (const content of page.data) {
+                    const referrerHid = String(content.values._hid);
+                    if (visited.has(referrerHid)) {
+                        continue;
+                    }
+                    visited.add(referrerHid);
+                    await this._reindexOne(referrerHid, referrer.bundle, referrer.entity, search);
+                    await this._invalidateReferrers(referrer.bundle, referrer.entity, referrerHid, visited, depth + 1);
+                }
+                if (page.data.length < 500) {
+                    break;
+                }
+                skip += page.data.length;
+            }
+        }
+    }
+
+    private _searchConfig(bundle: string, entity: string): ISchemaSearchConfig | undefined {
         const entityDef = EntityService.getInstance().getEntityByName(bundle, entity);
         // Cast: the api-local IEntity collapses inherited keys to `unknown` via
         // OverrideKeys over IValues' index signature; the shape is ISchemaSearchConfig.
-        const search = entityDef?.values.search as ISchemaSearchConfig | undefined;
-        if (!search?.enabled) {
-            return;
-        }
-
-        const indexName = indexNameFor(bundle, entity);
-
-        if (change.action === "delete") {
-            await this._engine.delete(indexName, [change.hid]);
-            return;
-        }
-
-        await this._ensureIndex(indexName, search);
-        const content = await ContentService.getInstance().getByHerpId(new HerpId(change.hid));
-        const doc = await buildSearchDocument(content, search, searchTypeFor(bundle, entity));
-        await this._engine.upsert(indexName, [doc]);
+        return entityDef?.values.search as ISchemaSearchConfig | undefined;
     }
 
     private async _ensureIndex(indexName: string, search: ISchemaSearchConfig): Promise<void> {
