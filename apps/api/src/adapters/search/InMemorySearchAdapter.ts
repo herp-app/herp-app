@@ -41,6 +41,10 @@ export default class InMemorySearchAdapter implements SearchEngine {
         this._indexes.delete(name);
     }
 
+    async health(): Promise<boolean> {
+        return true;
+    }
+
     async upsert(name: string, docs: SearchDocument[]): Promise<void> {
         const index = this._requireIndex(name);
         for (const doc of docs) {

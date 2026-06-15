@@ -2,7 +2,7 @@ import type { SearchEngine } from "./SearchEngine.js";
 import InMemorySearchAdapter from "../../adapters/search/InMemorySearchAdapter.js";
 import MeilisearchAdapter from "../../adapters/search/MeilisearchAdapter.js";
 import { getSearchConfig } from "../../serverconfig/index.js";
-import { consoleLog } from "../utils/helper.js";
+import { consoleLog, consoleError } from "../utils/helper.js";
 
 let engine: SearchEngine | undefined;
 
@@ -23,6 +23,21 @@ export function getSearchEngine(): SearchEngine {
         }
     }
     return engine;
+}
+
+/**
+ * Eagerly resolves the engine and probes reachability at startup, so a
+ * misconfigured/unreachable Meilisearch surfaces immediately. Non-fatal: the
+ * app still boots (search just stays unavailable until the engine is reachable).
+ */
+export async function initSearchEngine(): Promise<void> {
+    const e = getSearchEngine();
+    const reachable = await e.health().catch(() => false);
+    if (reachable) {
+        consoleLog("Search: engine reachable");
+    } else {
+        consoleError("Search: engine NOT reachable — search will be unavailable until it is");
+    }
 }
 
 /** Override the engine (tests). */

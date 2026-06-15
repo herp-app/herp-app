@@ -49,6 +49,7 @@ import TimelineResolver from "./resolvers/TimelineResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
+import { initSearchEngine } from "./system/search/SearchEngineFactory.js";
 
 /**
  * Boots the herp system layer: database connection, system configurations,
@@ -133,4 +134,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     await DashboardService.getInstance().init();
     await LayoutService.getInstance().init();
     await ViewService.getInstance().init();
+
+    // Search engine: resolve (Meilisearch when configured, else in-memory) and
+    // probe reachability. Non-fatal so the app still boots if search is down.
+    await initSearchEngine();
 };

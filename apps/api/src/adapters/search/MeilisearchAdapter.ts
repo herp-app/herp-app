@@ -170,6 +170,10 @@ export default class MeilisearchAdapter implements SearchEngine {
         }
     }
 
+    async health(): Promise<boolean> {
+        return this._client.isHealthy();
+    }
+
     async upsert(name: string, docs: SearchDocument[]): Promise<void> {
         if (docs.length === 0) {
             return;

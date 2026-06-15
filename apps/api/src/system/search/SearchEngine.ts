@@ -83,4 +83,7 @@ export interface SearchEngine {
     delete(name: string, hids: string[]): Promise<void>;
 
     search(name: string | string[], query: SearchQuery): Promise<SearchResult>;
+
+    /** Whether the backing engine is reachable. Used for a startup probe. */
+    health(): Promise<boolean>;
 }
