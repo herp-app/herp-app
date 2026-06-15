@@ -45,7 +45,10 @@ describe('DesignerSave', () => {
 });
 
 describe('SAVE_ORDER vs REFERENCES', () => {
-    it('SAVE_ORDER is a valid topological sort of REFERENCES', () => {
+    // The reference graph is legitimately cyclic (form/display/view/widget
+    // cross-reference), so SAVE_ORDER can't be a strict topological sort. We
+    // only assert completeness: every referenced type is listed in SAVE_ORDER.
+    it('SAVE_ORDER covers every type referenced in REFERENCES', () => {
         expect(() => validateSaveOrder()).not.toThrow();
     });
 });

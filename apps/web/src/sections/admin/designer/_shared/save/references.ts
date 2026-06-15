@@ -296,27 +296,30 @@ export const ENDPOINTS: Record<ResourceType, string> = {
 };
 
 /**
- * Asserts SAVE_ORDER is a topological sort of REFERENCES: for every
- * `<type, ref>` edge, ref must appear before type in SAVE_ORDER.
- * Throws on misorder. Intended for unit tests and dev-mode checks.
+ * Asserts SAVE_ORDER *covers* every type that appears in REFERENCES (each type
+ * with refs, and every `refType`, is listed in SAVE_ORDER). Throws on a missing
+ * entry — the realistic footgun when adding a new reference type.
+ *
+ * NOTE: this intentionally does NOT assert a strict topological sort. The
+ * reference graph is legitimately cyclic at the type level — forms, displays and
+ * views cross-reference each other (a form embeds a display, a view's kanban
+ * references a display + form, a display embeds a display), and fields reference
+ * their widgets while widgets embed layouts that reference fields. No single
+ * linear SAVE_ORDER can be a topological sort of a cyclic graph. Runtime save
+ * correctness is handled by tempHid rewriting + per-group dependency sorting
+ * (`sortCreatesByDeps`); a fully order-independent two-phase save (create all,
+ * then patch refs) is the proper long-term fix and is tracked separately.
  */
 export function validateSaveOrder(): void {
-    const indexOf = new Map<ResourceType, number>(SAVE_ORDER.map((t, i) => [t, i]));
+    const known = new Set<ResourceType>(SAVE_ORDER);
     for (const [type, refs] of Object.entries(REFERENCES) as [ResourceType, ReferenceLocation[] | undefined][]) {
         if (!refs) continue;
-        const typeIdx = indexOf.get(type);
-        if (typeIdx === undefined) {
+        if (!known.has(type)) {
             throw new Error(`SAVE_ORDER missing type "${type}"`);
         }
         for (const r of refs) {
-            const refIdx = indexOf.get(r.refType);
-            if (refIdx === undefined) {
+            if (!known.has(r.refType)) {
                 throw new Error(`SAVE_ORDER missing referenced type "${r.refType}"`);
-            }
-            if (refIdx >= typeIdx) {
-                throw new Error(
-                    `SAVE_ORDER misordered: "${type}" references "${r.refType}" but "${r.refType}" is not saved first.`,
-                );
             }
         }
     }
