@@ -31,6 +31,10 @@ appModeAtom.debugLabel = 'App:mode';
 export const personaAtom = atom<IAppState["persona"]>(initial.persona);
 personaAtom.debugLabel = 'App:persona';
 
+/** Whether the global command palette (⌘K) is open. */
+export const paletteOpenAtom = atom<boolean>(false);
+paletteOpenAtom.debugLabel = 'App:paletteOpen';
+
 /** Collapse state per menu (by _hid) */
 export const appMenusAtom = atom<IAppStateMenu[]>(initial.menus);
 appMenusAtom.debugLabel = 'App:menus';

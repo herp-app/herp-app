@@ -13,6 +13,8 @@ import useSystemEvents from './utils/socket/useSystemEvents';
 import SystemLogMessagesBar from './components/systemLogMessages/SystemLogMessagesBar';
 import SystemLogMessagesInterceptor from './components/systemLogMessages/SystemLogMessagesInterceptor';
 import { Stack } from '@mui/material';
+import CommandPalette from './components/palette/CommandPalette';
+import PaletteTrigger from './components/palette/PaletteTrigger';
 
 const App = () => {
     const persona = useAtomValue(personaAtom);
@@ -44,6 +46,7 @@ const App = () => {
             </Stack>
         }
         barLeft={<PersonaSwitcher />}
+        barCenter={<PaletteTrigger />}
         menuPrimary={
             persona && persona.name === "administration"
                 ? <MenuAdmin startItemHid={persona.primaryMenu} />
@@ -51,6 +54,7 @@ const App = () => {
                 : <></>
         }
     />
+    <CommandPalette />
     <SystemLogMessagesBar />
   </>)
 }
