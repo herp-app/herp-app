@@ -8,6 +8,7 @@ import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useT } from '../../../translation/Translation';
 import { evaluate } from 'mathjs';
 import { getOverrides } from '../../FieldUtils';
+import { evaluateNumberExpression } from './numberExpression';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 
 export type Unit = {
@@ -114,12 +115,15 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
             return;
         }
 
-        const inputNumber = Number(inputValue.replace(decimalSeparator, "."));
+        // Resolve arithmetic expressions (e.g. "10*2"); null means the input is
+        // incomplete (mid-typing "10*"), so defer committing until blur.
+        const inputNumber = evaluateNumberExpression(inputValue, decimalSeparator);
+        if (inputNumber === null) return;
         const translatedValue = evaluate(selectedUnit.toDefault, {x: inputNumber});
         const onChangeValue = translatedValue !== undefined ? translatedValue : null;
         lastChangedValue.current = onChangeValue;
         onChange(onChangeValue, path);
-        
+
     }
 
     const onBlurChange = (e: React.FocusEvent<HTMLInputElement>) => {
@@ -127,9 +131,12 @@ function FieldNumberUnits(props: IFieldsInputWidgetProps<number, IFieldNumber, I
         if (!inputValue) {
             props.onBlur(null, path);
             lastChangedValue.current = null;
+            return;
         }
-        const inputNumber = Number(inputValue.replace(decimalSeparator, "."));
-        if(!isNaN(inputNumber)) {
+        const inputNumber = evaluateNumberExpression(inputValue, decimalSeparator);
+        if (inputNumber !== null) {
+            // Reflect the resolved number in the input (e.g. "10*2" -> "20").
+            setFieldValue(inputNumber.toString().replace(".", decimalSeparator));
             const translatedValue = evaluate(selectedUnit.toDefault, {x: inputNumber});
             lastChangedValue.current = translatedValue;
             props.onBlur(translatedValue !== undefined ? translatedValue : null);
