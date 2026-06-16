@@ -477,6 +477,7 @@ function SlotDroppable<T extends IPlacedElement>({
     const { setNodeRef, isOver } = useDroppable({ id: `slot:${slotId}`, data: { type: 'slot', slotId } });
     const isGrid = slotData?.layout === 'grid' && !!slotData.columns?.length;
     const gridGap = getGap(slotData?.gap);
+    const align = slotData?.align;
     return (
         <Box
             ref={setNodeRef}
@@ -494,8 +495,13 @@ function SlotDroppable<T extends IPlacedElement>({
                         display: 'grid',
                         gridTemplateColumns: slotData!.columns!.map((c) => `${c.span}fr`).join(' '),
                         gap: gridGap,
+                        ...(align ? { justifyItems: align === 'center' ? 'center' : align === 'right' ? 'end' : 'start' } : {}),
                     }
-                    : { display: 'flex', flexDirection: 'column' }),
+                    : {
+                        display: 'flex',
+                        flexDirection: 'column',
+                        ...(align ? { alignItems: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start' } : {}),
+                    }),
             }}
         >
             {elementIds.length === 0 && (

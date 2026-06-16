@@ -1,4 +1,4 @@
-import type { ILayoutRegion, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan } from 'herp-types';
+import type { ILayoutRegion, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign } from 'herp-types';
 import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
@@ -17,6 +17,7 @@ import _ from 'lodash';
 
 const GAP_OPTIONS: LayoutGapSize[] = ['none', 'xs', 'sm', 'md', 'lg', 'xl'];
 const LAYOUT_OPTIONS: LayoutLayoutMode[] = ['stack', 'grid'];
+const ALIGN_OPTIONS: LayoutAlign[] = ['left', 'center', 'right'];
 
 // ── Region Settings ───────────────────────────────────────────────────
 
@@ -225,6 +226,19 @@ function SlotSettings({ data, path }: { data: any; path: ElementPath }) {
                 >
                     {GAP_OPTIONS.map(g => (
                         <ToggleButton key={g} value={g}>{g}</ToggleButton>
+                    ))}
+                </ToggleButtonGroup>
+            </Box>
+            <Box>
+                <Typography variant="caption" sx={{ mb: 0.5, display: 'block' }}>Align</Typography>
+                <ToggleButtonGroup
+                    size="small"
+                    exclusive
+                    value={data.align ?? 'left'}
+                    onChange={(_, v) => v && update({ align: v })}
+                >
+                    {ALIGN_OPTIONS.map(a => (
+                        <ToggleButton key={a} value={a}>{a}</ToggleButton>
                     ))}
                 </ToggleButtonGroup>
             </Box>

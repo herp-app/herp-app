@@ -4,6 +4,8 @@ import type { HerpId, IValues } from "./general.js";
 export type LayoutGridSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export type LayoutGapSize = "none" | "xs" | "sm" | "md" | "lg" | "xl";
 export type LayoutLayoutMode = "stack" | "grid";
+/** Horizontal alignment of a slot's content within the slot. */
+export type LayoutAlign = "left" | "center" | "right";
 
 // ── Region ────────────────────────────────────────────────────────────
 export interface ILayoutRegion {
@@ -21,6 +23,8 @@ export interface ILayoutSlotData {
     layout?: LayoutLayoutMode;
     columns?: Array<{ span: LayoutGridSpan }>;
     gap?: LayoutGapSize;
+    /** Horizontal alignment of the slot's content. Default: left. */
+    align?: LayoutAlign;
 }
 
 export interface ILayoutHeadingData {

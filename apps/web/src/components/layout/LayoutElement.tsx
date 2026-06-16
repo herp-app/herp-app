@@ -26,11 +26,23 @@ export default function LayoutElement({ element, slotMap }: Props) {
     switch (key) {
         case 'slot': {
             const content = slotMap.get(data.id);
+            const align: 'left' | 'center' | 'right' | undefined = data.align;
             if (data.layout === 'grid' && data.columns) {
                 return <Box sx={{
                     display: 'grid',
                     gridTemplateColumns: data.columns.map((c: any) => `${c.span}fr`).join(' '),
                     gap: getGap(data.gap),
+                    ...(align ? { justifyItems: align === 'center' ? 'center' : align === 'right' ? 'end' : 'start' } : {}),
+                }}>{content ?? null}</Box>;
+            }
+            // Horizontal alignment: a flex column shrinks children to content
+            // width and aligns them on the cross axis. Only applied when set, so
+            // the default keeps full-width stacked children.
+            if (align) {
+                return <Box sx={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: align === 'center' ? 'center' : align === 'right' ? 'flex-end' : 'flex-start',
                 }}>{content ?? null}</Box>;
             }
             return <div>{content ?? null}</div>;

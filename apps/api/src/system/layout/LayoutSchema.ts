@@ -32,6 +32,11 @@ const gapField = {
     items: { none: "None", xs: "XS", sm: "SM", md: "MD", lg: "LG", xl: "XL" },
 };
 
+const alignField = {
+    type: "field" as const, fieldType: "enumeration" as const, bundle: B, name: "align", label: "Align", optional: true,
+    items: { left: "Left", center: "Center", right: "Right" },
+};
+
 const columnsField: IFieldMultiple = {
     _hid: new HerpId("Field__Multiple").toString(),
     type: "field", fieldType: "multiple", bundle: B, name: "columns", label: "Columns", optional: true,
@@ -73,6 +78,7 @@ function leafElementsField(): IFieldMultiple {
                         layout: { ...layoutModeField, optional: true },
                         columns: _.cloneDeep(columnsField),
                         gap: { ...gapField },
+                        align: { ...alignField },
                     },
                 } as IFieldDocument,
                 heading: {
