@@ -42,6 +42,7 @@ export default function CommandPalette() {
     const reqId = useRef(0);
     const lastQueryTs = useRef(0);
     const inputRef = useRef<HTMLInputElement>(null);
+    const selectedRef = useRef<HTMLDivElement | null>(null);
 
     // Global ⌘K / Ctrl+K toggle.
     useEffect(() => {
@@ -70,6 +71,9 @@ export default function CommandPalette() {
 
     // Reset selection when the type filter changes.
     useEffect(() => { setSelected(0); }, [activeTypes]);
+
+    // Keep the keyboard-selected row scrolled into view.
+    useEffect(() => { selectedRef.current?.scrollIntoView({ block: "nearest" }); }, [selected, items, activeTypes]);
 
     // Debounced search across sources; ignore stale responses.
     useEffect(() => {
@@ -227,6 +231,7 @@ export default function CommandPalette() {
                                 return (
                                     <ListItemButton
                                         key={item.id}
+                                        ref={index === selected ? selectedRef : undefined}
                                         selected={index === selected}
                                         onMouseEnter={() => setSelected(index)}
                                         onClick={() => run(item)}
