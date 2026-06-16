@@ -20,6 +20,35 @@ class FakeEngine implements SearchEngine {
         }
         return r ?? { hits: [], total: 0, page: query.page ?? 1 };
     }
+    async multiSearch(targets: { index: string }[], query: SearchQuery): Promise<SearchResult> {
+        // Federated: all-or-nothing — throw if any target errors.
+        const results: SearchResult[] = [];
+        for (const t of targets) {
+            const r = this.responses[t.index];
+            if (r instanceof Error) {
+                throw r;
+            }
+            results.push(r ?? { hits: [], total: 0, page: query.page ?? 1 });
+        }
+        const facets: Record<string, Record<string, number>> = {};
+        for (const r of results) {
+            for (const [field, counts] of Object.entries(r.facets ?? {})) {
+                facets[field] = facets[field] ?? {};
+                for (const [v, c] of Object.entries(counts)) {
+                    facets[field][v] = (facets[field][v] ?? 0) + c;
+                }
+            }
+        }
+        const merged: SearchResult = {
+            hits: results.flatMap((r) => r.hits),
+            total: results.reduce((s, r) => s + r.total, 0),
+            page: query.page ?? 1,
+        };
+        if (Object.keys(facets).length > 0) {
+            merged.facets = facets;
+        }
+        return merged;
+    }
 }
 
 afterEach(() => setSearchEngine(undefined));

@@ -138,6 +138,24 @@ describe("InMemorySearchAdapter", () => {
         expect(res.hits.some((h) => h._type === "customer")).toBe(true);
     });
 
+    it("federates multiple indexes with per-target filters", async () => {
+        const engine = await seed();
+        await engine.defineIndex("content__customer", { searchableAttributes: ["name"] });
+        await engine.upsert("content__customer", [{ _hid: "Content__customer.9", _type: "customer", name: "Acme GmbH" }]);
+        const res = await engine.multiSearch(
+            [
+                { index: "content__order", filter: { fields: { status: { $eq: "open" } } } as any },
+                { index: "content__customer" },
+            ],
+            { q: "" },
+        );
+        // 2 open orders + 1 customer = 3, each target's filter applied independently.
+        expect(res.total).toBe(3);
+        expect(res.hits.map((h) => h._hid).sort()).toEqual([
+            "Content__customer.9", "Content__order.1", "Content__order.3",
+        ]);
+    });
+
     it("drops an index and rejects queries against unknown indexes", async () => {
         const engine = await seed();
         await engine.dropIndex("content__order");

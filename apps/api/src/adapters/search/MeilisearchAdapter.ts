@@ -9,6 +9,7 @@ import type {
     SearchQuery,
     SearchResult,
     SearchHit,
+    SearchTarget,
 } from "../../system/search/SearchEngine.js";
 
 /** Document key Meilisearch uses as primary key. `_hid` cannot be used directly
@@ -219,6 +220,33 @@ export default class MeilisearchAdapter implements SearchEngine {
             result.facets = res.facetDistribution;
         }
         return result;
+    }
+
+    async multiSearch(targets: SearchTarget[], query: SearchQuery): Promise<SearchResult> {
+        const page = Math.max(1, query.page ?? 1);
+        const limit = query.limit ?? 20;
+        const sort = query.sort?.map((s) => `${s.field}:${s.dir}`);
+
+        const res = await this._client.multiSearch({
+            federation: { limit, offset: (page - 1) * limit },
+            queries: targets.map((target) => {
+                const filter = buildMeiliFilter(target.filter);
+                return {
+                    indexUid: target.index,
+                    q: query.q ?? "",
+                    ...(filter ? { filter } : {}),
+                    ...(sort ? { sort } : {}),
+                    ...(query.highlight?.length
+                        ? { attributesToHighlight: query.highlight, highlightPreTag: "<em>", highlightPostTag: "</em>" }
+                        : {}),
+                };
+            }),
+        });
+        return {
+            hits: res.hits.map((hit) => this._toHit(hit, query.highlight)),
+            total: res.estimatedTotalHits ?? res.hits.length,
+            page,
+        };
     }
 
     private async _multiSearch(

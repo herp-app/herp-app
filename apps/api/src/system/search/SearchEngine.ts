@@ -75,6 +75,12 @@ export interface SearchDocument {
  * exist: {@link MeilisearchAdapter} (production) and an in-memory adapter (tests,
  * port discipline).
  */
+/** One index to query in a federated {@link SearchEngine.multiSearch}, with its own filter. */
+export interface SearchTarget {
+    index: string;
+    filter?: IFilter;
+}
+
 export interface SearchEngine {
     defineIndex(name: string, schema: SearchIndexSchema): Promise<void>;
     dropIndex(name: string): Promise<void>;
@@ -83,6 +89,13 @@ export interface SearchEngine {
     delete(name: string, hids: string[]): Promise<void>;
 
     search(name: string | string[], query: SearchQuery): Promise<SearchResult>;
+
+    /**
+     * Federated search across multiple indexes, each with its own filter, merged
+     * into a single relevance-ranked result. `query.filter` is ignored (per-target
+     * filters apply). Used for cross-type search with per-type permission filters.
+     */
+    multiSearch(targets: SearchTarget[], query: SearchQuery): Promise<SearchResult>;
 
     /** Whether the backing engine is reachable. Used for a startup probe. */
     health(): Promise<boolean>;

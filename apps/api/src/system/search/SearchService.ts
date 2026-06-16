@@ -47,8 +47,23 @@ export default class SearchService {
         if (types.length === 1) {
             return this._searchType(types[0], common);
         }
-        const results = await Promise.all(types.map((type) => this._searchType(type, common)));
-        return this._merge(results, page);
+
+        // Multiple types: federated multi-search merges them into one
+        // relevance-ranked list (each type keeps its own permission filter).
+        const engine = getSearchEngine();
+        const targets = types.map((type) => ({ index: indexNameFor(type.bundle, type.entity), filter: type.filter }));
+        try {
+            return await engine.multiSearch(targets, { q: common.q, sort: common.sort, page, limit: common.limit, highlight: common.highlight, facets: common.facets });
+        } catch (error) {
+            if (error instanceof UnsupportedSearchFilterError) {
+                throw error;
+            }
+            // Federated search is all-or-nothing (e.g. a not-yet-indexed type fails
+            // it); fall back to per-type queries which skip failing types.
+            consoleError("Search: federated multi-search failed, falling back to per-type", error);
+            const results = await Promise.all(types.map((type) => this._searchType(type, common)));
+            return this._merge(results, page);
+        }
     }
 
     private async _searchType(type: SearchTypeQuery, common: SearchCommonQuery): Promise<SearchResult> {

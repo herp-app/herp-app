@@ -8,6 +8,7 @@ import type {
     SearchResult,
     SearchHit,
     SearchSort,
+    SearchTarget,
 } from "../../system/search/SearchEngine.js";
 
 interface InMemoryIndex {
@@ -113,6 +114,40 @@ export default class InMemorySearchAdapter implements SearchEngine {
 
         const result: SearchResult = { hits, total, page };
         if (facets) {
+            result.facets = facets;
+        }
+        return result;
+    }
+
+    /**
+     * Federated search across targets with per-target filters. The in-memory
+     * fallback has no relevance score, so merged hits keep target order (no true
+     * cross-index ranking — that is Meilisearch's job); filters/total/facets are
+     * still correct.
+     */
+    async multiSearch(targets: SearchTarget[], query: SearchQuery): Promise<SearchResult> {
+        const page = Math.max(1, query.page ?? 1);
+        const limit = query.limit ?? 20;
+
+        const perTarget = await Promise.all(
+            targets.map((target) => this.search(target.index, { ...query, filter: target.filter, page: 1, limit: Number.MAX_SAFE_INTEGER })),
+        );
+
+        const hits = perTarget.flatMap((r) => r.hits);
+        const total = perTarget.reduce((sum, r) => sum + r.total, 0);
+        const facets: Record<string, Record<string, number>> = {};
+        for (const r of perTarget) {
+            for (const [field, counts] of Object.entries(r.facets ?? {})) {
+                facets[field] = facets[field] ?? {};
+                for (const [value, count] of Object.entries(counts)) {
+                    facets[field][value] = (facets[field][value] ?? 0) + count;
+                }
+            }
+        }
+
+        const start = (page - 1) * limit;
+        const result: SearchResult = { hits: hits.slice(start, start + limit), total, page };
+        if (Object.keys(facets).length > 0) {
             result.facets = facets;
         }
         return result;
