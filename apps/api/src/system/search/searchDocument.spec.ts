@@ -41,6 +41,7 @@ describe("searchDocument helpers", () => {
                 searchableAttributes: ["*"],
                 filterableAttributes: ["_hid", "_type", "_tenant", "tenant"],
                 sortableAttributes: [],
+                exactAttributes: [],
             });
         });
 
@@ -51,14 +52,16 @@ describe("searchDocument helpers", () => {
                     { path: "name", searchable: true },
                     { path: "customer.name", searchable: true, filterable: true },
                     { path: "status", filterable: true, sortable: true },
+                    { path: "orderNumber", as: "exact" },
                     { path: "secret", indexed: false },
                     { path: "internalOnly", filterable: false },
                 ],
             });
+            expect(schema.exactAttributes).toEqual(["orderNumber"]);
             expect(schema.searchableAttributes).toEqual(["name", "customer.name"]);
             // filterable defaults true for listed paths (opt-out); only `internalOnly`
             // (filterable:false) and `secret` (indexed:false) are excluded.
-            expect(schema.filterableAttributes).toEqual(["_hid", "_type", "_tenant", "tenant", "name", "customer.name", "status"]);
+            expect(schema.filterableAttributes).toEqual(["_hid", "_type", "_tenant", "tenant", "name", "customer.name", "status", "orderNumber"]);
             expect(schema.sortableAttributes).toEqual(["status"]);
         });
 

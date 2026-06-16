@@ -158,6 +158,9 @@ export default class MeilisearchAdapter implements SearchEngine {
             searchableAttributes: schema.searchableAttributes ?? ["*"],
             filterableAttributes: schema.filterableAttributes ?? [],
             sortableAttributes: schema.sortableAttributes ?? [],
+            // Disable typo tolerance on exact attributes (serial/number ids) so a
+            // query like "2619044" does not also match neighbours (2619043, …).
+            typoTolerance: { disableOnAttributes: schema.exactAttributes ?? [] },
         }).waitTask();
     }
 

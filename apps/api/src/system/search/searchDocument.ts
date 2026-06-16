@@ -57,10 +57,12 @@ export function buildIndexSchema(search: ISchemaSearchConfig | undefined): Searc
     const searchableOptIn = fields.filter((f) => f.searchable === true).map((f) => f.path);
     const filterable = fields.filter((f) => f.indexed !== false && f.filterable !== false).map((f) => f.path);
     const sortable = fields.filter((f) => f.indexed !== false && f.sortable === true).map((f) => f.path);
+    const exact = fields.filter((f) => f.indexed !== false && f.as === "exact").map((f) => f.path);
     return {
         searchableAttributes: searchableOptIn.length > 0 ? searchableOptIn : ["*"],
         filterableAttributes: _.uniq(["_hid", "_type", "_tenant", "tenant", ...filterable]),
         sortableAttributes: _.uniq(sortable),
+        exactAttributes: _.uniq(exact),
     };
 }
 

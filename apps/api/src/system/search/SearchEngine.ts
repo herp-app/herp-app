@@ -9,6 +9,8 @@ export interface SearchIndexSchema {
     searchableAttributes?: string[];
     filterableAttributes?: string[];
     sortableAttributes?: string[];
+    /** Attributes matched exactly (typo tolerance disabled) — e.g. serial/number ids. */
+    exactAttributes?: string[];
 }
 
 export interface SearchSort {
