@@ -2,6 +2,10 @@
     "database": {
         "main": "mongodb://localhost:27017/herp-main"
     },
+    "search": {
+        "host": "",
+        "apiKey": ""
+    },
     "server": {
         "port": 5050,
         "jwtAccessExpiration": 180,

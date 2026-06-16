@@ -6,6 +6,7 @@ import type { IFilter } from "../system/filters/Filter.js";
 import type { Populate } from "../system/schemas/Population.js";
 import ContentService from "../system/content/ContentService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
+import PermissionChecker from "../system/permissions/PermissionChecker.js";
 import User from "../system/user/User.js";
 import _ from 'lodash';
 import ContentSchema from "../system/content/ContentSchema.js";
@@ -19,6 +20,20 @@ import SocketService from "../api/websocket/SocketService.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
+import EntityService from "../system/entities/EntityService.js";
+import SearchService from "../system/search/SearchService.js";
+import { getSearchEngine } from "../system/search/SearchEngineFactory.js";
+import { indexNameFor } from "../system/search/searchDocument.js";
+import type Filter from "../system/filters/Filter.js";
+import type { SearchTypeQuery } from "../system/search/SearchService.js";
+import type { SearchResult, SearchSort } from "../system/search/SearchEngine.js";
+import type { ISchemaSearchConfig } from "herp-types";
+
+/** Above this many filter-matched docs, free-text uses the capped engine-first path (A);
+ *  at or below, the engine is restricted to the filtered set for exact results (B). */
+const SEARCH_FILTER_THRESHOLD = 1000;
+/** Cap on engine-first (A) text matches fetched before Mongo applies the filter. */
+const SEARCH_TEXT_CAP = 1000;
 
 /**
  * Service singleton to work with contents
@@ -119,6 +134,9 @@ class ContentResolver {
         bundle: string,
         entity: string,
         filter?: IFilter,
+        /** Free-text query. Routed through the search engine (text only); the
+         *  structured filter, sort and pagination stay on the Mongo path. */
+        q?: string,
         limit?: number;
         skip?: number;
         sort?: IListSort;
@@ -160,6 +178,23 @@ class ContentResolver {
         };
         let filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
 
+        // Free-text: route only the text match through the search engine, then keep
+        // filtering/sorting/pagination on the Mongo path by adding `_hid IN [hits]`.
+        if (args.q && args.q.trim()) {
+            const searchConfig = EntityService.getInstance().getEntityByName(bundleName, entity)?.values.search as ISchemaSearchConfig | undefined;
+            if (searchConfig?.enabled) {
+                const textHids = await this._textSearchHids(bundleName, entity, args.q.trim(), filter);
+                if (textHids.length === 0) {
+                    return { data: [], length: 0 };
+                }
+                filterMask.fields._hid = { $in: textHids };
+            } else {
+                // Not indexed: keep the legacy Mongo full-text behaviour.
+                (filterMask.fields as Record<string, unknown>).$text = { $search: args.q.trim() };
+            }
+            filter = FilterService.getInstance().getFilterSchema(schemaWithUser).build(filterMask);
+        }
+
         // get all data
         const validationOptions = { validationMode: ValidationMode.saveLoad};
         const populate: Populate = {level: args.populateLevel, paths: args.populate ? args.populate.map(p => p.split(".")) : undefined};
@@ -199,6 +234,132 @@ class ContentResolver {
             data: outputs,
             length: contentList.length,
         };
+    }
+
+
+    /**
+     * Full-text + filter search across one or more content types via the search
+     * engine. Returns ranked `_hid` candidates only — hydration is a separate
+     * call through this resolver (which applies field-level masking).
+     *
+     * Permissions are applied live, per type: a type the user cannot read is
+     * skipped (`hasAccess()` gate); its read-filter (`getFilter()`) plus the
+     * tenant filter are merged with the caller filter into that type's query.
+     * No denormalized `_acl`, so permission changes take effect immediately.
+     */
+    public async search(args: {
+        user: User;
+        tenant?: string;
+        q?: string;
+        /** Content types as `bundle/entity`; omit to search all search-enabled types. */
+        types?: Array<string>;
+        filter?: IFilter;
+        sort?: SearchSort[];
+        page?: number;
+        limit?: number;
+        highlight?: Array<string>;
+        facets?: Array<string>;
+    }): Promise<SearchResult & { displays?: Record<string, string> }> {
+        const roles = await args.user.getRoles();
+        const targets = args.types?.length ? args.types.map(this._parseTypeKey) : this._allSearchEnabledTypes();
+
+        const typeQueries: SearchTypeQuery[] = [];
+        const displays: Record<string, string> = {};
+        for (const target of targets) {
+            if (!target) {
+                continue;
+            }
+            const { bundle, entity } = target;
+            const search = EntityService.getInstance().getEntityByName(bundle, entity)?.values.search as ISchemaSearchConfig | undefined;
+            const resultDisplay = search?.resultDisplay;
+            if (resultDisplay) {
+                displays[`${bundle}__${entity}`] = String(resultDisplay);
+            }
+            const permissionRead = PermissionService.getInstance().createPermission({
+                label: `Read Content {{t(${entity}}}`,
+                type: "allow",
+                schema: `Content__${bundle}__${entity}`,
+                actions: ["read"],
+            });
+            // Use the checker directly (not PermissionService.checkPermission,
+            // which throws on no access): a type the user cannot read is silently
+            // skipped so a cross-type search never leaks which types exist.
+            const checker = new PermissionChecker(permissionRead, roles);
+            if (!checker.hasAccess()) {
+                continue;
+            }
+
+            const isTenantsEntity = bundle === "system" && entity === "tenants";
+            const tenantAddition = (args.tenant && !isTenantsEntity) ? { tenant: { $eq: args.tenant } } : {};
+            const filter = {
+                fields: {
+                    ...tenantAddition,
+                    ...(args.filter?.fields ?? {}),
+                    ...checker.getFilter().fields,
+                },
+            };
+            typeQueries.push({ bundle, entity, filter: filter as unknown as SearchTypeQuery["filter"] });
+        }
+
+        const result = await SearchService.getInstance().search(typeQueries, {
+            q: args.q,
+            sort: args.sort,
+            page: args.page,
+            limit: args.limit,
+            highlight: args.highlight,
+            facets: args.facets,
+        });
+        return Object.keys(displays).length > 0 ? { ...result, displays } : result;
+    }
+
+    /**
+     * Resolve the content hids matching free-text `q`, adaptively:
+     * - **B (exact)** when the filtered set is small enough (`≤ SEARCH_FILTER_THRESHOLD`):
+     *   restrict the engine to those hids, so no text match is lost to a cap.
+     * - **A (capped)** otherwise: engine-first text match (`SEARCH_TEXT_CAP`); the
+     *   structured filter is then applied by the Mongo path via `_hid IN [...]`.
+     */
+    private async _textSearchHids(bundle: string, entity: string, q: string, filter: Filter): Promise<string[]> {
+        const engine = getSearchEngine();
+        const indexName = indexNameFor(bundle, entity);
+        const validationOptions = { validationMode: ValidationMode.saveLoad };
+
+        const probe = await ContentService.getInstance().get(bundle, entity, { filter, limit: SEARCH_FILTER_THRESHOLD, validationOptions });
+        if (probe.length <= SEARCH_FILTER_THRESHOLD) {
+            const mHids = probe.data.map((c) => String(c.values._hid));
+            if (mHids.length === 0) {
+                return [];
+            }
+            const res = await engine.search(indexName, { q, filter: { fields: { _hid: { $in: mHids } } } as any, limit: SEARCH_FILTER_THRESHOLD });
+            return res.hits.map((h) => h._hid);
+        }
+        const res = await engine.search(indexName, { q, limit: SEARCH_TEXT_CAP });
+        return res.hits.map((h) => h._hid);
+    }
+
+    /** Parse a `bundle/entity` type key. */
+    private _parseTypeKey(key: string): { bundle: string; entity: string } | undefined {
+        const [bundle, entity] = key.split("/");
+        return bundle && entity ? { bundle, entity } : undefined;
+    }
+
+    /** All search-enabled content types, as `{ bundle, entity }` (bundle names). */
+    private _allSearchEnabledTypes(): Array<{ bundle: string; entity: string }> {
+        const types: Array<{ bundle: string; entity: string }> = [];
+        for (const entity of EntityService.getInstance().getEntities().data) {
+            const search = entity.values.search as ISchemaSearchConfig | undefined;
+            if (!search?.enabled) {
+                continue;
+            }
+            const bundleId = String(entity.bundle);
+            const bundle = bundleId.startsWith("Bundle.")
+                ? BundleService.getInstance().getBundleById(bundleId)?.name
+                : bundleId;
+            if (bundle) {
+                types.push({ bundle, entity: entity.name });
+            }
+        }
+        return types;
     }
 
 

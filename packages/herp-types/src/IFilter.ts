@@ -34,6 +34,8 @@ export interface IQuery {
     skip?: number;
     limit?: number;
     filter?: IFilter;
+    /** Free-text query, routed through the search engine (text only). */
+    q?: string;
     populateLevel?: number;
     populate?: Array<string>;
 };

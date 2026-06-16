@@ -69,6 +69,13 @@ export interface IDataConfiguration {
   drafts?: string;
 }
 
+export interface ISearchConfiguration {
+  /** Meilisearch host URL. When empty/unset the in-memory fallback engine is used. */
+  host?: string;
+  /** Meilisearch API key. */
+  apiKey?: string;
+}
+
 export interface IConfigurationManagement {
   path: string;
 }
@@ -79,6 +86,10 @@ export function getDatabaseConfig(): IDataConfiguration {
 
 export function getServerConfigs(): IServerConfigurations {
   return nconf.get("server");
+}
+
+export function getSearchConfig(): ISearchConfiguration {
+  return nconf.get("search") ?? {};
 }
 
 export function getConfigurationManagement(): IConfigurationManagement {

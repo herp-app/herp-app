@@ -16,6 +16,7 @@ import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
 import Filter from '../system/filters/Filter.js';
 import FieldReferenceBackwards from '../system/fields/fields/FieldReferenceBackwards.js';
 import type { Populate } from '../system/schemas/Population.js';
+import type { StorageAdapter } from './StorageAdapter.js';
 
 export enum StorageTypes {
     Boolean = 'boolean',
@@ -44,7 +45,7 @@ export type FilterQuery = Mongoose.FilterQuery<Mongoose.Document<Pick<Mongoose.D
  */
 export type StorageTarget = "main" | "versions";
 
-class MongoAdapter {
+class MongoAdapter implements StorageAdapter {
     private static _instance: MongoAdapter;
     private _db: Mongoose.Mongoose;
     private _dbPatch: Mongoose.Connection;

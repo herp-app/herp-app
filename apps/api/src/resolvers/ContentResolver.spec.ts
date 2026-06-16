@@ -12,6 +12,8 @@ import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
 import UserService from "../system/user/UserService.js";
 import type { IContent } from "../system/content/Content.js";
+import InMemorySearchAdapter from "../adapters/search/InMemorySearchAdapter.js";
+import { setSearchEngine } from "../system/search/SearchEngineFactory.js";
 
 // @ts-ignore
 SocketService.getInstance = jest.fn().mockImplementation(() => { 
@@ -417,6 +419,86 @@ describe("Test ContentResolver", () => {
             }
         });
 
+    });
+
+
+    describe("Search content", () => {
+        const INDEX = "content__foo__foo";
+
+        beforeEach(async () => {
+            const engine = new InMemorySearchAdapter();
+            setSearchEngine(engine);
+            await engine.defineIndex(INDEX, {
+                searchableAttributes: ["text"],
+                filterableAttributes: ["_hid", "_type", "on", "age"],
+                sortableAttributes: ["age"],
+            });
+            await engine.upsert(INDEX, [
+                { _hid: "Content__foo__foo.1", _type: "foo__foo", text: "Hello", on: true, age: 1 },
+                { _hid: "Content__foo__foo.2", _type: "foo__foo", text: "World", on: false, age: 12 },
+                { _hid: "Content__foo__foo.3", _type: "foo__foo", text: "again", on: true, age: 4 },
+            ]);
+        });
+
+        afterEach(() => setSearchEngine(undefined));
+
+        it("returns all hits for a permitted user", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"] });
+            expect(result.total).toBe(3);
+            expect(result.hits.map(h => h._hid).sort()).toEqual([
+                "Content__foo__foo.1", "Content__foo__foo.2", "Content__foo__foo.3",
+            ]);
+            expect(result.hits[0]._type).toBe("foo__foo");
+        });
+
+        it("applies the free-text query", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"], q: "World" });
+            expect(result.hits.map(h => h._hid)).toEqual(["Content__foo__foo.2"]);
+        });
+
+        it("applies the caller filter", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+            ]));
+            const result = await ContentResolver.getInstance().search({
+                user,
+                types: ["foo/foo"],
+                filter: { fields: { on: { $eq: true } } } as any,
+            });
+            expect(result.total).toBe(2);
+            expect(result.hits.map(h => h._hid).sort()).toEqual(["Content__foo__foo.1", "Content__foo__foo.3"]);
+        });
+
+        it("skips a type the user may not read (no leak)", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Content__foo__foo", ["read"], { type: "disallow" }),
+            ]));
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"] });
+            expect(result.total).toBe(0);
+            expect(result.hits).toHaveLength(0);
+        });
+
+        it("enforces the permission read-filter (disallow by field value)", async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                {
+                    ...ContentGenerator.users.permission("Content__foo__foo", ["read"]),
+                    type: "disallow",
+                    filter: JSON.stringify({ text: { $eq: "World" } }),
+                },
+            ]));
+            const result = await ContentResolver.getInstance().search({ user, types: ["foo/foo"] });
+            // The disallow filter (text === "World") is reversed into the read-filter,
+            // so the "World" document is excluded.
+            expect(result.hits.map(h => h._hid).sort()).toEqual(["Content__foo__foo.1", "Content__foo__foo.3"]);
+        });
     });
 
 });

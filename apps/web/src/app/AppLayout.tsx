@@ -54,6 +54,7 @@ type AppLayoutProps = {
     menuPrimary: React.ReactElement;
     barRight?: React.ReactElement;
     barLeft?: React.ReactElement;
+    barCenter?: React.ReactElement;
 };
 
 export default function AppLayout(props: AppLayoutProps) {
@@ -63,7 +64,7 @@ export default function AppLayout(props: AppLayoutProps) {
     const barOffset = available ? 0 : SERVER_BAR_HEIGHT;
     const menuWidth = menuUi.menuWidth ? menuUi.menuWidth : 300;
     const open = true;
-    const { menuPrimary, barRight, barLeft } = props;
+    const { menuPrimary, barRight, barLeft, barCenter } = props;
     const navigate = useNavigate();
 
     return (
@@ -137,6 +138,10 @@ export default function AppLayout(props: AppLayoutProps) {
                     </Link>
                     
                     {barLeft}
+
+                    <Box flexGrow={1} />
+
+                    {barCenter}
 
                     <Box flexGrow={1} />
 
