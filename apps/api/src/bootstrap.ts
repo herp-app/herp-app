@@ -44,6 +44,7 @@ import CommentResolver from "./resolvers/CommentResolver.js";
 import NotificationResolver from "./resolvers/NotificationResolver.js";
 import NotificationService from "./system/notifications/NotificationService.js";
 import CronService from "./system/cron/CronService.js";
+import IndexService from "./system/utils/indexProvider/IndexService.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
@@ -116,6 +117,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     // register their scheduled jobs (e.g. notification retention).
     await CronService.getInstance().init();
     NotificationService.getInstance().init();
+    // Reset scheduled index counters (e.g. weekly serial reset for inquiry/order numbers).
+    IndexService.getInstance().init();
     // Timeline host — load configs (read), register permissions.
     await TimelineConfigService.getInstance().init();
     TimelineResolver.getInstance();

@@ -86,6 +86,48 @@ export function indexUp(name: string): IIndex {
 }
 
 /**
+ * resets an index back to a value (0 by default) and returns the new index.
+ * Used by the IndexService's scheduled reset (e.g. weekly serial counters).
+ * @param name an index name already registered.
+ * @param value the value to reset to. 0 if not set.
+ */
+export function resetIndex(name: string, value: number = 0): IIndex {
+    loadIndexes();
+    if (indexStore[name]) {
+        indexStore[name].value = value;
+        saveIndexes();
+        return getIndex(name);
+    }
+
+    throw Error("Index does not exist");
+}
+
+
+/**
+ * sets (or clears) the reset cron expression of an index. Registers the index
+ * first if it does not exist yet. Pass undefined to remove the reset.
+ * @param name name of the index
+ * @param reset cron expression, e.g. "0 0 * * 1" (Monday 00:00); undefined clears it
+ */
+export function setReset(name: string, reset?: string): IIndex {
+    loadIndexes();
+
+    if (!indexStore.hasOwnProperty(name)) {
+        indexStore[name] = { name, value: 0 };
+    }
+
+    if (reset === undefined) {
+        delete indexStore[name].reset;
+    } else {
+        indexStore[name].reset = reset;
+    }
+
+    saveIndexes();
+    return getIndex(name);
+}
+
+
+/**
  * Returns all registered indexes
  */
 export function getAllIndexes(): IIndexStore {
@@ -98,6 +140,8 @@ const IndexProvider = {
     getAllIndexes,
     registerIndex,
     indexUp,
+    resetIndex,
+    setReset,
 };
 
 export default IndexProvider;

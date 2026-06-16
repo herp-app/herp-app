@@ -84,4 +84,37 @@ describe("IndexProvider Tests", () => {
         expect(output.value).toBe(300);
     });
 
+    it("reset index back to 0", async () => {
+        IndexProvider.registerIndex("myCustomIndex", 42);
+        let output: IIndex = IndexProvider.resetIndex("myCustomIndex");
+        expect(output.value).toBe(0);
+        expect(output.name).toBe("myCustomIndex");
+        expect(writeYamlFileMock).toHaveBeenCalled();
+    });
+
+    it("reset index to a custom value", async () => {
+        IndexProvider.registerIndex("myCustomIndex", 42);
+        let output: IIndex = IndexProvider.resetIndex("myCustomIndex", 5);
+        expect(output.value).toBe(5);
+    });
+
+    it("reset not existing index", async () => {
+        expect(() => {
+            IndexProvider.resetIndex("notExistingIndex");
+        }).toThrow("Index does not exist");
+    });
+
+    it("set reset cron expression (registers index if missing)", async () => {
+        let output: IIndex = IndexProvider.setReset("weeklyIndex", "0 0 * * 1");
+        expect(output.value).toBe(0);
+        expect(output.reset).toBe("0 0 * * 1");
+        expect(writeYamlFileMock).toHaveBeenCalled();
+    });
+
+    it("clear reset cron expression", async () => {
+        IndexProvider.setReset("weeklyIndex", "0 0 * * 1");
+        let output: IIndex = IndexProvider.setReset("weeklyIndex", undefined);
+        expect(output.reset).toBeUndefined();
+    });
+
 });
