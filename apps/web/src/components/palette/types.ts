@@ -1,4 +1,3 @@
-import type { ReactNode } from "react";
 import type { IValues } from "herp-types";
 
 /** A single selectable entry in the command palette. */
@@ -9,7 +8,8 @@ export interface PaletteItem {
     label: string;
     /** Secondary text (e.g. the content type or "Navigation"). */
     sublabel?: string;
-    icon?: ReactNode;
+    /** Material/FontAwesome icon name (navigation items). */
+    iconName?: string;
     /** Group heading this item is listed under. */
     group: string;
     /** Content type key (records only) — used for the type filter badges. */

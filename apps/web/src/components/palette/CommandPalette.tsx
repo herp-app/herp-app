@@ -1,9 +1,10 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useAtom } from "jotai";
 import {
-    Dialog, InputBase, List, ListSubheader, ListItemButton, ListItemText, Box, Typography, Chip,
+    Dialog, InputBase, List, ListSubheader, ListItemButton, ListItemText, ListItemIcon, Box, Typography, Chip,
 } from "@mui/material";
 import SearchIcon from "@mui/icons-material/Search";
+import Icon from "../../ui/Icon";
 import DisplayLoader from "../displays/DisplayLoader";
 import T, { t } from "../translation/Translation";
 import { paletteOpenAtom } from "../../app/AppContext";
@@ -12,6 +13,8 @@ import useNavigateSource from "./useNavigateSource";
 import type { PaletteItem } from "./types";
 
 const DEBOUNCE_MS = 200;
+/** Keep the last search around this long when reopening the palette. */
+const RECENT_MS = 5 * 60 * 1000;
 
 /**
  * Global command palette (⌘K / Ctrl+K). A cmdk-style overlay built on MUI:
@@ -29,6 +32,8 @@ export default function CommandPalette() {
     const records = useRecordsSource();
     const navigate = useNavigateSource();
     const reqId = useRef(0);
+    const lastQueryTs = useRef(0);
+    const inputRef = useRef<HTMLInputElement>(null);
 
     // Global ⌘K / Ctrl+K toggle.
     useEffect(() => {
@@ -42,15 +47,18 @@ export default function CommandPalette() {
         return () => window.removeEventListener("keydown", onKey);
     }, [setOpen]);
 
-    // Reset when opening.
+    // Remember the last search for 5 minutes: on open, only reset when the last
+    // query is older than that; otherwise keep it (the search re-runs for fresh results).
     useEffect(() => {
-        if (open) {
+        if (open && Date.now() - lastQueryTs.current > RECENT_MS) {
             setQuery("");
             setItems([]);
             setActiveTypes([]);
             setSelected(0);
         }
     }, [open]);
+
+    useEffect(() => { lastQueryTs.current = Date.now(); }, [query]);
 
     // Reset selection when the type filter changes.
     useEffect(() => { setSelected(0); }, [activeTypes]);
@@ -147,11 +155,13 @@ export default function CommandPalette() {
             fullWidth
             maxWidth="sm"
             PaperProps={{ sx: { position: "fixed", top: 80, m: 0, borderRadius: 2 } }}
+            TransitionProps={{ onEntered: () => inputRef.current?.select() }}
         >
             <Box sx={{ display: "flex", alignItems: "center", px: 2, py: 1.5, borderBottom: 1, borderColor: "divider" }}>
                 <SearchIcon sx={{ color: "text.secondary", mr: 1 }} />
                 <InputBase
                     autoFocus
+                    inputRef={inputRef}
                     fullWidth
                     placeholder={t("Search records and navigation…")}
                     value={query}
@@ -188,22 +198,42 @@ export default function CommandPalette() {
                 ) : (
                     <List dense disablePadding>
                         {groups.flatMap(([group, groupItems]) => [
-                            <ListSubheader key={`h-${group}`} disableSticky><T>{group}</T></ListSubheader>,
+                            <ListSubheader
+                                key={`h-${group}`}
+                                disableSticky
+                                sx={{
+                                    bgcolor: (theme) => theme.palette.mode === "dark" ? "rgba(0,0,0,0.28)" : theme.palette.grey[200],
+                                    lineHeight: "30px",
+                                    fontSize: 11,
+                                    fontWeight: 700,
+                                    textTransform: "uppercase",
+                                    letterSpacing: 0.6,
+                                    color: "text.secondary",
+                                }}
+                            ><T>{group}</T></ListSubheader>,
                             ...groupItems.map((item) => {
                                 const index = visible.indexOf(item);
+                                const isRecord = item.group === "Records";
                                 return (
                                     <ListItemButton
                                         key={item.id}
                                         selected={index === selected}
                                         onMouseEnter={() => setSelected(index)}
                                         onClick={() => run(item)}
+                                        sx={{ position: "relative", alignItems: "stretch", gap: 1, py: 0.75, pl: isRecord && item.type ? 3.5 : 2 }}
                                     >
+                                        {isRecord && item.type && <TypeStrip label={typeLabel(item.type)} />}
+                                        {!isRecord && item.iconName && (
+                                            <ListItemIcon sx={{ minWidth: 0, alignItems: "center", color: "text.secondary" }}>
+                                                <Icon>{item.iconName}</Icon>
+                                            </ListItemIcon>
+                                        )}
                                         {item.displayId && item.values ? (
                                             <Box sx={{ flexGrow: 1, minWidth: 0 }}>
                                                 <DisplayLoader displayId={item.displayId} values={item.values} />
                                             </Box>
                                         ) : (
-                                            <ListItemText primary={item.label} secondary={item.sublabel} />
+                                            <ListItemText sx={{ my: "auto" }} primary={item.label} secondary={isRecord ? undefined : item.sublabel} />
                                         )}
                                     </ListItemButton>
                                 );
@@ -219,6 +249,50 @@ export default function CommandPalette() {
                 <Hint k="esc" label="close" />
             </Box>
         </Dialog>
+    );
+}
+
+/** Narrow vertical type label on the left of a record row. Absolutely
+ *  positioned so a long type name never grows the row; clipped to the row
+ *  height and faded out at the top instead. */
+function TypeStrip({ label }: { label: string }) {
+    return (
+        <Box
+            aria-hidden
+            sx={{
+                position: "absolute",
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: 22,
+                display: "flex",
+                justifyContent: "center",
+                alignItems: "center",
+                overflow: "hidden",
+                borderRight: 1,
+                borderColor: "divider",
+                bgcolor: "action.hover",
+            }}
+        >
+            <Box
+                sx={{
+                    writingMode: "vertical-rl",
+                    transform: "rotate(180deg)",
+                    textAlign: "center",
+                    fontSize: 9,
+                    lineHeight: 1.2,
+                    letterSpacing: 0.5,
+                    textTransform: "uppercase",
+                    color: "text.secondary",
+                    whiteSpace: "nowrap",
+                    py: 0.5,
+                    maskImage: "linear-gradient(to top, transparent, #000 16px)",
+                    WebkitMaskImage: "linear-gradient(to top, transparent, #000 16px)",
+                }}
+            >
+                <T>{label}</T>
+            </Box>
+        </Box>
     );
 }
 

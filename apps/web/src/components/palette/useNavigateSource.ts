@@ -20,29 +20,40 @@ export default function useNavigateSource(): PaletteSource {
     goRef.current = go;
 
     const search = useCallback(async (query: string): Promise<PaletteItem[]> => {
-        const q = query.trim().toLowerCase();
-        if (!q) {
+        const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+        if (words.length === 0) {
             return [];
         }
+        const byId = new Map(menusRef.current.map((m) => [m._hid?.toString(), m]));
+
         return menusRef.current
-            .filter((menu) => {
-                const actionable = menu.action?.link || menu.action?.display || menu.action?.custom;
+            .map((menu) => {
+                const actionable = menu.action?.link || menu.action?.edit || menu.action?.display || menu.action?.custom;
                 if (!actionable || !menu.label) {
-                    return false;
+                    return undefined;
                 }
-                // Match against the translated label (and the raw key as a fallback)
-                // so a query in the user's language finds the menu.
-                const translated = t(menu.label).toLowerCase();
-                return translated.includes(q) || menu.label.toLowerCase().includes(q);
+                // Couple an action with its parent so generic action labels
+                // (e.g. "add") become "Order → add" — readable and searchable.
+                const parent = menu.parent ? byId.get(menu.parent.toString()) : undefined;
+                const parentLabel = parent?.label ? t(parent.label) : undefined;
+                const ownLabel = t(menu.label);
+                const label = parentLabel ? `${parentLabel} → ${ownLabel}` : ownLabel;
+                // All query words must appear somewhere in parent + own label.
+                const haystack = `${parentLabel ?? ""} ${ownLabel} ${menu.label}`.toLowerCase();
+                if (!words.every((w) => haystack.includes(w))) {
+                    return undefined;
+                }
+                return {
+                    id: menu._hid,
+                    label,
+                    sublabel: t("Navigation"),
+                    group: "Navigation",
+                    iconName: menu.icon || parent?.icon,
+                    execute: () => { goRef.current(menu); },
+                } as PaletteItem;
             })
-            .slice(0, NAV_LIMIT)
-            .map((menu) => ({
-                id: menu._hid,
-                label: t(menu.label),
-                sublabel: t("Navigation"),
-                group: "Navigation",
-                execute: () => { goRef.current(menu); },
-            }));
+            .filter((item): item is PaletteItem => item !== undefined)
+            .slice(0, NAV_LIMIT);
     }, []);
 
     return useMemo(() => ({ id: "navigate", search }), [search]);
