@@ -14,6 +14,9 @@ export interface ITimelineFeedResponse {
  * and Displays alike. This is context-agnostic, so a timeline element renders
  * the same whether placed in a Form, a Dashboard, or a Display (none of which
  * the timeline needs to know about). Empty for a create-form (no record yet).
+ *
+ * Reads the innermost `contentId`, so a sidebar / embedded context with its own
+ * selected record drives the timeline shown there.
  */
 export function useHostRecordHid(): string {
     return useDataContextById<{ _hid: string; contentId: string }>("contentId")?.contentId ?? "";

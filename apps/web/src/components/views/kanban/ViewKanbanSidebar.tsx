@@ -12,6 +12,7 @@ import ViewKanbanSidebarActions from "./ViewKanbanSidebarActions";
 import AutoSaveStatus from "../../../ui/components/AutoSaveStatus";
 import useContentById from "../../../utils/useContentById";
 import { getBundleName } from "../../../utils/helper";
+import { DataContextProvider } from "../../../app/dataContext/DataContext";
 
 type Props = {
     form: IForm;
@@ -45,7 +46,14 @@ export default function ViewKanbanSidebar (props: Props) {
 
 
         {/* DISPLAY FORM */}
-        {loadedValues && <>
+        {/* The sidebar is mounted tab-independently by the view, so it carries no
+            contentId from the tab. Publish the selected row's contentId into its
+            own context layer so context-aware layout elements (e.g. a Timeline)
+            resolve the selected record — the form fields read values by prop. */}
+        {loadedValues && <DataContextProvider
+                contextName="view-sidebar"
+                initialData={{ contentId: { values: { _hid: "", contentId }, schema: {} } }}
+            ><>
                     <Box
                         sx={{
                             display: "flex",
@@ -110,7 +118,7 @@ export default function ViewKanbanSidebar (props: Props) {
 
                         }}
                     />
-            </>}
+            </></DataContextProvider>}
 
     </>
 }

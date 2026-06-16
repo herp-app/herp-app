@@ -1,7 +1,8 @@
 import type { IBundle, IEntity, IMenu, ITimeline, ITimelineEntry, IValues } from "herp-types";
 import type { ReactNode } from "react";
 import { useAtomValue } from "jotai";
-import { Box, Button, Icon as MuiIcon, Skeleton, Stack } from "@mui/material";
+import { Box, Button, Icon as MuiIcon, Skeleton, Stack, Typography } from "@mui/material";
+import T from "../translation/Translation";
 import { menusAtom } from "../menus/MenuContext";
 import MenuAction from "../menus/MenuAction";
 import useConfiguration from "../../utils/useConfiguration";
@@ -52,7 +53,7 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
 
     const commentsEnabled = config ? config.sources?.comments === true : true;
 
-    if (!isValidHid(parentHid)) return null;
+    if (!isValidHid(parentHid)) return <TimelineEmpty />;
 
     // Backend returns newest-first; display oldest-top / newest-bottom.
     const entries = feed ? [...feed.data].reverse() : [];
@@ -73,11 +74,15 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                 </Stack>
             )}
 
-            <TimelineRail>
-                {entries.map((entry) => (
-                    <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} fieldOf={fieldOf} />
-                ))}
-            </TimelineRail>
+            {!isLoading && entries.length === 0 && <TimelineEmpty />}
+
+            {entries.length > 0 && (
+                <TimelineRail>
+                    {entries.map((entry) => (
+                        <TimelineEntry key={`${entry.source}:${entry.hid}`} entry={entry} config={config} fieldOf={fieldOf} />
+                    ))}
+                </TimelineRail>
+            )}
 
             <TimelineActions actions={config?.actions} item={{ _hid: parentHid } as IValues} />
 
@@ -86,6 +91,15 @@ export default function LayoutTimeline({ configurationId, configOverride, feedOv
                     <CommentInput parentHid={parentHid} onPosted={() => refetch()} />
                 </Box>
             )}
+        </Box>
+    );
+}
+
+/** Shown when there is no host record / nothing to display. */
+function TimelineEmpty() {
+    return (
+        <Box sx={{ py: 2, px: 1, color: "text.secondary", textAlign: "center" }}>
+            <Typography variant="body2"><T>No timeline available</T></Typography>
         </Box>
     );
 }

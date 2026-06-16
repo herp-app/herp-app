@@ -20,6 +20,7 @@ paths:
 - src/api can only interact with the system by using Providers.
 - check src/system/utils folder to reuse helper needed allover the code.
 - writing configuration files always with MigrationService.
+- when registering new permissions ask user if the permission should be added to user role created on installation.
 
 
 ---
