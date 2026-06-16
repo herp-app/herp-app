@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import { useAtom } from "jotai";
+import { useAtom, useAtomValue } from "jotai";
+import { useQueryClient } from "@tanstack/react-query";
 import {
     Dialog, InputBase, List, ListSubheader, ListItemButton, ListItemText, ListItemIcon, Box, Typography, Chip,
 } from "@mui/material";
@@ -8,9 +9,11 @@ import Icon from "../../ui/Icon";
 import DisplayLoader from "../displays/DisplayLoader";
 import T, { t } from "../translation/Translation";
 import { paletteOpenAtom } from "../../app/AppContext";
-import useRecordsSource from "./useRecordsSource";
-import useNavigateSource from "./useNavigateSource";
-import type { PaletteItem } from "./types";
+import { menusAtom } from "../menus/MenuContext";
+import useTabNavigate from "../../app/tabs/useTabNavigate";
+import { getPaletteSources } from "./registry";
+import "./sources"; // registers the built-in sources
+import type { PaletteCtx, PaletteItem } from "./types";
 
 const DEBOUNCE_MS = 200;
 /** Keep the last search around this long when reopening the palette. */
@@ -29,8 +32,13 @@ export default function CommandPalette() {
     const [selected, setSelected] = useState(0);
     const [loading, setLoading] = useState(false);
 
-    const records = useRecordsSource();
-    const navigate = useNavigateSource();
+    // Shared context handed to every source (keeps sources hook-free / pluggable).
+    const { go, goToContent } = useTabNavigate();
+    const queryClient = useQueryClient();
+    const menus = useAtomValue(menusAtom);
+    const ctxRef = useRef<PaletteCtx>({ menus, go, goToContent, queryClient });
+    ctxRef.current = { menus, go, goToContent, queryClient };
+
     const reqId = useRef(0);
     const lastQueryTs = useRef(0);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -76,8 +84,10 @@ export default function CommandPalette() {
         }
         setLoading(true);
         const timer = setTimeout(async () => {
-            // allSettled so one failing source (e.g. records) does not blank the other.
-            const settled = await Promise.allSettled([navigate.search(query), records.search(query)]);
+            // allSettled so one failing source (e.g. records) does not blank the others.
+            const settled = await Promise.allSettled(
+                getPaletteSources().map((source) => source.search(query, ctxRef.current)),
+            );
             if (reqId.current !== id) {
                 return;
             }
@@ -93,7 +103,7 @@ export default function CommandPalette() {
             setLoading(false);
         }, DEBOUNCE_MS);
         return () => clearTimeout(timer);
-    }, [query, open, navigate, records]);
+    }, [query, open]);
 
     // Distinct record types in the current results — drive the filter badges.
     const recordTypes = useMemo(() => {

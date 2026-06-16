@@ -1,4 +1,5 @@
-import type { IValues } from "herp-types";
+import type { IMenu, IValues } from "herp-types";
+import type { QueryClient } from "@tanstack/react-query";
 
 /** A single selectable entry in the command palette. */
 export interface PaletteItem {
@@ -22,9 +23,28 @@ export interface PaletteItem {
     execute: () => void | Promise<void>;
 }
 
-/** A provider of palette items for a given query. */
+/**
+ * Shared services a source may use, built once by the palette and passed to
+ * every source's `search`. Keeps sources free of React hooks so they can live
+ * in their own feature module and self-register.
+ */
+export interface PaletteCtx {
+    /** All loaded menus (for navigation / action matching). */
+    menus: IMenu[];
+    /** Navigate to a menu (optionally with a content item). */
+    go: (menu: IMenu, item?: { _hid: string }) => void;
+    /** Open a content document by its hid (resolves its default view). */
+    goToContent: (contentId: string) => void | Promise<void>;
+    /** react-query client for cached fetches (e.g. hydrating records). */
+    queryClient: QueryClient;
+}
+
+/** A provider of palette items for a given query. A feature registers one via
+ *  `registerPaletteSource` to appear in the palette. */
 export interface PaletteSource {
     id: string;
+    /** Lower numbers list first. Default 100. */
+    priority?: number;
     /** Resolve items matching the query. Empty query may return []. */
-    search: (query: string) => Promise<PaletteItem[]>;
+    search: (query: string, ctx: PaletteCtx) => Promise<PaletteItem[]>;
 }
