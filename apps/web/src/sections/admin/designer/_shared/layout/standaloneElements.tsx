@@ -5,14 +5,20 @@ import TextFieldsIcon from '@mui/icons-material/TextFields';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import TimelineIcon from '@mui/icons-material/Timeline';
+import LabelIcon from '@mui/icons-material/Label';
+import AnnouncementIcon from '@mui/icons-material/Announcement';
 import { LayoutElementDraggable } from '../field/FieldDraggables';
 import { TextElementSettings } from './TextElementSettings';
 import { DisplayElementSettings } from './DisplayElementSettings';
 import { ViewElementSettings } from './ViewElementSettings';
 import { TimelineElementSettings } from './TimelineElementSettings';
+import { BadgeElementSettings } from './BadgeElementSettings';
+import { MessageElementSettings } from './MessageElementSettings';
 import LayoutText from '../../../../../components/layout/LayoutText';
 import LayoutView from '../../../../../components/layout/LayoutView';
 import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
+import LayoutBadge from '../../../../../components/layout/LayoutBadge';
+import LayoutMessage from '../../../../../components/layout/LayoutMessage';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../../../../utils/helper';
 
@@ -24,7 +30,7 @@ import { getHid, isValidHid } from '../../../../../utils/helper';
  * reads this registry, so adding an element is one entry here plus its herp-types
  * variant arm and its runtime renderer (Layout.tsx). No more 3× wiring.
  */
-export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline';
+export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message';
 
 interface StandaloneElementDef {
     kind: StandaloneKind;
@@ -97,6 +103,30 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         // The designer has no content record, so a live feed can't render — show a
         // labelled card identifying the chosen timeline instead.
         renderCanvas: (el) => <TimelineCanvasPreview reference={el.timeline!.timelineReference} />,
+    },
+    {
+        kind: 'badge',
+        label: 'Badge',
+        description: 'Compact status pill (text + color + icon)',
+        Icon: LabelIcon,
+        empty: () => ({ badge: { text: '' } }),
+        renderSettings: (el, update) =>
+            el.badge ? <BadgeElementSettings value={el.badge} onChange={(next) => update({ badge: next })} /> : null,
+        placeholder: 'Badge — set text',
+        isConfigured: (el) => !!el.badge?.text,
+        renderCanvas: (el) => <LayoutBadge badge={el.badge!} />,
+    },
+    {
+        kind: 'message',
+        label: 'Message',
+        description: 'Alert block with a severity (error / warning / success / info)',
+        Icon: AnnouncementIcon,
+        empty: () => ({ message: { severity: 'info', body: '' } }),
+        renderSettings: (el, update) =>
+            el.message ? <MessageElementSettings value={el.message} onChange={(next) => update({ message: next })} /> : null,
+        placeholder: 'Message — set body',
+        isConfigured: (el) => !!el.message?.body,
+        renderCanvas: (el) => <LayoutMessage message={el.message!} />,
     },
 ];
 

@@ -132,6 +132,52 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                     } as IFieldReference,
                 },
             } as IFieldDocument,
+            badge: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementBadge", label: "Badge",
+                fields: {
+                    text: {
+                        type: "field", fieldType: "string", bundle: B,
+                        name: "text", label: "Text",
+                    } as IFieldString,
+                    color: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "color", label: "Color",
+                    } as IFieldString,
+                    icon: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "icon", label: "Icon",
+                    } as IFieldString,
+                    wrapper: { ...wrapperField },
+                },
+            } as IFieldDocument,
+            message: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementMessage", label: "Message",
+                fields: {
+                    severity: {
+                        type: "field", fieldType: "enumeration", bundle: B,
+                        name: "severity", label: "Severity",
+                        items: {
+                            error: "Error", warning: "Warning",
+                            success: "Success", info: "Info",
+                        },
+                    },
+                    title: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "title", label: "Title",
+                    } as IFieldString,
+                    body: {
+                        type: "field", fieldType: "string", bundle: B,
+                        name: "body", label: "Body",
+                    } as IFieldString,
+                    icon: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "icon", label: "Icon",
+                    } as IFieldString,
+                    wrapper: { ...wrapperField },
+                },
+            } as IFieldDocument,
         },
     };
 }

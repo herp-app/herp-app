@@ -133,6 +133,34 @@ export interface IElementTimelineVariant {
     timelineReference: HerpId;
 }
 
+export interface IElementBadgeVariant {
+    /** Literal or herp-expression, resolved at render via the data context. */
+    text: string;
+    /**
+     * Freely chosen color from the color-input widget — a hex (`#rrggbb`) or a
+     * MUI palette preset key (e.g. `primary`, `red`). Resolved to a concrete hex
+     * at render. Unset → default chip styling.
+     */
+    color?: string;
+    /** Icon name from the existing icon-name set. */
+    icon?: string;
+    wrapper?: "card" | "plain" | "none";
+}
+
+/** Severities for a `message` element; each carries a default icon + color. */
+export type MessageSeverity = "error" | "warning" | "success" | "info";
+
+export interface IElementMessageVariant {
+    severity: MessageSeverity;
+    /** Literal or herp-expression. */
+    title?: string;
+    /** Literal or herp-expression. */
+    body: string;
+    /** Severity carries a default icon; this overrides it. */
+    icon?: string;
+    wrapper?: "card" | "plain" | "none";
+}
+
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
@@ -140,6 +168,8 @@ export interface ILayoutSlotElement {
     display?: IElementDisplayVariant;
     view?: IElementViewVariant;
     timeline?: IElementTimelineVariant;
+    badge?: IElementBadgeVariant;
+    message?: IElementMessageVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -180,6 +210,8 @@ export function slotElementVariantKey(
     if (element.display) return "display";
     if (element.view) return "view";
     if (element.timeline) return "timeline";
+    if (element.badge) return "badge";
+    if (element.message) return "message";
     return undefined;
 }
 

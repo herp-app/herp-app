@@ -5,6 +5,8 @@ import LayoutEmbedded from '../layout/LayoutEmbedded';
 import LayoutText from './LayoutText';
 import LayoutDisplay from './LayoutDisplay';
 import LayoutView from './LayoutView';
+import LayoutBadge from './LayoutBadge';
+import LayoutMessage from './LayoutMessage';
 import LayoutTimeline from '../timeline/LayoutTimeline';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
@@ -90,6 +92,16 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         const hid = getHid(timeline.timelineReference);
         if (!hid) return undefined;
         return <LayoutTimeline configurationId={hid} />;
+    },
+    badge: ({ slot }) => {
+        const badge = slot.element.badge;
+        if (!badge) return undefined;
+        return <LayoutBadge badge={badge} />;
+    },
+    message: ({ slot }) => {
+        const message = slot.element.message;
+        if (!message) return undefined;
+        return <LayoutMessage message={message} />;
     },
 };
 
