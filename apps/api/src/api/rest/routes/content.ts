@@ -5,7 +5,7 @@ import ContentResolver from "../../../resolvers/ContentResolver.js";
 
 export function routeContent(fastify: FastifyInstance) {
     // Login
-    fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: {populate: string | string[], populateLevel: number; limit: number, skip: number, sort: string, filter: string }}>({
+    fastify.route<{Params: { bundleName: string; entityName: string; }, Querystring: {populate: string | string[], populateLevel: number; limit: number, skip: number, sort: string, filter: string, q: string }}>({
         method: 'GET',
         url: '/api/content/:bundleName/:entityName',
         schema: {
@@ -34,6 +34,7 @@ export function routeContent(fastify: FastifyInstance) {
                     skip: { type: "number" },
                     sort: { type: "string" },
                     filter: { type: "string"},
+                    q: { type: "string" },
                 },
                 additionalProperties: false
             },
@@ -65,6 +66,7 @@ export function routeContent(fastify: FastifyInstance) {
                 skip,
                 sort: sort.value,
                 filter,
+                q: request.query.q,
                 tenant: request.tenant,
             });
             

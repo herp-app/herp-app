@@ -29,8 +29,11 @@ export default function ViewFilter(props: Props) {
     const setQuery = useSetAtom(setViewQueryAtom);
     const query = useAtomValue(viewQueryAtom);
     const filterDefault = query.filter;
-    //@ts-ignore // do not know hot wo proper type this in IFilter
-    const [search, setSearch] = useState(filterDefault?.fields?.$text?.$search ? filterDefault.fields.$text.$search : "");
+    // Free-text now flows through `query.q` (routed to the search engine for indexed
+    // entities, with a Mongo $text fallback otherwise). Seed from q, falling back to a
+    // legacy persisted $text filter for backward compatibility.
+    //@ts-ignore // legacy $text shape
+    const [search, setSearch] = useState(query.q ?? (filterDefault?.fields?.$text?.$search ?? ""));
     const changeTimeout = useRef<NodeJS.Timeout>();
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {_hid: "", fields: {}});
@@ -40,30 +43,13 @@ export default function ViewFilter(props: Props) {
     }, [filterDefault]);
 
     const setSearchDelayed = (value: string, filter: IFilter) => {
-        let filterToSet: IFilter = filter ? structuredClone(filter) : {_hid: "", fields: {}};
-
-        // add search to query when set but not in the newFilter
-        if (value) {
-            filterToSet.fields = {
-                ...{},
-                ...filterToSet.fields,
-                $text: {
-                    // @ts-ignore
-                    $search: value,
-                    $language: "de",
-                    $diacriticSensitive: false,
-                    $caseSensitive: false,
-                }
-            }
-        } else {
-            if (filterToSet.fields.$text) {
-                delete filterToSet.fields.$text;
-            }
-        }
-
+        // Free-text goes to `q` (search engine / Mongo $text fallback); the
+        // structured filter stays separate and always runs on Mongo.
+        const hasFilter = filter && Object.keys(filter.fields ?? {}).length > 0;
         setQuery({
             skip: 0,
-            filter: (Object.keys(filterToSet).length > 0) ? filterToSet : undefined,
+            q: value || undefined,
+            filter: hasFilter ? filter : undefined,
         });
     }
 

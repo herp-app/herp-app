@@ -22,6 +22,7 @@ export default function useContent<R extends IValues = IValues>(path?: string, q
         if (query && query.populateLevel) queryString.push("populateLevel=" + JSON.stringify(query.populateLevel));
         if (query && query.populate) query.populate.forEach(populate => queryString.push("populate=" + populate));
         if (query && query.filter) queryString.push("filter=" + JSON.stringify(query.filter));
+        if (query && query.q) queryString.push("q=" + encodeURIComponent(query.q));
     }
 
     const queryState = useQuery<IListResponse<R>, ErrorResponse>(queryString, {
