@@ -51,7 +51,10 @@ function ViewTableCell(props: {
     return <TableCell>
         {override
             ? <override.component row={row} value={value} field={column.field} />
-            : hasValue
+            // An unset boolean is semantically `false`, so always render the
+            // boolean widget (showing the false indicator) instead of an empty
+            // cell. Other field types keep an empty cell when the value is unset.
+            : (hasValue || column.field.fieldType === "boolean")
                 ? <FieldDisplay
                     value={value}
                     field={column.field}
