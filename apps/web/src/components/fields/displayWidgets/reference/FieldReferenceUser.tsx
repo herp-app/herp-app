@@ -1,5 +1,5 @@
 import type { IUser, DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
-import { Skeleton } from '@mui/material';
+import { Box, Skeleton, Typography } from '@mui/material';
 import { useMemo } from 'react';
 import HtmlComment from '../../../../utils/HtmlComment';
 import UserAvatar from '../../../user/UserAvatar';
@@ -10,6 +10,8 @@ import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 interface IFieldReferenceUserWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     variant?: FieldDisplayVariant;
+    /** Render the user's name after the avatar. Default false. */
+    showUserName?: boolean;
 }
 
 function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFieldReference, IFieldWidget<IFieldReferenceUserWidgetConfiguration>>) {
@@ -32,6 +34,7 @@ function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFi
     }
 
     const hasValue = !!reference;
+    const showUserName = !!configuration?.configuration?.showUserName;
 
     if (value && !reference) {
         return <Skeleton variant="rectangular" width="100%" height={10} />;
@@ -41,7 +44,12 @@ function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFi
         <div>
             <HtmlComment text="Display Widget: FieldReferenceUser " />
             <FieldDisplayLabel field={field} hasValue={hasValue} mode={labelMode}>
-                {reference && <UserAvatar user={reference} />}
+                {reference && (
+                    <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, verticalAlign: 'middle' }}>
+                        <UserAvatar user={reference} />
+                        {showUserName && <Typography variant="body2" component="span">{reference.realName}</Typography>}
+                    </Box>
+                )}
             </FieldDisplayLabel>
         </div>
     );
