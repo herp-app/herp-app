@@ -3,12 +3,25 @@ import ValidationError from "../../../system/schemas/ValidationError.js";
 import PermissionError from "../../../system/permissions/PermissionError.js";
 import DataError from "../../../system/systemLogMessages/DataError.js";
 import AdministrationError from "../../../system/systemLogMessages/AdministrationError.js";
+import NotFoundError from "../../../system/systemLogMessages/NotFoundError.js";
 import SystemLogMessageError from "../../../system/systemLogMessages/SystemLogMessageError.js";
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 
 
 export function errorHandling(fastify: FastifyInstance) {
     fastify.setErrorHandler(function (error, request, reply) {
+        // A not-found is a normal client condition (e.g. a dangling reference to
+        // a deleted record) — return 404 and do NOT log it as a server error.
+        if (error instanceof NotFoundError) {
+            reply.status(404).send({
+                message: error.message,
+                readableOnUi: error.readableOnUi,
+                category: error.category,
+                variant: error.variant,
+            });
+            return;
+        }
+
         // Log all errors through SystemLogMessageService
         if (error instanceof SystemLogMessageError) {
             SystemLogMessageService.getInstance().logFromError(error);

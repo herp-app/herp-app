@@ -8,6 +8,7 @@ import { alterValueByKeyName, consoleLog, deepOmit, isOfType } from '../system/u
 import { eachFieldDeep, eachFieldValueDeep } from '../system/schemas/SchemaUtils.js';
 import _ from 'lodash';
 import HerpId from '../system/utils/idProvider/IdProvider.js';
+import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
@@ -532,7 +533,7 @@ class MongoAdapter implements StorageAdapter {
         }
         
         if (result === null) {
-            throw new Error(`No content found for this request: ${collectionName} and id: ${id}`);
+            throw new NotFoundError({ message: `No content found for this request: ${collectionName} and id: ${id}` });
         }
 
         return this._removeMongoId(result);

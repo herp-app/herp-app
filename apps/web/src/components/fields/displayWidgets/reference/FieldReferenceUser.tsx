@@ -17,10 +17,10 @@ interface IFieldReferenceUserWidgetConfiguration extends IValues {
 function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFieldReference, IFieldWidget<IFieldReferenceUserWidgetConfiguration>>) {
     const { value, field, display, widget: configuration } = props;
     const labelMode = resolveDisplayLabel(configuration, display);
-    const { data: user } = useContentById<IUser>(
+    const { data: user, isError } = useContentById<IUser>(
         value && !isOfType<IUser>(value, '_hid') ? getHid(value) : undefined,
         undefined,
-        { staleTime: 1000 * 60 * 5 },
+        { staleTime: 1000 * 60 * 5, retry: false },
     );
 
     const reference = useMemo<IUser | undefined>(() => {
@@ -36,7 +36,10 @@ function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFi
     const hasValue = !!reference;
     const showUserName = !!configuration?.configuration?.showUserName;
 
-    if (value && !reference) {
+    // Show the skeleton only while the user is still loading. A failed fetch
+    // (e.g. a dangling reference to a deleted user) resolves to nothing instead
+    // of a perpetual skeleton.
+    if (value && !reference && !isError) {
         return <Skeleton variant="rectangular" width="100%" height={10} />;
     }
 

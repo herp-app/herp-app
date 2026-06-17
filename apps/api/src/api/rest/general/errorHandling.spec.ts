@@ -3,6 +3,7 @@ import ValidationError, { ValidationErrorType } from "../../../system/schemas/Va
 import PermissionError from "../../../system/permissions/PermissionError.js";
 import DataError from "../../../system/systemLogMessages/DataError.js";
 import AdministrationError from "../../../system/systemLogMessages/AdministrationError.js";
+import NotFoundError from "../../../system/systemLogMessages/NotFoundError.js";
 import SystemLogMessageService from "../../../system/systemLogMessages/SystemLogMessageService.js";
 import { errorHandling } from "./errorHandling.js";
 
@@ -123,6 +124,25 @@ describe("errorHandling", () => {
                 expect.objectContaining({
                     message: "Config failure",
                     category: "administration",
+                })
+            );
+        });
+    });
+
+    describe("NotFoundError", () => {
+        it("should respond with 404 and NOT log it as an error", () => {
+            const error = new NotFoundError({ message: "No content found" });
+
+            errorHandler(error, mockRequest, mockReply);
+
+            expect(SystemLogMessageService.getInstance().logFromError).not.toHaveBeenCalled();
+            expect(SystemLogMessageService.getInstance().logFromUnknownError).not.toHaveBeenCalled();
+            expect(mockReply.status).toHaveBeenCalledWith(404);
+            expect(mockReply.send).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    message: "No content found",
+                    category: "data",
+                    variant: "warning",
                 })
             );
         });
