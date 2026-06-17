@@ -20,7 +20,9 @@ import FieldService from "../system/fields/FieldService.js";
 import { getFieldInstance } from "../system/fields/fields/index.js";
 
 // External system-configuration registrars — these populate fields like `layouts`,
-// `entityTenantScoped`, `inputOutputSchema` that downstream schemas reference.
+// `entityTenantScoped`, `versionSnapshot`, `inputOutputSchema` that downstream
+// schemas reference. Keep this list in sync with the ones called inside
+// `apps/api/src/index.ts` (around the bootstrapSystem step).
 import contentSystemConfiguration from "../system/content/ContentSystemConfigurations.js";
 import layoutSystemConfiguration from "../system/layout/LayoutSystemConfigurations.js";
 import userSystemConfiguration from "../system/user/UserSystemConfigurations.js";
@@ -28,6 +30,12 @@ import tenantSystemConfiguration from "../system/configurations/TenantSystemConf
 import filterSystemConfiguration from "../system/filters/FilterSystemConfigurations.js";
 import personaSystemConfiguration from "../system/personas/PersonaSystemConfigurations.js";
 import { nodeTypeMetaSystemConfiguration } from "../system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations.js";
+import versionSystemConfiguration from "../system/versions/VersionSystemConfigurations.js";
+import commentSystemConfiguration from "../system/comments/CommentSystemConfigurations.js";
+import notificationSystemConfiguration from "../system/notifications/NotificationSystemConfigurations.js";
+import roleSystemConfiguration from "../system/user/RoleSystemConfigurations.js";
+import userApiKeysSystemConfiguration from "../system/user/UserApiKeysSystemConfigurations.js";
+import userDevicesLoggedInSystemConfiguration from "../system/user/UserDevicesLoggedInSystemConfigurations.js";
 
 import BundleSchema from "../system/bundles/BundleSchema.js";
 import EntitySchema from "../system/entities/EntitySchema.js";
@@ -41,6 +49,8 @@ import LayoutSchema from "../system/layout/LayoutSchema.js";
 import LayoutEmbeddedSchema from "../system/layout/embedded/LayoutEmbeddedSchema.js";
 import PersonaSchema from "../system/personas/PersonaSchema.js";
 import MicroserviceSchema from "../system/microservices/MicroserviceSchema.js";
+import TimelineSchema from "../system/timelines/TimelineSchema.js";
+import FilterSchema from "../system/filters/FilterSchema.js";
 
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IField } from "../system/fields/Field.js";
@@ -188,6 +198,8 @@ const SCHEMAS: Array<{ ctor: SchemaCtor; yamlType: string; schemaName: string; s
     { ctor: LayoutEmbeddedSchema as SchemaCtor, yamlType: "layoutEmbedded", schemaName: "LayoutEmbedded", sourceFile: "apps/api/src/system/layout/embedded/LayoutEmbeddedSchema.ts" },
     { ctor: PersonaSchema as SchemaCtor, yamlType: "persona", schemaName: "Persona", sourceFile: "apps/api/src/system/personas/PersonaSchema.ts" },
     { ctor: MicroserviceSchema as SchemaCtor, yamlType: "microservice", schemaName: "Microservice", sourceFile: "apps/api/src/system/microservices/MicroserviceSchema.ts" },
+    { ctor: TimelineSchema as SchemaCtor, yamlType: "timeline", schemaName: "Timeline", sourceFile: "apps/api/src/system/timelines/TimelineSchema.ts" },
+    { ctor: FilterSchema as SchemaCtor, yamlType: "filter", schemaName: "Filter", sourceFile: "apps/api/src/system/filters/FilterSchema.ts" },
 ];
 
 function dumpFieldVariants(): SchemaDef {
@@ -234,6 +246,12 @@ async function main() {
         filterSystemConfiguration,
         personaSystemConfiguration,
         nodeTypeMetaSystemConfiguration,
+        versionSystemConfiguration,
+        commentSystemConfiguration,
+        notificationSystemConfiguration,
+        roleSystemConfiguration,
+        userApiKeysSystemConfiguration,
+        userDevicesLoggedInSystemConfiguration,
     ]) {
         try { register(); } catch (e) {
             console.warn(`Skipping ${register.name}: ${(e as Error).message}`);

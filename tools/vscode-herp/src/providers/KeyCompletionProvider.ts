@@ -92,6 +92,8 @@ function inferTypeFromFilename(fsPath: string): string | undefined {
         [".layout.yml", "layout"],
         [".persona.yml", "persona"],
         [".microservice.yml", "microservice"],
+        [".timeline.yml", "timeline"],
+        [".filter.yml", "filter"],
     ];
     for (const [suffix, type] of suffixMap) {
         if (lower.endsWith(suffix)) return type;

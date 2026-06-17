@@ -184,6 +184,24 @@ export const SCAFFOLDS: Scaffold[] = [
             "",
         ].join("\n"),
     },
+    {
+        type: "timeline",
+        description: "A new timeline config",
+        folder: "timelines",
+        fileSuffix: ".timeline.yml",
+        snippet: [
+            "_hid: \${HID:Timeline}",
+            "type: timeline",
+            "bundle: \${1:Bundle.<bundleHid>}",
+            "name: \${2:timelineName}",
+            "label: \${3:Label}",
+            "target: \${4:Entity.<hid>}",
+            "sources:",
+            "  versions: \${5|true,false|}",
+            "  comments: \${6|true,false|}",
+            "",
+        ].join("\n"),
+    },
 ];
 
 export function findScaffold(type: string): Scaffold | undefined {
