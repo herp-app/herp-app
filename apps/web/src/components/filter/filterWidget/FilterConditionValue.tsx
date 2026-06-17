@@ -1,4 +1,4 @@
-import type { IField, ISchema, IValues } from "herp-types";
+import type { IDataInputScope, IField, ISchema, IValues } from "herp-types";
 import type { FormActionRef } from "../../forms/FormAction";
 import { memo, useCallback, useMemo, useRef } from "react";
 import { Box } from "@mui/system";
@@ -10,6 +10,7 @@ type Props = {
     value: unknown;
     onChange: (value: unknown) => void;
     allowDataInput?: boolean;
+    dataInputScope?: IDataInputScope;
 };
 
 /**
@@ -17,7 +18,7 @@ type Props = {
  * Uses a mini Form with a single field for full widget compatibility
  * (Reference, Multiple, Enumeration, etc. all work out of the box).
  */
-const FilterConditionValue = memo(function FilterConditionValue({field, value, onChange, allowDataInput}: Props) {
+const FilterConditionValue = memo(function FilterConditionValue({field, value, onChange, allowDataInput, dataInputScope}: Props) {
     const actionRef = useRef<FormActionRef>(null);
     const schema: ISchema = useMemo(() => ({
         value: {
@@ -51,6 +52,7 @@ const FilterConditionValue = memo(function FilterConditionValue({field, value, o
         onChange={handleChange}
         configuration={{mode: FormValidationModes.search}}
         allowDataInput={allowDataInput}
+        dataInputScope={dataInputScope}
         overrides={{
             props: {
                 TextField: {

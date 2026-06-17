@@ -170,6 +170,11 @@ export interface IElementDisplayVariant {
 export interface IElementViewVariant {
     viewReference: HerpId;
     filterOverride?: IValues;
+    /** Always-appended base filter for this placed view. JSON-serialized
+     *  IFilter whose values may contain herp-expressions resolved against the
+     *  surrounding context (e.g. `{{context(contentId:/contentId)}}`). ANDed
+     *  with the user's live filter at fetch time and not user-clearable. */
+    defaultFilter?: string;
 }
 
 export interface IElementTimelineVariant {

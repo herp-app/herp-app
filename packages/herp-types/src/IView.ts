@@ -73,6 +73,11 @@ export interface IView extends IValues {
         maxSelect?: number;
     };
     filterSchema?: IFilter;
+    /** Always-appended base filter for this view, applied in every render path.
+     *  JSON-serialized IFilter whose values may contain herp-expressions
+     *  resolved against the surrounding context. ANDed with the user's live
+     *  filter at fetch time and not user-clearable. */
+    defaultFilter?: string;
 }
 
 export interface IViewSettings {

@@ -131,17 +131,26 @@ export default function useDataContextResolver<T extends IValues = IValues>(reso
         return selectAtom(
             dataContextInstancesAtom,
             (instances): IResolverResult<T> => {
-                for (const instanceId of chain) {
-                    const instance = instances[instanceId];
+                // Resolve against the MERGED chain (outermost → innermost, inner
+                // wins) so a single template can reference keys from different
+                // scopes — e.g. `currentUser` (root) alongside `contentId` /
+                // `contentValues` (an inner form/display scope).
+                let data: IDataContextState["data"] = {};
+                let hasInstance = false;
+                for (let i = chain.length - 1; i >= 0; i--) {
+                    const instance = instances[chain[i]];
                     if (!instance) continue;
-                    try {
-                        const out = resolveContextDetailed(stableResolve, instance, stablePosition);
-                        return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback };
-                    } catch (e: any) {
-                        return { resolved: undefined, error: e.message };
-                    }
+                    hasInstance = true;
+                    data = { ...data, ...instance.data };
                 }
-                return { resolved: undefined, error: undefined };
+                if (!hasInstance) return { resolved: undefined, error: undefined };
+                const merged: IDataContextState = { _hid: "", owner: {} as IDataContextState["owner"], root: false, data };
+                try {
+                    const out = resolveContextDetailed(stableResolve, merged, stablePosition);
+                    return { resolved: out.resolved as T, error: undefined, usedFallback: out.usedFallback };
+                } catch (e: any) {
+                    return { resolved: undefined, error: e.message };
+                }
             },
             isEqual,
         );

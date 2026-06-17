@@ -1,4 +1,4 @@
-import type { IFilter } from "herp-types";
+import type { IDataInputScope, IFilter } from "herp-types";
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { DndContext, DragOverlay } from "@dnd-kit/core";
 import { Box, Chip } from "@mui/material";
@@ -16,10 +16,12 @@ type FilterWidgetProps = {
     value?: IFilter;
     onChange?: (filter: IFilter | undefined) => void;
     allowDataInput?: boolean;
+    /** Scopes the data-input pill picker for condition values. */
+    dataInputScope?: IDataInputScope;
     debounceMs?: number;
 };
 
-export default function FilterWidget({filterSchema, value, onChange, allowDataInput = false, debounceMs = 800}: FilterWidgetProps) {
+export default function FilterWidget({filterSchema, value, onChange, allowDataInput = false, dataInputScope, debounceMs = 800}: FilterWidgetProps) {
     const schema = useFilterSchema(filterSchema);
 
     const initialState = useMemo(
@@ -67,7 +69,7 @@ export default function FilterWidget({filterSchema, value, onChange, allowDataIn
     const {sensors, activeNode, handleDragStart, handleDragOver, handleDragEnd} = useFilterWidgetDnd(state, dispatch);
 
     return (
-        <FilterWidgetProvider state={state} dispatch={dispatch} schema={schema} allowDataInput={allowDataInput}>
+        <FilterWidgetProvider state={state} dispatch={dispatch} schema={schema} allowDataInput={allowDataInput} dataInputScope={dataInputScope}>
             <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
                 <FilterGroup group={state} isRoot />
                 <DragOverlay>

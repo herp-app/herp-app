@@ -74,13 +74,18 @@ function normalizeKanban(raw: unknown): unknown {
  * don't host a layout, so there's no slot/element merging here.
  */
 export function ViewSync({
-    view, viewHid,
+    view, viewHid, loadedView,
 }: {
     view: IView;
     viewHid: string;
+    /** Pristine loaded view (pre-edit), used as the change-detection baseline so
+     *  edits to scalar fields (e.g. defaultFilter, metadata) register as a diff
+     *  rather than being compared against the edited snapshot. Defaults to `view`. */
+    loadedView?: IView;
 }) {
     const { pushChange } = useDesignerSave();
     const viewChange = useChange('view', viewHid);
+    const baseline = loadedView ?? view;
 
     const expectedViewData = useMemo<IValues>(() => view as unknown as IValues, [view]);
 
@@ -90,10 +95,11 @@ export function ViewSync({
             : (view as unknown as IValues);
         if (isEqual(current, expectedViewData)) {
             if (!viewChange) {
-                // Compare against the wire shape — backend populates
-                // references to depth 1, normalize before equality test.
-                const baseline = normalizeLoadedView(view);
-                if (isEqual(baseline, expectedViewData)) return;
+                // Compare against the wire shape of the PRISTINE loaded view
+                // (backend populates references to depth 1; normalize first) so
+                // scalar-only edits aren't masked by comparing edited-to-edited.
+                const baselineData = normalizeLoadedView(baseline);
+                if (isEqual(baselineData, expectedViewData)) return;
             } else {
                 return;
             }
@@ -102,7 +108,7 @@ export function ViewSync({
             type: 'view',
             op: { kind: 'update', hid: viewHid, data: expectedViewData },
         });
-    }, [expectedViewData, viewChange, view, viewHid, pushChange]);
+    }, [expectedViewData, viewChange, view, baseline, viewHid, pushChange]);
 
     return null;
 }

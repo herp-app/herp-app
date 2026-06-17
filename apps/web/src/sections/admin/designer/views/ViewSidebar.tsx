@@ -10,8 +10,9 @@ import {
 } from '@mui/material';
 import { useCallback, useMemo } from 'react';
 import T from '../../../../components/translation/Translation';
-import { getHid } from '../../../../utils/helper';
+import { getBundleName, getHid } from '../../../../utils/helper';
 import ViewSettingsSidebar from './ViewSettingsSidebar';
+import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { useViewMenu } from './viewSidebar/useViewMenu';
 import { extractActionHids } from './viewSidebar/extractActionHids';
@@ -29,6 +30,8 @@ export interface ViewSidebarProps {
     onSettingsChange: (next: IViewBlockSettings) => void;
     /** Replace the view-level `actions` array. */
     onActionsChange: (next: string[]) => void;
+    /** Replace the view-level always-appended default filter (JSON IFilter or ''). */
+    onDefaultFilterChange: (next: string) => void;
     /**
      * Replace the view's `viewType` shape — used by the column / kanban
      * editors to edit the active variant without each one re-implementing
@@ -55,10 +58,16 @@ function RootPanel({
     onChangeViewType,
     onSettingsChange,
     onActionsChange,
+    onDefaultFilterChange,
     onViewTypeChange,
     metadata,
     onMetadataChange,
 }: ViewSidebarProps) {
+    const filterContentType = useMemo<string | undefined>(() => {
+        const entity = view.entity;
+        if (!entity || !entity.name || !entity.bundle) return undefined;
+        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+    }, [view.entity]);
     const kind: 'table' | 'kanban' | undefined = view.viewType?.table
         ? 'table'
         : view.viewType?.kanban
@@ -209,6 +218,17 @@ function RootPanel({
                         label={<T>Pagination</T>}
                     />
                 </Stack>
+            </LayoutFieldsetRaw>
+
+            <LayoutFieldsetRaw _hid="" label="Default filter" labelComponent="subtitle1">
+                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+                    <T>Always applied (AND) and not shown in the filter bar. Values may reference the context, e.g. the record's id.</T>
+                </Typography>
+                <DefaultFilterSetting
+                    contentType={filterContentType}
+                    value={view.defaultFilter ?? ''}
+                    onChange={onDefaultFilterChange}
+                />
             </LayoutFieldsetRaw>
 
             <LayoutFieldsetRaw _hid="" label="Metadata" labelComponent="subtitle1">

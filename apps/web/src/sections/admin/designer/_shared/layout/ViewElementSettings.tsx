@@ -1,9 +1,12 @@
-import type { IElementViewVariant, ISchema, IValues } from 'herp-types';
+import type { IElementViewVariant, ISchema, IValues, IView } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
+import useConfiguration from '../../../../../utils/useConfiguration';
+import { getBundleName, getHid, isValidHid } from '../../../../../utils/helper';
+import { DefaultFilterSetting } from '../DefaultFilterSetting';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -24,6 +27,20 @@ export function ViewElementSettings({
     onChange: (next: IElementViewVariant) => void;
 }) {
     const actionRef = useRef<FormActionRef>(null);
+
+    // Resolve the referenced view's entity so the default-filter field can load
+    // the matching filterable-fields schema (Content__bundle__entity).
+    const viewHid = typeof value.viewReference === 'string'
+        ? value.viewReference
+        : value.viewReference ? getHid(value.viewReference) : '';
+    const { data: viewDoc } = useConfiguration<IView>(
+        isValidHid(viewHid) ? `/views/${viewHid}` : undefined,
+    );
+    const contentType = useMemo<string | undefined>(() => {
+        const entity = viewDoc?.entity;
+        if (!entity || !entity.name || !entity.bundle) return undefined;
+        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+    }, [viewDoc]);
 
     const schema = useMemo<ISchema>(() => ({
         viewReference: {
@@ -68,6 +85,16 @@ export function ViewElementSettings({
                     onChange({ ...value, viewReference });
                 }}
             />
+            {value.viewReference && (
+                <Box sx={{ px: 1, mt: 2 }}>
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>Default filter</Typography>
+                    <DefaultFilterSetting
+                        contentType={contentType}
+                        value={value.defaultFilter ?? ''}
+                        onChange={(next) => onChange({ ...value, defaultFilter: next || undefined })}
+                    />
+                </Box>
+            )}
         </Box>
     );
 }

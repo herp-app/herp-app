@@ -72,6 +72,9 @@ export function ViewDesignerInner({
     // silently re-populated from the loaded view.
     const [actionsEdits, setActionsEdits] = useState<string[] | undefined>(undefined);
 
+    // Always-appended default filter (JSON IFilter or ''). `undefined` = untouched.
+    const [defaultFilterEdit, setDefaultFilterEdit] = useState<string | undefined>(undefined);
+
     const editedView = useMemo<IView>(() => {
         const base = loadedView;
         const out: IView = {
@@ -83,8 +86,11 @@ export function ViewDesignerInner({
         if (actionsEdits !== undefined) {
             out.actions = actionsEdits as unknown as IView['actions'];
         }
+        if (defaultFilterEdit !== undefined) {
+            out.defaultFilter = defaultFilterEdit || undefined;
+        }
         return out;
-    }, [loadedView, metadataEdits, variantEdits, actionsEdits]);
+    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit]);
 
     // `viewType` is optional on freshly-created views — backend ships it
     // as `undefined` until the tile chooser writes a variant.
@@ -205,6 +211,10 @@ export function ViewDesignerInner({
         setActionsEdits(next);
     }, []);
 
+    const handleDefaultFilterChange = useCallback((next: string) => {
+        setDefaultFilterEdit(next);
+    }, []);
+
     /** Wholesale replacement of the view's `viewType`. Used by the
      *  ColumnsPanel drilldown so it can edit either the table columns or
      *  the kanban bindings without each editor reimplementing the
@@ -219,6 +229,7 @@ export function ViewDesignerInner({
         setMetadataEdits({});
         setVariantEdits({});
         setActionsEdits(undefined);
+        setDefaultFilterEdit(undefined);
         queryClient.invalidateQueries({
             predicate: (q) => String(q.queryKey?.[0] ?? '') !== '/fields/types',
         });
@@ -278,6 +289,7 @@ export function ViewDesignerInner({
                                         onChangeViewType={() => setChooserOpen(true)}
                                         onSettingsChange={handleSettingsChange}
                                         onActionsChange={handleActionsChange}
+                                        onDefaultFilterChange={handleDefaultFilterChange}
                                         onViewTypeChange={handleViewTypeChange}
                                         metadata={{
                                             label: editedView.label,
@@ -303,7 +315,7 @@ export function ViewDesignerInner({
                 </Box>
             </SectionContent>
         </Section>
-        <ViewSync view={editedView} viewHid={viewHid} />
+        <ViewSync view={editedView} loadedView={loadedView} viewHid={viewHid} />
         </DataContextProvider>
     );
 }

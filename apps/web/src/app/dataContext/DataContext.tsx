@@ -178,6 +178,28 @@ const useDataContext = (): IDataContextState => {
     return useAtomValue(stateAtom);
 };
 
+/** Merge every instance's `data` along the chain (outermost → innermost, so an
+ *  inner key wins over the same key in a parent). Lets consumers see keys from
+ *  parent scopes — e.g. a global `currentUser` published at the root stays
+ *  visible inside a nested form/display/designer scope. */
+const useMergedDataContext = (): IDataContextState => {
+    const chain = useContext(DataContextChainContext);
+    const stateAtom = useMemo(() => atom((get): IDataContextState => {
+        const instances = get(dataContextInstancesAtom);
+        let data: IDataContextInstance['data'] = {};
+        let _hid = ''; let owner = {} as IUser; let root = false;
+        // Walk outermost → innermost; later (inner) spreads override earlier.
+        for (let i = chain.length - 1; i >= 0; i--) {
+            const inst = instances[chain[i]];
+            if (!inst) continue;
+            data = { ...data, ...inst.data };
+            _hid = inst._hid; owner = inst.owner; root = inst.root;
+        }
+        return { _hid, owner, root, data };
+    }), [chain]);
+    return useAtomValue(stateAtom);
+};
+
 /** Read only the _hid of the innermost DataContext.
  *  Use this when you only need the context ID (e.g. useContent, useConfiguration). */
 const useDataContextHid = (): string => {
@@ -388,6 +410,7 @@ function DataContextInit(props: DataContextProviderProps & { instanceId: string 
 
 export {
     useDataContext,
+    useMergedDataContext,
     useDataContextHid,
     useDataContextById,
     useDataContextSchemaById,

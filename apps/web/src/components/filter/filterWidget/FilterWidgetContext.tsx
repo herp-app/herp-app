@@ -1,4 +1,5 @@
 import { createContext, useContext } from "react";
+import type { IDataInputScope } from "herp-types";
 import type { FilterAction, FilterGroup } from "./types";
 import type { FilterSchemaInfo } from "./useFilterSchema";
 
@@ -7,6 +8,9 @@ interface FilterWidgetContextValue {
     dispatch: React.Dispatch<FilterAction>;
     schema: FilterSchemaInfo;
     allowDataInput: boolean;
+    /** Scopes the data-input pill picker for condition values (e.g. limit to
+     *  contentId / contentValues / formValues context keys). */
+    dataInputScope?: IDataInputScope;
 }
 
 const FilterWidgetContext = createContext<FilterWidgetContextValue | null>(null);

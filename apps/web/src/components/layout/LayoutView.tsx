@@ -74,7 +74,7 @@ export default function LayoutView({ view: variant }: { view: IElementViewVarian
                 header"). The local anchor sits above the view's own
                 element container. */}
             <ScopedSectionActions>
-                <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery}>
+                <ViewProvider configuration={showDoc} requestPath={requestPath} query={initialQuery} baseFilter={variant.defaultFilter}>
                     <View view={showDoc} disableActions={false} />
                 </ViewProvider>
             </ScopedSectionActions>

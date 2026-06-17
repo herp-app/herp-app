@@ -9,6 +9,7 @@ import { tableSchema } from "./types/ViewTable.js";
 import View from "./View.js";
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import FieldString from "../fields/fields/FieldString.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
@@ -79,6 +80,19 @@ export default class ViewSchema extends Schema {
                     type: "Menu",
                 }
             }
+        }));
+
+        // Always-appended base filter (JSON-serialized IFilter, values may carry
+        // herp-expressions resolved against context at runtime). ANDed with the
+        // user's live filter; not shown in the filter bar.
+        this.setField("defaultFilter", new FieldString({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "defaultFilter",
+            label: "Default filter",
+            description: "Always-appended base filter for this view (serialized).",
+            optional: true,
         }));
     }
 

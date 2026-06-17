@@ -694,6 +694,12 @@
                                 "references": [
                                   "View"
                                 ]
+                              },
+                              {
+                                "key": "defaultFilter",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Default filter"
                               }
                             ]
                           },
@@ -1128,6 +1134,13 @@
             ]
           }
         ]
+      },
+      {
+        "key": "defaultFilter",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Default filter",
+        "description": "Always-appended base filter for this view (serialized)."
       }
     ]
   },
@@ -1380,6 +1393,12 @@
                                 "references": [
                                   "View"
                                 ]
+                              },
+                              {
+                                "key": "defaultFilter",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Default filter"
                               }
                             ]
                           },

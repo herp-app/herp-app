@@ -2,8 +2,7 @@ import type { IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IVal
 import { useMemo, useState } from "react";
 import { Box, Chip, Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import { Edit } from "@mui/icons-material";
-import FilterWidgetSimple from "../../../filter/FilterWidgetSimple";
-import { buildFormValuesFromFilter } from "../../../filter/useFilterState";
+import FilterWidget from "../../../filter/FilterWidget";
 import T, { useT } from "../../../translation/Translation";
 import { parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -21,7 +20,7 @@ type Props = IFieldsInputWidgetProps<string | null, IFieldFilter, IFieldWidget<I
  * Value is stored as JSON string.
  */
 function FieldFilterChips(props: Props) {
-    const { value, field, onChange, path } = props;
+    const { value, field, onChange, path, formConfiguration } = props;
     const t = useT();
     const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -92,7 +91,6 @@ function FieldFilterChips(props: Props) {
     };
 
     const filterSchema = loadedFilterSchema;
-    const formValues = useMemo(() => buildFormValuesFromFilter(filter), [filter]);
 
     return (<>
         <HtmlComment text="Input Widget: FieldFilterChips" />
@@ -123,10 +121,12 @@ function FieldFilterChips(props: Props) {
                 <DialogTitle>{t(field.label)}</DialogTitle>
                 <DialogContent>
                     {filterSchema ? (
-                        <FilterWidgetSimple
+                        <FilterWidget
                             filterSchema={filterSchema}
+                            value={filter}
                             onChange={handleFilterChange}
-                            values={formValues}
+                            allowDataInput={!!formConfiguration?.allowDataInput}
+                            dataInputScope={formConfiguration?.dataInputScope}
                         />
                     ) : (
                         <T>{"Loading filter schema..."}</T>

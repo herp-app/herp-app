@@ -14,7 +14,7 @@ type Props = {
 };
 
 const FilterConditionRow = memo(function FilterConditionRow({condition, dragHandleProps}: Props) {
-    const {dispatch, schema, allowDataInput} = useFilterWidgetContext();
+    const {dispatch, schema, allowDataInput, dataInputScope} = useFilterWidgetContext();
 
     const operators = useMemo(
         () => condition.fieldPath ? schema.getOperatorsForField(condition.fieldPath) : [],
@@ -103,6 +103,7 @@ const FilterConditionRow = memo(function FilterConditionRow({condition, dragHand
                         value={condition.value}
                         onChange={handleValueChange}
                         allowDataInput={allowDataInput}
+                        dataInputScope={dataInputScope}
                     />
                 ) : (
                     <TextField

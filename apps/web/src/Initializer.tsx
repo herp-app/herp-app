@@ -7,6 +7,7 @@ import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import { useThemeDetector } from "./utils/useThemeDetector";
 import { DataContextProvider } from './app/dataContext/DataContext';
+import CurrentUserContextPublisher from './app/dataContext/CurrentUserContextPublisher';
 import herpLightTheme from './ui/themes/herpLight';
 import herpDarkTheme from './ui/themes/herpDark';
 import { FormLayoutFormInfoProvider } from './components/layout/LayoutFormInfoContext';
@@ -82,6 +83,9 @@ function Initializer(props: { children: React.ReactNode}) {
         <QueryClientProvider client={queryClient}>
                 <SystemLogMessagesProvider>
                 <DataContextProvider contextName="root" root={!isInstallPath} initialData={initialRootContextData}>
+                        {/* Publishes the logged-in user into the root `currentUser`
+                            context (visible everywhere via merged-chain resolution). */}
+                        <CurrentUserContextPublisher />
                         <ThemeProvider theme={darkMode ? herpDarkTheme : herpLightTheme}>
                             <LocalizationProvider dateAdapter={AdapterDateFns} >
                                 <BrowserRouter>

@@ -3,7 +3,7 @@ import type { IField } from "herp-types";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { INSERT_DATA_COMMAND } from "../plugins/DataPlugin";
 import { Box, Tooltip, Typography } from "@mui/material";
-import { useDataContext } from "../../../../app/dataContext/DataContext";
+import { useMergedDataContext } from "../../../../app/dataContext/DataContext";
 import { eachFieldDeep, isDataCompatible } from "../../../../utils/schemasUtils";
 import { TreeItem, TreeView } from "@mui/x-tree-view";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -24,7 +24,7 @@ function describeIncompatibility(source: IField | undefined, target: PillSelecto
 export default function PillContextDataSelect(props: PillSelectorProps) {
     const { acceptData, query, scope } = props;
     const [editor] = useLexicalComposerContext();
-    const {data} = useDataContext();
+    const {data} = useMergedDataContext();
     const queryLower = query?.toLowerCase() ?? '';
 
     const contextKeyAllowed = (key: string): boolean => {

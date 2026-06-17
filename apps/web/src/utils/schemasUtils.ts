@@ -16,11 +16,22 @@ import { isOfType } from "./helper";
  *   - `Content__his_website__product` ↔ `Content`          → true (wildcard, reverse)
  *   - `Content__his_website__product` ↔ `Content__other__x` → false (different specialisations)
  *   - `Display` ↔ `Content`                                → false
+ *
+ * The bundle segment is treated as a locator, not part of the type identity:
+ * two fully-qualified `<base>__<bundle>__<entity>` types match when their base
+ * and entity agree, even if the bundle token differs in format. This tolerates
+ * the bundle being expressed as a HID in some contexts (e.g. the designer's
+ * synthetic `contentId` schema) and as a name in others (stored reference
+ * fields) — both denote the same content type.
+ *   - `Content__Bundle.abc__customer` ↔ `Content__crm__customer` → true
  */
 function referenceTypeMatches(a: string, b: string): boolean {
     if (a === b) return true;
     if (b.startsWith(`${a}__`)) return true;
     if (a.startsWith(`${b}__`)) return true;
+    const pa = a.split("__");
+    const pb = b.split("__");
+    if (pa.length === 3 && pb.length === 3 && pa[0] === pb[0] && pa[2] === pb[2]) return true;
     return false;
 }
 

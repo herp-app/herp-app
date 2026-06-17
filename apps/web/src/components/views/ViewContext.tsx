@@ -1,4 +1,4 @@
-import type { IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
+import type { IFilter, IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
 import React, { useMemo, useRef } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { ScopeProvider } from 'jotai-scope';
@@ -7,6 +7,8 @@ import useContent from '../../utils/useContent';
 import { getKanbanColumnFieldName, getKanbanOrderFieldName } from './kanban/ViewKanbanUtils';
 import { isOfType } from '../../utils/helper';
 import useSystemEvents from '../../utils/socket/useSystemEvents';
+import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
+import { mergeFilters, dropEmptyFilterValues } from '../filter/mergeFilters';
 
 const localStorageKey = "views";
 
@@ -210,6 +212,10 @@ type ViewProviderProps = {
     configuration: IView;
     selected?: IViewState["selected"];
     requestPath?: string;
+    /** Placement-level always-appended base filter (JSON-serialized IFilter,
+     *  may contain herp-expressions). ANDed with the view's own `defaultFilter`
+     *  and the user's live filter at fetch time; never shown in the filter bar. */
+    baseFilter?: string;
     children: React.ReactNode;
 };
 
@@ -221,7 +227,7 @@ export function ViewProvider(props: ViewProviderProps) {
     );
 }
 
-function ViewProviderInner({ data: propData, query: propQuery, configuration, selected, requestPath, children }: ViewProviderProps) {
+function ViewProviderInner({ data: propData, query: propQuery, configuration, selected, requestPath, baseFilter: placementFilter, children }: ViewProviderProps) {
     const loadedIds = useRef<Array<string>>([]);
     const setData = useSetAtom(setViewDataAtom);
     const setConfig = useSetAtom(viewConfigAtom);
@@ -281,9 +287,43 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // Read query from scoped atom so useContent gets the latest query after setViewQueryAtom dispatches
     const liveQuery = useAtomValue(viewQueryAtom);
 
+    // Always-appended base filter: the view's own `defaultFilter` + the
+    // placement's `baseFilter`. Both may carry herp-expressions in their values
+    // (e.g. `{{context(contentId:/contentId)}}`), resolved here against the
+    // surrounding data context. Merged into the fetch query but kept out of
+    // `viewQueryAtom` so it stays invisible in the filter bar and non-clearable.
+    const baseFilterResolveInput = useMemo<IValues | undefined>(() => {
+        const parse = (s?: string): IFilter | undefined => {
+            if (!s) return undefined;
+            try { return JSON.parse(s) as IFilter; } catch { return undefined; }
+        };
+        const view = parse((configuration as IView).defaultFilter);
+        const placement = parse(placementFilter);
+        if (!view && !placement) return undefined;
+        return { _hid: "", ...(view ? { view } : {}), ...(placement ? { placement } : {}) } as unknown as IValues;
+    }, [configuration, placementFilter]);
+
+    const { resolved: resolvedBase } = useDataContextResolver(baseFilterResolveInput);
+
+    const baseFilter = useMemo<IFilter | undefined>(() => {
+        if (!resolvedBase) return undefined;
+        // Drop conditions whose values didn't resolve (e.g. a contentId that
+        // isn't available yet, or a designer preview without a picked record)
+        // so we never send an invalid empty reference like `{$in: [""]}`.
+        return dropEmptyFilterValues(mergeFilters(
+            resolvedBase.view as IFilter | undefined,
+            resolvedBase.placement as IFilter | undefined,
+        ));
+    }, [resolvedBase]);
+
+    const effectiveQuery = useMemo<IQuery>(() => {
+        if (!baseFilter) return liveQuery;
+        return { ...liveQuery, filter: mergeFilters(baseFilter, liveQuery.filter) };
+    }, [liveQuery, baseFilter]);
+
     const {data, isLoading, refetch} = useContent(
         requestPath ? "/" + requestPath : undefined,
-        liveQuery,
+        effectiveQuery,
         {
             onSuccess: (fetchedData) => {
                 setData(fetchedData);

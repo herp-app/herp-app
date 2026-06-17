@@ -119,6 +119,10 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                         name: "viewReference", label: "View",
                         reference: { type: "View" },
                     } as IFieldReference,
+                    defaultFilter: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "defaultFilter", label: "Default filter",
+                    } as IFieldString,
                 },
             } as IFieldDocument,
             timeline: {
