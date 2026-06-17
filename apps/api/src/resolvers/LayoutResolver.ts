@@ -11,7 +11,7 @@ import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
-import { fieldsetSettingsSchema } from "../system/layout/LayoutSchema.js";
+import { fieldsetSettingsSchema, wrapperSettingsSchema } from "../system/layout/LayoutSchema.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -209,9 +209,10 @@ class LayoutResolver {
      * <Form> builds itself from the backend definition instead of hand-coded
      * controls. Currently the merged `fieldset` element (props minus region).
      */
-    public async getElementSchemas(): Promise<{ fieldset: ISchema }> {
+    public async getElementSchemas(): Promise<{ fieldset: ISchema; wrapper: ISchema }> {
         return {
             fieldset: await populateSchemaWidgets(fieldsetSettingsSchema()),
+            wrapper: await populateSchemaWidgets(wrapperSettingsSchema()),
         };
     }
 }

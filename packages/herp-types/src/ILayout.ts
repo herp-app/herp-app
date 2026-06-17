@@ -98,6 +98,19 @@ export interface ILayoutFixToTopData {
     };
 }
 
+/** Visual wrapper of a `wrapper` element — purely for visual grouping (no label
+ *  or collapse, unlike a fieldset). */
+export type WrapperVariant = "card" | "paper" | "outlined" | "plain";
+
+export interface ILayoutWrapperData {
+    id: string;
+    props: {
+        /** Visual container. Default: "card". */
+        variant?: WrapperVariant;
+        region: ILayoutRegion;
+    };
+}
+
 // ── Element (FieldBlock format: exactly one key = block type) ────────
 
 export type ILayoutElement =
@@ -107,6 +120,7 @@ export type ILayoutElement =
     | { tabs: ILayoutTabsData }
     | { collapse: ILayoutCollapseData }
     | { fieldset: ILayoutFieldsetData }
+    | { wrapper: ILayoutWrapperData }
     | { fixToTop: ILayoutFixToTopData };
 
 // ── Root document ─────────────────────────────────────────────────────

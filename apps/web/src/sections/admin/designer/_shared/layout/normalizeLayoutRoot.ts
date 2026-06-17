@@ -26,8 +26,8 @@ function normalizeRegion(region: ILayoutRegion): ILayoutRegion {
     return { ...region, elements };
 }
 
-type ElementBlockKey = 'region' | 'tabs' | 'collapse' | 'fieldset' | 'fixToTop';
-const REGION_BEARING_BLOCKS: ReadonlyArray<ElementBlockKey> = ['region', 'tabs', 'collapse', 'fieldset', 'fixToTop'];
+type ElementBlockKey = 'region' | 'tabs' | 'collapse' | 'fieldset' | 'wrapper' | 'fixToTop';
+const REGION_BEARING_BLOCKS: ReadonlyArray<ElementBlockKey> = ['region', 'tabs', 'collapse', 'fieldset', 'wrapper', 'fixToTop'];
 
 function normalizeElement(element: ILayoutElement): ILayoutElement {
     if (!element || typeof element !== 'object') return element;

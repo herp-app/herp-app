@@ -8,6 +8,7 @@ import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';
 import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import CropFreeIcon from '@mui/icons-material/CropFree';
+import WebAssetIcon from '@mui/icons-material/WebAsset';
 import VerticalAlignTopIcon from '@mui/icons-material/VerticalAlignTop';
 import TitleIcon from '@mui/icons-material/Title';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
@@ -20,6 +21,7 @@ import {
     type ElementPath,
 } from './LayoutDesignerContext';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
+import { LayoutWrapperRaw } from '../../../../components/layout/LayoutWrapper';
 import { useSelectionOptional } from '../_shared/SelectionContext';
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
@@ -43,6 +45,7 @@ const ELEMENT_ICONS: Record<string, React.ReactElement> = {
     tabs: <TabIcon fontSize="small" />,
     collapse: <UnfoldLessIcon fontSize="small" />,
     fieldset: <CropFreeIcon fontSize="small" />,
+    wrapper: <WebAssetIcon fontSize="small" />,
     fixToTop: <VerticalAlignTopIcon fontSize="small" />,
 };
 
@@ -402,6 +405,17 @@ function CanvasElement({ element, path, index }: {
                                 path={[...path, key, 'props', 'region']}
                             />
                         </LayoutFieldsetRaw>
+                    </Box>
+                );
+            case 'wrapper':
+                return (
+                    <Box sx={{ mt: 0.5 }}>
+                        <LayoutWrapperRaw variant={data.props.variant}>
+                            <DroppableRegion
+                                region={data.props.region}
+                                path={[...path, key, 'props', 'region']}
+                            />
+                        </LayoutWrapperRaw>
                     </Box>
                 );
             case 'fixToTop':

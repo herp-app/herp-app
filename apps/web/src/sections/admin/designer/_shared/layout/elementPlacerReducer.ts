@@ -92,6 +92,8 @@ export function collectSlotIds(region: ILayoutRegion): string[] {
             ids.push(...collectSlotIds((el as any).collapse.props.region));
         } else if ('fieldset' in el) {
             ids.push(...collectSlotIds((el as any).fieldset.props.region));
+        } else if ('wrapper' in el) {
+            ids.push(...collectSlotIds((el as any).wrapper.props.region));
         } else if ('fixToTop' in el) {
             ids.push(...collectSlotIds((el as any).fixToTop.props.region));
         }
@@ -126,6 +128,10 @@ export function collectSlotIdsByPath(region: ILayoutRegion, prefix = 'root'): Ma
             }
         } else if ('fieldset' in el) {
             for (const [k, v] of collectSlotIdsByPath((el as any).fieldset.props.region, `${elPath}.fieldset.props.region`)) {
+                result.set(k, v);
+            }
+        } else if ('wrapper' in el) {
+            for (const [k, v] of collectSlotIdsByPath((el as any).wrapper.props.region, `${elPath}.wrapper.props.region`)) {
                 result.set(k, v);
             }
         } else if ('fixToTop' in el) {

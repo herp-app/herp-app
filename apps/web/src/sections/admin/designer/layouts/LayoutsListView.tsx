@@ -86,7 +86,7 @@ function MiniElement({ element, depth }: { element: any; depth: number }) {
             </Box>
         );
     }
-    if (key === 'collapse' || key === 'fieldset' || key === 'fixToTop') {
+    if (key === 'collapse' || key === 'fieldset' || key === 'wrapper' || key === 'fixToTop') {
         return (
             <Box sx={{ display: 'flex', flexDirection: 'column', gap: '1px' }}>
                 <Box sx={{ fontSize: '5px', lineHeight: '7px', color: 'text.secondary' }}>

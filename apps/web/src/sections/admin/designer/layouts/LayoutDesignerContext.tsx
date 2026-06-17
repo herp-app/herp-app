@@ -8,7 +8,7 @@ import { useHistory } from '../_shared/history/HistoryProvider';
 
 // ── Types ─────────────────────────────────────────────────────────────
 
-export type LayoutElementType = 'slot' | 'heading' | 'region' | 'tabs' | 'collapse' | 'fieldset' | 'fixToTop';
+export type LayoutElementType = 'slot' | 'heading' | 'region' | 'tabs' | 'collapse' | 'fieldset' | 'wrapper' | 'fixToTop';
 
 /** Path to navigate the layout tree. e.g. ["root", "elements", 0, "region", "elements", 1] */
 export type ElementPath = (string | number)[];
@@ -319,6 +319,9 @@ export function normalizeLayoutCollapse(region: ILayoutRegion): ILayoutRegion {
         if ('fieldset' in el && el.fieldset) {
             return { ...el, fieldset: { ...el.fieldset, props: { ...el.fieldset.props, region: mapRegion(el.fieldset.props.region) } } };
         }
+        if ('wrapper' in el && el.wrapper) {
+            return { ...el, wrapper: { ...el.wrapper, props: { ...el.wrapper.props, region: mapRegion(el.wrapper.props.region) } } };
+        }
         if ('region' in el && el.region) {
             return { ...el, region: mapRegion(el.region) };
         }
@@ -487,6 +490,9 @@ function collectExistingIds(root: ILayoutRegion): Set<string> {
         } else if ('fieldset' in el) {
             ids.add(el.fieldset.id);
             walkRegion(el.fieldset.props.region);
+        } else if ('wrapper' in el) {
+            ids.add(el.wrapper.id);
+            walkRegion(el.wrapper.props.region);
         } else if ('collapse' in el) {
             ids.add(el.collapse.id);
             walkRegion(el.collapse.props.region);
@@ -593,6 +599,16 @@ export function createDefaultElement(
                     },
                 },
             };
+        case 'wrapper':
+            return {
+                wrapper: {
+                    id: id('wrapper'),
+                    props: {
+                        variant: 'card',
+                        region: { id: id('region'), layout: 'stack', gap: 'sm', elements: [] },
+                    },
+                },
+            };
         case 'fixToTop':
             return {
                 fixToTop: {
@@ -613,6 +629,7 @@ export const ELEMENT_TYPE_LABELS: Record<LayoutElementType, string> = {
     tabs: 'Tabs',
     collapse: 'Collapse',
     fieldset: 'Fieldset',
+    wrapper: 'Wrapper',
     fixToTop: 'Fix to Top',
 };
 

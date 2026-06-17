@@ -8,6 +8,7 @@ import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';
 import CropFreeIcon from '@mui/icons-material/CropFree';
+import WebAssetIcon from '@mui/icons-material/WebAsset';
 import VerticalAlignTopIcon from '@mui/icons-material/VerticalAlignTop';
 import TitleIcon from '@mui/icons-material/Title';
 import CheckBoxOutlineBlankIcon from '@mui/icons-material/CheckBoxOutlineBlank';
@@ -38,6 +39,7 @@ export const PALETTE_ITEMS: IPaletteItem[] = [
     { type: 'heading', icon: <TitleIcon />, label: 'Heading', description: 'A heading text element' },
     { type: 'tabs', icon: <TabIcon />, label: 'Tabs', description: 'Multiple regions clickable by tabs' },
     { type: 'fieldset', icon: <CropFreeIcon />, label: 'Fieldset', description: 'Wraps a region with a label; collapsible + bordered/card variants' },
+    { type: 'wrapper', icon: <WebAssetIcon />, label: 'Wrapper', description: 'Visually groups a region (card / paper / outlined)' },
     { type: 'fixToTop', icon: <VerticalAlignTopIcon />, label: 'Fix to Top', description: 'Pins a region to the top on scroll' },
 ];
 

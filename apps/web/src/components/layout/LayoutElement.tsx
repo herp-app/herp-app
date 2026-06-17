@@ -3,6 +3,7 @@ import { Box, Typography } from '@mui/material';
 import LayoutRegion from './LayoutRegion';
 import LayoutTabs from './LayoutTabs';
 import LayoutFieldset from './LayoutFieldset';
+import LayoutWrapper from './LayoutWrapper';
 import LayoutFixToTop from './LayoutFixToTop';
 import { getGap } from './layoutUtils';
 import LayoutCollapse from './LayoutCollapse';
@@ -61,6 +62,8 @@ export default function LayoutElement({ element, slotMap }: Props) {
             return <LayoutCollapse data={data} slotMap={slotMap} />;
         case 'fieldset':
             return <LayoutFieldset data={data} slotMap={slotMap} />;
+        case 'wrapper':
+            return <LayoutWrapper data={data} slotMap={slotMap} />;
         case 'fixToTop':
             return <LayoutFixToTop data={data} slotMap={slotMap} />;
         default:

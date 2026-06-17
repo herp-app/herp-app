@@ -441,6 +441,43 @@ function FieldsetSettings({ data, path }: { data: any; path: ElementPath }) {
     );
 }
 
+// ── Wrapper Settings (schema-driven, like the fieldset) ───────────────
+
+function WrapperSettings({ data, path }: { data: any; path: ElementPath }) {
+    const dispatch = useLayoutDesignerDispatch();
+    const actionRef = useRef<FormActionRef>(null);
+    const { data: elementSchemas } = useConfiguration<{ wrapper: ISchema }>('/layouts/element-schemas');
+
+    const initialValues = useMemo<IValues>(() => ({
+        _hid: '__WrapperSettings__' as unknown as IValues['_hid'],
+        variant: data.props.variant ?? 'card',
+    } as unknown as IValues), [data.props]);
+
+    if (!elementSchemas?.wrapper) return null;
+
+    return (
+        <Box sx={{ p: 0.5 }}>
+            <Form
+                hid={'wrapperSettings'}
+                name="wrapperSettings"
+                schema={elementSchemas.wrapper}
+                values={initialValues}
+                actionRef={actionRef}
+                publishContext={false}
+                onChange={(next) => {
+                    const { _hid, ...rest } = next as IValues;
+                    dispatch({
+                        type: 'ELEMENT_UPDATE',
+                        path,
+                        // region stays out of the settings schema → preserved via spread.
+                        element: { wrapper: { ...data, props: { ...data.props, ...rest } } } as any,
+                    });
+                }}
+            />
+        </Box>
+    );
+}
+
 // ── Main Element Settings ─────────────────────────────────────────────
 
 export default function LayoutDesignerElementSettings() {
@@ -489,6 +526,7 @@ export default function LayoutDesignerElementSettings() {
             {elementKey === 'heading' && <HeadingSettings data={elementData} path={selectedPath} />}
             {elementKey === 'tabs' && <TabsSettings data={elementData} path={selectedPath} />}
             {elementKey === 'fieldset' && <FieldsetSettings data={elementData} path={selectedPath} />}
+            {elementKey === 'wrapper' && <WrapperSettings data={elementData} path={selectedPath} />}
 
             {/* Region settings for container elements */}
             {elementKey === 'region' && (

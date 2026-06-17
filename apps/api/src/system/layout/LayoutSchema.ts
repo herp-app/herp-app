@@ -233,6 +233,39 @@ function fixToTopBlockSchema(): IFieldDocument {
     } as IFieldDocument;
 }
 
+/** Editable props of a wrapper element (everything except the nested `region`).
+ *  Shared by the layout schema and the designer settings endpoint. */
+export function wrapperPropFields(): ISchema {
+    return {
+        variant: {
+            _hid: "Field__enumeration.6512f5e700000000000f5e11",
+            type: "field", fieldType: "enumeration", bundle: B, name: "variant", label: "Variant", optional: true,
+            items: { card: "Card", paper: "Paper", outlined: "Outlined", plain: "Plain" },
+        },
+    };
+}
+
+/** Schema for the wrapper designer settings <Form> (props minus region). */
+export function wrapperSettingsSchema(): ISchema {
+    return wrapperPropFields();
+}
+
+function wrapperBlockSchema(): IFieldDocument {
+    return {
+        type: "field", fieldType: "document", bundle: B, name: "wrapperElement", label: "Wrapper Element", optional: true,
+        fields: {
+            id: idField,
+            props: {
+                type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
+                fields: {
+                    ..._.cloneDeep(wrapperPropFields()),
+                    region: _.cloneDeep(rootRegionField()),
+                },
+            } as IFieldDocument,
+        },
+    } as IFieldDocument;
+}
+
 // ── Schema extension by data ─────────────────────────────────────────
 
 /** Region path suffixes for each block type that contains a child region */
@@ -241,6 +274,7 @@ const BLOCK_REGION_PATHS: Record<string, string[]> = {
     tabs: ["fields", "props", "fields", "tabs", "items", "fields", "region"],
     collapse: ["fields", "props", "fields", "region"],
     fieldset: ["fields", "props", "fields", "region"],
+    wrapper: ["fields", "props", "fields", "region"],
     fixToTop: ["fields", "props", "fields", "region"],
 };
 
@@ -249,13 +283,14 @@ const BLOCK_FACTORIES: Record<string, () => IFieldDocument> = {
     tabs: tabsBlockSchema,
     collapse: collapseBlockSchema,
     fieldset: fieldsetBlockSchema,
+    wrapper: wrapperBlockSchema,
     fixToTop: fixToTopBlockSchema,
 };
 
 function getChildRegions(key: string, value: any): ILayoutRegion[] {
     if (key === "region") return [value as ILayoutRegion];
     if (key === "tabs" && value?.props?.tabs) return value.props.tabs.map((t: any) => t.region).filter(Boolean);
-    if ((key === "collapse" || key === "fieldset" || key === "fixToTop") && value?.props?.region) return [value.props.region];
+    if ((key === "collapse" || key === "fieldset" || key === "wrapper" || key === "fixToTop") && value?.props?.region) return [value.props.region];
     return [];
 }
 
