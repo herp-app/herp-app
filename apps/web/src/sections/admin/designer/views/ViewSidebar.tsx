@@ -159,19 +159,19 @@ function RootPanel({
             <LayoutFieldsetRaw _hid="" label="Menu" labelComponent="subtitle1">
                 <Stack spacing={2}>
                     <ViewMenuBlock view={view} viewMenu={viewMenu} />
-                    {/* Action editors only appear once the view's nav
-                        menu exists — they auto-attach as its children. */}
-                    {viewMenuHid && (
-                        <ActionsList
-                            bundle={view.bundle}
-                            entityHid={getHid(view.entity?._hid) || undefined}
-                            actions={extractActionHids(view.actions)}
-                            onActionsChange={onActionsChange}
-                            parentMenuHid={viewMenuHid}
-                            allMenus={allMenus}
-                        />
-                    )}
-                    {viewMenuHid && kind === 'table' && (
+                    {/* Action editors always render. With a nav menu, new
+                        actions auto-attach as its children; without one (e.g.
+                        an embedded sub-table view) creation is disabled and the
+                        editor only lets you reuse an existing action. */}
+                    <ActionsList
+                        bundle={view.bundle}
+                        entityHid={getHid(view.entity?._hid) || undefined}
+                        actions={extractActionHids(view.actions)}
+                        onActionsChange={onActionsChange}
+                        parentMenuHid={viewMenuHid}
+                        allMenus={allMenus}
+                    />
+                    {kind === 'table' && (
                         <ActionsList
                             bundle={view.bundle}
                             entityHid={getHid(view.entity?._hid) || undefined}
@@ -184,7 +184,7 @@ function RootPanel({
                             suggestedActionKind="edit"
                         />
                     )}
-                    {viewMenuHid && kind === 'kanban' && (
+                    {kind === 'kanban' && (
                         <ActionsList
                             bundle={view.bundle}
                             entityHid={getHid(view.entity?._hid) || undefined}

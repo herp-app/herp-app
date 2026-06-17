@@ -36,6 +36,10 @@ export default function FormCreateForm() {
     delete schema._hid;
     delete schema.type;
     delete schema.layouts;
+    // Designer-only settings — configured in the form designer, not on create.
+    delete schema.headerTitle;
+    delete schema.actions;
+    delete schema.actionLayout;
     if (adminContext?.entity) {
         delete schema.entity;
         delete schema.bundle;

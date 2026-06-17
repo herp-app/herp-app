@@ -249,6 +249,16 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
             }
         }
 
+        // On update, an explicitly provided array is authoritative — return it
+        // (even when empty) so emptying a list actually clears it. Collapsing an
+        // empty array to `undefined` here is read upstream (Schema.build /
+        // `value === undefined` checks) as "field not provided" → the old value
+        // is kept, making a multiple field impossible to empty. A genuinely
+        // absent value (`value === undefined`) is already handled earlier, so
+        // reaching here with an array means it was sent on purpose.
+        if (validationMode === ValidationMode.update && Array.isArray(value)) {
+            return _.compact(validValues);
+        }
         return validValues && validValues.length > 0 ? _.compact(validValues) : undefined; // removes all null, undefined elements of the array
     }
 

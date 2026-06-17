@@ -39,6 +39,7 @@ export default function ViewCreateForm() {
     delete schema.viewType;
     delete schema.actions;
     delete schema.filterSchema;
+    delete schema.defaultFilter;
     if (adminContext?.entity) {
         delete schema.entity;
         delete schema.bundle;

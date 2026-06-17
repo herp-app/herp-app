@@ -112,6 +112,14 @@ export interface MenuQuickCreateProps {
      * lists so a menu can be reused as a header action. Ignored in edit mode.
      */
     allowExisting?: boolean;
+    /**
+     * Forces "use existing" mode and removes the create option entirely — the
+     * dialog becomes a pure picker for an already-defined menu. Used when there
+     * is no parent menu to attach a freshly created action to (e.g. an embedded
+     * sub-table view without its own nav menu): you can still reuse an existing
+     * action, just not create one. Implies `allowExisting`. Ignored in edit mode.
+     */
+    existingOnly?: boolean;
     /** Called once the menu has been created (or an existing one picked).
      *  The hid is the real backend hid. */
     onCreated?: (menuHid: string) => void;
@@ -160,6 +168,7 @@ export default function MenuQuickCreate({
     deleteEntityHid,
     editMenu,
     allowExisting = false,
+    existingOnly = false,
     onCreated,
 }: MenuQuickCreateProps) {
     const isEditMode = !!editMenu;
@@ -223,9 +232,9 @@ export default function MenuQuickCreate({
     const [existingChooserOpen, setExistingChooserOpen] = useState(false);
     useEffect(() => {
         if (!open) return;
-        setMode('create');
+        setMode(existingOnly ? 'existing' : 'create');
         setExistingHid(undefined);
-    }, [open]);
+    }, [open, existingOnly]);
     // Suppresses the inner Form's default Save button — submit is driven
     // from the dialog's own action row at the bottom.
     const formActionRef = useRef<FormActionRef>(null);
@@ -442,7 +451,7 @@ export default function MenuQuickCreate({
         ? (effectiveActionKind === 'delete' ? undefined : targetHid)
         : linkHid;
 
-    const useExisting = allowExisting && !isEditMode && mode === 'existing';
+    const useExisting = !isEditMode && (existingOnly || (allowExisting && mode === 'existing'));
 
     const submit = useCallback(async () => {
         // "Use existing" mode: no POST — just hand the picked menu's hid back.
@@ -522,7 +531,7 @@ export default function MenuQuickCreate({
                 </DialogTitle>
                 <DialogContent dividers>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-                        {allowExisting && !isEditMode && (
+                        {allowExisting && !isEditMode && !existingOnly && (
                             <RadioGroup
                                 row
                                 value={mode}
@@ -697,7 +706,7 @@ export default function MenuQuickCreate({
                 onSelect={setPickedParent}
                 title={t('Pick parent menu')}
             />
-            {allowExisting && (
+            {(allowExisting || existingOnly) && (
                 <MenuChooser
                     open={existingChooserOpen}
                     onClose={() => setExistingChooserOpen(false)}

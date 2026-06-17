@@ -155,6 +155,10 @@ export function ActionsList({
                 lockedParent={parentMenuHid}
                 targetEditable
                 allowExisting
+                // Without a parent menu to attach a new action to (e.g. an
+                // embedded sub-table view that has no nav menu), creation is
+                // impossible — restrict to reusing an existing action.
+                existingOnly={!parentMenuHid}
                 // Delete actions target an Entity (the content type acted on).
                 deleteEntityHid={entityHid || undefined}
                 onCreated={(newHid) => {

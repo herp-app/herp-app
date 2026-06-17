@@ -31,6 +31,11 @@ function normalizeLoadedView(view: IView): IValues {
         if (viewType.kanban) next.kanban = normalizeKanban(viewType.kanban);
         out.viewType = next;
     }
+    // `filterSchema` is DERIVED by the backend from the entity for the runtime
+    // filter bar — it is never persisted (the yml has no `filterSchema`). The
+    // designer load carries the populated object; drop it so it neither bloats
+    // the wire payload nor skews change-detection.
+    delete (out as Record<string, unknown>).filterSchema;
     return out;
 }
 
@@ -87,17 +92,22 @@ export function ViewSync({
     const viewChange = useChange('view', viewHid);
     const baseline = loadedView ?? view;
 
-    const expectedViewData = useMemo<IValues>(() => view as unknown as IValues, [view]);
+    // Push the CLEAN wire shape — references collapsed to hids, derived
+    // `filterSchema` dropped — not the deeply-populated in-memory view. This
+    // matches the persisted yml shape, keeps the payload small, and makes the
+    // change-detection compare like-for-like against the normalized baseline
+    // (otherwise the populated-vs-hid mismatch forces a phantom push of the
+    // whole loaded view on mount, and edits can be saved against a stale
+    // populated snapshot instead of the user's change).
+    const expectedViewData = useMemo<IValues>(() => normalizeLoadedView(view), [view]);
 
     useEffect(() => {
         const current: IValues = viewChange?.kind === 'update'
             ? (viewChange.data as IValues)
-            : (view as unknown as IValues);
+            : normalizeLoadedView(view);
         if (isEqual(current, expectedViewData)) {
             if (!viewChange) {
-                // Compare against the wire shape of the PRISTINE loaded view
-                // (backend populates references to depth 1; normalize first) so
-                // scalar-only edits aren't masked by comparing edited-to-edited.
+                // Nothing changed vs the pristine loaded view → no op needed.
                 const baselineData = normalizeLoadedView(baseline);
                 if (isEqual(baselineData, expectedViewData)) return;
             } else {
