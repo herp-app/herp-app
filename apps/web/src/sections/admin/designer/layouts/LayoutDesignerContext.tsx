@@ -289,9 +289,53 @@ interface LayoutDesignerProviderProps {
 /** Wraps children with the state store + the React contexts the layout
  *  components read from. Must be mounted inside `<HistoryProvider>` — the
  *  bridge throws via `useHistory()` if absent. */
+/**
+ * Normalise a layout root for the designer: convert deprecated `collapse`
+ * elements into the merged `fieldset` (collapsible + subtitle1 label). The
+ * designer then only ever deals with `fieldset`; on save the upgraded shape is
+ * written. Runtime rendering keeps a compat path for layouts not yet re-saved.
+ */
+export function normalizeLayoutCollapse(region: ILayoutRegion): ILayoutRegion {
+    const mapRegion = (r: ILayoutRegion): ILayoutRegion => ({
+        ...r,
+        elements: (r.elements ?? []).map(mapElement),
+    });
+    const mapElement = (el: ILayoutElement): ILayoutElement => {
+        if ('collapse' in el && el.collapse) {
+            const c = el.collapse;
+            return {
+                fieldset: {
+                    id: c.id,
+                    props: {
+                        label: c.props.title,
+                        collapsible: true,
+                        defaultOpen: c.props.defaultOpen ?? false,
+                        labelVariant: 'subtitle1',
+                        region: mapRegion(c.props.region),
+                    },
+                },
+            };
+        }
+        if ('fieldset' in el && el.fieldset) {
+            return { ...el, fieldset: { ...el.fieldset, props: { ...el.fieldset.props, region: mapRegion(el.fieldset.props.region) } } };
+        }
+        if ('region' in el && el.region) {
+            return { ...el, region: mapRegion(el.region) };
+        }
+        if ('tabs' in el && el.tabs) {
+            return { ...el, tabs: { ...el.tabs, props: { ...el.tabs.props, tabs: el.tabs.props.tabs.map(t => ({ ...t, region: mapRegion(t.region) })) } } };
+        }
+        if ('fixToTop' in el && el.fixToTop) {
+            return { ...el, fixToTop: { ...el.fixToTop, props: { ...el.fixToTop.props, region: mapRegion(el.fixToTop.props.region) } } };
+        }
+        return el;
+    };
+    return mapRegion(region);
+}
+
 function LayoutDesignerProvider(props: LayoutDesignerProviderProps) {
     const initialState: ILayoutDesignerState = {
-        root: props.root,
+        root: normalizeLayoutCollapse(props.root),
         name: props.name,
         label: props.label,
         bundle: props.bundle,

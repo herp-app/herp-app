@@ -162,4 +162,23 @@ export function routeLayouts(fastify: FastifyInstance) {
         }
     });
 
+    fastify.route({
+        method: 'GET',
+        url: '/api/layouts/element-schemas',
+        schema: {
+            tags: ['layouts'],
+            description: 'Get per-element-type settings schemas for the layout designer',
+            response: 200,
+            security: [
+                {
+                  "Authorization": []
+                }
+              ]
+        },
+        handler: async function (request, reply) {
+            const elementSchemas = await LayoutResolver.getInstance().getElementSchemas();
+            reply.status(200).send(elementSchemas);
+        }
+    });
+
 }

@@ -11,30 +11,38 @@ type Props = {
 
 export default function LayoutFieldset({ data, slotMap }: Props) {
     const parentAddPath = useSetAtom(addPathAtom);
-    const { label } = data.props;
-    const { region } = data.props;
 
     return (
         <FormLayoutFormInfoProvider onDispatch={(action) => {
             if (action.type === "ADD_PATH") setTimeout(() => parentAddPath(action.pathId), 10);
         }}>
-            <FieldsetWithErrors label={label} region={region} slotMap={slotMap} />
+            <FieldsetWithErrors props={data.props} slotMap={slotMap} />
         </FormLayoutFormInfoProvider>
     );
 }
 
 type FieldsetWithErrorsProps = {
-    label: string;
-    region: import('herp-types').ILayoutRegion;
+    props: ILayoutFieldsetData['props'];
     slotMap: Map<string, React.ReactNode>;
 };
 
-function FieldsetWithErrors({ label, region, slotMap }: FieldsetWithErrorsProps) {
+function FieldsetWithErrors({ props, slotMap }: FieldsetWithErrorsProps) {
     const meta = useAtomValue(layoutElementMetaAtom);
 
     return (
-        <LayoutFieldsetRaw _hid="" label={label} badge={meta.badge}>
-            <LayoutRegion region={region} slotMap={slotMap} />
+        <LayoutFieldsetRaw
+            _hid=""
+            label={props.label}
+            variant={props.variant}
+            labelVariant={props.labelVariant}
+            collapsible={props.collapsible}
+            defaultOpen={props.defaultOpen}
+            iconExpanded={props.iconExpanded}
+            iconCollapsed={props.iconCollapsed}
+            hideToggleIcon={props.hideToggleIcon}
+            badge={meta.badge}
+        >
+            <LayoutRegion region={props.region} slotMap={slotMap} />
         </LayoutFieldsetRaw>
     );
 }

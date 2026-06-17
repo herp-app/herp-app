@@ -386,7 +386,17 @@ function CanvasElement({ element, path, index }: {
             case 'fieldset':
                 return (
                     <Box sx={{ mt: 0.5 }}>
-                        <LayoutFieldsetRaw _hid="" label={data.props.label}>
+                        <LayoutFieldsetRaw
+                            _hid=""
+                            label={data.props.label}
+                            variant={data.props.variant}
+                            labelVariant={data.props.labelVariant}
+                            collapsible={data.props.collapsible}
+                            defaultOpen={data.props.defaultOpen}
+                            iconExpanded={data.props.iconExpanded}
+                            iconCollapsed={data.props.iconCollapsed}
+                            hideToggleIcon={data.props.hideToggleIcon}
+                        >
                             <DroppableRegion
                                 region={data.props.region}
                                 path={[...path, key, 'props', 'region']}

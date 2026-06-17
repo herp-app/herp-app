@@ -7,7 +7,6 @@ import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButton
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';
-import UnfoldLessIcon from '@mui/icons-material/UnfoldLess';
 import CropFreeIcon from '@mui/icons-material/CropFree';
 import VerticalAlignTopIcon from '@mui/icons-material/VerticalAlignTop';
 import TitleIcon from '@mui/icons-material/Title';
@@ -38,8 +37,7 @@ export const PALETTE_ITEMS: IPaletteItem[] = [
     { type: 'slot', icon: <CheckBoxOutlineBlankIcon />, label: 'Slot', description: 'A placeholder for external components' },
     { type: 'heading', icon: <TitleIcon />, label: 'Heading', description: 'A heading text element' },
     { type: 'tabs', icon: <TabIcon />, label: 'Tabs', description: 'Multiple regions clickable by tabs' },
-    { type: 'collapse', icon: <UnfoldLessIcon />, label: 'Collapse', description: 'Wraps a region into a collapsible section' },
-    { type: 'fieldset', icon: <CropFreeIcon />, label: 'Fieldset', description: 'Wraps a region with a label' },
+    { type: 'fieldset', icon: <CropFreeIcon />, label: 'Fieldset', description: 'Wraps a region with a label; collapsible + bordered/card variants' },
     { type: 'fixToTop', icon: <VerticalAlignTopIcon />, label: 'Fix to Top', description: 'Pins a region to the top on scroll' },
 ];
 

@@ -49,6 +49,12 @@ export interface ILayoutTabsData {
     };
 }
 
+/**
+ * @deprecated Merged into {@link ILayoutFieldsetData} — a fieldset with
+ * `collapsible: true` and `labelVariant: "subtitle1"` is equivalent. Kept only
+ * so existing (un-resaved) layouts still load/render; the designer normalises
+ * `collapse` elements to `fieldset` on load and no longer creates them.
+ */
 export interface ILayoutCollapseData {
     id: string;
     props: {
@@ -58,11 +64,30 @@ export interface ILayoutCollapseData {
     };
 }
 
+/** Visual wrapper of a fieldset element. */
+export type FieldsetVariant = "section" | "bordered" | "card";
+/** Typography variant used for the fieldset label. */
+export type FieldsetLabelVariant = "h4" | "h5" | "h6" | "subtitle1" | "subtitle2";
+
 export interface ILayoutFieldsetData {
     id: string;
     props: {
         label: string;
         region: ILayoutRegion;
+        /** Visual wrapper. Default: "section". */
+        variant?: FieldsetVariant;
+        /** Typography variant for the label. Default: "h5". */
+        labelVariant?: FieldsetLabelVariant;
+        /** Show an expand/collapse toggle. Default: true. */
+        collapsible?: boolean;
+        /** Initial open state when collapsible. Default: true. */
+        defaultOpen?: boolean;
+        /** Custom toggle icon (name) for the expanded state. Replaces the chevron. */
+        iconExpanded?: string;
+        /** Custom toggle icon (name) for the collapsed state. */
+        iconCollapsed?: string;
+        /** Hide the toggle icon (the header label stays clickable). Default: false. */
+        hideToggleIcon?: boolean;
     };
 }
 

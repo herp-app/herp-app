@@ -1,8 +1,12 @@
-import type { ILayoutRegion, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign } from 'herp-types';
+import type { ILayoutRegion, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues } from 'herp-types';
 import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
+import { useMemo, useRef } from 'react';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import T from '../../../../components/translation/Translation';
+import Form from '../../../../components/forms/Form';
+import type { FormActionRef } from '../../../../components/forms/FormAction';
+import useConfiguration from '../../../../utils/useConfiguration';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
@@ -384,60 +388,56 @@ function TabsSettings({ data, path }: { data: any; path: ElementPath }) {
     );
 }
 
-// ── Collapse Settings ─────────────────────────────────────────────────
+// ── Fieldset Settings (also absorbs the former Collapse element) ──────
 
-function CollapseSettings({ data, path }: { data: any; path: ElementPath }) {
-    const dispatch = useLayoutDesignerDispatch();
-    const key: LayoutElementType = 'collapse';
-
-    const update = (partial: any) => {
-        dispatch({
-            type: 'ELEMENT_UPDATE',
-            path,
-            element: { [key]: { ...data, props: { ...data.props, ...partial } } } as any,
-        });
-    };
-
-    return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-            <TextField
-                label="Title"
-                size="small"
-                value={data.props.title}
-                onChange={(e) => update({ title: e.target.value })}
-                fullWidth
-            />
-            <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={data.props.defaultOpen ? 'open' : 'closed'}
-                onChange={(_, v) => v && update({ defaultOpen: v === 'open' })}
-            >
-                <ToggleButton value="open">Open</ToggleButton>
-                <ToggleButton value="closed">Closed</ToggleButton>
-            </ToggleButtonGroup>
-        </Box>
-    );
-}
-
-// ── Fieldset Settings ─────────────────────────────────────────────────
-
+/**
+ * Schema-driven: the fieldset element's props schema is pulled from the backend
+ * (`/layouts/element-schemas`) and rendered by `<Form>`, which builds itself —
+ * including the real icon picker via the icon fields' populated
+ * `defaultInputWidget`. No hand-built controls. The nested `region` is not part
+ * of the settings schema, so it is preserved untouched on each change.
+ */
 function FieldsetSettings({ data, path }: { data: any; path: ElementPath }) {
     const dispatch = useLayoutDesignerDispatch();
-    const key: LayoutElementType = 'fieldset';
+    const actionRef = useRef<FormActionRef>(null);
+    const { data: elementSchemas } = useConfiguration<{ fieldset: ISchema }>('/layouts/element-schemas');
+
+    const initialValues = useMemo<IValues>(() => ({
+        _hid: '__FieldsetSettings__' as unknown as IValues['_hid'],
+        label: data.props.label ?? '',
+        variant: data.props.variant ?? 'section',
+        labelVariant: data.props.labelVariant ?? 'h5',
+        collapsible: data.props.collapsible ?? true,
+        defaultOpen: data.props.defaultOpen ?? true,
+        iconExpanded: data.props.iconExpanded ?? '',
+        iconCollapsed: data.props.iconCollapsed ?? '',
+        hideToggleIcon: data.props.hideToggleIcon ?? false,
+    } as unknown as IValues), [data.props]);
+
+    if (!elementSchemas?.fieldset) return null;
 
     return (
-        <TextField
-            label="Label"
-            size="small"
-            value={data.props.label}
-            onChange={(e) => dispatch({
-                type: 'ELEMENT_UPDATE',
-                path,
-                element: { [key]: { ...data, props: { ...data.props, label: e.target.value } } } as any,
-            })}
-            fullWidth
-        />
+        <Box sx={{ p: 0.5 }}>
+            <Form
+                hid={'fieldsetSettings'}
+                name="fieldsetSettings"
+                schema={elementSchemas.fieldset}
+                values={initialValues}
+                actionRef={actionRef}
+                // Editor-internal — don't publish these into the data-context chain.
+                publishContext={false}
+                onChange={(next) => {
+                    const { _hid, ...rest } = next as IValues;
+                    dispatch({
+                        type: 'ELEMENT_UPDATE',
+                        path,
+                        // `rest` is exactly the fieldset props (minus region); region
+                        // is kept via the `...data.props` spread.
+                        element: { fieldset: { ...data, props: { ...data.props, ...rest } } } as any,
+                    });
+                }}
+            />
+        </Box>
     );
 }
 
@@ -488,7 +488,6 @@ export default function LayoutDesignerElementSettings() {
             {elementKey === 'slot' && <SlotSettings data={elementData} path={selectedPath} />}
             {elementKey === 'heading' && <HeadingSettings data={elementData} path={selectedPath} />}
             {elementKey === 'tabs' && <TabsSettings data={elementData} path={selectedPath} />}
-            {elementKey === 'collapse' && <CollapseSettings data={elementData} path={selectedPath} />}
             {elementKey === 'fieldset' && <FieldsetSettings data={elementData} path={selectedPath} />}
 
             {/* Region settings for container elements */}

@@ -5,6 +5,7 @@ import type { IFieldBlock } from "../fields/fields/FieldBlock.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
 import type { IFieldNumber } from "../fields/fields/FieldNumber.js";
 import type { ILayoutRegion, ILayoutElement } from "herp-types";
+import type { ISchema } from "../schemas/ISchema.js";
 import Schema from "../schemas/Schema.js";
 import SchemaCache from "../schemas/SchemaCache.js";
 import Layout from "./Layout.js";
@@ -15,6 +16,8 @@ import _ from 'lodash';
 import HerpId from "../utils/idProvider/IdProvider.js";
 
 const B = "Bundle.60225c7f7b6d3248e45a5f00";
+/** FieldWidget instance for the icon-name picker (InputStringIcon). */
+const ICON_INPUT_WIDGET = "FieldWidget.67ce1a01b3f4e7a1c0d5e020";
 
 // ── Atomic field definitions ──────────────────────────────────────────
 
@@ -166,6 +169,39 @@ function collapseBlockSchema(): IFieldDocument {
     } as IFieldDocument;
 }
 
+/**
+ * Editable props of a fieldset element — everything except the nested `region`.
+ * Shared by the layout schema (below) and the designer settings endpoint
+ * (`/layouts/element-schemas`) so the settings <Form> builds itself from the
+ * same definition. Stable `_hid`s so re-runs stay deterministic; the icon
+ * fields point at the icon-picker widget so the Form renders the real picker.
+ */
+export function fieldsetPropFields(): ISchema {
+    return {
+        label: { _hid: "Field__string.6512f5e700000000000f5e01", type: "field", fieldType: "string", bundle: B, name: "label", label: "Label" } as IFieldString,
+        variant: {
+            _hid: "Field__enumeration.6512f5e700000000000f5e02",
+            type: "field", fieldType: "enumeration", bundle: B, name: "variant", label: "Variant", optional: true,
+            items: { section: "Section", bordered: "Bordered", card: "Card" },
+        },
+        labelVariant: {
+            _hid: "Field__enumeration.6512f5e700000000000f5e03",
+            type: "field", fieldType: "enumeration", bundle: B, name: "labelVariant", label: "Label Variant", optional: true,
+            items: { h4: "H4", h5: "H5", h6: "H6", subtitle1: "Subtitle 1", subtitle2: "Subtitle 2" },
+        },
+        collapsible: { _hid: "Field__boolean.6512f5e700000000000f5e04", type: "field", fieldType: "boolean", bundle: B, name: "collapsible", label: "Collapsible", optional: true },
+        defaultOpen: { _hid: "Field__boolean.6512f5e700000000000f5e05", type: "field", fieldType: "boolean", bundle: B, name: "defaultOpen", label: "Default Open", optional: true },
+        iconExpanded: { _hid: "Field__string.6512f5e700000000000f5e06", type: "field", fieldType: "string", bundle: B, name: "iconExpanded", label: "Icon (open)", optional: true, defaultInputWidget: ICON_INPUT_WIDGET } as IFieldString,
+        iconCollapsed: { _hid: "Field__string.6512f5e700000000000f5e07", type: "field", fieldType: "string", bundle: B, name: "iconCollapsed", label: "Icon (closed)", optional: true, defaultInputWidget: ICON_INPUT_WIDGET } as IFieldString,
+        hideToggleIcon: { _hid: "Field__boolean.6512f5e700000000000f5e08", type: "field", fieldType: "boolean", bundle: B, name: "hideToggleIcon", label: "Hide Toggle Icon", optional: true },
+    };
+}
+
+/** Schema for the fieldset designer settings <Form> (props minus region). */
+export function fieldsetSettingsSchema(): ISchema {
+    return fieldsetPropFields();
+}
+
 function fieldsetBlockSchema(): IFieldDocument {
     return {
         type: "field", fieldType: "document", bundle: B, name: "fieldsetElement", label: "Fieldset Element", optional: true,
@@ -174,7 +210,7 @@ function fieldsetBlockSchema(): IFieldDocument {
             props: {
                 type: "field", fieldType: "document", bundle: B, name: "props", label: "Props",
                 fields: {
-                    label: { type: "field", fieldType: "string", bundle: B, name: "label", label: "Label" } as IFieldString,
+                    ..._.cloneDeep(fieldsetPropFields()),
                     region: _.cloneDeep(rootRegionField()),
                 },
             } as IFieldDocument,

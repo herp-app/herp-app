@@ -11,6 +11,7 @@ import Schema from "../system/schemas/Schema.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import EventLogService from "../system/eventLogs/EventLogService.js";
 import { populateByLevel, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import { fieldsetSettingsSchema } from "../system/layout/LayoutSchema.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -199,6 +200,18 @@ class LayoutResolver {
         return {
             schema: await populateSchemaWidgets(schema.getDefinition()),
             filterSchema: (await populateByLevel({data: filterBC, exclude: [["bundle"]]})).structure as ISchema,
+        };
+    }
+
+    /**
+     * Per-element-type settings schemas for the layout designer. Each is a
+     * standalone field schema (widgets populated) so the designer's settings
+     * <Form> builds itself from the backend definition instead of hand-coded
+     * controls. Currently the merged `fieldset` element (props minus region).
+     */
+    public async getElementSchemas(): Promise<{ fieldset: ISchema }> {
+        return {
+            fieldset: await populateSchemaWidgets(fieldsetSettingsSchema()),
         };
     }
 }
