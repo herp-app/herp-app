@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasFormChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'form', params, ['label', 'description', 'entity', 'layouts', 'deleted']);
+    return configHasChanges(ctx, 'form', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'actionLayout', 'deleted']);
 }
 
 
@@ -27,8 +27,11 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
         const data = existing.data as Record<string, unknown>;
         if (label !== undefined) data.label = label;
         if (params.description !== undefined) data.description = params.description;
+        if (params.headerTitle !== undefined) data.headerTitle = params.headerTitle;
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
+        if (params.actions !== undefined) data.actions = params.actions;
+        if (params.actionLayout !== undefined) data.actionLayout = params.actionLayout;
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -50,8 +53,11 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
         label: (label || name) as string,
     };
     if (params.description) formData.description = params.description;
+    if (params.headerTitle) formData.headerTitle = params.headerTitle;
     if (params.entity) formData.entity = params.entity;
     if (params.layouts) formData.layouts = params.layouts;
+    if (params.actions) formData.actions = params.actions;
+    if (params.actionLayout) formData.actionLayout = params.actionLayout;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('form'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

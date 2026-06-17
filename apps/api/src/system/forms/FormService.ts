@@ -89,8 +89,11 @@ class FormService {
                     bundleHid: values.bundle.toString(),
                     label: values.label,
                     description: values.description,
+                    headerTitle: values.headerTitle,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
+                    actions: values.actions?.map(a => a?.toString()),
+                    actionLayout: values.actionLayout,
                 }}],
             );
             return newForm;
@@ -126,8 +129,11 @@ class FormService {
                     bundleHid: values.bundle.toString(),
                     label: values.label,
                     description: values.description,
+                    headerTitle: values.headerTitle,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
+                    actions: values.actions?.map(a => a?.toString()),
+                    actionLayout: values.actionLayout,
                 }}],
             );
             return this.forms[existingFormArrayIndex];

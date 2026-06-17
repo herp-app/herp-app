@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasDisplayChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'display', params, ['label', 'description', 'entity', 'layouts', 'deleted']);
+    return configHasChanges(ctx, 'display', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'deleted']);
 }
 
 
@@ -27,8 +27,10 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
         const data = existing.data as Record<string, unknown>;
         if (label !== undefined) data.label = label;
         if (params.description !== undefined) data.description = params.description;
+        if (params.headerTitle !== undefined) data.headerTitle = params.headerTitle;
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
+        if (params.actions !== undefined) data.actions = params.actions;
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -50,8 +52,10 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
         label: (label || name) as string,
     };
     if (params.description) displayData.description = params.description;
+    if (params.headerTitle) displayData.headerTitle = params.headerTitle;
     if (params.entity) displayData.entity = params.entity;
     if (params.layouts) displayData.layouts = params.layouts;
+    if (params.actions) displayData.actions = params.actions;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('display'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

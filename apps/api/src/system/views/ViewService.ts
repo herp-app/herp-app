@@ -191,6 +191,7 @@ class ViewService {
                     // the yml even though the in-memory view picks them up.
                     viewType: values.viewType,
                     actions: values.actions?.map(a => a?.toString()),
+                    defaultFilter: values.defaultFilter,
                 }}],
             );
             return this._views[existingViewArrayIndex];

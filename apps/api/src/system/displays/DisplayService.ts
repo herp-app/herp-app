@@ -83,8 +83,10 @@ class DisplayService {
                     bundleHid: values.bundle.toString(),
                     label: values.label,
                     description: values.description,
+                    headerTitle: values.headerTitle,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
+                    actions: values.actions?.map(a => a?.toString()),
                 }}],
             );
             return newDisplay;
@@ -120,8 +122,10 @@ class DisplayService {
                     bundleHid: values.bundle.toString(),
                     label: values.label,
                     description: values.description,
+                    headerTitle: values.headerTitle,
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
+                    actions: values.actions?.map(a => a?.toString()),
                 }}],
             );
             return this._displays[existingDisplayArrayIndex];
