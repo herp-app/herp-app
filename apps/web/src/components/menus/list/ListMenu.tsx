@@ -38,8 +38,14 @@ const ListMenu = (props: ListMenuProps) => {
         return null;
     }
 
-    // Filter menu items for this id and render them
-    const menuItems = menus.filter(menuItem => menuItem.parent === hid).filter(menu => menu.hiddenInLeftSidebar !== true);
+    // Filter menu items for this id and render them — sorted by `weight`
+    // ascending, matching the Menu Designer (menuTreeUtils.getMenuTree). The
+    // /menus array arrives in backend/insertion order, so without this sort the
+    // sidebar order diverges from the designer's reordering.
+    const menuItems = menus
+        .filter(menuItem => menuItem.parent === hid)
+        .filter(menu => menu.hiddenInLeftSidebar !== true)
+        .sort((a, b) => (a.weight ?? 0) - (b.weight ?? 0));
 
     const displayedPath = path.length === 0 ? [parentMenu.name] : path;
 
