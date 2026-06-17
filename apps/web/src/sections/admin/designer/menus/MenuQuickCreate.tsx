@@ -104,7 +104,16 @@ export interface MenuQuickCreateProps {
      * leaving the sidebar.
      */
     editMenu?: IMenu;
-    /** Called once the menu has been created. The hid is the real backend hid. */
+    /**
+     * When true, the dialog offers a "Create new / Use existing" mode
+     * switch. In "Use existing" mode the user picks an already-defined menu
+     * (via `MenuChooser`) instead of creating one — `onCreated` fires with
+     * that menu's hid and no POST happens. Used by the form / display action
+     * lists so a menu can be reused as a header action. Ignored in edit mode.
+     */
+    allowExisting?: boolean;
+    /** Called once the menu has been created (or an existing one picked).
+     *  The hid is the real backend hid. */
     onCreated?: (menuHid: string) => void;
 }
 
@@ -150,6 +159,7 @@ export default function MenuQuickCreate({
     targetEditable = false,
     deleteEntityHid,
     editMenu,
+    allowExisting = false,
     onCreated,
 }: MenuQuickCreateProps) {
     const isEditMode = !!editMenu;
@@ -204,6 +214,18 @@ export default function MenuQuickCreate({
     const [chooserOpen, setChooserOpen] = useState(false);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    // "Create new" vs "Use existing" mode. Only meaningful when
+    // `allowExisting` is set and we're not editing. `existingHid` holds the
+    // menu picked through `MenuChooser` in "existing" mode.
+    const [mode, setMode] = useState<'create' | 'existing'>('create');
+    const [existingHid, setExistingHid] = useState<string | undefined>(undefined);
+    const [existingChooserOpen, setExistingChooserOpen] = useState(false);
+    useEffect(() => {
+        if (!open) return;
+        setMode('create');
+        setExistingHid(undefined);
+    }, [open]);
     // Suppresses the inner Form's default Save button — submit is driven
     // from the dialog's own action row at the bottom.
     const formActionRef = useRef<FormActionRef>(null);
@@ -307,6 +329,11 @@ export default function MenuQuickCreate({
         if (!parent || !allMenus) return undefined;
         return allMenus.find((m) => String(m._hid) === parent);
     }, [parent, allMenus]);
+    const existingMenuLabel = useMemo<string | undefined>(() => {
+        if (!existingHid || !allMenus) return undefined;
+        const m = allMenus.find((x) => getHid(x._hid) === existingHid);
+        return m ? (m.label || m.name) : existingHid;
+    }, [existingHid, allMenus]);
     const parentBreadcrumb = useMemo<string | undefined>(() => {
         if (!parent || !allMenus) return undefined;
         const byHid = new Map<string, IMenu>();
@@ -415,7 +442,19 @@ export default function MenuQuickCreate({
         ? (effectiveActionKind === 'delete' ? undefined : targetHid)
         : linkHid;
 
+    const useExisting = allowExisting && !isEditMode && mode === 'existing';
+
     const submit = useCallback(async () => {
+        // "Use existing" mode: no POST — just hand the picked menu's hid back.
+        if (useExisting) {
+            if (!existingHid) {
+                setError(t('Pick an existing menu first.'));
+                return;
+            }
+            onCreated?.(existingHid);
+            onClose();
+            return;
+        }
         const label = (formValues.label ?? '').trim();
         const name = (formValues.name ?? '').trim();
         const icon = (formValues.icon ?? '').trim();
@@ -463,24 +502,64 @@ export default function MenuQuickCreate({
         } finally {
             setSaving(false);
         }
-    }, [formValues, parent, effectiveActionKind, effectiveTarget, bundle, deleteEntityHid, editMenu, onCreated, onClose, t]);
+    }, [useExisting, existingHid, formValues, parent, effectiveActionKind, effectiveTarget, bundle, deleteEntityHid, editMenu, onCreated, onClose, t]);
 
-    const canSubmit = !!formValues.label?.trim()
-        && !!formValues.name?.trim()
-        && !!parent
-        && (effectiveActionKind === 'delete' || !!effectiveTarget);
+    const canSubmit = useExisting
+        ? !!existingHid
+        : (!!formValues.label?.trim()
+            && !!formValues.name?.trim()
+            && !!parent
+            && (effectiveActionKind === 'delete' || !!effectiveTarget));
 
     return (
         <>
             <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
                 <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    {isEditMode ? t('Edit menu entry') : t('Create menu entry')}
+                    {isEditMode ? t('Edit menu entry') : useExisting ? t('Use existing menu') : t('Create menu entry')}
                     <IconButton size="small" onClick={onClose}>
                         <CloseIcon />
                     </IconButton>
                 </DialogTitle>
                 <DialogContent dividers>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        {allowExisting && !isEditMode && (
+                            <RadioGroup
+                                row
+                                value={mode}
+                                onChange={(_, v) => setMode(v as 'create' | 'existing')}
+                            >
+                                <FormControlLabel value="create" control={<Radio size="small" />} label={t('Create new')} />
+                                <FormControlLabel value="existing" control={<Radio size="small" />} label={t('Use existing')} />
+                            </RadioGroup>
+                        )}
+                        {useExisting ? (
+                            <Box>
+                                <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
+                                    {t('Existing menu')}
+                                </Typography>
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    fullWidth
+                                    onClick={() => setExistingChooserOpen(true)}
+                                    sx={{ textTransform: 'none', justifyContent: 'flex-start' }}
+                                    endIcon={<ChevronRightIcon fontSize="small" />}
+                                >
+                                    <Typography
+                                        variant="body2"
+                                        sx={{
+                                            color: existingHid ? 'text.primary' : 'text.secondary',
+                                            flexGrow: 1,
+                                            textAlign: 'left',
+                                        }}
+                                    >
+                                        {existingHid
+                                            ? (existingMenuLabel ?? t('Loading…'))
+                                            : t('Pick an existing menu…')}
+                                    </Typography>
+                                </Button>
+                            </Box>
+                        ) : (<>
                         {targetEditable ? (
                             <Box>
                                 <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
@@ -590,6 +669,7 @@ export default function MenuQuickCreate({
                             // context (would mix with any surrounding form).
                             publishContext={false}
                         />
+                        </>)}
                         {error && (
                             <Typography variant="body2" color="error">
                                 {error}
@@ -606,7 +686,7 @@ export default function MenuQuickCreate({
                     >
                         {saving
                             ? (isEditMode ? t('Saving…') : t('Creating…'))
-                            : (isEditMode ? t('Save') : t('Create'))}
+                            : useExisting ? t('Add') : (isEditMode ? t('Save') : t('Create'))}
                     </Button>
                 </DialogActions>
             </Dialog>
@@ -617,6 +697,18 @@ export default function MenuQuickCreate({
                 onSelect={setPickedParent}
                 title={t('Pick parent menu')}
             />
+            {allowExisting && (
+                <MenuChooser
+                    open={existingChooserOpen}
+                    onClose={() => setExistingChooserOpen(false)}
+                    value={existingHid}
+                    onSelect={setExistingHid}
+                    title={t('Pick an existing menu')}
+                    // Header actions are usually hidden-from-sidebar menus —
+                    // show them by default so they're reachable here.
+                    includeHidden
+                />
+            )}
         </>
     );
 }

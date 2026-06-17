@@ -4,6 +4,7 @@ import type { IUser } from "./IUser.js";
 import type { LayoutField } from "./ILayout.js";
 import type { ISchema } from "./ISchema.js";
 import type { IEntity } from "./IEntity.js";
+import type { IMenu } from "./IMenu.js";
 
 
 export interface IDataInputScope {
@@ -26,8 +27,20 @@ export interface IForm extends IValues {
     name: string;
     label: string;
     description?: string;
+    /** Optional herp-expression template overriding the rendered section
+     *  header title. Resolved against the `formValues` context. Falls back to
+     *  `label` when empty/unset. */
+    headerTitle?: string;
     entity: IEntity;
     layouts?: LayoutField;
+    /** Custom navigation actions shown in the section header (references to
+     *  Menu documents, populated by the form resolver). */
+    actions?: Array<IMenu>;
+    /** Ordered token list controlling header-action order and built-in
+     *  visibility. Tokens are "save", "saveBack" or a Menu hid. A missing
+     *  "save"/"saveBack" token hides that built-in button. Undefined ⇒ default
+     *  ["save", "saveBack", ...action hids]. */
+    actionLayout?: string[];
 }
 
 export enum FormValidationModes {

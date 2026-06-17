@@ -6,6 +6,9 @@ import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
+import { HeaderTitleSetting } from '../_shared/HeaderTitleSetting';
+import { useConfigMenu } from '../_shared/useConfigMenu';
+import { FormActionsList } from './FormActionsList';
 
 /**
  * Right-sidebar panel that lets the user edit form-level metadata
@@ -33,9 +36,27 @@ export interface FormSettingsSidebarProps {
     metadata: { label?: string; name?: string; bundle?: string; description?: string };
     /** Called with the full aggregated form values on every keystroke. */
     onMetadataChange: (next: IValues) => void;
+    /** Form hid (used to locate the form's nav menu for created actions). */
+    formHid: string;
+    /** Bundle / entity hid for created action menus + delete targets. */
+    bundle: string;
+    entityHid?: string;
+    /** Header-title override (herp-expression template). */
+    headerTitle: string;
+    onHeaderTitleChange: (next: string) => void;
+    /** Custom header-action menu hids + their render layout tokens. */
+    actions: string[];
+    actionLayout: string[];
+    onActionsChange: (next: string[]) => void;
+    onActionLayoutChange: (next: string[]) => void;
 }
 
-export default function FormSettingsSidebar({ metadata, onMetadataChange }: FormSettingsSidebarProps) {
+export default function FormSettingsSidebar({
+    metadata, onMetadataChange, formHid, bundle, entityHid,
+    headerTitle, onHeaderTitleChange,
+    actions, actionLayout, onActionsChange, onActionLayoutChange,
+}: FormSettingsSidebarProps) {
+    const { allMenus, parentMenuHid } = useConfigMenu(formHid);
     const { data: schemaLoaded } = useConfiguration<{ schema: ISchema }>('/forms/schema');
     // Form mounts FormAction internally — passing any ref hides its
     // default Save button so the panel doesn't sprout a redundant
@@ -69,6 +90,21 @@ export default function FormSettingsSidebar({ metadata, onMetadataChange }: Form
                 values={metadata as IValues}
                 onChange={onMetadataChange}
                 actionRef={formActionRef}
+            />
+            <HeaderTitleSetting
+                value={headerTitle}
+                onChange={onHeaderTitleChange}
+                contextKey="formValues"
+            />
+            <FormActionsList
+                bundle={bundle}
+                entityHid={entityHid}
+                actions={actions}
+                actionLayout={actionLayout}
+                onActionsChange={onActionsChange}
+                onActionLayoutChange={onActionLayoutChange}
+                parentMenuHid={parentMenuHid}
+                allMenus={allMenus}
             />
         </Box>
     );

@@ -154,6 +154,7 @@ export function ActionsList({
                 // views pass their nav menu so actions stay children of it.
                 lockedParent={parentMenuHid}
                 targetEditable
+                allowExisting
                 // Delete actions target an Entity (the content type acted on).
                 deleteEntityHid={entityHid || undefined}
                 onCreated={(newHid) => {

@@ -51,6 +51,8 @@ export function FormDesignerEditor({
     entityFields, bundle, formLabel, embeddedItems,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
     saveActions, formMetadata, onMetadataChange, onTempHidsResolved,
+    formHid, entityHid, headerTitle, onHeaderTitleChange,
+    actions, actionLayout, onActionsChange, onActionLayoutChange,
 }: {
     entityFields: IField[];
     bundle: string;
@@ -66,6 +68,16 @@ export function FormDesignerEditor({
     /** Resolved temp→real hids after a save — lets the host reconcile the
      *  chosen layout's own (possibly temp) hid so the next save updates it. */
     onTempHidsResolved?: (tempToReal: Map<string, string>) => void;
+    /** Form hid + entity hid for the header-action editor. */
+    formHid: string;
+    entityHid?: string;
+    /** Header-title override + header-action edits (see FormSettingsSidebar). */
+    headerTitle: string;
+    onHeaderTitleChange: (next: string) => void;
+    actions: string[];
+    actionLayout: string[];
+    onActionsChange: (next: string[]) => void;
+    onActionLayoutChange: (next: string[]) => void;
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
@@ -282,6 +294,15 @@ export function FormDesignerEditor({
                                                 : <FormSettingsSidebar
                                                     metadata={formMetadata}
                                                     onMetadataChange={onMetadataChange}
+                                                    formHid={formHid}
+                                                    bundle={bundle}
+                                                    entityHid={entityHid}
+                                                    headerTitle={headerTitle}
+                                                    onHeaderTitleChange={onHeaderTitleChange}
+                                                    actions={actions}
+                                                    actionLayout={actionLayout}
+                                                    onActionsChange={onActionsChange}
+                                                    onActionLayoutChange={onActionLayoutChange}
                                                 />}
                                 </Box>
                             }

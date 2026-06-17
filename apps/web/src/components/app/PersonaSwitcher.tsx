@@ -204,8 +204,8 @@ type PersonaAvatarProps = {
     onOpenInSplit: () => void;
 };
 
-const LONG_PRESS_MS = 2000;
-const HOVER_DELAY_MS = 2000;
+const LONG_PRESS_MS = 1000;
+const HOVER_DELAY_MS = 1000;
 
 function PersonaAvatar(props: PersonaAvatarProps) {
     const { persona, active, label, onClick, onOpenInNewTab, onOpenInSplit } = props;

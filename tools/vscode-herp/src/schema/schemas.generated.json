@@ -490,6 +490,13 @@
         "label": "Description"
       },
       {
+        "key": "headerTitle",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Header title",
+        "description": "Optional herp-expression overriding the section header title. Resolved against the form values. Falls back to the label when empty."
+      },
+      {
         "key": "entity",
         "optional": false,
         "fieldType": "reference",
@@ -816,6 +823,41 @@
             ]
           }
         ]
+      },
+      {
+        "key": "actions",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Actions",
+        "description": "Add actions to the form. Actions appear in the section header.",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "reference",
+            "label": "Action",
+            "references": [
+              "Menu"
+            ]
+          }
+        ]
+      },
+      {
+        "key": "actionLayout",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Action layout",
+        "description": "Order and visibility of header actions (tokens: save, saveBack, or a Menu hid).",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "string",
+            "label": "Token"
+          }
+        ]
       }
     ]
   },
@@ -1132,6 +1174,13 @@
         "optional": true,
         "fieldType": "string",
         "label": "Description"
+      },
+      {
+        "key": "headerTitle",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Header title",
+        "description": "Optional herp-expression overriding the section header title. Resolved against the content values. Falls back to the label when empty."
       },
       {
         "key": "entity",
@@ -1457,6 +1506,25 @@
                   }
                 ]
               }
+            ]
+          }
+        ]
+      },
+      {
+        "key": "actions",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Actions",
+        "description": "Add actions to the display. Actions appear in the section header.",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "reference",
+            "label": "Action",
+            "references": [
+              "Menu"
             ]
           }
         ]

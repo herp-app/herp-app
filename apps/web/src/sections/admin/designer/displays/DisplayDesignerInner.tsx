@@ -21,6 +21,7 @@ import { newPlacementId } from '../_shared/layout/placementId';
 import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/standaloneElements';
 import { DisplayDesignerEditor } from './DisplayDesignerEditor';
 import { DisplaySync } from './DisplaySync';
+import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 import { useDisplayPreview } from './DisplayPreviewContext';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
@@ -51,10 +52,18 @@ export function DisplayDesignerInner({
     // both `DisplaySync` (single `display:update` push channel) and the
     // `DisplayDesignerEditor` UI (live label in section header).
     const [metadataEdits, setMetadataEdits] = useState<Partial<IDisplay>>({});
-    const editedDisplay = useMemo<IDisplay>(
-        () => ({ ...display, ...metadataEdits } as IDisplay),
-        [display, metadataEdits],
-    );
+    // Header-title / header-action edits — see FormDesignerInner. Action menu
+    // refs are kept as bare hids so DisplaySync pushes clean references.
+    const [headerTitleEdit, setHeaderTitleEdit] = useState<string | undefined>(undefined);
+    const [actionsEdits, setActionsEdits] = useState<string[] | undefined>(undefined);
+
+    const editedDisplay = useMemo<IDisplay>(() => {
+        const out = { ...display, ...metadataEdits } as IDisplay;
+        out.actions = (actionsEdits ?? extractActionHids(display.actions)) as unknown as IDisplay['actions'];
+        if (headerTitleEdit !== undefined) out.headerTitle = headerTitleEdit;
+        return out;
+    }, [display, metadataEdits, headerTitleEdit, actionsEdits]);
+
     const handleMetadataChange = useCallback((next: IValues) => {
         setMetadataEdits({
             label: typeof next.label === 'string' ? next.label : undefined,
@@ -63,6 +72,11 @@ export function DisplayDesignerInner({
             description: typeof next.description === 'string' ? next.description : undefined,
         });
     }, []);
+    const handleHeaderTitleChange = useCallback((next: string) => setHeaderTitleEdit(next), []);
+    const handleActionsChange = useCallback((next: string[]) => setActionsEdits(next), []);
+
+    const headerTitleValue = headerTitleEdit ?? (typeof display.headerTitle === 'string' ? display.headerTitle : '');
+    const actionHids = actionsEdits ?? extractActionHids(display.actions);
 
     const mainConfig = useMemo<ILayoutConfiguration | undefined>(() => {
         return display.layouts?.[0];
@@ -317,6 +331,7 @@ export function DisplayDesignerInner({
             >
                 <DisplaySync
                     display={editedDisplay}
+                    loadedDisplay={display}
                     displayHid={String(display._hid)}
                     entityHid={entityHid}
                     chosenLayoutHid={chosenLayoutHid}
@@ -346,6 +361,12 @@ export function DisplayDesignerInner({
                         description: typeof editedDisplay.description === 'string' ? editedDisplay.description : undefined,
                     }}
                     onMetadataChange={handleMetadataChange}
+                    displayHid={String(display._hid)}
+                    entityHid={entityHid}
+                    headerTitle={headerTitleValue}
+                    onHeaderTitleChange={handleHeaderTitleChange}
+                    actions={actionHids}
+                    onActionsChange={handleActionsChange}
                 />
             </ElementPlacer>
         </LayoutDesigner>

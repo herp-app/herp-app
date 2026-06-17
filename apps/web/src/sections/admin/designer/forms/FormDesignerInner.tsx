@@ -16,6 +16,7 @@ import { FieldChip } from '../_shared/field/FieldChip';
 import { FormDesignerEditor } from './FormDesignerEditor';
 import { FormSync } from './FormSync';
 import { EntityFieldsSync } from './EntityFieldsSync';
+import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 import {
     embeddedLayoutPlacementElement,
     fieldPlacementElement,
@@ -59,7 +60,25 @@ export function FormDesignerInner({
     // form hid — pushing metadata from a second site would clobber the
     // sync's `form:update` (latest-update-wins).
     const [metadataEdits, setMetadataEdits] = useState<Partial<IForm>>({});
-    const editedForm = useMemo<IForm>(() => ({ ...form, ...metadataEdits } as IForm), [form, metadataEdits]);
+    // Header-title / header-action edits. `undefined` = untouched (fall back
+    // to the loaded form); a value = explicit edit. Header-action menu refs
+    // are always carried as bare hids so `FormSync` pushes clean references
+    // (the backend `actions` field is a multiple-of-Menu-reference).
+    const [headerTitleEdit, setHeaderTitleEdit] = useState<string | undefined>(undefined);
+    const [actionsEdits, setActionsEdits] = useState<string[] | undefined>(undefined);
+    const [actionLayoutEdits, setActionLayoutEdits] = useState<string[] | undefined>(undefined);
+
+    const editedForm = useMemo<IForm>(() => {
+        const out = { ...form, ...metadataEdits } as IForm;
+        // Always normalise actions to hids so the pushed snapshot carries
+        // plain references, never the depth-1-populated Menu objects.
+        out.actions = (actionsEdits ?? extractActionHids(form.actions)) as unknown as IForm['actions'];
+        if (headerTitleEdit !== undefined) out.headerTitle = headerTitleEdit;
+        const layout = actionLayoutEdits ?? form.actionLayout;
+        if (layout !== undefined) out.actionLayout = layout;
+        return out;
+    }, [form, metadataEdits, headerTitleEdit, actionsEdits, actionLayoutEdits]);
+
     const handleMetadataChange = useCallback((next: IValues) => {
         setMetadataEdits({
             label: typeof next.label === 'string' ? next.label : undefined,
@@ -68,6 +87,13 @@ export function FormDesignerInner({
             description: typeof next.description === 'string' ? next.description : undefined,
         });
     }, []);
+    const handleHeaderTitleChange = useCallback((next: string) => setHeaderTitleEdit(next), []);
+    const handleActionsChange = useCallback((next: string[]) => setActionsEdits(next), []);
+    const handleActionLayoutChange = useCallback((next: string[]) => setActionLayoutEdits(next), []);
+
+    const headerTitleValue = headerTitleEdit ?? (typeof form.headerTitle === 'string' ? form.headerTitle : '');
+    const actionHids = actionsEdits ?? extractActionHids(form.actions);
+    const actionLayoutValue = actionLayoutEdits ?? (form.actionLayout ?? []);
 
     const mainConfig = useMemo<ILayoutConfiguration | undefined>(() => {
         return form.layouts?.[0];
@@ -429,6 +455,7 @@ export function FormDesignerInner({
             >
                 <FormSync
                     form={editedForm}
+                    loadedForm={form}
                     formHid={String(form._hid)}
                     entityHid={entityHid}
                     chosenLayoutHid={chosenLayoutHid}
@@ -462,6 +489,14 @@ export function FormDesignerInner({
                         description: editedForm.description,
                     }}
                     onMetadataChange={handleMetadataChange}
+                    formHid={String(form._hid)}
+                    entityHid={entityHid}
+                    headerTitle={headerTitleValue}
+                    onHeaderTitleChange={handleHeaderTitleChange}
+                    actions={actionHids}
+                    actionLayout={actionLayoutValue}
+                    onActionsChange={handleActionsChange}
+                    onActionLayoutChange={handleActionLayoutChange}
                 />
             </ElementPlacer>
         </LayoutDesigner>

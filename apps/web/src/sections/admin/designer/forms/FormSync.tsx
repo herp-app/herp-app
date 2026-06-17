@@ -6,6 +6,7 @@ import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { PlacedField } from '../_shared/layout/placedField';
 import { getHid } from '../../../../utils/helper';
 import { normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
+import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 
 /** Coerce a loaded form's `layouts` (populated by the backend to depth 1 —
  *  `layout` is an embedded ILayout object, `slots[].element` / `.widget` may
@@ -65,13 +66,19 @@ function normalizeLoadedFormLayouts(form: IForm): IValues['layouts'] {
  * TempHids are rewritten to real hids by `references.ts` at save time.
  */
 export function FormSync({
-    form, formHid, entityHid, chosenLayoutHid,
+    form, formHid, entityHid, chosenLayoutHid, loadedForm,
 }: {
     form: IForm;
     formHid: string;
     entityHid: string;
     chosenLayoutHid?: string;
+    /** Pristine loaded form (pre-edit) used as the change-detection baseline,
+     *  so edits to non-layout fields (headerTitle, actions, actionLayout,
+     *  metadata) are detected rather than compared against themselves.
+     *  Defaults to `form`. */
+    loadedForm?: IForm;
 }) {
+    const baseline = loadedForm ?? form;
     const { pushChange } = useDesignerSave();
     const placer = useElementPlacer<PlacedField>();
     const formChange = useChange('form', formHid);
@@ -129,10 +136,14 @@ export function FormSync({
                 // Without normalization the deep-equal would always be false
                 // on a freshly-loaded form and FormSync would push a phantom
                 // `form:update` before the user has changed anything.
+                // Built from the PRISTINE loaded form (not the edited one) so
+                // header-title / action / actionLayout / metadata edits show
+                // up as a diff against the baseline.
                 const initialFormData = {
-                    ...form,
+                    ...baseline,
                     entity: entityHid,
-                    layouts: normalizeLoadedFormLayouts(form),
+                    actions: extractActionHids(baseline.actions),
+                    layouts: normalizeLoadedFormLayouts(baseline),
                 } as unknown as IValues;
                 if (isEqual(initialFormData, expectedFormData)) return;
             } else {
@@ -143,7 +154,7 @@ export function FormSync({
             type: 'form',
             op: { kind: 'update', hid: formHid, data: expectedFormData },
         });
-    }, [expectedFormData, formChange, form, formHid, entityHid, chosenLayoutHid, slots, pushChange]);
+    }, [expectedFormData, formChange, form, baseline, formHid, entityHid, chosenLayoutHid, slots, pushChange]);
 
     return null;
 }

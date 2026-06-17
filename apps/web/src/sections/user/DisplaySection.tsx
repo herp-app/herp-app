@@ -1,14 +1,17 @@
-import type { IDisplay } from "herp-types";
+import type { IDataContextState, IDisplay, IValues } from "herp-types";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById } from "../../app/dataContext/DataContext";
+import { resolveContextDetailed } from "../../app/dataContext/useDataContextResolver";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import Display from "../../components/displays/Display";
+import HeaderActions from "../../components/menus/HeaderActions";
 import { Alert, AlertTitle } from "@mui/material";
+import { useMemo } from "react";
 
 type Props = {
     display: {
@@ -58,11 +61,24 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
     const { data: configuration } = useConfiguration<IDisplay>('/displays/' + display._hid);
     const { data: loadedValues } = useContentById(contentId);
 
+    // Resolve the optional header-title override against the record's values
+    // (published elsewhere as `contentValues`). Falls back to the label when
+    // the override is empty or unset.
+    const resolvedTitle = useMemo(() => {
+        const template = configuration?.headerTitle;
+        if (!template) return undefined;
+        const ctx = { data: { contentValues: { values: (loadedValues ?? {}) as IValues } } } as unknown as IDataContextState;
+        const { resolved } = resolveContextDetailed({ title: template } as unknown as IValues, ctx);
+        const value = typeof resolved?.title === "string" ? resolved.title : undefined;
+        return value && value.length > 0 ? value : undefined;
+    }, [configuration?.headerTitle, loadedValues]);
+
     return (
         <Section>
             <SectionHeader
-                title={t(display.label)}
+                title={resolvedTitle ?? t(display.label)}
                 subtitle={display.description ? t(display.description) : undefined}
+                actions={<HeaderActions inline actions={configuration?.actions} contentId={contentId} />}
             />
             <SectionContent>
                 {(!configuration || !loadedValues) && <LoadingConfiguration />}

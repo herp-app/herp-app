@@ -6,6 +6,9 @@ import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
+import { HeaderTitleSetting } from '../_shared/HeaderTitleSetting';
+import { useConfigMenu } from '../_shared/useConfigMenu';
+import { ActionsList } from '../views/viewSidebar/ActionsList';
 
 /**
  * Display-level metadata editor — mirrors `FormSettingsSidebar`. Edits
@@ -19,11 +22,23 @@ const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description'] as const;
 export interface DisplaySettingsSidebarProps {
     metadata: { label?: string; name?: string; bundle?: string; description?: string };
     onMetadataChange: (next: IValues) => void;
+    /** Display hid (used to locate the display's nav menu for created actions). */
+    displayHid: string;
+    bundle: string;
+    entityHid?: string;
+    headerTitle: string;
+    onHeaderTitleChange: (next: string) => void;
+    actions: string[];
+    onActionsChange: (next: string[]) => void;
 }
 
-export default function DisplaySettingsSidebar({ metadata, onMetadataChange }: DisplaySettingsSidebarProps) {
+export default function DisplaySettingsSidebar({
+    metadata, onMetadataChange, displayHid, bundle, entityHid,
+    headerTitle, onHeaderTitleChange, actions, onActionsChange,
+}: DisplaySettingsSidebarProps) {
     const { data: schemaLoaded } = useConfiguration<{ schema: ISchema }>('/displays/schema');
     const formActionRef = useRef<FormActionRef>(null);
+    const { allMenus, parentMenuHid } = useConfigMenu(displayHid);
 
     const schemaForForm = useMemo<ISchema | undefined>(() => {
         if (!schemaLoaded?.schema) return undefined;
@@ -53,6 +68,24 @@ export default function DisplaySettingsSidebar({ metadata, onMetadataChange }: D
                 onChange={onMetadataChange}
                 actionRef={formActionRef}
             />
+            <HeaderTitleSetting
+                value={headerTitle}
+                onChange={onHeaderTitleChange}
+                contextKey="contentValues"
+            />
+            <Box sx={{ mt: 2 }}>
+                <ActionsList
+                    bundle={bundle}
+                    entityHid={entityHid}
+                    actions={actions}
+                    onActionsChange={onActionsChange}
+                    parentMenuHid={parentMenuHid}
+                    allMenus={allMenus}
+                    title="Header actions"
+                    subtitle="Buttons shown in the display's section header."
+                    suggestedActionKind="edit"
+                />
+            </Box>
         </Box>
     );
 }

@@ -6,6 +6,7 @@ import { useElementPlacer } from '../_shared/layout/ElementPlacer';
 import type { PlacedField } from '../_shared/layout/placedField';
 import { getHid } from '../../../../utils/helper';
 import { normalizeSlotElementRefs } from '../../../../components/layout/elementUtils';
+import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 
 /** Mirror of FormSync's loaded-form normalizer: collapse depth-1-populated
  *  slot.element values into the wire Block shape (`*Reference` carries a
@@ -53,13 +54,19 @@ function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
  * by `references.ts` at save time. See notes/STANDALONE_LAYOUT_ELEMENTS.md.
  */
 export function DisplaySync({
-    display, displayHid, entityHid, chosenLayoutHid,
+    display, displayHid, entityHid, chosenLayoutHid, loadedDisplay,
 }: {
     display: IDisplay;
     displayHid: string;
     entityHid: string;
     chosenLayoutHid?: string;
+    /** The pristine loaded display (pre-edit). Used as the change-detection
+     *  baseline so edits to non-layout fields (headerTitle, actions, metadata)
+     *  are detected — comparing against the edited `display` would compare a
+     *  value against itself and miss the change. Defaults to `display`. */
+    loadedDisplay?: IDisplay;
 }) {
+    const baseline = loadedDisplay ?? display;
     const { pushChange } = useDesignerSave();
     const placer = useElementPlacer<PlacedField>();
     const displayChange = useChange('display', displayHid);
@@ -105,10 +112,13 @@ export function DisplaySync({
                 // Compare wire shapes on both sides — like FormSync, the
                 // backend populates `display.layouts` to depth 1 so the raw
                 // value carries embedded objects where we emit hid strings.
+                // Built from the PRISTINE loaded display (not the edited one)
+                // so header-title / action / metadata edits register as a diff.
                 const initialDisplayData = {
-                    ...display,
+                    ...baseline,
                     entity: entityHid,
-                    layouts: normalizeLoadedDisplayLayouts(display),
+                    actions: extractActionHids(baseline.actions),
+                    layouts: normalizeLoadedDisplayLayouts(baseline),
                 } as unknown as IValues;
                 if (isEqual(initialDisplayData, expectedDisplayData)) return;
             } else {
@@ -119,7 +129,7 @@ export function DisplaySync({
             type: 'display',
             op: { kind: 'update', hid: displayHid, data: expectedDisplayData },
         });
-    }, [expectedDisplayData, displayChange, display, displayHid, entityHid, chosenLayoutHid, slots, pushChange]);
+    }, [expectedDisplayData, displayChange, display, baseline, displayHid, entityHid, chosenLayoutHid, slots, pushChange]);
 
     return null;
 }

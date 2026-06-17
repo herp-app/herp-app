@@ -54,6 +54,7 @@ export function DisplayDesignerEditor({
     entity, entityFields, displayLabel,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
     saveActions, displayMetadata, onMetadataChange, onTempHidsResolved,
+    displayHid, entityHid, headerTitle, onHeaderTitleChange, actions, onActionsChange,
 }: {
     entity: IEntity;
     entityFields: IField[];
@@ -68,6 +69,14 @@ export function DisplayDesignerEditor({
     /** Resolved temp→real hids after a save — lets the host reconcile the
      *  chosen layout's own (possibly temp) hid so the next save updates it. */
     onTempHidsResolved?: (tempToReal: Map<string, string>) => void;
+    /** Display hid + entity hid for the header-action editor. */
+    displayHid: string;
+    entityHid?: string;
+    /** Header-title override + header-action edits (see DisplaySettingsSidebar). */
+    headerTitle: string;
+    onHeaderTitleChange: (next: string) => void;
+    actions: string[];
+    onActionsChange: (next: string[]) => void;
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
@@ -291,6 +300,13 @@ export function DisplayDesignerEditor({
                                                 : <DisplaySettingsSidebar
                                                     metadata={displayMetadata}
                                                     onMetadataChange={onMetadataChange}
+                                                    displayHid={displayHid}
+                                                    bundle={displayMetadata.bundle ?? ''}
+                                                    entityHid={entityHid}
+                                                    headerTitle={headerTitle}
+                                                    onHeaderTitleChange={onHeaderTitleChange}
+                                                    actions={actions}
+                                                    onActionsChange={onActionsChange}
                                                 />}
                                 </Box>
                             }

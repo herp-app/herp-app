@@ -16,13 +16,15 @@ import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import { Alert, AlertTitle } from "@mui/material";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet } from "../../app/dataContext/DataContext";
+import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
+import { HeaderActionButton } from "../../components/menus/HeaderActions";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import LoadingButton from '@mui/lab/LoadingButton';
 import { getSchemaValidation } from "../../components/forms/SchemaValidator";
-import { getBundleName } from "../../utils/helper";
+import { getBundleName, getHid } from "../../utils/helper";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 
@@ -147,53 +149,86 @@ const FormSectionLoader = (props: Props & {contentId?: string}) => {
     const collaborationId = !configuration ? undefined
         : contentId ? configuration._hid + "__" + contentId
         : configuration._hid + "__" + Math.round(new Date().getTime()/1000);
-        
+
+    // Optional header-title override resolved against the live `formValues`
+    // context (published by the Form). Falls back to the label when empty.
+    const { resolved: resolvedHeader } = useDataContextResolver(
+        configuration?.headerTitle ? ({ title: configuration.headerTitle } as unknown as IValues) : undefined,
+    );
+    const headerTitle = (typeof resolvedHeader?.title === "string" && resolvedHeader.title.length > 0)
+        ? resolvedHeader.title
+        : t(form.label);
+
+    // Built-in save buttons. They are standard actions but participate in the
+    // sortable header-action layout, so they are rendered as named tokens.
+    const saveButton = (
+        <LoadingButton
+            key="save"
+            startIcon={<SaveIcon />}
+            disabled={isOutOfSync}
+            onClick={() => {
+                if (actionRef.current) {
+                    setSaving(true);
+                    actionRef.current.saved(() => {
+                        setSaving(false);
+                    });
+                }
+            }}
+            loading={saving}
+            loadingPosition="start"
+        >
+            {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
+        </LoadingButton>
+    );
+    const saveBackButton = (
+        <LoadingButton
+            key="saveBack"
+            startIcon={<SaveIcon />}
+            endIcon={<ArrowBackIcon />}
+            disabled={isOutOfSync}
+            onClick={() => {
+                if (actionRef.current) {
+                    setSaving(true);
+                    actionRef.current.saved((success) => {
+                        setSaving(false);
+                        // Only navigate after a successful save; validation
+                        // failure keeps the user on the form so they can fix
+                        // the offending field.
+                        if (success) navigate(-1);
+                    });
+                }
+            }}
+            loading={saving}
+            loadingPosition="start"
+        >
+            {t("Save & Back")}
+        </LoadingButton>
+    );
+
+    // Resolve the render order. An explicit `actionLayout` controls order and
+    // built-in visibility (a missing "save"/"saveBack" token hides it). Without
+    // one, the default is save, saveBack, then the custom actions. Custom
+    // actions absent from an explicit layout (e.g. just added) are appended.
+    const customHids = (configuration?.actions ?? []).map((a) => getHid(a._hid));
+    const baseLayout = (configuration?.actionLayout && configuration.actionLayout.length > 0)
+        ? configuration.actionLayout
+        : ["save", "saveBack", ...customHids];
+    const finalLayout = [...baseLayout, ...customHids.filter((h) => !baseLayout.includes(h))];
+
+    const headerActionNodes = finalLayout.map((token) => {
+        if (token === "save") return saveButton;
+        if (token === "saveBack") return saveBackButton;
+        const menu = (configuration?.actions ?? []).find((a) => getHid(a._hid) === token);
+        if (!menu) return null;
+        return <HeaderActionButton key={token} action={menu} contentId={contentId} />;
+    });
+
     return (
         <Section>
             <SectionHeader
-                title={t(form.label)}
+                title={headerTitle}
                 subtitle={form.description ? t(form.description) : undefined}
-                actions={
-                    <>
-                        <LoadingButton
-                            startIcon={<SaveIcon />}
-                            disabled={isOutOfSync}
-                            onClick={() => {
-                                if (actionRef.current) {
-                                    setSaving(true);
-                                    actionRef.current.saved((success) => {
-                                        setSaving(false);
-                                    });
-                                }
-                            }}
-                            loading={saving}
-                            loadingPosition="start"
-                        >
-                            {isOutOfSync ? t("Reload required") : contentId ? t("Update") : t("Save")}
-                        </LoadingButton>
-                        <LoadingButton
-                            startIcon={<SaveIcon />}
-                            endIcon={<ArrowBackIcon />}
-                            disabled={isOutOfSync}
-                            onClick={() => {
-                                if (actionRef.current) {
-                                    setSaving(true);
-                                    actionRef.current.saved((success) => {
-                                        setSaving(false);
-                                        // Only navigate after a successful save; validation
-                                        // failure keeps the user on the form so they can fix
-                                        // the offending field.
-                                        if (success) navigate(-1);
-                                    });
-                                }
-                            }}
-                            loading={saving}
-                            loadingPosition="start"
-                        >
-                            {t("Save & Back")}
-                        </LoadingButton>
-                    </>
-                }
+                actions={<>{headerActionNodes}</>}
             />
            <SectionContent>
 

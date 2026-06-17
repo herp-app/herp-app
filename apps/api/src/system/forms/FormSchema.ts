@@ -4,6 +4,8 @@ import Form from "./Form.js";
 import type { IForm } from "./Form.js";
 import Schema from "../schemas/Schema.js";
 import FieldReference from "../fields/fields/FieldReference.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import FieldString from "../fields/fields/FieldString.js";
 import FieldService from "../fields/FieldService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
@@ -26,7 +28,17 @@ export default class FormSchema extends Schema {
         this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "form" } }));
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
-        
+
+        this.setField("headerTitle", new FieldString({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "headerTitle",
+            label: "Header title",
+            description: "Optional herp-expression overriding the section header title. Resolved against the form values. Falls back to the label when empty.",
+            optional: true,
+        }));
+
         this.setField("entity", new FieldReference({
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
@@ -41,6 +53,45 @@ export default class FormSchema extends Schema {
 
         // loading a configuration like a yml to build schema
         this.setField("layouts", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "layouts")));
+
+        this.setField("actions", new FieldMultiple({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "actions",
+            label: "Actions",
+            description: "Add actions to the form. Actions appear in the section header.",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "reference",
+                name: "action",
+                label: "Action",
+                reference: {
+                    type: "Menu",
+                }
+            }
+        }));
+
+        // Ordered render layout for the header actions. Tokens are "save",
+        // "saveBack" or a Menu hid. A missing built-in token hides that button.
+        this.setField("actionLayout", new FieldMultiple({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "actionLayout",
+            label: "Action layout",
+            description: "Order and visibility of header actions (tokens: save, saveBack, or a Menu hid).",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                fieldType: "string",
+                name: "token",
+                label: "Token",
+            }
+        }));
     }
 
     /**
