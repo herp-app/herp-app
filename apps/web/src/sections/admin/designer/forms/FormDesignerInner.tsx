@@ -446,6 +446,14 @@ export function FormDesignerInner({
                     currentTemplateHid={chosenIsTemplate ? chosenLayoutHid : undefined}
                     onSelectTemplate={(template) => setChosenLayoutWithHistory(template)}
                     onSelectCustom={handleSelectCustom}
+                    onTempHidsResolved={(tempToReal) => {
+                        // Map a forked custom layout's temp hid → real so the next
+                        // save UPDATEs the persisted layout, not a stale temp id.
+                        setChosenLayout((prev) => {
+                            const real = prev?._hid ? tempToReal.get(String(prev._hid)) : undefined;
+                            return real ? { ...prev!, _hid: real } : prev;
+                        });
+                    }}
                     saveActions={saveActions}
                     formMetadata={{
                         label: editedForm.label,

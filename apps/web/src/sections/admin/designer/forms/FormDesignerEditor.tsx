@@ -50,7 +50,7 @@ import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShor
 export function FormDesignerEditor({
     entityFields, bundle, formLabel, embeddedItems,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
-    saveActions, formMetadata, onMetadataChange,
+    saveActions, formMetadata, onMetadataChange, onTempHidsResolved,
 }: {
     entityFields: IField[];
     bundle: string;
@@ -63,6 +63,9 @@ export function FormDesignerEditor({
     saveActions?: SaveAction[];
     formMetadata: { label?: string; name?: string; bundle?: string; description?: string };
     onMetadataChange: (next: IValues) => void;
+    /** Resolved temp→real hids after a save — lets the host reconcile the
+     *  chosen layout's own (possibly temp) hid so the next save updates it. */
+    onTempHidsResolved?: (tempToReal: Map<string, string>) => void;
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
@@ -105,6 +108,9 @@ export function FormDesignerEditor({
                     placer.dispatch({ type: 'PLACED_UPDATE', id: el.id, data: patch });
                 }
             }
+            // Reconcile the chosen layout's own (forked custom) temp hid → real,
+            // else the next save UPDATEs a temp hid that no longer exists.
+            onTempHidsResolved?.(tempToReal);
         }
         // Skip the metadata-schema query: the backend's `/fields/types` route
         // regenerates fresh `_hid` ObjectIds for its inner field-settings
@@ -117,7 +123,7 @@ export function FormDesignerEditor({
         queryClient.invalidateQueries({
             predicate: (q) => String(q.queryKey?.[0] ?? '') !== '/fields/types',
         });
-    }, [placer]);
+    }, [placer, onTempHidsResolved]);
 
     // ── Keyboard shortcuts ─────────────────────────────────────────────
     // Cmd+S opens the save modal (only when there's something to save —

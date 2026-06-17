@@ -53,7 +53,7 @@ import { get } from 'lodash';
 export function DisplayDesignerEditor({
     entity, entityFields, displayLabel,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
-    saveActions, displayMetadata, onMetadataChange,
+    saveActions, displayMetadata, onMetadataChange, onTempHidsResolved,
 }: {
     entity: IEntity;
     entityFields: IField[];
@@ -65,6 +65,9 @@ export function DisplayDesignerEditor({
     saveActions?: SaveAction[];
     displayMetadata: { label?: string; name?: string; bundle?: string; description?: string };
     onMetadataChange: (next: IValues) => void;
+    /** Resolved temp→real hids after a save — lets the host reconcile the
+     *  chosen layout's own (possibly temp) hid so the next save updates it. */
+    onTempHidsResolved?: (tempToReal: Map<string, string>) => void;
 }) {
     const { selection } = useSelection();
     const { selectedPath, advancedMode } = useLayoutDesignerState();
@@ -123,6 +126,10 @@ export function DisplayDesignerEditor({
                     placer.dispatch({ type: 'PLACED_UPDATE', id: el.id, data: patch });
                 }
             }
+            // Reconcile the chosen layout's own hid: a forked custom layout is
+            // created with a temp hid, and without this the next save would
+            // try to UPDATE that temp hid (which no longer exists server-side).
+            onTempHidsResolved?.(tempToReal);
         }
         // Skip `/fields/types` — see FormDesignerEditor for rationale; the
         // backend regenerates `_hid` ObjectIds on every call, so invalidating
@@ -130,7 +137,7 @@ export function DisplayDesignerEditor({
         queryClient.invalidateQueries({
             predicate: (q) => String(q.queryKey?.[0] ?? '') !== '/fields/types',
         });
-    }, [placer]);
+    }, [placer, onTempHidsResolved]);
 
     // ── Keyboard shortcuts ─────────────────────────────────────────────
     // Cmd+S → save modal (only when there are pending changes). Delete →

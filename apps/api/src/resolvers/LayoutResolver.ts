@@ -125,6 +125,12 @@ class LayoutResolver {
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(layout);
 
         const loadedLayout = await LayoutService.getInstance().getLayoutById(id);
+        if (!loadedLayout) {
+            // The client tried to update a layout that isn't known here — e.g. a
+            // stale/temp hid sent before a freshly-created layout was reconciled.
+            // Fail with a clear message instead of crashing on `.values`.
+            throw new Error(`Layout "${id}" not found`);
+        }
         const schemaUpdate = SchemaService.getInstance().getSchema("layout");
 
         const layoutUpdateData = schemaUpdate.build(toUpdateWithPermission as ILayout, loadedLayout.values);

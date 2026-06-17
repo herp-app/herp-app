@@ -329,6 +329,15 @@ export function DisplayDesignerInner({
                     currentTemplateHid={chosenIsTemplate ? chosenLayoutHid : undefined}
                     onSelectTemplate={(template) => setChosenLayoutWithHistory(template)}
                     onSelectCustom={handleSelectCustom}
+                    onTempHidsResolved={(tempToReal) => {
+                        // A forked custom layout was created with a temp hid; map
+                        // chosenLayout to its real hid so the next save UPDATEs the
+                        // persisted layout instead of a stale temp id.
+                        setChosenLayout((prev) => {
+                            const real = prev?._hid ? tempToReal.get(String(prev._hid)) : undefined;
+                            return real ? { ...prev!, _hid: real } : prev;
+                        });
+                    }}
                     saveActions={saveActions}
                     displayMetadata={{
                         label: editedDisplay.label,
