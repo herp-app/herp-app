@@ -82,7 +82,7 @@ export function TextElementSettings({
                 // (`formValues` of the host form, `contentValues` of the host
                 // display) and hide any editor-internal `__`-prefixed contexts.
                 dataInputScope={{
-                    contextKeys: [/^formValues$/, /^contentValues$/, /^contentId$/, /^action$/],
+                    contextKeys: [/^formValues$/, /^contentValues$/, /^contentId$/, /^action$/, /^currentUser$/],
                     excludeContextKeys: [/^__/],
                 }}
                 // Editor-internal — don't pollute the global data-context

@@ -10,7 +10,10 @@ const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex"
     "string": ["$eq", "$regex", "$exists"],
     "serial": ["$eq", "$regex"],
     "enumeration": ["$in", "$exists"],
-    "reference": ["$in", "$exists"],
+    // `$eq` matches a single referenced hid directly — simpler than `$in`
+    // (whose value field is an array) when filtering by one reference, e.g.
+    // `createdBy $eq {{context(currentUser:/currentUser)}}`.
+    "reference": ["$eq", "$in", "$exists"],
     "number": ["$eq", "$gt", "$gte", "$lt", "$lte", "$exists"],
     "date": ["$gt", "$lt", "$exists"],
     "multiple": ["$in"],
@@ -19,6 +22,14 @@ const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex"
 
 export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter" = "filter", options?: {disable$not?: boolean}): ISchema {
     let field = {...fieldToFilter};
+
+    // Filtering by a field must stay possible even when the field itself is
+    // read-only on a record (e.g. audit fields like createdBy carry
+    // `options.disabled`). Otherwise the filter value input renders disabled
+    // and the condition can't be entered. Strip it on the filter value field.
+    if (mode === "filter" && (field as IField & { options?: { disabled?: boolean } }).options?.disabled) {
+        field = { ...field, options: { ...(field as IField & { options?: object }).options, disabled: false } };
+    }
 
     let fieldFilters: ISchema = {};
 
