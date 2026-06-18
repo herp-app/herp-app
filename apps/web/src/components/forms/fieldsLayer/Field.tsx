@@ -217,6 +217,27 @@ type PropsRenderer = {
         }
     }
 
+    const { allowDataInput: dataInputEnabled, scope: dataInputScope } = resolveDataInputScope(
+        formConfiguration,
+        overrides,
+        path.join("."),
+    );
+
+    // A `multiple` field rendered by a COMBINED widget (one that aggregates the
+    // array itself, e.g. the user multi-select) keeps that widget for STATIC
+    // input. Switching to data-input must not show a single array-level
+    // DataInput (which rejects a single-value pill like `currentUser`). Instead
+    // the Dynamic branch decomposes into the generic FieldMultipleDefault — each
+    // item becomes a normal field with its own per-item dataInput. That
+    // decomposed view is itself wrapped, so a further Dynamic toggle exposes the
+    // array-level expression. Generic FieldMultipleDefault and widgets with
+    // native `hasDataInput` keep the standard wrapper behavior.
+    const isCombinedMultiple =
+        dataInputEnabled
+        && field.fieldType === "multiple"
+        && !InputWidgetComponent.hasDataInput
+        && InputWidgetComponent !== fieldInputWidgets.FieldMultipleDefault;
+
     const debugging = debug
     ? <div>
         <span>Path: {path?.join(".")}  | </span>
@@ -246,16 +267,36 @@ type PropsRenderer = {
         overrides={overrides}
     />;
 
-    const { allowDataInput: dataInputEnabled, scope: dataInputScope } = resolveDataInputScope(
-        formConfiguration,
-        overrides,
-        path.join("."),
-    );
+    // Dynamic-branch content for a combined multiple widget: the decomposed
+    // FieldMultipleDefault, itself wrapped so it keeps a per-item layout plus a
+    // further array-level expression toggle.
+    const FieldMultipleDefaultWidget = fieldInputWidgets.FieldMultipleDefault as FieldWidgetComponent;
+    const dynamicContent = isCombinedMultiple
+        ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope}>
+            <FieldMultipleDefaultWidget
+                {...fieldState}
+                id={field._hid}
+                key={field._hid}
+                field={field}
+                value={fieldState.value as string}
+                onChange={onChange}
+                onBlur={onBlur}
+                path={path}
+                onFocus={onFocus}
+                focusingUsers={fieldState.focus}
+                editedUsers={fieldState.edits}
+                widget={effectiveWidget}
+                formConfiguration={formConfiguration}
+                overrides={overrides}
+            />
+        </DataInputWrapper>
+        : undefined;
+
     const useWrapper = dataInputEnabled && !InputWidgetComponent.hasDataInput;
 
     return <Box>
         {useWrapper
-            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope}>
+            ? <DataInputWrapper field={field} value={fieldState.value as string} onChange={onChange} scope={dataInputScope} dynamicContent={dynamicContent}>
                 {inputWidget}
             </DataInputWrapper>
             : inputWidget

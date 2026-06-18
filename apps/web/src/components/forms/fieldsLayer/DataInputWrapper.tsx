@@ -38,9 +38,13 @@ type DataInputWrapperProps = {
     onChange: (value: unknown) => void;
     children: React.ReactNode;
     scope?: IDataInputScope;
+    /** Custom Dynamic-mode content. When set, the toggle reveals this instead of
+     *  the plain string DataInput — used for `multiple` fields to decompose into
+     *  a per-item editor rather than one array-level pill input. */
+    dynamicContent?: React.ReactNode;
 };
 
-export default function DataInputWrapper({ field, value, onChange, children, scope }: DataInputWrapperProps) {
+export default function DataInputWrapper({ field, value, onChange, children, scope, dynamicContent }: DataInputWrapperProps) {
     const t = useT();
     const [dataInputMode, setDataInputMode] = useState(
         !!field.expressions || hasExpressions(String(value ?? ""))
@@ -49,7 +53,7 @@ export default function DataInputWrapper({ field, value, onChange, children, sco
     return (
         <Box>
             {!dataInputMode && children}
-            {dataInputMode && (
+            {dataInputMode && (dynamicContent !== undefined ? dynamicContent : (
                 <DataInput
                     onChange={onChange}
                     value={value ?? ""}
@@ -59,7 +63,7 @@ export default function DataInputWrapper({ field, value, onChange, children, sco
                     expressions={field.expressions}
                     scope={scope}
                 />
-            )}
+            ))}
             <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: '-8px', mr: 1.5 }}>
                 <ToggleTab onClick={() => setDataInputMode(mode => !mode)}>
                     {dataInputMode
