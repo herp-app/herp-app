@@ -28,6 +28,7 @@ import DisplayPasswordDefault from "./password/DisplayPasswordDefault.js";
 import InputPasswordDefault from "./password/InputPasswordDefault.js";
 import DisplayReferenceDisplay from "./reference/DisplayReferenceContent.js";
 import DisplayReferenceDefault from "./reference/DisplayReferenceDefault.js";
+import DisplayReferenceText from "./reference/DisplayReferenceText.js";
 import DisplayReferenceUser from "./reference/DisplayReferenceUser.js";
 import DisplayReferenceUsers from "./reference/DisplayReferenceUsers.js";
 import InputReferenceDefault from "./reference/InputReferenceDefault.js";
@@ -37,6 +38,8 @@ import InputReferenceUsers from "./reference/InputReferenceUsers.js";
 import InputReferenceValueSticky from "./reference/InputReferenceValueSticky.js";
 import InputReferenceViewForm from "./reference/InputReferenceViewForm.js";
 import DisplayReferenceBackwardsDefault from "./referenceBackwards/DisplayReferenceBackwardsDefault.js";
+import DisplayReferenceBackwardsText from "./referenceBackwards/DisplayReferenceBackwardsText.js";
+import DisplayReferenceBackwardsContent from "./referenceBackwards/DisplayReferenceBackwardsContent.js";
 import InputReferenceBackwardsDefault from "./referenceBackwards/InputReferenceBackwardsDefault.js";
 import DisplayReferenceMultipleDefault from "./referenceMultiple/DisplayReferenceMultipleDefault.js";
 import InputReferenceMultipleDefault from "./referenceMultiple/InputReferenceMultipleDefault.js";
@@ -115,6 +118,7 @@ const widgetList: Array<IFieldWidgetType> = [
     DisplayReferenceUsers,
     DisplayReferenceDisplay,
     DisplayReferenceDefault,
+    DisplayReferenceText,
     
     InputReferenceDefault,
     InputReferenceValueSticky,
@@ -126,6 +130,8 @@ const widgetList: Array<IFieldWidgetType> = [
     // Reference Backwards
     InputReferenceBackwardsDefault,
     DisplayReferenceBackwardsDefault,
+    DisplayReferenceBackwardsText,
+    DisplayReferenceBackwardsContent,
 
     // Reference Multiple
     DisplayReferenceMultipleDefault,

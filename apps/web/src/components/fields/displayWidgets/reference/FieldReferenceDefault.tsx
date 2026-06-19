@@ -47,7 +47,9 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
         if (!content) return null;
         const resolverContext: ResolverContext = {
             resolvePath(contextKey, path) {
-                if (contextKey !== 'field') return undefined;
+                // `referencedContent` is the current key; `field` is the legacy
+                // alias kept for templates authored before the rename.
+                if (contextKey !== 'referencedContent' && contextKey !== 'field') return undefined;
                 const normalized = path.replace(/^\.?\//, '').replace(/\//g, '.');
                 if (!normalized) return content;
                 return lodashGet(content, normalized);

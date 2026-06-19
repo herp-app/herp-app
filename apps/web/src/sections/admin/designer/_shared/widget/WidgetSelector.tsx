@@ -132,7 +132,7 @@ export function WidgetSelector({
     // (`field.items.reference.type`).
     const referenceContentType = useMemo<string | undefined>(() => {
         if (!field) return undefined;
-        if (fieldType === 'reference') {
+        if (fieldType === 'reference' || fieldType === 'referenceBackwards') {
             return (field as { reference?: { type?: string } }).reference?.type;
         }
         if (fieldType === 'multiple') {
@@ -941,6 +941,11 @@ export function WidgetSelector({
                                         actionRef={configActionRef}
                                         overrides={configOverrides}
                                         allowDataInput
+                                        // Pills in a widget config should pull from the
+                                        // REFERENCED content (`referencedContent`), not the
+                                        // host field's own config-form values — exclude
+                                        // `formValues` (and editor-internal `__` contexts).
+                                        dataInputScope={{ excludeContextKeys: [/^formValues$/, /^__/] }}
                                         onChange={(changed) => {
                                             // Preserve `layout` (Col 2) and `variants`
                                             // (BlockVariantsSection below) alongside
@@ -1026,18 +1031,19 @@ export function DisplayWidgetSelector(props: Omit<WidgetSelectorProps, 'mode'>) 
  * hosts have subfields worth offering as pills).
  */
 function OuterFieldDataContext({ field, previewValue }: { field: IField; previewValue?: unknown }) {
-    const [setContext] = useDataContextSet('field');
+    const [setContext] = useDataContextSet('referencedContent');
     const previewValues = useMemo(
         () => (previewValue && typeof previewValue === 'object' ? previewValue as IValues : {}),
         [previewValue],
     );
 
-    // Document/Block hosts carry `fields` directly; reference hosts point at
-    // a target entity whose schema we have to fetch. We always call the hook
-    // (with a possibly-undefined url) to keep Hook order stable across
-    // fieldType switches inside the chooser.
+    // Document/Block hosts carry `fields` directly; reference (and backwards-
+    // reference) hosts point at a target entity whose schema we have to fetch.
+    // Both carry `reference.type`. We always call the hook (with a
+    // possibly-undefined url) to keep Hook order stable across fieldType
+    // switches inside the chooser.
     const directSchema = (field as IField & { fields?: ISchema }).fields;
-    const referenceParts = field.fieldType === 'reference'
+    const referenceParts = (field.fieldType === 'reference' || field.fieldType === 'referenceBackwards')
         ? ((field as IFieldReference).reference?.type?.split('__') ?? [])
         : [];
     const referenceUrl = referenceParts[0] === 'Content' && referenceParts.length === 3

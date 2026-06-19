@@ -14,6 +14,7 @@ import FieldReferenceUsers from "./reference/FieldReferenceUsers";
 import FieldBlockContent from "./block/FieldBlockContent";
 import FieldDocumentContent from "./document/FieldDocumentContent";
 import FieldReferenceContent from "./reference/FieldReferenceContent";
+import FieldReferenceTextDisplay from "./reference/FieldReferenceTextDisplay";
 import FieldReferenceBackwardsDefault from "./referenceBackwards/FieldReferenceBackwardsDefault";
 import FieldStringIcon from "./string/FieldStringIcon";
 import FieldStringColor from "./string/FieldStringColor";
@@ -58,9 +59,14 @@ const WidgetsById: {[key: string]: any} = {
     "FieldWidgetType.627a2496d4c92b2920742dec": FieldReferenceUser,
     "FieldWidgetType.627a29a49352b91ce12e6258": FieldReferenceUsers,
     "FieldWidgetType.627cb090a66a6b8aabda1533": FieldReferenceContent,
+    "FieldWidgetType.6a0000000000000000000080": FieldReferenceTextDisplay,
 
     // Reference Backwards
     "FieldWidgetType.62bab957b419df63d78bedb4": FieldReferenceBackwardsDefault,
+    // Reuse the forward-reference components: both fetch the referenced content
+    // (by hid / reference.type) and resolve the same way for a backwards field.
+    "FieldWidgetType.6a0000000000000000000082": FieldReferenceTextDisplay,
+    "FieldWidgetType.6a0000000000000000000083": FieldReferenceContent,
 
     // Block
     "FieldWidgetType.627cb9fb5b21665cf0af70ed": FieldBlockDefault,
