@@ -1,4 +1,6 @@
-import type { IEntity, IField, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
+import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, IListResponse, ISchema, IValues } from 'herp-types';
+import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
+import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
@@ -476,6 +478,19 @@ export function WidgetSelector({
         const { layout: _omitL, variants: _omitV, ...rest } = activeType.configurationSchema as Record<string, IField>;
         return rest as ISchema;
     }, [activeType, supportsLayout, supportsVariants]);
+
+    // For a multiple field, replace the generic `itemWidget` reference input in
+    // the config form with a WidgetSelector scoped to the ITEMS field — so the
+    // user picks from widgets valid for the item type instead of a flat
+    // FieldWidget list.
+    const configOverrides = useMemo<IFormOverrides | undefined>(() => {
+        if (field?.fieldType !== 'multiple') return undefined;
+        const items = (field as IFieldMultiple).items;
+        if (!items) return undefined;
+        return {
+            componentByPath: [[/^itemWidget$/, makeItemWidgetChooserButton(mode, items as IField | string)]],
+        };
+    }, [field, mode]);
     const settingsValues = useMemo<IValues>(() => {
         if (!supportsLayout && !supportsVariants) return currentConfig;
         const { layout: _omitL, variants: _omitV, ...rest } = currentConfig as Record<string, unknown>;
@@ -924,6 +939,7 @@ export function WidgetSelector({
                                         schema={settingsSchema}
                                         values={settingsValues}
                                         actionRef={configActionRef}
+                                        overrides={configOverrides}
                                         allowDataInput
                                         onChange={(changed) => {
                                             // Preserve `layout` (Col 2) and `variants`
