@@ -7,6 +7,7 @@ import { getHid, getLabel } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
+import { derivePopulatePaths } from './derivePopulatePaths';
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -25,12 +26,19 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
 
+    // Populate the reference chains the template walks (derived from its
+    // `referencedContent:/a/b` expressions) so nested paths resolve.
+    const templatePopulate = derivePopulatePaths(widget?.configuration?.template);
+
     let contentUrl: string | undefined;
     if (field.reference.type.startsWith('Content__') && value) {
         const referenceType = field.reference.type.split('__');
         contentUrl = referenceType[0] === 'Content' && referenceType.length === 3
             ? `/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`
             : undefined;
+        if (contentUrl && templatePopulate.length) {
+            contentUrl += '?' + templatePopulate.map((p) => 'populate=' + encodeURIComponent(p)).join('&');
+        }
     }
     if (field.reference.type.startsWith('Entity') && value) {
         contentUrl = `/entities/${getHid(value)}`;

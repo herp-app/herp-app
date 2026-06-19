@@ -2,6 +2,7 @@ import type { IEntity, IField, IFieldMultiple, IFieldReference, IFieldWidget, IL
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import { makeItemWidgetChooserButton } from './ItemWidgetChooserButton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
     Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
     Divider, IconButton, List, ListItemButton, ListItemText, Typography,
@@ -1030,8 +1031,46 @@ export function DisplayWidgetSelector(props: Omit<WidgetSelectorProps, 'mode'>) 
  * No-op for fields that don't carry a `fields` map (only Document/Block
  * hosts have subfields worth offering as pills).
  */
+/** How many reference levels to expand into the pill schema (so chains like
+ *  `referencedContent:/products/title` are offered). Bounded + cycle-guarded. */
+const REFERENCE_EXPAND_DEPTH = 2;
+
+/**
+ * Expand a schema's reference (and backwards-reference) fields by inlining the
+ * target entity's schema under the field's `fields` — `eachFieldDeep` (used by
+ * the pill picker) then recurses into it and offers nested paths. Bounded by
+ * `depth`, cycle-guarded by referenced content-type.
+ */
+async function expandReferenceSchema(
+    schema: ISchema,
+    depth: number,
+    visited: Set<string>,
+    fetchEntity: (bundle: string, entity: string) => Promise<IEntity | undefined>,
+): Promise<ISchema> {
+    if (depth <= 0) return schema;
+    const out: ISchema = {};
+    for (const [name, field] of Object.entries(schema)) {
+        const refType = (field as IFieldReference).reference?.type;
+        const parts = refType ? refType.split('__') : [];
+        if (refType && parts[0] === 'Content' && parts.length === 3 && !visited.has(refType)) {
+            const childEntity = await fetchEntity(parts[1], parts[2]);
+            const childSchema = childEntity?.fields as ISchema | undefined;
+            if (childSchema && Object.keys(childSchema).length > 0) {
+                const expandedChild = await expandReferenceSchema(
+                    childSchema, depth - 1, new Set([...visited, refType]), fetchEntity);
+                out[name] = { ...(field as object), fields: expandedChild } as unknown as ISchema[string];
+                continue;
+            }
+        }
+        out[name] = field;
+    }
+    return out;
+}
+
 function OuterFieldDataContext({ field, previewValue }: { field: IField; previewValue?: unknown }) {
     const [setContext] = useDataContextSet('referencedContent');
+    const queryClient = useQueryClient();
+    const [expandedSchema, setExpandedSchema] = useState<ISchema | undefined>(undefined);
     const previewValues = useMemo(
         () => (previewValue && typeof previewValue === 'object' ? previewValue as IValues : {}),
         [previewValue],
@@ -1050,13 +1089,39 @@ function OuterFieldDataContext({ field, previewValue }: { field: IField; preview
         ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
         : undefined;
     const { data: referencedEntity } = useConfiguration<IEntity>(referenceUrl);
-    const referencedSchema = referencedEntity?.fields as ISchema | undefined;
+    const baseSchema = directSchema ?? (referencedEntity?.fields as ISchema | undefined);
 
-    const schema = directSchema ?? referencedSchema ?? {};
-    const hasSchema = Object.keys(schema).length > 0;
+    // Expand the referenced entity's own reference fields a few levels deep so
+    // the pill picker offers chained paths (`/products/title`). Imperative
+    // fetches (queryClient) keep this off the hook path during the recursion.
     useEffect(() => {
-        if (hasSchema) setContext(previewValues, schema);
-    }, [hasSchema, schema, previewValues, setContext]);
+        if (!baseSchema || Object.keys(baseSchema).length === 0) {
+            setExpandedSchema(undefined);
+            return;
+        }
+        let cancelled = false;
+        const fetchEntity = async (bundle: string, entity: string): Promise<IEntity | undefined> => {
+            try {
+                return await queryClient.fetchQuery<IEntity>({
+                    queryKey: [`/entities/${bundle}/${entity}`],
+                    staleTime: 1000 * 60 * 5,
+                });
+            } catch {
+                return undefined;
+            }
+        };
+        (async () => {
+            const expanded = await expandReferenceSchema(baseSchema, REFERENCE_EXPAND_DEPTH, new Set(), fetchEntity);
+            if (!cancelled) setExpandedSchema(expanded);
+        })();
+        return () => { cancelled = true; };
+    }, [baseSchema, queryClient]);
+
+    useEffect(() => {
+        if (expandedSchema && Object.keys(expandedSchema).length > 0) {
+            setContext(previewValues, expandedSchema);
+        }
+    }, [expandedSchema, previewValues, setContext]);
     return null;
 }
 

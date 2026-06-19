@@ -8,6 +8,7 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { MarkdownRenderer } from '../string/FieldStringMarkdown';
+import { derivePopulatePaths } from './derivePopulatePaths';
 
 interface IFieldReferenceTextWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -27,6 +28,12 @@ interface IFieldReferenceTextWidgetConfiguration extends IValues {
 function FieldReferenceTextDisplay(props: IFieldsDisplayWidgetProps<string | IValues, IFieldReference, IFieldWidget<IFieldReferenceTextWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const labelMode = resolveDisplayLabel(widget, display);
+    const template = widget?.configuration?.text;
+
+    // Populate the reference chains the template walks (e.g.
+    // `referencedContent:/products/title` → populate `products`) so nested
+    // paths resolve at runtime. Derived from the template — no extra config.
+    const populate = useMemo(() => derivePopulatePaths(template), [template]);
 
     // Resolve the referenced content (source of the template values). Same
     // per-item, React-Query-cached fetch reference widgets use.
@@ -36,10 +43,11 @@ function FieldReferenceTextDisplay(props: IFieldsDisplayWidgetProps<string | IVa
         contentUrl = referenceType.length === 3
             ? `/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`
             : undefined;
+        if (contentUrl && populate.length) {
+            contentUrl += '?' + populate.map((p) => 'populate=' + encodeURIComponent(p)).join('&');
+        }
     }
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
-
-    const template = widget?.configuration?.text;
     const output = useMemo<string>(() => {
         if (!template) return '';
         if (!hasExpressions(template)) return template; // static markdown
