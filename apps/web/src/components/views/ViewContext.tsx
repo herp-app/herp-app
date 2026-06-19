@@ -1,5 +1,5 @@
 import type { IFilter, IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
-import React, { useMemo, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { ScopeProvider } from 'jotai-scope';
 import * as _ from "lodash";
@@ -253,6 +253,21 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         defaultQueryByViewType.sort = {[indexFieldName]: -1};
     }
 
+    // Config-level defaults from the view itself. `defaultSort` is a serialized
+    // IListSort; `defaultLimit` a number. They seed the initial query — and when
+    // the matching control is hidden (sorting/pagination disabled) they are
+    // enforced, since the user can't change them and stale localStorage must not
+    // win.
+    const blockSettings = (configuration.viewType?.table?.settings
+        ?? configuration.viewType?.kanban?.settings
+        ?? {}) as { disableSorting?: boolean; disablePagination?: boolean };
+    let configDefaultSort: IQuery["sort"];
+    if (configuration.defaultSort) {
+        try { configDefaultSort = JSON.parse(configuration.defaultSort) as IQuery["sort"]; }
+        catch { configDefaultSort = undefined; }
+    }
+    const configDefaultLimit = typeof configuration.defaultLimit === "number" ? configuration.defaultLimit : undefined;
+
     // generate settings depending on viewType
     let defaultSettings: IViewState["settings"] = {};
     if (configuration.viewType?.kanban) {
@@ -271,11 +286,15 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         setFetching(true);
         setQuery({
             skip: 0,
-            limit: 50,
+            limit: configDefaultLimit ?? 50,
             // populateLevel: 1,
+            ...(configDefaultSort ? { sort: configDefaultSort } : {}),
             ...defaultQueryByViewType,
             ...(propQuery ?? {}),
             ...loadedViewData.query,
+            // Enforce config defaults where the user has no control to change them.
+            ...(blockSettings.disableSorting && configDefaultSort ? { sort: configDefaultSort } : {}),
+            ...(blockSettings.disablePagination && configDefaultLimit !== undefined ? { limit: configDefaultLimit } : {}),
         });
         setSelected(selected ?? []);
         setSettings({
@@ -283,6 +302,31 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
             ...(loadedViewData.settings ?? {}),
         });
     }
+
+    // Re-apply the config-level sort/limit when they CHANGE after init. The
+    // init block seeds them once; the designer preview re-renders this provider
+    // with a freshly edited `configuration`, so without this the preview never
+    // reflects a defaultSort/defaultLimit edit. At runtime the config is stable
+    // after mount, so the guard (compare against the previous config value) makes
+    // this a no-op there — the user's restored localStorage query is preserved.
+    // Uses the raw query setter so the preview doesn't persist to localStorage.
+    const prevConfigDefaults = useRef<{ sort?: string; limit?: number }>({
+        sort: configuration.defaultSort,
+        limit: configuration.defaultLimit,
+    });
+    useEffect(() => {
+        if (!initialized.current) return;
+        const sortChanged = configuration.defaultSort !== prevConfigDefaults.current.sort;
+        const limitChanged = configuration.defaultLimit !== prevConfigDefaults.current.limit;
+        if (!sortChanged && !limitChanged) return;
+        prevConfigDefaults.current = { sort: configuration.defaultSort, limit: configuration.defaultLimit };
+        setQuery((q) => ({
+            ...q,
+            skip: 0,
+            ...(sortChanged ? { sort: configDefaultSort } : {}),
+            ...(limitChanged ? { limit: configDefaultLimit ?? 50 } : {}),
+        }));
+    }, [configuration.defaultSort, configuration.defaultLimit, configDefaultSort, configDefaultLimit, setQuery]);
 
     // Read query from scoped atom so useContent gets the latest query after setViewQueryAtom dispatches
     const liveQuery = useAtomValue(viewQueryAtom);

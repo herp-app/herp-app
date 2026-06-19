@@ -16,6 +16,7 @@ import { queryClient } from "../../../../Initializer";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
+import { buildCreateSchema } from "../_shared/buildCreateSchema";
 
 /** Create form for a Display. Mirrors `FormCreateForm`: loads the Display schema from the API,
  *  hides fields that are auto-supplied (`_hid`, `type`, `layouts`, plus `entity` + `bundle` when
@@ -32,17 +33,11 @@ export default function DisplayCreateForm() {
         return <LoadingConfiguration />;
     }
 
-    let schema = schemaLoaded.schema;
-    delete schema._hid;
-    delete schema.type;
-    delete schema.layouts;
-    // Designer-only settings — configured in the display designer, not on create.
-    delete schema.headerTitle;
-    delete schema.actions;
-    if (adminContext?.entity) {
-        delete schema.entity;
-        delete schema.bundle;
-    }
+    // Allow-list: only user-fillable creation fields. Designer-only settings
+    // (layouts, headerTitle, actions, …) are excluded by NOT being on the list.
+    const createSchema = buildCreateSchema(schemaLoaded.schema, {
+        omitEntityAndBundle: !!adminContext?.entity,
+    });
 
     return <Section>
         <SectionHeader
@@ -61,7 +56,7 @@ export default function DisplayCreateForm() {
                 hid={"displayConfigurationCreate"}
                 key={"displayConfigurationCreate"}
                 name="displayConfigurationCreate"
-                schema={schemaLoaded.schema}
+                schema={createSchema}
                 onSubmit={async (values) => {
                     let displayToSave = {
                         ...values,

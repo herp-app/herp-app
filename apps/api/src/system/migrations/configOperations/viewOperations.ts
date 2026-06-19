@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasViewChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'actions', 'defaultFilter', 'deleted']);
+    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'actions', 'defaultFilter', 'defaultSort', 'defaultLimit', 'deleted']);
 }
 
 
@@ -31,6 +31,8 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
         if (params.viewType !== undefined) data.viewType = params.viewType;
         if (params.actions !== undefined) data.actions = params.actions;
         if (params.defaultFilter !== undefined) data.defaultFilter = params.defaultFilter;
+        if (params.defaultSort !== undefined) data.defaultSort = params.defaultSort;
+        if (params.defaultLimit !== undefined) data.defaultLimit = params.defaultLimit;
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -56,6 +58,8 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
     if (params.viewType) viewData.viewType = params.viewType;
     if (params.actions) viewData.actions = params.actions;
     if (params.defaultFilter) viewData.defaultFilter = params.defaultFilter;
+    if (params.defaultSort) viewData.defaultSort = params.defaultSort;
+    if (params.defaultLimit !== undefined) viewData.defaultLimit = params.defaultLimit;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('view'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

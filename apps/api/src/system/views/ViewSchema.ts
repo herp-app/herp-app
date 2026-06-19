@@ -10,6 +10,7 @@ import View from "./View.js";
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import FieldString from "../fields/fields/FieldString.js";
+import FieldNumber from "../fields/fields/FieldNumber.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
@@ -92,6 +93,31 @@ export default class ViewSchema extends Schema {
             name: "defaultFilter",
             label: "Default filter",
             description: "Always-appended base filter for this view (serialized).",
+            optional: true,
+        }));
+
+        // Default sort (JSON-serialized IListSort, e.g. {"createdAt":-1}). Seeds
+        // the initial query; enforced as the fixed sort when column sorting is
+        // disabled.
+        this.setField("defaultSort", new FieldString({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "defaultSort",
+            label: "Default sort",
+            description: "Default sort for this view (serialized IListSort).",
+            optional: true,
+        }));
+
+        // Default page size / load count. Seeds the initial query; used as the
+        // load limit when pagination is disabled.
+        this.setField("defaultLimit", new FieldNumber({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "number",
+            name: "defaultLimit",
+            label: "Default limit",
+            description: "Default number of records to load for this view.",
             optional: true,
         }));
     }

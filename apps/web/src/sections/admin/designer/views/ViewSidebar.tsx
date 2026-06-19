@@ -6,6 +6,7 @@ import {
     FormControlLabel,
     Stack,
     Switch,
+    TextField,
     Typography,
 } from '@mui/material';
 import { useCallback, useMemo } from 'react';
@@ -13,6 +14,7 @@ import T from '../../../../components/translation/Translation';
 import { getBundleName, getHid } from '../../../../utils/helper';
 import ViewSettingsSidebar from './ViewSettingsSidebar';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
+import { DefaultSortSetting } from './viewSidebar/DefaultSortSetting';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { useViewMenu } from './viewSidebar/useViewMenu';
 import { extractActionHids } from './viewSidebar/extractActionHids';
@@ -32,6 +34,10 @@ export interface ViewSidebarProps {
     onActionsChange: (next: string[]) => void;
     /** Replace the view-level always-appended default filter (JSON IFilter or ''). */
     onDefaultFilterChange: (next: string) => void;
+    /** Replace the view-level default sort (JSON IListSort or ''). */
+    onDefaultSortChange: (next: string) => void;
+    /** Replace the view-level default record limit (number or undefined). */
+    onDefaultLimitChange: (next: number | undefined) => void;
     /**
      * Replace the view's `viewType` shape — used by the column / kanban
      * editors to edit the active variant without each one re-implementing
@@ -59,6 +65,8 @@ function RootPanel({
     onSettingsChange,
     onActionsChange,
     onDefaultFilterChange,
+    onDefaultSortChange,
+    onDefaultLimitChange,
     onViewTypeChange,
     metadata,
     onMetadataChange,
@@ -213,10 +221,37 @@ function RootPanel({
                         control={<Switch checked={!settings.disableSorting} onChange={handleSwitch('disableSorting')} />}
                         label={<T>Sorting</T>}
                     />
+                    {/* With column sorting off, the user can't sort — expose the
+                        fixed default sort that the view loads with. */}
+                    {settings.disableSorting && (
+                        <DefaultSortSetting
+                            view={view}
+                            value={view.defaultSort ?? ''}
+                            onChange={onDefaultSortChange}
+                        />
+                    )}
                     <FormControlLabel
                         control={<Switch checked={!settings.disablePagination} onChange={handleSwitch('disablePagination')} />}
                         label={<T>Pagination</T>}
                     />
+                    {/* With pagination off, the pager can't change the page size —
+                        expose the fixed number of records to load. */}
+                    {settings.disablePagination && (
+                        <TextField
+                            type="number"
+                            size="small"
+                            sx={{ mt: 1, maxWidth: 220 }}
+                            label={<T>Limit (records to load)</T>}
+                            value={view.defaultLimit ?? ''}
+                            onChange={(e) => {
+                                const raw = e.target.value;
+                                if (raw === '') { onDefaultLimitChange(undefined); return; }
+                                const n = parseInt(raw, 10);
+                                onDefaultLimitChange(Number.isFinite(n) && n > 0 ? n : undefined);
+                            }}
+                            inputProps={{ min: 1 }}
+                        />
+                    )}
                 </Stack>
             </LayoutFieldsetRaw>
 

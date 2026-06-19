@@ -1141,6 +1141,20 @@
         "fieldType": "string",
         "label": "Default filter",
         "description": "Always-appended base filter for this view (serialized)."
+      },
+      {
+        "key": "defaultSort",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Default sort",
+        "description": "Default sort for this view (serialized IListSort)."
+      },
+      {
+        "key": "defaultLimit",
+        "optional": true,
+        "fieldType": "number",
+        "label": "Default limit",
+        "description": "Default number of records to load for this view."
       }
     ]
   },

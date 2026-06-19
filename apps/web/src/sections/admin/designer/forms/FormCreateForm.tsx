@@ -15,6 +15,7 @@ import Config from "../../../../Config";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
+import { buildCreateSchema } from "../_shared/buildCreateSchema";
 
 /** Create form for a Form. After save, navigates to `formDesigner` for the
  *  newly created form. Mirrors `DisplayCreateForm`: passes the new form as
@@ -32,18 +33,12 @@ export default function FormCreateForm() {
         return <LoadingConfiguration />
     }
 
-    let schema = schemaLoaded.schema;
-    delete schema._hid;
-    delete schema.type;
-    delete schema.layouts;
-    // Designer-only settings — configured in the form designer, not on create.
-    delete schema.headerTitle;
-    delete schema.actions;
-    delete schema.actionLayout;
-    if (adminContext?.entity) {
-        delete schema.entity;
-        delete schema.bundle;
-    }
+    // Allow-list: only user-fillable creation fields. Designer-only settings
+    // (layouts, headerTitle, actions, actionLayout, …) are excluded by NOT being
+    // on the list.
+    const createSchema = buildCreateSchema(schemaLoaded.schema, {
+        omitEntityAndBundle: !!adminContext?.entity,
+    });
 
     return <Section>
         <SectionHeader
@@ -62,7 +57,7 @@ export default function FormCreateForm() {
                 hid={"formConfiguratonCreate"}
                 key={"formConfigurationCreate"}
                 name="formConfigurationCreate"
-                schema={schemaLoaded.schema}
+                schema={createSchema}
                 onSubmit={async (values) => {
                     let formToSave = {
                         ...values,

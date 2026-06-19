@@ -74,6 +74,10 @@ export function ViewDesignerInner({
 
     // Always-appended default filter (JSON IFilter or ''). `undefined` = untouched.
     const [defaultFilterEdit, setDefaultFilterEdit] = useState<string | undefined>(undefined);
+    // Default sort (JSON IListSort or '') and default record limit.
+    // `undefined` = untouched.
+    const [defaultSortEdit, setDefaultSortEdit] = useState<string | undefined>(undefined);
+    const [defaultLimitEdit, setDefaultLimitEdit] = useState<number | undefined | null>(undefined);
 
     const editedView = useMemo<IView>(() => {
         const base = loadedView;
@@ -89,8 +93,14 @@ export function ViewDesignerInner({
         if (defaultFilterEdit !== undefined) {
             out.defaultFilter = defaultFilterEdit || undefined;
         }
+        if (defaultSortEdit !== undefined) {
+            out.defaultSort = defaultSortEdit || undefined;
+        }
+        if (defaultLimitEdit !== undefined) {
+            out.defaultLimit = defaultLimitEdit ?? undefined;
+        }
         return out;
-    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit]);
+    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit, defaultSortEdit, defaultLimitEdit]);
 
     // `viewType` is optional on freshly-created views — backend ships it
     // as `undefined` until the tile chooser writes a variant.
@@ -215,6 +225,16 @@ export function ViewDesignerInner({
         setDefaultFilterEdit(next);
     }, []);
 
+    const handleDefaultSortChange = useCallback((next: string) => {
+        setDefaultSortEdit(next);
+    }, []);
+
+    const handleDefaultLimitChange = useCallback((next: number | undefined) => {
+        // null marks "explicitly cleared" so editedView drops the value, while
+        // `undefined` would read as "untouched".
+        setDefaultLimitEdit(next ?? null);
+    }, []);
+
     /** Wholesale replacement of the view's `viewType`. Used by the
      *  ColumnsPanel drilldown so it can edit either the table columns or
      *  the kanban bindings without each editor reimplementing the
@@ -230,6 +250,8 @@ export function ViewDesignerInner({
         setVariantEdits({});
         setActionsEdits(undefined);
         setDefaultFilterEdit(undefined);
+        setDefaultSortEdit(undefined);
+        setDefaultLimitEdit(undefined);
         queryClient.invalidateQueries({
             predicate: (q) => String(q.queryKey?.[0] ?? '') !== '/fields/types',
         });
@@ -290,6 +312,8 @@ export function ViewDesignerInner({
                                         onSettingsChange={handleSettingsChange}
                                         onActionsChange={handleActionsChange}
                                         onDefaultFilterChange={handleDefaultFilterChange}
+                                        onDefaultSortChange={handleDefaultSortChange}
+                                        onDefaultLimitChange={handleDefaultLimitChange}
                                         onViewTypeChange={handleViewTypeChange}
                                         metadata={{
                                             label: editedView.label,

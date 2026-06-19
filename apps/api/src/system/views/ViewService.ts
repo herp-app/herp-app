@@ -192,6 +192,8 @@ class ViewService {
                     viewType: values.viewType,
                     actions: values.actions?.map(a => a?.toString()),
                     defaultFilter: values.defaultFilter,
+                    defaultSort: values.defaultSort,
+                    defaultLimit: values.defaultLimit,
                 }}],
             );
             return this._views[existingViewArrayIndex];

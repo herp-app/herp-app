@@ -15,6 +15,7 @@ import Config from "../../../../Config";
 import useTabNavigate from "../../../../app/tabs/useTabNavigate";
 import { getAdminMenu } from "../../adminMenuItems";
 import { useDataContextById } from "../../../../app/dataContext/DataContext";
+import { buildCreateSchema } from "../_shared/buildCreateSchema";
 
 /** Create form for a View. Mirrors `DisplayCreateForm`: loads the View schema from the API,
  *  hides fields that are auto-supplied (`_hid`, `type`, `viewType`, plus `entity` + `bundle`
@@ -32,18 +33,12 @@ export default function ViewCreateForm() {
         return <LoadingConfiguration />;
     }
 
-    let schema = schemaLoaded.schema;
-    delete schema._hid;
-    delete schema.type;
-    // viewType is picked via the tile chooser inside the designer — not on create.
-    delete schema.viewType;
-    delete schema.actions;
-    delete schema.filterSchema;
-    delete schema.defaultFilter;
-    if (adminContext?.entity) {
-        delete schema.entity;
-        delete schema.bundle;
-    }
+    // Allow-list: only user-fillable creation fields. Designer-only settings
+    // (viewType, actions, filterSchema, defaultFilter / defaultSort /
+    // defaultLimit, …) are excluded by NOT being on the list.
+    const createSchema = buildCreateSchema(schemaLoaded.schema, {
+        omitEntityAndBundle: !!adminContext?.entity,
+    });
 
     return <Section>
         <SectionHeader
@@ -69,7 +64,7 @@ export default function ViewCreateForm() {
                 hid={"viewConfigurationCreate"}
                 key={"viewConfigurationCreate"}
                 name="viewConfigurationCreate"
-                schema={schemaLoaded.schema}
+                schema={createSchema}
                 onSubmit={async (values) => {
                     let viewToSave = {
                         ...values,

@@ -78,6 +78,13 @@ export interface IView extends IValues {
      *  resolved against the surrounding context. ANDed with the user's live
      *  filter at fetch time and not user-clearable. */
     defaultFilter?: string;
+    /** Default sort, JSON-serialized IListSort (e.g. `{"createdAt":-1}`). Seeds
+     *  the initial query; enforced as the fixed sort when column sorting is
+     *  disabled. */
+    defaultSort?: string;
+    /** Default page size / load count. Seeds the initial query; used as the
+     *  load limit when pagination is disabled. */
+    defaultLimit?: number;
 }
 
 export interface IViewSettings {
