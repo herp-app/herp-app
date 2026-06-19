@@ -1,13 +1,12 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldReference, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
 import { Typography, Skeleton } from '@mui/material';
 import { useMemo } from 'react';
-import { get as lodashGet } from 'lodash';
-import { resolveDetailed, hasExpressions, type ResolverContext } from 'herp-expressions';
+import { hasExpressions } from 'herp-expressions';
 import { getHid, getLabel } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
-import { derivePopulatePaths } from './derivePopulatePaths';
+import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -34,11 +33,8 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     if (field.reference.type.startsWith('Content__') && value) {
         const referenceType = field.reference.type.split('__');
         contentUrl = referenceType[0] === 'Content' && referenceType.length === 3
-            ? `/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`
+            ? withPopulate(`/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`, templatePopulate)
             : undefined;
-        if (contentUrl && templatePopulate.length) {
-            contentUrl += '?' + templatePopulate.map((p) => 'populate=' + encodeURIComponent(p)).join('&');
-        }
     }
     if (field.reference.type.startsWith('Entity') && value) {
         contentUrl = `/entities/${getHid(value)}`;
@@ -50,22 +46,10 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
 
     const template = widget?.configuration?.template;
-    const templateOutput = useMemo<string | null>(() => {
-        if (!template || !hasExpressions(template)) return null;
-        if (!content) return null;
-        const resolverContext: ResolverContext = {
-            resolvePath(contextKey, path) {
-                // `referencedContent` is the current key; `field` is the legacy
-                // alias kept for templates authored before the rename.
-                if (contextKey !== 'referencedContent' && contextKey !== 'field') return undefined;
-                const normalized = path.replace(/^\.?\//, '').replace(/\//g, '.');
-                if (!normalized) return content;
-                return lodashGet(content, normalized);
-            },
-        };
-        const result = resolveDetailed(template, resolverContext);
-        return typeof result.value === 'string' ? result.value : String(result.value ?? '');
-    }, [template, content]);
+    const templateOutput = useMemo<string | null>(
+        () => (template && hasExpressions(template) && content ? resolveTemplate(template, content) : null),
+        [template, content],
+    );
 
     const referenceLabel = useMemo(() => {
         if (templateOutput !== null) return templateOutput;

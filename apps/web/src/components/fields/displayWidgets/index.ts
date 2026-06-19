@@ -1,4 +1,5 @@
 import FieldMultipleDefault from "./multiple/FieldMultipleDefault";
+import FieldMultipleTextDisplay from "./multiple/FieldMultipleTextDisplay";
 import FieldDateDefault from "./date/FieldDateDefault";
 import FieldReferenceDefault from "./reference/FieldReferenceDefault";
 import FieldStringDefault from "./string/FieldStringDefault";
@@ -78,6 +79,7 @@ const WidgetsById: {[key: string]: any} = {
 
     // Multiple
     "FieldWidgetType.6283a677b7f8f87363a48597": FieldMultipleDefault,
+    "FieldWidgetType.6a0000000000000000000085": FieldMultipleTextDisplay,
 }
 
 export function getDisplayWidgetById (id: string): any | undefined {

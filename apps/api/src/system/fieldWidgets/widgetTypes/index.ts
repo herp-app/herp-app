@@ -18,6 +18,7 @@ import DisplayEnumerationMultipleTags from "./enumeration/DisplayEnumerationMult
 import InputEnumerationDefault from "./enumeration/InputEnumerationDefault.js";
 import InputEnumerationMultipleTags from "./enumeration/InputEnumerationMultipleTags.js";
 import DisplayMultipleDefault from "./multiple/DisplayMultipleDefault.js";
+import DisplayMultipleText from "./multiple/DisplayMultipleText.js";
 import InputMultipleDefault from "./multiple/InputMultipleDefault.js";
 import InputMultipleOneLine from "./multiple/InputMultipleOneLine.js";
 import DisplayNumberDefault from "./number/DisplayNumberDefault.js";
@@ -147,6 +148,7 @@ const widgetList: Array<IFieldWidgetType> = [
 
     // multiple
     DisplayMultipleDefault,
+    DisplayMultipleText,
     InputMultipleDefault,
     InputMultipleOneLine,
 

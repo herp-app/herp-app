@@ -1076,14 +1076,19 @@ function OuterFieldDataContext({ field, previewValue }: { field: IField; preview
         [previewValue],
     );
 
+    // For a `multiple` host the pills should describe each ITEM, so resolve the
+    // schema from `field.items` (a multiple-text widget composes per-item text).
+    const effectiveField = (field.fieldType === 'multiple' && field.items && typeof field.items === 'object')
+        ? (field.items as IField)
+        : field;
     // Document/Block hosts carry `fields` directly; reference (and backwards-
     // reference) hosts point at a target entity whose schema we have to fetch.
     // Both carry `reference.type`. We always call the hook (with a
     // possibly-undefined url) to keep Hook order stable across fieldType
     // switches inside the chooser.
-    const directSchema = (field as IField & { fields?: ISchema }).fields;
-    const referenceParts = (field.fieldType === 'reference' || field.fieldType === 'referenceBackwards')
-        ? ((field as IFieldReference).reference?.type?.split('__') ?? [])
+    const directSchema = (effectiveField as IField & { fields?: ISchema }).fields;
+    const referenceParts = (effectiveField.fieldType === 'reference' || effectiveField.fieldType === 'referenceBackwards')
+        ? ((effectiveField as IFieldReference).reference?.type?.split('__') ?? [])
         : [];
     const referenceUrl = referenceParts[0] === 'Content' && referenceParts.length === 3
         ? `/entities/${referenceParts[1]}/${referenceParts[2]}`
