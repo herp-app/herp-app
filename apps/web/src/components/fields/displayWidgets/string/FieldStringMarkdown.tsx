@@ -107,8 +107,18 @@ function transformMentions(md: string): string {
         `[${(label || hid).trim()}](herp-mention://${hid.trim()})`);
 }
 
+// `{{menuLink(<menuHid>;<text>;<style>)}}` → a markdown link with the
+// `herp-menu://` scheme the anchor override renders as a navigation link/button.
+// Mirrors the herp-expressions `menuLink` resolver so a stored comment body that
+// carries the raw template still renders a real link in read-only views.
+const MENULINK_RE = /\{\{menuLink\(([^;}]+);([^;}]*);([^}]*)\)\}\}/g;
+function transformMenuLinks(md: string): string {
+    return md.replace(MENULINK_RE, (_m, menuHid: string, text: string, style: string) =>
+        `[${(text || menuHid).trim()}](herp-menu://${menuHid.trim()}?style=${(style || 'link').trim()})`);
+}
+
 export function MarkdownRenderer({ children, ...rest }: { children?: React.ReactNode } & Record<string, unknown>) {
-    const content = typeof children === 'string' ? transformMentions(children) : children;
+    const content = typeof children === 'string' ? transformMenuLinks(transformMentions(children)) : children;
     return <ReactMarkdown options={options} {...rest}>{content as string}</ReactMarkdown>;
 }
 

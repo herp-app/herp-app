@@ -1,3 +1,4 @@
+import type { IValues } from "../fields/BaseCollection.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -21,6 +22,27 @@ export default function versionSystemConfiguration() {
 
     const sysConf = SystemConfigurationService.getInstance();
 
+    // Content-link display widget for the parent hid — renders it as a link
+    // that opens the changed document (type derived from the hid prefix).
+    // systemOnly widget type; not user-selectable but rendered when wired here.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.6a0000000000000000000072",
+            type: "fieldWidget",
+            bundle: SYSTEM_BUNDLE,
+            name: "versionParentContentLink",
+            label: "Parent content link",
+            forField: "Field__string.6a0000000000000000000001",
+            widgetType: "FieldWidgetType.6a0000000000000000000070",
+            configuration: {},
+        },
+        protectedFields: [
+            "forField",
+            "name",
+            "widgetType",
+        ],
+    });
+
     // parent — hid of the changed content document
     sysConf.setConfiguration({
         configuration: {
@@ -31,6 +53,7 @@ export default function versionSystemConfiguration() {
             fieldType: "string",
             label: "Parent",
             description: "Hid of the content document this version belongs to.",
+            defaultDisplayWidget: "FieldWidget.6a0000000000000000000072",
         },
         protectedFields: [],
     });
@@ -102,6 +125,41 @@ export default function versionSystemConfiguration() {
                 changes: sysConf.getHid("field", "system", "versionChanges"),
             },
         },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+        ],
+    });
+
+    // Built-in "Latest changes" table view — a dashboard-ready snapshot of the
+    // most recent content changes (action / changed document / actor / time),
+    // sorted by createdAt, capped at 10. Filter, sorting and pagination are
+    // disabled so it stays a fixed latest-N list; `defaultSort` / `defaultLimit`
+    // then enforce the order/count.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "View.6a0000000000000000000061",
+            type: "view",
+            bundle: SYSTEM_BUNDLE,
+            name: "latestChanges",
+            label: "Latest changes",
+            description: "The most recent content changes across the system.",
+            entity: sysConf.getHid("entity", "system", "versions"),
+            viewType: {
+                table: {
+                    columns: [
+                        { sortable: false, field: sysConf.getHid("field", "system", "versionAction") },
+                        { sortable: false, field: sysConf.getHid("field", "system", "versionParent") },
+                        { sortable: false, field: "Field__reference.6075957b7867c07d94d7c841" },
+                        { sortable: false, field: "Field__date.6075958f7f15687dd627c75e" },
+                    ],
+                    settings: { disableFilter: true, disableSorting: true, disablePagination: true },
+                },
+            },
+            defaultSort: '{"createdAt":-1}',
+            defaultLimit: 10,
+        } as unknown as IValues,
         protectedFields: [
             "type",
             "bundle",

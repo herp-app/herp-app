@@ -45,6 +45,7 @@ import DisplaySerialDefault from "./serial/DisplaySerialDefault.js";
 import InputSerialDefault from "./serial/InputSerialDefault.js";
 import DisplayStringDefault from "./string/DisplayStringDefault.js";
 import DisplayStringMarkdown from "./string/DisplayStringMarkdown.js";
+import DisplayStringContentLink from "./string/DisplayStringContentLink.js";
 import InputStringDefault from "./string/InputStringDefault.js";
 import InputStringMarkdown from "./string/InputStringMarkdown.js";
 import InputStringTextarea from "./string/InputStringTextarea.js";
@@ -62,6 +63,7 @@ const widgetList: Array<IFieldWidgetType> = [
     // string
     DisplayStringDefault,
     DisplayStringMarkdown,
+    DisplayStringContentLink,
     DisplayStringIcon,
     DisplayStringColor,
     InputStringDefault,

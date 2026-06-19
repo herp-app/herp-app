@@ -1,3 +1,4 @@
+import type { IValues } from "../fields/BaseCollection.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
 const SYSTEM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -34,6 +35,27 @@ export default function commentSystemConfiguration() {
         protectedFields: [],
     });
 
+    // Markdown display widget for the comment body — renders markdown and
+    // resolves `{{mention(...)}}` into pills, so the raw expression text doesn't
+    // leak into tables/displays.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.6a0000000000000000000071",
+            type: "fieldWidget",
+            bundle: SYSTEM_BUNDLE,
+            name: "commentBodyMarkdownDisplay",
+            label: "Comment body (markdown)",
+            forField: "Field__string.6a0000000000000000000021",
+            widgetType: "FieldWidgetType.61e53e157c62f97ffb5b2401",
+            configuration: {},
+        },
+        protectedFields: [
+            "forField",
+            "name",
+            "widgetType",
+        ],
+    });
+
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__string.6a0000000000000000000021",
@@ -43,6 +65,7 @@ export default function commentSystemConfiguration() {
             fieldType: "string",
             label: "Comment",
             description: "The comment text.",
+            defaultDisplayWidget: "FieldWidget.6a0000000000000000000071",
         },
         protectedFields: [],
     });
@@ -90,6 +113,39 @@ export default function commentSystemConfiguration() {
                 mentions: sysConf.getHid("field", "system", "commentMentions"),
             },
         },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+        ],
+    });
+
+    // Built-in "Latest comments" table view — a dashboard-ready snapshot of the
+    // most recent comments (body / author / time), sorted by createdAt, capped
+    // at 10. Filter, sorting and pagination are disabled so it stays a fixed
+    // latest-N list; `defaultSort` / `defaultLimit` then enforce the order/count.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "View.6a0000000000000000000060",
+            type: "view",
+            bundle: SYSTEM_BUNDLE,
+            name: "latestComments",
+            label: "Latest comments",
+            description: "The most recent comments across the system.",
+            entity: sysConf.getHid("entity", "system", "comments"),
+            viewType: {
+                table: {
+                    columns: [
+                        { sortable: false, field: sysConf.getHid("field", "system", "commentBody") },
+                        { sortable: false, field: "Field__reference.6075957b7867c07d94d7c841" },
+                        { sortable: false, field: "Field__date.6075958f7f15687dd627c75e" },
+                    ],
+                    settings: { disableFilter: true, disableSorting: true, disablePagination: true },
+                },
+            },
+            defaultSort: '{"createdAt":-1}',
+            defaultLimit: 10,
+        } as unknown as IValues,
         protectedFields: [
             "type",
             "bundle",
