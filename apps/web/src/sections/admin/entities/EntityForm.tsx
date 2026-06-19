@@ -1,5 +1,6 @@
-import type { FieldPath, ISchema, IValues } from 'herp-types';
+import type { FieldPath, HerpId, ILayout, ILayoutElement, ILayoutSlotMapping, ISchema, IValues, LayoutField } from 'herp-types';
 import type { FormActionRef } from "../../../components/forms/FormAction";
+import { getHid } from "../../../utils/helper";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
@@ -26,6 +27,58 @@ const ENTITY_FORM_OVERRIDES: IFormOverrides = {
     componentByPath: [[/^defaultMenu$/, FieldReferenceMenu as unknown as ComponentType<any>]],
 };
 
+const FORM_BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+/** Left column: the general configuration of the entity. */
+const CONFIG_FIELDS = ["label", "name", "description", "bundle", "defaultMenu", "defaultDisplay", "tenantScoped", "versionSnapshot"];
+/** Right column: search indexing settings (the `search` document field). */
+const SEARCH_FIELDS = ["search"];
+
+/**
+ * Build a 2-column layout for the entity form: left = configuration, right =
+ * search settings, each in its own fieldset. Slots reference fields by the
+ * `_hid` from the FETCHED schema — system fields carry stable hids, inline
+ * fields (defaultMenu / defaultDisplay / search) get a per-run hid, and reading
+ * it from the same schema we render keeps slot ↔ field binding consistent.
+ * Returns undefined (→ Form falls back to its default stacked render) if no
+ * fields resolve.
+ */
+function buildEntityFormLayout(schema: ISchema): LayoutField | undefined {
+    const slots: ILayoutSlotMapping[] = [];
+    const place = (names: string[]): ILayoutElement[] => {
+        const elements: ILayoutElement[] = [];
+        for (const name of names) {
+            const field = schema[name] as { _hid?: unknown } | undefined;
+            const hid = field?._hid ? getHid(field._hid as Parameters<typeof getHid>[0]) : undefined;
+            if (!hid) continue;
+            slots.push({ slotId: name, element: { field: { fieldReference: hid as unknown as HerpId } } });
+            elements.push({ slot: { id: name } });
+        }
+        return elements;
+    };
+    const configElements = place(CONFIG_FIELDS);
+    const searchElements = place(SEARCH_FIELDS);
+    if (!configElements.length && !searchElements.length) return undefined;
+
+    const layout: ILayout = {
+        _hid: "Layout.entityForm" as unknown as IValues["_hid"],
+        type: "layout",
+        bundle: FORM_BUNDLE,
+        name: "entityForm",
+        label: "Entity",
+        root: {
+            id: "root",
+            layout: "grid",
+            columns: [{ span: 6 }, { span: 6 }],
+            gap: "md",
+            elements: [
+                { fieldset: { id: "fs-config", props: { label: "Configuration", variant: "card", collapsible: false, region: { id: "r-config", layout: "stack", gap: "sm", elements: configElements } } } },
+                { fieldset: { id: "fs-search", props: { label: "Search settings", variant: "card", collapsible: false, region: { id: "r-search", layout: "stack", gap: "sm", elements: searchElements } } } },
+            ],
+        },
+    };
+    return [{ layout, slots }];
+}
+
 type Props = {
 
 }
@@ -51,6 +104,9 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
     const [saving, setSaving] = useState(false);
     const navigate = useNavigate();
     const notify = useSetAtom(addNotificationAtom);
+    // 2-column layout: configuration (left) + search settings (right), each in
+    // its own fieldset. Built from the fetched schema's field hids.
+    const layouts = schema ? buildEntityFormLayout(schema.schema) : undefined;
 
     return <Section>
         <SectionHeader
@@ -86,6 +142,7 @@ const EntitiesFormLoader= (props: Props & {contentId?: string}) => {
                     name="entityForm"
                     schema={schema.schema}
                     values={values}
+                    layouts={layouts}
                     actionRef={actionRef}
                     overrides={ENTITY_FORM_OVERRIDES}
                     onSubmit={async (values, dispatch) => {

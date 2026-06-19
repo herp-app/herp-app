@@ -145,11 +145,14 @@
         "description": "Search indexing configuration for this entity's content",
         "nested": [
           {
-            "key": "enabled",
+            "key": "resultDisplay",
             "optional": true,
-            "fieldType": "boolean",
-            "label": "Enabled",
-            "description": "Index this entity's content"
+            "fieldType": "reference",
+            "label": "Result display",
+            "description": "Display used to render a search-result row",
+            "references": [
+              "Display"
+            ]
           },
           {
             "key": "populateByLevel",
@@ -242,16 +245,6 @@
                   }
                 ]
               }
-            ]
-          },
-          {
-            "key": "resultDisplay",
-            "optional": true,
-            "fieldType": "reference",
-            "label": "Result display",
-            "description": "Display used to render a search-result row",
-            "references": [
-              "Display"
             ]
           }
         ]

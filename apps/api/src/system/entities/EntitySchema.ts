@@ -69,7 +69,11 @@ export default class EntitySchema extends Schema {
             description: "Search indexing configuration for this entity's content",
             optional: true,
             fields: {
-                enabled: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "enabled", label: "Enabled", description: "Index this entity's content", optional: true },
+                resultDisplay: {
+                    type: "field", bundle: BUNDLE, fieldType: "reference", name: "resultDisplay", label: "Result display",
+                    description: "Display used to render a search-result row", optional: true,
+                    reference: { type: "Display" },
+                },
                 populateByLevel: { type: "field", bundle: BUNDLE, fieldType: "number", name: "populateByLevel", label: "Populate by level", description: "Reference levels resolved into the index document (default 1)", optional: true },
                 populateByPath: {
                     type: "field", bundle: BUNDLE, fieldType: "multiple", name: "populateByPath", label: "Populate by path", description: "Additional reference paths resolved into the index document", optional: true,
@@ -91,13 +95,6 @@ export default class EntitySchema extends Schema {
                             as: { type: "field", bundle: BUNDLE, fieldType: "enumeration", name: "as", label: "Match mode", optional: true, items: { exact: "Exact", fulltext: "Full-text", autocomplete: "Autocomplete" } },
                         },
                     },
-                },
-                // Display used to render a search-result row for this type. When
-                // unset, the UI falls back to an auto-detected label.
-                resultDisplay: {
-                    type: "field", bundle: BUNDLE, fieldType: "reference", name: "resultDisplay", label: "Result display",
-                    description: "Display used to render a search-result row", optional: true,
-                    reference: { type: "Display" },
                 },
             },
         }));
