@@ -20,6 +20,18 @@ const DisplayMultipleDefault: IFieldWidgetType = {
             label: "Hide Items Label",
         },
         variant: widgetPreset.displayVariant,
+        // Override the display widget used for each item. Empty → the item's
+        // own default display widget.
+        itemWidget: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: "itemWidget",
+            label: "Item widget",
+            description: "Widget used to render each item. Empty falls back to the item's default.",
+            optional: true,
+            reference: { type: "FieldWidget" },
+        },
     },
 };
 

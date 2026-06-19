@@ -11,6 +11,9 @@ interface IFieldMultipleDefaultConfiguration extends IValues {
     hideItemsLabel?: boolean;
     sortable?: boolean;
     variant?: FieldDisplayVariant;
+    /** Override the display widget used for each item (FieldWidget hid or object).
+     *  Empty → each item falls back to its own default display widget. */
+    itemWidget?: IFieldWidget | string;
 }
 
 function FieldMultipleDefault(props: IFieldsDisplayWidgetProps<Array<unknown>, IFieldMultiple, IFieldWidget<IFieldMultipleDefaultConfiguration>>) {
@@ -33,6 +36,11 @@ function FieldMultipleDefault(props: IFieldsDisplayWidgetProps<Array<unknown>, I
         ? { ...display, displayLabel: 'disable' as DisplayLabelMode }
         : display;
 
+    // Per-item display-widget override. When set, every item renders with it;
+    // when empty, FieldDisplay falls back to the item's own default widget.
+    // FieldDisplay resolves a hid string itself, so the narrower prop type is fine.
+    const itemWidget = widget?.configuration?.itemWidget as IFieldWidget | undefined;
+
     return (
         <div>
             <HtmlComment text="Display Widget: FieldMultipleDefault " />
@@ -43,6 +51,7 @@ function FieldMultipleDefault(props: IFieldsDisplayWidgetProps<Array<unknown>, I
                         field={field.items}
                         display={childDisplay}
                         value={val}
+                        widget={itemWidget}
                     />
                 ))}
             </FieldDisplayLabel>

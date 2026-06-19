@@ -33,6 +33,18 @@ const InputMultipleDefault: IFieldWidgetType = {
             optional: true,
             description: "Sets the number columns where the items will be set."
         },
+        // Override the input widget used for each item. Empty → the item's own
+        // default input widget.
+        itemWidget: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "reference",
+            name: "itemWidget",
+            label: "Item widget",
+            description: "Widget used to render each item input. Empty falls back to the item's default.",
+            optional: true,
+            reference: { type: "FieldWidget" },
+        },
     }
 };
 

@@ -17,6 +17,9 @@ interface IFieldMultipleDefaultConfiguration extends IValues {
     hideItemsLabel?: boolean;
     sortable?: boolean;
     columns?: number;
+    /** Override the input widget used for each item (FieldWidget hid or object).
+     *  Empty → each item falls back to its own default input widget. */
+    itemWidget?: IFieldWidget | string;
 }
 
 export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Array<unknown>, IFieldMultiple, IFieldWidget<IFieldMultipleDefaultConfiguration>>) {
@@ -62,13 +65,20 @@ export default function FieldMultipleDefault (props: IFieldsInputWidgetProps<Arr
         return true;
     }
 
+    // Per-item input-widget override. When set, inject it as the items' default
+    // input widget so each rendered item picks it up; when empty, items keep
+    // their own default widget.
+    const itemWidget = props.widget?.configuration?.itemWidget;
     const multipleSchema = useMemo<ISchema>(() => {
-        let newMultipleSchema: ISchema = {}; 
+        let newMultipleSchema: ISchema = {};
+        const itemField = itemWidget
+            ? { ...(field.items as IField), defaultInputWidget: itemWidget } as IField
+            : (field.items as IField);
         for (let index: number = 0; index < numberOfElements; index++) {
-            newMultipleSchema[index.toString()] = field.items as IField;
+            newMultipleSchema[index.toString()] = itemField;
         }
         return newMultipleSchema;
-    }, [numberOfElements, field.items]);
+    }, [numberOfElements, field.items, itemWidget]);
 
     const ListWrapper = useMemo(() => (props: {children: React.ReactElement}) => {
         return <Masonry columns={columns}>{props.children}</Masonry>
