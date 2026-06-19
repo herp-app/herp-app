@@ -127,6 +127,12 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'configuration.layout.slots[].widget', refType: 'inputWidget' },
         { path: 'configuration.variants[].element', refType: 'field' },
         { path: 'configuration.variants[].widget', refType: 'displayWidget' },
+        // FieldMultiple per-item widget override (`configuration.itemWidget`).
+        // A freshly-picked item widget rides as a tempHid until its create
+        // resolves — register it so the rewrite swaps it AND collectRefs orders
+        // the item-widget create before this (parent) widget's create. Flatten
+        // a loaded populated widget object to its hid at the wire boundary.
+        { path: 'configuration.itemWidget', refType: 'inputWidget', flatten: true },
     ],
     displayWidget: [
         { path: 'configuration.layout.layout', refType: 'layout' },
@@ -140,6 +146,10 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         // Both may be tempHids in flight; both need rewriting at save.
         { path: 'configuration.variants[].element', refType: 'field' },
         { path: 'configuration.variants[].widget', refType: 'displayWidget' },
+        // FieldMultiple per-item widget override (`configuration.itemWidget`).
+        // See the inputWidget list — same rationale; kept symmetric because a
+        // display widget can ride through the save loop tagged as inputWidget.
+        { path: 'configuration.itemWidget', refType: 'displayWidget', flatten: true },
     ],
     field: [
         // Embedded widget references travel as full IFieldWidget objects in
