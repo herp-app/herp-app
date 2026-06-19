@@ -1,4 +1,4 @@
-import type { IView, IViewBlockSettings, IValues } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues } from 'herp-types';
 import {
     Box,
     Button,
@@ -28,8 +28,10 @@ export interface ViewSidebarProps {
     view: IView;
     /** Open the viewType-tile chooser modal. */
     onChangeViewType: () => void;
-    /** Update an `IViewBlockSettings` flag on the active variant. */
-    onSettingsChange: (next: IViewBlockSettings) => void;
+    /** Update a block-settings flag on the active variant. Typed as the table
+     *  superset so the table-only `hideHeader` is allowed; for kanban only the
+     *  shared flags are ever used. */
+    onSettingsChange: (next: IViewTableBlockSettings) => void;
     /** Replace the view-level `actions` array. */
     onActionsChange: (next: string[]) => void;
     /** Replace the view-level always-appended default filter (JSON IFilter or ''). */
@@ -81,13 +83,13 @@ function RootPanel({
         : view.viewType?.kanban
             ? 'kanban'
             : undefined;
-    const settings: IViewBlockSettings = (kind === 'table'
+    const settings: IViewTableBlockSettings = ((kind === 'table'
         ? view.viewType?.table?.settings
         : kind === 'kanban'
             ? view.viewType?.kanban?.settings
-            : undefined) ?? {};
+            : undefined) ?? {}) as IViewTableBlockSettings;
 
-    const handleSwitch = useCallback((key: keyof IViewBlockSettings) => (
+    const handleSwitch = useCallback((key: keyof IViewTableBlockSettings) => (
         _e: unknown,
         checked: boolean,
     ) => {
@@ -250,6 +252,14 @@ function RootPanel({
                                 onDefaultLimitChange(Number.isFinite(n) && n > 0 ? n : undefined);
                             }}
                             inputProps={{ min: 1 }}
+                        />
+                    )}
+                    {/* A header row only exists in tables — don't offer this for
+                        kanban even though `settings` is shared across view types. */}
+                    {kind === 'table' && (
+                        <FormControlLabel
+                            control={<Switch checked={!settings.hideHeader} onChange={handleSwitch('hideHeader')} />}
+                            label={<T>Header</T>}
                         />
                     )}
                 </Stack>

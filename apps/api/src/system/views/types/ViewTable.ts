@@ -1,7 +1,7 @@
 import type { IViewTable as IViewTableBase, Hid } from "herp-types";
 import type { IFieldDocument } from "../../fields/fields/FieldDocument.js";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
-import { viewBlockSettingsField } from "./viewBlockSettings.js";
+import { viewTableSettingsField } from "./viewBlockSettings.js";
 
 export interface IViewTable extends OverrideKeys<IViewTableBase, {
     columns: Array<{
@@ -78,7 +78,7 @@ const tableSchema: IFieldDocument = {
                 }
             }
         },
-        settings: viewBlockSettingsField,
+        settings: viewTableSettingsField,
     },
 
 };

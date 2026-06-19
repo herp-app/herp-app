@@ -27,6 +27,7 @@ export default function ViewTable(props: Props) {
     const settings = view.viewType.table.settings ?? {};
     const showFilter = !!view.filterSchema && !settings.disableFilter;
     const showPagination = !settings.disablePagination;
+    const showHeader = !settings.hideHeader;
 
     return <Box
         sx={{
@@ -38,7 +39,7 @@ export default function ViewTable(props: Props) {
         {showFilter && <ViewFilter filterSchema={view.filterSchema!} />}
         <TableContainer sx={{flexGrow: 1}}>
             <Table stickyHeader sx={{minWidth: 650}} aria-label="simple table">
-                <ViewTableHead table={view.viewType.table} {...props} />
+                {showHeader && <ViewTableHead table={view.viewType.table} {...props} />}
                 <ViewTableBody table={view.viewType.table} {...props} />
             </Table>
         </TableContainer>

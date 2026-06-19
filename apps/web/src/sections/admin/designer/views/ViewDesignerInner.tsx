@@ -1,4 +1,4 @@
-import type { IView, IViewBlockSettings, IValues, IEntity } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues, IEntity } from 'herp-types';
 import { Box, Button, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import { useCallback, useMemo, useState } from 'react';
@@ -207,7 +207,7 @@ export function ViewDesignerInner({
         }
     }, [currentKind, editedView.entity, editedView.name, pushChange]);
 
-    const handleSettingsChange = useCallback((next: IViewBlockSettings) => {
+    const handleSettingsChange = useCallback((next: IViewTableBlockSettings) => {
         setVariantEdits((prev) => {
             const vt = prev.viewType ?? editedView.viewType ?? {};
             const nextVT: IView['viewType'] = { ...vt };

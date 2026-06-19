@@ -43,3 +43,22 @@ export const viewBlockSettingsField: IFieldDocument = {
         },
     },
 };
+
+/**
+ * Table-specific block settings: the shared flags plus `hideHeader` (a header
+ * row only exists in tables, so it must not appear on kanban/other variants).
+ */
+export const viewTableSettingsField: IFieldDocument = {
+    ...viewBlockSettingsField,
+    fields: {
+        ...(viewBlockSettingsField.fields ?? {}),
+        hideHeader: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "boolean",
+            name: "hideHeader",
+            label: "Hide header",
+            optional: true,
+        },
+    },
+};

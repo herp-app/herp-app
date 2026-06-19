@@ -24,6 +24,15 @@ export interface IViewBlockSettings {
     disablePagination?: boolean;
 }
 
+/**
+ * Table-specific block settings. Adds `hideHeader` (hide the column-title row) —
+ * a header row only exists in tables, so it must not live on the shared block
+ * settings used by kanban / other variants.
+ */
+export interface IViewTableBlockSettings extends IViewBlockSettings {
+    hideHeader?: boolean;
+}
+
 export interface IViewTable {
     columns: Array<{
         field: IField;
@@ -35,7 +44,7 @@ export interface IViewTable {
         widget?: IFieldWidget | string;
     }>;
     rowActions?: Array<IMenu>;
-    settings?: IViewBlockSettings;
+    settings?: IViewTableBlockSettings;
 }
 
 export interface IViewTableSettings {
