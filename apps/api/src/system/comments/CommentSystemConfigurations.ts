@@ -22,6 +22,27 @@ export default function commentSystemConfiguration() {
 
     const sysConf = SystemConfigurationService.getInstance();
 
+    // Content-link display widget for the comment's parent hid — renders it as a
+    // link that opens the commented document (where the comment lives in the
+    // timeline). Reuses the systemOnly content-link widget type.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.6a0000000000000000000073",
+            type: "fieldWidget",
+            bundle: SYSTEM_BUNDLE,
+            name: "commentParentContentLink",
+            label: "Parent content link",
+            forField: "Field__string.6a0000000000000000000020",
+            widgetType: "FieldWidgetType.6a0000000000000000000070",
+            configuration: {},
+        },
+        protectedFields: [
+            "forField",
+            "name",
+            "widgetType",
+        ],
+    });
+
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__string.6a0000000000000000000020",
@@ -31,6 +52,7 @@ export default function commentSystemConfiguration() {
             fieldType: "string",
             label: "Parent",
             description: "Hid of the content document this comment belongs to.",
+            defaultDisplayWidget: "FieldWidget.6a0000000000000000000073",
         },
         protectedFields: [],
     });
@@ -136,8 +158,10 @@ export default function commentSystemConfiguration() {
             viewType: {
                 table: {
                     columns: [
-                        { sortable: false, field: sysConf.getHid("field", "system", "commentBody") },
+                        // createdBy first → avatar-only (FieldReferenceUser default).
                         { sortable: false, field: "Field__reference.6075957b7867c07d94d7c841" },
+                        { sortable: false, field: sysConf.getHid("field", "system", "commentBody") },
+                        { sortable: false, field: sysConf.getHid("field", "system", "commentParent") },
                         { sortable: false, field: "Field__date.6075958f7f15687dd627c75e" },
                     ],
                     settings: { disableFilter: true, disableSorting: true, disablePagination: true },
