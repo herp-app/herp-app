@@ -18,6 +18,7 @@ import { useDesignerMode } from '../state/designerMode.atom';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { STANDALONE_ELEMENTS, isStandaloneKind } from '../layout/standaloneElements';
 import { DiagnosticBoundary } from './DiagnosticBoundary';
+import { TranslationProvider } from '../../../../../components/translation/Translation';
 
 /**
  * Canvas rendering of a placed Block-variant element. Acts as a dispatcher
@@ -264,7 +265,13 @@ function StandaloneVariantChip({
         ? null
         : (
             <DiagnosticBoundary label={`StandaloneChip:${kind}:${placement.id}`}>
-                {def.renderCanvas(placement.element)}
+                {/* Translation OFF in the designer canvas: previewing a placed
+                 *  element must show the raw authored strings, and — crucially —
+                 *  keep the `t()` calls in embedded view/display labels from
+                 *  collecting into untranslated on every keystroke. */}
+                <TranslationProvider enabled={false}>
+                    {def.renderCanvas(placement.element)}
+                </TranslationProvider>
             </DiagnosticBoundary>
         );
     const stableInner = useTwoPhaseMount(isEmpty ? 'empty' : 'live', isEmpty ? inner : live ?? inner);
