@@ -153,7 +153,7 @@ export default function versionSystemConfiguration() {
                         { sortable: false, field: "Field__reference.6075957b7867c07d94d7c841" },
                         { sortable: false, field: sysConf.getHid("field", "system", "versionAction") },
                         { sortable: false, field: sysConf.getHid("field", "system", "versionParent") },
-                        { sortable: false, field: "Field__date.6075958f7f15687dd627c75e" },
+                        { sortable: false, field: "Field__date.6075958f7f15687dd627c75e", widget: "FieldWidget.6a0000000000000000000091" },
                     ],
                     settings: { disableFilter: true, disableSorting: true, disablePagination: true, hideHeader: true },
                 },

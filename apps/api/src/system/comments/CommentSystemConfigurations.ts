@@ -142,6 +142,27 @@ export default function commentSystemConfiguration() {
         ],
     });
 
+    // Relative-time display for the shared `createdAt` field — used by the
+    // "latest …" views so the time column reads "5 minutes ago". Registered
+    // once here; referenced by both the comment and version views.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.6a0000000000000000000091",
+            type: "fieldWidget",
+            bundle: SYSTEM_BUNDLE,
+            name: "createdAtRelativeDisplay",
+            label: "Created at (relative)",
+            forField: "Field__date.6075958f7f15687dd627c75e",
+            widgetType: "FieldWidgetType.6a0000000000000000000088",
+            configuration: {},
+        },
+        protectedFields: [
+            "forField",
+            "name",
+            "widgetType",
+        ],
+    });
+
     // Built-in "Latest comments" table view — a dashboard-ready snapshot of the
     // most recent comments (body / author / time), sorted by createdAt, capped
     // at 10. Filter, sorting and pagination are disabled so it stays a fixed
@@ -162,7 +183,7 @@ export default function commentSystemConfiguration() {
                         { sortable: false, field: "Field__reference.6075957b7867c07d94d7c841" },
                         { sortable: false, field: sysConf.getHid("field", "system", "commentBody") },
                         { sortable: false, field: sysConf.getHid("field", "system", "commentParent") },
-                        { sortable: false, field: "Field__date.6075958f7f15687dd627c75e" },
+                        { sortable: false, field: "Field__date.6075958f7f15687dd627c75e", widget: "FieldWidget.6a0000000000000000000091" },
                     ],
                     settings: { disableFilter: true, disableSorting: true, disablePagination: true, hideHeader: true },
                 },

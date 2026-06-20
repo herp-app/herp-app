@@ -1,45 +1,48 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IFieldsDisplayWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
+import { format as formatDate, isValid } from 'date-fns';
 import HtmlComment from '../../../../utils/HtmlComment';
-import T from '../../../translation/Translation';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 
 interface IFieldDateDefaultDisplayWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     variant?: FieldDisplayVariant;
+    /** date-fns format string, e.g. `dd.MM.yyyy`, `yyyy-MM-dd HH:mm`. */
+    format?: string;
 }
+
+/** Clean default when no format is configured. */
+const DEFAULT_DATE_FORMAT = 'dd.MM.yyyy HH:mm';
 
 function FieldDateDefault(props: IFieldsDisplayWidgetProps<string, IFieldString, IFieldWidget<IFieldDateDefaultDisplayWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const date = value ? new Date(value) : undefined;
+    const valid = !!date && isValid(date);
 
     const variant = widget?.configuration?.variant ? widget.configuration.variant : 'default';
     const effectiveVariant: FieldDisplayVariant = variant === 'default' ? 'body1' : variant;
     const labelMode = resolveDisplayLabel(widget, display);
+    const fmt = widget?.configuration?.format || DEFAULT_DATE_FORMAT;
+
+    let formatted = '';
+    if (valid) {
+        // An invalid format token throws in date-fns — fall back to ISO.
+        try { formatted = formatDate(date as Date, fmt); }
+        catch { formatted = (date as Date).toISOString(); }
+    }
 
     return (
         <div>
             <HtmlComment text="Display Widget: FieldDateDefault " />
             <FieldDisplayLabel
                 field={field}
-                hasValue={!!value && !!date}
+                hasValue={valid}
                 mode={labelMode}
                 inlineVariant={effectiveVariant}
             >
                 <Typography variant={effectiveVariant} component="span">
                     {field?.options?.prefix && field.options.prefix}
-                    {date && (
-                        <T replace={{
-                            '$year': date.getFullYear(),
-                            '$month': ('0' + (date.getMonth() + 1)).slice(-2),
-                            '$day': ('0' + date.getDate()).slice(-2),
-                            '$hour': ('0' + date.getHours()).slice(-2),
-                            '$minutes': ('0' + date.getMinutes()).slice(-2),
-                            '$seconds': ('0' + date.getSeconds()).slice(-2),
-                        }}>
-                            $year-$month-$day at $hour:$minutes:$seconds
-                        </T>
-                    )}
+                    {formatted}
                     {field?.options?.suffix && field.options.suffix}
                 </Typography>
             </FieldDisplayLabel>

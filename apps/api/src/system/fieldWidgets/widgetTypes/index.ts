@@ -8,6 +8,7 @@ import InputBlockMultipleDropDown from "./block/InputBlockMultipleDropDown.js";
 import DisplayBooleanDefault from "./boolean/DisplayBooleanDefault.js";
 import InputBooleanDefault from "./boolean/InputBooleanDefault.js";
 import DisplayDateDefault from "./date/DisplayDateDefault.js";
+import DisplayDateRelative from "./date/DisplayDateRelative.js";
 import InputDateDefault from "./date/InputDateDefault.js";
 import DisplayDocumentContent from "./document/DisplayDocumentContent.js";
 import DisplayDocumentDefault from "./document/DisplayDocumentDefault.js";
@@ -98,6 +99,7 @@ const widgetList: Array<IFieldWidgetType> = [
 
     // Date,
     DisplayDateDefault,
+    DisplayDateRelative,
     InputDateDefault,
 
     // document

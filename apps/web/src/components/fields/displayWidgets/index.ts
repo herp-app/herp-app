@@ -1,6 +1,7 @@
 import FieldMultipleDefault from "./multiple/FieldMultipleDefault";
 import FieldMultipleTextDisplay from "./multiple/FieldMultipleTextDisplay";
 import FieldDateDefault from "./date/FieldDateDefault";
+import FieldDateRelative from "./date/FieldDateRelative";
 import FieldReferenceDefault from "./reference/FieldReferenceDefault";
 import FieldStringDefault from "./string/FieldStringDefault";
 import FieldMultipleStringDefault from "./string/FieldMultipleStringDefault";
@@ -48,6 +49,10 @@ const WidgetsById: {[key: string]: any} = {
 
     // Boolean
     "FieldWidgetType.6283ac55c90b46975df3c679": FieldBooleanDefault,
+
+    // Date
+    "FieldWidgetType.6a0000000000000000000090": FieldDateDefault,
+    "FieldWidgetType.6a0000000000000000000088": FieldDateRelative,
 
     // Number
     "FieldWidgetType.6283919b4b435487213731d6": FieldNumberDefault,

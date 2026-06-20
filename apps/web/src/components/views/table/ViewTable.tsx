@@ -38,7 +38,7 @@ export default function ViewTable(props: Props) {
     >
         {showFilter && <ViewFilter filterSchema={view.filterSchema!} />}
         <TableContainer sx={{flexGrow: 1}}>
-            <Table stickyHeader sx={{minWidth: 650}} aria-label="simple table">
+            <Table stickyHeader aria-label="simple table">
                 {showHeader && <ViewTableHead table={view.viewType.table} {...props} />}
                 <ViewTableBody table={view.viewType.table} {...props} />
             </Table>
