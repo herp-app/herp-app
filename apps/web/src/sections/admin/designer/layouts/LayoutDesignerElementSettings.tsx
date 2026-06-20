@@ -505,7 +505,7 @@ export default function LayoutDesignerElementSettings() {
     if (typeof lastKey === 'string' && lastKey !== 'root' && element.id && element.layout && element.elements) {
         // It's a region
         return (
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            <Box key={selectedPath.join('.')} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Chip label={`Region: ${element.id}`} size="small" color="secondary" />
                 <RegionSettings region={element} path={selectedPath} />
             </Box>
@@ -518,8 +518,11 @@ export default function LayoutDesignerElementSettings() {
 
     if (!elementKey || !elementData) return null;
 
+    // Key by the selected path so switching between two same-type siblings
+    // (slot-1 → slot-2, etc.) remounts the settings subtree — the inner <Form>s
+    // are schema-initial-only and won't otherwise re-seed from the new element.
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        <Box key={selectedPath.join('.')} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
             <Chip label={ELEMENT_TYPE_LABELS[elementKey]} size="small" color="primary" />
 
             {elementKey === 'slot' && <SlotSettings data={elementData} path={selectedPath} />}

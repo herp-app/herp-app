@@ -1,6 +1,6 @@
 import type { ILayoutSlotElement } from 'herp-types';
 import { Box, Typography } from '@mui/material';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
 import { placedElementKind, type PlacedField } from './placedField';
 import { renderStandaloneSettings } from './standaloneElements';
@@ -58,8 +58,12 @@ export function PlacementSettings({ placementId }: { placementId: string }) {
     }
 
     // Dispatch to the matching standalone-element settings panel (registry).
+    // Key the panel by placementId: switching between two same-kind elements
+    // (e.g. text slot-1 → text slot-2) keeps the panel component mounted in the
+    // same position, so its inner schema-initial-only <Form> never re-seeds from
+    // the new element. A changing key forces a remount → the form reloads.
     const settings = renderStandaloneSettings(placement.element, updateElement);
-    if (settings) return <>{settings}</>;
+    if (settings) return <Fragment key={placementId}>{settings}</Fragment>;
 
     const kind = placedElementKind(placement);
     return (
