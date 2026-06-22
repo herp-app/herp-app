@@ -46,6 +46,13 @@ export default function CommentInput({ parentHid, onPosted }: { parentHid: strin
             hid={COMMENT_FORM_HID}
             name="timelineComment"
             schema={schema}
+            // Local composer — do NOT publish its (empty) `formValues` into the
+            // surrounding data context. Doing so shadows the host record's
+            // `contentValues`, which layout visibility conditions read via the
+            // `formValues ?? contentValues` fallback — and since this form lives
+            // inside the timeline, a condition gating the timeline's container
+            // would flip on every mount, looping mount→hide→unmount→show forever.
+            publishContext={false}
             values={{ _hid: "", body: "" } as IValues}
             onSubmit={async (values: IValues) => {
                 const body = String((values as { body?: unknown }).body ?? "").trim();

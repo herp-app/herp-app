@@ -1,6 +1,7 @@
 import type { IDataContextState, ISchema, IUser, IValues } from 'herp-types';
 import React, { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
+import isEqual from 'lodash/isEqual';
 import { userAtom } from '../../components/user/UserContext';
 import { useSharedDocument } from '../../utils/useSharedDocument';
 
@@ -44,6 +45,12 @@ const setContextValuesInternalAtom = atom(null, (get, set, p: { instanceId: stri
     const instance = all[p.instanceId];
     if (!instance) return;
     const existing = instance.data[p.key];
+    // No-op when the values are unchanged. Publishers (Form/Display) re-run their
+    // publish effect with a fresh object reference on every render even when the
+    // content is identical; without this guard each call rebuilds the instances
+    // atom, re-rendering every context consumer and — if a consumer re-renders the
+    // publisher — looping forever. Idempotent writes break that cycle.
+    if (existing && isEqual(existing.values, p.values)) return;
     set(dataContextInstancesAtom, {
         ...all,
         [p.instanceId]: {
@@ -60,6 +67,10 @@ const setContextInternalAtom = atom(null, (get, set, p: { instanceId: string; ke
     const all = get(dataContextInstancesAtom);
     const instance = all[p.instanceId];
     if (!instance) return;
+    const existing = instance.data[p.key];
+    // Idempotent: skip when both values and schema are unchanged (see the values
+    // setter above — guards against publish-on-every-render churn loops).
+    if (existing && isEqual(existing.values, p.values) && isEqual(existing.schema, p.schema)) return;
     set(dataContextInstancesAtom, {
         ...all,
         [p.instanceId]: {
