@@ -1,39 +1,53 @@
-import type { ILayoutSlotElement } from 'herp-types';
+import type { IEntity, ILayoutSlotElement } from 'herp-types';
 import { Box, Typography } from '@mui/material';
-import { Fragment, useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
 import { placedElementKind, type PlacedField } from './placedField';
 import { renderStandaloneSettings } from './standaloneElements';
+import { DefaultFilterSetting } from '../DefaultFilterSetting';
+import useConfiguration from '../../../../../utils/useConfiguration';
+import { getBundleName, isValidHid } from '../../../../../utils/helper';
+import T from '../../../../../components/translation/Translation';
 
 /**
  * Right-sidebar entry point for non-field placement settings. Dispatches by
- * variant kind to the per-variant settings panel. `field` and `embeddedLayout`
- * are handled by `FieldEdit` / (future) `EmbeddedEdit` upstream — they keep
- * the `selection.fieldHid` pathway and never land here.
+ * variant kind to the per-variant settings panel, then appends a shared
+ * "Visibility" section so any placement (badge / message / display / view / …)
+ * can be gated by an inline condition. `field` and `embeddedLayout` are handled
+ * by `FieldEdit` / (future) `EmbeddedEdit` upstream — they keep the
+ * `selection.fieldHid` pathway and never land here.
  *
- * The variant panels update the placement's `element` block via
- * `PLACED_UPDATE` — the change flows into `FormSync` / `DisplaySync` and
- * lands on `slot.element` at save time. No separate save plumbing.
+ * The variant panels update the placement's `element` block and the Visibility
+ * section updates `condition` — both via `PLACED_UPDATE`, flowing into
+ * `FormSync` / `DisplaySync` / `DashboardSync` and landing on the slot mapping
+ * at save time. No separate save plumbing.
  */
-export function PlacementSettings({ placementId }: { placementId: string }) {
+export function PlacementSettings({ placementId, entityHid }: { placementId: string; entityHid?: string }) {
     const placer = useElementPlacer<PlacedField>();
     const placement = useMemo(
         () => placer.state.elements.find((e) => e.id === placementId),
         [placer.state.elements, placementId],
     );
 
-    // Defer the dispatch by one animation frame so the settings-form's own
-    // re-render (e.g. the Lexical pill editor refreshing after a value change)
-    // commits before the canvas re-renders. Without this defer, both subtrees
-    // mutate document.body portals in the same React commit batch and the
-    // resulting cleanup race surfaces as `Node.removeChild: not a child` when
-    // the canvas chip's LayoutDisplay (or similar) unmounts due to the new
-    // empty value. `pendingRef` collapses rapid typing into a single dispatch
-    // per frame.
+    // Resolve the host entity → content-type so the Visibility filter builder
+    // can load the matching filterable-fields schema. Entity-less hosts
+    // (dashboards) leave it undefined and the section is hidden.
+    const { data: entity } = useConfiguration<IEntity>(
+        entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+    );
+    const contentType = useMemo<string | undefined>(() => {
+        if (!entity?.name || !entity?.bundle) return undefined;
+        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+    }, [entity]);
+
+    // Defer the element dispatch by one animation frame so the settings-form's
+    // own re-render (e.g. the Lexical pill editor) commits before the canvas
+    // re-renders — otherwise both subtrees mutate document.body portals in the
+    // same React commit batch and the cleanup race surfaces as
+    // `Node.removeChild: not a child`. `pendingRef` collapses rapid typing into
+    // a single dispatch per frame.
     const pendingRef = useRef<{ raf: number; next: ILayoutSlotElement } | null>(null);
     useEffect(() => () => {
-        // Cancel any in-flight RAF on unmount to avoid dispatching against a
-        // torn-down placer instance.
         if (pendingRef.current) cancelAnimationFrame(pendingRef.current.raf);
     }, []);
     const updateElement = useCallback((next: ILayoutSlotElement) => {
@@ -49,6 +63,22 @@ export function PlacementSettings({ placementId }: { placementId: string }) {
         pendingRef.current = { raf, next };
     }, [placer, placementId]);
 
+    // Persist the inline visibility condition. Empty filter → drop `condition`
+    // (always visible). Preserve an existing `source` (the builder only edits
+    // the filter).
+    const updateCondition = useCallback((filterJson: string) => {
+        const current = placer.state.elements.find((e) => e.id === placementId)?.condition;
+        placer.dispatch({
+            type: 'PLACED_UPDATE',
+            id: placementId,
+            data: {
+                condition: filterJson
+                    ? { filter: filterJson, ...(current?.source ? { source: current.source } : {}) }
+                    : undefined,
+            } as Partial<PlacedField>,
+        });
+    }, [placer, placementId]);
+
     if (!placement) {
         return (
             <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
@@ -57,20 +87,35 @@ export function PlacementSettings({ placementId }: { placementId: string }) {
         );
     }
 
-    // Dispatch to the matching standalone-element settings panel (registry).
-    // Key the panel by placementId: switching between two same-kind elements
-    // (e.g. text slot-1 → text slot-2) keeps the panel component mounted in the
-    // same position, so its inner schema-initial-only <Form> never re-seeds from
-    // the new element. A changing key forces a remount → the form reloads.
     const settings = renderStandaloneSettings(placement.element, updateElement);
-    if (settings) return <Fragment key={placementId}>{settings}</Fragment>;
-
     const kind = placedElementKind(placement);
+
+    // Key the whole panel by placementId so switching between two same-kind
+    // placements remounts the schema-initial-only <Form>s (variant settings AND
+    // the Visibility filter) and they re-seed from the newly selected element.
     return (
-        <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
-            <Typography variant="body2">
-                Placement has no editable settings for kind <code>{kind ?? '(empty)'}</code>.
-            </Typography>
+        <Box key={placementId} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+            {settings ?? (
+                <Box sx={{ p: 2, color: 'text.secondary', fontSize: 13 }}>
+                    <Typography variant="body2">
+                        Placement has no editable settings for kind <code>{kind ?? '(empty)'}</code>.
+                    </Typography>
+                </Box>
+            )}
+
+            {contentType && (
+                <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
+                    <Typography variant="subtitle2" sx={{ px: 1 }}><T>Visibility</T></Typography>
+                    <Typography variant="caption" color="text.secondary" sx={{ px: 1, pb: 0.5, display: 'block' }}>
+                        <T>Show this element only when the condition matches. Leave empty to always show.</T>
+                    </Typography>
+                    <DefaultFilterSetting
+                        contentType={contentType}
+                        value={placement.condition?.filter ?? ''}
+                        onChange={updateCondition}
+                    />
+                </Box>
+            )}
         </Box>
     );
 }

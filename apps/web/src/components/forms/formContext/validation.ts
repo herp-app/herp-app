@@ -1,5 +1,6 @@
 import type { FormFieldStates, IFormFieldState, IFormState, ISchema, IValues } from 'herp-types';
 import { ValidationError } from 'yup';
+import { hasExpressions } from 'herp-expressions';
 import { schemaRunner } from './schemaRunner';
 import { getFieldValidation } from '../SchemaValidator';
 import { getFieldSettingsBySchemaPath } from './getFieldSettings';
@@ -23,6 +24,17 @@ export function validateField(
 ): boolean {
     const field = getFieldSettingsBySchemaPath(schema, fieldState.schemaPath);
     if (!field) return true;
+
+    // Data-input expressions ({{date(now-7d)}}, {{context(...)}}, …) resolve at
+    // runtime and can't be validated against the field's target type. Accept
+    // them as-is — otherwise a typed field (date / number / reference …) flags
+    // the expression as an error and FormAction drops the value, so e.g. a
+    // filter condition with a dynamic value never persists.
+    if (typeof value === "string" && hasExpressions(value)) {
+        fieldState.value = value;
+        fieldState.error = null;
+        return true;
+    }
 
     const validate = field.fieldType === "block"
         ? getFieldValidation({ ...field, fieldType: "string" }, { mode: formConfiguration.mode })

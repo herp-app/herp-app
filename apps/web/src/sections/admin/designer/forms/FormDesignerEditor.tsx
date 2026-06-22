@@ -288,7 +288,7 @@ export function FormDesignerEditor({
                                     {selection.fieldHid && !selectedPath
                                         ? <FieldEdit hid={selection.fieldHid} placementId={selection.placementId} />
                                         : selection.placementId && !selectedPath
-                                            ? <PlacementSettings placementId={selection.placementId} />
+                                            ? <PlacementSettings placementId={selection.placementId} entityHid={entityHid} />
                                             : selectedPath
                                                 ? <LayoutDesignerSettings />
                                                 : <FormSettingsSidebar

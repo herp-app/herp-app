@@ -294,7 +294,7 @@ export function DisplayDesignerEditor({
                                             previewValue={selectedPreviewValue}
                                         />
                                         : selection.placementId && !selectedPath
-                                            ? <PlacementSettings placementId={selection.placementId} />
+                                            ? <PlacementSettings placementId={selection.placementId} entityHid={entityHid} />
                                             : selectedPath
                                                 ? <LayoutDesignerSettings />
                                                 : <DisplaySettingsSidebar

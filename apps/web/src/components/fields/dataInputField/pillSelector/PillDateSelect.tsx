@@ -8,6 +8,7 @@ import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LabelIcon from '@mui/icons-material/Label';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import { INSERT_DATE_COMMAND } from "../plugins/DatePlugin";
+import { DEFAULT_RELATIVE_DATE } from "../nodes/DateNode";
 
 type DateOption = { label: string; type: DateTypes; group: string };
 
@@ -16,6 +17,9 @@ const dateOptions: DateOption[] = [
     { label: "Today (now)", type: "now", group: "Dates" },
     { label: "Yesterday", type: "yesterday", group: "Dates" },
     { label: "Tomorrow", type: "tomorrow", group: "Dates" },
+    // Relative offset (now±<n><unit>) — inserts a pill with structured
+    // direction / amount / unit inputs (adjust after insertion).
+    { label: "Relative (e.g. 7 days ago)", type: DEFAULT_RELATIVE_DATE, group: "Relative" },
     // Format strings (date-fns)
     { label: "Year (yyyy)", type: "yyyy", group: "Format" },
     { label: "Year short (yy)", type: "yy", group: "Format" },
@@ -65,7 +69,7 @@ export default function PillDateSelect(props: PillSelectorProps) {
                             onClick={() => onClickAddDate(type)}
                             label={
                                 <Box sx={{ display: 'flex', alignItems: 'center', p: 0.5, pr: 0 }}>
-                                    <Box component={group === 'Dates' ? CalendarMonthIcon : LabelIcon} color="inherit" sx={{ mr: 1, fontSize: '1.2em' }} />
+                                    <Box component={group === 'Format' ? LabelIcon : CalendarMonthIcon} color="inherit" sx={{ mr: 1, fontSize: '1.2em' }} />
                                     <Typography variant="body2" sx={{ fontWeight: 'inherit', flexGrow: 1 }}>
                                         {label}
                                     </Typography>

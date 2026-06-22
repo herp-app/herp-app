@@ -40,21 +40,37 @@ function FieldFilterChips(props: Props) {
     const chips = useMemo(() => {
         if (!filter?.fields) return [];
 
-        const entries: Array<{key: string; label: string}> = [];
-        for (const [fieldPath, condition] of Object.entries(filter.fields)) {
-            if (fieldPath === "$and" || fieldPath === "$or") continue;
-            if (!condition || typeof condition !== "object") continue;
-
-            for (const [operator, operatorValue] of Object.entries(condition)) {
-                const displayValue = Array.isArray(operatorValue)
-                    ? operatorValue.join(", ")
-                    : String(operatorValue ?? "");
-                entries.push({
-                    key: `${fieldPath}.${operator}`,
-                    label: `${fieldPath} ${operator} ${displayValue}`,
-                });
+        const entries: Array<{ key: string; label: string; deletable: boolean }> = [];
+        // Walk flat field conditions AND `$and` / `$or` branches so a logical
+        // filter still shows its leaf conditions instead of "No filters". Only
+        // top-level flat conditions get per-chip delete (`deletable`); leaves
+        // nested inside `$and` / `$or` are display-only (structural removal is
+        // ambiguous — edit those via the dialog).
+        const walk = (fields: Record<string, unknown>, deletable: boolean, prefix: string) => {
+            for (const [fieldPath, condition] of Object.entries(fields)) {
+                if (fieldPath === "$and" || fieldPath === "$or") {
+                    const branches = Array.isArray(condition) ? condition : [];
+                    branches.forEach((branch, i) => {
+                        if (branch && typeof branch === "object") {
+                            walk(branch as Record<string, unknown>, false, `${prefix}${fieldPath}.${i}.`);
+                        }
+                    });
+                    continue;
+                }
+                if (!condition || typeof condition !== "object") continue;
+                for (const [operator, operatorValue] of Object.entries(condition)) {
+                    const displayValue = Array.isArray(operatorValue)
+                        ? operatorValue.join(", ")
+                        : String(operatorValue ?? "");
+                    entries.push({
+                        key: `${prefix}${fieldPath}.${operator}`,
+                        label: `${fieldPath} ${operator} ${displayValue}`,
+                        deletable,
+                    });
+                }
             }
-        }
+        };
+        walk(filter.fields as Record<string, unknown>, true, "");
         return entries;
     }, [filter]);
 
@@ -100,7 +116,7 @@ function FieldFilterChips(props: Props) {
                     key={chip.key}
                     label={chip.label}
                     size="small"
-                    onDelete={() => handleRemoveChip(chip.key)}
+                    {...(chip.deletable ? { onDelete: () => handleRemoveChip(chip.key) } : {})}
                 />
             ))}
 
