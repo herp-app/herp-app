@@ -90,8 +90,11 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
             if (source === 'form') return (formValues ?? {}) as IValues;
             if (source === 'content') return (contentValues ?? {}) as IValues;
             if (source === 'user') return (currentUser ?? {}) as IValues;
-            // Default: the parent document's values — form first, else content.
-            return (formValues ?? contentValues ?? {}) as IValues;
+            // Default: whatever record the data context provides — form values
+            // (forms), else content values (displays), else the current user
+            // (dashboards). The data context already knows which is present, so
+            // no `source` needs to be authored for the common cases.
+            return (formValues ?? contentValues ?? currentUser ?? {}) as IValues;
         };
         const passes = (filterJson: string | undefined, source?: ConditionSource): boolean => {
             const fields = parseFilterFields(filterJson);

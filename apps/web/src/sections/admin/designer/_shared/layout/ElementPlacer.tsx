@@ -1,4 +1,4 @@
-import type { ILayoutRegion, ILayoutSlotData } from 'herp-types';
+import type { ILayoutRegion, ILayoutSlotData, IVisibilityGroup } from 'herp-types';
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { produce } from 'immer';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
@@ -44,6 +44,10 @@ export interface IElementPlacerState<T extends IPlacedElement = IPlacedElement> 
     elements: T[];
     slotAssignments: Record<string, string[]>;
     editElementId?: string;
+    /** Consumer-side structural visibility (see notes/LAYOUT_CONDITIONS_PLAN.md).
+     *  Each group gates the node ids / slotIds it lists; serialized onto the
+     *  layout config's `visibilityGroups`, never into the reusable layout tree. */
+    visibilityGroups?: IVisibilityGroup[];
 }
 
 export type ElementPlacerAction<T extends IPlacedElement = IPlacedElement> =
@@ -56,6 +60,7 @@ export type ElementPlacerAction<T extends IPlacedElement = IPlacedElement> =
     | { type: 'SLOT_MOVE'; elementId: string; fromSlotId: string; toSlotId: string; toIndex?: number }
     | { type: 'EDIT_ELEMENT'; id: string }
     | { type: 'CLOSE_EDIT_ELEMENT' }
+    | { type: 'SET_VISIBILITY_GROUPS'; visibilityGroups: IVisibilityGroup[] }
     | {
         type: 'REMAP_SLOTS';
         newRoot: ILayoutRegion;
@@ -158,6 +163,10 @@ function placerInnerReducer<T extends IPlacedElement>(
                 delete draft.editElementId;
                 break;
             }
+            case 'SET_VISIBILITY_GROUPS': {
+                draft.visibilityGroups = action.visibilityGroups;
+                break;
+            }
             case 'REMAP_SLOTS': {
                 draft.slotAssignments = remapSlotAssignments(draft.slotAssignments, action.newRoot, action.renames);
                 break;
@@ -234,6 +243,8 @@ export interface ElementPlacerProps<T extends IPlacedElement = IPlacedElement> {
     initialElements?: T[];
     /** Initial slot assignments (slotId → ordered element ids). */
     initialSlotAssignments?: Record<string, string[]>;
+    /** Initial structural visibility groups (from the loaded layout config). */
+    initialVisibilityGroups?: IVisibilityGroup[];
     /** Renders one placed element inside its slot. Receives the element and slot id. */
     renderElement?: (element: T, slotId: string) => ReactNode;
     /**
@@ -265,6 +276,7 @@ export interface ElementPlacerProps<T extends IPlacedElement = IPlacedElement> {
 export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>({
     initialElements,
     initialSlotAssignments,
+    initialVisibilityGroups,
     renderElement,
     onPaletteDrop,
     onPlacedDelete,
@@ -274,6 +286,7 @@ export default function ElementPlacer<T extends IPlacedElement = IPlacedElement>
         () => ({
             elements: initialElements ?? [],
             slotAssignments: initialSlotAssignments ?? {},
+            visibilityGroups: initialVisibilityGroups ?? [],
         }),
         [], // intentional: initial-only
     );

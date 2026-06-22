@@ -1,4 +1,4 @@
-import type { ILayoutRegion, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues } from 'herp-types';
+import type { IEntity, ILayoutRegion, IVisibilityGroup, LayoutGapSize, LayoutLayoutMode, LayoutGridSpan, LayoutAlign, ISchema, IValues } from 'herp-types';
 import { Box, Button, Chip, IconButton, MenuItem, Select, TextField, ToggleButton, ToggleButtonGroup, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
 import AddIcon from '@mui/icons-material/Add';
@@ -7,6 +7,10 @@ import T from '../../../../components/translation/Translation';
 import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import useConfiguration from '../../../../utils/useConfiguration';
+import { getBundleName, isValidHid } from '../../../../utils/helper';
+import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
+import { useLayoutEntity } from '../_shared/layout/LayoutEntityContext';
+import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import {
     useLayoutDesignerState,
     useLayoutDesignerDispatch,
@@ -478,6 +482,54 @@ function WrapperSettings({ data, path }: { data: any; path: ElementPath }) {
     );
 }
 
+// ── Node visibility (structural conditional visibility) ───────────────
+
+/**
+ * "Visibility" editor for a structural node (slot / region / fieldset / tabs /
+ * …). Stores the condition as a single-member visibility group on the layout
+ * config (`group.members = [nodeId]`) — never in the reusable layout tree.
+ * Only renders inside a placement context (a mounted `<ElementPlacer>`, i.e.
+ * the form / display / dashboard designers — not the standalone layout
+ * designer) and when a host content type is available for the filter builder.
+ */
+function NodeVisibilitySection({ nodeId }: { nodeId: string | undefined }) {
+    const placer = useElementPlacerStateOptional();
+    const { entityHid, contentType: fixedContentType } = useLayoutEntity();
+    const { data: entity } = useConfiguration<IEntity>(
+        !fixedContentType && entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+    );
+
+    const contentType = useMemo<string | undefined>(() => {
+        if (fixedContentType) return fixedContentType;
+        if (!entity?.name || !entity?.bundle) return undefined;
+        return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
+    }, [fixedContentType, entity]);
+
+    if (!placer || !contentType || !nodeId) return null;
+
+    const groupName = `node:${nodeId}`;
+    const groups = placer.state.visibilityGroups ?? [];
+    const current = groups.find((g) => g.name === groupName);
+
+    const onChange = (filterJson: string) => {
+        const others = groups.filter((g) => g.name !== groupName);
+        const next: IVisibilityGroup[] = filterJson
+            ? [...others, { name: groupName, filter: filterJson, members: [nodeId] }]
+            : others;
+        placer.dispatch({ type: 'SET_VISIBILITY_GROUPS', visibilityGroups: next });
+    };
+
+    return (
+        <Box sx={{ borderTop: 1, borderColor: 'divider', pt: 1, mt: 1 }}>
+            <Typography variant="subtitle2" sx={{ px: 0.5 }}><T>Visibility</T></Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ px: 0.5, pb: 0.5, display: 'block' }}>
+                <T>Show this element only when the condition matches. Leave empty to always show.</T>
+            </Typography>
+            <DefaultFilterSetting contentType={contentType} value={current?.filter ?? ''} onChange={onChange} />
+        </Box>
+    );
+}
+
 // ── Main Element Settings ─────────────────────────────────────────────
 
 export default function LayoutDesignerElementSettings() {
@@ -508,6 +560,7 @@ export default function LayoutDesignerElementSettings() {
             <Box key={selectedPath.join('.')} sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Chip label={`Region: ${element.id}`} size="small" color="secondary" />
                 <RegionSettings region={element} path={selectedPath} />
+                <NodeVisibilitySection nodeId={element.id} />
             </Box>
         );
     }
@@ -535,6 +588,8 @@ export default function LayoutDesignerElementSettings() {
             {elementKey === 'region' && (
                 <RegionSettings region={elementData} path={[...selectedPath, elementKey]} />
             )}
+
+            <NodeVisibilitySection nodeId={elementData.id} />
 
             <Button
                 size="small"

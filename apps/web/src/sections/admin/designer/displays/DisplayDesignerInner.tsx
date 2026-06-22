@@ -6,6 +6,7 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import { useHistory } from '../_shared/history/HistoryProvider';
 import LayoutDesigner from '../_shared/layout/LayoutDesigner';
 import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
+import { LayoutEntityProvider } from '../_shared/layout/LayoutEntityContext';
 import type { SaveAction } from '../_shared/save/DesignerSaveModal';
 import { useDesignerSave, useChange } from '../_shared/save/DesignerSave';
 import { newTempHid } from '../_shared/save/references';
@@ -254,14 +255,15 @@ export function DisplayDesignerInner({
     // layout, so a saved-only seed would re-mount the placer empty).
     const liveDisplayChange = useChange('display', String(display._hid));
 
-    const { initialElements, initialSlotAssignments } = useMemo(() => {
+    const { initialElements, initialSlotAssignments, initialVisibilityGroups } = useMemo(() => {
         const elements: PlacedField[] = [];
         const assignments: Record<string, string[]> = {};
-        const liveSlots = liveDisplayChange?.kind === 'update'
-            ? (liveDisplayChange.data as IDisplay).layouts?.[0]?.slots
+        const liveLayoutEntry = liveDisplayChange?.kind === 'update'
+            ? (liveDisplayChange.data as IDisplay).layouts?.[0]
             : undefined;
-        const slots = liveSlots ?? mainConfig?.slots;
-        if (!slots) return { initialElements: elements, initialSlotAssignments: assignments };
+        const slots = liveLayoutEntry?.slots ?? mainConfig?.slots;
+        const visibilityGroups = liveLayoutEntry?.visibilityGroups ?? mainConfig?.visibilityGroups;
+        if (!slots) return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
 
         for (const slot of slots) {
             const normalized = normalizeSlotElementRefs(slot.element);
@@ -287,7 +289,7 @@ export function DisplayDesignerInner({
             });
             (assignments[slot.slotId] ??= []).push(id);
         }
-        return { initialElements: elements, initialSlotAssignments: assignments };
+        return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
     }, [liveDisplayChange, mainConfig, fieldsByHid]);
 
     if (!chosenLayout) {
@@ -310,10 +312,12 @@ export function DisplayDesignerInner({
             previewValues={renderAsPreview ? previewValues : undefined}
             previewContentId={renderAsPreview ? previewContentId : undefined}
         />
+        <LayoutEntityProvider value={{ entityHid }}>
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
+                initialVisibilityGroups={initialVisibilityGroups}
                 renderElement={(el) => {
                     const fHid = placedFieldHid(el);
                     const schemaKey = fHid ? schemaKeyByHid[fHid] : undefined;
@@ -372,6 +376,7 @@ export function DisplayDesignerInner({
                 />
             </ElementPlacer>
         </LayoutDesigner>
+        </LayoutEntityProvider>
         </DataContextProvider>
         </DesignerModeBoundary>
     );

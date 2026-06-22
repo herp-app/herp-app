@@ -12,6 +12,7 @@ import { newTempHid } from '../_shared/save/references';
 import { useSelection } from '../_shared/SelectionContext';
 import LayoutDesigner from '../_shared/layout/LayoutDesigner';
 import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
+import { LayoutEntityProvider } from '../_shared/layout/LayoutEntityContext';
 import { FieldChip } from '../_shared/field/FieldChip';
 import { FormDesignerEditor } from './FormDesignerEditor';
 import { FormSync } from './FormSync';
@@ -363,14 +364,16 @@ export function FormDesignerInner({
 
     // Each slot mapping becomes one PlacedField; multiple slots referencing
     // the same field create independent placements.
-    const { initialElements, initialSlotAssignments } = useMemo(() => {
+    const { initialElements, initialSlotAssignments, initialVisibilityGroups } = useMemo(() => {
         const elements: PlacedField[] = [];
         const assignments: Record<string, string[]> = {};
-        const liveSlots = liveFormChange?.kind === 'update'
-            ? (liveFormChange.data as IForm).layouts?.[0]?.slots
+        const liveLayoutEntry = liveFormChange?.kind === 'update'
+            ? (liveFormChange.data as IForm).layouts?.[0]
             : undefined;
-        const slots = liveSlots ?? mainConfig?.slots;
-        if (!slots) return { initialElements: elements, initialSlotAssignments: assignments };
+        const slots = liveLayoutEntry?.slots ?? mainConfig?.slots;
+        // Structural visibility groups travel with the layout config (consumer-side).
+        const visibilityGroups = liveLayoutEntry?.visibilityGroups ?? mainConfig?.visibilityGroups;
+        if (!slots) return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
 
         for (const slot of slots) {
             // Normalize depth-1-populated `*Reference` values back to bare hid
@@ -411,7 +414,7 @@ export function FormDesignerInner({
             });
             (assignments[slot.slotId] ??= []).push(id);
         }
-        return { initialElements: elements, initialSlotAssignments: assignments };
+        return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
     }, [liveFormChange, mainConfig, fieldsByHid, embeddedByHid]);
 
     if (!chosenLayout) {
@@ -428,10 +431,12 @@ export function FormDesignerInner({
         <DesignerModeBoundary mode="input">
         <DataContextProvider contextName="formDesignerScope">
         <FormDesignerScopePublisher entityFields={liveEntityFields} />
+        <LayoutEntityProvider value={{ entityHid }}>
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
+                initialVisibilityGroups={initialVisibilityGroups}
                 renderElement={(el) => {
                     const fHid = placedFieldHid(el);
                     const eHid = placedEmbeddedHid(el);
@@ -505,6 +510,7 @@ export function FormDesignerInner({
                 />
             </ElementPlacer>
         </LayoutDesigner>
+        </LayoutEntityProvider>
         </DataContextProvider>
         </DesignerModeBoundary>
     );

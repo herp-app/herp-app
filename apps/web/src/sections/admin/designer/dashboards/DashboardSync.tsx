@@ -13,11 +13,14 @@ import { asSlotElementBlock } from '../../../../components/layout/elementUtils';
 function normalizeLoadedDashboardLayouts(dashboard: IDashboard): IValues['layouts'] {
     const layouts = (dashboard as IDashboard & { layouts?: unknown[] }).layouts ?? [];
     return layouts.map((entry) => {
-        const e = entry as { layout?: unknown; slots?: unknown[] };
+        const e = entry as { layout?: unknown; slots?: unknown[]; visibilityGroups?: unknown };
         return {
             layout: typeof e.layout === 'string'
                 ? e.layout
                 : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
+            ...(Array.isArray(e.visibilityGroups) && e.visibilityGroups.length
+                ? { visibilityGroups: e.visibilityGroups }
+                : {}),
             slots: (e.slots ?? []).map((slot) => {
                 const s = slot as { slotId?: string; element?: unknown; widget?: unknown; condition?: unknown };
                 const element = normalizeElement(s.element);
@@ -116,14 +119,19 @@ export function DashboardSync({
         return out;
     }, [placer.state.slotAssignments, placer.state.elements]);
 
+    const visibilityGroups = useMemo(
+        () => placer.state.visibilityGroups ?? [],
+        [placer.state.visibilityGroups],
+    );
+
     const expectedDashboardData = useMemo<IValues>(() => {
         return {
             ...dashboard,
             layouts: chosenLayoutHid
-                ? [{ layout: chosenLayoutHid, slots }]
+                ? [{ layout: chosenLayoutHid, slots, ...(visibilityGroups.length ? { visibilityGroups } : {}) }]
                 : [],
         } as unknown as IValues;
-    }, [dashboard, chosenLayoutHid, slots]);
+    }, [dashboard, chosenLayoutHid, slots, visibilityGroups]);
 
     useEffect(() => {
         const current: IValues = dashboardChange?.kind === 'update'
@@ -131,7 +139,7 @@ export function DashboardSync({
             : ({
                 ...dashboard,
                 layouts: chosenLayoutHid
-                    ? [{ layout: chosenLayoutHid, slots }]
+                    ? [{ layout: chosenLayoutHid, slots, ...(visibilityGroups.length ? { visibilityGroups } : {}) }]
                     : [],
             } as unknown as IValues);
         if (isEqual(current, expectedDashboardData)) {
@@ -151,7 +159,7 @@ export function DashboardSync({
             type: 'dashboard',
             op: { kind: 'update', hid: dashboardHid, data: expectedDashboardData },
         });
-    }, [expectedDashboardData, dashboardChange, dashboard, dashboardHid, chosenLayoutHid, slots, pushChange]);
+    }, [expectedDashboardData, dashboardChange, dashboard, dashboardHid, chosenLayoutHid, slots, visibilityGroups, pushChange]);
 
     return null;
 }

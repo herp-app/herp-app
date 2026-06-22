@@ -7,6 +7,7 @@ import { useMemo } from 'react';
 import Icon from '../../ui/Icon';
 import useDataContextResolver from '../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../utils/HtmlComment';
+import { t } from '../translation/Translation';
 
 const BadgeCard = styled(Card)(() => ({
     backgroundColor: 'inherit',
@@ -68,7 +69,7 @@ export default function LayoutBadge({ badge }: { badge: IElementBadgeVariant }) 
     const hex = resolveColorToHex(badge.color, theme.palette);
     const chip = (
         <Chip
-            label={text}
+            label={t(text)}
             size="small"
             icon={badge.icon ? <Icon>{badge.icon}</Icon> : undefined}
             sx={hex ? {

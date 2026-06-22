@@ -15,11 +15,14 @@ import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
     const layouts = (display as IDisplay & { layouts?: unknown[] }).layouts ?? [];
     return layouts.map((entry) => {
-        const e = entry as { layout?: unknown; slots?: unknown[] };
+        const e = entry as { layout?: unknown; slots?: unknown[]; visibilityGroups?: unknown };
         return {
             layout: typeof e.layout === 'string'
                 ? e.layout
                 : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
+            ...(Array.isArray(e.visibilityGroups) && e.visibilityGroups.length
+                ? { visibilityGroups: e.visibilityGroups }
+                : {}),
             slots: (e.slots ?? []).map((slot) => {
                 const s = slot as { slotId?: string; element?: unknown; widget?: unknown; condition?: unknown };
                 const element = normalizeSlotElementRefs(s.element as ILayoutSlotElement | undefined);
@@ -89,15 +92,20 @@ export function DisplaySync({
         return out;
     }, [placer.state.slotAssignments, placer.state.elements]);
 
+    const visibilityGroups = useMemo(
+        () => placer.state.visibilityGroups ?? [],
+        [placer.state.visibilityGroups],
+    );
+
     const expectedDisplayData = useMemo<IValues>(() => {
         return {
             ...display,
             entity: entityHid,
             layouts: chosenLayoutHid
-                ? [{ layout: chosenLayoutHid, slots }]
+                ? [{ layout: chosenLayoutHid, slots, ...(visibilityGroups.length ? { visibilityGroups } : {}) }]
                 : [],
         } as unknown as IValues;
-    }, [display, entityHid, chosenLayoutHid, slots]);
+    }, [display, entityHid, chosenLayoutHid, slots, visibilityGroups]);
 
     useEffect(() => {
         const current: IValues = displayChange?.kind === 'update'
@@ -106,7 +114,7 @@ export function DisplaySync({
                 ...display,
                 entity: entityHid,
                 layouts: chosenLayoutHid
-                    ? [{ layout: chosenLayoutHid, slots }]
+                    ? [{ layout: chosenLayoutHid, slots, ...(visibilityGroups.length ? { visibilityGroups } : {}) }]
                     : [],
             } as unknown as IValues);
         if (isEqual(current, expectedDisplayData)) {
@@ -131,7 +139,7 @@ export function DisplaySync({
             type: 'display',
             op: { kind: 'update', hid: displayHid, data: expectedDisplayData },
         });
-    }, [expectedDisplayData, displayChange, display, baseline, displayHid, entityHid, chosenLayoutHid, slots, pushChange]);
+    }, [expectedDisplayData, displayChange, display, baseline, displayHid, entityHid, chosenLayoutHid, slots, visibilityGroups, pushChange]);
 
     return null;
 }

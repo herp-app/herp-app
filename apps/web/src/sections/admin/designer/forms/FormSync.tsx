@@ -17,11 +17,16 @@ import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 function normalizeLoadedFormLayouts(form: IForm): IValues['layouts'] {
     const layouts = (form as IForm & { layouts?: unknown[] }).layouts ?? [];
     return layouts.map((entry) => {
-        const e = entry as { layout?: unknown; slots?: unknown[] };
+        const e = entry as { layout?: unknown; slots?: unknown[]; visibilityGroups?: unknown };
         return {
             layout: typeof e.layout === 'string'
                 ? e.layout
                 : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
+            // Structural visibility groups round-trip as-is (filters are JSON
+            // strings; members are plain id strings).
+            ...(Array.isArray(e.visibilityGroups) && e.visibilityGroups.length
+                ? { visibilityGroups: e.visibilityGroups }
+                : {}),
             slots: (e.slots ?? []).map((slot) => {
                 const s = slot as { slotId?: string; element?: unknown; widget?: unknown; condition?: unknown };
                 // Backend populates `element` to depth 1 — could be an embedded
@@ -105,15 +110,20 @@ export function FormSync({
         return out;
     }, [placer.state.slotAssignments, placer.state.elements]);
 
+    const visibilityGroups = useMemo(
+        () => placer.state.visibilityGroups ?? [],
+        [placer.state.visibilityGroups],
+    );
+
     const expectedFormData = useMemo<IValues>(() => {
         return {
             ...form,
             entity: entityHid,
             layouts: chosenLayoutHid
-                ? [{ layout: chosenLayoutHid, slots }]
+                ? [{ layout: chosenLayoutHid, slots, ...(visibilityGroups.length ? { visibilityGroups } : {}) }]
                 : [],
         } as unknown as IValues;
-    }, [form, entityHid, chosenLayoutHid, slots]);
+    }, [form, entityHid, chosenLayoutHid, slots, visibilityGroups]);
 
     useEffect(() => {
         const current: IValues = formChange?.kind === 'update'
@@ -122,7 +132,7 @@ export function FormSync({
                 ...form,
                 entity: entityHid,
                 layouts: chosenLayoutHid
-                    ? [{ layout: chosenLayoutHid, slots }]
+                    ? [{ layout: chosenLayoutHid, slots, ...(visibilityGroups.length ? { visibilityGroups } : {}) }]
                     : [],
             } as unknown as IValues);
         // Skip if the snapshot we'd push is already what's pending — without
@@ -158,7 +168,7 @@ export function FormSync({
             type: 'form',
             op: { kind: 'update', hid: formHid, data: expectedFormData },
         });
-    }, [expectedFormData, formChange, form, baseline, formHid, entityHid, chosenLayoutHid, slots, pushChange]);
+    }, [expectedFormData, formChange, form, baseline, formHid, entityHid, chosenLayoutHid, slots, visibilityGroups, pushChange]);
 
     return null;
 }

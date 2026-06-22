@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useHistory } from '../_shared/history/HistoryProvider';
 import LayoutDesigner from '../_shared/layout/LayoutDesigner';
+import { LayoutEntityProvider } from '../_shared/layout/LayoutEntityContext';
 import ElementPlacer, { type ElementPlacerAction } from '../_shared/layout/ElementPlacer';
 import type { SaveAction } from '../_shared/save/DesignerSaveModal';
 import { useDesignerSave } from '../_shared/save/DesignerSave';
@@ -188,10 +189,11 @@ export function DashboardDesignerInner({
         }
     }, []);
 
-    const { initialElements, initialSlotAssignments } = useMemo(() => {
+    const { initialElements, initialSlotAssignments, initialVisibilityGroups } = useMemo(() => {
         const elements: PlacedField[] = [];
         const assignments: Record<string, string[]> = {};
-        if (!mainConfig?.slots) return { initialElements: elements, initialSlotAssignments: assignments };
+        const visibilityGroups = mainConfig?.visibilityGroups;
+        if (!mainConfig?.slots) return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
 
         let counter = 0;
         for (const slot of mainConfig.slots) {
@@ -214,7 +216,7 @@ export function DashboardDesignerInner({
             });
             (assignments[slot.slotId] ??= []).push(id);
         }
-        return { initialElements: elements, initialSlotAssignments: assignments };
+        return { initialElements: elements, initialSlotAssignments: assignments, initialVisibilityGroups: visibilityGroups };
     }, [mainConfig]);
 
     if (!chosenLayout) {
@@ -230,10 +232,12 @@ export function DashboardDesignerInner({
     return (
         <DesignerModeBoundary mode="display">
         <DataContextProvider contextName="dashboardDesignerScope">
+        <LayoutEntityProvider value={{ contentType: 'Content__system__users' }}>
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>
                 initialElements={initialElements}
                 initialSlotAssignments={initialSlotAssignments}
+                initialVisibilityGroups={initialVisibilityGroups}
                 renderElement={(el) => {
                     // Dashboard placements are always standalone variants —
                     // FieldChip's `field`/`previewValue` props stay undefined
@@ -276,6 +280,7 @@ export function DashboardDesignerInner({
                 />
             </ElementPlacer>
         </LayoutDesigner>
+        </LayoutEntityProvider>
         </DataContextProvider>
         </DesignerModeBoundary>
     );
