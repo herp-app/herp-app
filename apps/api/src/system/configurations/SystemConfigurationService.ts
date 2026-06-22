@@ -376,8 +376,8 @@ class SystemConfigurationService {
                 _hid: "Menu.6058c25d2b7824c9382005c7",
                 type: "menu",
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                name: "Primary",
-                label: "Primary Menu",
+                name: "Home",
+                label: "Home",
                 action: {
                     link: "Entity.60225caf44a0b4492923d4f3",
                 }
