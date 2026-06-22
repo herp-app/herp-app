@@ -1,6 +1,7 @@
 import type { IField, IFieldWidget } from 'herp-types';
-import { Box, Chip, Typography } from '@mui/material';
+import { Box, Chip, Tooltip, Typography } from '@mui/material';
 import WebIcon from '@mui/icons-material/Web';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from './useResolved';
 import { useLayoutDesignerDispatch } from '../../layouts/LayoutDesignerContext';
@@ -65,9 +66,10 @@ export function FieldChip({
         });
     };
 
+    let inner: React.ReactNode = null;
     if (kind === 'embeddedLayout') {
         const embeddedHid = placedEmbeddedHid(placement);
-        return (
+        inner = (
             <Box
                 onClick={(e) => { e.stopPropagation(); selectPlacement(); }}
                 sx={{
@@ -86,10 +88,8 @@ export function FieldChip({
                 <Typography variant="caption" sx={{ color: 'text.disabled' }}>embedded</Typography>
             </Box>
         );
-    }
-
-    if (isStandaloneKind(kind)) {
-        return (
+    } else if (isStandaloneKind(kind)) {
+        inner = (
             <StandaloneVariantChip
                 placement={placement}
                 kind={kind}
@@ -97,10 +97,8 @@ export function FieldChip({
                 onClick={selectPlacement}
             />
         );
-    }
-
-    if (kind === 'field') {
-        return (
+    } else if (kind === 'field') {
+        inner = (
             <FieldVariantChip
                 placement={placement}
                 loadedField={loadedField}
@@ -110,10 +108,29 @@ export function FieldChip({
                 onClick={selectPlacement}
             />
         );
+    } else {
+        // Unknown / empty variant — drop silently.
+        return null;
     }
 
-    // Unknown / empty variant — drop silently.
-    return null;
+    // Conditional-visibility affordance: a placement gated by an inline
+    // condition is still shown in the designer canvas (for editing), so flag it
+    // — otherwise a hidden-in-preview element looks like a bug.
+    if (!placement.condition?.filter) return <>{inner}</>;
+    return (
+        <Box sx={{ position: 'relative' }}>
+            {inner}
+            <Tooltip title="Conditional visibility" placement="top" arrow>
+                <VisibilityOutlinedIcon
+                    sx={{
+                        position: 'absolute', top: 2, right: 2, fontSize: 13,
+                        color: 'warning.main', bgcolor: 'background.paper',
+                        borderRadius: '50%', p: '1px', pointerEvents: 'none',
+                    }}
+                />
+            </Tooltip>
+        </Box>
+    );
 }
 
 /** Field-variant render path. Owns the field-fetch + widget-resolve hooks so

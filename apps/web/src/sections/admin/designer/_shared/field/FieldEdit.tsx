@@ -8,6 +8,7 @@ import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import { useResolvedField, useResolvedWidget } from './useResolved';
+import { PlacementVisibilitySection } from '../layout/PlacementVisibilitySection';
 import { useFieldUpdater } from './useFieldUpdater';
 import { LayoutFieldsetRaw } from '../../../../../components/layout/components/LayoutFieldset';
 import { FieldEditContext, InputWidgetChooserButton, DisplayWidgetChooserButton } from '../widget/WidgetChooserButton';
@@ -433,6 +434,9 @@ export default function FieldEdit({
                     // shows pre-save tempHids and renders as "Default").
                     key={`${hid}::${field.fieldType}::${saveVersion}`}
                 />
+                {/* Per-placement visibility (field placements) — gates this
+                    placement; mirrors the standalone-element Visibility section. */}
+                <PlacementVisibilitySection placementId={placementId} />
             </FieldEditContext.Provider>
         </Box>
     );
