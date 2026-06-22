@@ -21,7 +21,7 @@ function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
                 ? e.layout
                 : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
             slots: (e.slots ?? []).map((slot) => {
-                const s = slot as { slotId?: string; element?: unknown; widget?: unknown };
+                const s = slot as { slotId?: string; element?: unknown; widget?: unknown; condition?: unknown };
                 const element = normalizeSlotElementRefs(s.element as ILayoutSlotElement | undefined);
                 const widget = s.widget
                     ? (typeof s.widget === 'string'
@@ -32,6 +32,7 @@ function normalizeLoadedDisplayLayouts(display: IDisplay): IValues['layouts'] {
                     slotId: s.slotId ?? '',
                     element,
                     ...(widget ? { widget } : {}),
+                    ...(s.condition ? { condition: s.condition } : {}),
                 };
             }),
         };
@@ -81,6 +82,7 @@ export function DisplaySync({
                     slotId,
                     element: el.element,
                     ...(el.widget ? { widget: el.widget } : {}),
+                    ...(el.condition ? { condition: el.condition } : {}),
                 });
             }
         }

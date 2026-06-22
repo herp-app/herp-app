@@ -396,6 +396,10 @@ export function FormDesignerInner({
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
 
+            // Per-placement visibility condition (plain document, JSON-string
+            // filter) — carry it so the designer round-trip doesn't drop it.
+            const condition = (slot as { condition?: unknown }).condition;
+
             const id = newPlacementId();
             elements.push({
                 id,
@@ -403,6 +407,7 @@ export function FormDesignerInner({
                 ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label ?? embedded?.label,
                 ...(widgetHid ? { widget: widgetHid } : {}),
+                ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }

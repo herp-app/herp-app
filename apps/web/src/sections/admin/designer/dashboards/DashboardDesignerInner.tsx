@@ -204,11 +204,13 @@ export function DashboardDesignerInner({
                 : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
+            const condition = (slot as { condition?: unknown }).condition;
             const id = `placed-${++counter}`;
             elements.push({
                 id,
                 element: normalized,
                 ...(widgetHid ? { widget: widgetHid } : {}),
+                ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }

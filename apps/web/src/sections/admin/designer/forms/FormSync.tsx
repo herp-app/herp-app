@@ -23,7 +23,7 @@ function normalizeLoadedFormLayouts(form: IForm): IValues['layouts'] {
                 ? e.layout
                 : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
             slots: (e.slots ?? []).map((slot) => {
-                const s = slot as { slotId?: string; element?: unknown; widget?: unknown };
+                const s = slot as { slotId?: string; element?: unknown; widget?: unknown; condition?: unknown };
                 // Backend populates `element` to depth 1 — could be an embedded
                 // Block (`{ field: { fieldReference: { _hid, ... } } }`) or the
                 // legacy string. `asSlotElementBlock` collapses both into the
@@ -39,6 +39,9 @@ function normalizeLoadedFormLayouts(form: IForm): IValues['layouts'] {
                     slotId: s.slotId ?? '',
                     element,
                     ...(widget ? { widget } : {}),
+                    // Per-placement visibility condition is a plain document
+                    // (filter is a JSON string) — pass through unchanged.
+                    ...(s.condition ? { condition: s.condition } : {}),
                 };
             }),
         };
@@ -95,6 +98,7 @@ export function FormSync({
                     slotId,
                     element: el.element,
                     ...(el.widget ? { widget: el.widget } : {}),
+                    ...(el.condition ? { condition: el.condition } : {}),
                 });
             }
         }

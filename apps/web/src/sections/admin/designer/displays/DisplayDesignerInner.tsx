@@ -275,6 +275,7 @@ export function DisplayDesignerInner({
                 : widgetRef && typeof widgetRef === 'object' && '_hid' in widgetRef
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
+            const condition = (slot as { condition?: unknown }).condition;
             const id = newPlacementId();
             elements.push({
                 id,
@@ -282,6 +283,7 @@ export function DisplayDesignerInner({
                 ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label,
                 ...(widgetHid ? { widget: widgetHid } : {}),
+                ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }

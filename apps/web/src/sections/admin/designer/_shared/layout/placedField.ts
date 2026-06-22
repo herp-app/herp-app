@@ -1,4 +1,4 @@
-import type { HerpId, ILayoutSlotElement, LayoutSlotElementVariantKey } from 'herp-types';
+import type { HerpId, ILayoutCondition, ILayoutSlotElement, LayoutSlotElementVariantKey } from 'herp-types';
 import { slotElementVariantKey } from 'herp-types';
 import type { IPlacedElement } from './ElementPlacer';
 import { getHid } from '../../../../../utils/helper';
@@ -27,6 +27,9 @@ export interface PlacedField extends IPlacedElement {
      *  after the `for` removal — see `notes/WIDGET_OVERRIDES_MIGRATION.md`).
      *  Only meaningful when `element.field` is set. */
     widget?: string;
+    /** Per-placement inline visibility condition. Identical to
+     *  `slot.condition` on the wire (see notes/LAYOUT_CONDITIONS_PLAN.md). */
+    condition?: ILayoutCondition;
 }
 
 export interface EmbeddedLayout {

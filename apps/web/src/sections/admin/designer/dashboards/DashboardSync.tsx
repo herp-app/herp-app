@@ -19,7 +19,7 @@ function normalizeLoadedDashboardLayouts(dashboard: IDashboard): IValues['layout
                 ? e.layout
                 : (e.layout ? getHid(e.layout as Parameters<typeof getHid>[0]) : ''),
             slots: (e.slots ?? []).map((slot) => {
-                const s = slot as { slotId?: string; element?: unknown; widget?: unknown };
+                const s = slot as { slotId?: string; element?: unknown; widget?: unknown; condition?: unknown };
                 const element = normalizeElement(s.element);
                 const widget = s.widget
                     ? (typeof s.widget === 'string'
@@ -30,6 +30,7 @@ function normalizeLoadedDashboardLayouts(dashboard: IDashboard): IValues['layout
                     slotId: s.slotId ?? '',
                     element,
                     ...(widget ? { widget } : {}),
+                    ...(s.condition ? { condition: s.condition } : {}),
                 };
             }),
         };
@@ -108,6 +109,7 @@ export function DashboardSync({
                     slotId,
                     element: el.element,
                     ...(el.widget ? { widget: el.widget } : {}),
+                    ...(el.condition ? { condition: el.condition } : {}),
                 });
             }
         }
