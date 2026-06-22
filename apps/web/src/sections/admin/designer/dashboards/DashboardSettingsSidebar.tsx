@@ -6,6 +6,7 @@ import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import useConfiguration from '../../../../utils/useConfiguration';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
+import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
 
 const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description'] as const;
 
@@ -51,6 +52,7 @@ export default function DashboardSettingsSidebar({ metadata, onMetadataChange }:
                 onChange={onMetadataChange}
                 actionRef={formActionRef}
             />
+            <VisibilityGroupsPanel />
         </Box>
     );
 }

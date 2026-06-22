@@ -9,6 +9,7 @@ import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfig
 import { HeaderTitleSetting } from '../_shared/HeaderTitleSetting';
 import { useConfigMenu } from '../_shared/useConfigMenu';
 import { FormActionsList } from './FormActionsList';
+import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
 
 /**
  * Right-sidebar panel that lets the user edit form-level metadata
@@ -106,6 +107,7 @@ export default function FormSettingsSidebar({
                 parentMenuHid={parentMenuHid}
                 allMenus={allMenus}
             />
+            <VisibilityGroupsPanel />
         </Box>
     );
 }

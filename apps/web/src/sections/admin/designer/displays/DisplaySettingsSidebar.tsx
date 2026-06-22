@@ -9,6 +9,7 @@ import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfig
 import { HeaderTitleSetting } from '../_shared/HeaderTitleSetting';
 import { useConfigMenu } from '../_shared/useConfigMenu';
 import { ActionsList } from '../views/viewSidebar/ActionsList';
+import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
 
 /**
  * Display-level metadata editor — mirrors `FormSettingsSidebar`. Edits
@@ -86,6 +87,7 @@ export default function DisplaySettingsSidebar({
                     suggestedActionKind="edit"
                 />
             </Box>
+            <VisibilityGroupsPanel />
         </Box>
     );
 }

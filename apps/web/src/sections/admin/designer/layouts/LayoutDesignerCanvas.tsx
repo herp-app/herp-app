@@ -1,7 +1,8 @@
 import type { ILayoutRegion, ILayoutElement, LayoutGridSpan } from 'herp-types';
 import React, { createContext, useCallback, useContext, useRef } from 'react';
-import { Box, Typography } from '@mui/material';
+import { Box, Tooltip, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
 import { getGap } from '../../../../components/layout/layoutUtils';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
@@ -23,6 +24,7 @@ import {
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { LayoutWrapperRaw } from '../../../../components/layout/LayoutWrapper';
 import { useSelectionOptional } from '../_shared/SelectionContext';
+import { useElementPlacerStateOptional } from '../_shared/layout/ElementPlacer';
 import { LayoutTabsRaw } from '../../../../components/layout/components/LayoutTabs';
 import LayoutFixToTop from '../../../../components/layout/components/LayoutFixToTop';
 import _ from 'lodash';
@@ -342,6 +344,12 @@ function CanvasElement({ element, path, index }: {
     const prefix = useContext(CanvasIdPrefixContext);
     const isSelected = selectedPath && _.isEqual(selectedPath, path);
 
+    // Structural conditional-visibility affordance: flag a node that a
+    // visibility group gates (member = node id) so it's clear it's conditional.
+    const placer = useElementPlacerStateOptional();
+    const isConditional = !!data?.id
+        && !!placer?.state.visibilityGroups?.some((g) => g.members?.includes(data.id));
+
     const { attributes, listeners, setNodeRef: setDragRef, isDragging } = useDraggable({
         id: `${prefix}canvas:${path.join('.')}`,
         data: { type: 'canvas-element', path, elementKey: key },
@@ -484,6 +492,11 @@ function CanvasElement({ element, path, index }: {
                         <Typography variant="caption" sx={{ color: 'text.secondary' }}>
                             {data.id} ({data.layout}{data.layout === 'grid' && data.columns ? ` ${data.columns.map((c: any) => c.span).join('-')}` : ''})
                         </Typography>
+                    )}
+                    {isConditional && (
+                        <Tooltip title="Conditional visibility" placement="top" arrow>
+                            <VisibilityOutlinedIcon sx={{ fontSize: 13, color: 'warning.main', ml: 'auto' }} />
+                        </Tooltip>
                     )}
                 </Box>
             )}
