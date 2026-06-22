@@ -5,101 +5,158 @@ import { eachFieldDeep } from "../schemas/SchemaUtils.js";
 import Filter from "./Filter.js";
 import { getFiltersForField } from "./FilterUtils.js";
 
+const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+
+/** Full-text pseudo-field, only meaningful at the top level of a filter. */
+const TEXT_FIELD: ISchema[string] = {
+    type: "field",
+    fieldType: "document",
+    name: "$text",
+    label: "Fulltext",
+    bundle: BUNDLE,
+    optional: true,
+    fields: {
+        $search: { type: "field", fieldType: "string", bundle: BUNDLE, name: "search", label: "Search", optional: true },
+        $language: { type: "field", fieldType: "string", bundle: BUNDLE, name: "language", label: "Language", description: "ISO 639-1 (Two letter codes)", optional: true },
+        $caseSensitive: { type: "field", fieldType: "boolean", bundle: BUNDLE, name: "caseSensetive", label: "Case Sensetive", optional: true },
+        $diacriticSensitive: { type: "field", fieldType: "boolean", bundle: BUNDLE, name: "diacriticSensetive", label: "Diacritic Sensetive", optional: true },
+    },
+} as ISchema[string];
+
+/**
+ * Logical-operator nesting depth present in a filter's `fields` payload.
+ * `{}` → 0, `{$or:[{a},{b}]}` → 1, `{$or:[{$and:[…]}]}` → 2, … Used to grow the
+ * schema just deep enough to validate the incoming filter (see {@link FilterSchema.build}).
+ */
+function logicalDepth(fields: unknown): number {
+    if (!fields || typeof fields !== "object") {
+        return 0;
+    }
+    let max = 0;
+    for (const key of ["$or", "$and"] as const) {
+        const branches = (fields as Record<string, unknown>)[key];
+        if (Array.isArray(branches)) {
+            for (const branch of branches) {
+                max = Math.max(max, 1 + logicalDepth(branch));
+            }
+        }
+    }
+    return max;
+}
+
 
 class FilterSchema extends Schema {
+
+    /** Per-field-path filter sub-schemas derived from the content schema (e.g.
+     *  `responsible` → `{ $eq, $in, $exists }`). Reused both at the top level and
+     *  inside every `$or`/`$and` branch document. */
+    private readonly _fieldFilters: ISchema = {};
+    /** Logical-operator nesting depth the loaded schema currently supports.
+     *  Grows additively as deeper filters are seen (a deeper schema is a
+     *  superset, so it never needs to shrink). */
+    private _loadedDepth = -1;
 
     constructor(contentSchema: Schema) {
         super("Filter" + contentSchema.name);
 
-        // go through every field of given schema to generate a filter schema
-        let filterSchemaToLoad: ISchema = {};
-        eachFieldDeep(contentSchema, (path, fieldName, field, schemaPath) => {
+        // go through every field of the given schema to generate per-field filters
+        eachFieldDeep(contentSchema, (path, fieldName, field) => {
             // filtering keyValue fields is not supported right now -> needs implementation
             if (field.fieldType === "keyValue") {
                 return;
             }
 
-            // After the Hid-string refactor, primitive hid strings flow
-            // through eachFieldDeep where IField objects are expected; skip
-            // those non-Field entries instead of trying to build filters
-            // for them (the old branch matched ReferenceValue instances
-            // for the same purpose).
+            // After the Hid-string refactor, primitive hid strings flow through
+            // eachFieldDeep where IField objects are expected; skip those non-Field
+            // entries instead of trying to build filters for them.
             if (typeof field === "string" || !field || typeof (field as IField).fieldType !== "string") {
                 return;
             }
 
-            let fieldFilters = getFiltersForField(field);
-
-            filterSchemaToLoad[path.join(".")] = {
+            this._fieldFilters[path.join(".")] = {
                 type: "field",
                 fieldType: "document",
                 name: field.name,
                 label: field.label,
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                bundle: BUNDLE,
                 optional: true,
-                fields: fieldFilters,
+                fields: getFiltersForField(field),
             };
         });
-        
+
+        // Start with no logical operators; build() grows the schema to match the
+        // actual `$or`/`$and` nesting in the incoming filter.
+        this._loadFields(0);
+    }
+
+    /**
+     * Field map for a filter document at the given logical-operator depth:
+     * every per-field filter plus — while `depth >= 1` — `$or` / `$and`, each an
+     * array of nested filter documents one level shallower. This is what makes
+     * arbitrarily nested `$or`/`$and` validate (and reference values inside them
+     * convert to mongo ids, since both are schema-driven).
+     */
+    private _branchFields(depth: number): ISchema {
+        const fields: ISchema = { ...this._fieldFilters };
+        if (depth >= 1) {
+            fields["$or"] = this._logicalField("$or", depth);
+            fields["$and"] = this._logicalField("$and", depth);
+        }
+        return fields;
+    }
+
+    /** A `$or` / `$and` field: an array of filter-document branches at `depth - 1`. */
+    private _logicalField(name: "$or" | "$and", depth: number): ISchema[string] {
+        return {
+            type: "field",
+            fieldType: "multiple",
+            bundle: BUNDLE,
+            name,
+            label: name,
+            optional: true,
+            items: {
+                type: "field",
+                fieldType: "document",
+                bundle: BUNDLE,
+                name: "branch",
+                label: "Branch",
+                optional: true,
+                fields: this._branchFields(depth - 1),
+            },
+        } as ISchema[string];
+    }
+
+    /** (Re)load the top-level `fields` document for the given logical depth. */
+    private _loadFields(depth: number): void {
         this.load({
             fields: {
                 type: "field",
                 fieldType: "document",
                 name: "fields",
                 label: "Fields",
-                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                bundle: BUNDLE,
                 fields: {
-                    ...filterSchemaToLoad,
-                    "$text": {
-                        type: "field",
-                        fieldType: "document",
-                        name: "$text",
-                        label: "Fulltext",
-                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                        optional: true,
-                        fields: {
-                            $search: {
-                                type: "field",
-                                fieldType: "string",
-                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: "search",
-                                label: "Search",
-                                optional: true,
-                            },
-                            $language: {
-                                type: "field",
-                                fieldType: "string",
-                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: "language",
-                                label: "Language",
-                                description: "ISO 639-1 (Two letter codes)",
-                                optional: true,
-                            },
-                            $caseSensitive: {
-                                type: "field",
-                                fieldType: "boolean",
-                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: "caseSensetive",
-                                label: "Case Sensetive",
-                                optional: true,
-                            },
-                            $diacriticSensitive: {
-                                type: "field",
-                                fieldType: "boolean",
-                                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                                name: "diacriticSensetive",
-                                label: "Diacritic Sensetive",
-                                optional: true,
-                            },
-                        }
-                    },
+                    ...this._branchFields(depth),
+                    $text: TEXT_FIELD,
                 },
-            }
+            },
         });
+        this._loadedDepth = depth;
     }
 
 
     build(data: IFilter, dataBeforeUpdate?: IFilter): Filter {
+        // Grow the schema to whatever `$or`/`$and` nesting the payload needs.
+        // Cached per content type by FilterService, so this is additive across
+        // requests and only re-loads when a deeper filter is first seen.
+        const depth = Math.max(
+            logicalDepth(data?.fields),
+            logicalDepth(dataBeforeUpdate?.fields),
+        );
+        if (depth > this._loadedDepth) {
+            this._loadFields(depth);
+        }
+
         let filterValues = super.build(data, dataBeforeUpdate);
 
         // Alter fulltext search

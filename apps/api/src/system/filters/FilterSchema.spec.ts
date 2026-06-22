@@ -54,5 +54,35 @@ describe("Testing FilterSchema", () => {
         expect(filterSchema.build(filterToBuild).cloneValues()).toEqual(filterToBuild);
     });
 
+    it("preserves flat and nested $or / $and logical operators", async () => {
+
+        const schema = new Schema("Test").load({
+            title: ConfigurationGenerator.fields.fieldString(),
+            enum: ConfigurationGenerator.fields.fieldEnumeration(),
+            bol: ConfigurationGenerator.fields.fieldBoolean(),
+        });
+
+        const filterSchema = new FilterSchema(schema);
+
+        // flat $or — the case that previously got stripped and matched everything
+        const orFilter = { fields: { $or: [
+            { title: { $eq: "A" } },
+            { bol: { $eq: true } },
+        ] } };
+        expect(() => filterSchema.build(orFilter)).not.toThrow();
+        expect(filterSchema.build(orFilter).cloneValues()).toEqual(orFilter);
+
+        // nested $or → $and
+        const nested = { fields: { $or: [
+            { $and: [
+                { title: { $eq: "A" } },
+                { enum: { $in: ["one"] } },
+            ] },
+            { bol: { $eq: true } },
+        ] } };
+        expect(() => filterSchema.build(nested)).not.toThrow();
+        expect(filterSchema.build(nested).cloneValues()).toEqual(nested);
+    });
+
 
 });
