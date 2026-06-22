@@ -7,8 +7,9 @@ import { getTabAction, getTabContentId, getTabMenuHid } from "./ITab";
 import { DataContextProvider, useDataContextSet, useDataContext, useDataContextClear } from "../dataContext/DataContext";
 import { resolveContextDetailed } from "../dataContext/useDataContextResolver";
 import Routing from "../Routing";
-import type { IMenuAction, ISchema } from "herp-types";
+import type { IMenuAction, ISchema, IValues } from "herp-types";
 import generateTemporaryHid from "../../utils/generateTemporaryHid";
+import { getLabel } from "../../utils/helper";
 import type { ITab } from "./ITab";
 import { SectionPortalProvider } from "../../ui/section/SectionPortalContext";
 import { useAtomValue } from "jotai";
@@ -76,6 +77,33 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
     useEffect(() => {
         const menu = menus.find(m => m._hid === menuHid);
         if (!menu?.tabLabel) {
+            const entryKey = `${menuHid}:${contentId}:${tab.navStack.length}`;
+
+            // No tabLabel expression. When the menu has no static label either,
+            // derive a title from the open record in context (contentValues, or
+            // the edit form's formValues) so a record tab reads e.g.
+            // "Order #1234" instead of the generic "Tab". Locked once resolved
+            // per nav entry — like the expression path — so it doesn't re-fire
+            // on every keystroke. NOT run through t(): the title is user data,
+            // not a UI string, and must not leak into the untranslated file.
+            if (!menu?.label) {
+                if (lockedEntryRef.current === entryKey) return;
+                const record = (contextData.data?.contentValues?.values
+                    ?? contextData.data?.formValues?.values) as IValues | undefined;
+                const contentLabel = record ? getLabel(record) : "";
+                if (contentLabel) {
+                    lockedEntryRef.current = entryKey;
+                    if (contentLabel !== tab.label) {
+                        dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: contentLabel });
+                    }
+                }
+                // Else the record is still loading — keep any existing label and
+                // retry on the next contextData change (no clear → no "Tab" flash).
+                return;
+            }
+
+            // Menu carries a static label (TabBar will use it) — drop any stale
+            // derived label so menu.label / "Tab" applies.
             if (tab.label) {
                 dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: "" });
             }
@@ -90,14 +118,23 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
             const result = resolveContextDetailed({ _hid: "", _label: menu.tabLabel }, contextData);
             const label = String(result.resolved._label ?? "");
             if (label) {
+                // Only run a *static* tabLabel through t() — that's a UI string
+                // meant for translation. A tabLabel containing an expression
+                // (`{{…}}`) resolves to user data (e.g. "{{formValues.number}}"
+                // → "Order 1234"); translation pills inside it are already
+                // handled during resolveContextDetailed, so a second t() here
+                // would only push the resolved data value into the untranslated
+                // file. Detect expressions by the `{{` delimiter.
+                const isExpression = menu.tabLabel.includes("{{");
+                const nextLabel = isExpression ? label : t(label);
                 // Only lock once we have a real (non-fallback) resolution.
                 // Otherwise the first render — when context sources like formValues
                 // aren't populated yet — would lock the fallback in place forever.
                 if (!result.usedFallback) {
                     lockedEntryRef.current = entryKey;
                 }
-                if (label !== tab.label) {
-                    dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: t(label) });
+                if (nextLabel !== tab.label) {
+                    dispatch({ type: "TAB_SET_LABEL", tabId: tab.id, label: nextLabel });
                 }
             }
         } catch {

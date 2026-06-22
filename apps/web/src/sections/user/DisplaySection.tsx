@@ -1,9 +1,9 @@
-import type { IDataContextState, IDisplay, IValues } from "herp-types";
+import type { IDataContextState, IDisplay, ISchema, IValues } from "herp-types";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
 import { useT } from "../../components/translation/Translation";
-import { useDataContextById } from "../../app/dataContext/DataContext";
+import { useDataContextById, useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext";
 import { resolveContextDetailed } from "../../app/dataContext/useDataContextResolver";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
@@ -11,7 +11,7 @@ import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguratio
 import Display from "../../components/displays/Display";
 import HeaderActions from "../../components/menus/HeaderActions";
 import { Alert, AlertTitle } from "@mui/material";
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 
 type Props = {
     display: {
@@ -84,15 +84,43 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                 {(!configuration || !loadedValues) && <LoadingConfiguration />}
 
                 {configuration && loadedValues && (
-                    <Display
-                        schema={configuration.entity.fields}
-                        values={loadedValues}
-                        layouts={configuration.layouts}
-                    />
+                    <>
+                        <SectionContentValuesPublisher
+                            values={loadedValues as IValues}
+                            schema={configuration.entity.fields}
+                        />
+                        <Display
+                            schema={configuration.entity.fields}
+                            values={loadedValues}
+                            layouts={configuration.layouts}
+                        />
+                    </>
                 )}
             </SectionContent>
         </Section>
     );
+}
+
+/**
+ * Publishes the loaded record as `contentValues` into the *section-level*
+ * (tab) DataContext — mirroring how FormSection publishes `formValues`.
+ *
+ * The nested <Display> publishes its OWN `contentValues` into a private inner
+ * instance (for scoped `{{context(contentValues:./X)}}` resolution inside the
+ * display). This one lives at the outer section/tab scope so consumers OUTSIDE
+ * the display — the tab's TabLabelResolver and a menu `tabLabel` expression
+ * like `{{context(contentValues:/name;defaultValue:Customer)}}` — can read the
+ * record. Without it, contentValues only exists in the display's private
+ * instance and the tab-level resolver sees nothing → the tabLabel falls back.
+ */
+function SectionContentValuesPublisher({ values, schema }: { values: IValues; schema: ISchema }) {
+    const [setContentValues] = useDataContextSet("contentValues");
+    const clearContentValues = useDataContextClear("contentValues");
+    useEffect(() => {
+        setContentValues(values, schema);
+        return () => { clearContentValues(); };
+    }, [values, schema]);
+    return null;
 }
 
 export default DisplaySection;
