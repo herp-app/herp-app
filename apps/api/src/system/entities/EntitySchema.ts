@@ -69,6 +69,11 @@ export default class EntitySchema extends Schema {
             description: "Search indexing configuration for this entity's content",
             optional: true,
             fields: {
+                // Opts the whole type into the search index. Without this field
+                // declared, config validation strips `enabled: true` from the
+                // entity yml → every entity reads as not-indexed and search
+                // returns nothing (regression once removed here).
+                enabled: { type: "field", bundle: BUNDLE, fieldType: "boolean", name: "enabled", label: "Enabled", description: "Index this entity's content", optional: true },
                 resultDisplay: {
                     type: "field", bundle: BUNDLE, fieldType: "reference", name: "resultDisplay", label: "Result display",
                     description: "Display used to render a search-result row", optional: true,
