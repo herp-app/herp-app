@@ -2,6 +2,7 @@ import type { IFieldDocument } from "../fields/fields/FieldDocument.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { IFieldReference } from "../fields/fields/FieldReference.js";
 import type { IFieldString } from "../fields/fields/FieldString.js";
+import type { IFieldEnumeration } from "../fields/fields/FieldEnumeration.js";
 import type { ILayout } from "./Layout.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import { buildSlotElementField } from "./slotElementSchema.js";
@@ -80,9 +81,95 @@ export default function layoutSystemConfiguration () {
                                         type: "FieldWidget"
                                     }
                                 },
+                                // Per-placement one-off visibility gate (consumer-side).
+                                // `filter` is a JSON-serialized IFilter; the placement is
+                                // hidden when it evaluates false. Shared/structural
+                                // visibility uses the config-level `visibilityGroups`.
+                                condition: {
+                                    _hid: "Field__document.70c0000000000000000000c1",
+                                    type: "field",
+                                    fieldType: "document",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "condition",
+                                    label: "Visibility condition",
+                                    optional: true,
+                                    fields: {
+                                        filter: {
+                                            _hid: "Field__string.70c0000000000000000000c2",
+                                            type: "field",
+                                            fieldType: "string",
+                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                            name: "filter",
+                                            label: "Filter",
+                                            description: "JSON-serialized IFilter; placement hidden when false.",
+                                            optional: true,
+                                        } as IFieldString,
+                                        source: {
+                                            _hid: "Field__enumeration.70c0000000000000000000c3",
+                                            type: "field",
+                                            fieldType: "enumeration",
+                                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                            name: "source",
+                                            label: "Source",
+                                            optional: true,
+                                            items: { content: "Content", form: "Form", user: "User" },
+                                        } as IFieldEnumeration,
+                                    },
+                                } as IFieldDocument,
                             }
                         } as IFieldDocument,
-                    } as IFieldMultiple
+                    } as IFieldMultiple,
+                    // Structural / shared conditional visibility (consumer-side).
+                    // Each group carries one JSON-serialized IFilter and the node
+                    // ids / slotIds it gates — nothing is written into the reusable
+                    // layout structure. See notes/LAYOUT_CONDITIONS_PLAN.md.
+                    visibilityGroups: {
+                        _hid: "Field__multiple.70c0000000000000000000c4",
+                        type: "field",
+                        fieldType: "multiple",
+                        name: "visibilityGroups",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        label: "Visibility groups",
+                        optional: true,
+                        items: {
+                            _hid: "Field__document.70c0000000000000000000c5",
+                            type: "field",
+                            fieldType: "document",
+                            name: "visibilityGroup",
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            label: "Visibility group",
+                            fields: {
+                                name: {
+                                    _hid: "Field__string.70c0000000000000000000c6",
+                                    type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "name", label: "Name",
+                                } as IFieldString,
+                                filter: {
+                                    _hid: "Field__string.70c0000000000000000000c7",
+                                    type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "filter", label: "Filter",
+                                    description: "JSON-serialized IFilter; members hidden when false.",
+                                    optional: true,
+                                } as IFieldString,
+                                source: {
+                                    _hid: "Field__enumeration.70c0000000000000000000c8",
+                                    type: "field", fieldType: "enumeration", bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "source", label: "Source", optional: true,
+                                    items: { content: "Content", form: "Form", user: "User" },
+                                } as IFieldEnumeration,
+                                members: {
+                                    _hid: "Field__multiple.70c0000000000000000000c9",
+                                    type: "field", fieldType: "multiple", bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "members", label: "Members", optional: true,
+                                    items: {
+                                        _hid: "Field__string.70c0000000000000000000ca",
+                                        type: "field", fieldType: "string", bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                        name: "items", label: "Member",
+                                    } as IFieldString,
+                                } as IFieldMultiple,
+                            },
+                        } as IFieldDocument,
+                    } as IFieldMultiple,
                 }
             } as IFieldDocument,
         } as IFieldMultiple,

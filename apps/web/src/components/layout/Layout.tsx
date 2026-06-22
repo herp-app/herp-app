@@ -11,6 +11,7 @@ import LayoutTimeline from '../timeline/LayoutTimeline';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
+import { useLayoutVisibility, LayoutVisibilityProvider, type LayoutVisibilityApi } from './LayoutVisibility';
 
 /** A pre-rendered field component the host (`FieldsLayer`,
  *  `DisplayFieldsLayer`) hands down to the layout dispatcher. NOT to be
@@ -110,6 +111,7 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
 function buildSlotMap(
     hostElements: Array<ILayoutHostElement>,
     config: ILayoutConfiguration,
+    visibility: LayoutVisibilityApi,
 ): Map<string, React.ReactNode> {
     const slotNodes = new Map<string, React.ReactNode[]>();
 
@@ -117,6 +119,10 @@ function buildSlotMap(
         const slot = config.slots[i];
         const kind = getSlotElementKind(slot.element);
         if (!kind) continue;
+        // Per-placement inline visibility — drop the placement when its
+        // condition is false. (Structural / slot-level gating happens in
+        // LayoutElement via the visibility context.)
+        if (!visibility.isConditionVisible(slot.condition)) continue;
         const renderer = LAYOUT_ELEMENT_RENDERERS[kind];
         const node = renderer({ slot, hostElements });
         if (!node) continue;
@@ -134,7 +140,12 @@ function buildSlotMap(
 }
 
 export default function Layout({ elements, configuration }: Props) {
-    if (!configuration || configuration.length === 0) {
+    // Hook must run unconditionally (before the no-config early return). It
+    // tolerates an undefined config (→ everything visible).
+    const config = configuration?.[0];
+    const visibility = useLayoutVisibility(config);
+
+    if (!configuration || configuration.length === 0 || !config) {
         return <>
             <HtmlComment text="LAYOUT: no-configuration (raw elements)" />
             {elements.map((el) => (
@@ -145,12 +156,11 @@ export default function Layout({ elements, configuration }: Props) {
 
     // After the `for`-removal each form/display carries exactly one layouts
     // entry; the renderer doesn't need to pick among siblings anymore.
-    const config = configuration[0];
     const root = config.layout.root;
-    const slotMap = buildSlotMap(elements, config);
+    const slotMap = buildSlotMap(elements, config, visibility);
 
-    return <>
+    return <LayoutVisibilityProvider value={visibility}>
         <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
         <LayoutRegion region={root} slotMap={slotMap} />
-    </>;
+    </LayoutVisibilityProvider>;
 }

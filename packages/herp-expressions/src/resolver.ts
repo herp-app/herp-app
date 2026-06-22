@@ -185,9 +185,28 @@ function resolveDateType(dateType: string, date: Date): string {
       d.setDate(d.getDate() + 1);
       return d.toISOString();
     }
-    default:
-      // Use date-fns for format strings like "YY", "ww", "MM"
+    default: {
+      // Relative offset from now: `now±<n><unit>`, unit ∈ s/m/h/d/w/M/y
+      // (e.g. "now-7d" = 7 days ago, "now+3M" = in 3 months). Returns ISO so it
+      // compares correctly against stored ISO date strings.
+      const rel = dateType.match(/^now([+-]\d+)([smhdwMy])$/);
+      if (rel) {
+        const amount = parseInt(rel[1], 10);
+        const d = new Date(date);
+        switch (rel[2]) {
+          case 's': d.setSeconds(d.getSeconds() + amount); break;
+          case 'm': d.setMinutes(d.getMinutes() + amount); break;
+          case 'h': d.setHours(d.getHours() + amount); break;
+          case 'd': d.setDate(d.getDate() + amount); break;
+          case 'w': d.setDate(d.getDate() + amount * 7); break;
+          case 'M': d.setMonth(d.getMonth() + amount); break;
+          case 'y': d.setFullYear(d.getFullYear() + amount); break;
+        }
+        return d.toISOString();
+      }
+      // Otherwise a date-fns format string like "YY", "ww", "MM".
       return formatDate(date, dateType);
+    }
   }
 }
 

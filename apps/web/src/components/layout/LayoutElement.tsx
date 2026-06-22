@@ -7,6 +7,7 @@ import LayoutWrapper from './LayoutWrapper';
 import LayoutFixToTop from './LayoutFixToTop';
 import { getGap } from './layoutUtils';
 import LayoutCollapse from './LayoutCollapse';
+import { useLayoutVisibilityContext } from './LayoutVisibility';
 
 type Props = {
     element: ILayoutElement;
@@ -20,9 +21,15 @@ function getElementEntry(element: ILayoutElement): [string, any] | null {
 }
 
 export default function LayoutElement({ element, slotMap }: Props) {
+    const { isNodeVisible } = useLayoutVisibilityContext();
     const entry = getElementEntry(element);
     if (!entry) return null;
     const [key, data] = entry;
+
+    // Structural / shared visibility: hide this node (and its subtree) when a
+    // visibility group lists its stable `id` and the group's filter is false.
+    // Every node variant carries `data.id`, so this gates them all uniformly.
+    if (!isNodeVisible(data?.id)) return null;
 
     switch (key) {
         case 'slot': {

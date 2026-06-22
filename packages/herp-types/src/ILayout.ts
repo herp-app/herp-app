@@ -1,5 +1,43 @@
 import type { HerpId, IValues } from "./general.js";
 
+// ── Conditional visibility ────────────────────────────────────────────
+//
+// A condition is an IFilter (JSON-serialized) evaluated against the current
+// data context: `true` → show, `false` → hide. Visibility is ALWAYS
+// consumer-side (ILayoutConfiguration), never baked into the reusable `ILayout`
+// structure — a filter references a specific entity's fields, so it must not
+// travel with a shared/template layout. See notes/LAYOUT_CONDITIONS_PLAN.md.
+
+/** What a condition filter runs against. Default: the placement's own resolved
+ *  values (form/content values for the parent doc). */
+export type ConditionSource = "content" | "form" | "user";
+
+export interface ILayoutCondition {
+    /** JSON-serialized `IFilter`. Stored as a string because the layout config
+     *  is entity-agnostic (cannot bind a typed filter schema); the designer's
+     *  FilterWidget serializes it and the renderer JSON-parses before
+     *  evaluating. Mirrors `IView.defaultFilter`. */
+    filter: string;
+    source?: ConditionSource;
+}
+
+/**
+ * A named, reusable visibility rule: one filter that gates many structural
+ * nodes. Membership is inverted — the group lists the node `id`s / `slotId`s it
+ * controls — so nothing has to be written into the layout structure (which
+ * stays reusable). Lives on {@link ILayoutConfiguration.visibilityGroups}.
+ */
+export interface IVisibilityGroup {
+    /** Stable identifier / display name, referenced by the designer. */
+    name: string;
+    /** JSON-serialized `IFilter` (see {@link ILayoutCondition.filter}). */
+    filter: string;
+    source?: ConditionSource;
+    /** Stable node `id`s (region / fieldset / tabs) and / or `slotId`s this
+     *  group hides when the filter is false. */
+    members: string[];
+}
+
 // ── Grid ──────────────────────────────────────────────────────────────
 export type LayoutGridSpan = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
 export type LayoutGapSize = "none" | "xs" | "sm" | "md" | "lg" | "xl";
@@ -244,6 +282,12 @@ export interface ILayoutSlotMapping {
     slotId: string;
     element: ILayoutSlotElement;
     widget?: any;
+    /** Per-placement one-off visibility gate. Hides this placement when the
+     *  filter is false. Lives on the mapping (already consumer-side), so a
+     *  single placement can be gated without a named group — and one of several
+     *  placements sharing a `slotId` can be gated individually. For shared /
+     *  structural visibility use {@link ILayoutConfiguration.visibilityGroups}. */
+    condition?: ILayoutCondition;
 }
 
 /** Inspect a slot-mapping element value and return its variant key. Returns
@@ -266,6 +310,10 @@ export function slotElementVariantKey(
 export interface ILayoutConfiguration {
     layout: ILayout;
     slots: Array<ILayoutSlotMapping>;
+    /** Structural / shared conditional visibility. Each group carries one
+     *  filter and the node `id`s / `slotId`s it gates — all consumer-side, so
+     *  the reusable `layout` structure stays untouched. */
+    visibilityGroups?: Array<IVisibilityGroup>;
 }
 
 export type LayoutField = Array<ILayoutConfiguration>;

@@ -1,0 +1,122 @@
+import type { ConditionSource, IFilter, ILayoutCondition, ILayoutConfiguration, IValues } from 'herp-types';
+import React, { createContext, useContext, useMemo } from 'react';
+import { Query } from 'mingo';
+import { useDataContextById, useMergedDataContext } from '../../app/dataContext/DataContext';
+import { resolveContext } from '../../app/dataContext/useDataContextResolver';
+
+/**
+ * Conditional-visibility runtime for layouts (see
+ * notes/LAYOUT_CONDITIONS_PLAN.md). All visibility lives on the consumer
+ * `ILayoutConfiguration` — never in the reusable `ILayout` structure:
+ *
+ *  - **Structural / shared** — `config.visibilityGroups`: each group's filter
+ *    gates the node `id`s / `slotId`s it lists. Resolved here into a
+ *    `memberId → compiled rule` map and exposed via `isNodeVisible(id)`.
+ *  - **Per placement** — `ILayoutSlotMapping.condition`: an inline one-off,
+ *    exposed via `isConditionVisible(condition)`.
+ *
+ * A filter is a JSON-serialized `IFilter`; we compile it to a memoised mingo
+ * `Query` and run it against the source values (`form` / `content` / `user`,
+ * default form→content) pulled from the surrounding data context. A missing
+ * rule / unparsable filter → visible (fail-open: a reused template never
+ * accidentally hides content a consumer didn't gate).
+ */
+
+export interface LayoutVisibilityApi {
+    /** Structural node (slot / region / fieldset / tabs / …) by its stable id. */
+    isNodeVisible: (nodeId: string | undefined) => boolean;
+    /** Per-placement inline condition. */
+    isConditionVisible: (condition?: ILayoutCondition) => boolean;
+}
+
+const NOOP: LayoutVisibilityApi = { isNodeVisible: () => true, isConditionVisible: () => true };
+
+const LayoutVisibilityContext = createContext<LayoutVisibilityApi>(NOOP);
+
+export const LayoutVisibilityProvider = LayoutVisibilityContext.Provider;
+
+/** Structural nodes read visibility from context (set up by `Layout`). */
+export function useLayoutVisibilityContext(): LayoutVisibilityApi {
+    return useContext(LayoutVisibilityContext);
+}
+
+/** Parse a JSON-serialized IFilter into its mingo query object (`fields`).
+ *  Returns undefined for empty / unparsable filters (→ fail-open). */
+function parseFilterFields(filterJson: string | undefined): Record<string, unknown> | undefined {
+    if (!filterJson) return undefined;
+    try {
+        const parsed = JSON.parse(filterJson) as IFilter;
+        const fields = parsed?.fields as Record<string, unknown> | undefined;
+        return fields && Object.keys(fields).length > 0 ? fields : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+interface MemberRule {
+    filter: string;
+    source?: ConditionSource;
+}
+
+/**
+ * Builds the visibility API from a layout config and the surrounding data
+ * context. Called once by `Layout`; the result is used for placement-level
+ * gating and provided to structural nodes via {@link LayoutVisibilityProvider}.
+ */
+export function useLayoutVisibility(config: ILayoutConfiguration | undefined): LayoutVisibilityApi {
+    // `useDataContextById` walks the context chain (innermost → outermost), so a
+    // layout nested inside a Form/Display still sees the form/content values
+    // published higher up. These are the values a condition is matched against.
+    const formValues = useDataContextById<IValues>('formValues');
+    const contentValues = useDataContextById<IValues>('contentValues');
+    const currentUser = useDataContextById<IValues>('currentUser');
+    // Full merged context — used to resolve herp-expression comparands inside a
+    // filter (e.g. `{{date(now-7d)}}`, `{{context(...)}}`) before evaluation.
+    const mergedContext = useMergedDataContext();
+
+    // memberId → rule. First group to claim a member wins (deterministic).
+    const memberRules = useMemo(() => {
+        const map = new Map<string, MemberRule>();
+        for (const group of config?.visibilityGroups ?? []) {
+            for (const member of group.members ?? []) {
+                if (!map.has(member)) map.set(member, { filter: group.filter, source: group.source });
+            }
+        }
+        return map;
+    }, [config?.visibilityGroups]);
+
+    return useMemo<LayoutVisibilityApi>(() => {
+        const valuesFor = (source?: ConditionSource): IValues => {
+            if (source === 'form') return (formValues ?? {}) as IValues;
+            if (source === 'content') return (contentValues ?? {}) as IValues;
+            if (source === 'user') return (currentUser ?? {}) as IValues;
+            // Default: the parent document's values — form first, else content.
+            return (formValues ?? contentValues ?? {}) as IValues;
+        };
+        const passes = (filterJson: string | undefined, source?: ConditionSource): boolean => {
+            const fields = parseFilterFields(filterJson);
+            if (!fields) return true;
+            // Resolve herp-expression comparands against the live context only
+            // when present (keeps literal filters cheap). `{{date(...)}}` uses the
+            // resolver's current date; ISO output compares correctly via $lt/$gt.
+            const effective = filterJson && filterJson.includes('{{')
+                ? (resolveContext(fields as IValues, mergedContext) as Record<string, unknown>)
+                : fields;
+            try {
+                return new Query(effective).find([valuesFor(source)]).count() > 0;
+            } catch {
+                return true;
+            }
+        };
+        return {
+            isNodeVisible: (nodeId?: string) => {
+                if (!nodeId) return true;
+                const rule = memberRules.get(nodeId);
+                return rule ? passes(rule.filter, rule.source) : true;
+            },
+            isConditionVisible: (condition?: ILayoutCondition) => {
+                return condition ? passes(condition.filter, condition.source) : true;
+            },
+        };
+    }, [memberRules, formValues, contentValues, currentUser, mergedContext]);
+}
