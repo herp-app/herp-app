@@ -6,7 +6,7 @@ import { DataContextChainContext, dataContextInstancesAtom, useDataContext } fro
 import Path from "path-browserify";
 import { resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
-import { getTranslations } from "../../components/translation/Translation";
+import { getTranslations, reportMissingTranslationKey } from "../../components/translation/Translation";
 import { atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
 
@@ -22,6 +22,9 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         // Feed the loaded translation strings so `translate` pills resolve
         // their text (and replacer/plural) against the current language.
         translations: getTranslations(),
+        // Report a `translate`/`t` source string with no translation to the
+        // untranslated store — same collection as the frontend `t()`/`<T>`.
+        onMissingKey: reportMissingTranslationKey,
         resolvePath(contextKey: string, path: string): unknown {
             // If path is relative then use current position as starting point
             if (path.startsWith(".")) {

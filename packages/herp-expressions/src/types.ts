@@ -161,4 +161,9 @@ export interface ResolverContext {
   resolvePath?: (contextKey: string, path: string) => unknown;
   /** Resolve and increment an index by name. Returns the current value. Used by {{index(name;length)}}. */
   indexResolver?: (indexName: string) => number;
+  /** Invoked with a source string that has no entry in `translations`, so the
+   *  caller can register it for translation (e.g. report to the untranslated
+   *  store). Mirrors `translateText`'s `onMissingKey`; lets `translate` / `t`
+   *  expressions feed the same collection as the frontend `t()`/`<T>`. */
+  onMissingKey?: (key: string) => void;
 }

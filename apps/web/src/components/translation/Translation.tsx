@@ -40,6 +40,17 @@ export function getTranslations(): {[key: string]: string} {
     return translation;
 }
 
+/** Register a source string that has no translation yet: cache it (so it isn't
+ *  reported twice) and POST it to the backend's untranslated store. Shared by
+ *  the frontend `t()` and the herp-expressions resolver, so `translate` / `t`
+ *  data-input pills feed the same `untranslated` collection as `t()`/`<T>`. */
+export function reportMissingTranslationKey(key: string): void {
+    if (!key || translation[key] !== undefined) return;
+    translation[key] = key;
+    Axios.post(Config.backend_uri + '/translations/' + selectedCountryCode, { stringId: key })
+        .catch((e) => console.error("Could not report missing translation", e));
+}
+
 function translateInternal(textId: string, replace?: {[key: string]: any}, sendRequests: boolean = true): string {
     // The templating logic ({{r}} replacements, {{t}} nesting, key lookup,
     // {{d}} conditionals/plurals, final substitution) lives in the shared
@@ -47,13 +58,10 @@ function translateInternal(textId: string, replace?: {[key: string]: any}, sendR
     // resolves identically. The frontend-only concern — registering and
     // reporting missing keys — stays here via the `onMissingKey` callback.
     return translateText(textId, replace ?? {}, translation, (key) => {
-        // Cache the key so it isn't requested again, and log it to the
-        // backend (only when requests are enabled).
-        translation[key] = key;
-        if (sendRequests) {
-            Axios.post(Config.backend_uri + '/translations/' + selectedCountryCode, { stringId: key })
-                .catch((e) => console.error("Could not load the translations", e));
-        }
+        // Report (cache + backend) when enabled; otherwise just cache so the
+        // key isn't requested again.
+        if (sendRequests) reportMissingTranslationKey(key);
+        else translation[key] = key;
     });
 }
 

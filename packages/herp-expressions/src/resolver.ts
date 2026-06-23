@@ -150,19 +150,23 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
     }
 
     case 'translation': {
-      return { value: ctx.translations?.[expr.textId] ?? expr.textId };
+      const translated = ctx.translations?.[expr.textId];
+      if (translated === undefined) ctx.onMissingKey?.(expr.textId);
+      return { value: translated ?? expr.textId };
     }
 
     case 'translate': {
       // Resolve each replacer value-template against the context, then run
       // the shared translation templating (lookup + {{r}}/{{d}}/replace).
+      // `onMissingKey` lets the resolved source text reach the untranslated
+      // store, just like the frontend `t()`/`<T>` path.
       const replacements: Record<string, unknown> = {};
       if (expr.replacer) {
         for (const [name, valueTemplate] of Object.entries(expr.replacer)) {
           replacements[name] = resolve(valueTemplate, ctx);
         }
       }
-      return { value: translateText(expr.text, replacements, ctx.translations ?? {}) };
+      return { value: translateText(expr.text, replacements, ctx.translations ?? {}, ctx.onMissingKey) };
     }
 
     case 'depending': {
