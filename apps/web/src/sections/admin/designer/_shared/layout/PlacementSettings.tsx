@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { useElementPlacer } from './ElementPlacer';
 import { placedElementKind, type PlacedField } from './placedField';
 import { renderStandaloneSettings } from './standaloneElements';
+import { useLayoutEntity } from './LayoutEntityContext';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getBundleName, isValidHid } from '../../../../../utils/helper';
@@ -31,14 +32,17 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
 
     // Resolve the host entity → content-type so the Visibility filter builder
     // can load the matching filterable-fields schema. Entity-less hosts
-    // (dashboards) leave it undefined and the section is hidden.
+    // (dashboards) carry a fixed content-type from the layout-entity context
+    // (`Content__system__users`) so user/role/time conditions still work.
+    const { contentType: fixedContentType } = useLayoutEntity();
     const { data: entity } = useConfiguration<IEntity>(
-        entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
+        !fixedContentType && entityHid && isValidHid(entityHid) ? `/entities/${entityHid}` : undefined,
     );
     const contentType = useMemo<string | undefined>(() => {
+        if (fixedContentType) return fixedContentType;
         if (!entity?.name || !entity?.bundle) return undefined;
         return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
-    }, [entity]);
+    }, [fixedContentType, entity]);
 
     // Defer the element dispatch by one animation frame so the settings-form's
     // own re-render (e.g. the Lexical pill editor) commits before the canvas
@@ -113,6 +117,7 @@ export function PlacementSettings({ placementId, entityHid }: { placementId: str
                         contentType={contentType}
                         value={placement.condition?.filter ?? ''}
                         onChange={updateCondition}
+                        contextFields
                     />
                 </Box>
             )}

@@ -3,6 +3,7 @@ import { useMemo, useState } from "react";
 import { Box, Chip, Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import { Edit } from "@mui/icons-material";
 import FilterWidget from "../../../filter/FilterWidget";
+import { getContextFilterFields } from "../../../filter/contextFilterFields";
 import T, { useT } from "../../../translation/Translation";
 import { parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -106,7 +107,28 @@ function FieldFilterChips(props: Props) {
         }
     };
 
-    const filterSchema = loadedFilterSchema;
+    // Opt-in: merge the app-context pseudo-fields (current user/roles/time) into
+    // the schema so visibility conditions can match against them. Gated by the
+    // field's `contextFields` flag (set by the visibility editors only — never
+    // for server-side view filters, which can't evaluate context).
+    //
+    // The context fields must be available even when the entity filter-schema is
+    // absent or unstructured — e.g. a dashboard targets the users entity and
+    // mainly needs the `ctx_*` fields; if its schema hasn't loaded we still want
+    // the context fields. So scaffold a minimal schema when needed, then merge.
+    const filterSchema = useMemo<IFilter | undefined>(() => {
+        if (!(field as { contextFields?: boolean }).contextFields) return loadedFilterSchema;
+        const base = (loadedFilterSchema ?? {}) as { filters?: { items?: { fields?: object } } };
+        const items = base.filters?.items ?? {};
+        const fields = (items as { fields?: object }).fields ?? {};
+        return {
+            ...base,
+            filters: {
+                ...base.filters,
+                items: { ...items, fields: { ...fields, ...getContextFilterFields() } },
+            },
+        } as unknown as IFilter;
+    }, [loadedFilterSchema, (field as { contextFields?: boolean }).contextFields]);
 
     return (<>
         <HtmlComment text="Input Widget: FieldFilterChips" />

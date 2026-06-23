@@ -141,6 +141,7 @@ export function VisibilityGroupsPanel() {
                                         contentType={contentType}
                                         value={group.filter ?? ''}
                                         onChange={(filter) => patchGroup(group.name, { filter })}
+                                        contextFields
                                     />
                                 )}
                                 <Box>

@@ -21,11 +21,15 @@ const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
  * JSON-serialized IFilter (empty string = no filter).
  */
 export function DefaultFilterSetting({
-    contentType, value, onChange,
+    contentType, value, onChange, contextFields,
 }: {
     contentType: string | undefined;
     value: string;
     onChange: (next: string) => void;
+    /** Expose the app-context pseudo-fields (current user/roles/time) in the
+     *  field picker. Visibility conditions are evaluated client-side so they can
+     *  match these; server-side filters (views) must leave this off. */
+    contextFields?: boolean;
 }) {
     const actionRef = useRef<FormActionRef>(null);
 
@@ -39,8 +43,9 @@ export function DefaultFilterSetting({
             label: 'Default filter',
             optional: true,
             filterSchema: contentType ?? '',
+            ...(contextFields ? { contextFields: true } : {}),
         } as unknown as ISchema[string],
-    }), [contentType]);
+    }), [contentType, contextFields]);
 
     const initialValues = useMemo<IValues>(() => ({
         _hid: '__DefaultFilterSetting__' as unknown as IValues['_hid'],

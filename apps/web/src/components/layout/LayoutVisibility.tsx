@@ -1,8 +1,11 @@
 import type { ConditionSource, IFilter, ILayoutCondition, ILayoutConfiguration, IValues } from 'herp-types';
 import React, { createContext, useContext, useMemo } from 'react';
 import { Query } from 'mingo';
+import { useAtomValue } from 'jotai';
+import { userAtom } from '../user/UserContext';
 import { useDataContextById, useMergedDataContext } from '../../app/dataContext/DataContext';
 import { resolveContext } from '../../app/dataContext/useDataContextResolver';
+import { buildContextFilterValues } from '../filter/contextFilterFields';
 
 /**
  * Conditional-visibility runtime for layouts (see
@@ -73,6 +76,11 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
     // Full merged context — used to resolve herp-expression comparands inside a
     // filter (e.g. `{{date(now-7d)}}`, `{{context(...)}}`) before evaluation.
     const mergedContext = useMergedDataContext();
+    // App context (current user, roles, time) — exposed to conditions as the
+    // `ctx_*` pseudo-fields (see `contextFilterFields`). Computed once per
+    // evaluation pass; time-based conditions re-evaluate on the next render, not
+    // on a live clock.
+    const user = useAtomValue(userAtom);
 
     // memberId → rule. First group to claim a member wins (deterministic).
     const memberRules = useMemo(() => {
@@ -86,6 +94,7 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
     }, [config?.visibilityGroups]);
 
     return useMemo<LayoutVisibilityApi>(() => {
+        const contextValues = buildContextFilterValues(user);
         const valuesFor = (source?: ConditionSource): IValues => {
             if (source === 'form') return (formValues ?? {}) as IValues;
             if (source === 'content') return (contentValues ?? {}) as IValues;
@@ -106,7 +115,10 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
                 ? (resolveContext(fields as IValues, mergedContext) as Record<string, unknown>)
                 : fields;
             try {
-                return new Query(effective).find([valuesFor(source)]).count() > 0;
+                // Merge the app-context pseudo-fields so a condition can match
+                // `ctx_currentUser`, `ctx_currentRoles`, `ctx_currentHour`, … in
+                // addition to the record's own fields.
+                return new Query(effective).find([{ ...valuesFor(source), ...contextValues }]).count() > 0;
             } catch {
                 return true;
             }
@@ -121,5 +133,5 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
                 return condition ? passes(condition.filter, condition.source) : true;
             },
         };
-    }, [memberRules, formValues, contentValues, currentUser, mergedContext]);
+    }, [memberRules, formValues, contentValues, currentUser, mergedContext, user]);
 }

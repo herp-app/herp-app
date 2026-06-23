@@ -52,7 +52,7 @@ export function PlacementVisibilitySection({ placementId }: { placementId?: stri
             <Typography variant="caption" color="text.secondary" sx={{ px: 0.5, pb: 0.5, display: 'block' }}>
                 <T>Show this element only when the condition matches. Leave empty to always show.</T>
             </Typography>
-            <DefaultFilterSetting contentType={contentType} value={placement.condition?.filter ?? ''} onChange={onChange} />
+            <DefaultFilterSetting contentType={contentType} value={placement.condition?.filter ?? ''} onChange={onChange} contextFields />
         </Box>
     );
 }
