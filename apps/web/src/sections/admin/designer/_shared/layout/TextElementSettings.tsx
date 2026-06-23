@@ -4,6 +4,7 @@ import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
+import { useStandaloneDataInputScope } from './standaloneDataInputScope';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -31,6 +32,7 @@ export function TextElementSettings({
     onChange: (next: IElementTextVariant) => void;
 }) {
     const actionRef = useRef<FormActionRef>(null);
+    const dataInputScope = useStandaloneDataInputScope();
 
     const schema = useMemo<ISchema>(() => ({
         body: {
@@ -78,13 +80,10 @@ export function TextElementSettings({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
-                // Restrict the pill picker to the surrounding runtime contexts
-                // (`formValues` of the host form, `contentValues` of the host
-                // display) and hide any editor-internal `__`-prefixed contexts.
-                dataInputScope={{
-                    contextKeys: [/^formValues$/, /^contentValues$/, /^contentId$/, /^action$/, /^currentUser$/],
-                    excludeContextKeys: [/^__/],
-                }}
+                // Host-aware: forms/displays expose contentId; dashboards (no
+                // host record) drop it. `currentUser` is always available. See
+                // useStandaloneDataInputScope.
+                dataInputScope={dataInputScope}
                 // Editor-internal — don't pollute the global data-context
                 // chain. Otherwise the pill picker in this same form would
                 // see its own body/wrapper values under `formValues`.

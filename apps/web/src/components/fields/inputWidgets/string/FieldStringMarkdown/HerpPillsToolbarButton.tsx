@@ -1,4 +1,4 @@
-import type { IField } from 'herp-types';
+import type { IDataInputScope, IField } from 'herp-types';
 import { IconButton, Popover, Tooltip } from '@mui/material';
 import DataObjectIcon from '@mui/icons-material/DataObject';
 import { useRef, useState } from 'react';
@@ -17,9 +17,12 @@ import PillSelector from '../../../dataInputField/pillSelector/PillSelector';
  */
 export interface HerpPillsToolbarButtonProps {
     acceptData: IField;
+    /** Restrict which context keys / pill types the picker offers (declares what
+     *  is available live — see `useStandaloneDataInputScope`). */
+    scope?: IDataInputScope;
 }
 
-export default function HerpPillsToolbarButton({ acceptData }: HerpPillsToolbarButtonProps) {
+export default function HerpPillsToolbarButton({ acceptData, scope }: HerpPillsToolbarButtonProps) {
     const anchorRef = useRef<HTMLButtonElement>(null);
     const [open, setOpen] = useState(false);
 
@@ -45,7 +48,7 @@ export default function HerpPillsToolbarButton({ acceptData }: HerpPillsToolbarB
                     paper: { sx: { minWidth: 360, maxWidth: 480, maxHeight: 480, overflow: 'auto' } },
                 }}
             >
-                <PillSelector acceptData={acceptData} />
+                <PillSelector acceptData={acceptData} scope={scope} />
             </Popover>
         </>
     );

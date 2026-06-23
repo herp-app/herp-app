@@ -43,7 +43,7 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
     const t = useT();
     const theme = useTheme();
     const isDark = theme.palette.mode === 'dark';
-    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers } = props;
+    const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, formConfiguration } = props;
     const fieldValue = (value === null || value === undefined) ? '' : String(value);
     const path = props.path ? props.path : [];
     const editorRef = useRef<MDXEditorMethods>(null);
@@ -89,13 +89,13 @@ function FieldStringMarkdown(props: IFieldsInputWidgetProps<string, IFieldString
                     <Separator />
                     <CreateLink />
                     <Separator />
-                    <HerpPillsToolbarButton acceptData={field} />
+                    <HerpPillsToolbarButton acceptData={field} scope={formConfiguration?.dataInputScope} />
                     {/* Renders nothing in the toolbar — only a caret popover on `@`. */}
                     <MentionTypeahead allowMention={allowMention} />
                 </>
             ),
         }),
-    ], [field, allowMention]);
+    ], [field, allowMention, formConfiguration?.dataInputScope]);
 
     return (
         <FieldEditedUsersDefaultWrapper editors={editedUsers}>

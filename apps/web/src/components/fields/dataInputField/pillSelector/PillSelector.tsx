@@ -8,7 +8,7 @@ import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import PillContextDataSelect from "./PillContextDataSelect";
 import PillDateSelect from "./PillDateSelect";
 import PillUtilsSelect from "./PillUtilsSelect";
-import { useDataContext } from "../../../../app/dataContext/DataContext";
+import { useMergedDataContext } from "../../../../app/dataContext/DataContext";
 
 enum TabValues {
     data = 0,
@@ -34,7 +34,13 @@ export type PillSelectorProps = {
 
 export default function PillSelector(props: PillSelectorProps) {
     const { expressions, query, scope } = props;
-    const { data: contextData } = useDataContext();
+    // Use the MERGED context (full chain incl. the root `currentUser`), matching
+    // what `PillContextDataSelect` renders. Reading only the innermost instance
+    // (`useDataContext`) hid the data tab whenever the relevant context lived in
+    // a parent scope — e.g. `currentUser` (published at the root) was
+    // unreachable in a markdown editor whose innermost instance had no schema'd
+    // data, so the gate collapsed the tab entirely.
+    const { data: contextData } = useMergedDataContext();
     const fieldAllowed = expressions?.allowed;
     const scopeAllowed = scope?.pillTypes;
     // Field-level and scope-level allowlists AND together. Undefined on either
