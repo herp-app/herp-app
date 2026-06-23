@@ -1,12 +1,16 @@
-import type { IFilter, IFilterFields, IValuesFilter } from "herp-types";
-import { Close, FilterList, Search } from "@mui/icons-material";
-import { Badge, Button, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
+import type { IFilter, IFilterFields, IValuesFilter, ISavedViewFilter } from "herp-types";
+import { ArrowDropDown, Close, FilterList, Search } from "@mui/icons-material";
+import { Badge, Button, ButtonGroup, Collapse, IconButton, InputAdornment, TextField } from "@mui/material";
 import { Box } from "@mui/system";
 import { omit } from "lodash";
 import { useEffect, useMemo, useRef, useState } from "react";
 import FilterWidgetComponent from "../../filter/FilterWidget";
+import SavedFiltersMenu from "./SavedFiltersMenu";
 import { useAtomValue, useSetAtom } from "jotai";
-import { viewQueryAtom, setViewQueryAtom } from "../ViewContext";
+import {
+    viewQueryAtom, setViewQueryAtom, viewConfigAtom, viewUserFiltersAtom,
+    activeFilterLabelAtom, setActiveFilterLabelAtom, addViewUserFilterAtom, removeViewUserFilterAtom,
+} from "../ViewContext";
 
 type Props = {
     filterSchema: IFilter;
@@ -18,28 +22,48 @@ type Props = {
     disableFilter?: boolean;
 }
 
+const EMPTY_FILTER: IFilter = { _hid: "", fields: {} };
+
+/** Count of active conditions (excluding the free-text `$text` marker). */
+function conditionCount(filter: IFilter | undefined): number {
+    return filter ? Object.keys(filter.fields ?? {}).filter((k) => k !== "$text").length : 0;
+}
+
 /**
- * Generic view filter bar — full-text search + collapsible filter form,
- * driven by the view's `viewQueryAtom`. Shared by every view type (table,
- * kanban, …) since it only depends on the view query, not on any
- * view-type-specific layout.
+ * Generic view filter bar — full-text search + collapsible filter form +
+ * a saved-filter menu (author-defined `predefinedFilters` and the user's own
+ * localStorage filters). Driven by the view's `viewQueryAtom`; shared by every
+ * view type (table, kanban, …).
  */
 export default function ViewFilter(props: Props) {
     const {filterSchema, filterAddons, disableFilter} = props;
     const setQuery = useSetAtom(setViewQueryAtom);
     const query = useAtomValue(viewQueryAtom);
+    const config = useAtomValue(viewConfigAtom);
+    const userFilters = useAtomValue(viewUserFiltersAtom);
+    const activeLabel = useAtomValue(activeFilterLabelAtom);
+    const setActiveLabel = useSetAtom(setActiveFilterLabelAtom);
+    const addUserFilter = useSetAtom(addViewUserFilterAtom);
+    const removeUserFilter = useSetAtom(removeViewUserFilterAtom);
     const filterDefault = query.filter;
     // Free-text now flows through `query.q` (routed to the search engine for indexed
     // entities, with a Mongo $text fallback otherwise). Seed from q, falling back to a
     // legacy persisted $text filter for backward compatibility.
     //@ts-ignore // legacy $text shape
     const [search, setSearch] = useState(query.q ?? (filterDefault?.fields?.$text?.$search ?? ""));
-    const changeTimeout = useRef<NodeJS.Timeout>();
+    const changeTimeout = useRef<ReturnType<typeof setTimeout>>();
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : {_hid: "", fields: {}});
+    const [filter, setFilter] = useState<IFilter>(filterDefault ? filterDefault : EMPTY_FILTER);
+    const [menuAnchor, setMenuAnchor] = useState<HTMLElement | null>(null);
+    // Bumped only when a saved filter is applied, to remount the (uncontrolled)
+    // FilterWidget so the open form re-seeds from the new filter. NOT bumped on
+    // manual edits, so typing in the form doesn't remount mid-edit.
+    const [appliedVersion, setAppliedVersion] = useState(0);
+
+    const predefined = useMemo<Array<ISavedViewFilter>>(() => config?.predefinedFilters ?? [], [config]);
 
     const loadedFilters: Omit<IFilter, "fields.$text"> = useMemo(() => {
-        return filterDefault && filterDefault.fields ? omit(filterDefault, ["fields.$text"]) : {_hid: "", fields: {}};
+        return filterDefault && filterDefault.fields ? omit(filterDefault, ["fields.$text"]) : EMPTY_FILTER;
     }, [filterDefault]);
 
     const setSearchDelayed = (value: string, filter: IFilter) => {
@@ -60,8 +84,10 @@ export default function ViewFilter(props: Props) {
 
 
     const onFilterChange = (filter: IFilter | undefined) => {
-        setFilter(filter ? filter : {_hid: "", fields: {}});
-        setSearchDelayed(search, filter ? filter : {_hid: "", fields: {}});
+        // A manual edit diverges from any applied saved filter → drop the label.
+        setActiveLabel(undefined);
+        setFilter(filter ? filter : EMPTY_FILTER);
+        setSearchDelayed(search, filter ? filter : EMPTY_FILTER);
     };
 
     const onSearchChange = (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => {
@@ -82,6 +108,38 @@ export default function ViewFilter(props: Props) {
     const toggleFilter = () => {
         setFiltersOpen(open => !open);
     }
+
+    /** Apply a saved filter: its (possibly expression-carrying) IFilter becomes
+     *  the live filter — resolved at fetch time by the ViewProvider — and the
+     *  badge shows its label until the user edits the filter. */
+    const applySavedFilter = (saved: ISavedViewFilter) => {
+        let parsed: IFilter | undefined;
+        try { parsed = saved.filter ? (JSON.parse(saved.filter) as IFilter) : undefined; } catch { parsed = undefined; }
+        const next = parsed && parsed.fields ? parsed : EMPTY_FILTER;
+        setFilter(next);
+        setActiveLabel(saved.label);
+        setSearchDelayed(search, next);
+        setAppliedVersion((v) => v + 1);
+    };
+
+    /** Save the current structured filter (minus free-text) under a label. */
+    const saveCurrentFilter = (label: string) => {
+        const fields = omit(filter.fields ?? {}, ["$text"]) as IFilterFields<IValuesFilter>;
+        addUserFilter({ label, filter: JSON.stringify({ _hid: "", fields }) });
+        setActiveLabel(label);
+    };
+
+    /** Clear the structured filter (and any active saved-filter label); keeps
+     *  the free-text search, which has its own clear affordance. */
+    const clearAllFilters = () => {
+        setFilter(EMPTY_FILTER);
+        setActiveLabel(undefined);
+        setSearchDelayed(search, EMPTY_FILTER);
+        setAppliedVersion((v) => v + 1);
+    };
+
+    const count = conditionCount(filter);
+    const hasActiveFilter = count > 0 || !!activeLabel;
 
     return <Box>
 
@@ -107,25 +165,65 @@ export default function ViewFilter(props: Props) {
                 size="small"
             />}
 
-            {!disableFilter && <Badge badgeContent={filter ? Object.keys(filter.fields).filter(key => key !== "$text").length : 0} color="error">
-                <Button
-                    aria-label="search"
-                    sx={{
-                        backgroundColor: filtersOpen ? "primary.main" : "inherit",
-                        color: filtersOpen ? "primary.contrastText" : "primary.main",
-                        "&:hover": {
-                            color: "primary.main",
-                        }
-                    }}
-                    onClick={() => toggleFilter()}
-                    variant="outlined"
-                >
-                    <FilterList />
-                </Button>
+            {!disableFilter && <Badge
+                badgeContent={hasActiveFilter ? (
+                    <Box component="span" sx={{ display: "inline-flex", alignItems: "center", gap: 0.25 }}>
+                        {activeLabel ? (activeLabel.length > 16 ? activeLabel.slice(0, 15) + "…" : activeLabel) : count}
+                        <Close
+                            sx={{ fontSize: 12, cursor: "pointer" }}
+                            onClick={(e) => { e.stopPropagation(); clearAllFilters(); }}
+                        />
+                    </Box>
+                ) : 0}
+                color="error"
+                max={999}
+                sx={{ "& .MuiBadge-badge": {
+                    whiteSpace: "nowrap",
+                    maxWidth: 160,
+                    // Anchor the badge's right edge to the corner so it grows to
+                    // the LEFT (over the button) instead of overflowing right.
+                    right: 0,
+                    transform: "scale(1) translate(0, -50%)",
+                    transformOrigin: "100% 0%",
+                } }}
+            >
+                <ButtonGroup variant="outlined">
+                    <Button
+                        aria-label="toggle filter"
+                        sx={{
+                            backgroundColor: filtersOpen ? "primary.main" : "inherit",
+                            color: filtersOpen ? "primary.contrastText" : "primary.main",
+                            "&:hover": { color: "primary.main" },
+                        }}
+                        onClick={toggleFilter}
+                    >
+                        <FilterList />
+                    </Button>
+                    <Button
+                        aria-label="saved filters"
+                        sx={{ px: 0.5, minWidth: 0 }}
+                        onClick={(e) => setMenuAnchor(e.currentTarget)}
+                    >
+                        <ArrowDropDown />
+                    </Button>
+                </ButtonGroup>
             </Badge>}
 
             {filterAddons}
         </Box>
+
+        <SavedFiltersMenu
+            anchorEl={menuAnchor}
+            open={!!menuAnchor}
+            onClose={() => setMenuAnchor(null)}
+            predefined={predefined}
+            userFilters={userFilters}
+            activeLabel={activeLabel}
+            onApply={applySavedFilter}
+            onDelete={removeUserFilter}
+            canSave={count > 0}
+            onSave={saveCurrentFilter}
+        />
 
 
         <Collapse
@@ -135,7 +233,7 @@ export default function ViewFilter(props: Props) {
                 marginBottom: 2,
             }}
         >
-            <FilterWidgetComponent filterSchema={filterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
+            <FilterWidgetComponent key={appliedVersion} filterSchema={filterSchema} onChange={onFilterChange} value={{_hid: "", fields: loadedFilters.fields as IFilterFields<IValuesFilter>}} />
         </Collapse>
 
     </Box>

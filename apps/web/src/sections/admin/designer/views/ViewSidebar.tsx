@@ -1,4 +1,4 @@
-import type { IView, IViewTableBlockSettings, IValues } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues, ISavedViewFilter } from 'herp-types';
 import {
     Box,
     Button,
@@ -15,6 +15,7 @@ import { getBundleName, getHid } from '../../../../utils/helper';
 import ViewSettingsSidebar from './ViewSettingsSidebar';
 import { DefaultFilterSetting } from '../_shared/DefaultFilterSetting';
 import { DefaultSortSetting } from './viewSidebar/DefaultSortSetting';
+import { PredefinedFiltersSetting } from './PredefinedFiltersSetting';
 import { LayoutFieldsetRaw } from '../../../../components/layout/components/LayoutFieldset';
 import { useViewMenu } from './viewSidebar/useViewMenu';
 import { extractActionHids } from './viewSidebar/extractActionHids';
@@ -36,6 +37,8 @@ export interface ViewSidebarProps {
     onActionsChange: (next: string[]) => void;
     /** Replace the view-level always-appended default filter (JSON IFilter or ''). */
     onDefaultFilterChange: (next: string) => void;
+    /** Replace the view's author-defined reusable filters. */
+    onPredefinedFiltersChange: (next: ISavedViewFilter[]) => void;
     /** Replace the view-level default sort (JSON IListSort or ''). */
     onDefaultSortChange: (next: string) => void;
     /** Replace the view-level default record limit (number or undefined). */
@@ -67,6 +70,7 @@ function RootPanel({
     onSettingsChange,
     onActionsChange,
     onDefaultFilterChange,
+    onPredefinedFiltersChange,
     onDefaultSortChange,
     onDefaultLimitChange,
     onViewTypeChange,
@@ -273,6 +277,14 @@ function RootPanel({
                     contentType={filterContentType}
                     value={view.defaultFilter ?? ''}
                     onChange={onDefaultFilterChange}
+                />
+            </LayoutFieldsetRaw>
+
+            <LayoutFieldsetRaw _hid="" label="Predefined filters" labelComponent="subtitle1">
+                <PredefinedFiltersSetting
+                    contentType={filterContentType}
+                    value={view.predefinedFilters}
+                    onChange={onPredefinedFiltersChange}
                 />
             </LayoutFieldsetRaw>
 

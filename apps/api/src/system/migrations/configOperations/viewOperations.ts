@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasViewChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'actions', 'defaultFilter', 'defaultSort', 'defaultLimit', 'deleted']);
+    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'actions', 'defaultFilter', 'defaultSort', 'defaultLimit', 'predefinedFilters', 'deleted']);
 }
 
 
@@ -30,9 +30,19 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.viewType !== undefined) data.viewType = params.viewType;
         if (params.actions !== undefined) data.actions = params.actions;
-        if (params.defaultFilter !== undefined) data.defaultFilter = params.defaultFilter;
-        if (params.defaultSort !== undefined) data.defaultSort = params.defaultSort;
+        // An empty value (`""` / `[]`) means the user cleared the field in the
+        // designer — delete the yml key rather than writing an empty value.
+        if (params.defaultFilter !== undefined) {
+            if (params.defaultFilter) data.defaultFilter = params.defaultFilter; else delete data.defaultFilter;
+        }
+        if (params.defaultSort !== undefined) {
+            if (params.defaultSort) data.defaultSort = params.defaultSort; else delete data.defaultSort;
+        }
         if (params.defaultLimit !== undefined) data.defaultLimit = params.defaultLimit;
+        if (params.predefinedFilters !== undefined) {
+            if (Array.isArray(params.predefinedFilters) && params.predefinedFilters.length > 0) data.predefinedFilters = params.predefinedFilters;
+            else delete data.predefinedFilters;
+        }
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -60,6 +70,7 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
     if (params.defaultFilter) viewData.defaultFilter = params.defaultFilter;
     if (params.defaultSort) viewData.defaultSort = params.defaultSort;
     if (params.defaultLimit !== undefined) viewData.defaultLimit = params.defaultLimit;
+    if (Array.isArray(params.predefinedFilters) && params.predefinedFilters.length > 0) viewData.predefinedFilters = params.predefinedFilters;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('view'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

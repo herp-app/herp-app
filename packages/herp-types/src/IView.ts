@@ -94,6 +94,20 @@ export interface IView extends IValues {
     /** Default page size / load count. Seeds the initial query; used as the
      *  load limit when pagination is disabled. */
     defaultLimit?: number;
+    /** Author-defined, reusable filters offered in the filter bar's saved-filter
+     *  menu (not user-deletable). Each `filter` is a JSON-serialized IFilter
+     *  whose values may carry herp-expressions (e.g. `createdBy $eq
+     *  {{context(currentUser:/currentUser)}}`), resolved at fetch time. */
+    predefinedFilters?: Array<ISavedViewFilter>;
+}
+
+/** A labeled, reusable view filter — used both for author-defined
+ *  `predefinedFilters` (on the view config) and user-saved filters (in
+ *  localStorage). `filter` is a JSON-serialized IFilter (may carry
+ *  herp-expressions). */
+export interface ISavedViewFilter {
+    label: string;
+    filter: string;
 }
 
 export interface IViewSettings {
@@ -112,7 +126,7 @@ export interface IViewType<T extends keyof IView["viewType"]> extends IView {
 
 export type ViewSettings = IViewKanbanSettings | IViewTableSettings | {};
 
-export type ViewLocalSave = {query: IQuery, settings?: ViewSettings};
+export type ViewLocalSave = {query: IQuery, settings?: ViewSettings, userFilters?: Array<ISavedViewFilter>, activeFilterLabel?: string};
 
 export interface IViewState {
     data?: {

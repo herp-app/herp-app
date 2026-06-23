@@ -1,4 +1,5 @@
-import type { IFilter, IQuery, IValues, IView, IViewState, ViewLocalSave } from 'herp-types';
+import type { IFilter, IQuery, IValues, IView, IViewState, ISavedViewFilter, ViewLocalSave } from 'herp-types';
+import { hasExpressions } from 'herp-expressions';
 import React, { useEffect, useMemo, useRef } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import { ScopeProvider } from 'jotai-scope';
@@ -39,7 +40,29 @@ function persistViewToLocalStorage(configHid: string, query: IQuery, settings: I
     const views = JSON.parse(localStorage.getItem(localStorageKey) ?? "{}") as Record<string, ViewLocalSave>;
     localStorage.setItem(localStorageKey, JSON.stringify({
         ...views,
-        [configHid]: { query, settings },
+        // Preserve the per-view saved `userFilters` when updating query/settings.
+        [configHid]: { ...views[configHid], query, settings },
+    }));
+}
+
+/** Persist the per-view user-saved filters (preserving query/settings). */
+function persistUserFiltersToLocalStorage(configHid: string, userFilters: Array<ISavedViewFilter>) {
+    const views = JSON.parse(localStorage.getItem(localStorageKey) ?? "{}") as Record<string, ViewLocalSave>;
+    const existing = views[configHid] ?? { query: {} as IQuery };
+    localStorage.setItem(localStorageKey, JSON.stringify({
+        ...views,
+        [configHid]: { ...existing, userFilters },
+    }));
+}
+
+/** Persist the per-view active saved-filter label (so the badge label survives
+ *  reload alongside the persisted query). */
+function persistActiveFilterLabelToLocalStorage(configHid: string, activeFilterLabel: string | undefined) {
+    const views = JSON.parse(localStorage.getItem(localStorageKey) ?? "{}") as Record<string, ViewLocalSave>;
+    const existing = views[configHid] ?? { query: {} as IQuery };
+    localStorage.setItem(localStorageKey, JSON.stringify({
+        ...views,
+        [configHid]: { ...existing, activeFilterLabel },
     }));
 }
 
@@ -195,13 +218,50 @@ export const setViewSettingsAtom = atom(null, (get, set, newSettings: IViewState
 });
 setViewSettingsAtom.debugLabel = 'View:setSettings';
 
+/** User-saved reusable filters for this view (seeded from localStorage on init). */
+export const viewUserFiltersAtom = atom<Array<ISavedViewFilter>>([]);
+viewUserFiltersAtom.debugLabel = 'View:userFilters';
+
+/** Label of the currently-applied saved filter (predefined or user), else
+ *  undefined. Drives the filter button's badge (label vs. count); cleared when
+ *  the user edits the live filter. */
+export const activeFilterLabelAtom = atom<string | undefined>(undefined);
+activeFilterLabelAtom.debugLabel = 'View:activeFilterLabel';
+
+/** Set the active saved-filter label + persist (so it survives reload). */
+export const setActiveFilterLabelAtom = atom(null, (get, set, label: string | undefined) => {
+    set(activeFilterLabelAtom, label);
+    const config = get(viewConfigAtom);
+    if (config?._hid) persistActiveFilterLabelToLocalStorage(config._hid.toString(), label);
+});
+setActiveFilterLabelAtom.debugLabel = 'View:setActiveFilterLabel';
+
+/** Add (or replace by label) a user filter + persist to localStorage. */
+export const addViewUserFilterAtom = atom(null, (get, set, filter: ISavedViewFilter) => {
+    const next = [...get(viewUserFiltersAtom).filter((f) => f.label !== filter.label), filter];
+    set(viewUserFiltersAtom, next);
+    const config = get(viewConfigAtom);
+    if (config?._hid) persistUserFiltersToLocalStorage(config._hid.toString(), next);
+});
+addViewUserFilterAtom.debugLabel = 'View:addUserFilter';
+
+/** Remove a user filter by label + persist. */
+export const removeViewUserFilterAtom = atom(null, (get, set, label: string) => {
+    const next = get(viewUserFiltersAtom).filter((f) => f.label !== label);
+    set(viewUserFiltersAtom, next);
+    const config = get(viewConfigAtom);
+    if (config?._hid) persistUserFiltersToLocalStorage(config._hid.toString(), next);
+});
+removeViewUserFilterAtom.debugLabel = 'View:removeUserFilter';
+
 // --- All atoms that must be scoped per ViewProvider instance ---
 
 const scopedAtoms = [
     viewDataAtom, viewDataFetchingAtom, viewQueryAtom, viewSelectedAtom,
-    viewSettingsAtom, viewConfigAtom,
+    viewSettingsAtom, viewConfigAtom, viewUserFiltersAtom, activeFilterLabelAtom,
     setViewDataAtom, setViewDataItemAtom, kanbanSetIndexAtom,
     setViewQueryAtom, selectViewItemAtom, clearViewSelectionAtom, setViewSettingsAtom,
+    addViewUserFilterAtom, removeViewUserFilterAtom, setActiveFilterLabelAtom,
 ];
 
 // --- Provider (scoped via jotai-scope -- global atoms like tabAtom remain accessible) ---
@@ -236,6 +296,8 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     const setQuery = useSetAtom(viewQueryAtom);
     const setSelected = useSetAtom(viewSelectedAtom);
     const setSettings = useSetAtom(viewSettingsAtom);
+    const setUserFilters = useSetAtom(viewUserFiltersAtom);
+    const setActiveFilterLabel = useSetAtom(activeFilterLabelAtom);
 
     const loadedViewData: ViewLocalSave = useMemo(() => {
         const views = JSON.parse(localStorage.getItem(localStorageKey) ? String(localStorage.getItem(localStorageKey)) : "{}") as {[keys: string] : IQuery | ViewLocalSave};
@@ -301,6 +363,8 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
             ...defaultSettings,
             ...(loadedViewData.settings ?? {}),
         });
+        setUserFilters(loadedViewData.userFilters ?? []);
+        setActiveFilterLabel(loadedViewData.activeFilterLabel);
     }
 
     // Re-apply the config-level sort/limit when they CHANGE after init. The
@@ -336,6 +400,15 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // (e.g. `{{context(contentId:/contentId)}}`), resolved here against the
     // surrounding data context. Merged into the fetch query but kept out of
     // `viewQueryAtom` so it stays invisible in the filter bar and non-clearable.
+    // The user's live filter may itself carry herp-expressions — when a
+    // predefined / saved filter like `createdBy $eq {{context(currentUser…)}}`
+    // is applied it's stored raw in `viewQueryAtom` (so it stays dynamic and
+    // visible in the bar) and resolved here at fetch time, alongside the base.
+    const liveFilterHasExpr = useMemo(
+        () => !!liveQuery.filter && hasExpressions(JSON.stringify(liveQuery.filter)),
+        [liveQuery.filter],
+    );
+
     const baseFilterResolveInput = useMemo<IValues | undefined>(() => {
         const parse = (s?: string): IFilter | undefined => {
             if (!s) return undefined;
@@ -343,9 +416,15 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         };
         const view = parse((configuration as IView).defaultFilter);
         const placement = parse(placementFilter);
-        if (!view && !placement) return undefined;
-        return { _hid: "", ...(view ? { view } : {}), ...(placement ? { placement } : {}) } as unknown as IValues;
-    }, [configuration, placementFilter]);
+        const live = liveFilterHasExpr ? (liveQuery.filter as IFilter) : undefined;
+        if (!view && !placement && !live) return undefined;
+        return {
+            _hid: "",
+            ...(view ? { view } : {}),
+            ...(placement ? { placement } : {}),
+            ...(live ? { live } : {}),
+        } as unknown as IValues;
+    }, [configuration, placementFilter, liveFilterHasExpr, liveQuery.filter]);
 
     const { resolved: resolvedBase } = useDataContextResolver(baseFilterResolveInput);
 
@@ -360,10 +439,16 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         ));
     }, [resolvedBase]);
 
+    // The live filter, with any expressions resolved (pass-through when it has none).
+    const resolvedLiveFilter = useMemo<IFilter | undefined>(() => {
+        if (!liveFilterHasExpr) return liveQuery.filter;
+        return dropEmptyFilterValues(resolvedBase?.live as IFilter | undefined);
+    }, [liveFilterHasExpr, liveQuery.filter, resolvedBase]);
+
     const effectiveQuery = useMemo<IQuery>(() => {
-        if (!baseFilter) return liveQuery;
-        return { ...liveQuery, filter: mergeFilters(baseFilter, liveQuery.filter) };
-    }, [liveQuery, baseFilter]);
+        const filter = mergeFilters(baseFilter, resolvedLiveFilter);
+        return { ...liveQuery, filter: filter ?? undefined };
+    }, [liveQuery, baseFilter, resolvedLiveFilter]);
 
     const {data, isLoading, refetch} = useContent(
         requestPath ? "/" + requestPath : undefined,

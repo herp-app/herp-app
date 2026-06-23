@@ -120,6 +120,47 @@ export default class ViewSchema extends Schema {
             description: "Default number of records to load for this view.",
             optional: true,
         }));
+
+        // Author-defined reusable filters offered in the filter bar's saved-filter
+        // menu (not user-deletable). Each carries a label + a JSON-serialized
+        // IFilter whose values may hold herp-expressions, resolved at fetch time.
+        this.setField("predefinedFilters", new FieldMultiple({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "multiple",
+            name: "predefinedFilters",
+            label: "Predefined filters",
+            description: "Reusable, author-defined filters shown in the filter bar.",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                // `document` = a fixed object with ALL its sub-fields together
+                // ({label, filter}). NOT `block` — a block is a discriminated
+                // union whose value carries exactly one variant key.
+                fieldType: "document",
+                name: "predefinedFilter",
+                label: "Predefined filter",
+                optional: true,
+                fields: {
+                    label: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: "label",
+                        label: "Label",
+                    },
+                    filter: {
+                        type: "field",
+                        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                        fieldType: "string",
+                        name: "filter",
+                        label: "Filter",
+                        optional: true,
+                    },
+                },
+            },
+        }));
     }
 
     /**

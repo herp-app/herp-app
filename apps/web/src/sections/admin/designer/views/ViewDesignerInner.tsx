@@ -1,4 +1,4 @@
-import type { IView, IViewTableBlockSettings, IValues, IEntity } from 'herp-types';
+import type { IView, IViewTableBlockSettings, IValues, IEntity, ISavedViewFilter } from 'herp-types';
 import { Box, Button, Typography } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import { useCallback, useMemo, useState } from 'react';
@@ -74,6 +74,8 @@ export function ViewDesignerInner({
 
     // Always-appended default filter (JSON IFilter or ''). `undefined` = untouched.
     const [defaultFilterEdit, setDefaultFilterEdit] = useState<string | undefined>(undefined);
+    // Author-defined reusable filters. `undefined` = untouched.
+    const [predefinedFiltersEdit, setPredefinedFiltersEdit] = useState<ISavedViewFilter[] | undefined>(undefined);
     // Default sort (JSON IListSort or '') and default record limit.
     // `undefined` = untouched.
     const [defaultSortEdit, setDefaultSortEdit] = useState<string | undefined>(undefined);
@@ -90,17 +92,25 @@ export function ViewDesignerInner({
         if (actionsEdits !== undefined) {
             out.actions = actionsEdits as unknown as IView['actions'];
         }
+        // Cleared optional fields are sent as an empty value (`""` / `[]`), not
+        // `undefined` — the latter is dropped by JSON, so the backend's
+        // update-merge (schema.build with the loaded values as fallback) keeps
+        // the old value. An empty value is a defined value that survives the
+        // build merge; the `ensureView` migration deletes the yml key on empty.
         if (defaultFilterEdit !== undefined) {
-            out.defaultFilter = defaultFilterEdit || undefined;
+            out.defaultFilter = defaultFilterEdit;
+        }
+        if (predefinedFiltersEdit !== undefined) {
+            out.predefinedFilters = predefinedFiltersEdit;
         }
         if (defaultSortEdit !== undefined) {
-            out.defaultSort = defaultSortEdit || undefined;
+            out.defaultSort = defaultSortEdit;
         }
         if (defaultLimitEdit !== undefined) {
             out.defaultLimit = defaultLimitEdit ?? undefined;
         }
         return out;
-    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit, defaultSortEdit, defaultLimitEdit]);
+    }, [loadedView, metadataEdits, variantEdits, actionsEdits, defaultFilterEdit, predefinedFiltersEdit, defaultSortEdit, defaultLimitEdit]);
 
     // `viewType` is optional on freshly-created views — backend ships it
     // as `undefined` until the tile chooser writes a variant.
@@ -225,6 +235,10 @@ export function ViewDesignerInner({
         setDefaultFilterEdit(next);
     }, []);
 
+    const handlePredefinedFiltersChange = useCallback((next: ISavedViewFilter[]) => {
+        setPredefinedFiltersEdit(next);
+    }, []);
+
     const handleDefaultSortChange = useCallback((next: string) => {
         setDefaultSortEdit(next);
     }, []);
@@ -250,6 +264,7 @@ export function ViewDesignerInner({
         setVariantEdits({});
         setActionsEdits(undefined);
         setDefaultFilterEdit(undefined);
+        setPredefinedFiltersEdit(undefined);
         setDefaultSortEdit(undefined);
         setDefaultLimitEdit(undefined);
         queryClient.invalidateQueries({
@@ -312,6 +327,7 @@ export function ViewDesignerInner({
                                         onSettingsChange={handleSettingsChange}
                                         onActionsChange={handleActionsChange}
                                         onDefaultFilterChange={handleDefaultFilterChange}
+                                        onPredefinedFiltersChange={handlePredefinedFiltersChange}
                                         onDefaultSortChange={handleDefaultSortChange}
                                         onDefaultLimitChange={handleDefaultLimitChange}
                                         onViewTypeChange={handleViewTypeChange}
