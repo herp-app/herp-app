@@ -35,6 +35,10 @@
         "title": "Herp: Create new config"
       },
       {
+        "command": "herp.listOrphans",
+        "title": "Herp: List orphaned configs"
+      },
+      {
         "command": "herp.rebuildIndex",
         "title": "Herp: Rebuild configuration index"
       }
@@ -68,6 +72,12 @@
           "type": "number",
           "default": 12,
           "description": "Maximum lines of YAML to embed in hover preview."
+        },
+        "herp.orphans.excludedTypes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "default": ["bundle", "persona", "microservice", "menu", "entity", "translation", "untranslated", "migration"],
+          "description": "Config types treated as entry-points / roots and skipped by the orphan finder."
         }
       }
     }

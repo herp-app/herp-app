@@ -9,6 +9,7 @@ import { DiagnosticsProvider } from "./providers/DiagnosticsProvider";
 import { generateHidCommand } from "./commands/generateHid";
 import { revealByHidCommand } from "./commands/revealByHid";
 import { createConfigCommand } from "./commands/createConfig";
+import { listOrphansCommand } from "./commands/listOrphans";
 
 let index: ConfigIndex | undefined;
 let statusItem: vscode.StatusBarItem | undefined;
@@ -56,6 +57,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<void> 
         vscode.commands.registerCommand("herp.generateHid", generateHidCommand),
         vscode.commands.registerCommand("herp.revealByHid", () => revealByHidCommand(index!)),
         vscode.commands.registerCommand("herp.createConfig", () => createConfigCommand(index!)),
+        vscode.commands.registerCommand("herp.listOrphans", () => listOrphansCommand(index!)),
         vscode.commands.registerCommand("herp.rebuildIndex", async () => {
             if (!index) return;
             statusItem!.text = "Herp: indexing…";

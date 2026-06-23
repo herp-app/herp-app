@@ -205,6 +205,21 @@ export const SCAFFOLDS: Scaffold[] = [
             "",
         ].join("\n"),
     },
+    {
+        type: "dashboard",
+        description: "A new dashboard config",
+        folder: "dashboards",
+        fileSuffix: ".dashboard.yml",
+        snippet: [
+            "_hid: \${HID:Dashboard}",
+            "type: dashboard",
+            "bundle: \${1:Bundle.<bundleHid>}",
+            "name: \${2:dashboardName}",
+            "label: \${3:Label}",
+            "layouts: []",
+            "",
+        ].join("\n"),
+    },
 ];
 
 export function findScaffold(type: string): Scaffold | undefined {

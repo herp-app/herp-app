@@ -51,6 +51,7 @@ import PersonaSchema from "../system/personas/PersonaSchema.js";
 import MicroserviceSchema from "../system/microservices/MicroserviceSchema.js";
 import TimelineSchema from "../system/timelines/TimelineSchema.js";
 import FilterSchema from "../system/filters/FilterSchema.js";
+import DashboardSchema from "../system/dashboards/DashboardSchema.js";
 
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IField } from "../system/fields/Field.js";
@@ -200,6 +201,7 @@ const SCHEMAS: Array<{ ctor: SchemaCtor; yamlType: string; schemaName: string; s
     { ctor: MicroserviceSchema as SchemaCtor, yamlType: "microservice", schemaName: "Microservice", sourceFile: "apps/api/src/system/microservices/MicroserviceSchema.ts" },
     { ctor: TimelineSchema as SchemaCtor, yamlType: "timeline", schemaName: "Timeline", sourceFile: "apps/api/src/system/timelines/TimelineSchema.ts" },
     { ctor: FilterSchema as SchemaCtor, yamlType: "filter", schemaName: "Filter", sourceFile: "apps/api/src/system/filters/FilterSchema.ts" },
+    { ctor: DashboardSchema as SchemaCtor, yamlType: "dashboard", schemaName: "Dashboard", sourceFile: "apps/api/src/system/dashboards/DashboardSchema.ts" },
 ];
 
 function dumpFieldVariants(): SchemaDef {

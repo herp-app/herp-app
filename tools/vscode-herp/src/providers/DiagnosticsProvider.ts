@@ -193,25 +193,28 @@ export class DiagnosticsProvider implements vscode.Disposable {
 
 interface DocRange { doc: unknown; startLine: number; endLine: number; }
 
+/**
+ * Splits the YAML text into content segments between `---` separators. The `---`
+ * line itself belongs to no segment — including it shifts doc-attribution off by
+ * one when the file starts with a leading `---` (common in multi-doc field files).
+ */
 function computeDocRanges(text: string, docs: unknown[]): DocRange[] {
     const lines = text.split(/\r?\n/);
-    const boundaries: number[] = [0];
+    const segments: Array<{ start: number; end: number }> = [];
+    let cursor = 0;
     for (let i = 0; i < lines.length; i++) {
-        if (/^---\s*$/.test(lines[i])) boundaries.push(i + 1);
+        if (/^---\s*$/.test(lines[i])) {
+            if (i > cursor) segments.push({ start: cursor, end: i - 1 });
+            cursor = i + 1;
+        }
     }
-    boundaries.push(lines.length);
+    if (cursor < lines.length) segments.push({ start: cursor, end: lines.length - 1 });
 
+    const nonEmpty = segments.filter((s) => lines.slice(s.start, s.end + 1).join("\n").trim().length > 0);
     const ranges: DocRange[] = [];
-    let docIdx = 0;
-    for (let i = 0; i < boundaries.length - 1; i++) {
-        const startLine = boundaries[i];
-        const endLine = boundaries[i + 1] - 1;
-        // Skip empty segments (consecutive `---` or trailing whitespace) that yaml drops.
-        const segment = lines.slice(startLine, endLine + 1).join("\n").trim();
-        if (segment.length === 0) continue;
-        if (docIdx >= docs.length) break;
-        ranges.push({ doc: docs[docIdx], startLine, endLine });
-        docIdx++;
+    const count = Math.min(nonEmpty.length, docs.length);
+    for (let i = 0; i < count; i++) {
+        ranges.push({ doc: docs[i], startLine: nonEmpty[i].start, endLine: nonEmpty[i].end });
     }
     return ranges;
 }

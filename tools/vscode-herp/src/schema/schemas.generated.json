@@ -145,6 +145,13 @@
         "description": "Search indexing configuration for this entity's content",
         "nested": [
           {
+            "key": "enabled",
+            "optional": true,
+            "fieldType": "boolean",
+            "label": "Enabled",
+            "description": "Index this entity's content"
+          },
+          {
             "key": "resultDisplay",
             "optional": true,
             "fieldType": "reference",
@@ -813,6 +820,92 @@
                         "label": "Widget",
                         "references": [
                           "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "condition",
+                        "optional": true,
+                        "fieldType": "document",
+                        "label": "Visibility condition",
+                        "nested": [
+                          {
+                            "key": "filter",
+                            "optional": true,
+                            "fieldType": "string",
+                            "label": "Filter",
+                            "description": "JSON-serialized IFilter; placement hidden when false."
+                          },
+                          {
+                            "key": "source",
+                            "optional": true,
+                            "fieldType": "enumeration",
+                            "label": "Source",
+                            "isList": false,
+                            "nested": [
+                              {
+                                "key": "items",
+                                "optional": false
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "visibilityGroups",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Visibility groups",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Visibility group",
+                    "nested": [
+                      {
+                        "key": "name",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "filter",
+                        "optional": true,
+                        "fieldType": "string",
+                        "label": "Filter",
+                        "description": "JSON-serialized IFilter; members hidden when false."
+                      },
+                      {
+                        "key": "source",
+                        "optional": true,
+                        "fieldType": "enumeration",
+                        "label": "Source",
+                        "isList": false,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false
+                          }
+                        ]
+                      },
+                      {
+                        "key": "members",
+                        "optional": true,
+                        "fieldType": "multiple",
+                        "label": "Members",
+                        "isList": true,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false,
+                            "fieldType": "string",
+                            "label": "Member"
+                          }
                         ]
                       }
                     ]
@@ -1532,6 +1625,92 @@
                         "label": "Widget",
                         "references": [
                           "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "condition",
+                        "optional": true,
+                        "fieldType": "document",
+                        "label": "Visibility condition",
+                        "nested": [
+                          {
+                            "key": "filter",
+                            "optional": true,
+                            "fieldType": "string",
+                            "label": "Filter",
+                            "description": "JSON-serialized IFilter; placement hidden when false."
+                          },
+                          {
+                            "key": "source",
+                            "optional": true,
+                            "fieldType": "enumeration",
+                            "label": "Source",
+                            "isList": false,
+                            "nested": [
+                              {
+                                "key": "items",
+                                "optional": false
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "visibilityGroups",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Visibility groups",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Visibility group",
+                    "nested": [
+                      {
+                        "key": "name",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "filter",
+                        "optional": true,
+                        "fieldType": "string",
+                        "label": "Filter",
+                        "description": "JSON-serialized IFilter; members hidden when false."
+                      },
+                      {
+                        "key": "source",
+                        "optional": true,
+                        "fieldType": "enumeration",
+                        "label": "Source",
+                        "isList": false,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false
+                          }
+                        ]
+                      },
+                      {
+                        "key": "members",
+                        "optional": true,
+                        "fieldType": "multiple",
+                        "label": "Members",
+                        "isList": true,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false,
+                            "fieldType": "string",
+                            "label": "Member"
+                          }
                         ]
                       }
                     ]
@@ -2330,6 +2509,462 @@
             "label": "Action",
             "references": [
               "Menu"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "dashboard": {
+    "schemaName": "Dashboard",
+    "yamlType": "dashboard",
+    "sourceFile": "apps/api/src/system/dashboards/DashboardSchema.ts",
+    "fields": [
+      {
+        "key": "_hid",
+        "optional": false,
+        "fieldType": "hid",
+        "label": "hERP ID"
+      },
+      {
+        "key": "type",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Type"
+      },
+      {
+        "key": "bundle",
+        "optional": false,
+        "fieldType": "reference",
+        "label": "Bundle",
+        "references": [
+          "Bundle"
+        ]
+      },
+      {
+        "key": "name",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Name"
+      },
+      {
+        "key": "label",
+        "optional": false,
+        "fieldType": "string",
+        "label": "Label"
+      },
+      {
+        "key": "description",
+        "optional": true,
+        "fieldType": "string",
+        "label": "Description"
+      },
+      {
+        "key": "layouts",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Layouts",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": false,
+            "fieldType": "document",
+            "label": "Layout",
+            "nested": [
+              {
+                "key": "layout",
+                "optional": false,
+                "fieldType": "reference",
+                "label": "Layout to use",
+                "references": [
+                  "Layout"
+                ]
+              },
+              {
+                "key": "slots",
+                "optional": false,
+                "fieldType": "multiple",
+                "label": "Slots",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Slot",
+                    "nested": [
+                      {
+                        "key": "slotId",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Slot ID"
+                      },
+                      {
+                        "key": "element",
+                        "optional": false,
+                        "fieldType": "block",
+                        "label": "Element",
+                        "nested": [
+                          {
+                            "key": "field",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Field placement",
+                            "nested": [
+                              {
+                                "key": "fieldReference",
+                                "optional": false,
+                                "fieldType": "referenceMultiple",
+                                "label": "Field",
+                                "references": [
+                                  "Field__boolean",
+                                  "Field__string",
+                                  "Field__document",
+                                  "Field__multiple",
+                                  "Field__schema",
+                                  "Field__date",
+                                  "Field__number",
+                                  "Field__block",
+                                  "Field__enumeration",
+                                  "Field__password",
+                                  "Field__serial",
+                                  "Field__hid",
+                                  "Field__reference",
+                                  "Field__referenceBackwards",
+                                  "Field__referenceMultiple",
+                                  "Field__keyValue",
+                                  "Field__unknown",
+                                  "Field__filter"
+                                ]
+                              },
+                              {
+                                "key": "wrapper",
+                                "optional": true,
+                                "fieldType": "enumeration",
+                                "label": "Wrapper",
+                                "isList": false,
+                                "nested": [
+                                  {
+                                    "key": "items",
+                                    "optional": false
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "key": "embeddedLayout",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Embedded layout",
+                            "nested": [
+                              {
+                                "key": "embeddedReference",
+                                "optional": false,
+                                "fieldType": "reference",
+                                "label": "Embedded layout",
+                                "references": [
+                                  "LayoutEmbedded"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "key": "text",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Text",
+                            "nested": [
+                              {
+                                "key": "body",
+                                "optional": false,
+                                "fieldType": "string",
+                                "label": "Body"
+                              },
+                              {
+                                "key": "wrapper",
+                                "optional": true,
+                                "fieldType": "enumeration",
+                                "label": "Wrapper",
+                                "isList": false,
+                                "nested": [
+                                  {
+                                    "key": "items",
+                                    "optional": false
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "key": "display",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Display reference",
+                            "nested": [
+                              {
+                                "key": "displayReference",
+                                "optional": false,
+                                "fieldType": "reference",
+                                "label": "Display",
+                                "references": [
+                                  "Display"
+                                ]
+                              },
+                              {
+                                "key": "contentId",
+                                "optional": false,
+                                "fieldType": "string",
+                                "label": "Content ID"
+                              },
+                              {
+                                "key": "wrapper",
+                                "optional": true,
+                                "fieldType": "enumeration",
+                                "label": "Wrapper",
+                                "isList": false,
+                                "nested": [
+                                  {
+                                    "key": "items",
+                                    "optional": false
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "key": "view",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "View reference",
+                            "nested": [
+                              {
+                                "key": "viewReference",
+                                "optional": false,
+                                "fieldType": "reference",
+                                "label": "View",
+                                "references": [
+                                  "View"
+                                ]
+                              },
+                              {
+                                "key": "defaultFilter",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Default filter"
+                              }
+                            ]
+                          },
+                          {
+                            "key": "timeline",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Timeline reference",
+                            "nested": [
+                              {
+                                "key": "timelineReference",
+                                "optional": false,
+                                "fieldType": "reference",
+                                "label": "Timeline",
+                                "references": [
+                                  "Timeline"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "key": "badge",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Badge",
+                            "nested": [
+                              {
+                                "key": "text",
+                                "optional": false,
+                                "fieldType": "string",
+                                "label": "Text"
+                              },
+                              {
+                                "key": "color",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Color"
+                              },
+                              {
+                                "key": "icon",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Icon"
+                              },
+                              {
+                                "key": "wrapper",
+                                "optional": true,
+                                "fieldType": "enumeration",
+                                "label": "Wrapper",
+                                "isList": false,
+                                "nested": [
+                                  {
+                                    "key": "items",
+                                    "optional": false
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "key": "message",
+                            "optional": true,
+                            "fieldType": "document",
+                            "label": "Message",
+                            "nested": [
+                              {
+                                "key": "severity",
+                                "optional": false,
+                                "fieldType": "enumeration",
+                                "label": "Severity",
+                                "isList": false,
+                                "nested": [
+                                  {
+                                    "key": "items",
+                                    "optional": false
+                                  }
+                                ]
+                              },
+                              {
+                                "key": "title",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Title"
+                              },
+                              {
+                                "key": "body",
+                                "optional": false,
+                                "fieldType": "string",
+                                "label": "Body"
+                              },
+                              {
+                                "key": "icon",
+                                "optional": true,
+                                "fieldType": "string",
+                                "label": "Icon"
+                              },
+                              {
+                                "key": "wrapper",
+                                "optional": true,
+                                "fieldType": "enumeration",
+                                "label": "Wrapper",
+                                "isList": false,
+                                "nested": [
+                                  {
+                                    "key": "items",
+                                    "optional": false
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "key": "widget",
+                        "optional": true,
+                        "fieldType": "reference",
+                        "label": "Widget",
+                        "references": [
+                          "FieldWidget"
+                        ]
+                      },
+                      {
+                        "key": "condition",
+                        "optional": true,
+                        "fieldType": "document",
+                        "label": "Visibility condition",
+                        "nested": [
+                          {
+                            "key": "filter",
+                            "optional": true,
+                            "fieldType": "string",
+                            "label": "Filter",
+                            "description": "JSON-serialized IFilter; placement hidden when false."
+                          },
+                          {
+                            "key": "source",
+                            "optional": true,
+                            "fieldType": "enumeration",
+                            "label": "Source",
+                            "isList": false,
+                            "nested": [
+                              {
+                                "key": "items",
+                                "optional": false
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "key": "visibilityGroups",
+                "optional": true,
+                "fieldType": "multiple",
+                "label": "Visibility groups",
+                "isList": true,
+                "nested": [
+                  {
+                    "key": "items",
+                    "optional": false,
+                    "fieldType": "document",
+                    "label": "Visibility group",
+                    "nested": [
+                      {
+                        "key": "name",
+                        "optional": false,
+                        "fieldType": "string",
+                        "label": "Name"
+                      },
+                      {
+                        "key": "filter",
+                        "optional": true,
+                        "fieldType": "string",
+                        "label": "Filter",
+                        "description": "JSON-serialized IFilter; members hidden when false."
+                      },
+                      {
+                        "key": "source",
+                        "optional": true,
+                        "fieldType": "enumeration",
+                        "label": "Source",
+                        "isList": false,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false
+                          }
+                        ]
+                      },
+                      {
+                        "key": "members",
+                        "optional": true,
+                        "fieldType": "multiple",
+                        "label": "Members",
+                        "isList": true,
+                        "nested": [
+                          {
+                            "key": "items",
+                            "optional": false,
+                            "fieldType": "string",
+                            "label": "Member"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
             ]
           }
         ]
