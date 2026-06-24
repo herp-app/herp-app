@@ -11,6 +11,7 @@ const DisplayNumberUnits: IFieldWidgetType = {
     label: "Units",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
         default: {
             type: "field",

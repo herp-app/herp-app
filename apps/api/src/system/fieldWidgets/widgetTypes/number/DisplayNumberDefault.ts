@@ -11,6 +11,7 @@ const DisplayNumberDefault: IFieldWidgetType = {
     label: "Number Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
     },
 };

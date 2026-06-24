@@ -11,6 +11,7 @@ const DisplaySerialDefault: IFieldWidgetType = {
     label: "Serial Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
     }
 };

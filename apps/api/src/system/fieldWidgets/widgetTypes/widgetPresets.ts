@@ -7,6 +7,8 @@ interface IPresetTypes extends ISchema {
     /** Boolean toggle for input widgets — display widgets use `displayLabel` instead. */
     hideLabel: IFieldBoolean;
     displayLabel: IFieldEnumeration;
+    /** Display widgets: wrap the value (+ label) in a filled box. */
+    displayBox: IFieldBoolean;
     displayVariant: IFieldEnumeration;
     maxStringLength: IFieldNumber;
 }
@@ -39,6 +41,18 @@ const widgetPreset: IPresetTypes = {
         // default here would always be "set" and so always override the
         // context, defeating the documented cascade. Optional so an unset
         // value validates instead of being required.
+        optional: true,
+    },
+    displayBox: {
+        type: "field",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        fieldType: "boolean",
+        name: "displayBox",
+        label: "Show value in a box",
+        description: "Wrap the value and its label in a filled box (on by default; turn off to render plain).",
+        // No baked-in default — leaving it unset lets the render-context
+        // cascade (display.displayBox) govern, and `resolveDisplayBox` treats
+        // unset as `true`. Only an explicit `false` opts out of the box.
         optional: true,
     },
     displayVariant: {

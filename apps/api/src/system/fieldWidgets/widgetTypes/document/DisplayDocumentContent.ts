@@ -11,6 +11,7 @@ const DisplayDocumentContent: IFieldWidgetType = {
     label: "Subfields as String",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
         // Optional herp-expressions template authored via DataInput. Pills
         // reference the document's subfields under the "field" data context
         // (the widget config form registers it from the outer FieldDocument).

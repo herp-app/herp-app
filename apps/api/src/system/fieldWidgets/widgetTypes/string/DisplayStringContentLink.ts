@@ -24,6 +24,7 @@ const DisplayStringContentLink: IFieldWidgetType = {
     systemOnly: true,
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
     },
 };
 export default DisplayStringContentLink;

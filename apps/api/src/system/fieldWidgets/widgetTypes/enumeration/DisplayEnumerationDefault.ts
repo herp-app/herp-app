@@ -11,6 +11,7 @@ const DisplayEnumerationDefault: IFieldWidgetType = {
     label: "Enumeration Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
     },
 };

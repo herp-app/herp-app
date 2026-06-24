@@ -11,6 +11,7 @@ const DisplayStringColor: IFieldWidgetType = {
     label: "String Color Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
     },
 };
 export default DisplayStringColor;

@@ -5,6 +5,7 @@ import FieldReferenceUser from "./displayWidgets/reference/FieldReferenceUser";
 import FieldReferenceUsers from "./displayWidgets/reference/FieldReferenceUsers";
 import useConfiguration from "../../utils/useConfiguration";
 import { useResolvedField, useResolvedWidget, extractWidgetHid } from "../../sections/admin/designer/_shared/field/useResolved";
+import { DisplayBoxContext, resolveDisplayBox } from "./displayWidgets/FieldDisplayLabel";
 
 function capitalizeFirstLetter(string: string): string {
     return string.charAt(0).toUpperCase() + string.slice(1);
@@ -119,11 +120,15 @@ export default function FieldDisplay (props: Props) {
         // }
     }
 
-    return <DisplayWidgetComponent
-        {...props}
-        field={field}
-        widget={configuration}
-    />;
+    return (
+        <DisplayBoxContext.Provider value={resolveDisplayBox(configuration as Parameters<typeof resolveDisplayBox>[0], props.display)}>
+            <DisplayWidgetComponent
+                {...props}
+                field={field}
+                widget={configuration}
+            />
+        </DisplayBoxContext.Provider>
+    );
 
 
 }

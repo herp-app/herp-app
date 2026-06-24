@@ -12,6 +12,7 @@ const DisplayKeyValueDefault: IFieldWidgetType = {
     description: "Displays key-value pairs",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
     },
 };
 

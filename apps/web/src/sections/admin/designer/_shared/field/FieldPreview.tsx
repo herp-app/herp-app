@@ -4,6 +4,7 @@ import { Box, Typography } from '@mui/material';
 import { FormValidationModes } from 'herp-types';
 import { capitalizeFirstLetter, getHid, isOfType } from '../../../../../utils/helper';
 import fieldDisplayWidgets, { getDisplayWidgetById } from '../../../../../components/fields/displayWidgets';
+import { DisplayBoxContext, resolveDisplayBox } from '../../../../../components/fields/displayWidgets/FieldDisplayLabel';
 import { TranslationProvider } from '../../../../../components/translation/Translation';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
@@ -149,13 +150,15 @@ function FieldPreviewDisplayDirect({ field, widget, initialValue }: FieldPreview
     );
     const displayConfig = effectiveWidget?.configuration ?? {};
     return (
-        <WidgetComponent
-            id="preview"
-            field={field}
-            widget={effectiveWidget ?? undefined}
-            display={displayConfig}
-            value={initialValue ?? null}
-        />
+        <DisplayBoxContext.Provider value={resolveDisplayBox(effectiveWidget ?? undefined, displayConfig)}>
+            <WidgetComponent
+                id="preview"
+                field={field}
+                widget={effectiveWidget ?? undefined}
+                display={displayConfig}
+                value={initialValue ?? null}
+            />
+        </DisplayBoxContext.Provider>
     );
 }
 

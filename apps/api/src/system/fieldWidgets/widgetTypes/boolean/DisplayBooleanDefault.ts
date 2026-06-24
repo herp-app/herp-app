@@ -26,6 +26,7 @@ const DisplayBooleanDefault: IFieldWidgetType = {
     label: "Boolean Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
         trueString: {
             type: "field",
             bundle: SYSTEM_BUNDLE,

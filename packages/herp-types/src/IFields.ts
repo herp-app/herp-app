@@ -70,6 +70,9 @@ export interface IFieldsDisplayDefaultConfiguration extends IValues {
     /** Cascading default for every widget in this display. A widget's own
      *  `configuration.displayLabel` (if set) overrides this. */
     displayLabel?: DisplayLabelMode;
+    /** Cascading default for the boxed display wrapper. A widget's own
+     *  `configuration.displayBox` overrides this; unset resolves to `true`. */
+    displayBox?: boolean;
     hideItemLabels?: boolean;
 }
 

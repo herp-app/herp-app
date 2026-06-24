@@ -11,6 +11,7 @@ const DisplayReferenceMultipleDefault: IFieldWidgetType = {
     label: "Reference Multiple Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
+        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
     },
 };

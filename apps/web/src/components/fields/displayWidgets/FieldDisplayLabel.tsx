@@ -1,7 +1,25 @@
 import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
 import { Box, Typography } from '@mui/material';
-import type { ReactNode } from 'react';
+import { createContext, useContext, type ReactNode } from 'react';
 import T from '../../translation/Translation';
+
+/** Whether the boxed display wrapper is active for the current widget. Provided
+ *  by the renderers (`FieldDisplay` runtime, `FieldPreviewDisplayDirect`
+ *  designer) which resolve `displayBox` from the widget/display config; consumed
+ *  by `FieldDisplayLabel` so the box honours the per-widget / per-display
+ *  setting without threading a prop through every display widget. */
+export const DisplayBoxContext = createContext<boolean>(true);
+
+/** Cascade: widget-config → display-level → `true`. Only an explicit `false`
+ *  opts out of the boxed wrapper. */
+export function resolveDisplayBox(
+    widget: { configuration?: Record<string, unknown> } | undefined,
+    display: Record<string, unknown> | undefined,
+): boolean {
+    const fromWidget = widget?.configuration?.displayBox as boolean | undefined;
+    const fromDisplay = display?.displayBox as boolean | undefined;
+    return fromWidget ?? fromDisplay ?? true;
+}
 
 /**
  * Shared label/variant wrapper used by every display widget. Resolves the
@@ -27,6 +45,7 @@ export type { DisplayLabelMode } from 'herp-types';
 
 export interface BaseDisplayConfig extends IValues {
     displayLabel?: DisplayLabelMode;
+    displayBox?: boolean;
     variant?: FieldDisplayVariant;
 }
 
@@ -62,6 +81,7 @@ export function FieldDisplayLabel({
     const showLabel = mode !== 'disable'
         && (mode === 'above' || mode === 'inline' || hasValue);
     const inline = mode === 'inline' || mode === 'inlineHide';
+    const box = useContext(DisplayBoxContext);
 
     if (inline) {
         const labelPart = showLabel ? <strong><T>{field.label}</T>: </strong> : null;
@@ -86,18 +106,54 @@ export function FieldDisplayLabel({
         );
     }
 
-    // Block layout — label as a small caption above, then the widget body.
+    // Block layout. When the label is shown, render a "display box": the same
+    // rounded corners as an input, but with NO border and a subtle fill instead
+    // — so a read-only display reads clearly as not-an-input, while giving the
+    // page the same tidy, boxed structure as a form. Label on top, value below,
+    // matching an input field's spacing. Without a label (e.g. nested items
+    // whose label is disabled) the bare value renders — no nested boxes.
+    if (!showLabel) {
+        return <Box>{children}</Box>;
+    }
+
+    const labelCaption = (
+        <Typography
+            variant="caption"
+            component="div"
+            sx={{ color: 'text.secondary', fontWeight: 600, lineHeight: 1.4 }}
+        >
+            <T>{field.label}</T>
+        </Typography>
+    );
+
+    // Opt-out (`displayBox: false`): label above the value, no box — and no
+    // box margins either, so it stays compact in dense contexts like tables.
+    if (!box) {
+        return (
+            <Box>
+                {labelCaption}
+                {children}
+            </Box>
+        );
+    }
+
+    // Boxed display: same rounded corners as an input, but no border + a subtle
+    // fill, so a read-only display reads clearly as not-an-input. The
+    // input-like vertical margin (`margin="normal"`: 16px/8px) only applies
+    // here — it gives stacked boxes breathing room without bloating box-less
+    // widgets (e.g. table cells).
     return (
-        <Box>
-            {showLabel && (
-                <Typography
-                    variant="caption"
-                    component="div"
-                    sx={{ color: 'text.secondary', fontWeight: 600 }}
-                >
-                    <T>{field.label}</T>
-                </Typography>
-            )}
+        <Box
+            sx={{
+                bgcolor: 'action.hover',
+                borderRadius: 1,
+                px: 1.5,
+                py: 1,
+                mt: 2,
+                mb: 1,
+            }}
+        >
+            {labelCaption}
             {children}
         </Box>
     );
