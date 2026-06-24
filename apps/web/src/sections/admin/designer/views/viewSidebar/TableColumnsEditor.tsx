@@ -19,7 +19,7 @@ import WidgetsIcon from '@mui/icons-material/Widgets';
 import { useMemo, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import { SortableList } from '../../_shared/SortableList';
-import { WidgetSelector } from '../../_shared/widget/WidgetSelector';
+import { WidgetConfigurator } from '../../_shared/widget/WidgetConfigurator';
 
 /**
  * Table columns editor — list each column with a sortable toggle + remove
@@ -222,7 +222,7 @@ export function TableColumnsEditor({
 
 /**
  * Per-column display-widget override picker. Opens a dialog hosting the
- * shared WidgetSelector in display mode, bound to THIS column's own
+ * shared WidgetConfigurator in display mode, bound to THIS column's own
  * widget via `existingWidgetHidOverride`. The selector is handed a field
  * stripped of its default widgets — it only ever sees/edits the column's
  * override, never the field's `defaultDisplayWidget` (which is the
@@ -261,7 +261,7 @@ function ColumnWidgetChooserButton({
                 </DialogTitle>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                     {fieldHid
-                        ? <WidgetSelector
+                        ? <WidgetConfigurator
                             hid={fieldHid}
                             mode="display"
                             field={field}

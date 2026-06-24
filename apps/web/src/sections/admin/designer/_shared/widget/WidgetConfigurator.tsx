@@ -32,7 +32,7 @@ import { BlockVariantsSection, type VariantOverride } from './BlockVariantsSecti
 import { DataContextProvider, useDataContextSet } from '../../../../../app/dataContext/DataContext';
 
 /**
- * InputWidgetSelector / DisplayWidgetSelector.
+ * InputWidgetConfigurator / DisplayWidgetConfigurator.
  *
  * Three-column inline chooser (no button, no dialog) — the consumer is
  * responsible for the surrounding UI:
@@ -69,7 +69,7 @@ export type WidgetMode = 'input' | 'display';
  */
 export type WidgetNameMode = 'default' | 'variant';
 
-export interface WidgetSelectorProps {
+export interface WidgetConfiguratorProps {
     /** Hid of the field whose widget is being chosen. */
     hid: string;
     mode: WidgetMode;
@@ -105,7 +105,7 @@ export interface WidgetSelectorProps {
     existingWidgetHidOverride?: string | null;
 }
 
-export function WidgetSelector({
+export function WidgetConfigurator({
     hid,
     mode,
     field: fieldProp,
@@ -114,7 +114,7 @@ export function WidgetSelector({
     onWidgetCommit,
     nameMode = 'default',
     existingWidgetHidOverride,
-}: WidgetSelectorProps) {
+}: WidgetConfiguratorProps) {
     // ── Data loading ─────────────────────────────────────────────────
     const fieldQuery = useConfiguration<IField>(fieldProp ? undefined : `/fields/${hid}`);
     const field = fieldProp ?? fieldQuery.data;
@@ -481,7 +481,7 @@ export function WidgetSelector({
     }, [activeType, supportsLayout, supportsVariants]);
 
     // For a multiple field, replace the generic `itemWidget` reference input in
-    // the config form with a WidgetSelector scoped to the ITEMS field — so the
+    // the config form with a WidgetConfigurator scoped to the ITEMS field — so the
     // user picks from widgets valid for the item type instead of a flat
     // FieldWidget list.
     const configOverrides = useMemo<IFormOverrides | undefined>(() => {
@@ -1012,12 +1012,12 @@ function EmptyColumn() {
     );
 }
 
-export function InputWidgetSelector(props: Omit<WidgetSelectorProps, 'mode'>) {
-    return <WidgetSelector {...props} mode="input" />;
+export function InputWidgetConfigurator(props: Omit<WidgetConfiguratorProps, 'mode'>) {
+    return <WidgetConfigurator {...props} mode="input" />;
 }
 
-export function DisplayWidgetSelector(props: Omit<WidgetSelectorProps, 'mode'>) {
-    return <WidgetSelector {...props} mode="display" />;
+export function DisplayWidgetConfigurator(props: Omit<WidgetConfiguratorProps, 'mode'>) {
+    return <WidgetConfigurator {...props} mode="display" />;
 }
 
 /**

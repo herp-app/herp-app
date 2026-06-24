@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { IField } from 'herp-types';
 
 import { DesignerSave } from '../save/DesignerSave';
-import { InputWidgetSelector, type WidgetTypeEntry } from './WidgetSelector';
+import { InputWidgetConfigurator, type WidgetTypeEntry } from './WidgetConfigurator';
 
 vi.mock('../../../../components/translation/Translation', () => ({
     default: ({ children }: { children: React.ReactNode }) => <>{children}</>,
@@ -42,9 +42,9 @@ function withProviders(node: React.ReactElement, onChange?: (changes: unknown[])
     );
 }
 
-describe('WidgetSelector', () => {
+describe('WidgetConfigurator', () => {
     it('renders the widget list inline (no button, no modal)', () => {
-        render(withProviders(<InputWidgetSelector hid="Field.123" field={FIELD} widgetTypes={TYPES} />));
+        render(withProviders(<InputWidgetConfigurator hid="Field.123" field={FIELD} widgetTypes={TYPES} />));
         expect(screen.getByText('Default')).toBeInTheDocument();
         expect(screen.getByText('Text input')).toBeInTheDocument();
         expect(screen.getByText('Textarea')).toBeInTheDocument();
@@ -52,7 +52,7 @@ describe('WidgetSelector', () => {
 
     it('clicking a widget type pushes inputWidget create + field update (live commit, no Confirm)', async () => {
         const onChange = vi.fn();
-        render(withProviders(<InputWidgetSelector hid="Field.123" field={FIELD} widgetTypes={TYPES} />, onChange));
+        render(withProviders(<InputWidgetConfigurator hid="Field.123" field={FIELD} widgetTypes={TYPES} />, onChange));
 
         fireEvent.click(screen.getByText('Textarea'));
 
@@ -63,7 +63,7 @@ describe('WidgetSelector', () => {
     });
 
     it('shows "no widgets" message when widgetTypes is empty', () => {
-        render(withProviders(<InputWidgetSelector hid="Field.123" field={FIELD} widgetTypes={[]} />));
+        render(withProviders(<InputWidgetConfigurator hid="Field.123" field={FIELD} widgetTypes={[]} />));
         // Appears in both columns (left empty list + right empty preview state).
         expect(screen.getAllByText(/No widgets available for this field type/).length).toBeGreaterThan(0);
     });

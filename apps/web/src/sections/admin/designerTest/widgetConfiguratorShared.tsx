@@ -3,16 +3,16 @@ import { Autocomplete, Box, Button, TextField, Typography } from '@mui/material'
 import type { IField } from 'herp-types';
 import useConfiguration from '../../../utils/useConfiguration';
 import { DesignerSave, useChanges, useDesignerSave, type DesignerSaveRef } from '../designer/_shared/save/DesignerSave';
-import { WidgetSelector, type WidgetMode } from '../designer/_shared/widget/WidgetSelector';
+import { WidgetConfigurator, type WidgetMode } from '../designer/_shared/widget/WidgetConfigurator';
 import { unwrapList, type ListResponse } from './listResponse';
 
 /**
  * Shared shell for Phase-4 cases. Picks a real field, then mounts the
- * `<WidgetSelector>` for the chosen mode inside a `<DesignerSave dryRun>`.
+ * `<WidgetConfigurator>` for the chosen mode inside a `<DesignerSave dryRun>`.
  * Save logs the resulting `inputWidget`/`displayWidget` create + `field`
  * update payload to console.
  */
-export function WidgetSelectorCaseShell({ mode }: { mode: WidgetMode }) {
+export function WidgetConfiguratorCaseShell({ mode }: { mode: WidgetMode }) {
     const fieldsQuery = useConfiguration<ListResponse<IField>>('/fields');
     const fields = unwrapList(fieldsQuery.data);
     const [selectedHid, setSelectedHid] = useState('');
@@ -64,7 +64,7 @@ export function WidgetSelectorCaseShell({ mode }: { mode: WidgetMode }) {
     }
 
     return (
-        <DesignerSave dryRun onChange={(c) => console.log(`[${mode}WidgetSelector] onChange`, c)}>
+        <DesignerSave dryRun onChange={(c) => console.log(`[${mode}WidgetConfigurator] onChange`, c)}>
             <Inner mode={mode} selectedHid={selectedHid} onReset={() => setSelectedHid('')} />
         </DesignerSave>
     );
@@ -93,7 +93,7 @@ function Inner({ mode, selectedHid, onReset }: { mode: WidgetMode; selectedHid: 
                 </Button>
             </Box>
             <Box sx={{ p: 2, border: 1, borderColor: 'divider', borderRadius: 1 }}>
-                <WidgetSelector hid={selectedHid} mode={mode} />
+                <WidgetConfigurator hid={selectedHid} mode={mode} />
             </Box>
         </Box>
     );

@@ -7,14 +7,14 @@ import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import { getHid } from '../../../../../utils/helper';
-import { WidgetSelector, type WidgetMode } from './WidgetSelector';
+import { WidgetConfigurator, type WidgetMode } from './WidgetConfigurator';
 
 /**
  * Picker for a FieldMultiple's per-item widget override
  * (`configuration.itemWidget`). Replaces the generic FieldWidget reference input
  * on the multiple widget's config form (wired via `overrides.componentByPath`).
  *
- * Opens a WidgetSelector scoped to the ITEMS field — so it only offers widgets
+ * Opens a WidgetConfigurator scoped to the ITEMS field — so it only offers widgets
  * valid for the item's field type — and stores the chosen FieldWidget hid in the
  * form value. Empty → each item falls back to its own default widget.
  *
@@ -37,7 +37,7 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
         : (itemsField?._hid ? getHid(itemsField._hid as Parameters<typeof getHid>[0]) : '');
 
     const handleCommit = (widget: IFieldWidget | null) => {
-        // WidgetSelector already persisted the widget via its own channel; we
+        // WidgetConfigurator already persisted the widget via its own channel; we
         // only point the config value at the chosen hid (or clear → default).
         onChange(widget && widget._hid ? String(widget._hid) : undefined);
     };
@@ -75,7 +75,7 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
                 </DialogTitle>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                     {itemsHid && (
-                        <WidgetSelector
+                        <WidgetConfigurator
                             hid={itemsHid}
                             mode={mode}
                             field={itemsField}

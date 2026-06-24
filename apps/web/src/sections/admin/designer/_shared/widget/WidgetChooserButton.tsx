@@ -6,11 +6,11 @@ import WidgetsIcon from '@mui/icons-material/Widgets';
 import React, { createContext, useContext, useMemo, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import { useChange } from '../save/DesignerSave';
-import { WidgetSelector } from './WidgetSelector';
+import { WidgetConfigurator } from './WidgetConfigurator';
 
 /**
  * Form-widget that renders as a button showing the currently chosen widget.
- * Click opens a Dialog with the inline `<WidgetSelector>`. Selection is
+ * Click opens a Dialog with the inline `<WidgetConfigurator>`. Selection is
  * committed live to the form's atom via `onChange` (form-side state) and to
  * DesignerSave's widget store via the selector's own pushes; the surrounding
  * `<FieldEdit>` owns the field-level snapshot push (see DESIGNER_STRUCTURE.md
@@ -151,7 +151,7 @@ function WidgetChooserButton(props: Props) {
                     </IconButton>
                 </DialogTitle>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                    <WidgetSelector
+                    <WidgetConfigurator
                         hid={ctx.outerFieldHid}
                         mode={mode}
                         field={ctx.field}

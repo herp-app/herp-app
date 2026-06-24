@@ -11,7 +11,7 @@ import { getHid } from '../../../../../utils/helper';
 import { useChange } from '../save/DesignerSave';
 import { useResolvedField } from '../field/useResolved';
 import { useFieldUpdater } from '../field/useFieldUpdater';
-import { WidgetSelector } from './WidgetSelector';
+import { WidgetConfigurator } from './WidgetConfigurator';
 
 /**
  * Per-variant widget chooser for `DisplayBlockContent` and similar widgets
@@ -19,7 +19,7 @@ import { WidgetSelector } from './WidgetSelector';
  * display widget that should render that variant instead of the variant
  * field's own `defaultDisplayWidget`.
  *
- * Rendered inline in the WidgetSelector's "Widget Settings" column when
+ * Rendered inline in the WidgetConfigurator's "Widget Settings" column when
  * the active widget type advertises a `variants` configurationSchema
  * entry. Each variant gets TWO buttons:
  *
@@ -48,10 +48,10 @@ interface BlockVariantsSectionProps {
     /** Current `configuration.variants[]` from the outer widget. */
     variants: VariantOverride[];
     /** Push the next `configuration.variants[]` upstream. The host
-     *  (WidgetSelector.handleConfigChange) folds this into the widget op. */
+     *  (WidgetConfigurator.handleConfigChange) folds this into the widget op. */
     onChange: (next: VariantOverride[]) => void;
     /** Always 'display' for the block-content widget, but kept explicit so
-     *  the inner WidgetSelector picks from the right widget pool. */
+     *  the inner WidgetConfigurator picks from the right widget pool. */
     mode: 'input' | 'display';
 }
 
@@ -140,7 +140,7 @@ export function BlockVariantsSection({
                 })}
             </Box>
 
-            {/* Per-variant chooser dialog. Same WidgetSelector either way;
+            {/* Per-variant chooser dialog. Same WidgetConfigurator either way;
                 the open state's `kind` decides what to do with the
                 committed widget. */}
             {openDialog && (() => {
@@ -172,7 +172,7 @@ export function BlockVariantsSection({
                             </IconButton>
                         </DialogTitle>
                         <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                            <WidgetSelector
+                            <WidgetConfigurator
                                 hid={String(entry.subField._hid)}
                                 mode={mode}
                                 field={entry.subField}

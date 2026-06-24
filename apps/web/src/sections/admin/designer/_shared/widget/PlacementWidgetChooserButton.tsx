@@ -8,7 +8,7 @@ import T from '../../../../../components/translation/Translation';
 import { useChange } from '../save/DesignerSave';
 import { useElementPlacer } from '../layout/ElementPlacer';
 import type { PlacedField } from '../layout/placedField';
-import { WidgetSelector } from './WidgetSelector';
+import { WidgetConfigurator } from './WidgetConfigurator';
 import { FieldEditContext } from './WidgetChooserButton';
 
 /**
@@ -72,7 +72,7 @@ function PlacementWidgetChooserButtonInner(props: PlacementWidgetChooserButtonPr
     }, [currentWidgetHid, widgetChange]);
 
     const handleCommit = (widget: IFieldWidget | null) => {
-        // WidgetSelector already pushed the widget create/update via its
+        // WidgetConfigurator already pushed the widget create/update via its
         // own `inputWidget`/`displayWidget` channel — we only need to
         // point the placement at the new (or null) widget hid.
         // Note: do NOT close the dialog here. `handleCommit` fires not just
@@ -150,7 +150,7 @@ function PlacementWidgetChooserButtonInner(props: PlacementWidgetChooserButtonPr
                     </IconButton>
                 </DialogTitle>
                 <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                    <WidgetSelector
+                    <WidgetConfigurator
                         hid={ctx.outerFieldHid}
                         mode={mode}
                         field={ctx.field as IField}

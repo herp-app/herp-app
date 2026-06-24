@@ -49,7 +49,7 @@ import { asSlotElementBlock } from '../../../../../components/layout/elementUtil
  * surfaces visually + behaviourally identical: drag-from-palette, click-to-
  * select, layout-element placement, advanced-mode toggle, etc.
  *
- * Wire format the host (e.g. WidgetSelector) commits back via
+ * Wire format the host (e.g. WidgetConfigurator) commits back via
  * `onSlotsChange`:
  *   widget.configuration.layout = {
  *     layout: <layoutHid>,
@@ -92,7 +92,7 @@ export interface DocumentLayoutPreviewProps {
      * `configuration.layout.slots`. Keeping this as a callback (rather than a
      * direct `inputWidget:update` push) lets the host stay the single source
      * of truth for widget configuration — important when the host (e.g.
-     * `WidgetSelector`) holds local picked-state alongside DesignerSave.
+     * `WidgetConfigurator`) holds local picked-state alongside DesignerSave.
      */
     onSlotsChange: (slots: ILayoutSlotMapping[]) => void;
     /**
@@ -476,7 +476,7 @@ function DocumentLayoutEditor({
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', height: '100%' }}>
             {/* Toolbar — template chooser + advanced-mode toggle. No Save
-                button: the host (WidgetSelector) commits widget state. */}
+                button: the host (WidgetConfigurator) commits widget state. */}
             <Box
                 sx={{
                     display: 'flex', alignItems: 'center', gap: 1,

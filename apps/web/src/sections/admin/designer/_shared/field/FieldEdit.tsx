@@ -41,7 +41,7 @@ import { useDesignerMode, type DesignerMode } from '../state/designerMode.atom';
  *
  * Saving: every form change pushes a full `field:update` snapshot into the
  * surrounding `<DesignerSave>`. Per DESIGNER_STRUCTURE.md the field is the
- * snapshot owner — the inner `<WidgetSelector>` skips its own `field:update`
+ * snapshot owner — the inner `<WidgetConfigurator>` skips its own `field:update`
  * push when given an `onWidgetCommit` callback (wired by the chooser button).
  */
 

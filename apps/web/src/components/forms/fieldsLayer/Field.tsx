@@ -104,7 +104,7 @@ type PropsRenderer = {
     const path = useMemo(() => props.path ? props.path : [], [props.path]) ;
     const formActions = useFormActions();
     const addPath = useSetAtom(addPathAtom);
-    // Pull the live widget too — config edits via WidgetSelector push an
+    // Pull the live widget too — config edits via WidgetConfigurator push an
     // `inputWidget:update`, and we want them visible in the canvas preview
     // without a save round-trip.
     const initialWidget = widget ?? (typeof field.defaultInputWidget === 'object'

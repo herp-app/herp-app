@@ -8,7 +8,7 @@ import { hydrateField, useStoreSnapshot } from './DesignerStore';
  * Single source of truth for "look up the latest version of a designer
  * resource the user is editing". Replaces the ad-hoc resolution logic that
  * grew copy-pasted across FieldChip, FieldStructureEditor, FieldEdit,
- * DocumentLayoutPreview and WidgetSelector — every consumer was doing the
+ * DocumentLayoutPreview and WidgetConfigurator — every consumer was doing the
  * same change-set → saved-snapshot → loaded fallback chain with subtle
  * inconsistencies.
  *
