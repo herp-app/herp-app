@@ -328,9 +328,16 @@ function applySetField(prev: DesignerStoreState, field: IField): DesignerStoreSt
     // tracks the field's current `name`. We match by HID-VALUE (not by
     // an "oldName" lookup) because a saved form's keys may not literally
     // equal `sub.name`, and the rotation must still kick in on rename.
+    // Only re-key parents on an ACTUAL rename. A widget/settings edit leaves
+    // the name unchanged and must not touch parent `fields` keys — otherwise an
+    // aliased key (key ≠ field.name, valid in yml for both block variants and
+    // document fields) gets rewritten to the name, leaving the hid under two
+    // keys. `prevName === undefined` means a brand-new store entry: nothing to
+    // rename yet.
     const newName = normalized.name;
+    const prevName = prev.fields[String(field._hid)]?.name;
     let rotated = false;
-    if (newName) {
+    if (newName && prevName !== undefined && newName !== prevName) {
         rotated = rotateParentKeysToName(fields, String(field._hid), newName);
     }
 
@@ -567,6 +574,10 @@ function rotateParentKeysToName(
 ): boolean {
     let touched = false;
     for (const [pHid, parent] of Object.entries(fields)) {
+        // Block variant keys are intentionally independent of the sub-field's
+        // `name` (a variant key like `existingCustomer` may map a field named
+        // `inquiryExistingCustomer`), so they must never track the name.
+        if (parent.fieldType === 'block') continue;
         const pf = parent.fields as Record<string, string> | undefined;
         if (!pf) continue;
         const matchKey = Object.keys(pf).find((k) => pf[k] === childHid);
