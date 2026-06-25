@@ -4,7 +4,7 @@ import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { useContext, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import FieldStructureModal from './FieldStructureModal';
-import { FieldEditContext } from '../widget/WidgetChooserButton';
+import { FieldEditContext } from '../widget/WidgetChooser';
 
 /**
  * Button + structure modal for managing a FieldDocument / FieldBlock's

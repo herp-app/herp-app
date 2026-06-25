@@ -8,7 +8,7 @@ import T from '../../../../../components/translation/Translation';
 import { SortableList } from '../SortableList';
 import { labelToKey } from '../labelToKey';
 import { useFieldUpdater } from '../field/useFieldUpdater';
-import { FieldEditContext } from '../widget/WidgetChooserButton';
+import { FieldEditContext } from '../widget/WidgetChooser';
 
 /**
  * Inline editor for a `FieldEnumeration`'s `items` map (key → label).

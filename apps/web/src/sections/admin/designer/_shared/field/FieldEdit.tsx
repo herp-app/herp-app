@@ -11,8 +11,7 @@ import { useResolvedField, useResolvedWidget } from './useResolved';
 import { PlacementVisibilitySection } from '../layout/PlacementVisibilitySection';
 import { useFieldUpdater } from './useFieldUpdater';
 import { LayoutFieldsetRaw } from '../../../../../components/layout/components/LayoutFieldset';
-import { FieldEditContext, InputWidgetChooserButton, DisplayWidgetChooserButton } from '../widget/WidgetChooserButton';
-import { makePlacementWidgetChooserButton } from '../widget/PlacementWidgetChooserButton';
+import { FieldEditContext, InputWidgetChooser, DisplayWidgetChooser } from '../widget/WidgetChooser';
 import ItemsChooserButton from '../structure/ItemsChooserButton';
 import ManageStructureButton from '../structure/ManageStructureButton';
 import ReferenceChooserButton from '../structure/ReferenceChooserButton';
@@ -67,17 +66,6 @@ export interface FieldEditProps {
     lockDisplayWidgets?: boolean;
 }
 
-// Synthetic schema field key + hid for the per-placement widget chooser.
-// Injected into `schemaForForm` when a `placementId` is in scope so the
-// chooser renders inside the Widgets fieldset as a regular slot (mapped to
-// `PlacementWidgetChooserButton` via `componentByPath`). Not real fields —
-// never persisted, no `field:update` push. Split per chooser-role so the
-// `'all'` designer mode can render both at once.
-const PLACEMENT_INPUT_WIDGET_KEY = 'placementInputWidget';
-const PLACEMENT_INPUT_WIDGET_HID = '__placementInputWidget';
-const PLACEMENT_DISPLAY_WIDGET_KEY = 'placementDisplayWidget';
-const PLACEMENT_DISPLAY_WIDGET_HID = '__placementDisplayWidget';
-
 // Subset of field-settings that the form surfaces. Mirrors the legacy
 // FieldEditPanel's `FIELDSETS` flattened. NOTE: `items` (FieldMultiple) and
 // `fields` (FieldDocument / FieldBlock) are intentionally NOT in here —
@@ -120,14 +108,12 @@ function getIdentityFields(designerMode: DesignerMode): readonly string[] {
     return IDENTITY_FIELDS;
 }
 
-function getWidgetFields(designerMode: DesignerMode, hasPlacement: boolean): readonly string[] {
+function getWidgetFields(designerMode: DesignerMode): readonly string[] {
     const keys: string[] = [];
+    // One unified WidgetChooser per role — it handles both the field default
+    // and the per-placement override internally (see WidgetChooser).
     if (designerMode === 'input' || designerMode === 'all') keys.push('defaultInputWidget');
     if (designerMode === 'display' || designerMode === 'all') keys.push('defaultDisplayWidget');
-    if (hasPlacement) {
-        if (designerMode === 'input' || designerMode === 'all') keys.push(PLACEMENT_INPUT_WIDGET_KEY);
-        if (designerMode === 'display' || designerMode === 'all') keys.push(PLACEMENT_DISPLAY_WIDGET_KEY);
-    }
     return keys;
 }
 
@@ -220,36 +206,12 @@ export default function FieldEdit({
                 out[k] = sub;
             }
         }
-        // Inject the synthetic per-placement widget slot(s) when a placement
-        // is in scope. The componentByPath override below maps each key to a
-        // `PlacementWidgetChooserButton` baked for its chooser role. The form
-        // atom values are unused (placement state lives in ElementPlacer).
-        if (placementId) {
-            if (showsInput) {
-                out[PLACEMENT_INPUT_WIDGET_KEY] = {
-                    _hid: PLACEMENT_INPUT_WIDGET_HID,
-                    type: 'field',
-                    fieldType: 'string',
-                    name: PLACEMENT_INPUT_WIDGET_KEY,
-                    label: 'Input widget for this placement',
-                } as unknown as IField;
-            }
-            if (showsDisplay) {
-                out[PLACEMENT_DISPLAY_WIDGET_KEY] = {
-                    _hid: PLACEMENT_DISPLAY_WIDGET_HID,
-                    type: 'field',
-                    fieldType: 'string',
-                    name: PLACEMENT_DISPLAY_WIDGET_KEY,
-                    label: 'Display widget for this placement',
-                } as unknown as IField;
-            }
-        }
         return out;
-    }, [fieldTypeInfo, designerMode, placementId, showsInput, showsDisplay, NAME_OMITTED_FIELDS]);
+    }, [fieldTypeInfo, designerMode, NAME_OMITTED_FIELDS]);
 
     const layouts = useMemo<LayoutField>(
-        () => buildFieldEditLayout(schemaForForm, designerMode, !!placementId),
-        [schemaForForm, designerMode, placementId],
+        () => buildFieldEditLayout(schemaForForm, designerMode),
+        [schemaForForm, designerMode],
     );
 
     // Combined-multi widgets — registered for the items field type with
@@ -316,29 +278,18 @@ export default function FieldEdit({
         return combinedHids.includes(typeHid);
     }, [isMultiple, showsDisplay, resolvedDisplayWidget, combinedDisplayQuery.data]);
 
-    // Two PlacementWidgetChooserButton variants (one per chooser role).
-    // Each is bound to its role + placementId for componentByPath, which
-    // only passes IFieldsInputWidgetProps.
-    const PlacementInputButton = useMemo(() => {
-        if (!placementId || !showsInput) return null;
-        return makePlacementWidgetChooserButton('input', placementId);
-    }, [placementId, showsInput]);
-    const PlacementDisplayButton = useMemo(() => {
-        if (!placementId || !showsDisplay) return null;
-        return makePlacementWidgetChooserButton('display', placementId);
-    }, [placementId, showsDisplay]);
-
     const overrides = useMemo<IFormOverrides>(() => {
+        // One unified WidgetChooser per role on the default-widget slot — it
+        // resolves the per-placement override (via `placementId` in context)
+        // internally, so there are no separate placement slots anymore.
         const entries: NonNullable<IFormOverrides['componentByPath']> = [
-            [/^defaultInputWidget$/, InputWidgetChooserButton],
-            [/^defaultDisplayWidget$/, DisplayWidgetChooserButton],
+            [/^defaultInputWidget$/, InputWidgetChooser],
+            [/^defaultDisplayWidget$/, DisplayWidgetChooser],
             [/^defaultValue$/, DefaultValueOverride],
         ];
-        if (PlacementInputButton) entries.push([/^placementInputWidget$/, PlacementInputButton]);
-        if (PlacementDisplayButton) entries.push([/^placementDisplayWidget$/, PlacementDisplayButton]);
         if (isReference) entries.push([/^reference$/, ReferenceChooserButton]);
         return { componentByPath: entries };
-    }, [isReference, PlacementInputButton, PlacementDisplayButton]);
+    }, [isReference]);
 
     const ctxValue = useMemo(() => {
         if (!field) return null;
@@ -346,23 +297,27 @@ export default function FieldEdit({
             outerFieldHid: hid,
             field,
             previewValue,
-            // Per-chooser-role lock flags. Each chooser button reads only the
-            // flag for its own role; in 'all' mode both can be active
-            // independently.
+            // Active placement — lets the WidgetChooser resolve + manage the
+            // per-placement override. Absent → default-only chooser.
+            placementId,
+            // Per-chooser-role lock flags. Each chooser reads only the flag for
+            // its own role; in 'all' mode both can be active independently.
             lockInputWidgets: lockInputWidgets ?? false,
             lockDisplayWidgets: lockDisplayWidgets ?? false,
             // Locks to forward to the nested items `<FieldEdit>`.
             lockItemsInputWidgets: lockItemsInput,
             lockItemsDisplayWidgets: lockItemsDisplay,
-            // `resolvedInputWidget` feeds `DefaultValueOverride` (input mode
-            // only — defaultValue isn't surfaced in display mode).
+            // Resolved default widgets — feed the chooser's type label, the
+            // override seed, and `DefaultValueOverride` (input only).
             resolvedInputWidget: showsInput ? resolvedInputWidget : undefined,
+            resolvedDisplayWidget: showsDisplay ? resolvedDisplayWidget : undefined,
         };
     }, [
-        hid, field, previewValue,
+        hid, field, previewValue, placementId,
         lockInputWidgets, lockDisplayWidgets,
         lockItemsInput, lockItemsDisplay,
         showsInput, resolvedInputWidget,
+        showsDisplay, resolvedDisplayWidget,
     ]);
 
     if (!field || !fieldTypeInfo || !ctxValue) {
@@ -456,7 +411,7 @@ export default function FieldEdit({
  * Each group wraps a single slot inside one fieldset (or collapse for the
  * Advanced section); all fields in the group are assigned to that slot.
  */
-function buildFieldEditLayout(schema: ISchema, designerMode: DesignerMode, hasPlacement: boolean): LayoutField {
+function buildFieldEditLayout(schema: ISchema, designerMode: DesignerMode): LayoutField {
     const hidByName: Record<string, string> = {};
     for (const [name, f] of Object.entries(schema)) {
         if (f._hid) hidByName[name] = String(f._hid);
@@ -511,7 +466,7 @@ function buildFieldEditLayout(schema: ISchema, designerMode: DesignerMode, hasPl
     };
 
     const identityFields = getIdentityFields(designerMode);
-    const widgetFields = getWidgetFields(designerMode, hasPlacement);
+    const widgetFields = getWidgetFields(designerMode);
     const widgetLabel = designerMode === 'display' ? 'Widget' : 'Widgets';
 
     if (designerMode === 'display') {

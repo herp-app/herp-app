@@ -3,7 +3,7 @@ import { Box, Typography } from '@mui/material';
 import { useContext, useMemo } from 'react';
 import T from '../../../../../components/translation/Translation';
 import FieldPreview from '../field/FieldPreview';
-import { FieldEditContext } from './WidgetChooserButton';
+import { FieldEditContext } from './WidgetChooser';
 
 /**
  * Form-widget override for the `defaultValue` schema path.

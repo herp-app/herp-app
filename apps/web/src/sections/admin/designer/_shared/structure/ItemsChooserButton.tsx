@@ -8,7 +8,7 @@ import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useChange, useDesignerSave } from '../save/DesignerSave';
 import FieldEdit from '../field/FieldEdit';
-import { FieldEditContext } from '../widget/WidgetChooserButton';
+import { FieldEditContext } from '../widget/WidgetChooser';
 
 /**
  * Button + dialog for editing a FieldMultiple's items: a fieldType picker
