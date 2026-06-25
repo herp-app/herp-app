@@ -80,7 +80,18 @@ export default class ReferenceGraphService {
             }
             maxLevel = Math.max(maxLevel, search.populateByLevel ?? 1);
 
-            const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity.name);
+            // An entity can be flagged `search.enabled` while its content schema
+            // failed to build (ContentService.init swallows the build error and
+            // skips it — e.g. a microservice entity with an unresolvable field).
+            // Tolerate that here too: skip the entity with a warning instead of
+            // taking the whole boot down.
+            let schema;
+            try {
+                schema = ContentService.getInstance().getContentSchemaByName(bundle, entity.name);
+            } catch (e) {
+                consoleLog(`Search: skipping reference graph for ${bundle}/${entity.name} — content schema unavailable (entity is search.enabled but its schema failed to build)`, e);
+                continue;
+            }
             eachFieldDeep(schema, (path, _fieldName, field) => {
                 for (const target of referenceTargets(field as unknown as ReferenceFieldLike)) {
                     const parsed = parseContentType(target);
