@@ -10,10 +10,13 @@ import { Masonry } from '@mui/lab';
 import HtmlComment from '../../../../../utils/HtmlComment';
 import defaultValuesFromSchema from '../../../../../utils/defaultValuesFromSchema';
 import { isOfType } from '../../../../../utils/helper';
+import { applyBlockVariantInputWidgets } from '../blockVariantOverrides';
 
 interface IFieldMultipleBlockDefaultConfiguration extends IValues {
     columns?: number;
     hideLabel?: boolean;
+    /** Per-variant input-widget override. See `blockVariantOverrides.ts`. */
+    variants?: Array<{ element: string; widget: string }>;
 }
 
 export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProps<Array<IValues>, IFieldMultiple, IFieldWidget<IFieldMultipleBlockDefaultConfiguration>>) {
@@ -94,7 +97,10 @@ export default function FieldMultipleBlockDefault (props: IFieldsInputWidgetProp
                                 const itemField = multipleSchema[indexNumber];
                                 if (!itemField || typeof itemField !== 'object') return null;
                                 const pathOfItem = [...path, indexNumber].join(".");
-                                const blockSchema = (itemField as IField & { fields?: ISchema }).fields ?? {};
+                                const blockSchema = applyBlockVariantInputWidgets(
+                                    (itemField as IField & { fields?: ISchema }).fields ?? {},
+                                    widget?.configuration?.variants,
+                                );
 
                                 return <Box
                                     key={indexNumber}

@@ -22,6 +22,8 @@ const InputBlockMultipleDefault: IFieldWidgetType = {
             optional: true,
             description: "Sets the number columns where the blocks will be set."
         },
+        // Per-variant input-widget override (mirrors DisplayBlockContent).
+        variants: widgetPreset.blockVariants,
     }
 };
 

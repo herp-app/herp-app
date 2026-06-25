@@ -1,4 +1,5 @@
 import type { IFieldWidgetType } from "../../FieldWidgetType.js";
+import widgetPreset from "../widgetPresets.js";
 
 const InputBlockDefault: IFieldWidgetType = {
     _hid: "FieldWidgetType.6283aaf50e0a1e993854a6ce",
@@ -9,6 +10,10 @@ const InputBlockDefault: IFieldWidgetType = {
     name: "inputBlockDefault",
     label: "Blocks Selection",
     description: "Select a block with conditional fields",
+    configurationSchema: {
+        // Per-variant input-widget override (mirrors DisplayBlockContent).
+        variants: widgetPreset.blockVariants,
+    },
 };
 
 export default InputBlockDefault;

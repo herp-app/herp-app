@@ -1,18 +1,26 @@
 import type { IFieldBlock, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { SelectChangeEvent } from '@mui/material';
 import { InputAdornment, FormControl, InputLabel, Select, MenuItem, FormHelperText } from '@mui/material';
+import { useMemo } from 'react';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
 import T from '../../../translation/Translation';
 import { getOverrides } from '../../FieldUtils';
+import { applyBlockVariantInputWidgets } from './blockVariantOverrides';
 
 interface IFieldBlockDefaultConfiguration extends IValues {
+    /** Per-variant input-widget override. See `blockVariantOverrides.ts`. */
+    variants?: Array<{ element: string; widget: string }>;
 }
 
 type Props = IFieldsInputWidgetProps<string , IFieldBlock, IFieldWidget<IFieldBlockDefaultConfiguration>>;
 
 export default function FieldBlockDefault (props: Props) {
-    const { field, path, errorShow, error, onChange, onBlur, onFocus, value, editedUsers, overrides} = props;
+    const { field, path, errorShow, error, onChange, onBlur, onFocus, value, editedUsers, overrides, widget} = props;
+    const effectiveFields = useMemo(
+        () => applyBlockVariantInputWidgets(field.fields, widget?.configuration?.variants),
+        [field.fields, widget?.configuration?.variants],
+    );
     let adornments: { startAdornment?: any, endAdornment?: any} = {};
     const overrideProps = getOverrides("TextField", overrides, path);
 
@@ -61,10 +69,10 @@ export default function FieldBlockDefault (props: Props) {
                 { errorShow && <FormHelperText error={!!error}>{error ? <T>{error}</T>  : field.description ? <T>{field.description}</T> : ""}</FormHelperText>}
             </FormControl>
             <FieldEditedUsers editors={editedUsers} />
-            {value && field.fields[value] && <>
-                <FieldsLayer 
-                    schema={{[value]: field.fields[value]} as ISchema} 
-                    layoutElementId={field._hid} 
+            {value && effectiveFields[value] && <>
+                <FieldsLayer
+                    schema={{[value]: effectiveFields[value]} as ISchema}
+                    layoutElementId={field._hid}
                     path={path}
                     overrides={overrides}
                  />

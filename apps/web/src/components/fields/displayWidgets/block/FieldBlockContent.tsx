@@ -21,27 +21,30 @@ function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock
     // to the override widget when one is configured. Variants without an
     // override keep their own default.
     const effectiveFields = useMemo<ISchema>(() => {
-        // Defensive: a block field can arrive without `fields` (shallow populate,
-        // a bare hid ref, or a mid-fetch tick). Object.entries(undefined) would
-        // crash the whole subtree — degrade to an empty schema instead, like
-        // FieldDisplay's guard for incomplete field descriptors.
         // Defensive: this is the BLOCK content widget. If it's mis-assigned to a
         // non-block field (e.g. a `multiple` field, which has `items` not
-        // `fields` — as can happen when a per-placement widget override points
-        // at the wrong widget type), `field.fields` is undefined and
-        // Object.entries(undefined) would crash the whole subtree. Degrade to an
-        // empty schema instead, like FieldDisplay's guard for incomplete fields.
-        const fields = field.fields;
+        // `fields`), or arrives without `fields` (shallow populate / bare hid ref
+        // / mid-fetch tick), `field.fields` is undefined and Object.entries would
+        // crash the whole subtree — degrade to an empty schema instead, like
+        // FieldDisplay's guard for incomplete field descriptors.
+        const fields = field.fields as ISchema | undefined;
         if (!fields || typeof fields !== 'object') return {};
-        const variants = widget?.configuration?.variants;
-        if (!variants || variants.length === 0) return fields;
+        // A block holds exactly ONE active variant — the key present in `value`.
+        // Render only that variant's field; the other variants don't exist in
+        // the document and must not show (empty label boxes otherwise).
+        const activeKeys = value && typeof value === 'object'
+            ? Object.keys(value).filter((k) => !k.startsWith('_') && k in fields)
+            : [];
         const overrides = new Map<string, string>();
-        for (const v of variants) {
-            if (v && v.element && v.widget) overrides.set(String(v.element), String(v.widget));
+        const variants = widget?.configuration?.variants;
+        if (variants) {
+            for (const v of variants) {
+                if (v && v.element && v.widget) overrides.set(String(v.element), String(v.widget));
+            }
         }
-        if (overrides.size === 0) return fields;
         const out: ISchema = {};
-        for (const [key, sub] of Object.entries(fields)) {
+        for (const key of activeKeys) {
+            const sub = fields[key];
             if (!sub || typeof sub !== 'object' || !('_hid' in sub)) {
                 out[key] = sub as IField;
                 continue;
@@ -52,7 +55,7 @@ function FieldBlockContent(props: IFieldsDisplayWidgetProps<IValues, IFieldBlock
                 : (sub as IField);
         }
         return out;
-    }, [widget?.configuration?.variants, field.fields]);
+    }, [widget?.configuration?.variants, field.fields, value]);
 
     return (
         <div>

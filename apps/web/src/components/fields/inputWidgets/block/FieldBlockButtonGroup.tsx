@@ -1,12 +1,15 @@
 import type { IFieldBlock, IFieldsInputWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import type { ToggleButtonProps, TooltipProps } from '@mui/material';
-import React, { forwardRef } from 'react';
+import React, { forwardRef, useMemo } from 'react';
 import { FormControl,  FormHelperText, Box, ToggleButtonGroup, ToggleButton, Tooltip } from '@mui/material';
 import FieldsLayer from '../../../forms/fieldsLayer/FieldsLayer';
 import T, { useT } from '../../../translation/Translation';
 import FieldEditedUsers from '../../../forms/fieldsLayer/FieldEditedUsers';
+import { applyBlockVariantInputWidgets } from './blockVariantOverrides';
 
 interface IFieldBlockButtonGroupConfiguration extends IValues {
+    /** Per-variant input-widget override. See `blockVariantOverrides.ts`. */
+    variants?: Array<{ element: string; widget: string }>;
 }
 
 type Props = IFieldsInputWidgetProps<string , IFieldBlock, IFieldWidget<IFieldBlockButtonGroupConfiguration>>;
@@ -28,7 +31,11 @@ type TooltipToggleButtonProps = ToggleButtonProps & {
 
 export default function FieldBlockButtonGroup (props: Props) {
     const t = useT();
-    const { field, path, errorShow, error, onChange, value, editedUsers, overrides} = props;
+    const { field, path, errorShow, error, onChange, value, editedUsers, overrides, widget} = props;
+    const effectiveFields = useMemo(
+        () => applyBlockVariantInputWidgets(field.fields, widget?.configuration?.variants),
+        [field.fields, widget?.configuration?.variants],
+    );
     const changeSelectedBlock = (event: React.MouseEvent<HTMLElement, MouseEvent>, value: any) => {
         const selectedField = value;
         onChange(selectedField);
@@ -58,10 +65,10 @@ export default function FieldBlockButtonGroup (props: Props) {
                 { errorShow && <FormHelperText error={!!error}>{error ? <T>{error}</T>  : field.description ? <T>{field.description}</T> : ""}</FormHelperText>}
             </FormControl>
 
-            {value && field.fields[value] && <div>
-                <FieldsLayer 
-                    schema={{[value]: field.fields[value]} as ISchema} 
-                    layoutElementId={field._hid} 
+            {value && effectiveFields[value] && <div>
+                <FieldsLayer
+                    schema={{[value]: effectiveFields[value]} as ISchema}
+                    layoutElementId={field._hid}
                     path={path}
                     overrides={overrides}
                  />

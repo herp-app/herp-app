@@ -1,6 +1,7 @@
 import type { IFieldBoolean } from "../../fields/fields/FieldBoolean.js";
 import type { IFieldEnumeration } from "../../fields/fields/FieldEnumeration.js";
 import type { IFieldNumber } from "../../fields/fields/FieldNumber.js";
+import type { IFieldMultiple } from "../../fields/fields/FieldMultiple.js";
 import type { ISchema } from "../../schemas/ISchema.js";
 
 interface IPresetTypes extends ISchema {
@@ -11,6 +12,10 @@ interface IPresetTypes extends ISchema {
     displayBox: IFieldBoolean;
     displayVariant: IFieldEnumeration;
     maxStringLength: IFieldNumber;
+    /** Per-variant widget override for block widgets (input + display): maps a
+     *  variant field hid (`element`) to a widget hid that renders/edits that
+     *  variant instead of its own default widget. */
+    blockVariants: IFieldMultiple;
 }
 
 const widgetPreset: IPresetTypes = {
@@ -83,6 +88,41 @@ const widgetPreset: IPresetTypes = {
         name: "maxLength",
         label: "Maximum length of input characters",
         optional: true,
+    },
+    blockVariants: {
+        _hid: "Field__multiple.627cba49f965e3d5ebdb5101",
+        type: "field",
+        fieldType: "multiple",
+        name: "variants",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Variants",
+        optional: true,
+        items: {
+            _hid: "Field__document.627cba49f965e3d5ebdb5102",
+            type: "field",
+            fieldType: "document",
+            name: "variant",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Variant",
+            fields: {
+                element: {
+                    _hid: "Field__string.627cba49f965e3d5ebdb5103",
+                    type: "field",
+                    fieldType: "string",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    name: "element",
+                    label: "Variant",
+                },
+                widget: {
+                    _hid: "Field__string.627cba49f965e3d5ebdb5104",
+                    type: "field",
+                    fieldType: "string",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    name: "widget",
+                    label: "Widget",
+                },
+            },
+        },
     },
 };
 

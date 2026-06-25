@@ -1,36 +1,41 @@
-import type { IField, IFieldWidget, ISchema, IValues } from 'herp-types';
+import type { IField, IFieldWidget, ISchema, IListResponse } from 'herp-types';
 import {
-    Box, Button, Dialog, DialogContent, DialogTitle, IconButton, Typography,
+    Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+    IconButton, Tooltip, Typography,
 } from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
+import AltRouteIcon from '@mui/icons-material/AltRoute';
+import CallSplitIcon from '@mui/icons-material/CallSplit';
 import { useMemo, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
 import { getHid } from '../../../../../utils/helper';
-import { useChange } from '../save/DesignerSave';
-import { useResolvedField } from '../field/useResolved';
+import { newTempHid } from '../save/references';
+import { useDesignerSave } from '../save/DesignerSave';
+import { useResolvedField, useResolvedWidget } from '../field/useResolved';
 import { useFieldUpdater } from '../field/useFieldUpdater';
+import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
+import useConfiguration from '../../../../../utils/useConfiguration';
 import { WidgetConfigurator } from './WidgetConfigurator';
 
 /**
- * Per-variant widget chooser for `DisplayBlockContent` and similar widgets
- * whose `configuration.variants[]` map a block-variant field hid to a
- * display widget that should render that variant instead of the variant
- * field's own `defaultDisplayWidget`.
+ * Per-variant widget chooser for block widgets whose `configuration.variants[]`
+ * map a block-variant field hid to a widget that renders that variant instead
+ * of the variant field's own `defaultInputWidget` / `defaultDisplayWidget`.
  *
- * Rendered inline in the WidgetConfigurator's "Widget Settings" column when
- * the active widget type advertises a `variants` configurationSchema
- * entry. Each variant gets TWO buttons:
+ * Each variant uses the same default/override state machine as the main
+ * `WidgetChooser`:
+ *   - **Default active** — the variant field's own default widget applies
+ *     everywhere. Actions: *override here* (duplicates the default into a
+ *     widget stored in `configuration.variants[]`) · *edit default* (behind a
+ *     warning — it changes every use of the variant).
+ *   - **Overridden** — a placement-only widget applies. Actions: *reset* ·
+ *     *edit this widget*.
  *
- *  - "Replace widget for this position" — writes the override into the
- *    outer widget's `configuration.variants[]`. Local to this placement
- *    of the block; doesn't touch the variant field itself.
- *  - "Edit default widget" — edits the variant FieldDocument's own
- *    `defaultDisplayWidget`. Global to every place the variant is used.
- *
- * Default "Use default widget" = no entry in `configuration.variants[]`.
- * The reset button next to the override button clears the override.
+ * Mode-aware: input mode edits/reads `defaultInputWidget`, display mode
+ * `defaultDisplayWidget`. Rendered inline by `WidgetConfigurator` when the
+ * active widget type advertises a `variants` configurationSchema entry.
  */
 
 export interface VariantOverride {
@@ -39,37 +44,23 @@ export interface VariantOverride {
 }
 
 interface BlockVariantsSectionProps {
-    /** The host FieldBlock — its `fields` map names each variant
-     *  FieldDocument that the renderer might display. */
     field: IField;
-    /** Hid of the outer widget (the `DisplayBlockContent` instance). Used
-     *  by descendants for keyed lookups + temp-hid stability. */
     outerWidgetHid: string;
-    /** Current `configuration.variants[]` from the outer widget. */
     variants: VariantOverride[];
-    /** Push the next `configuration.variants[]` upstream. The host
-     *  (WidgetConfigurator.handleConfigChange) folds this into the widget op. */
     onChange: (next: VariantOverride[]) => void;
-    /** Always 'display' for the block-content widget, but kept explicit so
-     *  the inner WidgetConfigurator picks from the right widget pool. */
     mode: 'input' | 'display';
 }
-
-type OpenDialog = { variantHid: string; kind: 'override' | 'default' } | null;
 
 export function BlockVariantsSection({
     field, outerWidgetHid: _outerWidgetHid, variants, onChange, mode,
 }: BlockVariantsSectionProps) {
-    const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
-    const pushFieldUpdate = useFieldUpdater();
-
-    // Build the variant list from the block's `fields` map. Each value is
-    // a variant FieldDocument; key is its variant name. Strings (legacy
-    // unhydrated refs) are skipped — caller should hand us a hydrated
-    // field.
     const variantList = useMemo(() => {
         const out: Array<{ key: string; subField: IField }> = [];
-        const fields = (field as IField & { fields?: ISchema }).fields ?? {};
+        // A plain block field exposes its variants on `fields`; a MULTIPLE block
+        // field (e.g. InputBlockMultipleDefault) nests the block on `items`, so
+        // the variants live on `items.fields`.
+        const f = field as IField & { fields?: ISchema; items?: { fields?: ISchema } };
+        const fields = f.fields ?? f.items?.fields ?? {};
         for (const [key, value] of Object.entries(fields)) {
             if (value && typeof value === 'object' && '_hid' in value) {
                 out.push({ key, subField: value as IField });
@@ -86,29 +77,10 @@ export function BlockVariantsSection({
         return map;
     }, [variants]);
 
-    const handleOverrideCommit = (variantHid: string) => (widget: IFieldWidget | null) => {
-        // `handleCommit` fires for every selector interaction (widget pick
-        // AND every settings edit), so don't close the dialog here — the
-        // user would lose the modal mid-edit.
+    const setOverride = (variantHid: string, widgetHid: string | undefined) => {
         const next = variants.filter((v) => String(v.element) !== variantHid);
-        if (widget && widget._hid) {
-            next.push({ element: variantHid, widget: String(widget._hid) });
-        }
+        if (widgetHid) next.push({ element: variantHid, widget: widgetHid });
         onChange(next);
-    };
-
-    const handleDefaultCommit = (_variantHid: string, subField: IField) => (widget: IFieldWidget | null) => {
-        // "Edit default widget" mode — write back into the variant field's
-        // own `defaultDisplayWidget`. `useFieldUpdater` stamps the full
-        // snapshot envelope (DesignerSave requires snapshots, not patches).
-        const widgetHid = widget && widget._hid ? String(widget._hid) : undefined;
-        pushFieldUpdate(subField, {
-            defaultDisplayWidget: widgetHid as unknown as IField['defaultDisplayWidget'],
-        });
-    };
-
-    const handleReset = (variantHid: string) => () => {
-        onChange(variants.filter((v) => String(v.element) !== variantHid));
     };
 
     if (variantList.length === 0) {
@@ -120,187 +92,168 @@ export function BlockVariantsSection({
     }
 
     return (
-        <>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
-                {variantList.map(({ key, subField }) => {
-                    const variantHid = String(subField._hid);
-                    const overrideHid = overrideMap.get(variantHid);
-                    return (
-                        <VariantRow
-                            key={variantHid}
-                            label={subField.label ?? key}
-                            subField={subField}
-                            mode={mode}
-                            overrideHid={overrideHid}
-                            onOverrideClick={() => setOpenDialog({ variantHid, kind: 'override' })}
-                            onDefaultClick={() => setOpenDialog({ variantHid, kind: 'default' })}
-                            onReset={handleReset(variantHid)}
-                        />
-                    );
-                })}
-            </Box>
-
-            {/* Per-variant chooser dialog. Same WidgetConfigurator either way;
-                the open state's `kind` decides what to do with the
-                committed widget. */}
-            {openDialog && (() => {
-                const entry = variantList.find(({ subField }) => String(subField._hid) === openDialog.variantHid);
-                if (!entry) return null;
-                const isLayoutCapable = entry.subField.fieldType === 'document'
-                    || entry.subField.fieldType === 'block';
-                const isOverride = openDialog.kind === 'override';
-                const title = isOverride
-                    ? `Replace widget for "${entry.subField.label ?? entry.key}"`
-                    : `Edit default widget of "${entry.subField.label ?? entry.key}"`;
-                const onCommit = isOverride
-                    ? handleOverrideCommit(openDialog.variantHid)
-                    : handleDefaultCommit(openDialog.variantHid, entry.subField);
+        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1.5 }}>
+            {variantList.map(({ key, subField }) => {
+                const variantHid = String(subField._hid);
                 return (
-                    <Dialog
-                        open
-                        onClose={() => setOpenDialog(null)}
-                        maxWidth={isLayoutCapable ? false : 'lg'}
-                        fullWidth={!isLayoutCapable}
-                        PaperProps={isLayoutCapable
-                            ? { sx: { width: '80vw', height: '80vh', maxHeight: '80vh' } }
-                            : undefined}
-                    >
-                        <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <T>{title}</T>
-                            <IconButton size="small" onClick={() => setOpenDialog(null)}>
-                                <CloseIcon />
-                            </IconButton>
-                        </DialogTitle>
-                        <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                            <WidgetConfigurator
-                                hid={String(entry.subField._hid)}
-                                mode={mode}
-                                field={entry.subField}
-                                onWidgetCommit={onCommit}
-                                nameMode={isOverride ? 'variant' : 'default'}
-                            />
-                        </DialogContent>
-                    </Dialog>
+                    <VariantRow
+                        key={variantHid}
+                        label={subField.label ?? key}
+                        subField={subField}
+                        mode={mode}
+                        overrideHid={overrideMap.get(variantHid)}
+                        onSetOverride={(widgetHid) => setOverride(variantHid, widgetHid)}
+                    />
                 );
-            })()}
-        </>
+            })}
+        </Box>
     );
 }
 
 interface VariantRowProps {
     label: string;
-    /** The variant FieldDocument — used to resolve its current
-     *  `defaultDisplayWidget` for the "edit default" button label. */
     subField: IField;
     mode: 'input' | 'display';
     overrideHid: string | undefined;
-    onOverrideClick: () => void;
-    onDefaultClick: () => void;
-    onReset: () => void;
+    onSetOverride: (widgetHid: string | undefined) => void;
 }
 
-function VariantRow({
-    label, subField, mode, overrideHid, onOverrideClick, onDefaultClick, onReset,
-}: VariantRowProps) {
-    // Resolved label for the override widget (button #1) — read the
-    // pending change-set op so the user sees the freshly-picked label
-    // before save.
-    const overrideChange = useChange(
-        mode === 'input' ? 'inputWidget' : 'displayWidget',
-        overrideHid ?? '',
-    );
-    const overrideLabel = useMemo<string | null>(() => {
-        if (!overrideHid) return null;
-        if (overrideChange?.kind === 'create' || overrideChange?.kind === 'update') {
-            const data = overrideChange.data as { label?: unknown };
-            if (typeof data.label === 'string') return data.label;
-        }
-        return null;
-    }, [overrideHid, overrideChange]);
+type EditTarget = { hidOverride: string | null | undefined; isDefault: boolean };
 
-    // For the "Edit default widget" button — resolve the variant field's
-    // CURRENT `defaultDisplayWidget` (after any pending field:update in
-    // the change-set). The hook respects pushes from a previous "Edit
-    // default widget" round-trip in this session.
+function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: VariantRowProps) {
+    const { pushChange } = useDesignerSave();
+    const pushFieldUpdate = useFieldUpdater();
+    const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+    const [warnOpen, setWarnOpen] = useState(false);
+
+    const channel = mode === 'input' ? 'inputWidget' : 'displayWidget';
+    const defaultKey: keyof IField = mode === 'input' ? 'defaultInputWidget' : 'defaultDisplayWidget';
+    const isLayoutCapable = subField.fieldType === 'document' || subField.fieldType === 'block';
+    const isOverridden = !!overrideHid;
+
+    // The variant field's CURRENT default widget (after any pending field:update).
     const liveSubField = useResolvedField(String(subField._hid), subField);
-    const defaultRef = liveSubField?.defaultDisplayWidget ?? subField.defaultDisplayWidget;
-    const defaultHid = useMemo<string | undefined>(() => {
-        if (!defaultRef) return undefined;
-        if (typeof defaultRef === 'string') return defaultRef || undefined;
-        if (typeof defaultRef === 'object' && '_hid' in defaultRef && (defaultRef as { _hid?: unknown })._hid) {
-            return String((defaultRef as { _hid: unknown })._hid);
-        }
-        return undefined;
-    }, [defaultRef]);
-    const defaultChange = useChange(
-        mode === 'input' ? 'inputWidget' : 'displayWidget',
-        defaultHid ?? '',
+    const defaultRef = (liveSubField?.[defaultKey] ?? subField[defaultKey]) as unknown;
+    const defaultEmbedded = defaultRef && typeof defaultRef === 'object' && 'widgetType' in defaultRef
+        ? (defaultRef as IFieldWidget) : undefined;
+    const defaultHid = defaultRef
+        ? getHid(defaultRef as Parameters<typeof getHid>[0]) || undefined
+        : undefined;
+    const defaultWidget = useResolvedWidget(defaultHid ?? '', mode, defaultEmbedded);
+    const overrideWidget = useResolvedWidget(overrideHid ?? '', mode, undefined);
+    const activeWidget = isOverridden ? overrideWidget : defaultWidget;
+
+    // Active widget TYPE label.
+    const typesFilter = JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${subField.fieldType}` });
+    const typesQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
+        `/fieldWidgets/types?filter=${encodeURIComponent(typesFilter)}`,
     );
-    const defaultLabel = useMemo<string | null>(() => {
-        if (!defaultHid) return null;
-        if (defaultChange?.kind === 'create' || defaultChange?.kind === 'update') {
-            const data = defaultChange.data as { label?: unknown };
-            if (typeof data.label === 'string') return data.label;
+    const typeLabel = useMemo<string | null>(() => {
+        const typeHid = activeWidget?.widgetType ? getHid(activeWidget.widgetType) : '';
+        if (!typeHid) return null;
+        return (typesQuery.data?.data ?? []).find((wt) => getHid(wt._hid) === typeHid)?.label ?? null;
+    }, [activeWidget, typesQuery.data]);
+
+    const handleOverride = () => {
+        if (defaultWidget && defaultWidget.widgetType) {
+            const tempHid = newTempHid(channel);
+            const data = { ...(defaultWidget as IFieldWidget), _hid: tempHid as unknown as IFieldWidget['_hid'] };
+            pushChange({ type: channel, op: { kind: 'create', tempHid, data } });
+            onSetOverride(tempHid);
+            setEditTarget({ hidOverride: tempHid, isDefault: false });
+        } else {
+            setEditTarget({ hidOverride: null, isDefault: false });
         }
-        if (defaultRef && typeof defaultRef === 'object' && 'label' in defaultRef
-            && typeof (defaultRef as { label?: unknown }).label === 'string') {
-            return (defaultRef as { label: string }).label;
+    };
+
+    const handleCommit = (widget: IFieldWidget | null) => {
+        if (!editTarget) return;
+        const widgetHid = widget && widget._hid ? String(widget._hid) : undefined;
+        if (editTarget.isDefault) {
+            pushFieldUpdate(subField, { [defaultKey]: widgetHid } as unknown as Partial<IField>);
+        } else {
+            onSetOverride(widgetHid);
         }
-        return null;
-    }, [defaultHid, defaultChange, defaultRef]);
+    };
+
+    const buttonLabel = typeLabel ?? (isOverridden ? <T>Custom widget</T> : <T>Default</T>);
 
     return (
         <Box>
-            <Typography
-                variant="caption"
-                sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}
-            >
+            <Typography variant="caption" sx={{ color: 'text.secondary', display: 'block', mb: 0.5 }}>
                 <T>{label}</T>
             </Typography>
-            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
-                {/* Row 1: per-placement override (writes configuration.variants[]) */}
-                <Box sx={{ display: 'flex', gap: 0.5 }}>
+            <Box sx={{ display: 'flex', gap: 0.5 }}>
+                <Tooltip title={<T>{isOverridden ? 'Overridden for this position' : 'Default widget (applies everywhere)'}</T>}>
                     <Button
                         variant="outlined"
                         size="small"
-                        startIcon={<WidgetsIcon />}
-                        onClick={onOverrideClick}
+                        startIcon={isOverridden ? <AltRouteIcon /> : <WidgetsIcon />}
+                        onClick={() => {
+                            if (isOverridden) setEditTarget({ hidOverride: overrideHid, isDefault: false });
+                            else setWarnOpen(true);
+                        }}
                         sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
                     >
-                        {overrideHid
-                            ? (overrideLabel ?? getHid(overrideHid as unknown as IValues))
-                            : <T>Replace widget for this position</T>}
+                        {buttonLabel}
                     </Button>
-                    {overrideHid && (
-                        <IconButton
-                            size="small"
-                            onClick={onReset}
-                            title="Reset to variant default"
-                        >
+                </Tooltip>
+                {isOverridden ? (
+                    <Tooltip title={<T>Reset to variant default</T>}>
+                        <IconButton size="small" onClick={() => onSetOverride(undefined)}>
                             <RestartAltIcon fontSize="small" />
                         </IconButton>
-                    )}
-                </Box>
-                {/* Row 2: edit the variant field's own defaultDisplayWidget
-                    (global to every use of the variant, not local to this
-                    placement). */}
-                <Box sx={{ display: 'flex', gap: 0.5 }}>
-                    <Button
-                        variant="text"
-                        size="small"
-                        startIcon={<WidgetsIcon />}
-                        onClick={onDefaultClick}
-                        sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0, color: 'text.secondary' }}
-                    >
-                        <T>Edit default widget</T>
-                        {defaultHid && (
-                            <Typography component="span" variant="caption" sx={{ ml: 1, color: 'text.disabled' }}>
-                                · {defaultLabel ?? getHid(defaultHid as unknown as IValues)}
-                            </Typography>
-                        )}
-                    </Button>
-                </Box>
+                    </Tooltip>
+                ) : (
+                    <Tooltip title={<T>Override for this position</T>}>
+                        <IconButton size="small" onClick={handleOverride}>
+                            <CallSplitIcon fontSize="small" />
+                        </IconButton>
+                    </Tooltip>
+                )}
             </Box>
+
+            <Dialog open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
+                <DialogTitle><T>Edit the variant's default widget?</T></DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        <T>This is the variant's default — editing it changes every place the variant is used. Override it here instead to change only this position.</T>
+                    </DialogContentText>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setWarnOpen(false)}><T>Cancel</T></Button>
+                    <Button onClick={() => { setWarnOpen(false); handleOverride(); }}><T>Override here</T></Button>
+                    <Button color="warning" onClick={() => { setWarnOpen(false); setEditTarget({ hidOverride: undefined, isDefault: true }); }}>
+                        <T>Edit default anyway</T>
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog
+                open={editTarget !== null}
+                onClose={() => setEditTarget(null)}
+                maxWidth={isLayoutCapable ? false : 'lg'}
+                fullWidth={!isLayoutCapable}
+                PaperProps={isLayoutCapable ? { sx: { width: '80vw', height: '80vh', maxHeight: '80vh' } } : undefined}
+            >
+                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <T>{label}</T>
+                    <IconButton size="small" onClick={() => setEditTarget(null)}>
+                        <CloseIcon />
+                    </IconButton>
+                </DialogTitle>
+                <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                    {editTarget && (
+                        <WidgetConfigurator
+                            hid={String(subField._hid)}
+                            mode={mode}
+                            field={subField}
+                            onWidgetCommit={handleCommit}
+                            {...(editTarget.isDefault ? {} : { existingWidgetHidOverride: editTarget.hidOverride, nameMode: 'variant' as const })}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
         </Box>
     );
 }
