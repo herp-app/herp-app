@@ -135,6 +135,39 @@ class MigrationService {
         // Execute
         await this._executor.execute([migration]);
 
+        // Emit an EventLog change per touched config so the Resolver's per-hid
+        // `_cache` (and any other listener, incl. the frontend) is invalidated
+        // without a restart. Every config write — designer save or migration —
+        // funnels through here, so this is the one place that keeps the
+        // resolved-config cache coherent for ALL config types (display, form,
+        // fieldWidget, layout, menu, dashboard, …). Without it, services update
+        // their own cache but the Resolver keeps serving the stale embedded
+        // config (e.g. a display populates a just-edited widget from the stale
+        // cache, so the change only shows after a restart). Best-effort: a
+        // failed/early-boot EventLog just falls back to restart-time coherence.
+        try {
+            const { default: EventLogService } = await import('../eventLogs/EventLogService.js');
+            for (const op of operations) {
+                const hid = (op.params as { _hid?: unknown } | undefined)?._hid;
+                if (typeof hid !== 'string') continue;
+                const action = op.action.startsWith('remove') ? 'delete' : 'update';
+                // Derive the config type from the operation verb
+                // (ensureDisplay → display) so frontend listeners can subscribe
+                // per type, e.g. useSystemEvents(['config','display'], …).
+                const rawType = op.action.replace(/^(ensure|remove|create|add|rename)/, '');
+                const type = rawType ? rawType.charAt(0).toLowerCase() + rawType.slice(1) : '';
+                EventLogService.getInstance().emit({
+                    source: type ? ['config', type] : ['config'],
+                    action,
+                    name: `config:${action}`,
+                    payload: { data: hid },
+                });
+            }
+        } catch {
+            // EventLog unavailable — resolution still works; cache stays
+            // restart-coherent only.
+        }
+
         return migration;
     }
 

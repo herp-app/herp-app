@@ -11,6 +11,7 @@ import { atom, useAtomValue, useSetAtom } from 'jotai';
 import Axios from 'axios';
 import type { IField, IFieldWidget, IValues } from 'herp-types';
 import Config from '../../../../../Config';
+import { queryClient } from '../../../../../Initializer';
 import { getLabel } from '../../../../../utils/helper';
 import { useFieldResolver } from '../field/FieldResolver';
 import {
@@ -376,10 +377,27 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
             // Bump the save-version for this instance. Consumers (e.g. the
             // `<FieldEdit>` form) fold this into a remount-key so their
             // local atoms re-seed from the rotated store on next render —
-            // necessary because the WidgetChooserButton's form atom still
+            // necessary because the WidgetChooser's form atom still
             // holds the pre-save tempHid string otherwise, even though the
             // store now points at the realHid.
             setSaveVersion((all) => ({ ...all, [instanceId]: (all[instanceId] ?? 0) + 1 }));
+            // Invalidate the app-wide react-query cache for every committed
+            // resource type so other consumers (rendered displays/forms/views
+            // outside this designer) refetch the now-updated config without a
+            // reload. The backend's EventLog emit keeps the server's
+            // resolved-config (Resolver) cache coherent; this keeps the client's
+            // fetch cache coherent in the same session.
+            if (!isDry) {
+                const types = new Set(results.map((r) => r.type));
+                for (const t of types) {
+                    const ep = ENDPOINTS[t];
+                    if (ep) {
+                        queryClient.invalidateQueries({
+                            predicate: (q) => String(q.queryKey?.[0] ?? '').startsWith(ep),
+                        });
+                    }
+                }
+            }
             onProgress?.({ phase: 'all-done', results });
         }
         onSaveRef.current?.(results);

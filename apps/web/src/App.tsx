@@ -35,6 +35,15 @@ const App = () => {
         queryClient.refetchQueries({ queryKey, exact: false });
     });
 
+    // When a Display config updates on the backend (designer save → MigrationService
+    // emits a `config:display` event), refetch every `/displays/<id>` query bound
+    // to that id so rendered displays reflect the change without a reload.
+    useSystemEvents(["config", "display"], ["update", "delete"], (event) => {
+        const hid = (event.payload as { data?: unknown } | undefined)?.data;
+        if (typeof hid !== "string") return;
+        queryClient.refetchQueries({ queryKey: [`/displays/${hid}`], exact: false });
+    });
+
   return (<>
     <SystemLogMessagesInterceptor />
     <TenantHeaderInterceptor />
