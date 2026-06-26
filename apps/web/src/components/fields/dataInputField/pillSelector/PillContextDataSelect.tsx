@@ -4,6 +4,7 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import { INSERT_DATA_COMMAND } from "../plugins/DataPlugin";
 import { Box, Tooltip, Typography } from "@mui/material";
 import { useMergedDataContext } from "../../../../app/dataContext/DataContext";
+import { useAvailableContracts } from "../../../../app/dataContext/ConfigContext";
 import { eachFieldDeep, isDataCompatible } from "../../../../utils/schemasUtils";
 import { TreeItem, TreeView } from "@mui/x-tree-view";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
@@ -25,9 +26,18 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
     const { acceptData, query, scope } = props;
     const [editor] = useLexicalComposerContext();
     const {data} = useMergedDataContext();
+    const available = useAvailableContracts();
     const queryLower = query?.toLowerCase() ?? '';
 
+    // When an enclosing ConfigContext declares the contracts, gate by its
+    // explicit allowlist (kills designer scaffolding leaks); otherwise fall back
+    // to the legacy `dataInputScope` regex.
     const contextKeyAllowed = (key: string): boolean => {
+        if (available) {
+            if (!available.keys.has(key)) return false;
+            if (available.exclude.some(re => re.test(key))) return false;
+            return true;
+        }
         if (scope?.contextKeys && scope.contextKeys.length > 0) {
             if (!scope.contextKeys.some(re => re.test(key))) return false;
         }

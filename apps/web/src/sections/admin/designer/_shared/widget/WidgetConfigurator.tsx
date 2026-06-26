@@ -29,7 +29,10 @@ import DocumentLayoutPreview, {
     defaultSlotsForFields,
 } from '../layout/DocumentLayoutPreview';
 import { BlockVariantsSection, type VariantOverride } from './BlockVariantsSection';
-import { DataContextProvider, useDataContextSet } from '../../../../../app/dataContext/DataContext';
+import { DataContextProvider } from '../../../../../app/dataContext/DataContext';
+import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
+import { usePublishContext } from '../../../../../app/dataContext/usePublishContext';
+import { contentId, contentValues, currentUser, documentValues, referencedContent, type ContextContract } from 'herp-context';
 
 /**
  * InputWidgetConfigurator / DisplayWidgetConfigurator.
@@ -141,6 +144,24 @@ export function WidgetConfigurator({
             return items?.reference?.type;
         }
         return undefined;
+    }, [field, fieldType]);
+
+    // Contracts the pill picker inside the widget config may offer — the
+    // schema-only mirror of what the *designed runtime* publishes. The host
+    // field's own sub-values are `documentValues` for document/block hosts and
+    // `referencedContent` for reference hosts (matches OuterFieldDataContext +
+    // the runtime widget). `formValues` (the config form's own state) is
+    // deliberately absent. Replaces the old `excludeContextKeys` regex scope.
+    const configContracts = useMemo<ContextContract[]>(() => {
+        const ambient = [currentUser, contentValues, contentId];
+        if (!field) return ambient;
+        const effective = (fieldType === 'multiple' && field.items && typeof field.items === 'object')
+            ? (field.items as IField)
+            : field;
+        const fieldContract = (effective.fieldType === 'document' || effective.fieldType === 'block')
+            ? documentValues
+            : referencedContent;
+        return [fieldContract, ...ambient];
     }, [field, fieldType]);
 
     // Standard fetch — widgets registered for the host field's type.
@@ -924,13 +945,15 @@ export function WidgetConfigurator({
                         <Divider sx={{ my: 2 }} />
                         {hasConfigSchema && settingsSchema && (
                             <Box sx={{ border: 1, borderColor: 'divider', borderRadius: 1, bgcolor: 'background.default', p: 2 }}>
-                                {/* DataContextProvider wraps the config form so any
-                                    DataInput pill picker rendered inside it sees the
-                                    outer field's subfields as the `field` context.
-                                    `OuterFieldDataContext` registers the schema +
-                                    preview values; the runtime widget resolves the
-                                    same `field` contextKey against the document's
-                                    own value (see FieldDocumentContent). */}
+                                {/* ConfigContext declares — schema-only — exactly the
+                                    contracts the designed runtime will have, so the pill
+                                    picker offers those and not the config form's own
+                                    `formValues`. `OuterFieldDataContext` publishes the
+                                    host field's subfields (as `documentValues` for
+                                    document/block hosts, `referencedContent` for reference
+                                    hosts); the runtime widget resolves the SAME key
+                                    against its live value (see FieldDocumentContent). */}
+                                <ConfigContext provides={configContracts}>
                                 <DataContextProvider contextName="widgetConfig">
                                     {field && <OuterFieldDataContext field={field} previewValue={previewValue} />}
                                     <Form
@@ -942,11 +965,6 @@ export function WidgetConfigurator({
                                         actionRef={configActionRef}
                                         overrides={configOverrides}
                                         allowDataInput
-                                        // Pills in a widget config should pull from the
-                                        // REFERENCED content (`referencedContent`), not the
-                                        // host field's own config-form values — exclude
-                                        // `formValues` (and editor-internal `__` contexts).
-                                        dataInputScope={{ excludeContextKeys: [/^formValues$/, /^__/] }}
                                         onChange={(changed) => {
                                             // Preserve `layout` (Col 2) and `variants`
                                             // (BlockVariantsSection below) alongside
@@ -962,6 +980,7 @@ export function WidgetConfigurator({
                                         }}
                                     />
                                 </DataContextProvider>
+                                </ConfigContext>
                             </Box>
                         )}
                         {supportsVariants && field && (
@@ -1068,19 +1087,25 @@ async function expandReferenceSchema(
 }
 
 function OuterFieldDataContext({ field, previewValue }: { field: IField; previewValue?: unknown }) {
-    const [setContext] = useDataContextSet('referencedContent');
+    // For a `multiple` host the pills should describe each ITEM, so resolve the
+    // schema from `field.items` (a multiple-text widget composes per-item text).
+    const effectiveField = (field.fieldType === 'multiple' && field.items && typeof field.items === 'object')
+        ? (field.items as IField)
+        : field;
+    // Publish under the SAME key the runtime widget resolves: `documentValues`
+    // for a document/block host (its own sub-values), `referencedContent` for a
+    // reference host (the foreign entity). Keeps designer pills and runtime
+    // resolution consistent.
+    const contract = (effectiveField.fieldType === 'document' || effectiveField.fieldType === 'block')
+        ? documentValues
+        : referencedContent;
+    const { setContext } = usePublishContext(contract);
     const queryClient = useQueryClient();
     const [expandedSchema, setExpandedSchema] = useState<ISchema | undefined>(undefined);
     const previewValues = useMemo(
         () => (previewValue && typeof previewValue === 'object' ? previewValue as IValues : {}),
         [previewValue],
     );
-
-    // For a `multiple` host the pills should describe each ITEM, so resolve the
-    // schema from `field.items` (a multiple-text widget composes per-item text).
-    const effectiveField = (field.fieldType === 'multiple' && field.items && typeof field.items === 'object')
-        ? (field.items as IField)
-        : field;
     // Document/Block hosts carry `fields` directly; reference (and backwards-
     // reference) hosts point at a target entity whose schema we have to fetch.
     // Both carry `reference.type`. We always call the hook (with a

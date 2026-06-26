@@ -9,6 +9,7 @@ import PillContextDataSelect from "./PillContextDataSelect";
 import PillDateSelect from "./PillDateSelect";
 import PillUtilsSelect from "./PillUtilsSelect";
 import { useMergedDataContext } from "../../../../app/dataContext/DataContext";
+import { useAvailableContracts } from "../../../../app/dataContext/ConfigContext";
 
 enum TabValues {
     data = 0,
@@ -41,6 +42,7 @@ export default function PillSelector(props: PillSelectorProps) {
     // unreachable in a markdown editor whose innermost instance had no schema'd
     // data, so the gate collapsed the tab entirely.
     const { data: contextData } = useMergedDataContext();
+    const available = useAvailableContracts();
     const fieldAllowed = expressions?.allowed;
     const scopeAllowed = scope?.pillTypes;
     // Field-level and scope-level allowlists AND together. Undefined on either
@@ -62,8 +64,13 @@ export default function PillSelector(props: PillSelectorProps) {
     const hasContextData = useMemo(() => {
         const contextKeys = scope?.contextKeys;
         const excludeKeys = scope?.excludeContextKeys;
+        // Mirror PillContextDataSelect's gate: ConfigContext allowlist wins when
+        // present, else the legacy `dataInputScope` regex.
         const allowKey = (key: string): boolean => {
             if (key.startsWith('_')) return false;
+            if (available) {
+                return available.keys.has(key) && !available.exclude.some(re => re.test(key));
+            }
             if (contextKeys && contextKeys.length > 0 && !contextKeys.some(re => re.test(key))) return false;
             if (excludeKeys && excludeKeys.some(re => re.test(key))) return false;
             return true;
@@ -75,7 +82,7 @@ export default function PillSelector(props: PillSelectorProps) {
             if (schemaKeys.length > 0 || valueKeys.length > 0) return true;
         }
         return false;
-    }, [contextData, scope?.contextKeys, scope?.excludeContextKeys]);
+    }, [contextData, available, scope?.contextKeys, scope?.excludeContextKeys]);
 
     const showDataTab = useMemo(
         () => (!allowed || DATA_TAB_TYPES.some(t => allowed.includes(t))) && hasContextData,
