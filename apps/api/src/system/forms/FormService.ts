@@ -94,6 +94,7 @@ class FormService {
                     layouts: values.layouts,
                     actions: values.actions?.map(a => a?.toString()),
                     actionLayout: values.actionLayout,
+                    contextSchema: values.contextSchema,
                 }}],
             );
             return newForm;
@@ -134,6 +135,7 @@ class FormService {
                     layouts: values.layouts,
                     actions: values.actions?.map(a => a?.toString()),
                     actionLayout: values.actionLayout,
+                    contextSchema: values.contextSchema,
                 }}],
             );
             return this.forms[existingFormArrayIndex];

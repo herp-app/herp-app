@@ -18,6 +18,11 @@ export interface IDisplay extends IValues {
     /** Custom navigation actions shown in the section header (references to
      *  Menu documents, populated by the display resolver). */
     actions?: Array<IMenu>;
+    /** Extra context keys this display declares, bundled under the `hostContext`
+     *  data context. Each entry is a field definition; the picker offers them
+     *  and the runtime resolves them (absent ⇒ undefined). Filled by
+     *  workflows/services. */
+    contextSchema?: ISchema;
 }
 
 export interface IDisplayState {

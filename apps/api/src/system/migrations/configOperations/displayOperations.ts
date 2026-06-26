@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasDisplayChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'display', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'deleted']);
+    return configHasChanges(ctx, 'display', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'contextSchema', 'deleted']);
 }
 
 
@@ -31,6 +31,11 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
         if (params.actions !== undefined) data.actions = params.actions;
+        if (params.contextSchema !== undefined) {
+            // Persist when non-empty; delete the yml key when cleared.
+            if (params.contextSchema && Object.keys(params.contextSchema as object).length > 0) data.contextSchema = params.contextSchema;
+            else delete data.contextSchema;
+        }
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -56,6 +61,7 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
     if (params.entity) displayData.entity = params.entity;
     if (params.layouts) displayData.layouts = params.layouts;
     if (params.actions) displayData.actions = params.actions;
+    if (params.contextSchema && Object.keys(params.contextSchema as object).length > 0) displayData.contextSchema = params.contextSchema;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('display'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

@@ -950,6 +950,13 @@
             "label": "Token"
           }
         ]
+      },
+      {
+        "key": "contextSchema",
+        "optional": true,
+        "fieldType": "schema",
+        "label": "Context schema",
+        "description": "Extra context keys this form publishes under `hostContext` (e.g. a `duplicate` flag for visibility rules). Filled at runtime by workflows/services."
       }
     ]
   },
@@ -1247,6 +1254,36 @@
         "fieldType": "number",
         "label": "Default limit",
         "description": "Default number of records to load for this view."
+      },
+      {
+        "key": "predefinedFilters",
+        "optional": true,
+        "fieldType": "multiple",
+        "label": "Predefined filters",
+        "description": "Reusable, author-defined filters shown in the filter bar.",
+        "isList": true,
+        "nested": [
+          {
+            "key": "items",
+            "optional": true,
+            "fieldType": "document",
+            "label": "Predefined filter",
+            "nested": [
+              {
+                "key": "label",
+                "optional": false,
+                "fieldType": "string",
+                "label": "Label"
+              },
+              {
+                "key": "filter",
+                "optional": true,
+                "fieldType": "string",
+                "label": "Filter"
+              }
+            ]
+          }
+        ]
       }
     ]
   },
@@ -1739,6 +1776,13 @@
             ]
           }
         ]
+      },
+      {
+        "key": "contextSchema",
+        "optional": true,
+        "fieldType": "schema",
+        "label": "Context schema",
+        "description": "Extra context keys this display publishes under `hostContext` (e.g. a flag for visibility rules). Filled at runtime by workflows/services."
       }
     ]
   },

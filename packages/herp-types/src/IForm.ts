@@ -41,6 +41,11 @@ export interface IForm extends IValues {
      *  "save"/"saveBack" token hides that built-in button. Undefined ⇒ default
      *  ["save", "saveBack", ...action hids]. */
     actionLayout?: string[];
+    /** Extra context keys this form declares, bundled under the `hostContext`
+     *  data context (e.g. a `duplicate` boolean a workflow flips). Each entry is
+     *  a field definition; the picker offers them and the runtime resolves them
+     *  (absent ⇒ undefined). Filled by workflows/services. */
+    contextSchema?: ISchema;
 }
 
 export enum FormValidationModes {

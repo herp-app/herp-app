@@ -62,6 +62,19 @@ export const documentValues = defineContext({
     description: "A document/block field's own sub-field values.",
 });
 
+/** A host's config-declared extra context (its `contextSchema`), bundled under
+ *  one key per host (form/display). Schema comes from the host config; values
+ *  are filled at runtime by a workflow/service (absent ⇒ undefined ⇒ falsy). */
+export const hostContext = defineContext({
+    key: 'hostContext',
+    availability: { hostScope: 'host' },
+    schemaSource: 'from-config',
+    valueSource: 'collaboration',
+    side: 'both',
+    synced: true,
+    description: "A host's config-declared extra context (contextSchema), bundled under one key.",
+});
+
 /** The active menu/navigation action of the current tab. FE-only. */
 export const action = defineContext({
     key: 'action',

@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasFormChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'form', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'actionLayout', 'deleted']);
+    return configHasChanges(ctx, 'form', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'actionLayout', 'contextSchema', 'deleted']);
 }
 
 
@@ -32,6 +32,11 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
         if (params.layouts !== undefined) data.layouts = params.layouts;
         if (params.actions !== undefined) data.actions = params.actions;
         if (params.actionLayout !== undefined) data.actionLayout = params.actionLayout;
+        if (params.contextSchema !== undefined) {
+            // Persist when non-empty; delete the yml key when cleared.
+            if (params.contextSchema && Object.keys(params.contextSchema as object).length > 0) data.contextSchema = params.contextSchema;
+            else delete data.contextSchema;
+        }
         if (params.deleted !== undefined) data.deleted = params.deleted;
         await ctx.fileAdapter.writeFile(
             data,
@@ -58,6 +63,7 @@ export async function ensureForm(ctx: ConfigOperationContext, params: IMigration
     if (params.layouts) formData.layouts = params.layouts;
     if (params.actions) formData.actions = params.actions;
     if (params.actionLayout) formData.actionLayout = params.actionLayout;
+    if (params.contextSchema && Object.keys(params.contextSchema as object).length > 0) formData.contextSchema = params.contextSchema;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('form'));
     await Fs.promises.mkdir(dirPath, { recursive: true });

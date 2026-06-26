@@ -87,6 +87,7 @@ class DisplayService {
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
                     actions: values.actions?.map(a => a?.toString()),
+                    contextSchema: values.contextSchema,
                 }}],
             );
             return newDisplay;
@@ -126,6 +127,7 @@ class DisplayService {
                     entity: values.entity?.toString(),
                     layouts: values.layouts,
                     actions: values.actions?.map(a => a?.toString()),
+                    contextSchema: values.contextSchema,
                 }}],
             );
             return this._displays[existingDisplayArrayIndex];

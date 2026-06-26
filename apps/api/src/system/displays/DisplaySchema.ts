@@ -7,6 +7,7 @@ import _ from 'lodash';
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import FieldString from "../fields/fields/FieldString.js";
+import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
@@ -72,6 +73,19 @@ export default class DisplaySchema extends Schema {
                     type: "Menu",
                 }
             }
+        }));
+
+        // Extra context keys this display declares, offered in the pill picker
+        // and resolved at runtime under the `hostContext` data context (filled
+        // by workflows/services). Each entry is a full field definition.
+        this.setField("contextSchema", new FieldSchema({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "schema",
+            name: "contextSchema",
+            label: "Context schema",
+            description: "Extra context keys this display publishes under `hostContext` (e.g. a flag for visibility rules). Filled at runtime by workflows/services.",
+            optional: true,
         }));
     }
 
