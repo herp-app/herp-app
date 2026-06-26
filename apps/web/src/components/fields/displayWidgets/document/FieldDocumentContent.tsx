@@ -1,10 +1,11 @@
-import type { DisplayLabelMode, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, IValues } from 'herp-types';
+import type { DisplayLabelMode, IDataContextState, IFieldDocument, IFieldsDisplayWidgetProps, IFieldWidget, ISchema, IValues } from 'herp-types';
 import { Typography } from '@mui/material';
 import React, { useMemo } from 'react';
 import { useAtomValue } from 'jotai';
-import { get as lodashGet } from 'lodash';
-import { resolveDetailed, hasExpressions, type ResolverContext } from 'herp-expressions';
+import { hasExpressions } from 'herp-expressions';
 import { widgetsAtom } from '../../../../app/AppContext';
+import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
+import { resolveContextDetailed } from '../../../../app/dataContext/useDataContextResolver';
 import HtmlComment from '../../../../utils/HtmlComment';
 import T from '../../../translation/Translation';
 import toStringifiedValue from '../toStringifiedValue';
@@ -14,8 +15,9 @@ interface IFieldDocumentContentWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     /** Optional herp-expressions template authored in the widget config.
      *  When set, replaces the default "label: value" chain with the
-     *  resolved string. Pills reference the document's subfields under
-     *  the `field` context key (e.g. `{{context(field:./email;)}}`). */
+     *  resolved string. Pills reference the document's own subfields under
+     *  the `documentValues` context key (e.g. `{{context(documentValues:/email;)}}`)
+     *  and may also reference outer-scope keys (`contentValues`, `currentUser`). */
     template?: string;
 }
 
@@ -25,35 +27,37 @@ interface IFieldDocumentContentWidgetConfiguration extends IValues {
  * rendering use the "Subfields in a Display" widget (which carries its own
  * `configuration.layout` and routes through `FieldDocumentDefault`).
  *
- * When the widget's `configuration.template` is set, the chain is replaced
- * by the resolved herp-expressions string. The resolver only resolves the
- * `field` context — paths like `/email` look up `value.email` directly on
- * the document. Unknown contexts fall through to the expression's fallback.
+ * When the widget's `configuration.template` is set, the chain is replaced by
+ * the resolved herp-expressions string. Resolution runs against the standard
+ * DataContext chain with the document's own value injected as `documentValues`
+ * (innermost) — so the template resolves both the document's subfields AND
+ * outer-scope keys (`contentValues`, `currentUser`, `contentId`) that the
+ * surrounding Display/Form publishes. The widget config's ConfigContext offers
+ * the same keys in the pill picker, keeping designer and runtime consistent.
  */
 function FieldDocumentContent(props: IFieldsDisplayWidgetProps<IValues, IFieldDocument, IFieldWidget<IFieldDocumentContentWidgetConfiguration>>) {
     const { value, field, display, widget } = props;
     const widgets = useAtomValue(widgetsAtom);
     const labelMode = resolveDisplayLabel(widget, display);
+    const merged = useMergedDataContext();
 
     const template = widget?.configuration?.template;
     const templateOutput = useMemo<string | null>(() => {
         if (!template || !hasExpressions(template)) return null;
         if (typeof value !== 'object' || value === null) return null;
-        const resolverContext: ResolverContext = {
-            resolvePath(contextKey, path) {
-                if (contextKey !== 'field') return undefined;
-                // Paths come in slash-notation ("/email", "./email") — strip
-                // leading "./" or "/" and translate to a lodash path. The
-                // widget config form publishes the same `field` key with the
-                // document's value as the source.
-                const normalized = path.replace(/^\.?\//, '').replace(/\//g, '.');
-                if (!normalized) return value;
-                return lodashGet(value as IValues, normalized);
+        // Inject the document's own value as `documentValues` on top of the live
+        // merged chain, then resolve through the standard resolver.
+        const ctx: IDataContextState = {
+            ...merged,
+            data: {
+                ...merged.data,
+                documentValues: { values: value as IValues, schema: (field.fields ?? {}) as ISchema },
             },
         };
-        const result = resolveDetailed(template, resolverContext);
-        return typeof result.value === 'string' ? result.value : String(result.value ?? '');
-    }, [template, value]);
+        const { resolved } = resolveContextDetailed({ _hid: '', t: template }, ctx);
+        const out = (resolved as { t?: unknown } | undefined)?.t;
+        return typeof out === 'string' ? out : String(out ?? '');
+    }, [template, value, merged, field.fields]);
 
     if (typeof value !== 'object' || value === null) {
         return null;

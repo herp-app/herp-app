@@ -13,11 +13,13 @@ const DisplayDocumentContent: IFieldWidgetType = {
         displayLabel: widgetPreset.displayLabel,
         displayBox: widgetPreset.displayBox,
         // Optional herp-expressions template authored via DataInput. Pills
-        // reference the document's subfields under the "field" data context
-        // (the widget config form registers it from the outer FieldDocument).
-        // At runtime `FieldDocumentContent` resolves this string against the
-        // document's own values. Leave empty to keep the legacy "label: value"
-        // chain rendering.
+        // reference the document's own subfields under the "documentValues" data
+        // context (the widget config form registers it from the outer
+        // FieldDocument) and may also reference outer-scope keys like
+        // "contentValues"/"currentUser". At runtime `FieldDocumentContent`
+        // resolves this string against the live DataContext chain with
+        // "documentValues" injected. Leave empty to keep the legacy
+        // "label: value" chain rendering.
         template: {
             _hid: "Field__string.627cd741d0872e395735d842",
             type: "field",
