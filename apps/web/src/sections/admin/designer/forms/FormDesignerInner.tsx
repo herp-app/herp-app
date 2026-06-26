@@ -33,6 +33,7 @@ import { emptyStandaloneElement, isStandaloneKind } from '../_shared/layout/stan
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
+import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 
 /** History module id for the layout-choice state. Distinct from
  *  LayoutDesigner's and ElementPlacer's modules so a Switch entry doesn't
@@ -431,6 +432,7 @@ export function FormDesignerInner({
         <DesignerModeBoundary mode="input">
         <DataContextProvider contextName="formDesignerScope">
         <FormDesignerScopePublisher entityFields={liveEntityFields} />
+        <HostContextPublisher contextSchema={editedForm.contextSchema} />
         <LayoutEntityProvider value={{ entityHid }}>
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>

@@ -73,6 +73,9 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
     const formValues = useDataContextById<IValues>('formValues');
     const contentValues = useDataContextById<IValues>('contentValues');
     const currentUser = useDataContextById<IValues>('currentUser');
+    // The host's config-declared extra context (its `contextSchema`), so a
+    // condition can gate directly on a declared key, e.g. `duplicate $eq true`.
+    const hostCtx = useDataContextById<IValues>('hostContext');
     // Full merged context — used to resolve herp-expression comparands inside a
     // filter (e.g. `{{date(now-7d)}}`, `{{context(...)}}`) before evaluation.
     const mergedContext = useMergedDataContext();
@@ -117,8 +120,10 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
             try {
                 // Merge the app-context pseudo-fields so a condition can match
                 // `ctx_currentUser`, `ctx_currentRoles`, `ctx_currentHour`, … in
-                // addition to the record's own fields.
-                return new Query(effective).find([{ ...valuesFor(source), ...contextValues }]).count() > 0;
+                // addition to the record's own fields. `hostContext` keys go
+                // first (lowest priority) so a real record field never gets
+                // shadowed by a same-named declared context key.
+                return new Query(effective).find([{ ...hostCtx, ...valuesFor(source), ...contextValues }]).count() > 0;
             } catch {
                 return true;
             }
@@ -133,5 +138,5 @@ export function useLayoutVisibility(config: ILayoutConfiguration | undefined): L
                 return condition ? passes(condition.filter, condition.source) : true;
             },
         };
-    }, [memberRules, formValues, contentValues, currentUser, mergedContext, user]);
+    }, [memberRules, formValues, contentValues, currentUser, hostCtx, mergedContext, user]);
 }

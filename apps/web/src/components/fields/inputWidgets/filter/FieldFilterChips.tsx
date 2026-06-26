@@ -3,7 +3,8 @@ import { useMemo, useState } from "react";
 import { Box, Chip, Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
 import { Edit } from "@mui/icons-material";
 import FilterWidget from "../../../filter/FilterWidget";
-import { getContextFilterFields } from "../../../filter/contextFilterFields";
+import { getContextFilterFields, getHostContextFilterFields } from "../../../filter/contextFilterFields";
+import { useDataContextSchemaById } from "../../../../app/dataContext/DataContext";
 import T, { useT } from "../../../translation/Translation";
 import { parseContentType } from "../../../../utils/helper";
 import useConfiguration from "../../../../utils/useConfiguration";
@@ -116,6 +117,10 @@ function FieldFilterChips(props: Props) {
     // absent or unstructured — e.g. a dashboard targets the users entity and
     // mainly needs the `ctx_*` fields; if its schema hasn't loaded we still want
     // the context fields. So scaffold a minimal schema when needed, then merge.
+    // Host-declared context keys (`hostContext`) published by the designer, so a
+    // visibility condition can gate on e.g. `duplicate $eq true`. Only present
+    // under `contextFields` (designer visibility editors), never server filters.
+    const hostContextSchema = useDataContextSchemaById('hostContext');
     const filterSchema = useMemo<IFilter | undefined>(() => {
         if (!(field as { contextFields?: boolean }).contextFields) return loadedFilterSchema;
         const base = (loadedFilterSchema ?? {}) as { filters?: { items?: { fields?: object } } };
@@ -125,10 +130,10 @@ function FieldFilterChips(props: Props) {
             ...base,
             filters: {
                 ...base.filters,
-                items: { ...items, fields: { ...fields, ...getContextFilterFields() } },
+                items: { ...items, fields: { ...fields, ...getContextFilterFields(), ...getHostContextFilterFields(hostContextSchema) } },
             },
         } as unknown as IFilter;
-    }, [loadedFilterSchema, (field as { contextFields?: boolean }).contextFields]);
+    }, [loadedFilterSchema, hostContextSchema, (field as { contextFields?: boolean }).contextFields]);
 
     return (<>
         <HtmlComment text="Input Widget: FieldFilterChips" />

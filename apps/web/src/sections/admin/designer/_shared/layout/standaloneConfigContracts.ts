@@ -1,5 +1,5 @@
 import type { ContextContract } from 'herp-context';
-import { action, contentId, contentValues, currentUser, formValues } from 'herp-context';
+import { action, contentId, contentValues, currentUser, formValues, hostContext } from 'herp-context';
 import { useMemo } from 'react';
 import { useLayoutEntity } from './LayoutEntityContext';
 
@@ -24,6 +24,9 @@ export function useStandaloneConfigContracts(): ContextContract[] {
         contentValues,
         action,
         currentUser,
+        // The host's config-declared extra keys (only shown when the host
+        // actually publishes a `contextSchema` into the designer chain).
+        hostContext,
         // No host record in an entity-less dashboard → contentId isn't live.
         ...(isEntityLess ? [] : [contentId]),
     ], [isEntityLess]);

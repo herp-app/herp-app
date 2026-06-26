@@ -25,6 +25,7 @@ import { DisplaySync } from './DisplaySync';
 import { extractActionHids } from '../views/viewSidebar/extractActionHids';
 import { useDisplayPreview } from './DisplayPreviewContext';
 import { DataContextProvider, useDataContextClear, useDataContextSet } from '../../../../app/dataContext/DataContext';
+import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
 
@@ -312,6 +313,7 @@ export function DisplayDesignerInner({
             previewValues={renderAsPreview ? previewValues : undefined}
             previewContentId={renderAsPreview ? previewContentId : undefined}
         />
+        <HostContextPublisher contextSchema={editedDisplay.contextSchema} />
         <LayoutEntityProvider value={{ entityHid }}>
         <LayoutDesigner hid={chosenLayoutHid} data={chosenLayout} editable={!chosenIsTemplate}>
             <ElementPlacer<PlacedField>

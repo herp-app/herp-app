@@ -5,6 +5,7 @@ import SectionContent from "../../ui/section/SectionContent";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext";
 import { resolveContextDetailed } from "../../app/dataContext/useDataContextResolver";
+import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
 import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguration";
@@ -89,6 +90,7 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                             values={loadedValues as IValues}
                             schema={configuration.entity.fields}
                         />
+                        <HostContextPublisher contextSchema={configuration.contextSchema} />
                         <Display
                             schema={configuration.entity.fields}
                             values={loadedValues}

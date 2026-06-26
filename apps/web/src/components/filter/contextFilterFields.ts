@@ -112,15 +112,44 @@ const todayBase: AnyField = {
     label: 'Today (date)', bundle: FILTER_BUNDLE, optional: true,
 };
 
-/** The pseudo-field block map to merge into `filterSchema.filters.items.fields`. */
+/** Operators offered for a host-context field, by its fieldType. */
+function opsForFieldType(fieldType: string | undefined): string[] {
+    switch (fieldType) {
+        case 'boolean': return ['$eq', '$ne', '$exists'];
+        case 'number': return ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte'];
+        case 'date': return ['$gt', '$gte', '$lt', '$lte'];
+        case 'reference':
+        case 'enumeration':
+        case 'string': return ['$eq', '$ne', '$in', '$exists'];
+        default: return ['$eq', '$ne'];
+    }
+}
+
+/** Wrap a host's `contextSchema` (its `hostContext` keys) as filterable blocks,
+ *  so a visibility condition can gate directly on a declared key (e.g.
+ *  `duplicate $eq true`). The field key is used verbatim — it matches the merged
+ *  `hostContext` values in LayoutVisibility. */
+export function getHostContextFilterFields(schema: ISchema | undefined): ISchema {
+    const out: Record<string, AnyField> = {};
+    for (const [name, field] of Object.entries(schema ?? {})) {
+        const base: AnyField = { ...(field as AnyField), bundle: FILTER_BUNDLE };
+        // " - " prefix → the field picker groups these under "Host context".
+        out[name] = block(name, `Host context - ${(base.label as string) ?? name}`, base, opsForFieldType(base.fieldType as string));
+    }
+    return out as unknown as ISchema;
+}
+
+/** The pseudo-field block map to merge into `filterSchema.filters.items.fields`.
+ *  Labels carry a "Context - " prefix so the field picker groups them under
+ *  "Context" (the `groupBy` in FilterConditionRow splits the label on " - "). */
 export function getContextFilterFields(): ISchema {
     return {
-        ctx_currentUser: block('ctx_currentUser', 'Current user', userBase, ['$eq', '$ne', '$in', '$exists']),
-        ctx_currentRoles: block('ctx_currentRoles', 'Current role', roleBase, ['$in']),
-        ctx_currentHour: block('ctx_currentHour', 'Current hour (0–23)', hourBase, ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte']),
-        ctx_currentWeekday: block('ctx_currentWeekday', 'Current weekday', weekdayBase, ['$in']),
-        ctx_now: block('ctx_now', 'Current date & time', nowBase, ['$gt', '$gte', '$lt', '$lte']),
-        ctx_today: block('ctx_today', 'Today (date)', todayBase, ['$gt', '$gte', '$lt', '$lte']),
+        ctx_currentUser: block('ctx_currentUser', 'Context - Current user', userBase, ['$eq', '$ne', '$in', '$exists']),
+        ctx_currentRoles: block('ctx_currentRoles', 'Context - Current role', roleBase, ['$in']),
+        ctx_currentHour: block('ctx_currentHour', 'Context - Current hour (0–23)', hourBase, ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte']),
+        ctx_currentWeekday: block('ctx_currentWeekday', 'Context - Current weekday', weekdayBase, ['$in']),
+        ctx_now: block('ctx_now', 'Context - Current date & time', nowBase, ['$gt', '$gte', '$lt', '$lte']),
+        ctx_today: block('ctx_today', 'Context - Today (date)', todayBase, ['$gt', '$gte', '$lt', '$lte']),
     } as unknown as ISchema;
 }
 

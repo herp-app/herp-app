@@ -1,9 +1,12 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { HerpId, IDataInputScope, IFormState, ISchema, IValues, LayoutField } from "herp-types"
+import type { HerpId, IDataInputScope, IForm, IFormState, ISchema, IValues, LayoutField } from "herp-types"
 import type { IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
+import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher"
+import useConfiguration from "../../utils/useConfiguration"
+import { getHid } from "../../utils/helper"
 import defaultValuesFromSchema from "../../utils/defaultValuesFromSchema"
 import { useAtomValue } from "jotai"
 import { userAtom } from "../user/UserContext"
@@ -53,6 +56,15 @@ export default function Form(props: Props) {
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
     const clearContext = useDataContextClear(contextKey ? contextKey : "formValues");
 
+    // Publish the form's config-declared `contextSchema` as `hostContext`, so it
+    // works wherever a content form is rendered (section, modal, reference
+    // picker) — not just the section loaders. Real content forms only
+    // (publishContext + a `Form.` hid); synthetic settings sub-forms are skipped.
+    // The config is already in the react-query cache from the caller → no fetch.
+    const formHid = getHid(hid);
+    const isContentForm = publishContext !== false && formHid.startsWith('Form.');
+    const { data: formConfig } = useConfiguration<IForm>(isContentForm ? '/forms/' + formHid : undefined);
+
     const initialValues = useMemo(() => {
         const initials = values && Object.keys(values).filter(key => key !== "_hid").length > 0 ? values : defaultValuesFromSchema(schema);
         return initials;
@@ -83,6 +95,7 @@ export default function Form(props: Props) {
         resetSignal={resetSignal}
     >
         <SharedDocumentVersionProvider>
+            <HostContextPublisher contextSchema={formConfig?.contextSchema} />
             <FormWindowCloseHandler ref={closeRef} />
             {collaborationId && <FormCollaborationEditorsWrapper>
                 <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />

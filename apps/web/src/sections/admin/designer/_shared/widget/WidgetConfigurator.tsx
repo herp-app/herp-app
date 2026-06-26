@@ -32,7 +32,7 @@ import { BlockVariantsSection, type VariantOverride } from './BlockVariantsSecti
 import { DataContextProvider } from '../../../../../app/dataContext/DataContext';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { usePublishContext } from '../../../../../app/dataContext/usePublishContext';
-import { contentId, contentValues, currentUser, documentValues, referencedContent, type ContextContract } from 'herp-context';
+import { contentId, contentValues, currentUser, documentValues, hostContext, referencedContent, type ContextContract } from 'herp-context';
 
 /**
  * InputWidgetConfigurator / DisplayWidgetConfigurator.
@@ -153,7 +153,7 @@ export function WidgetConfigurator({
     // the runtime widget). `formValues` (the config form's own state) is
     // deliberately absent. Replaces the old `excludeContextKeys` regex scope.
     const configContracts = useMemo<ContextContract[]>(() => {
-        const ambient = [currentUser, contentValues, contentId];
+        const ambient = [currentUser, contentValues, contentId, hostContext];
         if (!field) return ambient;
         const effective = (fieldType === 'multiple' && field.items && typeof field.items === 'object')
             ? (field.items as IField)
