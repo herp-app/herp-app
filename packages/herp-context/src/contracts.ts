@@ -62,6 +62,17 @@ export const documentValues = defineContext({
     description: "A document/block field's own sub-field values.",
 });
 
+/** The active menu/navigation action of the current tab. FE-only. */
+export const action = defineContext({
+    key: 'action',
+    availability: 'root',
+    schemaSource: 'static',
+    valueSource: 'props',
+    side: 'fe',
+    synced: false,
+    description: 'The active menu/navigation action of the current tab.',
+});
+
 /** The entity referenced by a reference field — designer preview today. */
 export const referencedContent = defineContext({
     key: 'referencedContent',

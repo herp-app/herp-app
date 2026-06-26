@@ -17,8 +17,8 @@ import PillSelector from '../../../dataInputField/pillSelector/PillSelector';
  */
 export interface HerpPillsToolbarButtonProps {
     acceptData: IField;
-    /** Restrict which context keys / pill types the picker offers (declares what
-     *  is available live — see `useStandaloneDataInputScope`). */
+    /** Legacy regex gate for which context keys / pill types the picker offers.
+     *  Ignored when an enclosing `ConfigContext` declares the contracts. */
     scope?: IDataInputScope;
 }
 

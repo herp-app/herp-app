@@ -5,7 +5,8 @@ import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
-import { useStandaloneDataInputScope } from './standaloneDataInputScope';
+import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
+import { useStandaloneConfigContracts } from './standaloneConfigContracts';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 /** FieldStringIcon — the icon-name picker widget. */
@@ -34,7 +35,7 @@ export function BadgeElementSettings({
     onChange: (next: IElementBadgeVariant) => void;
 }) {
     const actionRef = useRef<FormActionRef>(null);
-    const dataInputScope = useStandaloneDataInputScope();
+    const configContracts = useStandaloneConfigContracts();
 
     const schema = useMemo<ISchema>(() => ({
         text: {
@@ -89,6 +90,9 @@ export function BadgeElementSettings({
     return (
         <Box sx={{ p: 1 }}>
             <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Badge Element</Typography>
+            {/* Host-aware ConfigContext: dashboards (entity-less) drop contentId;
+                currentUser is always available. See useStandaloneConfigContracts. */}
+            <ConfigContext provides={configContracts}>
             <Form
                 hid={'badgeElementSettings'}
                 name="badgeElementSettings"
@@ -96,9 +100,6 @@ export function BadgeElementSettings({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
-                // Host-aware scope: dashboards (entity-less) drop contentId;
-                // currentUser is always available. See useStandaloneDataInputScope.
-                dataInputScope={dataInputScope}
                 overrides={overrides}
                 // Editor-internal — see TextElementSettings for the longer note.
                 publishContext={false}
@@ -116,6 +117,7 @@ export function BadgeElementSettings({
                     });
                 }}
             />
+            </ConfigContext>
         </Box>
     );
 }

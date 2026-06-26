@@ -4,7 +4,8 @@ import { useMemo, useRef } from 'react';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
-import { useStandaloneDataInputScope } from './standaloneDataInputScope';
+import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
+import { useStandaloneConfigContracts } from './standaloneConfigContracts';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -32,7 +33,7 @@ export function TextElementSettings({
     onChange: (next: IElementTextVariant) => void;
 }) {
     const actionRef = useRef<FormActionRef>(null);
-    const dataInputScope = useStandaloneDataInputScope();
+    const configContracts = useStandaloneConfigContracts();
 
     const schema = useMemo<ISchema>(() => ({
         body: {
@@ -73,6 +74,12 @@ export function TextElementSettings({
     return (
         <Box sx={{ p: 1 }}>
             <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Text Element</Typography>
+            {/* Host-aware ConfigContext: forms/displays expose contentId;
+                dashboards (no host record) drop it. `currentUser` is always
+                available. The picker gates by this allowlist — `formValues` of
+                this very settings form can't leak in (publishContext={false}
+                also keeps it out of the chain). */}
+            <ConfigContext provides={configContracts}>
             <Form
                 hid={'textElementSettings'}
                 name="textElementSettings"
@@ -80,10 +87,6 @@ export function TextElementSettings({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
-                // Host-aware: forms/displays expose contentId; dashboards (no
-                // host record) drop it. `currentUser` is always available. See
-                // useStandaloneDataInputScope.
-                dataInputScope={dataInputScope}
                 // Editor-internal — don't pollute the global data-context
                 // chain. Otherwise the pill picker in this same form would
                 // see its own body/wrapper values under `formValues`.
@@ -98,6 +101,7 @@ export function TextElementSettings({
                     });
                 }}
             />
+            </ConfigContext>
         </Box>
     );
 }
