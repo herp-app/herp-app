@@ -29,6 +29,7 @@
     "crypto-js": "^4.2.0",
     "date-fns": "^2.29.1",
     "fast-json-patch": "^3.1.1",
+    "herp-context": "workspace:*",
     "herp-expressions": "workspace:*",
     "herp-types": "workspace:*",
     "immer": "^9.0.15",

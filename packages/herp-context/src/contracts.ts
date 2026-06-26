@@ -1,0 +1,74 @@
+import { defineContext } from './registry.js';
+
+/**
+ * The code-origin contracts that wrap today's context keys. Importing any of
+ * these named consts registers its definition (via `defineContext`), so the
+ * registry is populated by use — no side-effect-only import required.
+ */
+
+/** The authenticated user, published at the app root. */
+export const currentUser = defineContext({
+    key: 'currentUser',
+    availability: 'root',
+    schemaSource: 'static',
+    valueSource: 'session',
+    side: 'both',
+    synced: true,
+    description: 'The authenticated user (reference + real name).',
+});
+
+/** The content record a Display / Section is showing. */
+export const contentValues = defineContext({
+    key: 'contentValues',
+    availability: { hostScope: 'display' },
+    schemaSource: 'from-host-field',
+    valueSource: 'props',
+    side: 'both',
+    synced: false,
+    description: 'The content record currently displayed.',
+});
+
+/** The hid of the host record (display / form / section / profile). */
+export const contentId = defineContext({
+    key: 'contentId',
+    availability: { hostScope: 'display' },
+    schemaSource: 'static',
+    valueSource: 'props',
+    side: 'both',
+    synced: false,
+    description: 'The hid of the host record.',
+});
+
+/** The current field values of the enclosing live form. FE-only. */
+export const formValues = defineContext({
+    key: 'formValues',
+    availability: { hostScope: 'form' },
+    schemaSource: 'from-host-field',
+    valueSource: 'props',
+    side: 'fe',
+    synced: false,
+    description: 'The current values of the enclosing form.',
+});
+
+/** A Document/Block field's own resolved sub-field values. Replaces the
+ *  off-chain `field`-only resolver of the "Subfields as String" widget. */
+export const documentValues = defineContext({
+    key: 'documentValues',
+    availability: { hostScope: 'document' },
+    schemaSource: 'from-host-field',
+    valueSource: 'props',
+    side: 'both',
+    synced: false,
+    description: "A document/block field's own sub-field values.",
+});
+
+/** The entity referenced by a reference field — designer preview today. */
+export const referencedContent = defineContext({
+    key: 'referencedContent',
+    availability: { hostScope: 'reference' },
+    schemaSource: 'from-host-field',
+    valueSource: 'props',
+    side: 'fe',
+    synced: false,
+    description: 'The entity referenced by a reference field.',
+});
