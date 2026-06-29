@@ -2,7 +2,7 @@ import type { IContext, IContextData } from "../system/contexts/Context.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type ContextDocument from "../system/contexts/ContextDocument.js";
-import type { IPatchClient } from "herp-types";
+import type { IPatchClient, ISchema, IValues } from "herp-types";
 import ContextService from "../system/contexts/ContextService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import User from "../system/user/User.js";
@@ -87,6 +87,43 @@ class ContextResolver {
 
         contextDoc.patch(patch, user);
         return contextDoc.document;
+    }
+
+
+    /**
+     * Server-side value-channel write: set `data[key]` of a (per-user) context
+     * and broadcast it to the owner's connected clients. The code-level hook a
+     * service or workflow uses to push a key (e.g. `hostContext.duplicate`) into
+     * the exact context a user subscribes to — construct the id with
+     * `contextName.forUser(...)`.
+     *
+     * Creates and initialises the context (owner-stamped) when it does not exist
+     * yet; otherwise reuses `updateContext`'s JSON-Patch path. A context is
+     * always bound to a user — `owner` is who created/owns it.
+     */
+    public setContextValue(contextId: string, key: string, values: IValues, owner: User, schema?: ISchema): IContext | undefined {
+        const service = ContextService.getInstance();
+        const existing = service.getContextById(contextId);
+
+        if (!existing) {
+            const created = service.createContext(contextId);
+            created.setInitialDocument({
+                _hid: contextId,
+                owner: owner._hid.toString(),
+                root: false,
+                data: { [key]: { values, schema: schema ?? {} } },
+            } as unknown as IContext);
+            return created.document as IContext;
+        }
+
+        const current = existing.document as IContext;
+        const currentData = (current.data ?? {}) as IContextData;
+        const previousSchema = (currentData[key] as { schema?: ISchema } | undefined)?.schema;
+        const nextData = {
+            ...currentData,
+            [key]: { values, schema: schema ?? previousSchema ?? {} },
+        } as IContextData;
+        return this.updateContext(contextId, nextData, owner);
     }
 
 
