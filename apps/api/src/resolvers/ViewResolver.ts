@@ -271,7 +271,7 @@ class ViewResolver {
      * @return {*}  {Promise<View>}
      * @memberof ViewResolver
      */
-    public async updateViewKanbanCard(id: string, update: {_hid: HerpId, toIndex?: number, toColumn: string, place?: string}, user: User): Promise<IContent> {
+    public async updateViewKanbanCard(id: string, update: {_hid: HerpId, toIndex?: number, toColumn: string, place?: string}, user: User, tenant?: string): Promise<IContent> {
         const roles = await user.getRoles();
 
         const loadedView = await ViewService.getInstance().getViewById(id);
@@ -384,12 +384,26 @@ class ViewResolver {
         const updateContent = contentSchema.build(updateObject, initialContent);
         const contentToReturn = await ContentService.getInstance().update(update._hid.toString(), updateContent);
 
-        EventLogService.getInstance().emit({
-            source: ["content", updateContent.bundle.toString(), updateContent.entity, updateContent._hid.toString()], 
-            action: "update", 
-            name: "content:update", 
-            payload: {content: updateContent._hid.toString()},
-        });
+        // Record a version only when the move actually changed the column. The
+        // weight is an internal ordering index — a pure reorder is noise, so a
+        // weight-only move produces no version, and the weight delta of a
+        // cross-column move is excluded from the diff (by aligning it on
+        // `before`) so the timeline shows only the meaningful column change.
+        // `after` stays the full persisted state for an accurate snapshot.
+        const columnChanged = hasColumnPermission && updateObject[columnKey] !== undefined;
+        if (columnChanged) {
+            const after = contentToReturn.cloneValues();
+            const before = {...initialContent, [indexKey]: after[indexKey]};
+            EventLogService.getInstance().emit({
+                source: ["content", updateContent.bundle.toString(), updateContent.entity, updateContent._hid.toString()],
+                action: "update",
+                name: "content:update",
+                payload: {
+                    content: updateContent._hid.toString(),
+                    data: { before, after, actor: user._hid.toString(), tenant },
+                },
+            });
+        }
 
         return contentToReturn.cloneValues();
     }

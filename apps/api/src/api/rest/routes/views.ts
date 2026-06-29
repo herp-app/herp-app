@@ -183,7 +183,7 @@ export function routeViews(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const response = await ViewResolver.getInstance().updateViewKanbanCard(request.params.id, {...request.body, _hid: new HerpId(request.body._hid)}, request.User);
+                const response = await ViewResolver.getInstance().updateViewKanbanCard(request.params.id, {...request.body, _hid: new HerpId(request.body._hid)}, request.User, request.tenant);
                 reply.status(200).send(response);
             }
         }
