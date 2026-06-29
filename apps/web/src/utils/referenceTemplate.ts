@@ -1,4 +1,5 @@
 import { resolveDetailed, hasExpressions, type ResolverContext } from 'herp-expressions';
+import { resolveContextValue, type ContextData } from 'herp-context';
 import { get as lodashGet } from 'lodash';
 
 /**
@@ -47,21 +48,28 @@ export function withPopulate(contentUrl: string, populate: string[]): string {
 }
 
 /**
- * Resolve a template against a content document: context expressions
- * (`referencedContent` / legacy `field`) read from `content` via the dotted
- * path; nested paths resolve when the content is populated along them. Static
- * templates pass through; returns '' for empty.
+ * Resolve a template against a content document AND the surrounding data-context
+ * chain: `referencedContent` / legacy `field` read from `content` via the dotted
+ * path (nested paths resolve when the content is populated along them); every
+ * OTHER key (`currentUser`, `contentValues`, `contentId`, `hostContext`, …)
+ * resolves against `contextData` (the merged chain the caller passes) — so a
+ * reference template can also reference host-scope keys, matching what the
+ * designer's pill picker offers. Static templates pass through; returns '' for
+ * empty.
  */
-export function resolveTemplate(template: string | undefined, content: unknown): string {
+export function resolveTemplate(template: string | undefined, content: unknown, contextData?: ContextData): string {
     if (!template) return '';
     if (!hasExpressions(template)) return template;
     if (content === undefined || content === null) return '';
     const resolverContext: ResolverContext = {
         resolvePath(contextKey, path) {
-            if (!CONTEXT_KEYS.includes(contextKey)) return undefined;
-            const normalized = normalizePath(path);
-            if (!normalized) return content;
-            return lodashGet(content as object, normalized);
+            if (CONTEXT_KEYS.includes(contextKey)) {
+                const normalized = normalizePath(path);
+                if (!normalized) return content;
+                return lodashGet(content as object, normalized);
+            }
+            // Any other key → the host data-context chain (off-chain no longer).
+            return contextData ? resolveContextValue(contextData, contextKey, path) : undefined;
         },
     };
     const result = resolveDetailed(template, resolverContext);

@@ -7,6 +7,7 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
+import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
 
 interface IFieldReferenceDefaultWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -45,10 +46,11 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
 
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
 
+    const { data: contextData } = useMergedDataContext();
     const template = widget?.configuration?.template;
     const templateOutput = useMemo<string | null>(
-        () => (template && hasExpressions(template) && content ? resolveTemplate(template, content) : null),
-        [template, content],
+        () => (template && hasExpressions(template) && content ? resolveTemplate(template, content, contextData) : null),
+        [template, content, contextData],
     );
 
     const referenceLabel = useMemo(() => {

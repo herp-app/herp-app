@@ -7,6 +7,7 @@ import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { MarkdownRenderer } from '../string/FieldStringMarkdown';
 import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
+import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
 
 interface IFieldMultipleTextWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -47,8 +48,9 @@ function FieldMultipleTextDisplay(props: IFieldsDisplayWidgetProps<Array<unknown
         })),
     });
 
+    const { data: contextData } = useMergedDataContext();
     const text = items
-        .map((item, i) => resolveTemplate(itemText, isRefItems ? itemQueries[i]?.data : item))
+        .map((item, i) => resolveTemplate(itemText, isRefItems ? itemQueries[i]?.data : item, contextData))
         .filter((s) => !!s)
         .join(separator);
 

@@ -1,10 +1,10 @@
-import type { IDataContextState, IDisplay, ISchema, IValues } from "herp-types";
+import type { IDisplay, ISchema, IValues } from "herp-types";
 import Section from "../../ui/section/Section";
 import SectionHeader from "../../ui/section/SectionHeader";
 import SectionContent from "../../ui/section/SectionContent";
 import { useT } from "../../components/translation/Translation";
 import { useDataContextById, useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext";
-import { resolveContextDetailed } from "../../app/dataContext/useDataContextResolver";
+import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher";
 import useConfiguration from "../../utils/useConfiguration";
 import useContentById from "../../utils/useContentById";
@@ -12,7 +12,7 @@ import LoadingConfiguration from "../../ui/loadingIndicators/LoadingConfiguratio
 import Display from "../../components/displays/Display";
 import HeaderActions from "../../components/menus/HeaderActions";
 import { Alert, AlertTitle } from "@mui/material";
-import { useEffect, useMemo } from "react";
+import { useEffect } from "react";
 
 type Props = {
     display: {
@@ -62,17 +62,15 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
     const { data: configuration } = useConfiguration<IDisplay>('/displays/' + display._hid);
     const { data: loadedValues } = useContentById(contentId);
 
-    // Resolve the optional header-title override against the record's values
-    // (published elsewhere as `contentValues`). Falls back to the label when
-    // the override is empty or unset.
-    const resolvedTitle = useMemo(() => {
-        const template = configuration?.headerTitle;
-        if (!template) return undefined;
-        const ctx = { data: { contentValues: { values: (loadedValues ?? {}) as IValues } } } as unknown as IDataContextState;
-        const { resolved } = resolveContextDetailed({ title: template } as unknown as IValues, ctx);
-        const value = typeof resolved?.title === "string" ? resolved.title : undefined;
-        return value && value.length > 0 ? value : undefined;
-    }, [configuration?.headerTitle, loadedValues]);
+    // Resolve the optional header-title override against the standard merged
+    // data-context chain (contentValues + currentUser + …), matching FormSection.
+    // Falls back to the label when the override is empty/unset or unresolved.
+    const { resolved: resolvedHeader } = useDataContextResolver(
+        configuration?.headerTitle ? ({ title: configuration.headerTitle } as unknown as IValues) : undefined,
+    );
+    const resolvedTitle = (typeof resolvedHeader?.title === "string" && resolvedHeader.title.length > 0)
+        ? resolvedHeader.title
+        : undefined;
 
     return (
         <Section>

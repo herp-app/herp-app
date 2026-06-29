@@ -8,6 +8,7 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { MarkdownRenderer } from '../string/FieldStringMarkdown';
 import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
+import { useMergedDataContext } from '../../../../app/dataContext/DataContext';
 
 interface IFieldReferenceTextWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
@@ -44,7 +45,8 @@ function FieldReferenceTextDisplay(props: IFieldsDisplayWidgetProps<string | IVa
             : undefined;
     }
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });
-    const output = useMemo<string>(() => resolveTemplate(template, content), [template, content]);
+    const { data: contextData } = useMergedDataContext();
+    const output = useMemo<string>(() => resolveTemplate(template, content, contextData), [template, content, contextData]);
 
     const hasValue = !!value && !!output;
 
