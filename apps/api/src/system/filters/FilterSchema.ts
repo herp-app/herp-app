@@ -157,14 +157,22 @@ class FilterSchema extends Schema {
             this._loadFields(depth);
         }
 
-        let filterValues = super.build(data, dataBeforeUpdate);
+        const filterValues = super.build(data, dataBeforeUpdate);
 
-        // Alter fulltext search
-        if (filterValues.hasOwnProperty("$text")) {
-            filterValues["$text"]["$caseSensitive"] = false;
-            filterValues["$text"]["$diacriticSensitive"] = true;
+        // Fulltext search: `$text` is a schema pseudo-field whose optional
+        // boolean sub-fields build to `null` when unset, which Mongo rejects
+        // ("$caseSensitive had the wrong type"). Default them to valid booleans.
+        // NOTE: `.values` is a getter returning a fresh deep clone on every
+        // access, so we must capture it ONCE, mutate that object, and hand the
+        // SAME reference to Filter — mutating `filterValues.values` inline (or
+        // the BaseCollection itself, as before) is lost on the next `.values`.
+        const built = filterValues.values as IFilter;
+        const text = (built.fields as Record<string, any> | undefined)?.["$text"];
+        if (text) {
+            if (text.$caseSensitive === undefined || text.$caseSensitive === null) text.$caseSensitive = false;
+            if (text.$diacriticSensitive === undefined || text.$diacriticSensitive === null) text.$diacriticSensitive = true;
         }
-        return new Filter(filterValues.values as IFilter, this);
+        return new Filter(built, this);
     }
 }
 
