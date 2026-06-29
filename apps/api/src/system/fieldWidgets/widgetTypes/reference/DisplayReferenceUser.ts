@@ -11,7 +11,6 @@ const DisplayReferenceUser: IFieldWidgetType = {
     label: "Reference User Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
         showUserName: {
             ...widgetPreset.hideLabel,

@@ -1,24 +1,27 @@
-import type { DisplayLabelMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
+import type { DisplayLabelMode, FieldDesignMode, FieldDisplayVariant, IField, IFieldsDisplayDefaultConfiguration, IValues } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { createContext, useContext, type ReactNode } from 'react';
 import T from '../../translation/Translation';
 
-/** Whether the boxed display wrapper is active for the current widget. Provided
- *  by the renderers (`FieldDisplay` runtime, `FieldPreviewDisplayDirect`
- *  designer) which resolve `displayBox` from the widget/display config; consumed
- *  by `FieldDisplayLabel` so the box honours the per-widget / per-display
- *  setting without threading a prop through every display widget. */
-export const DisplayBoxContext = createContext<boolean>(true);
+/** Effective field-design (box) mode for the current field. Provided by
+ *  `FieldDisplay` (which reads it from the view/display config + per-slot
+ *  override) and consumed by `FieldDisplayLabel` — so the framing honours the
+ *  per-view / per-display / per-slot setting without threading a prop through
+ *  every display widget. Render contexts without an explicit setting fall back
+ *  to `'boxWhenLabeled'`. */
+export const FieldDesignContext = createContext<FieldDesignMode>('boxWhenLabeled');
 
-/** Cascade: widget-config → display-level → `true`. Only an explicit `false`
- *  opts out of the boxed wrapper. */
-export function resolveDisplayBox(
-    widget: { configuration?: Record<string, unknown> } | undefined,
-    display: Record<string, unknown> | undefined,
-): boolean {
-    const fromWidget = widget?.configuration?.displayBox as boolean | undefined;
-    const fromDisplay = display?.displayBox as boolean | undefined;
-    return fromWidget ?? fromDisplay ?? true;
+/** When true, the current subtree is a data view (e.g. a table) where column
+ *  headers already carry the field labels — `FieldDisplayLabel` forces the label
+ *  off, overriding the widget's own `displayLabel`. The box framing is
+ *  unaffected (that stays on the orthogonal `FieldDesignContext`). */
+export const DataViewContext = createContext<boolean>(false);
+
+/** Resolve the effective field-design from a display config, defaulting to
+ *  `'boxWhenLabeled'`. The widget no longer influences the box — it owns only
+ *  the value and (via `displayLabel`) the label. */
+export function resolveFieldDesign(display: { fieldDesign?: FieldDesignMode } | undefined): FieldDesignMode {
+    return display?.fieldDesign ?? 'boxWhenLabeled';
 }
 
 /**
@@ -45,7 +48,7 @@ export type { DisplayLabelMode } from 'herp-types';
 
 export interface BaseDisplayConfig extends IValues {
     displayLabel?: DisplayLabelMode;
-    displayBox?: boolean;
+    fieldDesign?: FieldDesignMode;
     variant?: FieldDisplayVariant;
 }
 
@@ -78,10 +81,15 @@ interface FieldDisplayLabelProps {
 export function FieldDisplayLabel({
     field, hasValue, mode = 'above', inlineVariant, children,
 }: FieldDisplayLabelProps) {
-    const showLabel = mode !== 'disable'
-        && (mode === 'above' || mode === 'inline' || hasValue);
-    const inline = mode === 'inline' || mode === 'inlineHide';
-    const box = useContext(DisplayBoxContext);
+    const fieldDesign = useContext(FieldDesignContext);
+    // Data views (table) render values in a grid whose column headers already
+    // carry the labels — force the label off, overriding the widget's own mode.
+    const dataView = useContext(DataViewContext);
+    const effectiveMode: DisplayLabelMode = dataView ? 'disable' : mode;
+
+    const showLabel = effectiveMode !== 'disable'
+        && (effectiveMode === 'above' || effectiveMode === 'inline' || hasValue);
+    const inline = effectiveMode === 'inline' || effectiveMode === 'inlineHide';
 
     if (inline) {
         const labelPart = showLabel ? <strong><T>{field.label}</T>: </strong> : null;
@@ -106,17 +114,16 @@ export function FieldDisplayLabel({
         );
     }
 
-    // Block layout. When the label is shown, render a "display box": the same
-    // rounded corners as an input, but with NO border and a subtle fill instead
-    // — so a read-only display reads clearly as not-an-input, while giving the
-    // page the same tidy, boxed structure as a form. Label on top, value below,
-    // matching an input field's spacing. Without a label (e.g. nested items
-    // whose label is disabled) the bare value renders — no nested boxes.
-    if (!showLabel) {
-        return <Box>{children}</Box>;
-    }
+    // Block layout. The field-design frames the value:
+    //   - 'box'            → always a filled box;
+    //   - 'none'           → never a box;
+    //   - 'boxWhenLabeled' → a box only when a label is shown (the default).
+    // The box has the same rounded corners as an input, but NO border and a
+    // subtle fill, so a read-only display reads clearly as not-an-input.
+    const showBox = fieldDesign === 'box' || (fieldDesign === 'boxWhenLabeled' && showLabel);
 
-    const labelCaption = (
+    // The label, when shown, sits as a small caption above the value.
+    const labelCaption = showLabel ? (
         <Typography
             variant="caption"
             component="div"
@@ -124,35 +131,37 @@ export function FieldDisplayLabel({
         >
             <T>{field.label}</T>
         </Typography>
-    );
+    ) : null;
 
-    // Opt-out (`displayBox: false`): label above the value, no box — and no
-    // box margins either, so it stays compact in dense contexts like tables.
-    if (!box) {
+    // Boxed display: the input-like vertical margin (16px/8px) only applies
+    // here — it gives stacked boxes breathing room without bloating box-less
+    // widgets (e.g. table cells).
+    if (showBox) {
         return (
-            <Box>
+            <Box
+                sx={{
+                    bgcolor: 'action.hover',
+                    borderRadius: 1,
+                    px: 1.5,
+                    py: 1,
+                    mt: 2,
+                    mb: 1,
+                }}
+            >
                 {labelCaption}
                 {children}
             </Box>
         );
     }
 
-    // Boxed display: same rounded corners as an input, but no border + a subtle
-    // fill, so a read-only display reads clearly as not-an-input. The
-    // input-like vertical margin (`margin="normal"`: 16px/8px) only applies
-    // here — it gives stacked boxes breathing room without bloating box-less
-    // widgets (e.g. table cells).
+    // No box. Without a label, emit just the bare value (tight for dense
+    // contexts like table cells / nested items). With a label, keep a light
+    // block wrapper so the caption sits above the value.
+    if (!showLabel) {
+        return <>{children}</>;
+    }
     return (
-        <Box
-            sx={{
-                bgcolor: 'action.hover',
-                borderRadius: 1,
-                px: 1.5,
-                py: 1,
-                mt: 2,
-                mb: 1,
-            }}
-        >
+        <Box>
             {labelCaption}
             {children}
         </Box>

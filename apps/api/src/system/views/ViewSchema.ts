@@ -11,6 +11,7 @@ import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import FieldString from "../fields/fields/FieldString.js";
 import FieldNumber from "../fields/fields/FieldNumber.js";
+import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
@@ -118,6 +119,23 @@ export default class ViewSchema extends Schema {
             name: "defaultLimit",
             label: "Default limit",
             description: "Default number of records to load for this view.",
+            optional: true,
+        }));
+
+        // View-level default field-design (box) for every rendered field (table
+        // cells, kanban cards). A per-slot `fieldDesign` overrides it.
+        this.setField("defaultFieldDesign", new FieldEnumeration({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "defaultFieldDesign",
+            label: "Field design",
+            description: "Default framing for every field in this view. A per-field override in the layout wins.",
+            items: {
+                boxWhenLabeled: "Box when labelled (default)",
+                box: "Always show in a box",
+                none: "No box (plain value)",
+            },
             optional: true,
         }));
 

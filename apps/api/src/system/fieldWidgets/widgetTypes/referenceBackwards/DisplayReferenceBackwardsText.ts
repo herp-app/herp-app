@@ -17,7 +17,6 @@ const DisplayReferenceBackwardsText: IFieldWidgetType = {
     label: "Reference Text",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         text: {
             _hid: "Field__string.6a0000000000000000000084",
             type: "field",

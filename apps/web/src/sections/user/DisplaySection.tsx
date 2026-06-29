@@ -93,6 +93,7 @@ const DisplaySectionLoader = (props: Props & { contentId: string }) => {
                             schema={configuration.entity.fields}
                             values={loadedValues}
                             layouts={configuration.layouts}
+                            display={{ _hid: "", fieldDesign: configuration.defaultFieldDesign }}
                         />
                     </>
                 )}

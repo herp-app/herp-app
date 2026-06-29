@@ -1,4 +1,4 @@
-import type { ISchema, IValues, LayoutField } from "herp-types";
+import type { IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
 import { useEffect } from "react";
 import { DisplayProvider } from "./DisplayContext"
 import DisplayFieldsLayer from "./DisplayFieldsLayer"
@@ -8,6 +8,9 @@ type Props = {
     schema: ISchema;
     layouts?: LayoutField;
     values?: IValues;
+    /** Display-level cascade defaults (e.g. `fieldDesign`) forwarded to every
+     *  field via DisplayFieldsLayer → FieldDisplay. */
+    display?: IFieldsDisplayDefaultConfiguration;
 }
 
 /**
@@ -31,13 +34,13 @@ type Props = {
  *      is the intuitive resolution.
  */
 export default function Display(props: Props) {
-    const { schema, layouts, values } = props;
+    const { schema, layouts, values, display } = props;
     if (!values) return null;
     return (
         <DataContextProvider contextName="display">
             <DisplayPublishContext schema={schema} values={values} />
             <DisplayProvider schema={schema} values={values} layouts={layouts}>
-                <DisplayFieldsLayer schema={schema} values={values} layouts={layouts} />
+                <DisplayFieldsLayer schema={schema} values={values} layouts={layouts} display={display} />
             </DisplayProvider>
         </DataContextProvider>
     );

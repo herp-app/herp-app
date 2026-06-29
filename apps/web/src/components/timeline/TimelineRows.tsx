@@ -151,7 +151,7 @@ function PluginRow({ source, values, ts }: { source?: ITimelineSource; values: I
                         <Typography variant="caption" color="text.secondary">· {relativeTime(ts)}</Typography>
                     </Stack>
                     {displayDoc
-                        ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} />
+                        ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} display={{ _hid: "", fieldDesign: displayDoc.defaultFieldDesign }} />
                         : <Skeleton variant="rectangular" height={32} />}
                 </CardContent>
             </Card>

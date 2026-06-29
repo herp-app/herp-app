@@ -17,7 +17,6 @@ const DisplayReferenceBackwardsContent: IFieldWidgetType = {
     label: "Display Content",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         display: {
             type: "field",
             fieldType: "reference",

@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasViewChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'actions', 'defaultFilter', 'defaultSort', 'defaultLimit', 'predefinedFilters', 'deleted']);
+    return configHasChanges(ctx, 'view', params, ['label', 'description', 'entity', 'viewType', 'actions', 'defaultFilter', 'defaultSort', 'defaultLimit', 'predefinedFilters', 'defaultFieldDesign', 'deleted']);
 }
 
 
@@ -39,6 +39,7 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
             if (params.defaultSort) data.defaultSort = params.defaultSort; else delete data.defaultSort;
         }
         if (params.defaultLimit !== undefined) data.defaultLimit = params.defaultLimit;
+        if (params.defaultFieldDesign !== undefined) data.defaultFieldDesign = params.defaultFieldDesign;
         if (params.predefinedFilters !== undefined) {
             if (Array.isArray(params.predefinedFilters) && params.predefinedFilters.length > 0) data.predefinedFilters = params.predefinedFilters;
             else delete data.predefinedFilters;
@@ -70,6 +71,7 @@ export async function ensureView(ctx: ConfigOperationContext, params: IMigration
     if (params.defaultFilter) viewData.defaultFilter = params.defaultFilter;
     if (params.defaultSort) viewData.defaultSort = params.defaultSort;
     if (params.defaultLimit !== undefined) viewData.defaultLimit = params.defaultLimit;
+    if (params.defaultFieldDesign !== undefined) viewData.defaultFieldDesign = params.defaultFieldDesign;
     if (Array.isArray(params.predefinedFilters) && params.predefinedFilters.length > 0) viewData.predefinedFilters = params.predefinedFilters;
 
     const dirPath = Path.join(ctx.configurationsPath, bundle as string, pluralizeType('view'));

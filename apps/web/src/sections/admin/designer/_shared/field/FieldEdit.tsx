@@ -9,6 +9,7 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import { useResolvedField, useResolvedWidget } from './useResolved';
 import { PlacementVisibilitySection } from '../layout/PlacementVisibilitySection';
+import { PlacementFieldDesignSection } from '../layout/PlacementFieldDesignSection';
 import { useFieldUpdater } from './useFieldUpdater';
 import { LayoutFieldsetRaw } from '../../../../../components/layout/components/LayoutFieldset';
 import { FieldEditContext, InputWidgetChooser, DisplayWidgetChooser } from '../widget/WidgetChooser';
@@ -389,6 +390,9 @@ export default function FieldEdit({
                     // shows pre-save tempHids and renders as "Default").
                     key={`${hid}::${field.fieldType}::${saveVersion}`}
                 />
+                {/* Per-placement field-design (box) override — display side only;
+                    inputs have no box framing. Sits above Visibility. */}
+                {showsDisplay && <PlacementFieldDesignSection placementId={placementId} />}
                 {/* Per-placement visibility (field placements) — gates this
                     placement; mirrors the standalone-element Visibility section. */}
                 <PlacementVisibilitySection placementId={placementId} />

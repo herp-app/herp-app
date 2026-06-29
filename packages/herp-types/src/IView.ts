@@ -1,6 +1,6 @@
 import type { IDisplay } from "./IDisplay.js";
 import type { IEntity } from "./IEntity.js";
-import type { IField, IFieldWidget } from "./IFields.js";
+import type { FieldDesignMode, IField, IFieldWidget } from "./IFields.js";
 import type { IFilter, IQuery } from "./IFilter.js";
 import type { IForm } from "./IForm.js";
 import type { IMenu } from "./IMenu.js";
@@ -99,6 +99,10 @@ export interface IView extends IValues {
      *  whose values may carry herp-expressions (e.g. `createdBy $eq
      *  {{context(currentUser:/currentUser)}}`), resolved at fetch time. */
     predefinedFilters?: Array<ISavedViewFilter>;
+    /** Default field-design (box) mode for every field rendered in this view
+     *  (table cells, kanban cards). A per-slot `fieldDesign` overrides it;
+     *  unset resolves to `'boxWhenLabeled'`. */
+    defaultFieldDesign?: FieldDesignMode;
 }
 
 /** A labeled, reusable view filter — used both for author-defined

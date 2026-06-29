@@ -11,7 +11,6 @@ const DisplayStringIcon: IFieldWidgetType = {
     label: "String Icon Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
     },
 };
 export default DisplayStringIcon;

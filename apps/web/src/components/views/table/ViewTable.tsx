@@ -7,6 +7,7 @@ import ViewTablePagination from "./ViewTablePagination";
 import ViewTableHead from "./ViewTableHead";
 import ViewFilter from "../viewFilter/ViewFilter";
 import { Box } from "@mui/system";
+import { DataViewContext } from "../../fields/displayWidgets/FieldDisplayLabel";
 
 type Props = {
     view: IView;
@@ -40,7 +41,12 @@ export default function ViewTable(props: Props) {
         <TableContainer sx={{flexGrow: 1}}>
             <Table stickyHeader aria-label="simple table">
                 {showHeader && <ViewTableHead table={view.viewType.table} {...props} />}
-                <ViewTableBody table={view.viewType.table} {...props} />
+                {/* Data view: column headers carry the labels, so force cell
+                    labels off (overrides any per-widget displayLabel). The box
+                    framing stays governed by the view's defaultFieldDesign. */}
+                <DataViewContext.Provider value={true}>
+                    <ViewTableBody table={view.viewType.table} {...props} />
+                </DataViewContext.Provider>
             </Table>
         </TableContainer>
         {showPagination && <Box>

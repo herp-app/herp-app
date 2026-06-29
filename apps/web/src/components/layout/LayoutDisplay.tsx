@@ -97,6 +97,7 @@ export default function LayoutDisplay({ display: variant }: { display: IElementD
                     schema={showDoc.entity.fields}
                     values={showVals}
                     layouts={showDoc.layouts}
+                    display={{ _hid: "", fieldDesign: showDoc.defaultFieldDesign }}
                 />
             )
             : (

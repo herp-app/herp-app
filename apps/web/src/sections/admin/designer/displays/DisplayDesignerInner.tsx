@@ -1,4 +1,4 @@
-import type { IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues } from 'herp-types';
+import type { FieldDesignMode, IDisplay, IField, ILayout, ILayoutConfiguration, ISchema, IValues } from 'herp-types';
 import { Box, Typography } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { get } from 'lodash';
@@ -28,6 +28,7 @@ import { DataContextProvider, useDataContextClear, useDataContextSet } from '../
 import { HostContextPublisher } from '../../../../app/dataContext/HostContextPublisher';
 import { DOCUMENT_LAYOUT_DEFAULT_TEMPLATE_HID } from '../_shared/layout/DocumentLayoutPreview';
 import { DesignerModeBoundary } from '../_shared/state/designerMode.atom';
+import { FieldDesignContext } from '../../../../components/fields/displayWidgets/FieldDisplayLabel';
 
 const LAYOUT_CHOICE_MODULE_ID = 'displayDesigner.layoutChoice';
 
@@ -72,6 +73,9 @@ export function DisplayDesignerInner({
             name: typeof next.name === 'string' ? next.name : undefined,
             bundle: typeof next.bundle === 'string' ? next.bundle : undefined,
             description: typeof next.description === 'string' ? next.description : undefined,
+            // FieldDesignMode enum ('none'|'box'|'boxWhenLabeled'); an untouched
+            // value stays undefined so it never forces a design on the display.
+            defaultFieldDesign: typeof next.defaultFieldDesign === 'string' ? next.defaultFieldDesign as FieldDesignMode : undefined,
         });
     }, []);
     const handleHeaderTitleChange = useCallback((next: string) => setHeaderTitleEdit(next), []);
@@ -279,6 +283,7 @@ export function DisplayDesignerInner({
                     ? String((widgetRef as { _hid?: unknown })._hid ?? '')
                     : undefined;
             const condition = (slot as { condition?: unknown }).condition;
+            const fieldDesign = (slot as { fieldDesign?: unknown }).fieldDesign;
             const id = newPlacementId();
             elements.push({
                 id,
@@ -286,6 +291,7 @@ export function DisplayDesignerInner({
                 ...(field?.name ? { fieldName: field.name } : {}),
                 label: field?.label,
                 ...(widgetHid ? { widget: widgetHid } : {}),
+                ...(fieldDesign ? { fieldDesign: fieldDesign as PlacedField['fieldDesign'] } : {}),
                 ...(condition ? { condition: condition as PlacedField['condition'] } : {}),
             });
             (assignments[slot.slotId] ??= []).push(id);
@@ -326,13 +332,19 @@ export function DisplayDesignerInner({
                     const value = renderAsPreview && schemaKey && previewValues
                         ? get(previewValues, schemaKey)
                         : undefined;
+                    // Preview the effective field-design (per-slot override →
+                    // display default → fallback) so the canvas matches runtime.
+                    // FieldChip renders the widget directly (not via FieldDisplay),
+                    // so the context wouldn't otherwise be set here.
                     return (
-                        <FieldChip
-                            placement={el}
-                            field={fHid ? fieldsByHid[fHid] : undefined}
-                            structureMode={!renderAsPreview}
-                            previewValue={value}
-                        />
+                        <FieldDesignContext.Provider value={el.fieldDesign ?? editedDisplay.defaultFieldDesign ?? 'boxWhenLabeled'}>
+                            <FieldChip
+                                placement={el}
+                                field={fHid ? fieldsByHid[fHid] : undefined}
+                                structureMode={!renderAsPreview}
+                                previewValue={value}
+                            />
+                        </FieldDesignContext.Provider>
                     );
                 }}
                 onPaletteDrop={handlePaletteDrop}
@@ -367,6 +379,7 @@ export function DisplayDesignerInner({
                         name: editedDisplay.name,
                         bundle: editedDisplay.bundle,
                         description: typeof editedDisplay.description === 'string' ? editedDisplay.description : undefined,
+                        defaultFieldDesign: typeof editedDisplay.defaultFieldDesign === 'string' ? editedDisplay.defaultFieldDesign : undefined,
                     }}
                     onMetadataChange={handleMetadataChange}
                     displayHid={String(display._hid)}

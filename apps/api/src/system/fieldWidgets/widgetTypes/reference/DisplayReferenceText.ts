@@ -16,7 +16,6 @@ const DisplayReferenceText: IFieldWidgetType = {
     label: "Reference Text",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         // Markdown template authored via DataInput. Pills reference the LINKED
         // entity's fields under the "field" context (the widget config form
         // fetches the referenced entity's schema and registers it). Plain string

@@ -10,7 +10,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
 
 
 export async function hasDisplayChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
-    return configHasChanges(ctx, 'display', params, ['label', 'description', 'headerTitle', 'entity', 'layouts', 'actions', 'contextSchema', 'deleted']);
+    return configHasChanges(ctx, 'display', params, ['label', 'description', 'headerTitle', 'defaultFieldDesign', 'entity', 'layouts', 'actions', 'contextSchema', 'deleted']);
 }
 
 
@@ -28,6 +28,9 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
         if (label !== undefined) data.label = label;
         if (params.description !== undefined) data.description = params.description;
         if (params.headerTitle !== undefined) data.headerTitle = params.headerTitle;
+        // FieldDesignMode enum ('none'|'box'|'boxWhenLabeled') — `!== undefined`
+        // so the chosen mode is persisted.
+        if (params.defaultFieldDesign !== undefined) data.defaultFieldDesign = params.defaultFieldDesign;
         if (params.entity !== undefined) data.entity = params.entity;
         if (params.layouts !== undefined) data.layouts = params.layouts;
         if (params.actions !== undefined) data.actions = params.actions;
@@ -58,6 +61,8 @@ export async function ensureDisplay(ctx: ConfigOperationContext, params: IMigrat
     };
     if (params.description) displayData.description = params.description;
     if (params.headerTitle) displayData.headerTitle = params.headerTitle;
+    // FieldDesignMode enum — `!== undefined` so the chosen mode is written.
+    if (params.defaultFieldDesign !== undefined) displayData.defaultFieldDesign = params.defaultFieldDesign;
     if (params.entity) displayData.entity = params.entity;
     if (params.layouts) displayData.layouts = params.layouts;
     if (params.actions) displayData.actions = params.actions;

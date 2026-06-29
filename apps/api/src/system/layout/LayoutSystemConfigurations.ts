@@ -81,6 +81,19 @@ export default function layoutSystemConfiguration () {
                                         type: "FieldWidget"
                                     }
                                 },
+                                // Per-placement field-design (box) override — wins over
+                                // the view/display `defaultFieldDesign`. Mirrors
+                                // `FieldDesignMode` (none / box / boxWhenLabeled).
+                                fieldDesign: {
+                                    _hid: "Field__enumeration.70c0000000000000000000cb",
+                                    type: "field",
+                                    fieldType: "enumeration",
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: "fieldDesign",
+                                    label: "Field design",
+                                    optional: true,
+                                    items: { none: "No box", box: "Always in a box", boxWhenLabeled: "Box when labelled" },
+                                } as IFieldEnumeration,
                                 // Per-placement one-off visibility gate (consumer-side).
                                 // `filter` is a JSON-serialized IFilter; the placement is
                                 // hidden when it evaluates false. Shared/structural

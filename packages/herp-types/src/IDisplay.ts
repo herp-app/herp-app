@@ -1,6 +1,7 @@
 import type { HerpId, IEntity, ISchema, IValues } from "./types.js";
 import type { LayoutField } from "./ILayout.js";
 import type { IMenu } from "./IMenu.js";
+import type { FieldDesignMode } from "./IFields.js";
 
 export interface IDisplay extends IValues {
     _hid: HerpId;
@@ -13,6 +14,11 @@ export interface IDisplay extends IValues {
      *  header title. Resolved against the `contentValues` context. Falls back
      *  to `label` when empty/unset. */
     headerTitle?: string;
+    /** Display-level default field-design (box) mode for every field rendered
+     *  through this display — flip the framing for the whole display without
+     *  touching each widget. A per-slot `fieldDesign` overrides it; unset
+     *  resolves to `'boxWhenLabeled'` (see `resolveFieldDesign`). */
+    defaultFieldDesign?: FieldDesignMode;
     entity: IEntity;
     layouts?: LayoutField;
     /** Custom navigation actions shown in the section header (references to

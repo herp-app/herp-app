@@ -11,7 +11,6 @@ const DisplayMultipleDefault: IFieldWidgetType = {
     label: "Multiple Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         hideItemsLabel: {
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",

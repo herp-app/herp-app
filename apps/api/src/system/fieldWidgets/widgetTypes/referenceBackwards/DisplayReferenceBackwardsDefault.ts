@@ -11,7 +11,6 @@ const DisplayReferenceBackwardsDefault: IFieldWidgetType = {
     label: "Reference Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
         labelField: {
             type: "field",

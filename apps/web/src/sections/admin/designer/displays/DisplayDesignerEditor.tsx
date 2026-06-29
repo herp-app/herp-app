@@ -1,4 +1,4 @@
-import type { IEntity, IField, ILayout, IValues } from 'herp-types';
+import type { FieldDesignMode, IEntity, IField, ILayout, IValues } from 'herp-types';
 import { Box, Button, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import T from '../../../../components/translation/Translation';
 import SaveIcon from '@mui/icons-material/Save';
@@ -64,7 +64,7 @@ export function DisplayDesignerEditor({
     onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
     saveActions?: SaveAction[];
-    displayMetadata: { label?: string; name?: string; bundle?: string; description?: string };
+    displayMetadata: { label?: string; name?: string; bundle?: string; description?: string; defaultFieldDesign?: FieldDesignMode };
     onMetadataChange: (next: IValues) => void;
     /** Resolved temp→real hids after a save — lets the host reconcile the
      *  chosen layout's own (possibly temp) hid so the next save updates it. */

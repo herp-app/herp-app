@@ -17,7 +17,6 @@ const DisplayMultipleText: IFieldWidgetType = {
     label: "Items Text",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         // Per-item markdown template. Pills reference each item's fields under
         // `referencedContent` (the config form registers the items' schema).
         itemText: {

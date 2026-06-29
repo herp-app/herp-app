@@ -13,7 +13,6 @@ const DisplayDateDefault: IFieldWidgetType = {
     label: "Date Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
         format: {
             _hid: "Field__string.6a0000000000000000000089",

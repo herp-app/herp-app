@@ -12,7 +12,6 @@ const DisplayDocumentDefault: IFieldWidgetType = {
     label: "Subfields in a Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         layout: {
             _hid: "Field__document.627ccec6bfd48e6736526501",
             type: "field",

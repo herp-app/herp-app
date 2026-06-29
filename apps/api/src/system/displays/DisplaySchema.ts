@@ -7,6 +7,7 @@ import _ from 'lodash';
 import FieldReference from "../fields/fields/FieldReference.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import FieldString from "../fields/fields/FieldString.js";
+import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import FieldSchema from "../fields/fields/FieldSchema.js";
 import FieldService from "../fields/FieldService.js";
 import { getFieldInstance } from "../fields/fields/index.js";
@@ -37,6 +38,24 @@ export default class DisplaySchema extends Schema {
             name: "headerTitle",
             label: "Header title",
             description: "Optional herp-expression overriding the section header title. Resolved against the content values. Falls back to the label when empty.",
+            optional: true,
+        }));
+
+        // Display-level default field-design (box) for every field. Cascades to
+        // each FieldDisplay via `resolveFieldDesign`; a per-slot `fieldDesign`
+        // overrides it. Optional: unset resolves to "box when labelled".
+        this.setField("defaultFieldDesign", new FieldEnumeration({
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "enumeration",
+            name: "defaultFieldDesign",
+            label: "Field design",
+            description: "Default framing for every field in this display. A per-field override in the layout wins.",
+            items: {
+                boxWhenLabeled: "Box when labelled (default)",
+                box: "Always show in a box",
+                none: "No box (plain value)",
+            },
             optional: true,
         }));
 

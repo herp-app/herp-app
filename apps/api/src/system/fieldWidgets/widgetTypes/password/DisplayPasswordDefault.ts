@@ -11,7 +11,6 @@ const DisplayPasswordDefault: IFieldWidgetType = {
     label: "Password Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
     },
 };

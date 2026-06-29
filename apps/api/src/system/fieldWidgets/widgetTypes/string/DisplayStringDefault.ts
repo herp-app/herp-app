@@ -11,7 +11,6 @@ const DisplayStringDefault: IFieldWidgetType = {
     label: "String Default Display",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
         maxLength: widgetPreset.maxStringLength,
     },

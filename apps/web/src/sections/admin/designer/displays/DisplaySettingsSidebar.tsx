@@ -1,4 +1,4 @@
-import type { ISchema, IValues } from 'herp-types';
+import type { FieldDesignMode, ISchema, IValues } from 'herp-types';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import { Box, Typography } from '@mui/material';
 import { useMemo, useRef } from 'react';
@@ -18,10 +18,10 @@ import { VisibilityGroupsPanel } from '../layouts/VisibilityGroupsPanel';
  * push channel for this hid.
  */
 
-const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description'] as const;
+const ALLOWED_FIELDS = ['label', 'name', 'bundle', 'description', 'defaultFieldDesign'] as const;
 
 export interface DisplaySettingsSidebarProps {
-    metadata: { label?: string; name?: string; bundle?: string; description?: string };
+    metadata: { label?: string; name?: string; bundle?: string; description?: string; defaultFieldDesign?: FieldDesignMode };
     onMetadataChange: (next: IValues) => void;
     /** Display hid (used to locate the display's nav menu for created actions). */
     displayHid: string;

@@ -24,7 +24,7 @@ export default function DisplayLoader (props: Props) {
     }
 
     return <div>
-            <Display schema={displayConfiguration.entity.fields} values={values} layouts={displayConfiguration.layouts} />
+            <Display schema={displayConfiguration.entity.fields} values={values} layouts={displayConfiguration.layouts} display={{ _hid: "", fieldDesign: displayConfiguration.defaultFieldDesign }} />
         </div>
 
 }

@@ -12,7 +12,6 @@ const DisplayReferenceUsers: IFieldWidgetType = {
     multiple: true,
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
         maxAvatars: {
             type: "field",

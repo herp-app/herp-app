@@ -16,7 +16,6 @@ const DisplayDateRelative: IFieldWidgetType = {
     label: "Relative Date",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
     },
 };

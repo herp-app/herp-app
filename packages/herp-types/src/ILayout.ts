@@ -1,4 +1,5 @@
 import type { HerpId, IValues } from "./general.js";
+import type { FieldDesignMode } from "./IFields.js";
 
 // ── Conditional visibility ────────────────────────────────────────────
 //
@@ -282,6 +283,9 @@ export interface ILayoutSlotMapping {
     slotId: string;
     element: ILayoutSlotElement;
     widget?: any;
+    /** Per-placement field-design (box) override — wins over the view/display
+     *  `defaultFieldDesign`. Only meaningful for display-rendered fields. */
+    fieldDesign?: FieldDesignMode;
     /** Per-placement one-off visibility gate. Hides this placement when the
      *  filter is false. Lives on the mapping (already consumer-side), so a
      *  single placement can be gated without a named group — and one of several

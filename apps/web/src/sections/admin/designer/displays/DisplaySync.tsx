@@ -85,6 +85,7 @@ export function DisplaySync({
                     slotId,
                     element: el.element,
                     ...(el.widget ? { widget: el.widget } : {}),
+                    ...(el.fieldDesign ? { fieldDesign: el.fieldDesign } : {}),
                     ...(el.condition ? { condition: el.condition } : {}),
                 });
             }

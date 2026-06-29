@@ -60,10 +60,18 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         // the legacy behaviour.
         const match = hostElements.find((el) => getHid(el.hid) === fieldHidStr);
         if (!match) return undefined;
-        const baseComponent = match.component;
-        const component = slot.widget
-            ? { ...baseComponent, props: { ...baseComponent.props, widget: { ...slot.widget } } }
-            : baseComponent;
+        let component = match.component;
+        // Per-placement widget override.
+        if (slot.widget) {
+            component = { ...component, props: { ...component.props, widget: { ...slot.widget } } };
+        }
+        // Per-placement field-design override — merge into the display config so
+        // FieldDisplay's design cascade picks it up. Display fields only; form
+        // inputs carry no `display` and ignore it.
+        if (slot.fieldDesign) {
+            const prevDisplay = (component.props as { display?: object }).display ?? {};
+            component = { ...component, props: { ...component.props, display: { ...prevDisplay, fieldDesign: slot.fieldDesign } } };
+        }
         return component;
     },
     embeddedLayout: ({ slot }) => {

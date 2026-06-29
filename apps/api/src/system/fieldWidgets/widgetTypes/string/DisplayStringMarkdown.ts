@@ -12,7 +12,6 @@ const DisplayStringMarkdown: IFieldWidgetType = {
    description: "Renders Markdown text in html elements.",
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
-        displayBox: widgetPreset.displayBox,
         variant: widgetPreset.displayVariant,
     },
 };

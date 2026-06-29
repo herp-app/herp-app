@@ -66,13 +66,21 @@ export interface IFieldsInputWidgetProps<Value, Field extends IField = IField, W
 
 export type DisplayLabelMode = "disable" | "above" | "aboveHide" | "inline" | "inlineHide";
 
+/** How a field's value is framed, independent of the widget. `'box'` always
+ *  wraps it in a filled box, `'none'` never, `'boxWhenLabeled'` only when a
+ *  label is shown. Set per view/display (`defaultFieldDesign`), overridable per
+ *  layout slot (`fieldDesign`); unset resolves to `'boxWhenLabeled'`. */
+export type FieldDesignMode = "none" | "box" | "boxWhenLabeled";
+
 export interface IFieldsDisplayDefaultConfiguration extends IValues {
     /** Cascading default for every widget in this display. A widget's own
      *  `configuration.displayLabel` (if set) overrides this. */
     displayLabel?: DisplayLabelMode;
-    /** Cascading default for the boxed display wrapper. A widget's own
-     *  `configuration.displayBox` overrides this; unset resolves to `true`. */
-    displayBox?: boolean;
+    /** Effective field-design (box) mode for the fields rendered with this
+     *  config — carried from the view/display `defaultFieldDesign` and any
+     *  per-slot `fieldDesign` override (resolved in the renderer). Unset
+     *  resolves to `'boxWhenLabeled'`. */
+    fieldDesign?: FieldDesignMode;
     hideItemLabels?: boolean;
 }
 
