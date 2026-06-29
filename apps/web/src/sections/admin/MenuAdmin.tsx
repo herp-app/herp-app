@@ -4,7 +4,7 @@ import ListMenu from "../../components/menus/list/ListMenu";
 import useConfiguration from "../../utils/useConfiguration";
 import adminMenuItems from "./adminMenuItems";
 import { useAtomValue, useSetAtom } from "jotai";
-import { menusAtom, addMenusAtom } from "../../components/menus/MenuContext";
+import { menusAtom, registerStaticMenusAtom, syncBackendMenusAtom } from "../../components/menus/MenuContext";
 import useSystemEvents from "../../utils/socket/useSystemEvents";
 
 type MenuProps = {
@@ -15,18 +15,20 @@ type MenuProps = {
 export default function MenuAdmin (props: MenuProps) {
     const {startItemHid, maxDepth} = props;
     const menus = useAtomValue(menusAtom);
-    const addMenus = useSetAtom(addMenusAtom);
+    const registerStaticMenus = useSetAtom(registerStaticMenusAtom);
+    const syncBackendMenus = useSetAtom(syncBackendMenusAtom);
     const lastUpdateEvent = useRef<string>();
     const {data: menusFromBackend, refetch: reloadMenusFromBackend} = useConfiguration<Array<IMenu>>("/menus");
 
-    // Load all menus on rendering from backend
+    // Register the hardcoded admin menus as static (preserved across backend
+    // syncs, so a non-admin sidebar's sync can't drop them), then sync the
+    // backend menus. Register first so the sync sees the static hids and keeps
+    // the admin menus.
     useEffect(() => {
         if (!menusFromBackend) return;
-        addMenus([
-            ...menusFromBackend,
-            ...adminMenuItems,
-        ]);
-    }, [addMenus, menusFromBackend]);
+        registerStaticMenus(adminMenuItems);
+        syncBackendMenus(menusFromBackend);
+    }, [registerStaticMenus, syncBackendMenus, menusFromBackend]);
 
     // Refetch on create/update/delete — the original subscription only
     // listened for `update`, so newly-created menus (e.g. action menus

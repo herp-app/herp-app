@@ -2,7 +2,7 @@ import type { IMenu } from 'herp-types';
 import { useEffect, useRef } from 'react';
 import ListMenu from './list/ListMenu';
 import { useAtomValue, useSetAtom } from 'jotai';
-import { menusAtom, addMenusAtom } from './MenuContext';
+import { menusAtom, syncBackendMenusAtom } from './MenuContext';
 import useConfiguration from '../../utils/useConfiguration';
 import useSystemEvents from '../../utils/socket/useSystemEvents';
 
@@ -13,21 +13,22 @@ type MenuProps = {
 
 const Menu = (props: MenuProps) => {
     const menus = useAtomValue(menusAtom);
-    const addMenus = useSetAtom(addMenusAtom);
+    const syncBackendMenus = useSetAtom(syncBackendMenusAtom);
     const {startItemHid, maxDepth} = props;
 
     const {data: menuConfiguration, refetch: reloadMenu} = useConfiguration<Array<IMenu>>("/menus");
     const lastUpdateEvent = useRef<string>();
 
-    // Upsert backend menus into the shared atom (replace-by-hid, append new)
-    // instead of overwriting it. A hard `setMenus` here wiped the hardcoded
-    // admin menus that MenuAdmin contributes, so an admin tab left open while
-    // a non-admin persona's sidebar rendered could no longer resolve its menu
-    // (icon vanished, label fell back to "Tab"). Mirrors MenuAdmin's loader.
+    // Sync backend menus into the shared atom. A hard overwrite here used to
+    // wipe the hardcoded admin menus that MenuAdmin contributes, so an admin
+    // tab left open while a non-admin persona's sidebar rendered could no
+    // longer resolve its menu (icon vanished, label fell back to "Tab").
+    // syncBackendMenus replaces the backend-sourced menus (so deletions still
+    // take effect) but preserves the statically-registered admin menus.
     useEffect(() => {
         if (!menuConfiguration) return;
-        addMenus(menuConfiguration);
-    }, [menuConfiguration, addMenus]);
+        syncBackendMenus(menuConfiguration);
+    }, [menuConfiguration, syncBackendMenus]);
 
 
     // Refetch on create/update/delete — the original subscription only
