@@ -127,10 +127,17 @@ function TabLabelResolver({ tab }: { tab: ITab }) {
                 // file. Detect expressions by the `{{` delimiter.
                 const isExpression = menu.tabLabel.includes("{{");
                 const nextLabel = isExpression ? label : t(label);
-                // Only lock once we have a real (non-fallback) resolution.
-                // Otherwise the first render — when context sources like formValues
-                // aren't populated yet — would lock the fallback in place forever.
-                if (!result.usedFallback) {
+                // Freeze the label only for expressions that track continuously
+                // changing form input (`{{formValues.…}}`), so typing in the form
+                // doesn't rename the tab on every keystroke. Expressions over
+                // stable sources (e.g. the managed entity) must stay
+                // re-resolvable: when this first runs, the shared context can
+                // still hold the *previous* record (it's cleared lazily by the
+                // next section, not on navigation), and locking would pin that
+                // stale value — e.g. a freshly opened "Manage Customers" stuck
+                // on the prior "Manage Address". Not locking is safe because the
+                // dispatch below is already guarded by `nextLabel !== tab.label`.
+                if (!result.usedFallback && menu.tabLabel.includes("formValues")) {
                     lockedEntryRef.current = entryKey;
                 }
                 if (nextLabel !== tab.label) {

@@ -43,11 +43,17 @@ export default function MenuBreadcrumb () {
                             // Skip the persona root menu (first in chain)
                             if (found._hid === path[0] && !found.parent) continue;
 
-                            // For the leaf menu of this entry, prefer resolvedLabel (snapshot from push)
+                            // For the leaf menu of this entry, prefer the live
+                            // resolved tab label when this entry is the current
+                            // page (single-entry stack), then the resolvedLabel
+                            // snapshot, then overrides / static menu label.
                             const isLeaf = found._hid === menu._hid;
-                            const label = isLeaf && entry.resolvedLabel
-                                ? entry.resolvedLabel
-                                : (activeTab.breadcrumbOverrides[found._hid] ?? found.label);
+                            const isCurrent = isLeaf && activeTab.navStack.length === 1;
+                            const label = isCurrent && activeTab.label
+                                ? activeTab.label
+                                : isLeaf && entry.resolvedLabel
+                                    ? entry.resolvedLabel
+                                    : (activeTab.breadcrumbOverrides[found._hid] ?? found.label);
 
                             if (isLeaf) {
                                 // The leaf of the first entry
@@ -76,11 +82,18 @@ export default function MenuBreadcrumb () {
                     }
                 }
             } else {
-                // Subsequent navStack entries: prefer resolvedLabel snapshot, then overrides, then menu label
-                const label = entry.resolvedLabel
-                    ?? activeTab.breadcrumbOverrides[menu._hid]
-                    ?? menu.label;
                 const isLast = stackIdx === activeTab.navStack.length - 1;
+                // For the current page prefer the live, resolved tab label (the
+                // same value the tab shows) — the resolvedLabel snapshot is only
+                // written when a child is pushed, so until then it's empty and
+                // the crumb would otherwise fall back to the static menu label
+                // ("Manage" instead of "Manage Customers"). Earlier entries use
+                // their push-time snapshot, then overrides, then the menu label.
+                const label = (isLast && activeTab.label)
+                    ? activeTab.label
+                    : entry.resolvedLabel
+                        ?? activeTab.breadcrumbOverrides[menu._hid]
+                        ?? menu.label;
 
                 if (isLast) {
                     // Current page — not clickable
