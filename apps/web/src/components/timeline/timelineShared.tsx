@@ -4,9 +4,10 @@ import { Avatar, Box, Typography } from "@mui/material";
 import EditOutlined from "@mui/icons-material/EditOutlined";
 import AddCircleOutline from "@mui/icons-material/AddCircleOutline";
 import DeleteOutline from "@mui/icons-material/DeleteOutline";
-import formatDistanceToNow from "date-fns/formatDistanceToNow";
 import useConfiguration from "../../utils/useConfiguration";
 import { isValidHid } from "../../utils/helper";
+import { relativeParts } from "../../utils/relativeTime";
+import { useT } from "../translation/Translation";
 import UserAvatar from "../user/UserAvatar";
 
 /** Field types whose display widget renders a value richer than plain text
@@ -17,13 +18,15 @@ export const RICH_FIELD_TYPES = new Set(["enumeration", "multiple", "reference",
 /** Resolves a field path to its definition (from the target entity schema). */
 export type FieldOf = (path: string) => IField | undefined;
 
-export function relativeTime(ts: string): string {
-    if (!ts) return "";
-    try {
-        return formatDistanceToNow(new Date(ts), { addSuffix: true });
-    } catch {
-        return "";
-    }
+/** Relative timestamp ("5 minutes ago"), translated via the same template layer
+ *  as the FieldDateRelative display widget so the phrasing localizes. */
+export function RelativeTime({ ts }: { ts: string }) {
+    const t = useT();
+    if (!ts) return null;
+    const date = new Date(ts);
+    if (Number.isNaN(date.getTime())) return null;
+    const parts = relativeParts(date);
+    return <>{t(parts.template, { "$count": parts.count })}</>;
 }
 
 export function actionIcon(action: VersionAction) {

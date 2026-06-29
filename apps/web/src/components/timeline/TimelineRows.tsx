@@ -10,7 +10,8 @@ import { MarkdownRenderer } from "../fields/displayWidgets/string/FieldStringMar
 import T from "../translation/Translation";
 import { timelineHighlightAtom } from "./timelineHighlight";
 import { parseChanges, changeKind, changeValueToString } from "./fieldChanges";
-import { RICH_FIELD_TYPES, RailMarker, UserAvatarById, UserNameById, actionIcon, actionVerb, relativeTime, type FieldOf } from "./timelineShared";
+import { useT } from "../translation/Translation";
+import { RICH_FIELD_TYPES, RailMarker, RelativeTime, UserAvatarById, UserNameById, actionIcon, actionVerb, type FieldOf } from "./timelineShared";
 
 /**
  * Renders one timeline entry, dispatched by source (version change / comment /
@@ -74,6 +75,7 @@ function ChangeValue({ field, value }: { field?: IField; value: unknown }) {
 
 /** A change (version) entry — inline, no card, action icon on the rail. */
 function ChangeRow({ version, ts, fieldOf }: { version: IVersion; ts: string; fieldOf: FieldOf }) {
+    const t = useT();
     const changes = parseChanges(version);
     const actor = getHid(version.createdBy) || String(version.createdBy ?? "");
     return (
@@ -84,12 +86,12 @@ function ChangeRow({ version, ts, fieldOf }: { version: IVersion; ts: string; fi
                     <UserAvatarById hid={actor} size={20} />
                     <UserNameById hid={actor} />
                     <Typography variant="body2" color="text.secondary"><T>{actionVerb(version.action)}</T></Typography>
-                    <Typography variant="caption" color="text.secondary">· {relativeTime(ts)}</Typography>
+                    <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} /></Typography>
                 </Stack>
                 {changes.map((change, i) => {
                     const kind = changeKind(change);
                     const field = fieldOf(change.path);
-                    const label = field?.label ?? change.path;
+                    const label = field?.label ? t(field.label) : change.path;
                     return (
                         <Box key={i} sx={{ ml: 3.5, display: "flex", gap: 0.5, flexWrap: "wrap", alignItems: "center", typography: "body2", color: "text.secondary" }}>
                             <b>{label}</b>:
@@ -120,7 +122,7 @@ function CommentRow({ comment, ts }: { comment: IComment; ts: string }) {
                 <CardContent sx={{ py: 1, "&:last-child": { pb: 1 } }}>
                     <Stack direction="row" spacing={0.75} alignItems="center" sx={{ mb: 0.5 }}>
                         <UserNameById hid={actor} />
-                        <Typography variant="caption" color="text.secondary"><T>commented</T> · {relativeTime(ts)}</Typography>
+                        <Typography variant="caption" color="text.secondary"><T>commented</T> · <RelativeTime ts={ts} /></Typography>
                     </Stack>
                     {comment.body ? <MarkdownRenderer>{String(comment.body)}</MarkdownRenderer> : null}
                 </CardContent>
@@ -148,7 +150,7 @@ function PluginRow({ source, values, ts }: { source?: ITimelineSource; values: I
                             <UserAvatarById hid={actor} size={20} />
                             <UserNameById hid={actor} />
                         </>}
-                        <Typography variant="caption" color="text.secondary">· {relativeTime(ts)}</Typography>
+                        <Typography variant="caption" color="text.secondary">· <RelativeTime ts={ts} /></Typography>
                     </Stack>
                     {displayDoc
                         ? <Display schema={displayDoc.entity.fields as unknown as ISchema} values={values} layouts={displayDoc.layouts} display={{ _hid: "", fieldDesign: displayDoc.defaultFieldDesign }} />
