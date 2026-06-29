@@ -1,11 +1,12 @@
 import type { FieldPath, IDataContextState, IValues } from "herp-types";
-import { compact, get, has, isEqual } from "lodash";
+import { compact, isEqual } from "lodash";
 import { useContext, useEffect, useMemo, useRef } from "react";
 import { isOfType } from "../../utils/helper";
 import { DataContextChainContext, dataContextInstancesAtom, useDataContext } from "./DataContext";
 import Path from "path-browserify";
 import { resolveDetailed as resolveTemplateDetailed } from "herp-expressions";
 import type { ResolverContext } from "herp-expressions";
+import { resolveContextValue, type ContextData } from "herp-context";
 import { getTranslations, reportMissingTranslationKey } from "../../components/translation/Translation";
 import { atom, useAtomValue } from "jotai";
 import { selectAtom } from "jotai/utils";
@@ -26,27 +27,19 @@ export function resolveContextDetailed(resolveValues: IValues, context: IDataCon
         // untranslated store — same collection as the frontend `t()`/`<T>`.
         onMissingKey: reportMissingTranslationKey,
         resolvePath(contextKey: string, path: string): unknown {
-            // If path is relative then use current position as starting point
+            // Relative path → resolve against the current field position first.
             if (path.startsWith(".")) {
                 path = Path.join(...(currentPosition ? currentPosition : ["/"]), path);
             }
-            const contextPath = Path.join(contextKey, "values", ...path.split("/")).replaceAll("/", ".");
-
-            if (!has(context.data, contextPath)) {
-                return undefined;
-            }
-
-            const gotten = get(context.data, contextPath);
-
-            // skip empty arrays
+            // One shared lookup across FE designer/runtime + backend.
+            const gotten = resolveContextValue(context.data as ContextData, contextKey, path);
+            // FE presentation extras: drop an empty array, compact a sparse one.
             if (Array.isArray(gotten) && gotten.length === 0) {
                 return undefined;
             }
-
             if (Array.isArray(gotten)) {
                 return compact(gotten);
             }
-
             return gotten;
         },
     };
