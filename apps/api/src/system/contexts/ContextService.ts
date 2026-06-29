@@ -1,6 +1,7 @@
 import type { IContext } from "./Context.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import type { ResolverContext } from "herp-expressions";
+import { resolveContextValue, type ContextData } from "herp-context";
 import _ from 'lodash';
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -76,6 +77,26 @@ class ContextService {
                 IndexProvider.registerIndex(indexName);
                 return IndexProvider.indexUp(indexName).value;
             },
+        };
+    }
+
+    /**
+     * A ResolverContext bound to a named context document, so `{{context(KEY:path)}}`
+     * resolves server-side against that context's data — the SAME data the FE
+     * publishes/reads over `/context/<name>`. The backend half of the FE/BE-
+     * isomorphic context resolution (resolveContextValue is the shared
+     * implementation from herp-context).
+     *
+     * Use for jobs/services that resolve expressions in the scope of a specific
+     * context (e.g. a workflow run): pass it via
+     * `schema.build(data, old, { resolverContext })`. Absent key/value ⇒ the
+     * expression's fallback, exactly like the FE.
+     */
+    buildResolverContext(contextName: string): ResolverContext {
+        const data = (this.getContextById(contextName)?.document?.data ?? {}) as unknown as ContextData;
+        return {
+            ...this.getSystemResolverContext(),
+            resolvePath: (contextKey: string, path: string): unknown => resolveContextValue(data, contextKey, path),
         };
     }
 
