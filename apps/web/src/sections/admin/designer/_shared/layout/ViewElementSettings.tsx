@@ -7,6 +7,8 @@ import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getBundleName, getHid, isValidHid } from '../../../../../utils/helper';
 import { DefaultFilterSetting } from '../DefaultFilterSetting';
+import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
+import { action, contentId, contentValues, formValues, hostContext } from 'herp-context';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -62,6 +64,7 @@ export function ViewElementSettings({
     return (
         <Box sx={{ p: 1 }}>
             <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>View Element</Typography>
+            <ConfigContext provides={[formValues, contentValues, contentId, action, hostContext]}>
             <Form
                 hid={'viewElementSettings'}
                 name="viewElementSettings"
@@ -69,10 +72,6 @@ export function ViewElementSettings({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
-                dataInputScope={{
-                    contextKeys: [/^formValues$/, /^contentValues$/, /^contentId$/, /^action$/],
-                    excludeContextKeys: [/^__/],
-                }}
                 // Editor-internal — see TextElementSettings for the longer note.
                 publishContext={false}
                 onChange={(next) => {
@@ -85,6 +84,7 @@ export function ViewElementSettings({
                     onChange({ ...value, viewReference });
                 }}
             />
+            </ConfigContext>
             {value.viewReference && (
                 <Box sx={{ px: 1, mt: 2 }}>
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>Default filter</Typography>

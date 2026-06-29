@@ -5,6 +5,8 @@ import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import T from '../../../../components/translation/Translation';
 import generateTemporaryHid from '../../../../utils/generateTemporaryHid';
+import { ConfigContext } from '../../../../app/dataContext/ConfigContext';
+import { contentId, contentValues, currentUser, formValues, hostContext } from 'herp-context';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -62,6 +64,7 @@ export function DefaultFilterSetting({
 
     return (
         <Box>
+            <ConfigContext provides={[contentId, contentValues, formValues, currentUser, hostContext]}>
             <Form
                 // Key on the content type so the filter field remounts when the
                 // target entity changes (its schema endpoint differs).
@@ -72,13 +75,10 @@ export function DefaultFilterSetting({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
-                dataInputScope={{
-                    contextKeys: [/^contentId$/, /^contentValues$/, /^formValues$/, /^currentUser$/],
-                    excludeContextKeys: [/^__/],
-                }}
                 publishContext={false}
                 onChange={(next) => onChange(typeof next.defaultFilter === 'string' ? next.defaultFilter : '')}
             />
+            </ConfigContext>
         </Box>
     );
 }

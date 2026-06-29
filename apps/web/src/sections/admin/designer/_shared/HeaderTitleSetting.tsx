@@ -5,6 +5,8 @@ import { useMemo, useRef } from 'react';
 import Form from '../../../../components/forms/Form';
 import T from '../../../../components/translation/Translation';
 import generateTemporaryHid from '../../../../utils/generateTemporaryHid';
+import { ConfigContext } from '../../../../app/dataContext/ConfigContext';
+import { contentId, contentValues, formValues, hostContext, type ContextContract } from 'herp-context';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -46,7 +48,12 @@ export function HeaderTitleSetting({
         headerTitle: value ?? '',
     } as unknown as IValues), [value]);
 
-    const scopeKey = contextKey === 'formValues' ? /^formValues$/ : /^contentValues$/;
+    // The host record key (formValues for forms, contentValues for displays),
+    // plus contentId and the host's declared hostContext keys.
+    const configContracts = useMemo<ContextContract[]>(
+        () => [contextKey === 'formValues' ? formValues : contentValues, contentId, hostContext],
+        [contextKey],
+    );
 
     return (
         <Box sx={{ mt: 2 }}>
@@ -54,6 +61,7 @@ export function HeaderTitleSetting({
             <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
                 <T>Override the section header title with an expression. Empty falls back to the label.</T>
             </Typography>
+            <ConfigContext provides={configContracts}>
             <Form
                 hid="headerTitleSetting"
                 name="headerTitleSetting"
@@ -61,10 +69,6 @@ export function HeaderTitleSetting({
                 values={initialValues}
                 actionRef={actionRef}
                 allowDataInput
-                dataInputScope={{
-                    contextKeys: [scopeKey, /^contentId$/],
-                    excludeContextKeys: [/^__/],
-                }}
                 // Editor-internal — keep its own values out of the data-context
                 // chain so the pill picker doesn't offer them back.
                 publishContext={false}
@@ -72,6 +76,7 @@ export function HeaderTitleSetting({
                     onChange(typeof next.headerTitle === 'string' ? next.headerTitle : '');
                 }}
             />
+            </ConfigContext>
         </Box>
     );
 }

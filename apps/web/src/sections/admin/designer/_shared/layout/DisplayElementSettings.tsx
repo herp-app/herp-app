@@ -7,6 +7,8 @@ import type { IFormOverrides } from '../../../../../components/forms/FormInterfa
 import generateTemporaryHid from '../../../../../utils/generateTemporaryHid';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../../../../utils/helper';
+import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
+import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -123,9 +125,11 @@ export function DisplayElementSettings({
         dataInputByPath: [
             [/^contentId$/, {
                 allowDataInput: true,
+                // Context keys are gated by the enclosing ConfigContext now;
+                // keep only the pill-type restriction (a record reference — no
+                // Date / Util pills).
                 scopeMerge: 'replace',
                 scope: {
-                    contextKeys: [/^contentValues$/, /^contentId$/],
                     pillTypes: ['context'],
                 },
             }],
@@ -135,6 +139,7 @@ export function DisplayElementSettings({
     return (
         <Box sx={{ p: 1 }}>
             <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Display Element</Typography>
+            <ConfigContext provides={[contentValues, contentIdContract, hostContext]}>
             <Form
                 hid={'displayElementSettings'}
                 name="displayElementSettings"
@@ -173,6 +178,7 @@ export function DisplayElementSettings({
                     });
                 }}
             />
+            </ConfigContext>
         </Box>
     );
 }
