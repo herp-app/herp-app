@@ -505,6 +505,20 @@ export function WidgetConfigurator({
     // the config form with a WidgetConfigurator scoped to the ITEMS field — so the
     // user picks from widgets valid for the item type instead of a flat
     // FieldWidget list.
+    // Memoise on STABLE identity (field hid + items hid + mode), not the whole
+    // `field` object. Committing the item widget flows a field:update back as a
+    // fresh `field` reference; keying on the object would rebuild
+    // `componentByPath` with a new component function, remounting the
+    // ItemWidgetChooserButton — which would drop its `open` state and bounce the
+    // user out of the just-opened item configurator. The captured `items`
+    // definition is stable across those updates, so reading it here is safe.
+    const overrideFieldHid = field?._hid ? getHid(field._hid as Parameters<typeof getHid>[0]) : '';
+    const overrideItems = field?.fieldType === 'multiple' ? (field as IFieldMultiple).items : undefined;
+    const overrideItemsHid = overrideItems
+        ? (typeof overrideItems === 'string'
+            ? overrideItems
+            : ((overrideItems as IField)?._hid ? getHid((overrideItems as IField)._hid as Parameters<typeof getHid>[0]) : ''))
+        : '';
     const configOverrides = useMemo<IFormOverrides | undefined>(() => {
         if (field?.fieldType !== 'multiple') return undefined;
         const items = (field as IFieldMultiple).items;
@@ -512,7 +526,8 @@ export function WidgetConfigurator({
         return {
             componentByPath: [[/^itemWidget$/, makeItemWidgetChooserButton(mode, items as IField | string)]],
         };
-    }, [field, mode]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [overrideFieldHid, overrideItemsHid, mode]);
     const settingsValues = useMemo<IValues>(() => {
         if (!supportsLayout && !supportsVariants) return currentConfig;
         const { layout: _omitL, variants: _omitV, ...rest } = currentConfig as Record<string, unknown>;
