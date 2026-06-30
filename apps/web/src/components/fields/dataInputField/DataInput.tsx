@@ -187,8 +187,12 @@ export default function DataInput({onChange, value, label, helperText, acceptDat
                     disableAutoFocus
                     disableEnforceFocus
                     disableRestoreFocus
+                    // Cap the popover to the viewport so a long pill list scrolls
+                    // internally and stays fully reachable even when the field is
+                    // near the bottom of the page (MUI clamps it into view).
+                    slotProps={{ paper: { sx: { maxHeight: 'min(60vh, 520px)', display: 'flex', flexDirection: 'column' } } }}
                 >
-                    <Box sx={{ p: 1, minWidth: 250 }}>
+                    <Box sx={{ p: 1, minWidth: 250, display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 }}>
                         <PillSelector acceptData={acceptData} expressions={expressions} query={query} scope={scope} />
                     </Box>
                 </Popover>

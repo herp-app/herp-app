@@ -99,7 +99,7 @@ export default function PillSelector(props: PillSelectorProps) {
 
     // When query is active, show all sections as a flat filtered list (no tabs)
     if (hasQuery) {
-        return <Box>
+        return <Box sx={{ flex: 1, minHeight: 0, maxHeight: '100%', overflow: 'auto' }}>
             {query && <Typography variant="caption" color="text.secondary" sx={{ px: 1, pt: 0.5, display: 'block' }}>
                 /{query}
             </Typography>}
@@ -109,9 +109,12 @@ export default function PillSelector(props: PillSelectorProps) {
         </Box>
     }
 
-    return <Box>
+    // Flex column so the tab bar stays fixed and only the panel scrolls; the
+    // height is bounded by the popover paper (capped to the viewport), keeping
+    // long lists reachable instead of running off the bottom of the screen.
+    return <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, maxHeight: '100%' }}>
 
-    <Tabs value={activeTab} onChange={handleChange} aria-label={"Form edit"}>
+    <Tabs value={activeTab} onChange={handleChange} aria-label={"Form edit"} sx={{ flexShrink: 0 }}>
         {showDataTab && <Tab
             icon={<DataObjectIcon />}
             value={TabValues.data}
@@ -153,10 +156,14 @@ interface TabPanelProps {
         hidden={value !== index}
         id={`simple-tabpanel-${index}`}
         aria-labelledby={`simple-tab-${index}`}
+        // Only the active panel becomes the flex child that fills (and scrolls
+        // within) the remaining popover height. Hidden panels keep `hidden`'s
+        // display:none so they don't claim flex space.
+        style={value === index ? { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } : undefined}
         {...other}
       >
         {value === index && (
-          <Box>
+          <Box sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
             {children}
           </Box>
         )}

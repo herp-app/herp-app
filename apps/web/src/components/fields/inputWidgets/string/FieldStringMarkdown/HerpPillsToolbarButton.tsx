@@ -45,7 +45,10 @@ export default function HerpPillsToolbarButton({ acceptData, scope }: HerpPillsT
                 anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
                 transformOrigin={{ vertical: 'top', horizontal: 'left' }}
                 slotProps={{
-                    paper: { sx: { minWidth: 360, maxWidth: 480, maxHeight: 480, overflow: 'auto' } },
+                    // Bound to the viewport and lay out as a flex column so the
+                    // PillSelector's tab bar stays fixed and the list scrolls
+                    // internally — long lists stay reachable near the page bottom.
+                    paper: { sx: { minWidth: 360, maxWidth: 480, maxHeight: 'min(60vh, 520px)', display: 'flex', flexDirection: 'column', overflow: 'hidden' } },
                 }}
             >
                 <PillSelector acceptData={acceptData} scope={scope} />
