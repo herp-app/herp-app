@@ -4,12 +4,12 @@ import {
     Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
     IconButton, Tooltip, Typography,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import AltRouteIcon from '@mui/icons-material/AltRoute';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import { useMemo, useState } from 'react';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
 import { newTempHid } from '../save/references';
@@ -46,6 +46,7 @@ type EditTarget = { override: boolean; hidOverride: string | null | undefined };
 
 function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidgetChooserButtonProps) {
     const { pushChange } = useDesignerSave();
+    const t = useT();
     const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
     const [warnOpen, setWarnOpen] = useState(false);
 
@@ -192,14 +193,14 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
             </Dialog>
 
             {itemsHid && (
-                <Dialog open={editTarget !== null} onClose={() => setEditTarget(null)} maxWidth="lg" fullWidth>
-                    <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <T>{mode === 'input' ? 'Select Item Input Widget' : 'Select Item Display Widget'}</T>
-                        <IconButton size="small" onClick={() => setEditTarget(null)}>
-                            <CloseIcon />
-                        </IconButton>
-                    </DialogTitle>
-                    <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <Modal
+                    open={editTarget !== null}
+                    label={mode === 'input' ? t('Select Item Input Widget') : t('Select Item Display Widget')}
+                    size="lg"
+                    onApply={() => setEditTarget(null)}
+                    onClose={() => setEditTarget(null)}
+                >
+                    <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
                         {editTarget && (
                             <WidgetConfigurator
                                 hid={itemsHid}
@@ -216,8 +217,8 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
                                     : { onWidgetCommit: handleDefaultCommit })}
                             />
                         )}
-                    </DialogContent>
-                </Dialog>
+                    </Box>
+                </Modal>
             )}
         </>
     );

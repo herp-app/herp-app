@@ -15,6 +15,7 @@ import SystemLogMessagesInterceptor from './components/systemLogMessages/SystemL
 import { Stack } from '@mui/material';
 import CommandPalette from './components/palette/CommandPalette';
 import PaletteTrigger from './components/palette/PaletteTrigger';
+import ModalRoot from './app/modal/ModalRoot';
 
 const App = () => {
     const persona = useAtomValue(personaAtom);
@@ -64,6 +65,7 @@ const App = () => {
         }
     />
     <CommandPalette />
+    <ModalRoot />
     <SystemLogMessagesBar />
   </>)
 }

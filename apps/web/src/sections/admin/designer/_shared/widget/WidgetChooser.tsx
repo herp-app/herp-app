@@ -10,8 +10,9 @@ import AltRouteIcon from '@mui/icons-material/AltRoute';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import React, { createContext, useContext, useMemo, useState } from 'react';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { Modal } from '../../../../../app/modal/Modal';
 import { getHid } from '../../../../../utils/helper';
 import { newTempHid } from '../save/references';
 import { useDesignerSave } from '../save/DesignerSave';
@@ -75,6 +76,7 @@ type EditTarget = { hidOverride: string | null | undefined; isDefault: boolean }
 
 function WidgetChooser(props: Props) {
     const { value, onChange, onBlur, mode } = props;
+    const t = useT();
     const ctx = useContext(FieldEditContext);
     const placer = useElementPlacerStateOptional<PlacedField>();
     const { pushChange } = useDesignerSave();
@@ -230,20 +232,14 @@ function WidgetChooser(props: Props) {
                 </DialogActions>
             </Dialog>
 
-            <Dialog
+            <Modal
                 open={editTarget !== null}
+                label={mode === 'input' ? t('Input Widget') : t('Display Widget')}
+                size={isLayoutCapableField ? 'fullscreen' : 'lg'}
+                onApply={() => setEditTarget(null)}
                 onClose={() => setEditTarget(null)}
-                maxWidth={isLayoutCapableField ? false : 'lg'}
-                fullWidth={!isLayoutCapableField}
-                PaperProps={isLayoutCapableField ? { sx: { width: '80vw', height: '80vh', maxHeight: '80vh' } } : undefined}
             >
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <T>{mode === 'input' ? 'Input Widget' : 'Display Widget'}</T>
-                    <IconButton size="small" onClick={() => setEditTarget(null)}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
                     {editTarget && (
                         <WidgetConfigurator
                             hid={ctx.outerFieldHid}
@@ -257,8 +253,8 @@ function WidgetChooser(props: Props) {
                             {...(editTarget.isDefault ? {} : { existingWidgetHidOverride: editTarget.hidOverride, nameMode: 'variant' as const })}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </Box>
+            </Modal>
         </>
     );
 }

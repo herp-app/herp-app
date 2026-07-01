@@ -5,16 +5,16 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
     Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
-    Divider, IconButton, List, ListItemButton, ListItemText, Typography,
+    Divider, List, ListItemButton, ListItemText, Typography,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import EditIcon from '@mui/icons-material/Edit';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import CheckIcon from '@mui/icons-material/Check';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import Form from '../../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../../components/forms/FormAction';
 import { type WidgetTypeEntry } from '../save/widgetTypeEntry';
@@ -220,6 +220,7 @@ export function WidgetConfigurator({
     // Local state is the source of truth for highlight + preview + settings;
     // DesignerSave just receives the changes.
     const { pushChange } = useDesignerSave();
+    const t = useT();
     const widgetField: keyof IField = mode === 'input' ? 'defaultInputWidget' : 'defaultDisplayWidget';
 
     // Real (saved) widget hid this selector binds to. When the caller
@@ -853,29 +854,14 @@ export function WidgetConfigurator({
                     viewport to work with. Closing the modal keeps the widget's
                     layout configuration intact; the Edit button reopens it. */}
                 {supportsLayout && currentLayoutHid && layoutWidgetHid && field && (
-                    <Dialog
+                    <Modal
                         open={layoutModalOpen}
+                        label={`${t('Layout')} · ${t(field.label)}`}
+                        size="fullscreen"
+                        onApply={() => setLayoutModalOpen(false)}
                         onClose={() => setLayoutModalOpen(false)}
-                        fullScreen
                     >
-                        <DialogTitle
-                            sx={{
-                                display: 'flex', alignItems: 'center', gap: 1,
-                                borderBottom: 1, borderColor: 'divider',
-                                py: 1.5,
-                            }}
-                        >
-                            <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
-                                <T>Layout</T>
-                                <Typography component="span" variant="caption" sx={{ ml: 1, color: 'text.secondary' }}>
-                                    · {field.label}
-                                </Typography>
-                            </Typography>
-                            <IconButton size="small" onClick={() => setLayoutModalOpen(false)}>
-                                <CloseIcon />
-                            </IconButton>
-                        </DialogTitle>
-                        <DialogContent sx={{ p: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
                             <DocumentLayoutPreview
                                 parentField={field}
                                 widgetHid={layoutWidgetHid}
@@ -891,8 +877,8 @@ export function WidgetConfigurator({
                                 onCustomPick={handleCustomPick}
                                 mode={mode}
                             />
-                        </DialogContent>
-                    </Dialog>
+                        </Box>
+                    </Modal>
                 )}
 
                 {/* "Use default layout" confirm — the toggle drops the slot
