@@ -1,4 +1,4 @@
-import type { IField, IFieldWidget, ILayout, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues } from 'herp-types';
+import type { FieldDesignMode, IField, IFieldWidget, ILayout, ILayoutCondition, ILayoutRegion, ILayoutSlotMapping, ISchema, IValues } from 'herp-types';
 import { Box, IconButton, Link, Tab, Tabs, Tooltip, Typography } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import ViewQuiltIcon from '@mui/icons-material/ViewQuilt';
@@ -203,8 +203,8 @@ export default function DocumentLayoutPreview({
     // `slot.element` may be a Block (post-migration) or a legacy hid string;
     // `asSlotElementBlock` normalizes both. Widget configs only carry `field`
     // and `embeddedLayout` placements today.
-    const widgetSlots = useMemo<Array<{ slotId: string; element: string }>>(() => {
-        const cfg = widget?.configuration as { layout?: { slots?: Array<{ slotId: string; element: unknown }> } } | undefined;
+    const widgetSlots = useMemo<Array<{ slotId: string; element: string; fieldDesign?: FieldDesignMode; condition?: ILayoutCondition; widget?: string }>>(() => {
+        const cfg = widget?.configuration as { layout?: { slots?: Array<ILayoutSlotMapping> } } | undefined;
         const raw = cfg?.layout?.slots ?? [];
         return raw
             .map((s) => {
@@ -216,7 +216,16 @@ export default function DocumentLayoutPreview({
                     : ref
                         ? getHid(ref as Parameters<typeof getHid>[0])
                         : '';
-                return { slotId: String(s.slotId), element };
+                // Carry the per-placement overrides so field-design / visibility
+                // (and any widget override) survive the round-trip into placer
+                // state and back out through DocumentLayoutSync.
+                return {
+                    slotId: String(s.slotId),
+                    element,
+                    fieldDesign: s.fieldDesign,
+                    condition: s.condition,
+                    widget: typeof s.widget === 'string' ? s.widget : undefined,
+                };
             })
             .filter((s) => s.slotId && s.element);
     }, [widget]);
@@ -233,6 +242,9 @@ export default function DocumentLayoutPreview({
                 element: fieldPlacementElement(slot.element),
                 ...(sub?.name ? { fieldName: sub.name } : {}),
                 label: sub?.label,
+                ...(slot.fieldDesign ? { fieldDesign: slot.fieldDesign } : {}),
+                ...(slot.condition ? { condition: slot.condition } : {}),
+                ...(slot.widget ? { widget: slot.widget } : {}),
             });
             (assignments[slot.slotId] ??= []).push(id);
         }
@@ -598,7 +610,7 @@ function DocumentLayoutEditor({
                         onMouseDown={(e) => e.stopPropagation()}
                     >
                         {selection.fieldHid && !selectedPath
-                            ? <FieldEdit hid={selection.fieldHid} />
+                            ? <FieldEdit hid={selection.fieldHid} placementId={selection.placementId} />
                             : <LayoutDesignerSettings />}
                     </Box>
                 </Box>
@@ -623,7 +635,15 @@ function DocumentLayoutSync({
             for (const id of ids) {
                 const el = placer.state.elements.find((e) => e.id === id);
                 if (!el) continue;
-                out.push({ slotId, element: el.element });
+                // Persist the per-placement overrides alongside the element so
+                // field-design / visibility (and widget) aren't dropped on save.
+                out.push({
+                    slotId,
+                    element: el.element,
+                    ...(el.fieldDesign ? { fieldDesign: el.fieldDesign } : {}),
+                    ...(el.condition ? { condition: el.condition } : {}),
+                    ...(el.widget ? { widget: el.widget } : {}),
+                });
             }
         }
         return out;
