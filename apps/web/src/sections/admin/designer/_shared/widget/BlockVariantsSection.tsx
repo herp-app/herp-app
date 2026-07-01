@@ -3,13 +3,13 @@ import {
     Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
     IconButton, Tooltip, Typography,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import AltRouteIcon from '@mui/icons-material/AltRoute';
 import CallSplitIcon from '@mui/icons-material/CallSplit';
 import { useMemo, useState } from 'react';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import { getHid } from '../../../../../utils/helper';
 import { newTempHid } from '../save/references';
 import { useDesignerSave } from '../save/DesignerSave';
@@ -123,6 +123,7 @@ type EditTarget = { hidOverride: string | null | undefined; isDefault: boolean }
 function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: VariantRowProps) {
     const { pushChange } = useDesignerSave();
     const pushFieldUpdate = useFieldUpdater();
+    const t = useT();
     const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
     const [warnOpen, setWarnOpen] = useState(false);
 
@@ -229,20 +230,14 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                 </DialogActions>
             </Dialog>
 
-            <Dialog
+            <Modal
                 open={editTarget !== null}
+                label={t(label)}
+                size={isLayoutCapable ? 'fullscreen' : 'lg'}
+                onApply={() => setEditTarget(null)}
                 onClose={() => setEditTarget(null)}
-                maxWidth={isLayoutCapable ? false : 'lg'}
-                fullWidth={!isLayoutCapable}
-                PaperProps={isLayoutCapable ? { sx: { width: '80vw', height: '80vh', maxHeight: '80vh' } } : undefined}
             >
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <T>{label}</T>
-                    <IconButton size="small" onClick={() => setEditTarget(null)}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
                     {editTarget && (
                         <WidgetConfigurator
                             hid={String(subField._hid)}
@@ -252,8 +247,8 @@ function VariantRow({ label, subField, mode, overrideHid, onSetOverride }: Varia
                             {...(editTarget.isDefault ? {} : { existingWidgetHidOverride: editTarget.hidOverride, nameMode: 'variant' as const })}
                         />
                     )}
-                </DialogContent>
-            </Dialog>
+                </Box>
+            </Modal>
         </Box>
     );
 }

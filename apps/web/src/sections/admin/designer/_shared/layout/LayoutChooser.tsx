@@ -1,9 +1,9 @@
 import type { ILayout } from 'herp-types';
 import {
-    Box, Button, Card, CardActionArea, CardContent,
-    Dialog, DialogActions, DialogContent, DialogTitle, Typography,
+    Box, Card, CardActionArea, CardContent, Typography,
 } from '@mui/material';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import { MiniRegion } from '../../layouts/LayoutsListView';
 
 /**
@@ -24,10 +24,10 @@ export default function LayoutChooser({
     onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
 }) {
+    const t = useT();
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-            <DialogTitle><T>Configure your Layout</T></DialogTitle>
-            <DialogContent>
+        <Modal open={open} label={t('Configure your Layout')} size="md" onApply={onClose} onClose={onClose}>
+            <Box sx={{ p: 2 }}>
                 <Box sx={{
                     display: 'grid',
                     gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))',
@@ -93,10 +93,7 @@ export default function LayoutChooser({
                         </CardActionArea>
                     </Card>
                 </Box>
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={onClose}><T>Cancel</T></Button>
-            </DialogActions>
-        </Dialog>
+            </Box>
+        </Modal>
     );
 }

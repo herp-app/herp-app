@@ -147,11 +147,14 @@ export default function ModalRoot() {
             </Box>
 
             {/* Content slots — every modal keeps its slot (and thus its state);
-                only the top one is visible. Content fades out during a frame
-                resize so it doesn't reflow mid-animation. */}
+                only the top one is visible. The visible slot is in-flow (flex
+                item) so auto-height modals get their height from it; hidden
+                slots use display:none (stay mounted, contribute no height).
+                Content fades out during a frame resize to avoid mid-animation
+                reflow. */}
             <Box
                 sx={{
-                    flexGrow: 1, minHeight: 0, position: 'relative',
+                    flexGrow: 1, minHeight: 0, display: 'flex', flexDirection: 'column',
                     opacity: resizing ? 0 : 1,
                     transition: resizing ? 'none' : 'opacity 0.16s ease 0.06s',
                 }}
@@ -176,8 +179,8 @@ function ModalSlot({ id, visible }: { id: string; visible: boolean }) {
         <Box
             ref={ref}
             sx={{
-                position: 'absolute', inset: 0, overflow: 'auto',
-                display: visible ? 'block' : 'none',
+                display: visible ? 'flex' : 'none',
+                flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'auto',
             }}
         />
     );

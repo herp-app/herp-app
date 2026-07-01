@@ -4,7 +4,8 @@ import CategoryIcon from '@mui/icons-material/Category';
 import CloseIcon from '@mui/icons-material/Close';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import { useContext, useMemo, useState } from 'react';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useChange, useDesignerSave } from '../save/DesignerSave';
 import FieldEdit from '../field/FieldEdit';
@@ -23,6 +24,7 @@ import { FieldEditContext } from '../widget/WidgetChooser';
  */
 function ItemsChooserButton() {
     const ctx = useContext(FieldEditContext);
+    const t = useT();
     const { pushChange } = useDesignerSave();
     const [open, setOpen] = useState(false);
 
@@ -107,14 +109,14 @@ function ItemsChooserButton() {
                 </Button>
             </Box>
 
-            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="md" fullWidth>
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <T>Edit Item Field</T>
-                    <IconButton size="small" onClick={() => setOpen(false)}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent>
+            <Modal
+                open={open}
+                label={t('Edit Item Field')}
+                size="md"
+                onApply={() => setOpen(false)}
+                onClose={() => setOpen(false)}
+            >
+                <Box sx={{ p: 2 }}>
                     <ItemsFieldTypePicker
                         items={liveItems}
                         fieldTypes={fieldTypes}
@@ -126,8 +128,8 @@ function ItemsChooserButton() {
                         lockInputWidgets={ctx.lockItemsInputWidgets ?? false}
                         lockDisplayWidgets={ctx.lockItemsDisplayWidgets ?? false}
                     />
-                </DialogContent>
-            </Dialog>
+                </Box>
+            </Modal>
         </>
     );
 }
