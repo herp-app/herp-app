@@ -784,38 +784,6 @@ export function WidgetConfigurator({
                                     ? <><T>Default</T> · {previewType.label}</>
                                     : previewType.label}
                             </Typography>
-                            {supportsLayout && activeType && field && (
-                                currentLayoutHid
-                                    ? (
-                                        <>
-                                            <Button
-                                                size="small"
-                                                variant="outlined"
-                                                startIcon={<EditIcon fontSize="small" />}
-                                                onClick={() => setLayoutModalOpen(true)}
-                                            >
-                                                <T>Edit layout</T>
-                                            </Button>
-                                            <Button
-                                                size="small"
-                                                color="error"
-                                                onClick={() => setResetConfirmOpen(true)}
-                                            >
-                                                <T>Use default layout</T>
-                                            </Button>
-                                        </>
-                                    )
-                                    : (
-                                        <Button
-                                            size="small"
-                                            variant="outlined"
-                                            startIcon={<ViewQuiltIcon fontSize="small" />}
-                                            onClick={handleCustomizeLayout}
-                                        >
-                                            <T>Customize layout</T>
-                                        </Button>
-                                    )
-                            )}
                         </Box>
                         {previewType.description && !currentLayoutHid && (
                             <Typography variant="body2" sx={{ color: 'text.secondary', mb: 2 }}>
@@ -1028,6 +996,46 @@ export function WidgetConfigurator({
                                     ? <T>System default — nothing to configure. Pick a widget to override.</T>
                                     : <T>This widget has no configuration.</T>}
                         </Typography>
+                    </Box>
+                )}
+                {/* Layout editor entry — its own section under the widget
+                    settings, mirroring the "Widget Settings" header treatment. */}
+                {supportsLayout && activeType && field && (
+                    <Box sx={{ mt: 2 }}>
+                        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                            <T>Layout</T>
+                        </Typography>
+                        <Divider sx={{ my: 2 }} />
+                        {currentLayoutHid ? (
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+                                <Button
+                                    fullWidth
+                                    variant="outlined"
+                                    startIcon={<EditIcon fontSize="small" />}
+                                    onClick={() => setLayoutModalOpen(true)}
+                                >
+                                    <T>Edit layout</T>
+                                </Button>
+                                <Button
+                                    fullWidth
+                                    size="small"
+                                    color="inherit"
+                                    onClick={() => setResetConfirmOpen(true)}
+                                    sx={{ color: 'text.secondary' }}
+                                >
+                                    <T>Use default layout</T>
+                                </Button>
+                            </Box>
+                        ) : (
+                            <Button
+                                fullWidth
+                                variant="outlined"
+                                startIcon={<ViewQuiltIcon fontSize="small" />}
+                                onClick={handleCustomizeLayout}
+                            >
+                                {mode === 'display' ? <T>Customize Document Display</T> : <T>Customize Document Input</T>}
+                            </Button>
+                        )}
                     </Box>
                 )}
             </Box>
