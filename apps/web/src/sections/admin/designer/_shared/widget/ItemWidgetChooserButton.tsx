@@ -1,25 +1,39 @@
-import type { IField, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
+import type { IField, IFieldsInputWidgetProps, IFieldWidget, IListResponse, IValues } from 'herp-types';
 import type { ComponentType } from 'react';
-import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton, Typography } from '@mui/material';
+import {
+    Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle,
+    IconButton, Tooltip, Typography,
+} from '@mui/material';
 import CloseIcon from '@mui/icons-material/Close';
 import WidgetsIcon from '@mui/icons-material/Widgets';
+import AltRouteIcon from '@mui/icons-material/AltRoute';
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import T from '../../../../../components/translation/Translation';
+import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
+import { newTempHid } from '../save/references';
+import { useDesignerSave } from '../save/DesignerSave';
+import { useResolvedField, useResolvedWidget } from '../field/useResolved';
+import type { WidgetTypeEntry } from '../save/widgetTypeEntry';
 import { WidgetConfigurator, type WidgetMode } from './WidgetConfigurator';
 
 /**
- * Picker for a FieldMultiple's per-item widget override
- * (`configuration.itemWidget`). Replaces the generic FieldWidget reference input
- * on the multiple widget's config form (wired via `overrides.componentByPath`).
+ * Picker for a FieldMultiple's per-item widget, mirroring the field-level
+ * `WidgetChooser`'s Default + Override model but scoped to the ITEMS field:
  *
- * Opens a WidgetConfigurator scoped to the ITEMS field — so it only offers widgets
- * valid for the item's field type — and stores the chosen FieldWidget hid in the
- * form value. Empty → each item falls back to its own default widget.
+ *   - **Default active** (`configuration.itemWidget` unset): the item field's
+ *     own `defaultInput/DisplayWidget` renders each item. Actions: *override
+ *     here* (a parent-widget-only item widget) · *edit item default* (behind a
+ *     warning — it changes the item field's default everywhere).
+ *   - **Overridden** (`configuration.itemWidget` set): a parent-widget-only
+ *     item widget applies. The button shows its widget-type label; actions:
+ *     *reset to default* · *edit this widget*.
  *
- * Mirrors PlacementWidgetChooserButton, but the "slot" is the surrounding
- * config-form value (`value` / `onChange`) instead of ElementPlacer state.
+ * The override value lives in the surrounding config-form value (`value` /
+ * `onChange`), wired via `overrides.componentByPath`. Editing the item default
+ * pushes a `field:update` on the items field directly (the WidgetConfigurator's
+ * own channel), so it never touches the parent's itemWidget slot.
  */
 interface ItemWidgetChooserButtonProps extends IFieldsInputWidgetProps<unknown> {
     mode: WidgetMode;
@@ -27,20 +41,105 @@ interface ItemWidgetChooserButtonProps extends IFieldsInputWidgetProps<unknown> 
     items: IField | string;
 }
 
-function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidgetChooserButtonProps) {
-    const [open, setOpen] = useState(false);
+/** What the configurator modal is currently editing. */
+type EditTarget = { override: boolean; hidOverride: string | null | undefined };
 
-    const currentHid = value ? getHid(value as Parameters<typeof getHid>[0]) : undefined;
-    const itemsField = items && typeof items === 'object' ? (items as IField) : undefined;
+function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidgetChooserButtonProps) {
+    const { pushChange } = useDesignerSave();
+    const [editTarget, setEditTarget] = useState<EditTarget | null>(null);
+    const [warnOpen, setWarnOpen] = useState(false);
+
+    const overrideHid = value ? getHid(value as Parameters<typeof getHid>[0]) : undefined;
+    const isOverridden = !!overrideHid;
+    const itemsFieldProp = items && typeof items === 'object' ? (items as IField) : undefined;
     const itemsHid = typeof items === 'string'
         ? items
-        : (itemsField?._hid ? getHid(itemsField._hid as Parameters<typeof getHid>[0]) : '');
+        : (itemsFieldProp?._hid ? getHid(itemsFieldProp._hid as Parameters<typeof getHid>[0]) : '');
 
-    const handleCommit = (widget: IFieldWidget | null) => {
-        // WidgetConfigurator already persisted the widget via its own channel; we
-        // only point the config value at the chosen hid (or clear → default).
+    // Resolve the full items field from the designer store (→ change → embedded
+    // fallback) so the item field's own default widget (and field type) are
+    // available even when the parent's `.items` object omits them.
+    const resolvedItemsField = useResolvedField(itemsHid ?? '', itemsFieldProp);
+    const itemsField = resolvedItemsField ?? itemsFieldProp;
+
+    // Item field's OWN default widget (renders each item when there's no
+    // override). May be a hid reference not carried in the store, so fetch it.
+    const defaultRef = mode === 'input' ? itemsField?.defaultInputWidget : itemsField?.defaultDisplayWidget;
+    const defaultHid = defaultRef ? getHid(defaultRef as Parameters<typeof getHid>[0]) : '';
+    const defaultInline = defaultRef && typeof defaultRef === 'object' && 'widgetType' in defaultRef
+        && (defaultRef as IFieldWidget).widgetType ? (defaultRef as IFieldWidget) : undefined;
+    const defaultFetch = useConfiguration<IFieldWidget>(
+        defaultHid && !defaultInline && !defaultHid.startsWith('__tmp_') ? `/fieldWidgets/${defaultHid}` : undefined,
+    );
+    const itemDefaultWidget = useResolvedWidget(defaultHid, mode, defaultInline ?? defaultFetch.data ?? undefined);
+
+    // Override widget (the parent's per-item widget) — stored as a hid string in
+    // the config, so fetch it to read its widget type for the label.
+    const overrideFetch = useConfiguration<IFieldWidget>(
+        overrideHid && !overrideHid.startsWith('__tmp_') ? `/fieldWidgets/${overrideHid}` : undefined,
+    );
+    const overrideWidget = useResolvedWidget(overrideHid ?? '', mode, overrideFetch.data ?? undefined);
+    const activeWidget = isOverridden ? overrideWidget : itemDefaultWidget;
+
+    // Active widget TYPE label, matched from the items field-type's catalogue.
+    const itemFieldType = itemsField?.fieldType ?? '';
+    const typesFilter = itemFieldType
+        ? JSON.stringify({ widgetType: mode, forFieldsOf: `Field__${itemFieldType}` })
+        : '';
+    const typesQuery = useConfiguration<IListResponse<WidgetTypeEntry>>(
+        typesFilter ? `/fieldWidgets/types?filter=${encodeURIComponent(typesFilter)}` : undefined,
+    );
+    const typeLabel = useMemo<string | null>(() => {
+        const typeHid = activeWidget?.widgetType ? getHid(activeWidget.widgetType) : '';
+        if (!typeHid) return null;
+        const entry = (typesQuery.data?.data ?? []).find((wt) => getHid(wt._hid) === typeHid);
+        return entry?.label ?? null;
+    }, [activeWidget, typesQuery.data]);
+
+    // Override this item: seed a parent-widget-only item widget from the item
+    // default (type + config), then open the configurator bound to it. No
+    // default to seed → fresh create.
+    const handleOverride = () => {
+        if (itemDefaultWidget && itemDefaultWidget.widgetType) {
+            const tempHid = newTempHid(mode === 'input' ? 'inputWidget' : 'displayWidget');
+            const data = { ...(itemDefaultWidget as IFieldWidget), _hid: tempHid as unknown as IFieldWidget['_hid'] };
+            pushChange({ type: mode === 'input' ? 'inputWidget' : 'displayWidget', op: { kind: 'create', tempHid, data } });
+            onChange(String(tempHid));
+            setEditTarget({ override: true, hidOverride: String(tempHid) });
+        } else {
+            setEditTarget({ override: true, hidOverride: null });
+        }
+    };
+
+    const handleOverrideCommit = (widget: IFieldWidget | null) => {
+        // WidgetConfigurator persisted the widget via its own channel; we only
+        // point the parent's itemWidget slot at the chosen hid.
         onChange(widget && widget._hid ? String(widget._hid) : undefined);
     };
+
+    // Editing the item's OWN default: push a FULL field:update (whole item field
+    // + the new widget ref) rather than letting WidgetConfigurator push its
+    // partial `{ [widgetField]: hid }` — the partial would replace the item
+    // field in the designer store, dropping its fieldType (and everything else),
+    // which empties the widget-type list ("no widgets for this field type").
+    // The parent-supplied `.items` object is the stable, full base.
+    const widgetFieldKey = mode === 'input' ? 'defaultInputWidget' : 'defaultDisplayWidget';
+    const handleDefaultCommit = (widget: IFieldWidget | null) => {
+        const base = (itemsFieldProp ?? itemsField) as unknown as Record<string, unknown> | undefined;
+        if (!base || !itemsHid) return;
+        pushChange({
+            type: 'field',
+            op: {
+                kind: 'update',
+                hid: itemsHid,
+                data: { ...base, [widgetFieldKey]: widget?._hid ? String(widget._hid) : undefined } as unknown as IValues,
+            },
+        });
+    };
+
+    const stateIcon = isOverridden ? <AltRouteIcon /> : <WidgetsIcon />;
+    const stateTooltip = isOverridden ? 'Overridden for this widget' : 'Item default widget (applies to every item)';
+    const buttonLabel = typeLabel ?? (isOverridden ? <T>Custom item widget</T> : <T>Item default</T>);
 
     return (
         <>
@@ -49,46 +148,77 @@ function ItemWidgetChooserButtonInner({ mode, items, value, onChange }: ItemWidg
                     <T>Item widget</T>
                 </Typography>
                 <Box sx={{ display: 'flex', gap: 0.5 }}>
-                    <Button
-                        variant="outlined"
-                        size="small"
-                        startIcon={<WidgetsIcon />}
-                        onClick={() => setOpen(true)}
-                        sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
-                    >
-                        {currentHid ? currentHid : <T>Use default item widget</T>}
-                    </Button>
-                    {currentHid && (
-                        <IconButton size="small" onClick={() => onChange(undefined)} title="Reset to item default">
-                            <RestartAltIcon fontSize="small" />
-                        </IconButton>
+                    <Tooltip title={<T>{stateTooltip}</T>}>
+                        <Button
+                            variant="outlined"
+                            size="small"
+                            startIcon={stateIcon}
+                            onClick={() => {
+                                if (isOverridden) setEditTarget({ override: true, hidOverride: overrideHid });
+                                else setWarnOpen(true);
+                            }}
+                            sx={{ textTransform: 'none', justifyContent: 'flex-start', flexGrow: 1, minWidth: 0 }}
+                        >
+                            {buttonLabel}
+                        </Button>
+                    </Tooltip>
+                    {isOverridden && (
+                        <Tooltip title={<T>Reset to item default</T>}>
+                            <IconButton size="small" onClick={() => onChange(undefined)}>
+                                <RestartAltIcon fontSize="small" />
+                            </IconButton>
+                        </Tooltip>
                     )}
                 </Box>
             </Box>
 
-            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="lg" fullWidth>
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <T>{mode === 'input' ? 'Select Item Input Widget' : 'Select Item Display Widget'}</T>
-                    <IconButton size="small" onClick={() => setOpen(false)}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-                    {itemsHid && (
-                        <WidgetConfigurator
-                            hid={itemsHid}
-                            mode={mode}
-                            field={itemsField}
-                            onWidgetCommit={handleCommit}
-                            nameMode="variant"
-                            // Independent slot: bind to the current item widget, or
-                            // `null` so the next pick CREATEs a fresh widget instead
-                            // of mutating the item's field default.
-                            existingWidgetHidOverride={currentHid ?? null}
-                        />
-                    )}
+            {/* Default state → edit the item's shared default or override here. */}
+            <Dialog open={warnOpen} onClose={() => setWarnOpen(false)} maxWidth="xs" fullWidth>
+                <DialogTitle><T>Edit the item default, or override here?</T></DialogTitle>
+                <DialogContent>
+                    <DialogContentText>
+                        <T>This is the item field's default widget — editing it changes every place the item field is shown. Override it here to change only this widget's items.</T>
+                    </DialogContentText>
                 </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setWarnOpen(false)}><T>Cancel</T></Button>
+                    <Button onClick={() => { setWarnOpen(false); handleOverride(); }}>
+                        <T>Override here</T>
+                    </Button>
+                    <Button color="warning" onClick={() => { setWarnOpen(false); setEditTarget({ override: false, hidOverride: undefined }); }}>
+                        <T>Edit item default anyway</T>
+                    </Button>
+                </DialogActions>
             </Dialog>
+
+            {itemsHid && (
+                <Dialog open={editTarget !== null} onClose={() => setEditTarget(null)} maxWidth="lg" fullWidth>
+                    <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <T>{mode === 'input' ? 'Select Item Input Widget' : 'Select Item Display Widget'}</T>
+                        <IconButton size="small" onClick={() => setEditTarget(null)}>
+                            <CloseIcon />
+                        </IconButton>
+                    </DialogTitle>
+                    <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+                        {editTarget && (
+                            <WidgetConfigurator
+                                hid={itemsHid}
+                                mode={mode}
+                                field={itemsField}
+                                // Override → bind to the parent's per-item widget
+                                // hid (or `null` for a fresh create), commit into
+                                // the config value, variant-named. Edit item default
+                                // → no override and no onWidgetCommit, so the
+                                // configurator edits the items field's own default
+                                // widget directly (normal naming).
+                                {...(editTarget.override
+                                    ? { onWidgetCommit: handleOverrideCommit, existingWidgetHidOverride: editTarget.hidOverride, nameMode: 'variant' as const }
+                                    : { onWidgetCommit: handleDefaultCommit })}
+                            />
+                        )}
+                    </DialogContent>
+                </Dialog>
+            )}
         </>
     );
 }

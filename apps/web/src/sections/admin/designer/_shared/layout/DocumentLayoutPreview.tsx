@@ -133,7 +133,16 @@ export default function DocumentLayoutPreview({
         if (ref && typeof ref === 'object' && 'widgetType' in ref) return ref as IFieldWidget;
         return undefined;
     }, [parentField, mode]);
-    const widget = useResolvedWidget(widgetHid, mode, embeddedWidget);
+    // Fetch the widget by hid when it isn't embedded on the parent field — a
+    // saved item widget (e.g. a document's own defaultDisplayWidget) that isn't
+    // carried in the designer store or embedded here would otherwise stay
+    // unresolved, and the "pick a widget first" fallback would wrongly block
+    // layout editing. Mirrors FieldEdit / WidgetConfigurator. Temp hids live
+    // only in the change-set, so skip the fetch for those.
+    const widgetFetch = useConfiguration<IFieldWidget>(
+        widgetHid && !embeddedWidget && !widgetHid.startsWith('__tmp_') ? `/fieldWidgets/${widgetHid}` : undefined,
+    );
+    const widget = useResolvedWidget(widgetHid, mode, embeddedWidget ?? widgetFetch.data ?? undefined);
 
     const layoutChange = useChange('layout', layoutHid);
     const layoutSaved = useSavedSnapshot<ILayout>('layout', layoutHid);
