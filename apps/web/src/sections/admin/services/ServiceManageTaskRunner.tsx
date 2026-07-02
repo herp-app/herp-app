@@ -1,6 +1,7 @@
 import type { IMicroservice, IMicroserviceTaskResponse, IServiceTask } from "herp-types";
 import { Box, Button, Card, CardContent, CardHeader, CircularProgress, Collapse, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, LinearProgress, List, ListItem, Typography } from "@mui/material";
 import T from "../../../components/translation/Translation";
+import { Modal } from "../../../app/modal/Modal";
 import React, { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { LoadingButton } from "@mui/lab";
@@ -162,32 +163,24 @@ const Task = (props: {task: IServiceTask, service: IMicroservice}) => {
             </Box>}
         </Box>
 
-        <Dialog
+        <Modal
             open={open}
+            label={`Task ${task.title}`}
+            size="lg"
             onClose={handleClose}
-            aria-labelledby="alert-dialog-title"
-            aria-describedby="alert-dialog-description"
-            maxWidth="lg"
-            PaperProps={{
-                sx: {
-                    minWidth: 800 // force minimum width
-                }
-            }}
+            showApply={false}
         >
-            <DialogTitle id="alert-dialog-title">
-                Task {task.title}
-            </DialogTitle>
-            <DialogContent dividers>
+            <Box sx={{ p: 2 }}>
                 {running && <Box paddingBottom={2}>
                     <Typography paddingBottom={2}>Task is running...</Typography>
                     <LinearProgress variant="determinate" value={status?.percentage ?? undefined} />
                 </Box>}
-                
+
                 {!running && <Box paddingBottom={2}><Button variant="contained" onClick={preRunTask} fullWidth >Run task</Button></Box>}
 
                 {status?.data && <Box paddingTop={1} id="alert-dialog-description">
-                    <Box onClick={() => {setShowDetails(d => !d)}} sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer'}}> 
-                        <ChevronRight sx={{transform: showDetails ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease-in-out' }} /> 
+                    <Box onClick={() => {setShowDetails(d => !d)}} sx={{ display: 'flex', alignItems: 'center', gap: 1, cursor: 'pointer'}}>
+                        <ChevronRight sx={{transform: showDetails ? 'rotate(90deg)' : 'rotate(0deg)', transition: 'transform 0.3s ease-in-out' }} />
                         <Typography >Task output</Typography>
                     </Box>
 
@@ -197,13 +190,8 @@ const Task = (props: {task: IServiceTask, service: IMicroservice}) => {
                         </CodeView>
                     </Collapse>
                 </Box>}
-            </DialogContent>
-            <DialogActions>
-                <Button onClick={handleClose} autoFocus>
-                    Close
-                </Button>
-            </DialogActions>
-        </Dialog>
+            </Box>
+        </Modal>
 
 
         <Dialog

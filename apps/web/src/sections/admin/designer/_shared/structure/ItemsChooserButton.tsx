@@ -1,7 +1,6 @@
 import type { IField, IFieldMultiple, IFieldTypeInformation } from 'herp-types';
-import { Box, Button, Dialog, DialogContent, DialogTitle, IconButton, List, ListItemButton, ListItemText, Typography } from '@mui/material';
+import { Box, Button, List, ListItemButton, ListItemText, Typography } from '@mui/material';
 import CategoryIcon from '@mui/icons-material/Category';
-import CloseIcon from '@mui/icons-material/Close';
 import ListAltIcon from '@mui/icons-material/ListAlt';
 import { useContext, useMemo, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
@@ -141,6 +140,7 @@ function ItemsFieldTypePicker({
     fieldTypes: IFieldTypeInformation[];
     onChange: (newType: string) => void;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const current = fieldTypes.find((ft) => ft.fieldType === items.fieldType);
 
@@ -159,14 +159,14 @@ function ItemsFieldTypePicker({
                 {current?.label ?? items.fieldType}
             </Button>
 
-            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="xs" fullWidth>
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <T>Select items field type</T>
-                    <IconButton size="small" onClick={() => setOpen(false)}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent>
+            <Modal
+                open={open}
+                label={t('Select items field type')}
+                size="xs"
+                onApply={() => setOpen(false)}
+                onClose={() => setOpen(false)}
+            >
+                <Box sx={{ p: 2 }}>
                     <List dense disablePadding>
                         {fieldTypes.map((ft) => (
                             <ListItemButton
@@ -179,8 +179,8 @@ function ItemsFieldTypePicker({
                             </ListItemButton>
                         ))}
                     </List>
-                </DialogContent>
-            </Dialog>
+                </Box>
+            </Modal>
         </Box>
     );
 }

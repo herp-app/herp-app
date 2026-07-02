@@ -12,7 +12,7 @@ import {
     type DragStartEvent,
     type CollisionDetection,
 } from '@dnd-kit/core';
-import { Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle, Alert, IconButton, Tooltip, styled } from '@mui/material';
+import { Box, Button, Chip, Alert, IconButton, Tooltip, styled } from '@mui/material';
 import TuneIcon from '@mui/icons-material/Tune';
 import Section from '../../../../ui/section/Section';
 import SectionHeader from '../../../../ui/section/SectionHeader';
@@ -22,7 +22,8 @@ import useConfiguration from '../../../../utils/useConfiguration';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
 import { useDataContextById } from '../../../../app/dataContext/DataContext';
 import { queryClient } from '../../../../Initializer';
-import T from '../../../../components/translation/Translation';
+import T, { useT } from '../../../../components/translation/Translation';
+import { Modal } from '../../../../app/modal/Modal';
 import {
     LayoutDesignerProvider,
     useLayoutDesignerDispatch,
@@ -159,6 +160,7 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
 
     // Save
     const { save, saveState, resetSave } = useLayoutDesignerSave(onSaveComplete, onCreated);
+    const t = useT();
 
     // DnD sensors
     const sensors = useSensors(
@@ -413,26 +415,31 @@ function LayoutDesignerUi({ contentId, onSaveComplete, onCreated }: {
                 </DndContext>
             </SectionContent>
 
-            <Dialog open={saveState.status !== 'idle'} sx={{ '& .MuiDialogContent-root': { minWidth: 400 } }}>
-                <DialogTitle>
-                    <T>Saving Layout</T>
-                </DialogTitle>
-                <DialogContent>
+            <Modal
+                open={saveState.status !== 'idle'}
+                label={t('Saving Layout')}
+                size="sm"
+                onClose={resetSave}
+                showApply={false}
+                showClose={saveState.status === 'success' || saveState.status === 'error'}
+                canClose={() => saveState.status === 'success' || saveState.status === 'error'}
+            >
+                <Box sx={{ p: 2, minWidth: 400 }}>
                     {saveState.message}
                     {saveState.errors.length > 0 && (
                         <Alert severity="error" sx={{ mt: 2 }}>
                             {saveState.errors.map((err, i) => <div key={i}>{err}</div>)}
                         </Alert>
                     )}
-                </DialogContent>
-                {(saveState.status === 'success' || saveState.status === 'error') && (
-                    <DialogActions>
-                        <Button onClick={resetSave}>
-                            <T>Continue Editing</T>
-                        </Button>
-                    </DialogActions>
-                )}
-            </Dialog>
+                    {(saveState.status === 'success' || saveState.status === 'error') && (
+                        <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end' }}>
+                            <Button onClick={resetSave}>
+                                <T>Continue Editing</T>
+                            </Button>
+                        </Box>
+                    )}
+                </Box>
+            </Modal>
         </Section>
     );
 }

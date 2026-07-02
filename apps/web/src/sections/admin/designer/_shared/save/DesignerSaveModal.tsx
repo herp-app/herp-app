@@ -1,13 +1,12 @@
 import {
-    Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-    FormControlLabel, IconButton, LinearProgress, Radio, RadioGroup, Typography,
+    Box, Button, FormControlLabel, LinearProgress, Radio, RadioGroup, Typography,
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
-import CloseIcon from '@mui/icons-material/Close';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import { useDesignerSave, type SaveProgressEvent } from './DesignerSave';
 import {
     SAVE_ORDER, type ResourceType, type SaveResult,
@@ -83,6 +82,7 @@ export interface DesignerSaveModalProps {
 export default function DesignerSaveModal({
     open, onClose, actions = [], onSuccess,
 }: DesignerSaveModalProps) {
+    const t = useT();
     const { save } = useDesignerSave();
     const [groups, setGroups] = useState<GroupState[]>([]);
     const [logs, setLogs] = useState<LogEntry[]>([]);
@@ -199,18 +199,21 @@ export default function DesignerSaveModal({
         onClose();
     };
 
-    return (
-        <Dialog open={open} onClose={phase === 'running' ? undefined : onClose} maxWidth="md" fullWidth>
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                {phase === 'done' ? <T>Save Complete</T> : phase === 'aborted' ? <T>Save Aborted</T> : <T>Saving…</T>}
-                {phase !== 'running' && (
-                    <IconButton size="small" onClick={onClose}>
-                        <CloseIcon />
-                    </IconButton>
-                )}
-            </DialogTitle>
+    const title = phase === 'done' ? t('Save Complete')
+        : phase === 'aborted' ? t('Save Aborted')
+        : t('Saving…');
 
-            <DialogContent dividers>
+    return (
+        <Modal
+            open={open}
+            label={title}
+            size="md"
+            onClose={onClose}
+            showApply={false}
+            showClose={phase !== 'running'}
+            canClose={() => phase !== 'running'}
+        >
+            <Box sx={{ p: 2 }}>
                 {phase === 'done' && (
                     <Box sx={{ mb: 2 }}>
                         <Typography variant="body2" color="success.main">
@@ -339,21 +342,21 @@ export default function DesignerSaveModal({
                         </Button>
                     </Box>
                 )}
-            </DialogContent>
 
-            {phase === 'done' && (
-                <DialogActions>
-                    <Button onClick={handleDone} variant="contained" disabled={actionRunning}>
-                        <T>Done</T>
-                    </Button>
-                </DialogActions>
-            )}
-            {phase === 'aborted' && (
-                <DialogActions>
-                    <Button onClick={onClose}><T>Close</T></Button>
-                </DialogActions>
-            )}
-        </Dialog>
+                {(phase === 'done' || phase === 'aborted') && (
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        {phase === 'done' && (
+                            <Button onClick={handleDone} variant="contained" disabled={actionRunning}>
+                                <T>Done</T>
+                            </Button>
+                        )}
+                        {phase === 'aborted' && (
+                            <Button onClick={onClose}><T>Close</T></Button>
+                        )}
+                    </Box>
+                )}
+            </Box>
+        </Modal>
     );
 }
 

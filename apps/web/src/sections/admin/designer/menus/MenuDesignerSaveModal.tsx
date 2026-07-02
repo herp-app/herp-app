@@ -1,13 +1,12 @@
 import {
-    Box, Button, Dialog, DialogActions, DialogContent, DialogTitle,
-    IconButton, LinearProgress, Typography,
+    Box, Button, LinearProgress, Typography,
 } from '@mui/material';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
 import HourglassEmptyIcon from '@mui/icons-material/HourglassEmpty';
-import CloseIcon from '@mui/icons-material/Close';
 import { useEffect, useRef } from 'react';
-import T from '../../../../components/translation/Translation';
+import T, { useT } from '../../../../components/translation/Translation';
+import { Modal } from '../../../../app/modal/Modal';
 import type { SaveGroupState, SaveState } from './useMenuDesignerSave';
 
 /**
@@ -23,6 +22,7 @@ export default function MenuDesignerSaveModal({
     saveState: SaveState;
     onClose: () => void;
 }) {
+    const t = useT();
     const logEnd = useRef<HTMLDivElement | null>(null);
 
     useEffect(() => {
@@ -33,18 +33,21 @@ export default function MenuDesignerSaveModal({
     const doneOps = saveState.groups.reduce((s, g) => s + g.done, 0);
     const { phase } = saveState;
 
-    return (
-        <Dialog open={open} onClose={phase === 'running' ? undefined : onClose} maxWidth="md" fullWidth>
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                {phase === 'done' ? <T>Save Complete</T> : phase === 'aborted' ? <T>Save Aborted</T> : <T>Saving…</T>}
-                {phase !== 'running' && (
-                    <IconButton size="small" onClick={onClose}>
-                        <CloseIcon />
-                    </IconButton>
-                )}
-            </DialogTitle>
+    const title = phase === 'done' ? t('Save Complete')
+        : phase === 'aborted' ? t('Save Aborted')
+        : t('Saving…');
 
-            <DialogContent dividers>
+    return (
+        <Modal
+            open={open}
+            label={title}
+            size="md"
+            onClose={onClose}
+            showApply={false}
+            showClose={phase !== 'running'}
+            canClose={() => phase !== 'running'}
+        >
+            <Box sx={{ p: 2 }}>
                 {phase === 'done' && (
                     <Box sx={{ mb: 2 }}>
                         <Typography variant="body2" color="success.main">
@@ -132,21 +135,21 @@ export default function MenuDesignerSaveModal({
                         </Box>
                     </Box>
                 )}
-            </DialogContent>
 
-            {phase === 'done' && (
-                <DialogActions>
-                    <Button onClick={onClose} variant="contained">
-                        <T>Done</T>
-                    </Button>
-                </DialogActions>
-            )}
-            {phase === 'aborted' && (
-                <DialogActions>
-                    <Button onClick={onClose}><T>Close</T></Button>
-                </DialogActions>
-            )}
-        </Dialog>
+                {(phase === 'done' || phase === 'aborted') && (
+                    <Box sx={{ mt: 2, display: 'flex', justifyContent: 'flex-end', gap: 1 }}>
+                        {phase === 'done' && (
+                            <Button onClick={onClose} variant="contained">
+                                <T>Done</T>
+                            </Button>
+                        )}
+                        {phase === 'aborted' && (
+                            <Button onClick={onClose}><T>Close</T></Button>
+                        )}
+                    </Box>
+                )}
+            </Box>
+        </Modal>
     );
 }
 

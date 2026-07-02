@@ -1,14 +1,14 @@
 import type { IField, IFieldTypeInformation, IFieldWidget, ISchema, IValues } from 'herp-types';
 import {
-    Box, Button, Dialog, DialogContent, DialogTitle, IconButton, List,
+    Box, Button, IconButton, List,
     ListItemButton, ListItemText, Tooltip, Typography,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import CategoryIcon from '@mui/icons-material/Category';
-import CloseIcon from '@mui/icons-material/Close';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { type FieldTypes } from '../../../fields/fieldsEmptyData';
 import { createNewSubField } from '../save/subFieldFactory';
@@ -258,6 +258,7 @@ function FieldTypePickerDialog({
     onPick: (fieldType: FieldTypes) => { tempHid: TempHid; data: IField; extraChanges?: DesignerChange[] } | undefined | void;
     pushCreate?: boolean;
 }) {
+    const t = useT();
     const fieldTypesQuery = useConfiguration<IFieldTypeInformation[]>('/fields/types');
     const fieldTypes = fieldTypesQuery.data ?? [];
     const { pushChange } = useDesignerSave();
@@ -277,12 +278,14 @@ function FieldTypePickerDialog({
     }, [onPick, pushCreate, pushChange]);
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="xs" fullWidth>
-            <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                <T>Select field type</T>
-                <IconButton size="small" onClick={onClose}><CloseIcon /></IconButton>
-            </DialogTitle>
-            <DialogContent>
+        <Modal
+            open={open}
+            label={t('Select field type')}
+            size="xs"
+            onApply={onClose}
+            onClose={onClose}
+        >
+            <Box sx={{ p: 2 }}>
                 <List dense disablePadding>
                     {fieldTypes.map((ft) => (
                         <ListItemButton
@@ -295,8 +298,8 @@ function FieldTypePickerDialog({
                         </ListItemButton>
                     ))}
                 </List>
-            </DialogContent>
-        </Dialog>
+            </Box>
+        </Modal>
     );
 }
 
