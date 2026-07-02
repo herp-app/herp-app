@@ -1,7 +1,7 @@
 import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { TextField, InputAdornment, Dialog, DialogTitle, DialogContent, IconButton, Tooltip, Box } from '@mui/material';
+import { TextField, InputAdornment, IconButton, Tooltip, Box } from '@mui/material';
+import { Modal } from '../../../../app/modal/Modal';
 import { Icon as MuiIcon } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import ClearIcon from '@mui/icons-material/Clear';
 import React, { useState, useMemo } from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -83,19 +83,14 @@ function FieldStringIcon(props: IFieldsInputWidgetProps<string, IFieldString, IF
             {...(overrideProps ?? {})}
         />
 
-        <Dialog
+        <Modal
             open={open}
+            label={t("Select Icon")}
+            size="md"
+            onApply={() => { setOpen(false); setSearch(''); }}
             onClose={() => { setOpen(false); setSearch(''); }}
-            maxWidth="md"
-            fullWidth
         >
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                {t("Select Icon")}
-                <IconButton size="small" onClick={() => { setOpen(false); setSearch(''); }}>
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-            <DialogContent>
+            <Box sx={{ p: 2 }}>
                 <TextField
                     autoFocus
                     placeholder={t("Search icons...")}
@@ -134,8 +129,8 @@ function FieldStringIcon(props: IFieldsInputWidgetProps<string, IFieldString, IF
                         {t("No icons found")}
                     </Box>
                 )}
-            </DialogContent>
-        </Dialog>
+            </Box>
+        </Modal>
     </FieldEditedUsersDefaultWrapper>;
 }
 

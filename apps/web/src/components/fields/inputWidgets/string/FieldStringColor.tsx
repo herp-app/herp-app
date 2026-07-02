@@ -1,6 +1,6 @@
 import type { IFieldsInputWidgetProps, IFieldString, IFieldWidget, IValues } from 'herp-types';
-import { TextField, InputAdornment, Dialog, DialogTitle, DialogContent, IconButton, Tooltip, Box } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
+import { TextField, InputAdornment, IconButton, Tooltip, Box } from '@mui/material';
+import { Modal } from '../../../../app/modal/Modal';
 import ClearIcon from '@mui/icons-material/Clear';
 import CheckIcon from '@mui/icons-material/Check';
 import React, { useState, useMemo, useCallback } from 'react';
@@ -97,6 +97,16 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
         onBlur(null);
     }, [onChange, onBlur, path]);
 
+    // Modal "Apply": commit the currently picked hex (the gradient picker only
+    // stages `hexInput`; presets commit immediately via handleSelect), then close.
+    const handleApply = useCallback(() => {
+        if (/^#[0-9a-fA-F]{6}$/.test(hexInput)) {
+            onChange(hexInput, path);
+            onBlur(hexInput);
+        }
+        setOpen(false);
+    }, [hexInput, onChange, onBlur, path]);
+
     const displayValue = value ?? "";
 
     return <FieldEditedUsersDefaultWrapper editors={editedUsers}>
@@ -149,19 +159,14 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
             {...(overrideProps ?? {})}
         />
 
-        <Dialog
+        <Modal
             open={open}
+            label={t("Select Color")}
+            size="xs"
+            onApply={handleApply}
             onClose={() => setOpen(false)}
-            maxWidth="xs"
-            fullWidth
         >
-            <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                {t("Select Color")}
-                <IconButton size="small" onClick={() => setOpen(false)}>
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-            <DialogContent>
+            <Box sx={{ p: 2 }}>
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
                     <Box sx={{
                         '.react-colorful': { width: '100%' },
@@ -235,8 +240,8 @@ function FieldStringColor(props: IFieldsInputWidgetProps<string, IFieldString, I
                         </Box>
                     </Box>
                 </Box>
-            </DialogContent>
-        </Dialog>
+            </Box>
+        </Modal>
     </FieldEditedUsersDefaultWrapper>;
 }
 

@@ -1,6 +1,7 @@
 import type { IFieldFilter, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from "herp-types";
 import { useMemo, useState } from "react";
-import { Box, Chip, Dialog, DialogContent, DialogTitle, IconButton } from "@mui/material";
+import { Box, Chip, IconButton } from "@mui/material";
+import { Modal } from "../../../../app/modal/Modal";
 import { Edit } from "@mui/icons-material";
 import FilterWidget from "../../../filter/FilterWidget";
 import { getContextFilterFields, getHostContextFilterFields } from "../../../filter/contextFilterFields";
@@ -155,14 +156,14 @@ function FieldFilterChips(props: Props) {
                 <Edit fontSize="small" />
             </IconButton>
 
-            <Dialog
+            <Modal
                 open={dialogOpen}
+                label={t(field.label)}
+                size="md"
+                onApply={() => setDialogOpen(false)}
                 onClose={() => setDialogOpen(false)}
-                maxWidth="md"
-                fullWidth
             >
-                <DialogTitle>{t(field.label)}</DialogTitle>
-                <DialogContent>
+                <Box sx={{ p: 2 }}>
                     {filterSchema ? (
                         <FilterWidget
                             filterSchema={filterSchema}
@@ -174,8 +175,8 @@ function FieldFilterChips(props: Props) {
                     ) : (
                         <T>{"Loading filter schema..."}</T>
                     )}
-                </DialogContent>
-            </Dialog>
+                </Box>
+            </Modal>
         </Box>
     </>);
 }
