@@ -2,12 +2,7 @@ import type { IBundle, IListResponse, IMenu, IPersona, ISchema, IValues } from '
 import {
     Box,
     Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     FormControlLabel,
-    IconButton,
     ListSubheader,
     MenuItem,
     Radio,
@@ -16,7 +11,6 @@ import {
     Typography,
 } from '@mui/material';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import CloseIcon from '@mui/icons-material/Close';
 import Axios from 'axios';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Config from '../../../../Config';
@@ -24,6 +18,7 @@ import { queryClient } from '../../../../Initializer';
 import Form from '../../../../components/forms/Form';
 import type { FormActionRef } from '../../../../components/forms/FormAction';
 import MenuChooser from '../../../../components/menus/MenuChooser';
+import { Modal } from '../../../../app/modal/Modal';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useT } from '../../../../components/translation/Translation';
 import { getHid } from '../../../../utils/helper';
@@ -522,14 +517,14 @@ export default function MenuQuickCreate({
 
     return (
         <>
-            <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    {isEditMode ? t('Edit menu entry') : useExisting ? t('Use existing menu') : t('Create menu entry')}
-                    <IconButton size="small" onClick={onClose}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent dividers>
+            <Modal
+                open={open}
+                label={isEditMode ? t('Edit menu entry') : useExisting ? t('Use existing menu') : t('Create menu entry')}
+                size="sm"
+                showApply={false}
+                onClose={onClose}
+            >
+                <Box sx={{ p: 2 }}>
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         {allowExisting && !isEditMode && !existingOnly && (
                             <RadioGroup
@@ -685,20 +680,19 @@ export default function MenuQuickCreate({
                             </Typography>
                         )}
                     </Box>
-                </DialogContent>
-                <DialogActions>
-                    <Button onClick={onClose}>{t('Cancel')}</Button>
-                    <Button
-                        onClick={submit}
-                        variant="contained"
-                        disabled={saving || !canSubmit}
-                    >
-                        {saving
-                            ? (isEditMode ? t('Saving…') : t('Creating…'))
-                            : useExisting ? t('Add') : (isEditMode ? t('Save') : t('Create'))}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                    <Box sx={{ display: 'flex', justifyContent: 'flex-end', pt: 1 }}>
+                        <Button
+                            onClick={submit}
+                            variant="contained"
+                            disabled={saving || !canSubmit}
+                        >
+                            {saving
+                                ? (isEditMode ? t('Saving…') : t('Creating…'))
+                                : useExisting ? t('Add') : (isEditMode ? t('Save') : t('Create'))}
+                        </Button>
+                    </Box>
+                </Box>
+            </Modal>
             <MenuChooser
                 open={chooserOpen}
                 onClose={() => setChooserOpen(false)}

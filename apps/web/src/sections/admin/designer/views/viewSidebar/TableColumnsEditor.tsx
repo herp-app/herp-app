@@ -2,9 +2,6 @@ import type { IField, IFieldWidget, IView } from 'herp-types';
 import {
     Box,
     Button,
-    Dialog,
-    DialogContent,
-    DialogTitle,
     FormControlLabel,
     IconButton,
     Popover,
@@ -17,7 +14,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import DragIndicatorIcon from '@mui/icons-material/DragIndicator';
 import WidgetsIcon from '@mui/icons-material/Widgets';
 import { useMemo, useState } from 'react';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
+import { Modal } from '../../../../../app/modal/Modal';
 import { SortableList } from '../../_shared/SortableList';
 import { WidgetConfigurator } from '../../_shared/widget/WidgetConfigurator';
 
@@ -32,6 +30,7 @@ export function TableColumnsEditor({
     view: IView;
     onViewTypeChange: (next: IView['viewType']) => void;
 }) {
+    const t = useT();
     const table = view.viewType.table!;
     const columns = table.columns ?? [];
     const entityFields = view.entity?.fields as Record<string, { name?: string; label?: string; _hid?: unknown }> | undefined;
@@ -238,6 +237,7 @@ function ColumnWidgetChooserButton({
     currentWidgetHid?: string;
     onCommit: (widgetHid: string | undefined) => void;
 }) {
+    const t = useT();
     const [open, setOpen] = useState(false);
     const fieldHid = String((field as { _hid?: unknown })?._hid ?? '');
 
@@ -252,14 +252,14 @@ function ColumnWidgetChooserButton({
                 <WidgetsIcon fontSize="small" />
             </IconButton>
 
-            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="lg" fullWidth>
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <T>Select Column Display Widget</T>
-                    <IconButton size="small" onClick={() => setOpen(false)}>
-                        <CloseIcon fontSize="small" />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent sx={{ display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <Modal
+                open={open}
+                label={t('Select Column Display Widget')}
+                size="lg"
+                onApply={() => setOpen(false)}
+                onClose={() => setOpen(false)}
+            >
+                <Box sx={{ height: '100%', p: 2, boxSizing: 'border-box' }}>
                     {fieldHid
                         ? <WidgetConfigurator
                             hid={fieldHid}
@@ -274,8 +274,8 @@ function ColumnWidgetChooserButton({
                         : <Typography variant="caption" color="text.secondary">
                             <T>This column's field could not be resolved.</T>
                         </Typography>}
-                </DialogContent>
-            </Dialog>
+                </Box>
+            </Modal>
         </>
     );
 }

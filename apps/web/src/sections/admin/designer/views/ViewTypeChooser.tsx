@@ -3,12 +3,10 @@ import {
     Card,
     CardActionArea,
     CardContent,
-    Dialog,
-    DialogContent,
-    DialogTitle,
     Typography,
 } from '@mui/material';
-import T from '../../../../components/translation/Translation';
+import T, { useT } from '../../../../components/translation/Translation';
+import { Modal } from '../../../../app/modal/Modal';
 import { ViewTypeTilePreview, type ViewTypeKind } from './ViewTypeTilePreview';
 
 /**
@@ -84,10 +82,10 @@ export function ViewTypeTileGrid({
 }
 
 export default function ViewTypeChooser({ open, onClose, current, onSelect }: ViewTypeChooserProps) {
+    const t = useT();
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
-            <DialogTitle><T>Choose a view type</T></DialogTitle>
-            <DialogContent>
+        <Modal open={open} label={t('Choose a view type')} size="md" onApply={onClose} onClose={onClose}>
+            <Box sx={{ p: 2 }}>
                 <ViewTypeTileGrid
                     current={current}
                     onSelect={(kind) => {
@@ -95,7 +93,7 @@ export default function ViewTypeChooser({ open, onClose, current, onSelect }: Vi
                         onClose();
                     }}
                 />
-            </DialogContent>
-        </Dialog>
+            </Box>
+        </Modal>
     );
 }

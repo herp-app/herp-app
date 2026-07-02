@@ -2,10 +2,6 @@ import type { IMenu, IPersona } from 'herp-types';
 import {
     Box,
     Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
     IconButton,
     InputAdornment,
     List,
@@ -15,7 +11,6 @@ import {
     Tooltip,
     Typography,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -27,6 +22,7 @@ import useConfiguration from '../../utils/useConfiguration';
 import Icon from '../../ui/Icon';
 import LoadingConfiguration from '../../ui/loadingIndicators/LoadingConfiguration';
 import T, { useT } from '../translation/Translation';
+import { Modal } from '../../app/modal/Modal';
 import { getMenuTree, type IMenuTreeNode } from '../../sections/admin/designer/menus/menuTreeUtils';
 import MenuQuickCreate from '../../sections/admin/designer/menus/MenuQuickCreate';
 
@@ -177,14 +173,9 @@ export default function MenuChooser({
     const loading = !menus || !personas;
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                {title ?? t('Pick menu')}
-                <IconButton size="small" onClick={onClose}>
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-            <DialogContent dividers sx={{ p: 0, display: 'flex', flexDirection: 'column', height: 480 }}>
+        <Modal open={open} label={title ?? t('Pick menu')} size="sm" onApply={handleApply} onClose={onClose}>
+            <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+            <Box sx={{ display: 'flex', flexDirection: 'column', height: 480 }}>
                 <Box sx={{ p: 1, borderBottom: 1, borderColor: 'divider', display: 'flex', alignItems: 'center', gap: 0.5 }}>
                     <TextField
                         size="small"
@@ -235,22 +226,15 @@ export default function MenuChooser({
                         />
                     ))}
                 </Box>
-            </DialogContent>
-            <DialogActions>
-                {createConfig && (
-                    <Button
-                        startIcon={<AddIcon />}
-                        onClick={() => setCreateOpen(true)}
-                        sx={{ mr: 'auto' }}
-                    >
+            </Box>
+            {createConfig && (
+                <Box sx={{ p: 1, borderTop: 1, borderColor: 'divider', display: 'flex' }}>
+                    <Button startIcon={<AddIcon />} onClick={() => setCreateOpen(true)}>
                         {t('Create action')}
                     </Button>
-                )}
-                <Button onClick={onClose}>{t('Cancel')}</Button>
-                <Button onClick={handleApply} variant="contained" disabled={!staged}>
-                    {t('Apply')}
-                </Button>
-            </DialogActions>
+                </Box>
+            )}
+            </Box>
             {createConfig && (
                 <MenuQuickCreate
                     open={createOpen}
@@ -277,7 +261,7 @@ export default function MenuChooser({
                     }}
                 />
             )}
-        </Dialog>
+        </Modal>
     );
 }
 

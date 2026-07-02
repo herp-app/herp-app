@@ -3,10 +3,6 @@ import {
     Box,
     Button,
     Chip,
-    Dialog,
-    DialogContent,
-    DialogTitle,
-    IconButton,
     List,
     ListItemButton,
     ListItemText,
@@ -15,12 +11,12 @@ import {
     ToggleButton,
     ToggleButtonGroup,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import ViewModuleIcon from '@mui/icons-material/ViewModule';
 import { useEffect, useMemo, useState } from 'react';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
+import { Modal } from '../../../../app/modal/Modal';
 import { getBundleName, getLabel } from '../../../../utils/helper';
 import {
     useDisplayPreview,
@@ -148,14 +144,8 @@ function DisplayContentPickerModal({
     }, [list, search]);
 
     return (
-        <Dialog open={open} onClose={onClose} maxWidth="sm" fullWidth>
-            <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                Pick preview content
-                <IconButton size="small" onClick={onClose}>
-                    <CloseIcon />
-                </IconButton>
-            </DialogTitle>
-            <DialogContent dividers>
+        <Modal open={open} label="Pick preview content" size="sm" onApply={onClose} onClose={onClose}>
+            <Box sx={{ p: 2 }}>
                 <TextField
                     size="small"
                     fullWidth
@@ -198,7 +188,7 @@ function DisplayContentPickerModal({
                         );
                     })}
                 </List>
-            </DialogContent>
-        </Dialog>
+            </Box>
+        </Modal>
     );
 }
