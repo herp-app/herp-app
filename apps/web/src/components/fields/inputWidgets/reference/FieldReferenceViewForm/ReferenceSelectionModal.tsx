@@ -1,21 +1,18 @@
 import type { TabPanelProps } from "@mui/lab";
-import type { PaperProps } from "@mui/material";
 import type { IFieldReferenceViewFormConfiguration } from "./FieldReferenceViewForm";
 import type { FormCloseRef } from "../../../../forms/formHelper/FormWindowCloseHandler";
 import { TabContext, TabPanel } from "@mui/lab";
-import { Dialog, DialogTitle, Paper, Tab, Tabs, Box, Card, CardContent, CardHeader } from "@mui/material";
-import { useMemo, useRef, useState } from "react";
+import { Tab, Tabs, Box, Card, CardContent, CardHeader } from "@mui/material";
+import { useRef, useState } from "react";
 import T, {useT} from "../../../../translation/Translation";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceSelectionView from "./ReferenceSelectionView";
 import { styled } from '@mui/material/styles';
 import { DataContextProvider } from "../../../../../app/dataContext/DataContext";
-import Draggable from 'react-draggable';
-import { camelCase } from "lodash";
+import { Modal } from "../../../../../app/modal/Modal";
 import EditIcon from '@mui/icons-material/Edit';
 import NoteAddIcon from '@mui/icons-material/NoteAdd';
 import PlaylistAddCheckIcon from '@mui/icons-material/PlaylistAddCheck';
-import DragBox from "../../../../../ui/components/DragBox";
 
 type Props = {
     title: string;
@@ -27,12 +24,17 @@ type Props = {
 }
 
 const TabPanelDialog = styled(TabPanel)<TabPanelProps>(({ theme }) => ({
-    display: "flex", 
-    flexDirection: "column", 
     margin: 0,
-    padding: 0, 
-    flex: "1 1 auto",
-    overflowY: "auto",
+    padding: 0,
+    // Only the active panel is a flex item — scope the display so the `hidden`
+    // attribute's `display:none` isn't overridden (otherwise every empty
+    // inactive panel would share the flex height and push the active one down).
+    "&:not([hidden])": {
+        display: "flex",
+        flexDirection: "column",
+        flex: "1 1 auto",
+        overflowY: "auto",
+    },
 }));
 
 
@@ -52,7 +54,6 @@ export default function ReferenceSelectionModal (props: Props) {
     const availableKeys = Object.keys(configuration).filter(key => [...value ? ["editForm"] : [], "createForm", "selectView"].includes(key)); // add editForm field only when values for editing are available
     const defaultAction = availableKeys.length > 1 ? "setAction" : availableKeys[0];
     const [activeTab, setActiveTab] = useState(defaultAction);
-    const dragHandleId = camelCase(title)
 
     const handleTabChange = (event: React.SyntheticEvent, newValue: string) => {
         setActiveTab(newValue);
@@ -63,18 +64,6 @@ export default function ReferenceSelectionModal (props: Props) {
         onChange(value);
     }
 
-    const PaperComponent = useMemo(() => (props: PaperProps) => {
-      return (
-          <Draggable
-            handle={"#" + dragHandleId}
-            cancel={'[class*="MuiDialogContent-root"]'}
-          >
-            <Paper {...props} />
-          </Draggable>
-        );
-      }, [dragHandleId]);
-
-      
       const closeRef = useRef<FormCloseRef>(null);
 
 
@@ -87,28 +76,14 @@ export default function ReferenceSelectionModal (props: Props) {
         handleClose();
     }
 
-    return <Dialog 
-        open={open ? open : false} 
+    return <Modal
+        open={open ? open : false}
+        label={title}
+        size="xl"
+        onApply={close}
         onClose={close}
-        fullWidth={true}
-        maxWidth={"xl"}
-        scroll="paper"
-        PaperComponent={PaperComponent}
-        aria-labelledby={dragHandleId}
     >
-    <Box
-        sx={{
-            width: "100%",
-            pt: 1,
-            display: "flex",
-            justifyContent: "center",
-            cursor: 'move',
-        }}
-        id={dragHandleId}
-    >
-        <DragBox />
-    </Box>
-    <DialogTitle>{title}</DialogTitle>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>
         {/**
          * Need custom DataContextProvider to store different contentId.
@@ -240,6 +215,6 @@ export default function ReferenceSelectionModal (props: Props) {
             </TabPanelDialog>
         </DataContextProvider>
     </TabContext>
-
-  </Dialog>
+  </Box>
+  </Modal>
 }

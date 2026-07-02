@@ -35,6 +35,7 @@ function FixToTop(props: Props) {
     const {children, enable} = props;
     const elem = useRef<HTMLDivElement>(null);
     const [top, setTop] = useState<number>();
+    const [bottom, setBottom] = useState<number>();
     const [width, setWidth] = useState<number>();
 
     useEffect(() => {
@@ -50,6 +51,12 @@ function FixToTop(props: Props) {
             const gap = Math.round(elem.current.getBoundingClientRect().top - parentBounding.top);
             if (gap <= 0) {
                 setTop(parentBounding.top);
+                // Pin the bottom to the scroll container, not the viewport:
+                // `position: fixed; bottom: 0` reaches the viewport bottom, which
+                // overflows a smaller/centered container (e.g. a modal) and
+                // covers its action bar. Full-viewport containers (document.body
+                // in a tab pane) yield 0, preserving the previous behaviour.
+                setBottom(Math.max(0, window.innerHeight - parentBounding.bottom));
                 setWidth(elem.current.getBoundingClientRect().width);
                 return;
             }
@@ -73,7 +80,7 @@ function FixToTop(props: Props) {
                     position: "fixed",
                     top,
                     width,
-                    bottom: 0,
+                    bottom: bottom ?? 0,
                     overflowY: "auto",
                 } : {}
             }}

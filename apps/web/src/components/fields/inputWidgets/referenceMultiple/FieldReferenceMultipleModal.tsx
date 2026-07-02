@@ -2,11 +2,6 @@ import type { IFieldReferenceMultiple, IFieldsInputWidgetProps, IFieldWidget, IV
 import {
     Box,
     Button,
-    Dialog,
-    DialogActions,
-    DialogContent,
-    DialogTitle,
-    IconButton,
     InputAdornment,
     List,
     ListItemButton,
@@ -14,9 +9,9 @@ import {
     TextField,
     Typography,
 } from '@mui/material';
-import CloseIcon from '@mui/icons-material/Close';
 import SearchIcon from '@mui/icons-material/Search';
 import { useEffect, useMemo, useState } from 'react';
+import { Modal } from '../../../../app/modal/Modal';
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
@@ -131,14 +126,9 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
                 </Typography>
             )}
 
-            <Dialog open={open} onClose={() => setOpen(false)} maxWidth="md" fullWidth>
-                <DialogTitle sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    {t(field.label)}
-                    <IconButton size="small" onClick={() => setOpen(false)}>
-                        <CloseIcon />
-                    </IconButton>
-                </DialogTitle>
-                <DialogContent dividers sx={{ p: 0, display: 'flex', height: 480 }}>
+            <Modal open={open} label={t(field.label)} size="md" onApply={handleApply} onClose={() => setOpen(false)}>
+                <Box sx={{ display: 'flex', flexDirection: 'column' }}>
+                <Box sx={{ display: 'flex', height: 480 }}>
                     <Box sx={{ width: 200, borderRight: 1, borderColor: 'divider', overflow: 'auto' }}>
                         <List dense disablePadding>
                             {references.map((ref) => (
@@ -209,20 +199,14 @@ function FieldReferenceMultipleModal(props: IFieldsInputWidgetProps<string, IFie
                             </List>
                         </Box>
                     </Box>
-                </DialogContent>
-                <DialogActions>
+                </Box>
+                <Box sx={{ display: 'flex', p: 1, borderTop: 1, borderColor: 'divider' }}>
                     <Button onClick={handleClear} color="inherit">
                         {t('Clear')}
                     </Button>
-                    <Box sx={{ flexGrow: 1 }} />
-                    <Button onClick={() => setOpen(false)}>
-                        {t('Cancel')}
-                    </Button>
-                    <Button onClick={handleApply} variant="contained">
-                        {t('Apply')}
-                    </Button>
-                </DialogActions>
-            </Dialog>
+                </Box>
+                </Box>
+            </Modal>
         </Box>
     );
 }

@@ -2,10 +2,11 @@ import type { TabPanelProps } from "@mui/lab";
 import type { IFieldReferenceBackwardsViewFormConfiguration } from "./FieldReferenceBackwardsViewForm";
 import type { IFieldReferenceBackwards } from "herp-types";
 import { TabContext, TabPanel } from "@mui/lab";
-import {  Dialog, DialogTitle, Tab, Tabs } from "@mui/material";
+import { Tab, Tabs } from "@mui/material";
 import { Box } from "@mui/system";
 import { useState } from "react";
-import T, {useT} from "../../../../translation/Translation";
+import { useT } from "../../../../translation/Translation";
+import { Modal } from "../../../../../app/modal/Modal";
 import ReferenceSelectionForm from "./ReferenceSelectionForm";
 import ReferenceBackwardsSelectionView from "./ReferenceBackwardsSelectionView";
 import { styled } from '@mui/material/styles';
@@ -20,12 +21,15 @@ type Props = {
 }
 
 const TabPanelDialog = styled(TabPanel)<TabPanelProps>(({ theme }) => ({
-    display: "flex", 
-    flexDirection: "column", 
     margin: 0,
-    padding: 0, 
-    flex: "1 1 auto",
-    overflowY: "auto",
+    padding: 0,
+    // Only the active panel is a flex item — see ReferenceSelectionModal.
+    "&:not([hidden])": {
+        display: "flex",
+        flexDirection: "column",
+        flex: "1 1 auto",
+        overflowY: "auto",
+    },
 }));
 
 export default function ReferenceBackwardsSelectionModal (props: Props) {
@@ -37,14 +41,14 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
         setActiveTab(newValue);
       };
 
-    return <Dialog 
-        open={open ? open : false} 
+    return <Modal
+        open={open ? open : false}
+        label={title}
+        size="xl"
+        onApply={handleClose}
         onClose={handleClose}
-        fullWidth={true}
-        maxWidth={"xl"}
-        scroll="paper"
     >
-    <DialogTitle><T>{title}</T></DialogTitle>
+    <Box sx={{ display: "flex", flexDirection: "column", height: "100%" }}>
     <TabContext value={activeTab}>
 
         <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
@@ -85,6 +89,6 @@ export default function ReferenceBackwardsSelectionModal (props: Props) {
 
 
     </TabContext>
-
-  </Dialog>
+  </Box>
+  </Modal>
 }

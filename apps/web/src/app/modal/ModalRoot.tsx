@@ -40,6 +40,31 @@ export default function ModalRoot() {
         return () => clearTimeout(id);
     }, [sizeKey]);
 
+    // Drag-to-move — the whole stack shares one frame, so dragging the path bar
+    // moves it. Offset resets when the stack fully closes so the next modal
+    // opens centred.
+    const [pos, setPos] = useState({ x: 0, y: 0 });
+    useEffect(() => {
+        if (stack.length === 0) setPos({ x: 0, y: 0 });
+    }, [stack.length]);
+    const dragStart = useRef<{ px: number; py: number; x: number; y: number } | null>(null);
+    const startDrag = useCallback((e: React.PointerEvent) => {
+        if (e.button !== 0) return;
+        dragStart.current = { px: e.clientX, py: e.clientY, x: pos.x, y: pos.y };
+        const onMove = (ev: PointerEvent) => {
+            const s = dragStart.current;
+            if (!s) return;
+            setPos({ x: s.x + (ev.clientX - s.px), y: s.y + (ev.clientY - s.py) });
+        };
+        const onUp = () => {
+            dragStart.current = null;
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+        };
+        window.addEventListener('pointermove', onMove);
+        window.addEventListener('pointerup', onUp);
+    }, [pos.x, pos.y]);
+
     /** Close every modal above `targetIndex` (exclusive), honouring each one's
      *  `canClose` guard top-down. A veto aborts the whole action. */
     const closeDownTo = useCallback(async (targetIndex: number) => {
@@ -74,6 +99,8 @@ export default function ModalRoot() {
                 sx: {
                     ...modalPaperSx(top.size),
                     display: 'flex', flexDirection: 'column', m: 2,
+                    // Drag offset (path bar is the handle).
+                    transform: `translate(${pos.x}px, ${pos.y}px)`,
                     // A thin light border lifts the frame off the backdrop —
                     // shadow alone reads too low-contrast in dark mode.
                     border: '1px solid',
@@ -88,10 +115,11 @@ export default function ModalRoot() {
                 the app's TabBar: tab-like crumbs joined by a `›` chevron, the
                 active one underlined in the primary colour. */}
             <Box
+                onPointerDown={startDrag}
                 sx={{
                     display: 'flex', alignItems: 'stretch', minHeight: 40,
                     borderBottom: 1, borderColor: 'divider', bgcolor: 'background.default',
-                    flexShrink: 0, pr: 1,
+                    flexShrink: 0, pr: 1, cursor: 'move', touchAction: 'none',
                 }}
             >
                 <Box sx={{ display: 'flex', alignItems: 'stretch', flexGrow: 1, minWidth: 0, overflowX: 'auto' }}>
@@ -105,6 +133,7 @@ export default function ModalRoot() {
                                     </Box>
                                 )}
                                 <Box
+                                    onPointerDown={(e) => e.stopPropagation()}
                                     onClick={active || busy ? undefined : () => { void closeDownTo(i); }}
                                     sx={{
                                         display: 'flex', alignItems: 'center', px: 1.5,
@@ -123,7 +152,7 @@ export default function ModalRoot() {
                         );
                     })}
                 </Box>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 1, flexShrink: 0 }}>
+                <Box onPointerDown={(e) => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 1, flexShrink: 0, cursor: 'default' }}>
                     {top.showApply !== false && (
                         <Button
                             variant="contained"
