@@ -40,7 +40,7 @@ export function ViewPreview({ view, previewLimit = 20 }: { view: IView; previewL
         [view, allMenus],
     );
 
-    if (!view.viewType?.table && !view.viewType?.kanban) {
+    if (!view.viewType?.table && !view.viewType?.kanban && !view.viewType?.cardList) {
         return (
             <Box sx={{ p: 4 }}>
                 <Typography variant="body2" color="text.secondary">
@@ -123,6 +123,9 @@ function populateActionMenus(view: IView, allMenus: IMenu[]): IView {
     const kanbanItemActions = view.viewType?.kanban
         ? resolveList((view.viewType.kanban as { itemActions?: unknown }).itemActions)
         : undefined;
+    const cardListItemActions = view.viewType?.cardList
+        ? resolveList((view.viewType.cardList as { itemActions?: unknown }).itemActions)
+        : undefined;
 
     // Bail out early when nothing actually changed — keeps reference
     // equality for ViewProvider's one-shot init.
@@ -130,6 +133,7 @@ function populateActionMenus(view: IView, allMenus: IMenu[]): IView {
         nextActions === undefined
         && tableRowActions === undefined
         && kanbanItemActions === undefined
+        && cardListItemActions === undefined
     ) {
         return view;
     }
@@ -143,6 +147,9 @@ function populateActionMenus(view: IView, allMenus: IMenu[]): IView {
         }
         if (kanbanItemActions && next.viewType.kanban) {
             next.viewType.kanban = { ...next.viewType.kanban, itemActions: kanbanItemActions } as IView['viewType']['kanban'];
+        }
+        if (cardListItemActions && next.viewType.cardList) {
+            next.viewType.cardList = { ...next.viewType.cardList, itemActions: cardListItemActions } as IView['viewType']['cardList'];
         }
     }
     return next;

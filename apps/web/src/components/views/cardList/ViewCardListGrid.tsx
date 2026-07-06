@@ -1,0 +1,86 @@
+import type { IValues, IViewCardList, IViewProps } from "herp-types";
+import { Box, Skeleton, Typography } from "@mui/material";
+import { useAtomValue } from "jotai";
+import Display from "../../displays/Display";
+import T from "../../translation/Translation";
+import { viewDataAtom, viewConfigAtom, viewDataFetchingAtom } from "../ViewContext";
+import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
+import ViewCardListCard from "./ViewCardListCard";
+
+type Props = {
+    cardList: IViewCardList;
+} & IViewProps;
+
+/**
+ * The card grid itself: a flat `columnsCount`-wide CSS grid. Every item is
+ * rendered through the bound `display` (same mechanism as ViewKanbanBoard),
+ * with no column grouping. Scrolls inside the positioned parent supplied by
+ * ViewCardList.
+ */
+export default function ViewCardListGrid(props: Props) {
+    const { cardList, disableActions } = props;
+    const data = useAtomValue(viewDataAtom);
+    const configuration = useAtomValue(viewConfigAtom);
+    const dataFetching = useAtomValue(viewDataFetchingAtom);
+
+    const columnsCount = Math.max(1, cardList.columnsCount || 4);
+
+    // In the designer a cardList can exist before a Display is picked. Guard
+    // the render so the live preview shows a hint instead of crashing on
+    // `display.layouts`.
+    if (!cardList.display) {
+        return <Box sx={{ p: 4, textAlign: "center" }}>
+            <Typography variant="body2" color="text.secondary">
+                <T>Pick a card display to preview this view.</T>
+            </Typography>
+        </Box>;
+    }
+
+    return <Box sx={{
+        position: "absolute",
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        overflow: "auto",
+        p: 2,
+    }}>
+        <Box sx={{
+            display: "grid",
+            gridTemplateColumns: `repeat(${columnsCount}, minmax(0, 1fr))`,
+            gap: 2,
+            alignItems: "start",
+        }}>
+            {dataFetching && Array.from({ length: columnsCount * 2 }).map((_, i) => (
+                <Skeleton key={i} variant="rectangular" height={160} sx={{ borderRadius: 1 }} />
+            ))}
+
+            {!dataFetching && data && data.data.map((item: IValues) => (
+                <ViewCardListCard key={item._hid.toString()} item={item}>
+                    <Display
+                        schema={configuration.entity.fields}
+                        values={item}
+                        layouts={cardList.display.layouts}
+                        display={{ _hid: "", fieldDesign: cardList.display?.defaultFieldDesign ?? configuration.defaultFieldDesign }}
+                    />
+                    {cardList.itemActions && cardList.itemActions.length > 0 && !disableActions && <Box
+                        sx={{
+                            position: "absolute",
+                            right: 1,
+                            top: 1,
+                        }}
+                    >
+                        <ViewKanbanItemActions
+                            actions={cardList.itemActions}
+                            item={item}
+                        />
+                    </Box>}
+                </ViewCardListCard>
+            ))}
+
+            {!dataFetching && data && data.data.length === 0 && <Box sx={{ gridColumn: "1 / -1", p: 4, textAlign: "center" }}>
+                <Typography variant="body2" color="text.secondary"><T>No entries</T></Typography>
+            </Box>}
+        </Box>
+    </Box>;
+}

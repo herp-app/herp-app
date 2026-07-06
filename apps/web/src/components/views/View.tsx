@@ -3,6 +3,7 @@ import type { ViewColumnComponent } from "./table/viewColumnComponents";
 import { useEffect } from "react";
 import ViewKanban from "./kanban/ViewKanban";
 import ViewTable from "./table/ViewTable";
+import ViewCardList from "./cardList/ViewCardList";
 import ViewActions from "./ViewActions";
 import { useAtomValue } from "jotai";
 import { viewSelectedAtom } from "./ViewContext";
@@ -34,6 +35,12 @@ export default function View (props: Props) {
             return <>
                 {!disableActions && <ViewActions actions={view.actions} />}
                 <ViewKanban {...props} />
+            </>
+
+        case "cardList":
+            return <>
+                {!disableActions && <ViewActions actions={view.actions} />}
+                <ViewCardList {...props} />
             </>
     }
 

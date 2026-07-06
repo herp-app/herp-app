@@ -35,6 +35,11 @@ const TILES: Array<{ kind: ViewTypeKind; label: string; description: string }> =
         label: 'Kanban',
         description: 'Cards grouped into columns. Drag to reorder; pick which enumeration field drives columns.',
     },
+    {
+        kind: 'cardList',
+        label: 'Card List',
+        description: 'A flat, paginated grid of cards rendered by a Display. Configurable column count, filter, sort and pagination.',
+    },
 ];
 
 /**

@@ -54,7 +54,9 @@ export default function ViewsListView() {
                             ? 'Table'
                             : view.viewType?.kanban
                                 ? 'Kanban'
-                                : '—';
+                                : view.viewType?.cardList
+                                    ? 'Card List'
+                                    : '—';
                         return (
                             <Card key={hid} variant="outlined">
                                 <CardActionArea

@@ -322,6 +322,7 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
     // win.
     const blockSettings = (configuration.viewType?.table?.settings
         ?? configuration.viewType?.kanban?.settings
+        ?? configuration.viewType?.cardList?.settings
         ?? {}) as { disableSorting?: boolean; disablePagination?: boolean };
     let configDefaultSort: IQuery["sort"];
     if (configuration.defaultSort) {

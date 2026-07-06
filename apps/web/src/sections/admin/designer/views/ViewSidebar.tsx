@@ -23,6 +23,7 @@ import { extractActionHids } from './viewSidebar/extractActionHids';
 import { TableColumnsEditor } from './viewSidebar/TableColumnsEditor';
 import { KanbanBindingsEditor } from './viewSidebar/KanbanBindingsEditor';
 import { KanbanColumnItemsEditor } from './viewSidebar/KanbanColumnItemsEditor';
+import { CardListSidebar } from './viewSidebar/CardListSidebar';
 import { ViewMenuBlock } from './viewSidebar/ViewMenuBlock';
 import { ActionsList } from './viewSidebar/ActionsList';
 
@@ -87,16 +88,20 @@ function RootPanel({
         if (!entity || !entity.name || !entity.bundle) return undefined;
         return `Content__${getBundleName(entity.bundle as never)}__${entity.name}`;
     }, [view.entity]);
-    const kind: 'table' | 'kanban' | undefined = view.viewType?.table
+    const kind: 'table' | 'kanban' | 'cardList' | undefined = view.viewType?.table
         ? 'table'
         : view.viewType?.kanban
             ? 'kanban'
-            : undefined;
+            : view.viewType?.cardList
+                ? 'cardList'
+                : undefined;
     const settings: IViewTableBlockSettings = ((kind === 'table'
         ? view.viewType?.table?.settings
         : kind === 'kanban'
             ? view.viewType?.kanban?.settings
-            : undefined) ?? {}) as IViewTableBlockSettings;
+            : kind === 'cardList'
+                ? view.viewType?.cardList?.settings
+                : undefined) ?? {}) as IViewTableBlockSettings;
 
     const handleSwitch = useCallback((key: keyof IViewTableBlockSettings) => (
         _e: unknown,
@@ -133,6 +138,18 @@ function RootPanel({
             kanban: { ...kanban, itemActions: next } as unknown as NonNullable<IView['viewType']['kanban']>,
         });
     }, [view.viewType, onViewTypeChange]);
+    const cardListItemActionHids = useMemo<string[]>(() => {
+        const c = view.viewType?.cardList as undefined | { itemActions?: unknown };
+        return extractActionHids(c?.itemActions as IView['actions'] | undefined);
+    }, [view.viewType]);
+    const handleCardListItemActionsChange = useCallback((next: string[]) => {
+        const cardList = view.viewType?.cardList;
+        if (!cardList) return;
+        onViewTypeChange({
+            ...view.viewType,
+            cardList: { ...cardList, itemActions: next } as unknown as NonNullable<IView['viewType']['cardList']>,
+        });
+    }, [view.viewType, onViewTypeChange]);
 
     return (
         <Stack spacing={2} sx={{ p: 0 }}>
@@ -145,7 +162,7 @@ function RootPanel({
                 <Box sx={{ mt: 0.5, display: 'flex', alignItems: 'center', gap: 1 }}>
                     <Chip
                         size="small"
-                        label={kind ? <T>{kind === 'table' ? 'Table' : 'Kanban'}</T> : <T>None</T>}
+                        label={kind ? <T>{kind === 'table' ? 'Table' : kind === 'kanban' ? 'Kanban' : 'Card List'}</T> : <T>None</T>}
                         color={kind ? 'primary' : 'default'}
                         variant={kind ? 'filled' : 'outlined'}
                     />
@@ -173,6 +190,11 @@ function RootPanel({
                         <KanbanBindingsEditor view={view} onViewTypeChange={onViewTypeChange} />
                     </LayoutFieldsetRaw>
                 </>
+            )}
+            {kind === 'cardList' && (
+                <LayoutFieldsetRaw _hid="" label="Card & columns" labelComponent="subtitle1">
+                    <CardListSidebar view={view} onViewTypeChange={onViewTypeChange} />
+                </LayoutFieldsetRaw>
             )}
 
             <LayoutFieldsetRaw _hid="" label="Menu" labelComponent="subtitle1">
@@ -213,6 +235,19 @@ function RootPanel({
                             allMenus={allMenus}
                             title="Item actions"
                             subtitle="Per-card buttons shown on each kanban card."
+                            suggestedActionKind="edit"
+                        />
+                    )}
+                    {kind === 'cardList' && (
+                        <ActionsList
+                            bundle={view.bundle}
+                            entityHid={getHid(view.entity?._hid) || undefined}
+                            actions={cardListItemActionHids}
+                            onActionsChange={handleCardListItemActionsChange}
+                            parentMenuHid={viewMenuHid}
+                            allMenus={allMenus}
+                            title="Item actions"
+                            subtitle="Per-card buttons shown on each card."
                             suggestedActionKind="edit"
                         />
                     )}

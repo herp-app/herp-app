@@ -3,6 +3,7 @@ import { MenuItem, Stack, TextField } from '@mui/material';
 import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid } from '../../../../../utils/helper';
+import DisplayChooser from '../../displays/DisplayChooser';
 
 interface PickableResource { _hid: IValues['_hid']; label?: string; name?: string; bundle?: unknown; entity?: unknown }
 
@@ -19,18 +20,14 @@ export function KanbanBindingsEditor({
 }) {
     const kanban = view.viewType?.kanban;
     const entityHid = getHid(view.entity?._hid);
+    const entityBundle = getHid(view.entity?.bundle as never) || (view.bundle as string | undefined);
     const formsEndpoint = entityHid
         ? `/forms?filter={"_hid": "", "fields": {"entity": {"$eq": "${entityHid}"}}}`
         : undefined;
-    const displaysEndpoint = entityHid
-        ? `/displays?filter={"_hid": "", "fields": {"entity": {"$eq": "${entityHid}"}}}`
-        : undefined;
     const { data: formsResp } = useConfiguration<{ data: PickableResource[] }>(formsEndpoint);
-    const { data: displaysResp } = useConfiguration<{ data: PickableResource[] }>(displaysEndpoint);
 
     if (!kanban) return null;
 
-    const cardDisplayHid = getHid(kanban.cardDisplay) || undefined;
     const editFormHid = getHid(kanban.editForm) || undefined;
 
     const setBinding = <K extends 'cardDisplay' | 'editForm'>(key: K, hid: string) => {
@@ -45,23 +42,14 @@ export function KanbanBindingsEditor({
 
     return (
         <Stack spacing={2}>
-            <TextField
-                select
-                size="small"
-                fullWidth
-                label={<T>Card display</T> as unknown as string}
-                value={cardDisplayHid ?? ''}
-                onChange={(e) => setBinding('cardDisplay', e.target.value)}
-                SelectProps={{ displayEmpty: true }}
+            <DisplayChooser
+                value={kanban.cardDisplay as never}
+                onChange={(hid) => setBinding('cardDisplay', hid)}
+                entityHid={entityHid || undefined}
+                bundle={entityBundle}
+                label={<T>Card display</T>}
                 helperText={<T>The display rendered on each card in the board.</T>}
-            >
-                <MenuItem value=""><em><T>Pick a display…</T></em></MenuItem>
-                {(displaysResp?.data ?? []).map((d) => (
-                    <MenuItem key={String(d._hid)} value={String(d._hid)}>
-                        {d.label || d.name || String(d._hid)}
-                    </MenuItem>
-                ))}
-            </TextField>
+            />
             <TextField
                 select
                 size="small"

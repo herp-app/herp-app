@@ -250,6 +250,10 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'viewType.kanban.cardDisplay', refType: 'display', flatten: true },
         { path: 'viewType.kanban.editForm', refType: 'form', flatten: true },
         { path: 'viewType.kanban.itemActions[]', refType: 'menu', flatten: true },
+        // Card-list variant — the single Display rendered on every card,
+        // and optional per-card item actions.
+        { path: 'viewType.cardList.display', refType: 'display', flatten: true },
+        { path: 'viewType.cardList.itemActions[]', refType: 'menu', flatten: true },
         // View-level toolbar actions.
         { path: 'actions[]', refType: 'menu', flatten: true },
     ],

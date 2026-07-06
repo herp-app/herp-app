@@ -24,11 +24,12 @@ function normalizeLoadedView(view: IView): IValues {
             ? a
             : (a ? getHid(a as Parameters<typeof getHid>[0]) : a));
     }
-    const viewType = v.viewType as { table?: unknown; kanban?: unknown } | undefined;
+    const viewType = v.viewType as { table?: unknown; kanban?: unknown; cardList?: unknown } | undefined;
     if (viewType) {
-        const next: { table?: unknown; kanban?: unknown } = {};
+        const next: { table?: unknown; kanban?: unknown; cardList?: unknown } = {};
         if (viewType.table) next.table = normalizeTable(viewType.table);
         if (viewType.kanban) next.kanban = normalizeKanban(viewType.kanban);
+        if (viewType.cardList) next.cardList = normalizeCardList(viewType.cardList);
         out.viewType = next;
     }
     // `filterSchema` is DERIVED by the backend from the entity for the runtime
@@ -68,6 +69,21 @@ function normalizeKanban(raw: unknown): unknown {
         weight: flatten(k.weight),
         cardDisplay: flatten(k.cardDisplay),
         editForm: flatten(k.editForm),
+        ...(itemActions !== undefined ? { itemActions } : {}),
+    };
+}
+
+function normalizeCardList(raw: unknown): unknown {
+    const c = raw as Record<string, unknown>;
+    const flatten = (v: unknown) => v === undefined || typeof v === 'string'
+        ? v
+        : getHid(v as Parameters<typeof getHid>[0]);
+    const itemActions = Array.isArray(c.itemActions) ? c.itemActions.map((a) => typeof a === 'string'
+        ? a
+        : (a ? getHid(a as Parameters<typeof getHid>[0]) : a)) : c.itemActions;
+    return {
+        ...c,
+        display: flatten(c.display),
         ...(itemActions !== undefined ? { itemActions } : {}),
     };
 }

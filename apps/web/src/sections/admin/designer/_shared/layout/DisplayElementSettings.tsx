@@ -9,6 +9,7 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { getHid, isValidHid } from '../../../../../utils/helper';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { contentId as contentIdContract, contentValues, hostContext } from 'herp-context';
+import DisplayChooser from '../../displays/DisplayChooser';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -65,10 +66,9 @@ export function DisplayElementSettings({
     }, [displayDoc?.entity]);
 
     // Stable hids — see header note.
-    const idsRef = useRef<{ displayReference: string; contentId: string; wrapper: string } | null>(null);
+    const idsRef = useRef<{ contentId: string; wrapper: string } | null>(null);
     if (!idsRef.current) {
         idsRef.current = {
-            displayReference: generateTemporaryHid('Field__reference'),
             contentId: generateTemporaryHid('Field__reference'),
             wrapper: generateTemporaryHid('Field__enumeration'),
         };
@@ -76,15 +76,6 @@ export function DisplayElementSettings({
     const ids = idsRef.current;
 
     const schema = useMemo<ISchema>(() => ({
-        displayReference: {
-            _hid: ids.displayReference,
-            type: 'field',
-            fieldType: 'reference',
-            bundle: BUNDLE,
-            name: 'displayReference',
-            label: 'Display',
-            reference: { type: 'Display' },
-        } as unknown as ISchema[string],
         contentId: {
             _hid: ids.contentId,
             type: 'field',
@@ -109,10 +100,9 @@ export function DisplayElementSettings({
 
     const initialValues = useMemo<IValues>(() => ({
         _hid: '__DisplayElementSettings__' as unknown as IValues['_hid'],
-        displayReference: value.displayReference ?? '',
         contentId: value.contentId ?? '',
         wrapper: value.wrapper ?? 'plain',
-    } as unknown as IValues), [value.displayReference, value.contentId, value.wrapper]);
+    } as unknown as IValues), [value.contentId, value.wrapper]);
 
     // Per-field DataInput opt-in: only `contentId` accepts pills. Globally
     // off (no `allowDataInput` on the Form) so `displayReference` and
@@ -139,6 +129,14 @@ export function DisplayElementSettings({
     return (
         <Box sx={{ p: 1 }}>
             <Typography variant="subtitle2" sx={{ px: 1, pt: 1 }}>Display Element</Typography>
+            <Box sx={{ p: 1 }}>
+                <DisplayChooser
+                    value={value.displayReference as never}
+                    onChange={(hid) => onChange({ ...value, displayReference: hid })}
+                    label="Display"
+                    helperText="The display rendered for this element."
+                />
+            </Box>
             <ConfigContext provides={[contentValues, contentIdContract, hostContext]}>
             <Form
                 hid={'displayElementSettings'}
@@ -147,19 +145,14 @@ export function DisplayElementSettings({
                 values={initialValues}
                 actionRef={actionRef}
                 // DataInput globally off — only `contentId` opts in via
-                // `overrides.dataInputByPath` below. `displayReference` and
-                // `wrapper` render as plain pickers (no Static/Dynamic toggle).
+                // `overrides.dataInputByPath` below. `wrapper` stays a plain
+                // picker (no Static/Dynamic toggle). The display is picked
+                // above via DisplayChooser, not through this form.
                 overrides={overrides}
                 // Editor-internal — see TextElementSettings for the longer note.
                 publishContext={false}
                 onChange={(next) => {
-                    const dispRef = next.displayReference;
-                    const displayReference = typeof dispRef === 'string'
-                        ? dispRef
-                        : dispRef && typeof dispRef === 'object' && '_hid' in (dispRef as object)
-                            ? String((dispRef as { _hid?: unknown })._hid ?? '')
-                            : '';
-                    // contentId is now a FieldReference, so the form may send
+                    // contentId is a FieldReference, so the form may send
                     // either a hid string OR a populated `{ _hid, … }` object
                     // depending on whether the picker resolved it; normalise
                     // both to a string for storage.
@@ -172,7 +165,6 @@ export function DisplayElementSettings({
                     const wrapper = next.wrapper as IElementDisplayVariant['wrapper'] | undefined;
                     onChange({
                         ...value,
-                        displayReference,
                         contentId,
                         ...(wrapper ? { wrapper } : {}),
                     });

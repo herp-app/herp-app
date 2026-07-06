@@ -11,7 +11,7 @@ type Props = {
 }
 
 const viewKind = (view: IView): string =>
-    view.viewType?.table ? "Table" : view.viewType?.kanban ? "Kanban" : "—";
+    view.viewType?.table ? "Table" : view.viewType?.kanban ? "Kanban" : view.viewType?.cardList ? "Card List" : "—";
 
 export default function EntityManageViewsOverview({ entity }: Props) {
     const { data, isLoading } = useConfiguration<{ data: Array<IView>; length: number }>(

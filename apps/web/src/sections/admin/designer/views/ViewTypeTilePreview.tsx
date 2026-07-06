@@ -5,7 +5,7 @@ import { Box } from '@mui/material';
  * editing, no live data — meant only to communicate the shape of each
  * variant at a glance.
  */
-export type ViewTypeKind = 'table' | 'kanban';
+export type ViewTypeKind = 'table' | 'kanban' | 'cardList';
 
 export function ViewTypeTilePreview({ kind }: { kind: ViewTypeKind }) {
     return (
@@ -21,7 +21,7 @@ export function ViewTypeTilePreview({ kind }: { kind: ViewTypeKind }) {
             }}
         >
             <svg viewBox="0 0 160 100" width="100%" height="100%" preserveAspectRatio="none">
-                {kind === 'table' ? <TableSchematic /> : <KanbanSchematic />}
+                {kind === 'table' ? <TableSchematic /> : kind === 'kanban' ? <KanbanSchematic /> : <CardListSchematic />}
             </svg>
         </Box>
     );
@@ -56,6 +56,26 @@ function TableSchematic() {
                     ))}
                 </g>
             ))}
+        </>
+    );
+}
+
+function CardListSchematic() {
+    // A flat grid of equal cards — 4 columns x 2 rows.
+    const colXs = [8, 45, 82, 119];
+    const rowYs = [12, 54];
+    return (
+        <>
+            <rect x="4" y="4" width="152" height="92" rx="3" fill="none" stroke="currentColor" strokeOpacity="0.25" />
+            {rowYs.map((y) => colXs.map((x) => (
+                <g key={`card-${x}-${y}`}>
+                    <rect x={x} y={y} width="33" height="34" rx="3" fill="currentColor" fillOpacity="0.1" stroke="currentColor" strokeOpacity="0.2" />
+                    <rect x={x + 4} y={y + 5} width="20" height="3" rx="1" fill="currentColor" fillOpacity="0.55" />
+                    <rect x={x + 4} y={y + 13} width="25" height="2.5" rx="1" fill="currentColor" fillOpacity="0.3" />
+                    <rect x={x + 4} y={y + 19} width="25" height="2.5" rx="1" fill="currentColor" fillOpacity="0.3" />
+                    <rect x={x + 4} y={y + 25} width="16" height="2.5" rx="1" fill="currentColor" fillOpacity="0.3" />
+                </g>
+            )))}
         </>
     );
 }

@@ -124,7 +124,9 @@ export function ViewDesignerInner({
         ? 'table'
         : editedView.viewType?.kanban
             ? 'kanban'
-            : undefined;
+            : editedView.viewType?.cardList
+                ? 'cardList'
+                : undefined;
 
     // Picking a viewType from the tile chooser. For kanban we always
     // create two new entity fields (enum + number) — power users can
@@ -133,6 +135,22 @@ export function ViewDesignerInner({
         if (kind === currentKind) return;
         if (kind === 'table') {
             setVariantEdits({ viewType: { table: { columns: [], settings: {} } } });
+            return;
+        }
+        if (kind === 'cardList') {
+            // CardList allocates NO entity fields (unlike kanban): it renders
+            // every item through a bound Display, so it only needs a display
+            // pick + a column count, filled in via the sidebar. Cast through
+            // unknown so the IView type accepts the in-flight shape with the
+            // Display ref still empty.
+            setVariantEdits({
+                viewType: {
+                    cardList: {
+                        columnsCount: 4,
+                        settings: {},
+                    } as unknown as IView['viewType']['cardList'],
+                },
+            });
             return;
         }
         if (kind === 'kanban') {
@@ -229,6 +247,7 @@ export function ViewDesignerInner({
             const nextVT: IView['viewType'] = { ...vt };
             if (nextVT.table) nextVT.table = { ...nextVT.table, settings: next };
             if (nextVT.kanban) nextVT.kanban = { ...nextVT.kanban, settings: next };
+            if (nextVT.cardList) nextVT.cardList = { ...nextVT.cardList, settings: next };
             return { ...prev, viewType: nextVT };
         });
     }, [editedView.viewType]);
