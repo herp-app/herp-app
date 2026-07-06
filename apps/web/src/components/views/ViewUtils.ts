@@ -1,4 +1,4 @@
-import type { IDisplay, ISchema, IViewType } from "herp-types";
+import type { IDisplay, ISchema, IViewType, LayoutField } from "herp-types";
 
 export function getTableViewConfigFromSchema(name: string, schema: ISchema, options: { bundle?: string; label?: string; columnsByName?: Array<string>}): IViewType<"table"> {
     const bundle = options.bundle ? options.bundle : "system";
@@ -60,7 +60,7 @@ export function getTableViewConfigFromSchema(name: string, schema: ISchema, opti
  * `fields` map (in order) to control which fields each card shows, mirroring
  * the table's chosen columns.
  */
-export function getCardListViewConfigFromSchema(name: string, schema: ISchema, options: { bundle?: string; label?: string; columnsByName?: Array<string>; columnsCount?: number }): IViewType<"cardList"> {
+export function getCardListViewConfigFromSchema(name: string, schema: ISchema, options: { bundle?: string; label?: string; columnsByName?: Array<string>; columnsCount?: number; displayLayouts?: LayoutField }): IViewType<"cardList"> {
     const bundle = options.bundle ? options.bundle : "system";
     const label = options.label ? options.label : name;
     const columnsCount = options.columnsCount ?? 4;
@@ -93,6 +93,9 @@ export function getCardListViewConfigFromSchema(name: string, schema: ISchema, o
         label,
         entity,
         defaultFieldDesign: "boxWhenLabeled",
+        // When provided, the cards render through this layout (title / meta
+        // grid / …) instead of the default fields-in-order stack.
+        ...(options.displayLayouts ? { layouts: options.displayLayouts } : {}),
     } as unknown as IDisplay;
 
     const newConfig: IViewType<"cardList"> = {

@@ -1,4 +1,4 @@
-import type { IFilter, ISchema, IView } from 'herp-types';
+import type { IFilter, ISchema, IView, LayoutField } from 'herp-types';
 import type { ViewColumnComponent } from "../../../components/views/table/viewColumnComponents";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
@@ -28,6 +28,62 @@ type ServicesViewMode = "table" | "cardList";
 // probe component.)
 const SERVICE_COLUMNS = ["label", "description", "bundle", "installed", "version"];
 
+const fieldHid = (schema: ISchema, name: string): string | undefined => {
+    const f = schema[name];
+    return f?._hid ? String(f._hid) : undefined;
+};
+
+/**
+ * A real card layout for a microservice — only the important fields:
+ * the service name as a plain title, the description below it, and a
+ * two-column meta row with version + installed status. Rendered inline
+ * (no persisted Display config) since the whole Services view is built
+ * in code; the Display engine still resolves it like any other layout.
+ */
+function buildMicroserviceCardLayout(schema: ISchema): LayoutField {
+    const title = fieldHid(schema, "label");
+    const description = fieldHid(schema, "description");
+    const version = fieldHid(schema, "version");
+    const installed = fieldHid(schema, "installed");
+
+    const slots: Array<Record<string, unknown>> = [];
+    if (title) slots.push({ slotId: "title", element: { field: { fieldReference: title } }, fieldDesign: "none" });
+    if (description) slots.push({ slotId: "description", element: { field: { fieldReference: description } }, fieldDesign: "none" });
+    if (version) slots.push({ slotId: "version", element: { field: { fieldReference: version } } });
+    if (installed) slots.push({ slotId: "status", element: { field: { fieldReference: installed } } });
+
+    const layout = {
+        _hid: "Layout.microserviceCard",
+        type: "layout",
+        bundle: "system",
+        name: "microserviceCard",
+        label: "Microservice Card",
+        root: {
+            id: "root",
+            layout: "stack",
+            gap: "sm",
+            elements: [
+                { slot: { id: "title" } },
+                { slot: { id: "description" } },
+                {
+                    region: {
+                        id: "meta",
+                        layout: "grid",
+                        columns: [{ span: 6 }, { span: 6 }],
+                        gap: "sm",
+                        elements: [
+                            { slot: { id: "version" } },
+                            { slot: { id: "status" } },
+                        ],
+                    },
+                },
+            ],
+        },
+    };
+
+    return [{ layout, slots }] as unknown as LayoutField;
+}
+
 // Leftmost synthetic column — the microservice entity has no "health"
 // field, so this rides the generic ViewTable columnComponents mechanism
 // rather than a real column. Each cell probes the row's service on mount.
@@ -50,10 +106,13 @@ const ServicesTableView = (props: Props) => {
         if (!schema) return;
 
         if (viewMode === "cardList") {
-            // Same info as the table, rendered as a 4-column grid of cards.
+            // Same info as the table, rendered as a 4-column grid of cards —
+            // laid out as a real microservice card (title + description +
+            // version/status meta row).
             const cardConfig = getCardListViewConfigFromSchema("microservice", schema.schema, {
                 columnsByName: SERVICE_COLUMNS,
                 columnsCount: 4,
+                displayLayouts: buildMicroserviceCardLayout(schema.schema),
             });
             cardConfig.filterSchema = {...schema.filterSchema};
             cardConfig._hid = "admin.microserviceCards";
