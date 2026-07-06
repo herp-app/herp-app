@@ -1,5 +1,6 @@
 import type { IView, IViewProps } from "herp-types";
 import type { ViewColumnComponent } from "./table/viewColumnComponents";
+import type { CardSlotComponents } from "./cardList/ViewCardListGrid";
 import { useEffect } from "react";
 import ViewKanban from "./kanban/ViewKanban";
 import ViewTable from "./table/ViewTable";
@@ -13,6 +14,9 @@ type Props = {
     /** Custom table-cell renderers — replace existing column cells or
      *  add synthetic columns. Table-view only. */
     columnComponents?: ViewColumnComponent[];
+    /** Code-only card-display slot overrides (e.g. a live status probe).
+     *  CardList-view only. */
+    slotComponents?: CardSlotComponents;
 } & IViewProps;
 
 export default function View (props: Props) {
@@ -40,7 +44,7 @@ export default function View (props: Props) {
         case "cardList":
             return <>
                 {!disableActions && <ViewActions actions={view.actions} />}
-                <ViewCardList {...props} />
+                <ViewCardList {...props} slotComponents={props.slotComponents} />
             </>
     }
 

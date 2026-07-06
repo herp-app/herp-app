@@ -3,10 +3,13 @@ import { Box } from "@mui/material";
 import ViewFilter from "../viewFilter/ViewFilter";
 import ViewKanbanSort from "../kanban/ViewKanbanSort";
 import ViewKanbanPagination from "../kanban/ViewKanbanPagination";
-import ViewCardListGrid from "./ViewCardListGrid";
+import ViewCardListGrid, { type CardSlotComponents } from "./ViewCardListGrid";
 
 type Props = {
     view: IView;
+    /** Code-only slot overrides injected into each card's Display (e.g. a
+     *  live status probe the layout can't express). */
+    slotComponents?: CardSlotComponents;
 } & IViewProps;
 
 /**
@@ -27,11 +30,12 @@ export default function ViewCardList(props: Props) {
         cardList={view.viewType.cardList}
         view={view}
         disableActions={props.disableActions}
+        slotComponents={props.slotComponents}
     />;
 }
 
-function ViewCardListView(props: { cardList: IViewCardList; view: IView; disableActions?: boolean }) {
-    const { cardList, view, disableActions } = props;
+function ViewCardListView(props: { cardList: IViewCardList; view: IView; disableActions?: boolean; slotComponents?: CardSlotComponents }) {
+    const { cardList, view, disableActions, slotComponents } = props;
 
     // Block-level toggles. Absent reads as "feature enabled" so existing
     // ymls keep their behaviour (mirrors ViewKanban).
@@ -73,7 +77,7 @@ function ViewCardListView(props: { cardList: IViewCardList; view: IView; disable
             flex: 1,
             position: "relative",
         }}>
-            <ViewCardListGrid cardList={cardList} disableActions={disableActions} />
+            <ViewCardListGrid cardList={cardList} disableActions={disableActions} slotComponents={slotComponents} />
         </Box>
     </Box>;
 }

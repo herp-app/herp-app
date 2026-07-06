@@ -1,5 +1,6 @@
-import type { IFilter, ISchema, IView, LayoutField } from 'herp-types';
+import type { IFilter, ISchema, IValues, IView, LayoutField } from 'herp-types';
 import type { ViewColumnComponent } from "../../../components/views/table/viewColumnComponents";
+import type { CardSlotComponents } from "../../../components/views/cardList/ViewCardListGrid";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
@@ -63,7 +64,21 @@ function buildMicroserviceCardLayout(schema: ISchema): LayoutField {
             layout: "stack",
             gap: "sm",
             elements: [
-                { slot: { id: "title" } },
+                {
+                    // Title row: service name on the left, the live health lamp
+                    // (a code-only slot override — see `serviceSlotComponents`)
+                    // top-right.
+                    region: {
+                        id: "titleRow",
+                        layout: "grid",
+                        columns: [{ span: 10 }, { span: 2 }],
+                        gap: "sm",
+                        elements: [
+                            { slot: { id: "title" } },
+                            { slot: { id: "health" } },
+                        ],
+                    },
+                },
                 { slot: { id: "description" } },
                 {
                     region: {
@@ -95,6 +110,13 @@ const serviceColumnComponents: ViewColumnComponent[] = [
         component: ({ row }) => <ServiceHealthIndicator serviceId={row._hid.toString()} compact />,
     },
 ];
+
+// Card-list counterpart of the table's synthetic "health" column: a code-only
+// slot override that drops the live health lamp into the card layout's
+// `health` slot (which carries no field mapping).
+const serviceSlotComponents: CardSlotComponents = {
+    health: (item: IValues) => <ServiceHealthIndicator serviceId={String(item._hid)} compact />,
+};
 
 const ServicesTableView = (props: Props) => {
     const t = useT();
@@ -164,6 +186,7 @@ const ServicesTableView = (props: Props) => {
                     <View
                         view={configuration}
                         columnComponents={viewMode === "table" ? serviceColumnComponents : undefined}
+                        slotComponents={viewMode === "cardList" ? serviceSlotComponents : undefined}
                     />
                 </ViewProvider>}
         </SectionContent>

@@ -19,11 +19,14 @@ type Props = {
     path?: FieldPath;
     values: IValues;
     display?: IFieldsDisplayDefaultConfiguration;
+    /** Code-only slot overrides forwarded to the Layout renderer (already
+     *  resolved to nodes for this record). */
+    slotOverrides?: Record<string, React.ReactNode>;
 }
 
 
 export default function DisplayFieldsLayer (props: Props) {
-    const {schema, layouts, values, display} = props;
+    const {schema, layouts, values, display, slotOverrides} = props;
     const path = props.path ? props.path : [];
 
     const fields: Array<{hid: HerpId, key?: string, component: React.ReactElement}> = [];
@@ -46,7 +49,7 @@ export default function DisplayFieldsLayer (props: Props) {
     });
 
     return <>
-        {layouts && <Layout configuration={layouts} elements={fields} />}
+        {layouts && <Layout configuration={layouts} elements={fields} slotOverrides={slotOverrides} />}
         {!layouts && fields.map(field => field.component)}
     </>
 

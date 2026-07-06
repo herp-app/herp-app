@@ -1,4 +1,5 @@
 import type { IValues, IViewCardList, IViewProps } from "herp-types";
+import type { ReactNode } from "react";
 import { Box, Skeleton, Typography } from "@mui/material";
 import { useAtomValue } from "jotai";
 import Display from "../../displays/Display";
@@ -6,9 +7,16 @@ import T from "../../translation/Translation";
 import { viewDataAtom, viewConfigAtom, viewDataFetchingAtom } from "../ViewContext";
 import ViewKanbanItemActions from "../kanban/ViewKanbanItemActions";
 import ViewCardListCard from "./ViewCardListCard";
+import useTabNavigate from "../../../app/tabs/useTabNavigate";
+
+/** Code-only slot overrides for card displays: a factory per `slotId` that
+ *  renders a host component for a given record (e.g. a live status probe).
+ *  Mirrors the table's `columnComponents` — see {@link ViewCardList}. */
+export type CardSlotComponents = Record<string, (item: IValues) => ReactNode>;
 
 type Props = {
     cardList: IViewCardList;
+    slotComponents?: CardSlotComponents;
 } & IViewProps;
 
 /**
@@ -18,12 +26,16 @@ type Props = {
  * ViewCardList.
  */
 export default function ViewCardListGrid(props: Props) {
-    const { cardList, disableActions } = props;
+    const { cardList, disableActions, slotComponents } = props;
     const data = useAtomValue(viewDataAtom);
     const configuration = useAtomValue(viewConfigAtom);
     const dataFetching = useAtomValue(viewDataFetchingAtom);
+    const { go } = useTabNavigate();
 
     const columnsCount = Math.max(1, cardList.columnsCount || 4);
+
+    // Double-clicking a card runs its first item action (like a table row).
+    const firstAction = !disableActions ? cardList.itemActions?.[0] : undefined;
 
     // In the designer a cardList can exist before a Display is picked. Guard
     // the render so the live preview shows a hint instead of crashing on
@@ -56,12 +68,19 @@ export default function ViewCardListGrid(props: Props) {
             ))}
 
             {!dataFetching && data && data.data.map((item: IValues) => (
-                <ViewCardListCard key={item._hid.toString()} item={item}>
+                <ViewCardListCard
+                    key={item._hid.toString()}
+                    item={item}
+                    onActivate={firstAction ? () => go(firstAction, { _hid: item._hid.toString() }) : undefined}
+                >
                     <Display
                         schema={configuration.entity.fields}
                         values={item}
                         layouts={cardList.display.layouts}
                         display={{ _hid: "", fieldDesign: cardList.display?.defaultFieldDesign ?? configuration.defaultFieldDesign }}
+                        slotOverrides={slotComponents
+                            ? Object.fromEntries(Object.entries(slotComponents).map(([id, fn]) => [id, fn(item)]))
+                            : undefined}
                     />
                     {cardList.itemActions && cardList.itemActions.length > 0 && !disableActions && <Box
                         sx={{

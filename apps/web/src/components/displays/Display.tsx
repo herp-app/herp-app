@@ -1,5 +1,5 @@
 import type { IFieldsDisplayDefaultConfiguration, ISchema, IValues, LayoutField } from "herp-types";
-import { useEffect } from "react";
+import { useEffect, type ReactNode } from "react";
 import { DisplayProvider } from "./DisplayContext"
 import DisplayFieldsLayer from "./DisplayFieldsLayer"
 import { DataContextProvider, useDataContextClear, useDataContextSet } from "../../app/dataContext/DataContext";
@@ -11,6 +11,9 @@ type Props = {
     /** Display-level cascade defaults (e.g. `fieldDesign`) forwarded to every
      *  field via DisplayFieldsLayer → FieldDisplay. */
     display?: IFieldsDisplayDefaultConfiguration;
+    /** Code-only slot overrides (already resolved to nodes for this record) —
+     *  render a host component into a named layout slot. */
+    slotOverrides?: Record<string, ReactNode>;
 }
 
 /**
@@ -34,13 +37,13 @@ type Props = {
  *      is the intuitive resolution.
  */
 export default function Display(props: Props) {
-    const { schema, layouts, values, display } = props;
+    const { schema, layouts, values, display, slotOverrides } = props;
     if (!values) return null;
     return (
         <DataContextProvider contextName="display">
             <DisplayPublishContext schema={schema} values={values} />
             <DisplayProvider schema={schema} values={values} layouts={layouts}>
-                <DisplayFieldsLayer schema={schema} values={values} layouts={layouts} display={display} />
+                <DisplayFieldsLayer schema={schema} values={values} layouts={layouts} display={display} slotOverrides={slotOverrides} />
             </DisplayProvider>
         </DataContextProvider>
     );

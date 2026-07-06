@@ -26,6 +26,12 @@ export interface ILayoutHostElement {
 type Props = {
     elements: Array<ILayoutHostElement>;
     configuration: LayoutField;
+    /** Code-only slot overrides: render a host-supplied node into a named
+     *  slot, bypassing the persisted element config. Keyed by `slotId`; a
+     *  slot present here wins over any config element for the same id. Used
+     *  for live/synthetic content a Display can't express (e.g. a service
+     *  health probe) — the layout just declares an empty `{ slot: { id } }`. */
+    slotOverrides?: Record<string, React.ReactNode>;
 };
 
 /** Context every slot-element renderer receives. `slot` carries the full
@@ -147,7 +153,7 @@ function buildSlotMap(
     return result;
 }
 
-export default function Layout({ elements, configuration }: Props) {
+export default function Layout({ elements, configuration, slotOverrides }: Props) {
     // Hook must run unconditionally (before the no-config early return). It
     // tolerates an undefined config (→ everything visible).
     const config = configuration?.[0];
@@ -166,6 +172,12 @@ export default function Layout({ elements, configuration }: Props) {
     // entry; the renderer doesn't need to pick among siblings anymore.
     const root = config.layout.root;
     const slotMap = buildSlotMap(elements, config, visibility);
+    // Code-supplied slot overrides win over the config element for the same id.
+    if (slotOverrides) {
+        for (const [slotId, node] of Object.entries(slotOverrides)) {
+            slotMap.set(slotId, node);
+        }
+    }
 
     return <LayoutVisibilityProvider value={visibility}>
         <HtmlComment text={`LAYOUT: ${config.slots.length} slot(s)`} />
