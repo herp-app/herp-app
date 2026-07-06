@@ -65,6 +65,24 @@ export interface IViewKanbanSettings {
     scrollColumnsSeparately: boolean;
 }
 
+/**
+ * A flat, paginated grid of Display-rendered cards. Unlike kanban it does
+ * NOT group items into columns — every item renders identically through the
+ * bound `display`, laid out in a fixed `columnsCount`-wide CSS grid. Filter,
+ * sort, pagination and total count reuse the shared view shell (like table /
+ * kanban). `columnsCount` is a fixed designer/config value (no runtime
+ * override), so cardList carries no runtime settings type of its own.
+ */
+export interface IViewCardList {
+    /** Display rendered inside each card. Stored as a Display hid; populated
+     *  to the Display object by the view resolver (like kanban.cardDisplay). */
+    display: IDisplay;
+    /** Fixed number of grid columns (>= 1), set in the designer. */
+    columnsCount: number;
+    itemActions?: Array<IMenu>;
+    settings?: IViewBlockSettings;
+}
+
 
 export interface IView extends IValues {
     type: "view";
@@ -75,6 +93,7 @@ export interface IView extends IValues {
     viewType: {
         table?: IViewTable;
         kanban?: IViewKanban;
+        cardList?: IViewCardList;
     };
     entity: IEntity;
     actions?: Array<IMenu>;
@@ -124,6 +143,9 @@ export interface IViewType<T extends keyof IView["viewType"]> extends IView {
     }
     : T extends "kanban" ? {
         kanban: IViewKanban;
+    }
+    : T extends "cardList" ? {
+        cardList: IViewCardList;
     }
     : {};
 }

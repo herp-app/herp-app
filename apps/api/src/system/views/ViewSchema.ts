@@ -13,6 +13,7 @@ import FieldString from "../fields/fields/FieldString.js";
 import FieldNumber from "../fields/fields/FieldNumber.js";
 import FieldEnumeration from "../fields/fields/FieldEnumeration.js";
 import { kanbanSchema } from "./types/ViewKanban.js";
+import { cardListSchema } from "./types/ViewCardList.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
 /**
@@ -50,6 +51,7 @@ export default class ViewSchema extends Schema {
             fields: {
                 table: tableSchema,
                 kanban: kanbanSchema,
+                cardList: cardListSchema,
             }
         }));
 

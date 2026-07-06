@@ -1,6 +1,7 @@
 import type { IEntity } from "../entities/Entity.js";
 import type { IViewKanban } from "./types/ViewKanban.js";
 import type { IViewTable } from "./types/ViewTable.js";
+import type { IViewCardList } from "./types/ViewCardList.js";
 import type { IView as IViewBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import type { ISchema } from "../schemas/ISchema.js";
@@ -13,6 +14,7 @@ export interface IView extends OverrideKeys<IViewBase, {
     viewType: {
         table?: IViewTable;
         kanban?: IViewKanban;
+        cardList?: IViewCardList;
     };
     filterSchema?: ISchema;
 }> {}
