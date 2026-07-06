@@ -195,6 +195,30 @@ export interface IElementEmbeddedLayoutVariant {
     params?: IValues;
 }
 
+/**
+ * An embedded-layout configuration document: loads an external resource
+ * (a microservice endpoint or a custom URL) into an iframe. This is the
+ * shared base shape; the API refines `embeddedType` with concrete
+ * reference/microservice types on top of this (see the API's LayoutEmbedded).
+ */
+export interface ILayoutEmbedded extends IValues {
+    type?: HerpId;
+    bundle: string;
+    name: string;
+    label: string;
+    description?: string;
+    embeddedType?: {
+        microservice?: {
+            /** Populated Microservice reference (or its hid). */
+            microservice?: { _hid?: string; name?: string;[key: string]: unknown };
+            endpoint?: string;
+        };
+        custom?: {
+            url?: string;
+        };
+    };
+}
+
 export interface IElementTextVariant {
     body: string;
     wrapper?: "card" | "plain" | "none";
