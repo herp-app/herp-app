@@ -12,9 +12,6 @@ import TranslationService from "./system/translations/TranslationService.js";
 import ContentResolver from "./resolvers/ContentResolver.js";
 import MenuService from "./system/menu/MenuService.js";
 import FieldService from "./system/fields/FieldService.js";
-import WorkflowService from "./system/workflows/WorkflowService.js";
-import NodeTypeService from "./system/workflows/nodes/nodeTypes/NodeTypeService.js";
-import JobService from "./system/workflowsExecution/job/JobService.js";
 import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
 import ViewService from "./system/views/ViewService.js";
@@ -26,7 +23,7 @@ import userSystemConfiguration from "./system/user/UserSystemConfigurations.js";
 import tenantSystemConfiguration from "./system/configurations/TenantSystemConfigurations.js";
 import roleSystemConfiguration from "./system/user/RoleSystemConfigurations.js";
 import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations.js";
-import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations.js";
+import { microserviceSystemConfiguration } from "./system/microservices/MicroserviceSystemConfigurations.js";
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService.js";
 import DisplayService from "./system/displays/DisplayService.js";
 import DashboardService from "./system/dashboards/DashboardService.js";
@@ -78,7 +75,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     roleSystemConfiguration();
     userDevicesLoggedInSystemConfiguration();
     userApiKeysSystemConfiguration();
-    nodeTypeMetaSystemConfiguration();
+    microserviceSystemConfiguration();
     filterSystemConfiguration();
     personaSystemConfiguration();
     versionSystemConfiguration();
@@ -126,10 +123,6 @@ export const bootstrapSystem = async (): Promise<void> => {
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());
 
-    // workflow init
-    NodeTypeService.getInstance().init();
-    await WorkflowService.getInstance().init();
-    await JobService.getInstance().init();
     await MicroserviceService.getInstance().init();
 
     await TranslationService.getInstance().init();

@@ -16,9 +16,5 @@
     "configurationManagement": {
         "path": "test/configurationManagementFiles"
     },
-    "app": {
-        "workflow": {
-            "defaultUser": "5ee77c204faa8974a1e4175c"
-        }
-    }
+    "app": {}
 }

@@ -24,7 +24,7 @@ import versionSystemConfiguration from "../src/system/versions/VersionSystemConf
 import commentSystemConfiguration from "../src/system/comments/CommentSystemConfigurations";
 import notificationSystemConfiguration from "../src/system/notifications/NotificationSystemConfigurations";
 import filterSystemConfiguration from "../src/system/filters/FilterSystemConfigurations";
-import { nodeTypeMetaSystemConfiguration } from "../src/system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations";
+import { microserviceSystemConfiguration } from "../src/system/microservices/MicroserviceSystemConfigurations";
 import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
 import FieldWidgetService from "../src/system/fieldWidgets/FieldWidgetService";
 import FieldWidgetTypeService from "../src/system/fieldWidgets/FieldWidgetTypeService";
@@ -167,8 +167,8 @@ export default class TestSetup {
             versionSystemConfiguration();
             commentSystemConfiguration();
             notificationSystemConfiguration();
-            nodeTypeMetaSystemConfiguration();
             filterSystemConfiguration();
+            microserviceSystemConfiguration();
             userApiKeysSystemConfiguration();
         }
         await SystemConfigurationService.getInstance().init();

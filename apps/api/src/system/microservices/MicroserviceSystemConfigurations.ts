@@ -1,10 +1,13 @@
-import SystemConfigurationService from "../../../configurations/SystemConfigurationService.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 
-
-export function nodeTypeMetaSystemConfiguration () {
+/**
+ * System fields required by the microservice module. `inputOutputSchema` backs
+ * the input/output schema declarations of `node` endpoints (service-provided
+ * workflow node types) in MicroserviceSchema.
+ */
+export function microserviceSystemConfiguration () {
     const sysConf = SystemConfigurationService.getInstance();
 
-    // Title
     sysConf.setConfiguration({
         configuration: {
             _hid: "Field__schema.61923ef5c788498baa0943a2",

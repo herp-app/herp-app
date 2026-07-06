@@ -4,7 +4,6 @@ import Resolver from "../src/system/resolver/Resolver";
 import ContentService from "../src/system/content/ContentService";
 import type { IUser } from "../src/system/user/User";
 import type { IRole } from "../src/system/user/Role";
-import type { IJob } from "../src/system/workflowsExecution/job/Job";
 import type { IContext } from "../src/system/contexts/Context";
 import type { IPermission } from "../src/system/permissions/Permission";
 const ContentGenerator = {
@@ -77,23 +76,6 @@ const ContentGenerator = {
                 ...params ? params : {},
             }
         }
-  },
-  workflows: {
-    job: (): IJob => ({
-        bundle: "workflow",
-        jobData: "{}",
-        logs: [],
-        type: "job",
-        priority: 1,
-        progress: 0,
-        status: "pending",
-        triggerNodeTypeId: "nodeTypeMeta.60bd8989fbb09614608860b6",
-        workflowId: new HerpId("Workflow").toString() as IJob["workflowId"],
-        createdBy: "Content__system__users.60225da27a5b7d4bff0bf776" as IJob["createdBy"],
-        updatedBy: "Content__system__users.60225da27a5b7d4bff0bf776" as IJob["updatedBy"],
-        createdAt: new Date(),
-        updatedAt: new Date(),
-    })
   },
   contexts: {
     empty: (): IContext => ({

@@ -5,7 +5,6 @@ import EntityService from "./system/entities/EntityService.js";
 import RestService from "./api/rest/RestService.js";
 import MenuService from "./system/menu/MenuService.js";
 import FieldService from "./system/fields/FieldService.js";
-import WorkflowService from "./system/workflows/WorkflowService.js";
 import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
 import SocketService from "./api/websocket/SocketService.js";
@@ -47,7 +46,6 @@ const start = async () => {
 
     const bundles = BundleService.getInstance().getBundles();
     const entities = EntityService.getInstance().getEntities();
-    const workflows = WorkflowService.getInstance().getWorkflows();
     const forms = FormService.getInstance().getForms();
     const displays = DisplayService.getInstance().getDisplays();
     const dashboards = DashboardService.getInstance().getDashboards();
@@ -78,7 +76,6 @@ LayoutEmbedded(${layoutEmbedded.length}),
 Views(${views.length}),
 Menus(${menus.length}),
 Personas(${personas.length}),
-Workflows(${workflows.length}),
 Microservices(${microservices.length})`);
 };
 

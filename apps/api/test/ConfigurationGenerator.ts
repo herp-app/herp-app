@@ -13,8 +13,6 @@ import type { IForm } from "../src/system/forms/Form";
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
 import type { ILayout } from "../src/system/layout/Layout";
 import type { IView } from "../src/system/views/View";
-import type { IWorkflow } from "../src/system/workflows/Workflow";
-import type { INodeConfiguration } from "../src/system/workflows/nodes/nodeConfiguration/NodeConfiguration";
 import type { ILayoutEmbedded } from "../src/system/layout/embedded/LayoutEmbedded";
 import type { IFieldWidget } from "../src/system/fieldWidgets/FieldWidget";
 import type { IDisplay } from "../src/system/displays/Display";
@@ -386,69 +384,6 @@ const ConfigurationGenerator = {
                 }
             }
       })
-  },
-  workflows: {
-      debugOnUpdate: (options?: {bundle?: string; entity?: string}): IWorkflow => {
-          const node1Id = new HerpId("NodeConfiguration").toString();
-          const node2Id = new HerpId("NodeConfiguration").toString();
-        
-        const node1: INodeConfiguration = {
-            _hid:  node1Id,
-            id: node1Id,
-            positionAbsolute: { x: 0, y: 0 },
-            type: "trigger",
-            data: {
-                nodeReference: ("nodeTypeMeta.60bd8989fbb09614608860b6"),
-                configurationData: {
-                    entity: options?.entity ? options.entity : "Entity.60225caf44a0b4492923d4f3",
-                },
-            },
-            from: [],
-            to: [
-                {
-                    source: "content",
-                    destination: "data",
-                    address: (node2Id),
-                }
-            ],
-            name: "trigger",
-        };
-
-        const node2: INodeConfiguration = {
-            _hid:  node2Id,
-            id: node2Id,
-            positionAbsolute: { x: 0, y: 0 },
-            type: "output",
-            data: {
-                nodeReference: ("nodeTypeMeta.60bebe3cbe2e9d6da93ce844"),
-                configurationData: {
-                    verbose: false,
-                },
-            },
-            from: [
-                {
-                    source: "content",
-                    destination: "data",
-                    address: (node1Id),
-                }
-            ],
-            to: [],
-            name: "logger",
-        };
-
-
-        return {
-            _hid:  new HerpId("Workflow").toString(),
-            type: "workflow",
-            name: "debugWorkflow" + nameFaker(),
-            bundle: options?.bundle ? options.bundle : "Bundle.60225c7f7b6d3248e45a5f00",
-            label: "Debug Workflow",
-            scope: [
-                node1,
-                node2,
-            ]
-        };
-    },
   }
 };
 

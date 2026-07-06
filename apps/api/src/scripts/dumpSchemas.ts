@@ -28,8 +28,8 @@ import layoutSystemConfiguration from "../system/layout/LayoutSystemConfiguratio
 import userSystemConfiguration from "../system/user/UserSystemConfigurations.js";
 import tenantSystemConfiguration from "../system/configurations/TenantSystemConfigurations.js";
 import filterSystemConfiguration from "../system/filters/FilterSystemConfigurations.js";
+import { microserviceSystemConfiguration } from "../system/microservices/MicroserviceSystemConfigurations.js";
 import personaSystemConfiguration from "../system/personas/PersonaSystemConfigurations.js";
-import { nodeTypeMetaSystemConfiguration } from "../system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations.js";
 import versionSystemConfiguration from "../system/versions/VersionSystemConfigurations.js";
 import commentSystemConfiguration from "../system/comments/CommentSystemConfigurations.js";
 import notificationSystemConfiguration from "../system/notifications/NotificationSystemConfigurations.js";
@@ -246,8 +246,8 @@ async function main() {
         userSystemConfiguration,
         tenantSystemConfiguration,
         filterSystemConfiguration,
+        microserviceSystemConfiguration,
         personaSystemConfiguration,
-        nodeTypeMetaSystemConfiguration,
         versionSystemConfiguration,
         commentSystemConfiguration,
         notificationSystemConfiguration,

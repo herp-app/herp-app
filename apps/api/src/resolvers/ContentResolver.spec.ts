@@ -6,7 +6,6 @@ import ContentResolver from "./ContentResolver.js";
 import _ from 'lodash';
 import MongoAdapter from "../adapters/MongoAdapter.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
-import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
 import SocketService from "../api/websocket/SocketService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
@@ -64,7 +63,6 @@ describe("Test ContentResolver", () => {
         });
 
         await test.beforeAll();
-        test.spy(WorkflowTriggerService .getInstance(), "trigger").mockImplementation(jest.fn());
 
         const socketServiceGetNamespaceMock = jest.spyOn(SocketService.getInstance(), "getNamespace");
         socketServiceGetNamespaceMock.mockImplementation(() => ({
