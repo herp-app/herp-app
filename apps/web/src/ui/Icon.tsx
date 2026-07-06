@@ -1,4 +1,5 @@
 import { Icon as MuiIcon } from '@mui/material';
+import type { SxProps, Theme } from '@mui/material';
 import { styled } from '@mui/material/styles';
 
 const IconStyled = styled(MuiIcon)(({theme})=> ({
@@ -7,17 +8,18 @@ const IconStyled = styled(MuiIcon)(({theme})=> ({
 
 type IconProps = {
     children: string;
+    sx?: SxProps<Theme>;
 }
 
 const Icon = (props: IconProps) => {
-    const {children} = props;
+    const {children, sx} = props;
 
     if (children.includes("fa-")) {
-        return <IconStyled className={"fa " + children} />
+        return <IconStyled className={"fa " + children} sx={sx} />
     }
 
 
-    return <IconStyled>{children}</IconStyled>;
+    return <IconStyled sx={sx}>{children}</IconStyled>;
 }
 
 export default Icon;

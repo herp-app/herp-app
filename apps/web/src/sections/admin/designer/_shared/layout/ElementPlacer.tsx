@@ -5,7 +5,7 @@ import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { Box } from '@mui/material';
 import { useLayoutDesignerState } from '../../layouts/LayoutDesignerContext';
 import { CanvasSlotContext, type CanvasSlotRenderer } from '../../layouts/LayoutDesignerCanvas';
-import { getGap } from '../../../../../components/layout/layoutUtils';
+import { getGap } from '../../../../../components/layout/LayoutUtils';
 import {
     collectSlotIds,
     computeSlotRenames,

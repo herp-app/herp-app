@@ -333,7 +333,7 @@ function MenuDesignerUi({
                         {(activeMenu || activePersona) && (
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, py: 0.5, bgcolor: 'background.paper', boxShadow: 3, borderRadius: 1 }}>
                                 {(activeMenu?.icon || activePersona?.icon) && (
-                                    <Icon sx={{ color: activePersona?.color }}>{activeMenu?.icon ?? activePersona?.icon}</Icon>
+                                    <Icon sx={{ color: activePersona?.color }}>{activeMenu?.icon ?? activePersona?.icon ?? ''}</Icon>
                                 )}
                                 {activeMenu?.label ?? activePersona?.label}
                             </Box>

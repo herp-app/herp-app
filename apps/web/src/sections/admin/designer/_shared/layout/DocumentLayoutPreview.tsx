@@ -667,7 +667,7 @@ export function defaultSlotsForFields(fields: ISchema, slotId = 'main'): ILayout
     const out: ILayoutSlotMapping[] = [];
     for (const sub of Object.values(fields)) {
         if (!sub || typeof sub !== 'object' || !('_hid' in sub)) continue;
-        out.push({ slotId, element: String((sub as IField)._hid) });
+        out.push({ slotId, element: { field: { fieldReference: String((sub as IField)._hid) } } });
     }
     return out;
 }

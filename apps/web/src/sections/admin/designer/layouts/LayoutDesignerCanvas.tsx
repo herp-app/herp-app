@@ -3,7 +3,7 @@ import React, { createContext, useCallback, useContext, useRef } from 'react';
 import { Box, Tooltip, Typography } from '@mui/material';
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
-import { getGap } from '../../../../components/layout/layoutUtils';
+import { getGap } from '../../../../components/layout/LayoutUtils';
 import ViewColumnIcon from '@mui/icons-material/ViewColumn';
 import TableRowsIcon from '@mui/icons-material/TableRows';
 import TabIcon from '@mui/icons-material/Tab';

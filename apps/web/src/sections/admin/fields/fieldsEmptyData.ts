@@ -1,4 +1,4 @@
-import type { Fields } from "herp-types";
+import type { Fields, IField } from "herp-types";
 import generateTemporaryHid from "../../../utils/generateTemporaryHid";
 
 type MappedFields = {
@@ -13,7 +13,7 @@ export type FieldTypes = KeysExtending<MappedFields, {fieldType: unknown}>;
 
 function getFieldDataEmpty<T extends FieldTypes>(fieldType: T, bundle: string): MappedFields[T];
 function getFieldDataEmpty(fieldType: FieldTypes, bundle: string): undefined;
-function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string) {
+function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IField | undefined {
     switch (fieldType) {
         case "multiple":
             return {

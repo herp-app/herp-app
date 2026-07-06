@@ -1,5 +1,5 @@
 
-import { Mocked, vi } from 'vitest';
+import { type Mocked, vi } from 'vitest';
 import Axios from 'axios';
 
 vi.mock('axios');

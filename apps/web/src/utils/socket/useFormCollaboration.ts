@@ -30,7 +30,7 @@ export default function useFormCollaboration(
 ): {
     document: IFormCollaborationDocument;
     presence: ISyncDocumentPresent[];
-    setValues: (values: IValues) => void;
+    setValues: (values: Partial<IValues>) => void;
 } {
     const {collaborationId, initialContent} = params;
     const formActions = useFormActions();
@@ -63,7 +63,7 @@ export default function useFormCollaboration(
         formActions.setPresence(presence);
     }, [presence, formActions]);
 
-    const setValues = useCallback((values: IValues) => {
+    const setValues = useCallback((values: Partial<IValues>) => {
         emit("set-values", values);
     }, [emit]);
 

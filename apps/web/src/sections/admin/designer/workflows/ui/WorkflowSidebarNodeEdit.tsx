@@ -23,7 +23,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
     return <>
         <Typography variant="h4"><T>{node.data.nodeReference.label}</T></Typography>
-        {schemaConfiguration && <LayoutFieldset label="Configuration" _hid={"configuration"} errors={2}>
+        {schemaConfiguration && <LayoutFieldset label="Configuration" _hid={"configuration"}>
             <Form
                 hid={"workflowNodeConfigurationEdit"}
                 key={"workflowNodeConfigurationEdit"}
@@ -42,7 +42,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
             />
         </LayoutFieldset>}
 
-        {schemaInputs && Object.keys(schemaInputs).length > 0 && <LayoutFieldset label="Input" _hid={"input"} errors={1}>
+        {schemaInputs && Object.keys(schemaInputs).length > 0 && <LayoutFieldset label="Input" _hid={"input"}>
             <Form
                 hid={"workflowNodeConfigurationEdit"}
                 key={JSON.stringify(schemaInputs)}

@@ -1,7 +1,7 @@
 import type { ILayoutRegion } from 'herp-types';
 import { Box } from '@mui/material';
 import LayoutElement from './LayoutElement';
-import { getGap } from './layoutUtils';
+import { getGap } from './LayoutUtils';
 import HtmlComment from '../../utils/HtmlComment';
 
 type Props = {

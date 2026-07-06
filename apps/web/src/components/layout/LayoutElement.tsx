@@ -5,7 +5,7 @@ import LayoutTabs from './LayoutTabs';
 import LayoutFieldset from './LayoutFieldset';
 import LayoutWrapper from './LayoutWrapper';
 import LayoutFixToTop from './LayoutFixToTop';
-import { getGap } from './layoutUtils';
+import { getGap } from './LayoutUtils';
 import LayoutCollapse from './LayoutCollapse';
 import { useLayoutVisibilityContext } from './LayoutVisibility';
 

@@ -76,7 +76,7 @@ export interface UseFilterStateOptions {
  */
 export function useFilterState(options: UseFilterStateOptions = {}) {
     const {onChange, debounceMs = 800} = options;
-    const changeTimeout = useRef<NodeJS.Timeout>();
+    const changeTimeout = useRef<ReturnType<typeof setTimeout>>();
     const currentFilter = useRef<IFilter | undefined>();
 
     useEffect(() => () => {

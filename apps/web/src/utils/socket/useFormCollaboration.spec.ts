@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import type { IFormCollaborationDocument } from "./useFormCollaboration";
 import type { ISyncDocumentPresent } from "herp-types";
@@ -8,11 +8,11 @@ import type { ISyncDocumentPresent } from "herp-types";
 
 let mockDocument: IFormCollaborationDocument | null;
 let mockPresence: ISyncDocumentPresent[];
-let mockUpdateDocument: ReturnType<typeof vi.fn>;
-let mockSetRenderedFields: ReturnType<typeof vi.fn>;
-let mockSetPresence: ReturnType<typeof vi.fn>;
+let mockUpdateDocument: Mock;
+let mockSetRenderedFields: Mock;
+let mockSetPresence: Mock;
 let mockFormOnChangeCallback: Function | null;
-let mockEmit: ReturnType<typeof vi.fn>;
+let mockEmit: Mock;
 
 
 vi.mock("../useSharedDocument", () => ({
@@ -108,6 +108,7 @@ beforeEach(() => {
     vi.mocked(useSharedDocument).mockReturnValue({
         document: mockDocument as any,
         updateDocument: mockUpdateDocument,
+        getVersion: () => 0,
         presence: mockPresence,
         version: 0,
     });
@@ -170,6 +171,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: testDocument as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: testPresence,
                 version: 1,
             });
@@ -240,6 +242,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: testDocument as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: mockPresence,
                 version: 0,
             });
@@ -257,6 +260,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: mockPresence,
                 version: 0,
             });
@@ -276,6 +280,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: docWithoutFields,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: mockPresence,
                 version: 0,
             });
@@ -290,6 +295,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: testPresence,
                 version: 0,
             });
@@ -304,6 +310,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: [],
                 version: 0,
             });
@@ -315,6 +322,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: testDocument as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: [],
                 version: 1,
             });
@@ -449,6 +457,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: testDocument as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: [],
                 version: 0,
             });
@@ -463,6 +472,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: testPresence,
                 version: 0,
             });
@@ -507,6 +517,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: backendLikeDocument as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: testPresence,
                 version: 5,
             });
@@ -528,6 +539,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: docWithoutHid as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: [],
                 version: 0,
             });
@@ -547,6 +559,7 @@ describe("useFormCollaboration", () => {
             vi.mocked(useSharedDocument).mockReturnValue({
                 document: null as any,
                 updateDocument: mockUpdateDocument,
+                getVersion: () => 0,
                 presence: presenceWithLastSeen,
                 version: 0,
             });

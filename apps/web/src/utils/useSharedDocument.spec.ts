@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, type Mock } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import SHA256 from "crypto-js/sha256";
 import encHex from "crypto-js/enc-hex";
@@ -54,7 +54,7 @@ class MockSocket {
 // ─── Mock useSocketConnection ───────────────────────────────────────
 
 let mockSocket: MockSocket;
-let mockEmit: ReturnType<typeof vi.fn>;
+let mockEmit: Mock;
 
 vi.mock("./socket/useSocketConnection", () => ({
     default: vi.fn(),

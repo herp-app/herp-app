@@ -3,8 +3,8 @@ import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { ThemeProvider } from '@mui/material/styles';
 import { BrowserRouter } from "react-router-dom";
 import herpLightTheme from '../src/ui/themes/herpLight';
-import { QueryClient, QueryClientProvider, QueryFunctionContext } from '@tanstack/react-query';
-import Axios, { AxiosRequestHeaders } from "axios";
+import { QueryClient, QueryClientProvider, type QueryFunctionContext } from '@tanstack/react-query';
+import Axios, { type AxiosRequestHeaders } from "axios";
 import Config from '../src/Config';
 
 const defaultQueryFn = async ({ queryKey, signal, meta }: QueryFunctionContext) => {

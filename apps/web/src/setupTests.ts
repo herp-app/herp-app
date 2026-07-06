@@ -6,8 +6,8 @@ import '@testing-library/jest-dom'
 import * as Translation from '../src/components/translation/Translation';
 
 beforeEach(async () => {
-    jest.spyOn(Translation, 'TranslationLoader').mockImplementation((props) => props.children);
-    jest.spyOn(Translation, 'TranslationProvider').mockImplementation((props: any) => props.children);
-    jest.spyOn(Translation, "t").mockImplementation((input) => input);
-    jest.spyOn(Translation, "useT").mockImplementation(() => (input: string) => input);
+    vi.spyOn(Translation, 'TranslationLoader').mockImplementation((props) => props.children);
+    vi.spyOn(Translation, 'TranslationProvider').mockImplementation((props: any) => props.children);
+    vi.spyOn(Translation, "t").mockImplementation((input) => input);
+    vi.spyOn(Translation, "useT").mockImplementation(() => (input: string) => input);
 });

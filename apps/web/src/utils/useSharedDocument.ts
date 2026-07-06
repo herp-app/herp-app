@@ -155,7 +155,7 @@ export function useSharedDocument<T extends object>(
       notifySubscribersPresence();
     }
 
-    let intervalPingPresence: NodeJS.Timeout;
+    let intervalPingPresence: ReturnType<typeof setInterval>;
 
 
     socket.on("document-init", handleInit);

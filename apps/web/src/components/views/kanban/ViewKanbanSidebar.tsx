@@ -25,7 +25,7 @@ export default function ViewKanbanSidebar (props: Props) {
     const { form: configuration , contentId, entity} = props;
     const actionRef = useRef<FormActionRef>(null);
     const [saveStatus, setSaveStatus] = useState<"unsaved" | "saving" | "saved">("saved");
-    const changeTimeout = useRef<NodeJS.Timeout>();
+    const changeTimeout = useRef<ReturnType<typeof setTimeout>>();
     const viewConfiguration = useAtomValue(viewConfigAtom);
     const {data: loadedValues} = useContentById(contentId);
 

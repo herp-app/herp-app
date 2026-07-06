@@ -1,4 +1,4 @@
-import { Mocked, vi } from 'vitest';
+import { type Mocked, vi } from 'vitest';
 import { render } from '../../../test/util/test-utils';
 import Axios from 'axios';
 import T, {t, TranslationLoader} from './Translation';
