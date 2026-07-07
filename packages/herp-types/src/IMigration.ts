@@ -42,6 +42,9 @@ export type MigrationAction =
     // Dashboard operations
     | 'ensureDashboard'
     | 'removeDashboard'
+    // AssetType operations
+    | 'ensureAssetType'
+    | 'removeAssetType'
     // FieldWidget operations
     | 'ensureFieldWidget'
     | 'removeFieldWidget'

@@ -13,6 +13,7 @@ import type { IFieldReferenceBackwards } from "./IFieldReferenceBackwards.js";
 import type { IFieldSerial } from "./IFieldSerial.js";
 import type { IFieldString } from "./IFieldString.js";
 import type { IFieldKeyValue } from "./IFieldKeyValue.js";
+import type { IFieldAsset } from "./IFieldAsset.js";
 
 export type Fields = 
                                     IFieldBoolean
@@ -29,4 +30,5 @@ export type Fields =
                                     | IFieldPassword
                                     | IFieldFilter
                                     | IFieldString
-                                    | IFieldKeyValue;
+                                    | IFieldKeyValue
+                                    | IFieldAsset;
