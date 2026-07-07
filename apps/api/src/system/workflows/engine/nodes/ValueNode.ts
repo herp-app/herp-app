@@ -12,6 +12,8 @@ export class ValueNode extends WorkflowNodeType {
         icon: "data_object",
     };
 
+    public override readonly freeformInputs = true;
+
     public async execute({ inputs }: INodeExecuteArgs): Promise<INodeOutcome> {
         return { outputs: { ...inputs } };
     }

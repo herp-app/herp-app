@@ -1,6 +1,7 @@
 import { Query } from "mingo";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
+import { field } from "./nodeFields.js";
 
 /**
  * Branches on filter conditions. `config.conditions` is a mingo/Mongo-style
@@ -19,6 +20,18 @@ export class IfNode extends WorkflowNodeType {
     };
 
     public override readonly branches = ["true", "false"];
+
+    public override readonly freeformInputs = true;
+
+    public override readonly configurationSchema = {
+        conditions: field("conditions", "unknown", "Conditions", {
+            description: "Mongo-style filter evaluated against the resolved inputs",
+        }),
+    };
+
+    public override readonly outputSchema = {
+        result: field("result", "boolean", "Result"),
+    };
 
     public async execute({ config, inputs }: INodeExecuteArgs): Promise<INodeOutcome> {
         const conditions = (config.conditions ?? {}) as Record<string, unknown>;

@@ -117,7 +117,14 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
             schema = Yup.string().max(Number(field.defaultInputWidget.configuration.maxLength), "This field can not have more than $max characters");
         }
     }
-    
+
+    // `unknown` fields carry arbitrary values (objects, arrays, primitives) —
+    // e.g. the If/Switch mingo condition filters. The Yup.string() fallback
+    // would reject every non-string value ("must be a string type").
+    if (field.fieldType === "unknown") {
+        schema = Yup.mixed();
+    }
+
 
     if (!field.optional && options?.forceOptional !== true && field.fieldType !== "block" && !field.protected && !field.options?.disabled) {
         schema = schema.required("This field is required");

@@ -1,11 +1,11 @@
-import { Box, Tab, Tabs} from "@mui/material";
-import { useMemo, useState } from "react";
-import T from "../../../../components/translation/Translation";
-import WorkflowSidebarNodes from "./ui/WorkflowSidebarNodes";
-import WorkflowSidebarFormEdit from "./ui/WorkflowSidebarFormEdit";
-import { useWorkflowNodes } from "./WorkflowDesignerContext";
-import WorkflowSidebarNodeEdit from "./ui/WorkflowSidebarNodeEdit";
-import { NodeType } from "./nodes/NodeRegistry";
+import { Box, Tab, Tabs } from '@mui/material';
+import { useState } from 'react';
+import T from '../../../../components/translation/Translation';
+import WorkflowSidebarMetaForm from './ui/WorkflowSidebarMetaForm';
+import WorkflowSidebarNodeEdit from './ui/WorkflowSidebarNodeEdit';
+import NodeSelector from './ui/NodeSelector';
+import { useWorkflowSelectedNode } from './WorkflowDesignerContext';
+
 enum TabValues {
     workflowConfigurationForm = 0,
     availableNodes = 1,
@@ -13,65 +13,59 @@ enum TabValues {
 
 export default function WorkflowDesignerSidebar() {
     const [activeTab, setActiveTab] = useState<TabValues>(TabValues.workflowConfigurationForm);
-    const nodes = useWorkflowNodes();
+    const selectedNode = useWorkflowSelectedNode();
+
     const handleChange = (event: React.SyntheticEvent, newValue: TabValues) => {
         setActiveTab(newValue);
     };
 
-    const selectedNode = useMemo(() => {
-        return nodes.find(n => n.selected);
-    }, [nodes]);
-
-    if (selectedNode && ![NodeType.add, NodeType.select].includes(selectedNode.type ? selectedNode.type : NodeType.add)) {
+    if (selectedNode) {
         return <WorkflowSidebarNodeEdit key={selectedNode.id} node={selectedNode} />;
     }
 
-
     return <Box>
-        
-        <Tabs value={activeTab} onChange={handleChange} aria-label={"Form edit"}>
+        <Tabs value={activeTab} onChange={handleChange} aria-label={'Workflow edit'}>
             <Tab
-                label={<T>Configuration</T>} 
-                value={TabValues.workflowConfigurationForm} 
+                label={<T>Configuration</T>}
+                value={TabValues.workflowConfigurationForm}
             />
             <Tab
-                label={<T>Nodes</T>} 
-                value={TabValues.availableNodes} 
+                label={<T>Nodes</T>}
+                value={TabValues.availableNodes}
             />
         </Tabs>
 
         <TabPanel index={TabValues.workflowConfigurationForm} value={activeTab}>
-            <WorkflowSidebarFormEdit />
+            <WorkflowSidebarMetaForm />
         </TabPanel>
         <TabPanel index={TabValues.availableNodes} value={activeTab}>
-            <WorkflowSidebarNodes />
+            <NodeSelector />
         </TabPanel>
-    </Box>
+    </Box>;
 }
-
 
 interface TabPanelProps {
     children?: React.ReactNode;
     index: number;
     value: number;
-  }
-  
-  function TabPanel(props: TabPanelProps) {
+}
+
+function TabPanel(props: TabPanelProps) {
     const { children, value, index, ...other } = props;
-  
+
     return (
-      <div
-        role="tabpanel"
-        hidden={value !== index}
-        id={`simple-tabpanel-${index}`}
-        aria-labelledby={`simple-tab-${index}`}
-        {...other}
-      >
-        {value === index && (
-          <Box>
-            {children}
-          </Box>
-        )}
-      </div>
+        <div
+            role="tabpanel"
+            hidden={value !== index}
+            id={`workflow-sidebar-tabpanel-${index}`}
+            aria-labelledby={`workflow-sidebar-tab-${index}`}
+            {...other}
+        >
+            {value === index && (
+                <Box>
+                    {children}
+                </Box>
+            )}
+        </div>
     );
-  }
+}

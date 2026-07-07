@@ -1,7 +1,7 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { HerpId, IDataInputScope, IForm, IFormState, ISchema, IValues, LayoutField } from "herp-types"
-import type { IFormOverrides } from "./FormInterfaces"
+import type { HerpId, IDataInputScope, IForm, ISchema, IValues, LayoutField } from "herp-types"
+import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
 import { HostContextPublisher } from "../../app/dataContext/HostContextPublisher"
@@ -29,7 +29,7 @@ type Props = {
     closeRef?: React.Ref<FormCloseRef>;
     collaborationId?: string;
     formCollaborationEditorsWrapper?: (props: {children: React.ReactElement}) => React.ReactElement;
-    configuration?: Partial<IFormState["formConfiguration"]>;
+    configuration?: Partial<IFormConfiguration>;
     overrides?: IFormOverrides;
     onErrors?: (errors: FormError[]) => void;
     contextKey?: string;

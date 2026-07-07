@@ -2,6 +2,7 @@ import type { IValues } from "../../../fields/BaseCollection.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
+import { field } from "./nodeFields.js";
 
 interface IContentNodeConfig {
     bundle?: string;
@@ -21,6 +22,20 @@ export class UpdateContentNode extends WorkflowNodeType {
         label: "Update data",
         description: "Update a content record",
         icon: "edit",
+    };
+
+    public override readonly configurationSchema = {
+        bundle: field("bundle", "string", "Bundle"),
+        entity: field("entity", "string", "Entity"),
+    };
+
+    public override readonly inputSchema = {
+        id: field("id", "string", "Id", { description: "Hid of the record to update" }),
+        content: field("content", "unknown", "Content", { description: "Partial values to merge (expressions allowed)" }),
+    };
+
+    public override readonly outputSchema = {
+        content: field("content", "unknown", "Updated content"),
     };
 
     public async execute({ config, inputs, context, user }: INodeExecuteArgs): Promise<INodeOutcome> {

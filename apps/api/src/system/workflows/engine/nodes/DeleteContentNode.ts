@@ -1,6 +1,7 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
+import { field } from "./nodeFields.js";
 
 interface IContentNodeConfig {
     bundle?: string;
@@ -18,6 +19,20 @@ export class DeleteContentNode extends WorkflowNodeType {
         label: "Delete data",
         description: "Delete a content record",
         icon: "delete",
+    };
+
+    public override readonly configurationSchema = {
+        bundle: field("bundle", "string", "Bundle"),
+        entity: field("entity", "string", "Entity"),
+    };
+
+    public override readonly inputSchema = {
+        id: field("id", "string", "Id", { description: "Hid of the record to delete" }),
+    };
+
+    public override readonly outputSchema = {
+        content: field("content", "unknown", "Deleted content"),
+        deleted: field("deleted", "boolean", "Deleted"),
     };
 
     public async execute({ config, inputs, context, user }: INodeExecuteArgs): Promise<INodeOutcome> {

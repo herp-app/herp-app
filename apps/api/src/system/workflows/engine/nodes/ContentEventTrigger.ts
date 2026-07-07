@@ -1,5 +1,6 @@
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
+import { field } from "./nodeFields.js";
 
 export interface IContentEventTriggerConfig {
     /** Entity name the trigger listens to (e.g. "orders"). */
@@ -37,6 +38,32 @@ export class ContentEventTrigger extends WorkflowTriggerNodeType {
         label: "Content changed",
         description: "Fires when content of an entity is created, updated or deleted",
         icon: "bolt",
+    };
+
+    public override readonly configurationSchema = {
+        bundle: field("bundle", "string", "Bundle", { description: "Bundle name; absent = any bundle", optional: true }),
+        entity: field("entity", "string", "Entity", { description: "Entity name the trigger listens to" }),
+        actions: field("actions", "multiple", "Actions", {
+            description: "Content actions that fire the trigger; absent = all",
+            optional: true,
+            items: field("action", "enumeration", "Action", { items: { create: "Create", update: "Update", delete: "Delete" } }),
+        }),
+        excludeActors: field("excludeActors", "multiple", "Exclude actors", {
+            description: "User hids whose changes never fire (loop protection)",
+            optional: true,
+            items: field("actor", "string", "User hid"),
+        }),
+    };
+
+    public override readonly outputSchema = {
+        action: field("action", "string", "Action"),
+        bundle: field("bundle", "string", "Bundle"),
+        entity: field("entity", "string", "Entity"),
+        contentHid: field("contentHid", "string", "Content hid"),
+        content: field("content", "unknown", "Content (after)", { optional: true }),
+        before: field("before", "unknown", "Content (before)", { optional: true }),
+        actor: field("actor", "string", "Actor", { optional: true }),
+        tenant: field("tenant", "string", "Tenant", { optional: true }),
     };
 
     public matches(config: IContentEventTriggerConfig, occurrence: IContentEventOccurrence): boolean {

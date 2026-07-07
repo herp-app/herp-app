@@ -245,6 +245,25 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
         [instanceId, setInstances],
     );
 
+    /** Retract a single pending op (e.g. when a designer's serialized state
+     *  returned to its baseline and the pending update became pointless).
+     *  Key is the op's hid (update/delete) or tempHid (create). */
+    const removeChange = useCallback(
+        (type: ResourceType, key: string) => {
+            setInstances((all) => {
+                const curr = all[instanceId] ?? {};
+                const ops = curr[type];
+                if (!ops || !(key in ops)) return all;
+                const { [key]: _drop, ...rest } = ops;
+                const nextSnap: ChangeStoreSnapshot = { ...curr, [type]: rest };
+                const next = { ...all, [instanceId]: nextSnap };
+                queueMicrotask(() => onChangeRef.current?.(snapshotToList(nextSnap)));
+                return next;
+            });
+        },
+        [instanceId, setInstances],
+    );
+
     const clearChanges = useCallback(() => {
         setInstances((all) => ({ ...all, [instanceId]: {} }));
     }, [instanceId, setInstances]);
@@ -420,8 +439,8 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
     );
 
     const apiValue = useMemo(
-        () => ({ pushChange, clearChanges, save, getChanges }),
-        [pushChange, clearChanges, save, getChanges],
+        () => ({ pushChange, removeChange, clearChanges, save, getChanges }),
+        [pushChange, removeChange, clearChanges, save, getChanges],
     );
 
     return (
@@ -637,6 +656,7 @@ function extractOpLabel(op: ChangeOp): string {
 
 interface DesignerSaveApi {
     pushChange: (change: DesignerChange) => void;
+    removeChange: (type: ResourceType, key: string) => void;
     clearChanges: () => void;
     save: (options?: SaveOptions) => Promise<SaveResult[]>;
     getChanges: () => DesignerChange[];

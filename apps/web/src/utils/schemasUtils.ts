@@ -102,7 +102,11 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
                 // inside a free-text template body (`"Customer #
                 // {{context(formValues:./customerId;)}}"`). Strict matching
                 // would block these despite the runtime value being a string.
-                return ["string", "boolean", "date", "enumeration", "number", "password", "serial", "reference", "hid"].includes(sourceField.fieldType);
+                // `unknown` sources (workflow vars, dynamic node outputs like
+                // trigger.content) are stringified at runtime too — blocking
+                // them would neuter string interpolation for those pills;
+                // mis-typed values still fail loudly in the runtime guards.
+                return ["string", "boolean", "date", "enumeration", "number", "password", "serial", "reference", "hid", "unknown"].includes(sourceField.fieldType);
             case "unknown":
                 return true;
             case "number":

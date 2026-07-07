@@ -1,4 +1,5 @@
 import type { IFormFieldState, IFormState, ISchema, IUser, IValues } from 'herp-types';
+import type { IFormConfiguration } from '../FormInterfaces';
 import { useContext, useMemo } from 'react';
 import { atom, useAtomValue } from 'jotai';
 import { FormValidationModes } from 'herp-types';
@@ -73,7 +74,7 @@ export function useFormSchemaComplete(): ISchema {
     return useMetaSlice('schemaComplete') ?? {};
 }
 
-export function useFormConfiguration(): IFormState["formConfiguration"] {
+export function useFormConfiguration(): IFormConfiguration {
     return useMetaSlice('formConfiguration') ?? { mode: FormValidationModes.create };
 }
 

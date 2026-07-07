@@ -1,0 +1,170 @@
+import type { IField, ISchema, IValues } from 'herp-types';
+import type { Node } from 'reactflow';
+import type { WorkflowNodeData } from './workflowTypes';
+import { useEffect, useMemo } from 'react';
+import { usePublishContext } from '../../../../app/dataContext/usePublishContext';
+import {
+    useWorkflowEdges,
+    useWorkflowMeta,
+    useWorkflowNodes,
+    useWorkflowSelectedNodeId,
+} from './WorkflowDesignerContext';
+import { VARIABLES_NODE_TYPE_ID, upstreamNodeIds } from './workflowMapping';
+import {
+    workflowInfoContext,
+    workflowNodesContext,
+    workflowTriggerContext,
+    workflowVarsContext,
+} from './workflowContracts';
+
+const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
+
+const EMPTY_VALUES: IValues = { _hid: '' };
+
+function stringField(name: string, label: string): IField {
+    return {
+        _hid: `workflowDesignerContext.${name}`,
+        type: 'field',
+        bundle: BUNDLE,
+        fieldType: 'string',
+        name,
+        label,
+        optional: true,
+    };
+}
+
+/** Output fields a node publishes under `nodes.<id>`: the descriptor's
+ *  declared output schema when present; freeform nodes without one
+ *  (Value/Debug/Variables) republish their resolved inputs 1:1 as outputs
+ *  at runtime — mirror the design-time input keys as `unknown` fields so
+ *  downstream pills can pick them. */
+function nodeOutputFields(node: Node<WorkflowNodeData>): ISchema {
+    const declared = node.data.descriptor.outputSchema;
+    if (declared && Object.keys(declared).length > 0) return declared;
+    if (!node.data.descriptor.freeformInputs) return {};
+    const fields: ISchema = {};
+    for (const key of Object.keys(node.data.inputs)) {
+        fields[key] = {
+            _hid: `workflowDesignerContext.nodes.${node.id}.${key}`,
+            type: 'field',
+            bundle: BUNDLE,
+            fieldType: 'unknown',
+            name: key,
+            label: key,
+            optional: true,
+        };
+    }
+    return fields;
+}
+
+/** `nodes` schema: one document field per UPSTREAM node of the selected
+ *  node, carrying that node type's declared output schema. */
+function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>): ISchema {
+    const schema: ISchema = {};
+    for (const node of nodes) {
+        if (!upstream.has(node.id)) continue;
+        const field: IField & { fields: ISchema } = {
+            _hid: `workflowDesignerContext.nodes.${node.id}`,
+            type: 'field',
+            bundle: BUNDLE,
+            fieldType: 'document',
+            name: node.id,
+            label: node.data.label ?? node.data.descriptor.label,
+            optional: true,
+            fields: nodeOutputFields(node),
+        };
+        schema[node.id] = field;
+    }
+    return schema;
+}
+
+/** `vars` schema: the union of the input keys of all upstream Variables
+ *  nodes — each declared as an `unknown` field (value shape is up to the
+ *  author). */
+function buildVarsSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>): ISchema {
+    const schema: ISchema = {};
+    for (const node of nodes) {
+        if (!upstream.has(node.id)) continue;
+        if (node.data.descriptor.id !== VARIABLES_NODE_TYPE_ID) continue;
+        for (const key of Object.keys(node.data.inputs)) {
+            if (schema[key]) continue;
+            schema[key] = {
+                _hid: `workflowDesignerContext.vars.${key}`,
+                type: 'field',
+                bundle: BUNDLE,
+                fieldType: 'unknown',
+                name: key,
+                label: key,
+                optional: true,
+            };
+        }
+    }
+    return schema;
+}
+
+/**
+ * Publishes the design-time workflow context into the designer's
+ * DataContext scope so the pill picker (which reads the merged context via
+ * `useMergedDataContext`) offers real keys:
+ *   - `trigger`:  output schema of the workflow's (first) trigger node
+ *   - `nodes`:    output schemas of the selected node's upstream nodes
+ *   - `vars`:     keys assigned by upstream Variables nodes
+ *   - `workflow`: static job metadata (name, label, hid, startedAt)
+ * Values stay empty — this is a schema-only publisher (see
+ * HostContextPublisher for the pattern).
+ */
+export default function WorkflowContextPublisher() {
+    const nodes = useWorkflowNodes();
+    const edges = useWorkflowEdges();
+    const meta = useWorkflowMeta();
+    const selectedNodeId = useWorkflowSelectedNodeId();
+
+    const { setContext: setTrigger, clear: clearTrigger } = usePublishContext(workflowTriggerContext);
+    const { setContext: setNodes, clear: clearNodes } = usePublishContext(workflowNodesContext);
+    const { setContext: setVars, clear: clearVars } = usePublishContext(workflowVarsContext);
+    const { setContext: setWorkflow, clear: clearWorkflow } = usePublishContext(workflowInfoContext);
+
+    const triggerSchema = useMemo<ISchema>(() => {
+        const trigger = nodes.find((node) => node.data.descriptor.trigger);
+        return trigger?.data.descriptor.outputSchema ?? {};
+    }, [nodes]);
+
+    const upstream = useMemo<Set<string>>(
+        () => (selectedNodeId ? upstreamNodeIds(selectedNodeId, edges) : new Set<string>()),
+        [selectedNodeId, edges],
+    );
+
+    const nodesSchema = useMemo<ISchema>(() => buildNodesSchema(nodes, upstream), [nodes, upstream]);
+    const varsSchema = useMemo<ISchema>(() => buildVarsSchema(nodes, upstream), [nodes, upstream]);
+
+    const workflowSchema = useMemo<ISchema>(() => ({
+        name: stringField('name', 'Workflow name'),
+        label: stringField('label', 'Workflow label'),
+        hid: stringField('hid', 'Workflow hid'),
+        startedAt: stringField('startedAt', 'Job started at'),
+    }), []);
+
+    // Design-time values for the workflow key — known meta makes the pill
+    // preview meaningful; startedAt only exists at runtime.
+    const workflowValues = useMemo<IValues>(() => ({
+        _hid: '',
+        ...(typeof meta.name === 'string' ? { name: meta.name } : {}),
+        ...(typeof meta.label === 'string' ? { label: meta.label } : {}),
+        ...(typeof meta._hid === 'string' ? { hid: meta._hid } : {}),
+    }), [meta]);
+
+    useEffect(() => { setTrigger(EMPTY_VALUES, triggerSchema); }, [setTrigger, triggerSchema]);
+    useEffect(() => { setNodes(EMPTY_VALUES, nodesSchema); }, [setNodes, nodesSchema]);
+    useEffect(() => { setVars(EMPTY_VALUES, varsSchema); }, [setVars, varsSchema]);
+    useEffect(() => { setWorkflow(workflowValues, workflowSchema); }, [setWorkflow, workflowValues, workflowSchema]);
+
+    // Clear all four keys on unmount (setters are stable — runs once).
+    useEffect(() => () => {
+        clearTrigger();
+        clearNodes();
+        clearVars();
+        clearWorkflow();
+    }, [clearTrigger, clearNodes, clearVars, clearWorkflow]);
+
+    return null;
+}

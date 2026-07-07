@@ -1,6 +1,7 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
+import { field } from "./nodeFields.js";
 
 /** Required string input: rejects absent values and non-primitives (a
  *  mis-typed expression must fail loudly, not leak "[object Object]"). */
@@ -34,6 +35,22 @@ export class NotifyNode extends WorkflowNodeType {
         label: "Notify users",
         description: "Send an in-app notification to a role",
         icon: "notifications",
+    };
+
+    public override readonly inputSchema = {
+        recipientRole: field("recipientRole", "reference", "Recipient role", { reference: { type: "Content__system__roles" } }),
+        message: field("message", "string", "Message"),
+        title: field("title", "string", "Title", { optional: true }),
+        severity: field("severity", "enumeration", "Severity", {
+            optional: true,
+            items: { info: "Info", warning: "Warning", error: "Error" },
+        }),
+        icon: field("icon", "string", "Icon", { optional: true }),
+        type: field("type", "string", "Type", { optional: true }),
+    };
+
+    public override readonly outputSchema = {
+        notification: field("notification", "string", "Notification hid"),
     };
 
     public async execute({ inputs, user }: INodeExecuteArgs): Promise<INodeOutcome> {

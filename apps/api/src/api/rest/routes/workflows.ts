@@ -31,6 +31,23 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
+    // ── Designer support (static routes before /:id) ───────────────────
+
+    fastify.route({
+        method: "GET",
+        url: "/api/workflows/nodeTypes",
+        schema: {
+            description: "List the registered workflow node types (designer palette)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getNodeTypes(request.User);
+            reply.status(200).send(data);
+        },
+    });
+
     // ── Job administration (static routes before /:id) ─────────────────
 
     fastify.route<{ Querystring: { workflowHid?: string; status?: string; limit?: number } }>({

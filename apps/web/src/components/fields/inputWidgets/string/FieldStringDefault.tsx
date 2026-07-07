@@ -57,6 +57,7 @@ function FieldStringDefault(props: IFieldsInputWidgetProps<string, IFieldString,
                 error={errorShow && !!error}
                 required={!field.optional}
                 disabled={updating && field.protected}
+                scope={formConfiguration?.dataInputScope}
                 endAdornment={<React.Fragment>
                     {adornments.endAdornment}
                     {focusingAdornment}

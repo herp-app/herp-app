@@ -9,6 +9,8 @@ import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import WorkflowConfigService from "../system/workflows/WorkflowConfigService.js";
 import WorkflowTriggerService from "../system/workflows/engine/WorkflowTriggerService.js";
 import JobStore from "../system/workflows/engine/JobStore.js";
+import NodeTypeService from "../system/workflows/engine/NodeTypeService.js";
+import type { INodeTypeDescriptor } from "../system/workflows/engine/NodeType.js";
 import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/types.js";
 import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
@@ -97,6 +99,13 @@ class WorkflowResolver {
      */
     public async getWorkflowSchema(_user: User): Promise<{ schema: ISchema }> {
         return { schema: await populateSchemaWidgets(new WorkflowSchema().getDefinition()) };
+    }
+
+    /** Node type descriptors for the designer palette and forms. */
+    public async getNodeTypes(user: User): Promise<IListResponse<INodeTypeDescriptor>> {
+        await this._checkConfig(user, "read");
+        const data = NodeTypeService.getInstance().getNodeTypeDescriptors();
+        return { data, length: data.length };
     }
 
     // ── Job administration ─────────────────────────────────────────────

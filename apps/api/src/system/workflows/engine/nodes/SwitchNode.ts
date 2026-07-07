@@ -1,6 +1,7 @@
 import { Query } from "mingo";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
+import { field } from "./nodeFields.js";
 
 interface ISwitchCase {
     /** Branch name edges attach to. */
@@ -21,6 +22,24 @@ export class SwitchNode extends WorkflowNodeType {
         label: "Switch",
         description: "Continue on the first matching case branch",
         icon: "call_split",
+    };
+
+    public override readonly freeformInputs = true;
+
+    // The designer derives the branch handles from config.cases + "default".
+    public override readonly configurationSchema = {
+        cases: field("cases", "multiple", "Cases", {
+            items: field("case", "document", "Case", {
+                fields: {
+                    branch: field("branch", "string", "Branch"),
+                    conditions: field("conditions", "unknown", "Conditions"),
+                },
+            }),
+        }),
+    };
+
+    public override readonly outputSchema = {
+        branch: field("branch", "string", "Taken branch"),
     };
 
     public async execute({ config, inputs }: INodeExecuteArgs): Promise<INodeOutcome> {

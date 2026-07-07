@@ -59,8 +59,35 @@ export abstract class WorkflowNodeType {
     public readonly inputSchema?: ISchema;
     /** What the node publishes to `nodes.<id>` (drives downstream pills). */
     public readonly outputSchema?: ISchema;
+    /** True when the node accepts arbitrary key/value inputs instead of a
+     *  fixed input schema (debug, value, variables, if, switch). The
+     *  designer renders a free key/value editor then. */
+    public readonly freeformInputs: boolean = false;
 
     public abstract execute(args: INodeExecuteArgs): Promise<INodeOutcome>;
+
+    /** Serializable descriptor for the designer (node palette, config and
+     *  input forms, branch handles, pill discovery). */
+    public describe(): INodeTypeDescriptor {
+        return {
+            ...this.meta,
+            branches: this.branches,
+            trigger: this instanceof WorkflowTriggerNodeType,
+            freeformInputs: this.freeformInputs,
+            configurationSchema: this.configurationSchema,
+            inputSchema: this.inputSchema,
+            outputSchema: this.outputSchema,
+        };
+    }
+}
+
+export interface INodeTypeDescriptor extends INodeTypeMeta {
+    branches: string[];
+    trigger: boolean;
+    freeformInputs: boolean;
+    configurationSchema?: ISchema;
+    inputSchema?: ISchema;
+    outputSchema?: ISchema;
 }
 
 /**

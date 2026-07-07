@@ -2,6 +2,7 @@ import type { IFilter } from "../../../filters/Filter.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
+import { field } from "./nodeFields.js";
 
 export interface IFetchNodeConfig {
     /** Bundle name (e.g. "his"). */
@@ -29,6 +30,27 @@ export class FetchNode extends WorkflowNodeType {
         label: "Fetch data",
         description: "Load one or many content records into the context",
         icon: "download",
+    };
+
+    public override readonly configurationSchema = {
+        bundle: field("bundle", "string", "Bundle"),
+        entity: field("entity", "string", "Entity"),
+        mode: field("mode", "enumeration", "Mode", {
+            items: { single: "Single record", multiple: "Multiple records" },
+            defaultValue: "single",
+        }),
+        limit: field("limit", "number", "Limit", { optional: true, options: { min: 1 } }),
+    };
+
+    public override readonly inputSchema = {
+        id: field("id", "string", "Id", { description: "Content hid for a single fetch", optional: true }),
+        filter: field("filter", "unknown", "Filter", { description: "herp filter object", optional: true }),
+    };
+
+    public override readonly outputSchema = {
+        content: field("content", "unknown", "Content", { description: "Single mode: the fetched record", optional: true }),
+        items: field("items", "unknown", "Items", { description: "Multiple mode: the fetched records", optional: true }),
+        length: field("length", "number", "Length", { optional: true }),
     };
 
     public async execute({ config, inputs, user, log }: INodeExecuteArgs): Promise<INodeOutcome> {

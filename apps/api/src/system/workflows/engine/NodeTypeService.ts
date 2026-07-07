@@ -1,4 +1,4 @@
-import type { INodeTypeMeta } from "./NodeType.js";
+import type { INodeTypeDescriptor, INodeTypeMeta } from "./NodeType.js";
 import { WorkflowNodeType, WorkflowTriggerNodeType } from "./NodeType.js";
 import { DebugNode } from "./nodes/DebugNode.js";
 import { ValueNode } from "./nodes/ValueNode.js";
@@ -74,6 +74,12 @@ class NodeTypeService {
 
     public getNodeTypeMetaList(): INodeTypeMeta[] {
         return [...this._nodeTypes.values()].map(n => n.meta);
+    }
+
+    /** Full serializable descriptors for the designer (palette, forms,
+     *  branch handles, pill discovery). */
+    public getNodeTypeDescriptors(): INodeTypeDescriptor[] {
+        return [...this._nodeTypes.values()].map(n => n.describe());
     }
 
     /** Test-only: reset the registry so init() can run per suite. */

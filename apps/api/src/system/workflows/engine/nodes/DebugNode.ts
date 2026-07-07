@@ -11,6 +11,8 @@ export class DebugNode extends WorkflowNodeType {
         icon: "bug_report",
     };
 
+    public override readonly freeformInputs = true;
+
     public async execute({ inputs, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         log("info", JSON.stringify(inputs));
         return { outputs: { ...inputs } };

@@ -1,4 +1,5 @@
 import type { IFormFieldState, IFormState, ISchema, IUser, IValues } from 'herp-types';
+import type { IFormConfiguration } from '../FormInterfaces';
 import React from 'react';
 import { atom } from 'jotai';
 import { atomFamily } from 'jotai/utils';
@@ -16,7 +17,7 @@ export interface IFormMeta {
     user: IUser;
     initialValues: IValues;
     collaborationId?: string;
-    formConfiguration: IFormState["formConfiguration"];
+    formConfiguration: IFormConfiguration;
     debug: boolean;
 }
 

@@ -12,6 +12,8 @@ export class VariablesNode extends WorkflowNodeType {
         icon: "tune",
     };
 
+    public override readonly freeformInputs = true;
+
     public async execute({ inputs, context }: INodeExecuteArgs): Promise<INodeOutcome> {
         for (const [name, value] of Object.entries(inputs)) {
             context.setVar(name, value);

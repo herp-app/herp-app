@@ -2,6 +2,7 @@ import type { IValues } from "../../../fields/BaseCollection.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
+import { field } from "./nodeFields.js";
 
 interface IContentNodeConfig {
     /** Bundle name (e.g. "his"). */
@@ -26,6 +27,19 @@ export class CreateContentNode extends WorkflowNodeType {
         label: "Create data",
         description: "Create a content record",
         icon: "add_circle",
+    };
+
+    public override readonly configurationSchema = {
+        bundle: field("bundle", "string", "Bundle"),
+        entity: field("entity", "string", "Entity"),
+    };
+
+    public override readonly inputSchema = {
+        content: field("content", "unknown", "Content", { description: "The record's values (expressions allowed)" }),
+    };
+
+    public override readonly outputSchema = {
+        content: field("content", "unknown", "Created content"),
     };
 
     public async execute({ config, inputs, context, user }: INodeExecuteArgs): Promise<INodeOutcome> {

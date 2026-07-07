@@ -1,228 +1,210 @@
-import type {OnNodesChange, OnEdgesChange, OnConnect, OnConnectEnd } from 'reactflow';
-import type { IConnectionLineNewNode } from "./ui/ConnectionLine";
-import type { IWorkflowBackend, IWorkflowConfiguration } from "./workflowInterfaces";
-import { Box, Button, styled } from "@mui/material";
-import Section from "../../../../ui/section/Section";
-import SectionContent from "../../../../ui/section/SectionContent";
-import SectionHeader from "../../../../ui/section/SectionHeader";
-import T, { useT } from "../../../../components/translation/Translation";
+import type { Connection, OnConnect, OnEdgesChange, OnNodesChange } from 'reactflow';
+import type { IListResponse, IWorkflow } from 'herp-types';
+import type { INodeTypeDescriptor } from './workflowTypes';
+import { useCallback, useMemo, useState } from 'react';
+import { Box, Button, styled } from '@mui/material';
+import SaveIcon from '@mui/icons-material/Save';
 import ReactFlow, { Background, Controls } from 'reactflow';
 import 'reactflow/dist/style.css';
 import './reactflow.css';
-import { useCallback, useEffect, useMemo, useRef } from "react";
-import ConnectionLine from "./ui/ConnectionLine";
-import EdgeLine from "./ui/EdgeLine";
-import SidebarRight from "../../../../ui/SidebarRight";
-import WorkflowDesignerSidebar from "./WorkflowDesignerSidebar";
-import { WorkflowDesignerProvider, useWorkflowDesignerActions, useWorkflowNodes, useWorkflowEdges, useWorkflowConfiguration } from "./WorkflowDesignerContext";
-import { NodeType, availableNodes } from "./nodes/NodeRegistry";
-import generateTemporaryHid from "../../../../utils/generateTemporaryHid";
-import { DataContextProvider, useDataContentDispatch, useDataContextById } from "../../../../app/dataContext/DataContext";
-import { useSetAtom } from "jotai";
-import { addNotificationAtom } from "../../../../components/notifications/NotificationContext";
-import Axios from "axios";
-import Config from "../../../../Config";
-import useConfiguration from "../../../../utils/useConfiguration";
-import LoadingConfiguration from "../../../../ui/loadingIndicators/LoadingConfiguration";
+import { useSetAtom } from 'jotai';
+import Section from '../../../../ui/section/Section';
+import SectionContent from '../../../../ui/section/SectionContent';
+import SectionHeader from '../../../../ui/section/SectionHeader';
+import SidebarRight from '../../../../ui/SidebarRight';
+import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
+import T, { useT } from '../../../../components/translation/Translation';
+import { addNotificationAtom } from '../../../../components/notifications/NotificationContext';
+import { DataContextProvider, useDataContextById } from '../../../../app/dataContext/DataContext';
+import useConfiguration from '../../../../utils/useConfiguration';
+import { HistoryProvider } from '../_shared/history/HistoryProvider';
+import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
+import { DesignerSave, useChanges, useDesignerSave } from '../_shared/save/DesignerSave';
+import {
+    WorkflowDesignerProvider,
+    useWorkflowDesignerActions,
+    useWorkflowEdges,
+    useWorkflowMeta,
+    useWorkflowNodes,
+} from './WorkflowDesignerContext';
+import { extractWorkflowMeta, isValidConnection, toReactFlow } from './workflowMapping';
+import { nodeRegistry } from './nodes/NodeRegistry';
+import EdgeLine from './ui/EdgeLine';
+import ConnectionLine from './ui/ConnectionLine';
+import WorkflowDesignerSidebar from './WorkflowDesignerSidebar';
+import WorkflowContextPublisher from './WorkflowContextPublisher';
+import WorkflowSync from './WorkflowSync';
 
-const DesignerBox = styled(Box)(({theme}) => ({
-    background: theme.palette.mode === "dark" ?  theme.palette.background.paper :  theme.palette.background.paper,
-    width: "100%",
-    height: "100%",
+const DesignerBox = styled(Box)(({ theme }) => ({
+    background: theme.palette.background.paper,
+    width: '100%',
+    height: '100%',
 }));
 
+/**
+ * Workflow designer (Phase 3 rebuild): ReactFlow canvas on the new
+ * nodes/edges model, per-instance Jotai state, central history, whole-doc
+ * save through DesignerSave, and design-time context publication for the
+ * pill picker. Editing an existing workflow reads `contentId` from the
+ * routing data context; without one it starts a blank new workflow.
+ */
 export default function WorkflowDesigner() {
-    const contentId = useDataContextById<{_hid: string; contentId: string}>("contentId")?.contentId;
-    const {data: workflowData, isLoading, remove: clearWorkflowConfiguration} = useConfiguration<IWorkflowConfiguration>(contentId ? `/workflows/${contentId}` : undefined, {});
-    const notify = useSetAtom(addNotificationAtom);
+    const contentId = useDataContextById<{ _hid: string; contentId: string }>('contentId')?.contentId;
 
-    const onSave = async (workflow: IWorkflowConfiguration) => {
-        try {
-            // Create Workflow
-            if (!contentId) {
-                await Axios.post(`${Config.backend_uri}/workflows`, workflow);
-                notify({
-                    title: "Workflow",
-                    message: `Saved a new workflow`,
-                })
-            }
-
-            // update content
-            if (contentId) {
-                await Axios.put(`${Config.backend_uri}/workflows/${contentId}`, workflow);
-                notify({
-                    title: "Workflow",
-                    message: `Updated workflow`,
-                });
-                clearWorkflowConfiguration();
-            }
-        } catch (e: any) {
-            throw e;
-        }
-    }
-
-
-    if (contentId && isLoading) {
-        return <LoadingConfiguration />
-    }
-
-
-    return <DataContextProvider contextName="workflowDesigner" root={true}>
-        <WorkflowDesignerProvider
-                workflowConfiguration={contentId && workflowData ? workflowData : undefined}
-                nodes={contentId ?
-                    workflowData?.scope ? workflowData.scope.map(node => ({...node, type: node.data.nodeReference.nodeType})) : []    
-                : [
-                    { id: 'selectTrigger', type: NodeType.select, position: { x: 50, y: 50 }, data: { nodeReference: {_hid: "selectTrigger", type: "nodeTypeMeta", bundle: "system", name: "new", label: "Choose a Trigger", nodeType: NodeType.trigger}, configurationData: {_hid: generateTemporaryHid("NodeConfiguration")},} },
-                    { id: 'selectAction', type: NodeType.select, position: { x: 350, y: 51 }, data: { nodeReference: {_hid: "selectAction", type: "nodeTypeMeta", bundle: "system", name: "new", label: "Choose an Action", nodeType: NodeType.action}, configurationData: {_hid: generateTemporaryHid("NodeConfiguration")},} },
-                ]}
-                edges={contentId ?
-                    workflowData?.edges ? workflowData.edges : []    
-                : [
-                    { id: generateTemporaryHid("Edge"), source: 'selectTrigger', target: 'selectAction'},
-                ]}
-            >
-                <WorkflowDesignerComponent 
-                    onSave={onSave}
-                />
-            </WorkflowDesignerProvider>
-    </DataContextProvider>
-
+    // Key the ENTIRE designer subtree by the routed contentId: AdminRouting
+    // renders the identical element for workflowAdd/workflowEdit, so a
+    // contentId change while mounted reconciles instead of remounting. The
+    // key swaps HistoryProvider, DesignerSave, loader, provider and
+    // WorkflowSync together — fresh seed, undo stack, pending-change set and
+    // tempHid/baseline. Keying only the inner provider would leak the
+    // previous workflow's undo entries and pending ops into the new session.
+    return <DataContextProvider
+        key={contentId ?? 'new'}
+        contextName="workflowDesigner"
+        root={true}
+    >
+        <HistoryProvider>
+            <DesignerSave>
+                <WorkflowDesignerLoader contentId={contentId} />
+            </DesignerSave>
+        </HistoryProvider>
+    </DataContextProvider>;
 }
 
-type ContentDesignerComponentProps = {
-    onSave?: (workflow: IWorkflowBackend) => void;
+function WorkflowDesignerLoader({ contentId }: { contentId?: string }) {
+    const { data: workflow, isLoading } = useConfiguration<IWorkflow>(contentId ? `/workflows/${contentId}` : undefined);
+    const { data: nodeTypes } = useConfiguration<IListResponse<INodeTypeDescriptor>>('/workflows/nodeTypes');
+
+    const descriptors = useMemo<Map<string, INodeTypeDescriptor>>(
+        () => new Map((nodeTypes?.data ?? []).map((descriptor) => [descriptor.id, descriptor])),
+        [nodeTypes],
+    );
+
+    // The provider seeds its per-instance atoms on first render — hold
+    // rendering until both the workflow (when editing) and the node-type
+    // descriptors are available.
+    if (!nodeTypes || (contentId && (isLoading || !workflow))) {
+        return <LoadingConfiguration />;
+    }
+
+    const initial = contentId && workflow
+        ? toReactFlow(workflow, descriptors)
+        : { nodes: [], edges: [] };
+    const initialMeta = contentId && workflow ? extractWorkflowMeta(workflow) : {};
+
+    return <WorkflowDesignerProvider
+        initialNodes={initial.nodes}
+        initialEdges={initial.edges}
+        initialMeta={initialMeta}
+    >
+        <WorkflowDesignerComponent contentId={contentId} />
+    </WorkflowDesignerProvider>;
 }
 
-function WorkflowDesignerComponent(props: ContentDesignerComponentProps) {
+function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     const t = useT();
-    const {onSave} = props;
     const nodes = useWorkflowNodes();
     const edges = useWorkflowEdges();
-    const workflowConfiguration = useWorkflowConfiguration();
+    const meta = useWorkflowMeta();
     const actions = useWorkflowDesignerActions();
-    const dispatchContext = useDataContentDispatch();
-    const nodeTypes = useMemo(() => (availableNodes), []);
+    const { save } = useDesignerSave();
+    const pendingChanges = useChanges();
+    const hasChanges = pendingChanges.length > 0;
+    const notify = useSetAtom(addNotificationAtom);
 
-     const edgeTypes = useMemo(() => ({
+    // A freshly created workflow adopts the SaveResult hid as its contentId
+    // so subsequent saves become updates.
+    const [createdHid, setCreatedHid] = useState<string | undefined>(undefined);
+    const hid = contentId ?? createdHid;
+
+    const nodeTypes = useMemo(() => nodeRegistry, []);
+    const edgeTypes = useMemo(() => ({
         default: EdgeLine,
         edgeLine: EdgeLine,
-      }), []);
+    }), []);
 
-      const onNodesChange: OnNodesChange = useCallback(
-        (changes) => actions.nodeChange(changes),
-        [actions]
-      );
-      const onEdgesChange: OnEdgesChange = useCallback(
-        (changes) => actions.edgeChange(changes),
-        [actions]
-      );
-      const onConnect: OnConnect = useCallback(
+    const onNodesChange: OnNodesChange = useCallback(
+        (changes) => actions.applyNodeChanges(changes),
+        [actions],
+    );
+    const onEdgesChange: OnEdgesChange = useCallback(
+        (changes) => actions.applyEdgeChanges(changes),
+        [actions],
+    );
+    const onConnect: OnConnect = useCallback(
         (connection) => actions.connect(connection),
-        [actions]
-      );
+        [actions],
+    );
+    const checkConnection = useCallback(
+        (connection: Connection) => isValidConnection(connection, nodes, edges).valid,
+        [nodes, edges],
+    );
 
-      const newNodeInfos = useRef<IConnectionLineNewNode>();
-      const onConnectEnd: OnConnectEnd = useCallback(() => {
-        if (newNodeInfos.current && newNodeInfos.current.newNode && newNodeInfos.current.fromNode) {
-            actions.addNewNode({ toX: newNodeInfos.current.toX, toY: newNodeInfos.current.toY, fromNodeId: newNodeInfos.current.fromNode.id });
+    const handleSave = useCallback(async () => {
+        try {
+            const results = await save();
+            const created = results.find((result) => result.type === 'workflow' && result.tempHid);
+            if (created) setCreatedHid(created.hid);
+            notify({
+                title: 'Workflow',
+                message: hid ? 'Updated workflow' : 'Saved a new workflow',
+                severity: 'success',
+            });
+        } catch (error) {
+            notify({
+                title: 'Workflow',
+                message: error instanceof Error ? error.message : 'Saving the workflow failed',
+                severity: 'error',
+            });
         }
-      }, [actions]);
-
-      const connectionLineComponent = useCallback(
-        (props: any) => <ConnectionLine {...props} newNodeCallback={(data) => { newNodeInfos.current = data; }} />,
-        []
-      );
-
-    const save = async () => {
-        // Jotai state is plain JS objects -- no proxy unwrapping needed
-        const valuesToSend: IWorkflowBackend = {
-            ...workflowConfiguration as IWorkflowConfiguration,
-            scope: nodes.map(n => ({
-                id: n.id,
-                position: {
-                    x: n.position.x,
-                    y: n.position.y,
-                },
-                data: {
-                    ...n.data,
-                    nodeReference: n.data.nodeReference._hid.toString(),
-                }
-            })) as IWorkflowBackend["scope"],
-            edges,
-        };
-
-        if (onSave) {
-            onSave(valuesToSend);
-        }
-    };
-
-    useEffect(() => {
-        dispatchContext({
-            type: "SET_CONTEXT", 
-            schema: {
-                yesNo: {
-                    _hid: generateTemporaryHid("Field__boolean"),
-                    type: 'field',
-                    fieldType: 'boolean',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'verbose',
-                    label: 'Verbose Output',
-                    optional: true,
-                    defaultValue: false,
-                },
-                text: {
-                    _hid: generateTemporaryHid("Field__string"),
-                    type: 'field',
-                    fieldType: 'string',
-                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
-                    name: 'verbose',
-                    label: 'Custom message',
-                }
-            },
-            values: {_hid: "", text: "Hello World!", yesNo: false},
-            key: "test",
-        }); 
-    }, [dispatchContext]);
+    }, [save, notify, hid]);
 
     return <Section>
         <SectionHeader
-            title={t(`Change Workflow`)}
-            subtitle="Changes a workflows behavior"
-            actions={<>
-                <Button onClick={save}><T>Save</T></Button>
-            </>}
+            title={typeof meta.label === 'string' && meta.label ? meta.label : t('Workflow Designer')}
+            subtitle="Design the workflow's trigger and control flow"
+            actions={
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    <DesignerHistoryButtons />
+                    <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<SaveIcon />}
+                        disabled={!hasChanges}
+                        onClick={handleSave}
+                        sx={{ ml: 1 }}
+                    >
+                        <T>Save</T>
+                    </Button>
+                </Box>
+            }
         />
-        <SectionContent> 
+        <SectionContent>
+            <WorkflowSync hid={hid} />
+            <WorkflowContextPublisher />
             <SidebarRight
-                id={"workflowDesignerSidebar"}
+                id={'workflowDesignerSidebar'}
                 open={true}
                 sidebar={<WorkflowDesignerSidebar />}
             >
-
                 <DesignerBox>
-                    <ReactFlow 
-                        nodes={nodes} 
-                        edges={edges} 
+                    <ReactFlow
+                        nodes={nodes}
+                        edges={edges}
                         onNodesChange={onNodesChange}
                         onEdgesChange={onEdgesChange}
                         onConnect={onConnect}
+                        isValidConnection={checkConnection}
                         nodeTypes={nodeTypes}
                         edgeTypes={edgeTypes}
-                        connectionLineComponent={connectionLineComponent}
+                        connectionLineComponent={ConnectionLine}
                         fitView
-                        onConnectEnd={onConnectEnd}
-                        // isValidConnection={(connection) => {
-                        //     console.log("Connection valid?", connection); 
-                        //     return false;
-                        // }}
                     >
                         <Background />
                         <Controls />
                     </ReactFlow>
                 </DesignerBox>
-
             </SidebarRight>
         </SectionContent>
-    </Section>
+    </Section>;
 }

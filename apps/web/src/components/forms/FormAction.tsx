@@ -95,8 +95,11 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
                 formTouched.current = true;
             }
 
-            // skip undefined, excluded and fields with errors
-            if (field.value === null || field.value === undefined || field.error || field.excluded) {
+            // skip undefined, excluded and fields with errors (unless the
+            // form opted in to emitting invalid values — replace-semantics
+            // consumers would otherwise lose the stored value while a field
+            // is transiently invalid)
+            if (field.value === null || field.value === undefined || (field.error && !formConfiguration?.emitInvalidValues) || field.excluded) {
                 continue;
             }
 
