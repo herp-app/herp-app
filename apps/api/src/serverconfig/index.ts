@@ -80,6 +80,14 @@ export interface IConfigurationManagement {
   path: string;
 }
 
+export interface IBlobConfiguration {
+  /** Root directory of the content-addressed blob store. */
+  path: string;
+  /** Directory for asset preview thumbnails (per-asset, replaceable —
+   *  deliberately OUTSIDE the immutable blob store). */
+  thumbnailsPath?: string;
+}
+
 export function getDatabaseConfig(): IDataConfiguration {
   return nconf.get("database");
 }
@@ -94,6 +102,11 @@ export function getSearchConfig(): ISearchConfiguration {
 
 export function getConfigurationManagement(): IConfigurationManagement {
   return nconf.get("configurationManagement");
+}
+
+export function getBlobConfig(): IBlobConfiguration {
+  const config = nconf.get("blobs") ?? { path: "data/blobs" };
+  return { thumbnailsPath: "data/thumbnails", ...config };
 }
 
 export function getAppConfigs(): IAppConfigurations {
