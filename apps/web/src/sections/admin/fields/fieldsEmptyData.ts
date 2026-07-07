@@ -91,6 +91,19 @@ function getFieldDataEmpty(fieldType: keyof MappedFields, bundle: string): IFiel
                 optional: false,
                 items: {},
             };
+        case "asset":
+            return {
+                _hid:  generateTemporaryHid("Field_asset"),
+                fieldType: fieldType,
+                bundle: bundle,
+                label: "New Field Asset",
+                name: "newFieldAsset",
+                type:  "field",
+                optional: false,
+                // Placeholder like reference.type — the user picks the
+                // AssetType in FieldEdit right after the drop.
+                assetType: "",
+            };
         case "string":
         case "date":
         case "number":

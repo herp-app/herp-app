@@ -12,6 +12,9 @@ export default function getFetchPathById(id: string): string {
     if (id.startsWith("Form")) {
         return `/forms`;
     }
+    if (id.startsWith("AssetType")) {
+        return `/asset-types`;
+    }
 
     if (id.startsWith("Content__")) {
         const referenceType = id.split("__");
