@@ -1,8 +1,26 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply } from "fastify";
 import UserService from "../../../system/user/UserService.js";
 import Bcrypt from "bcryptjs";
 import * as Configs from "../../../serverconfig/index.js";
 import { addSeconds } from "date-fns";
+
+/**
+ * Mirror of the short-lived access token as an httpOnly cookie. Read ONLY by
+ * the media authenticator (jwt.ts `authenticateMedia`) for browser-native
+ * loads (`<img>` / `<video>` / `<object>` / downloads) that cannot attach the
+ * Authorization header — the general `authenticate` keeps ignoring cookies,
+ * so the auto-sent cookie can never authorize mutations (CSRF). Same TTL as
+ * the header token; refreshed whenever /users/refresh rotates it.
+ */
+function setAccessCookie(reply: FastifyReply, accessToken: string) {
+    reply.setCookie('x-accessToken', accessToken, {
+        path: '/',
+        secure: false,
+        httpOnly: true,
+        sameSite: true,
+        maxAge: Configs.getServerConfigs().jwtAccessExpiration,
+    });
+}
 
 export function routeUsers(fastify: FastifyInstance) {
 
@@ -51,8 +69,9 @@ export function routeUsers(fastify: FastifyInstance) {
                     httpOnly: true,
                     sameSite: true, // alternative CSRF protection
                     expires: body.remember ? addSeconds(new Date(), Configs.getServerConfigs().jwtRefreshExpiration) : undefined,
-                  })
-                .status(200).send({token: tokens.accessToken, refreshToken: tokens.refreshToken});
+                  });
+                setAccessCookie(reply, tokens.accessToken);
+                reply.status(200).send({token: tokens.accessToken, refreshToken: tokens.refreshToken});
 
             } else {
                 reply.status(401).send({});
@@ -78,7 +97,7 @@ export function routeUsers(fastify: FastifyInstance) {
                     await UserService.getInstance().logoutRefreshToken({refreshToken: request.cookies["x-refreshToken"], user});
                 }, 1000);
             } catch (e) {}
-            reply.clearCookie('x-refreshToken').send({ message: 'Logged out successfully' });
+            reply.clearCookie('x-refreshToken').clearCookie('x-accessToken').send({ message: 'Logged out successfully' });
         }
     });
 
@@ -98,6 +117,7 @@ export function routeUsers(fastify: FastifyInstance) {
                 const user = await UserService.getInstance().getUserById(request.user["id"]);
                 const newTokens = await UserService.getInstance().refreshAccessToken({refreshToken: request.cookies["x-refreshToken"], user});
 
+                setAccessCookie(reply, newTokens.accessToken);
                 reply.status(200).send({token: newTokens.accessToken});
             } catch (err) {
                 reply.status(401).send({error: "no valid refresh token"});

@@ -13,6 +13,7 @@ declare module 'fastify' {
     interface FastifyInstance {
         authenticate: (request: any, reply: any, done: any) => void;
         authenticateService: (request: any, reply: any, done: any) => void;
+        authenticateMedia: (request: any, reply: any, done: any) => void;
     }
   }
 
@@ -53,6 +54,58 @@ export function pluginJwt(fastify: FastifyInstance) {
                 reply.code(401).send({ reason: err?.message ?? "unauthorized" });
                 done(new Error("unauthorized"));
             });
+      });
+
+
+    /**
+     * Authenticator for browser-native media loads (`<img>` / `<video>` /
+     * `<object>` / download links) — those cannot attach an Authorization
+     * header. Accepts exactly the same credential as `authenticate` (a
+     * short-lived ACCESS token, never the refresh token): either from the
+     * header, or from the `x-accessToken` httpOnly cookie mirrored at
+     * login/refresh (users.ts). Only wired for the read-only media GETs
+     * listed in auth.ts, so the auto-sent cookie can never authorize
+     * mutations; the resolvers still run their permission checks.
+     */
+    fastify.decorate("authenticateMedia", function(request, reply, done) {
+        const unauthorized = (reason?: string) => {
+            reply.code(401).send({ reason: reason ?? "unauthorized" });
+            done(new Error("unauthorized"));
+        };
+
+        const loadUser = (tokenData: {id: string; access?: boolean}) => {
+            if (!tokenData.access) {
+                return unauthorized();
+            }
+            UserService
+                .getInstance()
+                .getUserById(tokenData.id)
+                .then(user => {
+                    request.User = user;
+                    done();
+                })
+                .catch(err => {
+                    done(err);
+                });
+        };
+
+        if (request.headers.authorization) {
+            request
+                .jwtVerify()
+                .then(loadUser)
+                .catch((err: Error) => unauthorized(err?.message));
+            return;
+        }
+
+        const cookieToken = request.cookies?.["x-accessToken"];
+        if (!cookieToken) {
+            return unauthorized();
+        }
+        try {
+            loadUser(fastify.jwt.verify(cookieToken));
+        } catch (err) {
+            unauthorized((err as Error)?.message);
+        }
       });
 
 
