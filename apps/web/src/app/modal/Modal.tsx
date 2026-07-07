@@ -26,6 +26,8 @@ export interface ModalProps {
     showApply?: boolean;
     /** Show the X close button (default true). */
     showClose?: boolean;
+    /** Extra path-bar actions rendered left of Apply (icon buttons etc.). */
+    actions?: ReactNode;
     children: ReactNode;
 }
 
@@ -38,7 +40,7 @@ export interface ModalProps {
  */
 export function Modal({
     open, label, size = 'lg', onApply, onClose, canClose,
-    applyLabel, showApply = true, showClose = true, children,
+    applyLabel, showApply = true, showClose = true, actions, children,
 }: ModalProps) {
     const id = useId();
     const register = useSetAtom(registerModalAtom);
@@ -65,7 +67,7 @@ export function Modal({
             canClose: invokers.canClose,
             onApply: invokers.onApply,
             onClose: invokers.onClose,
-            applyLabel, showApply, showClose,
+            applyLabel, showApply, showClose, actions,
             container: null,
         });
         return () => unregister(id);
@@ -76,8 +78,8 @@ export function Modal({
     // Sync label / size / flags when they change (cheap patch).
     useEffect(() => {
         if (!open) return;
-        update({ id, label, size, applyLabel, showApply, showClose });
-    }, [open, id, label, size, applyLabel, showApply, showClose, update]);
+        update({ id, label, size, applyLabel, showApply, showClose, actions });
+    }, [open, id, label, size, applyLabel, showApply, showClose, actions, update]);
 
     if (!open || !container) return null;
     return createPortal(children, container);

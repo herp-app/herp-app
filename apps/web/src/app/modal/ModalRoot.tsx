@@ -153,6 +153,7 @@ export default function ModalRoot() {
                     })}
                 </Box>
                 <Box onPointerDown={(e) => e.stopPropagation()} sx={{ display: 'flex', alignItems: 'center', gap: 0.5, pl: 1, flexShrink: 0, cursor: 'default' }}>
+                    {top.actions}
                     {top.showApply !== false && (
                         <Button
                             variant="contained"
