@@ -1,0 +1,171 @@
+import type { IWorkflow } from "../Workflow.js";
+import type Workflow from "../Workflow.js";
+import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
+import TestSetup from "../../../../test/TestSetup.js";
+import EventLogService from "../../eventLogs/EventLogService.js";
+import WorkflowConfigService from "../WorkflowConfigService.js";
+import WorkflowTriggerService from "./WorkflowTriggerService.js";
+import NodeTypeService from "./NodeTypeService.js";
+import JobStore from "./JobStore.js";
+import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
+import type { IUser } from "herp-types";
+
+const ACTOR = "Content__system__users.60225da27a5b7d4bff0bf776";
+
+/** The trigger handler runs detached from the emit call stack — give the
+ *  microtask/promise chain a moment to settle. */
+const settle = () => new Promise(resolve => setTimeout(resolve, 25));
+
+describe("WorkflowTriggerService (content events → jobs)", () => {
+
+    const test = new TestSetup();
+    const bundle = ConfigurationGenerator.bundles.bundle({ name: "trg" });
+    let counter = 0;
+
+    beforeAll(async () => {
+        test.addConfiguration(bundle);
+        await test.enableMongoAdapter();
+        await test.beforeAll();
+        NodeTypeService.getInstance().clear();
+        NodeTypeService.getInstance().init();
+        await JobStore.getInstance().init();
+        WorkflowTriggerService.getInstance().init();
+    });
+    afterAll(async () => { await test.afterAll(); });
+    beforeEach(async () => {
+        await test.beforeEach();
+        await JobStore.getInstance().init();
+    });
+    afterEach(async () => { await test.afterEach(); });
+
+    async function createWorkflow(extra: Partial<IWorkflow>): Promise<Workflow> {
+        return WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `trgwf${counter++}`,
+            label: "Trigger spec",
+            nodes: [
+                { id: "t1", nodeType: "workflow/trigger/contentEvent", config: { entity: "orders", actions: ["create"] } },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+            ],
+            edges: [{ from: "t1", to: "v1" }],
+            ...extra,
+        } as unknown as IWorkflow, "test");
+    }
+
+    function emitContentCreate(entity: string, contentHid: string) {
+        EventLogService.getInstance().emit({
+            source: ["content", "trg", entity, contentHid],
+            action: "create",
+            name: "content:create",
+            payload: {
+                content: contentHid,
+                data: { after: { _hid: contentHid, amount: 5 }, actor: ACTOR },
+            },
+        });
+    }
+
+    it("creates a job for a matching content event, seeded with the occurrence", async () => {
+        const workflow = await createWorkflow({});
+        emitContentCreate("orders", "Content__trg__orders.1");
+        await settle();
+
+        const jobs = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
+        expect(jobs).toHaveLength(1);
+        expect(jobs[0].status).toBe("pending");
+        expect(jobs[0].context.trigger.action).toBe("create");
+        expect(jobs[0].context.trigger.contentHid).toBe("Content__trg__orders.1");
+        expect(jobs[0].triggeredByHid).toBe(ACTOR);
+        expect(jobs[0].nodeRuns[0]).toMatchObject({ nodeId: "t1", status: "done" });
+    });
+
+    it("ignores events of other entities and actions", async () => {
+        const workflow = await createWorkflow({});
+        emitContentCreate("invoices", "Content__trg__invoices.1");
+        EventLogService.getInstance().emit({
+            source: ["content", "trg", "orders", "Content__trg__orders.2"],
+            action: "update",
+            name: "content:update",
+            payload: { content: "Content__trg__orders.2", data: { actor: ACTOR } },
+        });
+        await settle();
+
+        expect(await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() })).toHaveLength(0);
+    });
+
+    it("drop policy discards new triggers while a job is active", async () => {
+        const workflow = await createWorkflow({
+            concurrency: { policy: "drop", key: "{{context(trigger:contentHid)}}" },
+        });
+        emitContentCreate("orders", "Content__trg__orders.7");
+        await settle();
+        emitContentCreate("orders", "Content__trg__orders.7"); // same key → dropped
+        emitContentCreate("orders", "Content__trg__orders.8"); // other key → created
+        await settle();
+
+        const jobs = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
+        expect(jobs).toHaveLength(2);
+        const keys = jobs.map(j => j.concurrencyKey).sort();
+        expect(keys).toEqual(["Content__trg__orders.7", "Content__trg__orders.8"]);
+    });
+
+    it("cancelRunning policy requests cancellation of active siblings", async () => {
+        const workflow = await createWorkflow({
+            concurrency: { policy: "cancelRunning" },
+        });
+        emitContentCreate("orders", "Content__trg__orders.10");
+        await settle();
+        emitContentCreate("orders", "Content__trg__orders.11");
+        await settle();
+
+        const jobs = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
+        expect(jobs).toHaveLength(2);
+        const oldest = jobs.sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())[0];
+        expect(oldest.cancellationRequested).toBe(true);
+    });
+
+    it("manual trigger requires a manual trigger node", async () => {
+        const workflow = await createWorkflow({});
+        await expect(WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: ACTOR,
+        })).rejects.toThrow(/no manual trigger/);
+    });
+
+    it("the execute permission gates the manual trigger endpoint", async () => {
+        const workflow = await createWorkflow({
+            nodes: [{ id: "m1", nodeType: "workflow/trigger/manual" }],
+            edges: [],
+        });
+        const user = test.createUser({
+            _hid: ACTOR, type: "content", bundle: "system", entity: "users",
+            email: "noperm@test.local", roles: [],
+        } as unknown as IUser);
+
+        await expect(WorkflowResolver.getInstance().triggerWorkflow(
+            workflow._hid.toString(), undefined, user,
+        )).rejects.toThrow();
+
+        // The gate rejected before any job was created.
+        expect(await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() })).toHaveLength(0);
+    });
+
+    it("manual trigger creates a pending job carrying the payload", async () => {
+        const workflow = await createWorkflow({
+            nodes: [
+                { id: "m1", nodeType: "workflow/trigger/manual" },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { amount: "{{context(trigger:data/amount)}}" } },
+            ],
+            edges: [{ from: "m1", to: "v1" }],
+        });
+
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: ACTOR, data: { amount: 3 },
+        });
+
+        expect(job?.status).toBe("pending");
+        expect(job?.context.trigger.data).toEqual({ amount: 3 });
+        expect(job?.runAsHid).toBeUndefined();
+        expect(job?.triggeredByHid).toBe(ACTOR);
+    });
+});

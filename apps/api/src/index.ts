@@ -17,6 +17,7 @@ import DashboardService from "./system/dashboards/DashboardService.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import CronService from "./system/cron/CronService.js";
 import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
+import RunnerHost from "./system/workflows/engine/RunnerHost.js";
 
 consoleLog(`Running environment ${process.env.NODE_ENV || "dev"}`);
 
@@ -41,9 +42,14 @@ const start = async () => {
 
     // Arm scheduled jobs now that all services have registered.
     CronService.getInstance().start();
-    const stopCron = () => CronService.getInstance().stop();
-    process.on("SIGTERM", stopCron);
-    process.on("SIGINT", stopCron);
+    // Arm the embedded workflow runner (claim loop on workflow__jobs).
+    RunnerHost.getInstance().start();
+    const stopSchedulers = () => {
+        CronService.getInstance().stop();
+        RunnerHost.getInstance().stop();
+    };
+    process.on("SIGTERM", stopSchedulers);
+    process.on("SIGINT", stopSchedulers);
 
     const bundles = BundleService.getInstance().getBundles();
     const entities = EntityService.getInstance().getEntities();

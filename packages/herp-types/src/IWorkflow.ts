@@ -32,10 +32,10 @@ export interface IWorkflowNode {
         y: number;
     };
     /** Design-time settings, validated against the node type's configurationSchema. */
-    config?: IValues;
+    config?: Record<string, unknown>;
     /** Runtime inputs; values may contain {{...}} expressions resolved against
      *  the job context when the node executes. */
-    inputs?: IValues;
+    inputs?: Record<string, unknown>;
 }
 
 /** A control-flow edge. Data never travels along edges — nodes read from the

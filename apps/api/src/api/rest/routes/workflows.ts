@@ -102,6 +102,34 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
+    // Manual trigger: start a job through the workflow's manual trigger
+    // node. Gated by the per-workflow execute permission, not the config
+    // permissions.
+    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown> } | null }>({
+        method: "POST",
+        url: "/api/workflows/:id/trigger",
+        schema: {
+            description: "Start a workflow via its manual trigger",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
+            body: {
+                type: ["object", "null"],
+                properties: { data: { type: "object", additionalProperties: true } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await WorkflowResolver.getInstance().triggerWorkflow(
+                request.params.id,
+                request.body?.data,
+                request.User,
+            );
+            reply.status(200).send(result);
+        },
+    });
+
     fastify.route<{ Params: { id: string } }>({
         method: "DELETE",
         url: "/api/workflows/:id",

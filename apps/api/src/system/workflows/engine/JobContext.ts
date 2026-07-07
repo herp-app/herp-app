@@ -1,0 +1,96 @@
+import type { ContextData } from "herp-context";
+import type { ResolverContext } from "herp-expressions";
+import { resolveContextValue } from "herp-context";
+import { hasExpressions, resolve } from "herp-expressions";
+import type { IJobContext } from "./types.js";
+import ContextService from "../../contexts/ContextService.js";
+
+/**
+ * The layered job context — the workflow's "scope". Nodes read from it via
+ * {{context(<key>:<path>)}} expressions; published keys:
+ *
+ *   trigger      outputs of the trigger occurrence
+ *   nodes        node outputs by node id (immutable once written)
+ *   vars         mutable variables (written only by the Variables node)
+ *   workflow     job/workflow meta (name, jobId, startedAt …)
+ *   currentUser  the execution identity
+ *
+ * The same layering model as the UI data context; resolution shares
+ * herp-context's resolveContextValue, so expressions behave identically to
+ * the designer pills.
+ */
+export class JobContext {
+
+    private readonly _data: IJobContext;
+
+    constructor(data: IJobContext) {
+        this._data = data;
+    }
+
+    public get data(): IJobContext {
+        return this._data;
+    }
+
+    /** Publish a node's outputs. Immutable: a second write for the same node
+     *  id is a programming error (resume must never re-run completed nodes). */
+    public publishNodeOutputs(nodeId: string, outputs: Record<string, unknown>): void {
+        if (this._data.nodes[nodeId] !== undefined) {
+            throw new Error(`Node outputs for "${nodeId}" are immutable and already published`);
+        }
+        this._data.nodes[nodeId] = outputs;
+    }
+
+    public setVar(name: string, value: unknown): void {
+        this._data.vars[name] = value;
+    }
+
+    private _toContextData(): ContextData {
+        return {
+            trigger: { values: this._data.trigger },
+            nodes: { values: this._data.nodes },
+            vars: { values: this._data.vars },
+            workflow: { values: this._data.workflow },
+            currentUser: { values: this._data.currentUser ? { ...this._data.currentUser } : {} },
+        };
+    }
+
+    public buildResolverContext(): ResolverContext {
+        const data = this._toContextData();
+        return {
+            ...ContextService.getInstance().getSystemResolverContext(),
+            currentUser: this._data.currentUser,
+            resolvePath: (contextKey: string, path: string): unknown =>
+                resolveContextValue(data, contextKey, path),
+        };
+    }
+
+    /** Resolve every {{...}} expression in a node's raw inputs against this
+     *  context. Strings that are a single expression keep their raw type
+     *  (object/array); mixed text coerces to string — herp-expressions
+     *  semantics. Walks nested objects/arrays. */
+    public resolveInputs(inputs: Record<string, unknown> | undefined): Record<string, unknown> {
+        if (!inputs) return {};
+        const resolverContext = this.buildResolverContext();
+        return this._resolveValue(inputs, resolverContext) as Record<string, unknown>;
+    }
+
+    private _resolveValue(value: unknown, resolverContext: ResolverContext): unknown {
+        if (typeof value === "string") {
+            return hasExpressions(value) ? resolve(value, resolverContext) : value;
+        }
+        if (Array.isArray(value)) {
+            return value.map(item => this._resolveValue(item, resolverContext));
+        }
+        // Only walk PLAIN objects — rebuilding class instances (Date from yml
+        // literals, hids, …) via Object.entries would destroy them.
+        if (value !== null && typeof value === "object"
+            && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
+            const out: Record<string, unknown> = {};
+            for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+                out[key] = this._resolveValue(item, resolverContext);
+            }
+            return out;
+        }
+        return value;
+    }
+}

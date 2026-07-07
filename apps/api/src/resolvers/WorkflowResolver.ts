@@ -7,6 +7,8 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import WorkflowConfigService from "../system/workflows/WorkflowConfigService.js";
+import WorkflowTriggerService from "../system/workflows/engine/WorkflowTriggerService.js";
+import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
 
@@ -93,6 +95,37 @@ class WorkflowResolver {
      */
     public async getWorkflowSchema(_user: User): Promise<{ schema: ISchema }> {
         return { schema: await populateSchemaWidgets(new WorkflowSchema().getDefinition()) };
+    }
+
+    /**
+     * Start a workflow via its manual trigger. Gated by a per-workflow
+     * execute permission (`Workflow__<bundle>__<name>`, plan decision #5) —
+     * separate from the admin-only config permissions, so a role can be
+     * allowed to press the button without seeing the configs.
+     */
+    public async triggerWorkflow(id: string, data: Record<string, unknown> | undefined, user: User): Promise<{ jobId?: string; dropped: boolean }> {
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
+        if (!workflow) throw new Error(`Workflow ${id} not found`);
+
+        const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
+        if (!bundle) throw new Error(`Bundle ${workflow.bundle} of workflow ${workflow.name} not found`);
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(
+            PermissionService.getInstance().createPermission({
+                label: `Permission to execute the workflow ${workflow.name}`,
+                type: "allow",
+                schema: `Workflow__${bundle.name}__${workflow.name}`,
+                actions: ["execute"],
+            }),
+            roles,
+        );
+
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow,
+            userHid: user._hid.toString(),
+            data,
+        });
+        return { jobId: job?._id, dropped: job === undefined };
     }
 }
 

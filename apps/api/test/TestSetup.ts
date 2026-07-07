@@ -8,7 +8,7 @@ import FieldService from "../src/system/fields/FieldService";
 import type { IValues } from "../src/system/fields/BaseCollection";
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import MongoAdapter from "../src/adapters/MongoAdapter";
-import * as Mongoose from 'mongoose';
+import Mongoose from 'mongoose';
 import ContentService from "../src/system/content/ContentService";
 import User from "../src/system/user/User";
 import type { IUser } from "../src/system/user/User";

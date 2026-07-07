@@ -1,0 +1,157 @@
+import type { IWorkflow } from "../Workflow.js";
+import type { IJobContext, INodeRun } from "./types.js";
+import TestSetup from "../../../../test/TestSetup.js";
+import JobStore from "./JobStore.js";
+
+const emptyContext = (): IJobContext => ({ trigger: {}, nodes: {}, vars: {}, workflow: {} });
+
+const triggerRun = (): INodeRun => ({
+    nodeId: "t1", nodeType: "workflow/trigger/manual", attempt: 1,
+    status: "done", branch: "default", startedAt: new Date(), endedAt: new Date(), logs: [],
+});
+
+const workflowSnapshot = (name: string, extra: Partial<IWorkflow> = {}): IWorkflow => ({
+    _hid: `Workflow.${name}0000000000000000`,
+    type: "workflow",
+    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+    name,
+    label: name,
+    ...extra,
+} as IWorkflow);
+
+describe("JobStore (atomic claiming on workflow__jobs)", () => {
+
+    const test = new TestSetup();
+
+    beforeAll(async () => {
+        await test.enableMongoAdapter();
+        await test.beforeAll();
+        await JobStore.getInstance().init();
+    });
+    afterAll(async () => { await test.afterAll(); });
+    beforeEach(async () => {
+        await test.beforeEach();
+        await JobStore.getInstance().init(); // dropDatabase in afterEach removes indexes
+    });
+    afterEach(async () => { await test.afterEach(); });
+
+    const createJob = (name: string, extra: Partial<IWorkflow> = {}) =>
+        JobStore.getInstance().create({
+            workflow: workflowSnapshot(name, extra),
+            context: emptyContext(),
+            triggerNodeRun: triggerRun(),
+            triggeredByHid: "Content__system__users.60225da27a5b7d4bff0bf776",
+        });
+
+    it("claims pending jobs exactly once, oldest first", async () => {
+        const first = await createJob("wfa");
+        const second = await createJob("wfb");
+
+        const claimA = await JobStore.getInstance().claimNext("runner-1");
+        const claimB = await JobStore.getInstance().claimNext("runner-2");
+        const claimC = await JobStore.getInstance().claimNext("runner-3");
+
+        expect(claimA?._id).toBe(first._id);
+        expect(claimA?.status).toBe("running");
+        expect(claimA?.claimedBy).toBe("runner-1");
+        expect(claimB?._id).toBe(second._id);
+        expect(claimC).toBeUndefined();
+    });
+
+    it("heartbeat only succeeds for the claiming runner while running", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+
+        expect(await JobStore.getInstance().heartbeat(job._id, "runner-1")).toBe(true);
+        expect(await JobStore.getInstance().heartbeat(job._id, "runner-2")).toBe(false);
+
+        await JobStore.getInstance().finish(job._id, "runner-1", "done", { context: emptyContext(), nodeRuns: [triggerRun()] });
+        expect(await JobStore.getInstance().heartbeat(job._id, "runner-1")).toBe(false);
+    });
+
+    it("reclaims running jobs with a stale heartbeat back to pending", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+
+        // Fresh heartbeat: nothing to reclaim.
+        expect(await JobStore.getInstance().reclaimStale(60_000)).toBe(0);
+        // Everything with a heartbeat older than "now" is stale.
+        expect(await JobStore.getInstance().reclaimStale(-1)).toBe(1);
+
+        const reclaimed = await JobStore.getInstance().getById(job._id);
+        expect(reclaimed?.status).toBe("pending");
+        expect(reclaimed?.claimedBy).toBeUndefined();
+    });
+
+    it("suspend parks the job unclaimed; wake makes it claimable again", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+
+        await JobStore.getInstance().suspend(job._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "n1", reason: "userTask" },
+        });
+        expect(await JobStore.getInstance().claimNext("runner-1")).toBeUndefined();
+
+        expect(await JobStore.getInstance().wake(job._id)).toBe(true);
+        const claimed = await JobStore.getInstance().claimNext("runner-1");
+        expect(claimed?._id).toBe(job._id);
+        expect(claimed?.waitState).toBeUndefined();
+    });
+
+    it("cancellation request is visible to the engine poll", async () => {
+        const job = await createJob("wfa");
+        expect(await JobStore.getInstance().isCancellationRequested(job._id)).toBe(false);
+        expect(await JobStore.getInstance().requestCancel(job._id)).toBe(true);
+        expect(await JobStore.getInstance().isCancellationRequested(job._id)).toBe(true);
+    });
+
+    it("fences post-claim writes: a stale runner cannot corrupt the new claim", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().reclaimStale(-1);
+        const reclaimed = await JobStore.getInstance().claimNext("runner-2");
+        expect(reclaimed?.claimedBy).toBe("runner-2");
+
+        // The stale runner's writes are all no-ops now.
+        const staleArgs = { context: emptyContext(), nodeRuns: [triggerRun()] };
+        expect(await JobStore.getInstance().saveProgress(job._id, "runner-1", staleArgs)).toBe(false);
+        expect(await JobStore.getInstance().finish(job._id, "runner-1", "failed", { ...staleArgs, error: "stale" })).toBe(false);
+        expect(await JobStore.getInstance().suspend(job._id, "runner-1", { ...staleArgs, waitState: { nodeId: "x", reason: "callback" } })).toBe(false);
+        expect(await JobStore.getInstance().failPreservingProgress(job._id, "runner-1", "stale")).toBe(false);
+
+        const current = await JobStore.getInstance().getById(job._id);
+        expect(current?.status).toBe("running");
+        expect(current?.claimedBy).toBe("runner-2");
+        expect(current?.error).toBeUndefined();
+
+        // The rightful owner's writes still work.
+        expect(await JobStore.getInstance().saveProgress(job._id, "runner-2", staleArgs)).toBe(true);
+    });
+
+    it("re-claim after reclaim keeps the original startedAt (timeout window is stable)", async () => {
+        const job = await createJob("wfa");
+        const first = await JobStore.getInstance().claimNext("runner-1");
+        const firstStartedAt = first!.startedAt!.getTime();
+        await new Promise(resolve => setTimeout(resolve, 15));
+        await JobStore.getInstance().reclaimStale(-1);
+        const second = await JobStore.getInstance().claimNext("runner-2");
+        expect(second!._id).toBe(job._id);
+        expect(second!.startedAt!.getTime()).toBe(firstStartedAt);
+    });
+
+    it("findActive scopes by workflow and concurrency key", async () => {
+        await JobStore.getInstance().create({
+            workflow: workflowSnapshot("wfa"), context: emptyContext(), triggerNodeRun: triggerRun(),
+            concurrencyKey: "Content.A", triggeredByHid: "u1",
+        });
+        await JobStore.getInstance().create({
+            workflow: workflowSnapshot("wfa"), context: emptyContext(), triggerNodeRun: triggerRun(),
+            concurrencyKey: "Content.B", triggeredByHid: "u1",
+        });
+
+        const hid = workflowSnapshot("wfa")._hid.toString();
+        expect((await JobStore.getInstance().findActive(hid)).length).toBe(2);
+        expect((await JobStore.getInstance().findActive(hid, "Content.A")).length).toBe(1);
+    });
+});

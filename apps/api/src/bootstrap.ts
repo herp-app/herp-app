@@ -46,6 +46,9 @@ import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
 import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
 import WorkflowResolver from "./resolvers/WorkflowResolver.js";
+import NodeTypeService from "./system/workflows/engine/NodeTypeService.js";
+import JobStore from "./system/workflows/engine/JobStore.js";
+import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -121,10 +124,16 @@ export const bootstrapSystem = async (): Promise<void> => {
     // Timeline host — load configs (read), register permissions.
     await TimelineConfigService.getInstance().init();
     TimelineResolver.getInstance();
-    // Workflow configs — load (read), register permissions. The workflow
-    // engine (jobs/triggers/runner) is a separate concern and wired later.
+    // Workflow configs — load (read), register permissions.
     await WorkflowConfigService.getInstance().init();
     WorkflowResolver.getInstance();
+    // Workflow engine: node registry, job collection (indexes), trigger
+    // subscription on the content-change bus. The RunnerHost itself is armed
+    // in index.ts next to CronService — non-server entry points must not
+    // execute jobs.
+    NodeTypeService.getInstance().init();
+    await JobStore.getInstance().init();
+    WorkflowTriggerService.getInstance().init();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

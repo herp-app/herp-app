@@ -1,0 +1,16 @@
+import type { INodeTypeMeta } from "../NodeType.js";
+import { WorkflowTriggerNodeType } from "../NodeType.js";
+
+/**
+ * Fired explicitly via POST /api/workflows/:id/trigger (buttons, scans, the
+ * later mobile app). The request payload becomes `context.trigger.data`.
+ */
+export class ManualTrigger extends WorkflowTriggerNodeType {
+    public readonly meta: INodeTypeMeta = {
+        id: "workflow/trigger/manual",
+        group: "trigger",
+        label: "Manual trigger",
+        description: "Fires when the workflow is started explicitly (button, scan, API call)",
+        icon: "play_arrow",
+    };
+}
