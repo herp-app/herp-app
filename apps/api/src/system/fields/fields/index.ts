@@ -17,6 +17,7 @@ import type { IFieldKeyValue } from './FieldKeyValue.js';
 import type { IFieldUnknown } from './FieldUnknown.js';
 import type { IFieldReferenceBackwards } from './FieldReferenceBackwards.js';
 import type { IFieldFilter } from './FieldFilter.js';
+import type { IFieldAsset } from './FieldAsset.js';
 import FieldBoolean from './FieldBoolean.js';
 import FieldDate from './FieldDate.js';
 import FieldEnumeration from './FieldEnumeration.js';
@@ -35,6 +36,7 @@ import FieldKeyValue from './FieldKeyValue.js';
 import FieldUnknown from './FieldUnknown.js';
 import FieldReferenceBackwards from './FieldReferenceBackwards.js';
 import FieldFilter from './FieldFilter.js';
+import FieldAsset from './FieldAsset.js';
 
 export default [
     FieldBoolean,
@@ -55,6 +57,7 @@ export default [
     FieldKeyValue,
     FieldUnknown,
     FieldFilter,
+    FieldAsset,
 ];
 
 export type IFields = IFieldDate
@@ -74,6 +77,7 @@ export type IFields = IFieldDate
                                     | IFieldReferenceMultiple 
                                     | IFieldKeyValue
                                     | IFieldFilter
+                                    | IFieldAsset
                                     | IField;
 
 /**
@@ -125,6 +129,8 @@ export function getFieldInstance(fieldDefinition: IFields) {
             return new FieldUnknown(fieldDefinition as IFieldUnknown);
         case 'filter':
             return new FieldFilter(fieldDefinition as IFieldFilter);
+        case 'asset':
+            return new FieldAsset(fieldDefinition as IFieldAsset);
         default:
             throw new Error(`field with the fieldType ${fieldDefinition.fieldType} does not exist`);
     }

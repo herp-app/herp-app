@@ -307,6 +307,20 @@ export function routeInstall(fastify: FastifyInstance) {
                                 "update",
                                 "delete"
                             ]
+                        },
+                        // Working with files is everyday territory — full
+                        // Asset CRUD. AssetType administration (assetType:*)
+                        // deliberately stays admin-only.
+                        {
+                            "label" : "Assets",
+                            "type" : "allow",
+                            "schema" : "Asset",
+                            "actions" : [
+                                "read",
+                                "create",
+                                "update",
+                                "delete"
+                            ]
                         }
                         // { id : "workflow::all" },
                     ],

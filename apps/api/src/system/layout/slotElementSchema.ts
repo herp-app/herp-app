@@ -20,6 +20,7 @@ const FIELD_TYPES = [
     "boolean", "string", "document", "multiple", "schema", "date", "number",
     "block", "enumeration", "password", "serial", "hid", "reference",
     "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
+    "asset",
 ] as const;
 
 /**

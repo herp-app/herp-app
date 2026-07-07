@@ -1,0 +1,328 @@
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
+import type { MultipartFile, MultipartValue } from "@fastify/multipart";
+import type { IValues } from "../../../system/fields/BaseCollection.js";
+import type { IBlobRange } from "../../../system/blobs/BlobStorageAdapter.js";
+import AssetResolver from "../../../resolvers/AssetResolver.js";
+import { BlobNotFoundError } from "../../../system/blobs/BlobStorageAdapter.js";
+import DataError from "../../../system/systemLogMessages/DataError.js";
+
+/** Read a text field off a multipart request ({@link MultipartFile.fields}). */
+function fieldValue(file: MultipartFile, name: string): string | undefined {
+    const field = file.fields[name] as MultipartValue<string> | undefined;
+    return field && "value" in field ? String(field.value) : undefined;
+}
+
+function parseMeta(file: MultipartFile): IValues | undefined {
+    const raw = fieldValue(file, "meta");
+    if (!raw) return undefined;
+    try {
+        return JSON.parse(raw) as IValues;
+    } catch {
+        throw new DataError({ message: "Invalid meta JSON on upload", readableOnUi: true, variant: "warning" });
+    }
+}
+
+async function requireFile(request: FastifyRequest): Promise<MultipartFile> {
+    const file = await request.file();
+    if (!file) {
+        throw new DataError({ message: "Multipart upload requires a file part", readableOnUi: true, variant: "warning" });
+    }
+    return file;
+}
+
+/**
+ * Parse an HTTP `Range` header ("bytes=start-end", suffix form supported)
+ * into an inclusive blob range. Returns undefined for no/unsupported header;
+ * null for a syntactically valid but unsatisfiable range (→ 416).
+ */
+function parseRange(header: string | undefined, size: number): IBlobRange | undefined | null {
+    if (!header) return undefined;
+    const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim());
+    if (!match || (match[1] === "" && match[2] === "")) return undefined;
+    if (match[1] === "") {
+        // Suffix form: last N bytes.
+        const suffix = Number(match[2]);
+        if (suffix === 0) return null;
+        return { start: Math.max(0, size - suffix), end: size - 1 };
+    }
+    const start = Number(match[1]);
+    const end = match[2] === "" ? size - 1 : Math.min(Number(match[2]), size - 1);
+    if (start >= size || start > end) return null;
+    return { start, end };
+}
+
+/** Stream an asset blob honouring range requests (video / large PDF / WebDAV). */
+async function sendBlob(request: FastifyRequest<{ Params: { id: string } }>, reply: FastifyReply): Promise<FastifyReply> {
+    const asset = AssetResolver.getInstance();
+    // Probe for size/permissions first — the range can only be resolved
+    // against the real size. The probe stream is discarded unopened-cheap.
+    const probe = await asset.getBlobStream({ user: request.User, id: request.params.id, tenant: request.tenant });
+    probe.stream.destroy();
+    const { blob, filename, stat } = probe;
+
+    const range = parseRange(request.headers.range, stat.size);
+    if (range === null) {
+        return reply.status(416).header("content-range", `bytes */${stat.size}`).send();
+    }
+
+    const { stream } = await asset.getBlobStream({ user: request.User, id: request.params.id, range: range ?? undefined, tenant: request.tenant });
+
+    reply.header("accept-ranges", "bytes");
+    reply.header("content-type", blob.mimeType || "application/octet-stream");
+    reply.header("content-disposition", `inline; filename="${encodeURIComponent(filename)}"`);
+    if (range) {
+        reply.status(206);
+        reply.header("content-range", `bytes ${range.start}-${range.end}/${stat.size}`);
+        reply.header("content-length", (range.end as number) - range.start + 1);
+    } else {
+        reply.status(200);
+        reply.header("content-length", stat.size);
+    }
+    // Async-handler contract: return the reply after send() — otherwise
+    // fastify fulfills the resolved undefined as a SECOND (empty) payload
+    // and aborts the still-piping stream at 0 bytes.
+    return reply.send(stream);
+}
+
+
+export function routeAssets(fastify: FastifyInstance) {
+
+    // Upload — multipart with a `file` part plus `assetType` (hid) and
+    // optional `meta` (JSON) fields.
+    fastify.route({
+        method: 'POST',
+        url: '/api/assets',
+        schema: {
+            description: 'Upload a file as a new Asset (multipart: file, assetType, meta?)',
+            tags: ['assets'],
+            response: 200,
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+        },
+        handler: async function (request, reply) {
+            const file = await requireFile(request);
+            const assetType = fieldValue(file, "assetType");
+            if (!assetType) {
+                throw new DataError({ message: "Upload requires an assetType field", readableOnUi: true, variant: "warning" });
+            }
+
+            const created = await AssetResolver.getInstance().upload({
+                user: request.User,
+                assetType,
+                filename: file.filename,
+                mimeType: file.mimetype,
+                data: file.file,
+                meta: parseMeta(file),
+                tenant: request.tenant,
+            });
+            reply.status(200).send(created);
+        }
+    });
+
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/assets/:id',
+        schema: {
+            description: 'Get asset metadata by id',
+            tags: ['assets'],
+            response: 200,
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string" }
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const assetContent = await AssetResolver.getInstance().getById({ user: request.User, id: request.params.id, tenant: request.tenant });
+            reply.status(200).send(assetContent);
+        }
+    });
+
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/assets/:id/blob',
+        schema: {
+            description: 'Stream the original file bytes (supports HTTP range)',
+            tags: ['assets'],
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string" }
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                return await sendBlob(request, reply);
+            } catch (error) {
+                if (error instanceof BlobNotFoundError) {
+                    return reply.status(404).send({ message: "Blob not found" });
+                }
+                throw error;
+            }
+        }
+    });
+
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/assets/:id/preview',
+        schema: {
+            description: 'Stream the cached preview image (404 while none exists)',
+            tags: ['assets'],
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string" }
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const preview = await AssetResolver.getInstance().getPreviewStream({ user: request.User, id: request.params.id, tenant: request.tenant });
+            if (!preview) {
+                return reply.status(404).send({ message: "No preview available" });
+            }
+            reply.header("content-type", preview.mimeType);
+            return reply.status(200).send(preview.stream);
+        }
+    });
+
+
+    // Replace bytes (multipart, new Version via the Versions module) OR
+    // update meta (JSON body {meta}).
+    fastify.route<{ Params: { id: string } }>({
+        method: 'PUT',
+        url: '/api/assets/:id',
+        schema: {
+            description: 'Replace the file bytes (multipart) or update meta (JSON {meta})',
+            tags: ['assets'],
+            response: 200,
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string" }
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            if (request.isMultipart()) {
+                const file = await requireFile(request);
+                const updated = await AssetResolver.getInstance().replaceBytes({
+                    user: request.User,
+                    id: request.params.id,
+                    filename: file.filename,
+                    mimeType: file.mimetype,
+                    data: file.file,
+                    tenant: request.tenant,
+                });
+                reply.status(200).send(updated);
+                return;
+            }
+
+            const body = request.body as { meta?: IValues } | undefined;
+            if (!body?.meta) {
+                throw new DataError({ message: "PUT expects a multipart file or a JSON body with meta", readableOnUi: true, variant: "warning" });
+            }
+            const updated = await AssetResolver.getInstance().updateMeta({
+                user: request.User,
+                id: request.params.id,
+                meta: body.meta,
+                tenant: request.tenant,
+            });
+            reply.status(200).send(updated);
+        }
+    });
+
+
+    // Preview write-back — target for the AssetType's previewService
+    // (invoked by the on-create workflow via MicroserviceNode).
+    fastify.route<{ Params: { id: string } }>({
+        method: 'PUT',
+        url: '/api/assets/:id/preview',
+        schema: {
+            description: 'Store the generated preview image for an asset (multipart)',
+            tags: ['assets'],
+            response: 200,
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string" }
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const file = await requireFile(request);
+            const updated = await AssetResolver.getInstance().setPreview({
+                user: request.User,
+                id: request.params.id,
+                mimeType: file.mimetype,
+                data: file.file,
+                tenant: request.tenant,
+            });
+            reply.status(200).send(updated);
+        }
+    });
+
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'DELETE',
+        url: '/api/assets/:id',
+        schema: {
+            description: 'Delete an asset (bytes are collected by the blob GC)',
+            tags: ['assets'],
+            response: 200,
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string" }
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            const removed = await AssetResolver.getInstance().delete({ user: request.User, id: request.params.id, tenant: request.tenant });
+            reply.status(200).send(removed);
+        }
+    });
+}
