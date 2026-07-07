@@ -41,9 +41,16 @@ const start = async () => {
 
     // Arm scheduled jobs now that all services have registered.
     CronService.getInstance().start();
-    const stopCron = () => CronService.getInstance().stop();
-    process.on("SIGTERM", stopCron);
-    process.on("SIGINT", stopCron);
+    // Registering a signal handler DISABLES Node's default exit-on-signal —
+    // without an explicit exit the process keeps serving forever and the dev
+    // watcher (tsx) can never restart it (it lingers as an unkillable
+    // zombie holding the port). Stop cron, then really leave.
+    const shutdown = () => {
+        CronService.getInstance().stop();
+        process.exit(0);
+    };
+    process.on("SIGTERM", shutdown);
+    process.on("SIGINT", shutdown);
 
     const bundles = BundleService.getInstance().getBundles();
     const entities = EntityService.getInstance().getEntities();
