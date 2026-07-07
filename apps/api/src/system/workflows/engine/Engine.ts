@@ -100,10 +100,18 @@ class Engine {
             }
             if (run.status === "suspended") {
                 // Phase 4 wires the wake-ups; the engine already parks cleanly.
-                await store.suspend(job._id, instanceId, {
+                const parked = await store.suspend(job._id, instanceId, {
                     context: context.data, nodeRuns,
                     waitState: { reason: "callback", ...suspendState, nodeId: nextNode.id },
                 });
+                if (!parked) {
+                    // Either cancellation was requested while the node ran
+                    // (suspend refuses atomically) or the claim was lost.
+                    if (await store.isCancellationRequested(job._id)) {
+                        await store.finish(job._id, instanceId, "cancelled", { context: context.data, nodeRuns });
+                    }
+                    return;
+                }
                 return;
             }
 

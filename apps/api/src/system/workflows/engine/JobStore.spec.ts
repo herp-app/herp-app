@@ -101,9 +101,43 @@ describe("JobStore (atomic claiming on workflow__jobs)", () => {
 
     it("cancellation request is visible to the engine poll", async () => {
         const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1"); // running: flag only
         expect(await JobStore.getInstance().isCancellationRequested(job._id)).toBe(false);
         expect(await JobStore.getInstance().requestCancel(job._id)).toBe(true);
         expect(await JobStore.getInstance().isCancellationRequested(job._id)).toBe(true);
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("running");
+    });
+
+    it("requestCancel terminally cancels pending and suspended jobs (no runner polls them)", async () => {
+        const pending = await createJob("wfa");
+        expect(await JobStore.getInstance().requestCancel(pending._id)).toBe(true);
+        expect((await JobStore.getInstance().getById(pending._id))?.status).toBe("cancelled");
+        // A cancelled job is not claimable anymore.
+        expect(await JobStore.getInstance().claimNext("runner-1")).toBeUndefined();
+
+        const suspended = await createJob("wfb");
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().suspend(suspended._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "n1", reason: "userTask" },
+        });
+        expect(await JobStore.getInstance().requestCancel(suspended._id)).toBe(true);
+        const record = await JobStore.getInstance().getById(suspended._id);
+        expect(record?.status).toBe("cancelled");
+        expect(record?.waitState).toBeUndefined();
+    });
+
+    it("suspend refuses atomically once cancellation is requested", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().requestCancel(job._id); // running: flag only
+
+        const parked = await JobStore.getInstance().suspend(job._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "n1", reason: "userTask" },
+        });
+        expect(parked).toBe(false);
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("running");
     });
 
     it("fences post-claim writes: a stale runner cannot corrupt the new claim", async () => {

@@ -110,12 +110,18 @@ class WorkflowTriggerService {
         workflow: Workflow;
         userHid: string;
         data?: Record<string, unknown>;
+        /** Ambient tenant of the triggering request; data nodes forward it. */
+        tenant?: string;
     }): Promise<IWorkflowJobRecord | undefined> {
         const node = args.workflow.nodes.find(n => n.nodeType === MANUAL_TRIGGER_ID);
         if (!node) {
             throw new Error(`Workflow "${args.workflow.name}" has no manual trigger`);
         }
-        return this._createJob(args.workflow, node, { data: args.data ?? {}, actor: args.userHid }, args.userHid);
+        return this._createJob(
+            args.workflow, node,
+            { data: args.data ?? {}, actor: args.userHid, tenant: args.tenant },
+            args.userHid,
+        );
     }
 
     private _createJob(
@@ -164,7 +170,8 @@ class WorkflowTriggerService {
         const now = new Date();
         const context: IJobContext = {
             trigger: occurrence,
-            nodes: { [triggerNode.id]: occurrence },
+            // Cloned: trigger and node outputs must never share one object.
+            nodes: { [triggerNode.id]: structuredClone(occurrence) },
             vars: {},
             workflow: {
                 name: workflow.name,

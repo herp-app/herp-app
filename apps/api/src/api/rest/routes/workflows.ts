@@ -1,5 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { IWorkflow } from "../../../system/workflows/Workflow.js";
+import type { JobStatus } from "../../../system/workflows/engine/types.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 
 /**
@@ -26,6 +27,70 @@ export function routeWorkflows(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
             const data = await WorkflowResolver.getInstance().getWorkflows(request.User, filter);
+            reply.status(200).send(data);
+        },
+    });
+
+    // ── Job administration (static routes before /:id) ─────────────────
+
+    fastify.route<{ Querystring: { workflowHid?: string; status?: string; limit?: number } }>({
+        method: "GET",
+        url: "/api/workflows/jobs",
+        schema: {
+            description: "List workflow jobs (newest first)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            querystring: {
+                type: "object",
+                properties: {
+                    workflowHid: { type: "string" },
+                    status: { type: "string", enum: ["pending", "running", "suspended", "done", "failed", "cancelled"] },
+                    limit: { type: "integer", minimum: 1, maximum: 200 },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const { workflowHid, status, limit } = request.query;
+            const data = await WorkflowResolver.getInstance().getJobs(
+                request.User,
+                { workflowHid, status: status as JobStatus | undefined },
+                limit,
+            );
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { jobId: string } }>({
+        method: "GET",
+        url: "/api/workflows/jobs/:jobId",
+        schema: {
+            description: "Get a workflow job by id (full trace)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { jobId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getJobById(request.User, request.params.jobId);
+            if (!data) return reply.status(404).send({ error: `Job ${request.params.jobId} not found` });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { jobId: string } }>({
+        method: "POST",
+        url: "/api/workflows/jobs/:jobId/cancel",
+        schema: {
+            description: "Cancel a workflow job (running jobs stop between nodes)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { jobId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().cancelJob(request.User, request.params.jobId);
             reply.status(200).send(data);
         },
     });
@@ -58,6 +123,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             const data = await WorkflowResolver.getInstance().getWorkflowById(request.User, request.params.id);
+            if (!data) return reply.status(404).send({ error: `Workflow ${request.params.id} not found` });
             reply.status(200).send(data);
         },
     });
@@ -125,6 +191,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 request.params.id,
                 request.body?.data,
                 request.User,
+                request.tenant,
             );
             reply.status(200).send(result);
         },

@@ -136,9 +136,12 @@ class JobStore {
         return result.matchedCount === 1;
     }
 
+    /** Refuses (returns false) when the claim is lost OR cancellation was
+     *  requested meanwhile — a cancelled job must never park as suspended
+     *  (nothing would ever look at its flag again). */
     public async suspend(id: string, instanceId: string, args: { context: IJobContext; nodeRuns: INodeRun[]; waitState: IWaitState }): Promise<boolean> {
         const result = await this._collection().updateOne(
-            { _id: id, claimedBy: instanceId, status: "running" },
+            { _id: id, claimedBy: instanceId, status: "running", cancellationRequested: { $ne: true } },
             {
                 $set: {
                     status: "suspended",
@@ -205,7 +208,17 @@ class JobStore {
             { _id: id, status: { $in: ["pending", "running", "suspended"] } },
             { $set: { cancellationRequested: true, updatedAt: new Date() } },
         );
-        return result.modifiedCount === 1;
+        if (result.matchedCount !== 1) return false;
+        // Pending/suspended jobs have no runner polling the flag — transition
+        // them terminally right away (running jobs cancel between nodes).
+        await this._collection().updateOne(
+            { _id: id, status: { $in: ["pending", "suspended"] } },
+            {
+                $set: { status: "cancelled", endedAt: new Date(), updatedAt: new Date() },
+                $unset: { waitState: "" },
+            },
+        );
+        return true;
     }
 
     public async getById(id: string): Promise<IWorkflowJobRecord | undefined> {

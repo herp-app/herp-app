@@ -1,0 +1,55 @@
+import type { IValues } from "../../../fields/BaseCollection.js";
+import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
+import { WorkflowNodeType } from "../NodeType.js";
+import ContentResolver from "../../../../resolvers/ContentResolver.js";
+
+interface IContentNodeConfig {
+    bundle?: string;
+    entity?: string;
+}
+
+/**
+ * Updates a content record through the ContentResolver with the job's
+ * execution identity (runAs permissions enforced, change events emitted).
+ *
+ * Inputs: `id` (content hid) and `content` (partial values to merge).
+ */
+export class UpdateContentNode extends WorkflowNodeType {
+    public readonly meta: INodeTypeMeta = {
+        id: "workflow/data/update",
+        group: "data",
+        label: "Update data",
+        description: "Update a content record",
+        icon: "edit",
+    };
+
+    public async execute({ config, inputs, context, user }: INodeExecuteArgs): Promise<INodeOutcome> {
+        const { bundle, entity } = config as IContentNodeConfig;
+        if (!bundle || !entity) {
+            throw new Error("Update node requires bundle and entity in its configuration");
+        }
+        const rawId = inputs.id;
+        if (typeof rawId !== "string" || rawId.length === 0) {
+            throw new Error("Update node requires a string `id` input");
+        }
+        const id = rawId;
+        const values = inputs.content;
+        if (!values || typeof values !== "object" || Array.isArray(values)) {
+            throw new Error("Update node requires a `content` object input");
+        }
+
+        // Forward the trigger's ambient tenant so the resolver's cross-tenant
+        // guard applies exactly like on the REST mutation path.
+        const triggerTenant = context.data.trigger.tenant;
+        const content = await ContentResolver.getInstance().updateContent({
+            user, bundle, entity, id,
+            content: values as IValues,
+            tenant: typeof triggerTenant === "string" ? triggerTenant : undefined,
+        });
+        // The resolver's tenant guard refuses silently (returns undefined).
+        if (!content) {
+            throw new Error(`Update of ${id} was refused (not found or foreign tenant)`);
+        }
+        return { outputs: { content } };
+    }
+}

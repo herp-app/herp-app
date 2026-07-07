@@ -4,6 +4,10 @@ import { DebugNode } from "./nodes/DebugNode.js";
 import { ValueNode } from "./nodes/ValueNode.js";
 import { VariablesNode } from "./nodes/VariablesNode.js";
 import { FetchNode } from "./nodes/FetchNode.js";
+import { CreateContentNode } from "./nodes/CreateContentNode.js";
+import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
+import { DeleteContentNode } from "./nodes/DeleteContentNode.js";
+import { NotifyNode } from "./nodes/NotifyNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
@@ -36,6 +40,10 @@ class NodeTypeService {
             new ValueNode(),
             new VariablesNode(),
             new FetchNode(),
+            new CreateContentNode(),
+            new UpdateContentNode(),
+            new DeleteContentNode(),
+            new NotifyNode(),
             new IfNode(),
             new SwitchNode(),
         ]) {

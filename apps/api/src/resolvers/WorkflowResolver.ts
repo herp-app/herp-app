@@ -8,6 +8,8 @@ import SchemaService from "../system/schemas/SchemaService.js";
 import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import WorkflowConfigService from "../system/workflows/WorkflowConfigService.js";
 import WorkflowTriggerService from "../system/workflows/engine/WorkflowTriggerService.js";
+import JobStore from "../system/workflows/engine/JobStore.js";
+import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/types.js";
 import BundleService from "../system/bundles/BundleService.js";
 import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
 import User from "../system/user/User.js";
@@ -97,13 +99,36 @@ class WorkflowResolver {
         return { schema: await populateSchemaWidgets(new WorkflowSchema().getDefinition()) };
     }
 
+    // ── Job administration ─────────────────────────────────────────────
+    // Jobs are runtime state of the admin-only workflow domain: reading
+    // shares the Workflow read permission, cancelling the update permission.
+
+    public async getJobs(user: User, filter?: { workflowHid?: string; status?: JobStatus }, limit?: number): Promise<IListResponse<IWorkflowJobRecord>> {
+        await this._checkConfig(user, "read");
+        const data = await JobStore.getInstance().list({
+            ...(filter?.workflowHid ? { workflowHid: filter.workflowHid } : {}),
+            ...(filter?.status ? { status: filter.status } : {}),
+        }, limit);
+        return { data, length: data.length };
+    }
+
+    public async getJobById(user: User, id: string): Promise<IWorkflowJobRecord | undefined> {
+        await this._checkConfig(user, "read");
+        return JobStore.getInstance().getById(id);
+    }
+
+    public async cancelJob(user: User, id: string): Promise<{ cancelled: boolean }> {
+        await this._checkConfig(user, "update");
+        return { cancelled: await JobStore.getInstance().requestCancel(id) };
+    }
+
     /**
      * Start a workflow via its manual trigger. Gated by a per-workflow
      * execute permission (`Workflow__<bundle>__<name>`, plan decision #5) —
      * separate from the admin-only config permissions, so a role can be
      * allowed to press the button without seeing the configs.
      */
-    public async triggerWorkflow(id: string, data: Record<string, unknown> | undefined, user: User): Promise<{ jobId?: string; dropped: boolean }> {
+    public async triggerWorkflow(id: string, data: Record<string, unknown> | undefined, user: User, tenant?: string): Promise<{ jobId?: string; dropped: boolean }> {
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
         if (!workflow) throw new Error(`Workflow ${id} not found`);
 
@@ -124,6 +149,7 @@ class WorkflowResolver {
             workflow,
             userHid: user._hid.toString(),
             data,
+            tenant,
         });
         return { jobId: job?._id, dropped: job === undefined };
     }

@@ -185,6 +185,10 @@ export default function notificationSystemConfiguration() {
             label: "Notification",
             description: "Per-role notifications surfaced in the notification bell.",
             versionSnapshot: false,
+            // Delivery is per Role, not per tenant — and no create path ever
+            // passed a tenant, so the injected REQUIRED tenant reference made
+            // every notification create fail validation.
+            tenantScoped: false,
             fields: {
                 recipientRole: sysConf.getHid("field", "system", "notificationRecipientRole"),
                 type: sysConf.getHid("field", "system", "notificationType"),

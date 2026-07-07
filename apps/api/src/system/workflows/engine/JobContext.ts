@@ -67,11 +67,18 @@ export class JobContext {
     /** Resolve every {{...}} expression in a node's raw inputs against this
      *  context. Strings that are a single expression keep their raw type
      *  (object/array); mixed text coerces to string — herp-expressions
-     *  semantics. Walks nested objects/arrays. */
+     *  semantics. Walks nested objects/arrays.
+     *
+     *  The result is DEEP-CLONED: single-expression results are otherwise
+     *  live references into the job context, and a node (or anything it
+     *  calls) mutating them would corrupt the immutable nodes.<id> outputs
+     *  and the persisted trace. Context values are JSON-persisted, so the
+     *  structured clone is lossless. */
     public resolveInputs(inputs: Record<string, unknown> | undefined): Record<string, unknown> {
         if (!inputs) return {};
         const resolverContext = this.buildResolverContext();
-        return this._resolveValue(inputs, resolverContext) as Record<string, unknown>;
+        const resolved = this._resolveValue(inputs, resolverContext) as Record<string, unknown>;
+        return structuredClone(resolved);
     }
 
     private _resolveValue(value: unknown, resolverContext: ResolverContext): unknown {

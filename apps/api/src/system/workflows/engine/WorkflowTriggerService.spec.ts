@@ -150,6 +150,21 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
         expect(await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() })).toHaveLength(0);
     });
 
+    it("cancelJob requires the Workflow update permission", async () => {
+        const workflow = await createWorkflow({});
+        emitContentCreate("orders", "Content__trg__orders.99");
+        await settle();
+        const [job] = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
+
+        const user = test.createUser({
+            _hid: ACTOR, type: "content", bundle: "system", entity: "users",
+            email: "nocancel@test.local", roles: [],
+        } as unknown as IUser);
+
+        await expect(WorkflowResolver.getInstance().cancelJob(user, job._id)).rejects.toThrow();
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("pending");
+    });
+
     it("manual trigger creates a pending job carrying the payload", async () => {
         const workflow = await createWorkflow({
             nodes: [

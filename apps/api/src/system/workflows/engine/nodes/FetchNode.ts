@@ -37,7 +37,10 @@ export class FetchNode extends WorkflowNodeType {
             throw new Error("Fetch node requires bundle and entity in its configuration");
         }
 
-        const id = inputs.id !== undefined && inputs.id !== null ? String(inputs.id) : undefined;
+        if (inputs.id !== undefined && inputs.id !== null && typeof inputs.id !== "string") {
+            throw new Error("Fetch node input `id` must be a string");
+        }
+        const id = typeof inputs.id === "string" && inputs.id.length > 0 ? inputs.id : undefined;
         if (mode === "single" && id) {
             const content = await ContentResolver.getInstance().getContentById({ user, bundle, entity, id });
             return { outputs: { content } };
