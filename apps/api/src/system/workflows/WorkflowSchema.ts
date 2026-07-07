@@ -1,0 +1,163 @@
+import type { IValues } from "../fields/BaseCollection.js";
+import type { IWorkflow } from "./Workflow.js";
+import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
+import Schema from "../schemas/Schema.js";
+import Workflow from "./Workflow.js";
+import FieldService from "../fields/FieldService.js";
+import FieldBoolean from "../fields/fields/FieldBoolean.js";
+import FieldNumber from "../fields/fields/FieldNumber.js";
+import FieldString from "../fields/fields/FieldString.js";
+import FieldDocument from "../fields/fields/FieldDocument.js";
+import FieldMultiple from "../fields/fields/FieldMultiple.js";
+import { getFieldInstance } from "../fields/fields/index.js";
+
+const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+
+/**
+ * Schema for workflow configuration documents (`*.workflow.yml`).
+ *
+ * Edges carry control flow only; node inputs read data from the job context
+ * via {{...}} expressions.
+ */
+export default class WorkflowSchema extends Schema {
+
+    constructor() {
+        super("Workflow");
+
+        const sysConf = SystemConfigurationService.getInstance();
+        this.setField("type", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "type")));
+        this.setField("bundle", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "bundle")));
+        const nameDef = FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "name")).getDefinition();
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "workflow" } }));
+        this.setField("label", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "label")));
+        this.setField("description", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "description")));
+
+        // Full tracing: per-node input/output snapshots + live context deltas.
+        this.setField("debug", new FieldBoolean({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "boolean",
+            name: "debug",
+            label: "Debug",
+            description: "Record full traces (per-node data snapshots) for jobs of this workflow",
+            optional: true,
+        }));
+
+        this.setField("concurrency", new FieldDocument({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "document",
+            name: "concurrency",
+            label: "Concurrency",
+            optional: true,
+            fields: {
+                policy: {
+                    type: "field", bundle: BUNDLE, fieldType: "enumeration", name: "policy", label: "Policy",
+                    items: {
+                        parallel: "Parallel",
+                        queue: "Queue (chained)",
+                        cancelRunning: "Cancel running",
+                        drop: "Drop new",
+                    },
+                },
+                key: {
+                    type: "field", bundle: BUNDLE, fieldType: "string", name: "key", label: "Key",
+                    description: "Expression resolving to a scope key (e.g. the triggering content); the policy applies per key",
+                    optional: true,
+                },
+            },
+        }));
+
+        this.setField("timeout", new FieldNumber({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "number",
+            name: "timeout",
+            label: "Timeout",
+            description: "Job timeout in seconds of active execution time (waiting time excluded)",
+            optional: true,
+            options: { min: 1 },
+        }));
+
+        this.setField("runAs", new FieldString({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "string",
+            name: "runAs",
+            label: "Run as",
+            description: "User hid the jobs run as; absent = the triggering user",
+            optional: true,
+        }));
+
+        this.setField("nodes", new FieldMultiple({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "multiple",
+            name: "nodes",
+            label: "Nodes",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: BUNDLE,
+                fieldType: "document",
+                name: "node",
+                label: "Node",
+                fields: {
+                    id: { type: "field", bundle: BUNDLE, fieldType: "string", name: "id", label: "Id" },
+                    nodeType: { type: "field", bundle: BUNDLE, fieldType: "string", name: "nodeType", label: "Node type" },
+                    label: { type: "field", bundle: BUNDLE, fieldType: "string", name: "label", label: "Label", optional: true },
+                    position: {
+                        type: "field", bundle: BUNDLE, fieldType: "document", name: "position", label: "Position", optional: true,
+                        fields: {
+                            x: { type: "field", bundle: BUNDLE, fieldType: "number", name: "x", label: "X" },
+                            y: { type: "field", bundle: BUNDLE, fieldType: "number", name: "y", label: "Y" },
+                        },
+                    },
+                    // Untyped here (runtime placeholder): the real schemas come
+                    // from the referenced node type and are validated by the
+                    // engine/designer, not by this config schema.
+                    config: {
+                        type: "field", bundle: BUNDLE, fieldType: "unknown", name: "config", label: "Configuration",
+                        description: "Design-time settings, validated against the node type's configuration schema",
+                        optional: true,
+                    },
+                    inputs: {
+                        type: "field", bundle: BUNDLE, fieldType: "unknown", name: "inputs", label: "Inputs",
+                        description: "Runtime inputs; values may contain {{...}} expressions against the job context",
+                        optional: true,
+                    },
+                },
+            },
+        }));
+
+        this.setField("edges", new FieldMultiple({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "multiple",
+            name: "edges",
+            label: "Edges",
+            optional: true,
+            items: {
+                type: "field",
+                bundle: BUNDLE,
+                fieldType: "document",
+                name: "edge",
+                label: "Edge",
+                fields: {
+                    from: { type: "field", bundle: BUNDLE, fieldType: "string", name: "from", label: "From" },
+                    fromBranch: {
+                        type: "field", bundle: BUNDLE, fieldType: "string", name: "fromBranch", label: "From branch",
+                        description: "Named output branch of the source node; defaults to \"default\"",
+                        optional: true,
+                    },
+                    to: { type: "field", bundle: BUNDLE, fieldType: "string", name: "to", label: "To" },
+                },
+            },
+        }));
+    }
+
+    build(data: IWorkflow, dataBeforeUpdate?: IValues): Workflow {
+        const fieldsValues = super.build(data, dataBeforeUpdate);
+        return new Workflow(fieldsValues.values as IWorkflow, this);
+    }
+}

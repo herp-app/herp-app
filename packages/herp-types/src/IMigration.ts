@@ -48,6 +48,9 @@ export type MigrationAction =
     // Timeline operations
     | 'ensureTimeline'
     | 'removeTimeline'
+    // Workflow operations
+    | 'ensureWorkflow'
+    | 'removeWorkflow'
     // Free-form
     | 'script'
     // Custom database script (file-based) — runs an external .ts/.js module

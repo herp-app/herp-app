@@ -15,6 +15,7 @@ import MicroserviceSchema from "../microservices/MicroserviceSchema.js";
 import PermissionSchema from "../permissions/PermissionSchema.js";
 import PersonaSchema from "../personas/PersonaSchema.js";
 import ViewSchema from "../views/ViewSchema.js";
+import WorkflowSchema from "../workflows/WorkflowSchema.js";
 import SchemaBase from "./SchemaBase.js";
 
 type SchemaRegistry = {
@@ -24,6 +25,7 @@ type SchemaRegistry = {
     entity?: EntitySchema;
     form?: FormSchema;
     view?: ViewSchema;
+    workflow?: WorkflowSchema;
     layout?: LayoutSchema;
     layoutEmbedded?: LayoutEmbeddedSchema;
     menu?: MenuSchema;
@@ -106,6 +108,9 @@ class SchemaService {
                     break;
                 case "view":
                     this._registry.view = new ViewSchema();
+                    break;
+                case "workflow":
+                    this._registry.workflow = new WorkflowSchema();
                     break;
                 case "form":
                     this._registry.form = new FormSchema();

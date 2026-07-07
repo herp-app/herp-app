@@ -50,6 +50,7 @@ import LayoutEmbeddedSchema from "../system/layout/embedded/LayoutEmbeddedSchema
 import PersonaSchema from "../system/personas/PersonaSchema.js";
 import MicroserviceSchema from "../system/microservices/MicroserviceSchema.js";
 import TimelineSchema from "../system/timelines/TimelineSchema.js";
+import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import FilterSchema from "../system/filters/FilterSchema.js";
 import DashboardSchema from "../system/dashboards/DashboardSchema.js";
 
@@ -200,6 +201,7 @@ const SCHEMAS: Array<{ ctor: SchemaCtor; yamlType: string; schemaName: string; s
     { ctor: PersonaSchema as SchemaCtor, yamlType: "persona", schemaName: "Persona", sourceFile: "apps/api/src/system/personas/PersonaSchema.ts" },
     { ctor: MicroserviceSchema as SchemaCtor, yamlType: "microservice", schemaName: "Microservice", sourceFile: "apps/api/src/system/microservices/MicroserviceSchema.ts" },
     { ctor: TimelineSchema as SchemaCtor, yamlType: "timeline", schemaName: "Timeline", sourceFile: "apps/api/src/system/timelines/TimelineSchema.ts" },
+    { ctor: WorkflowSchema as SchemaCtor, yamlType: "workflow", schemaName: "Workflow", sourceFile: "apps/api/src/system/workflows/WorkflowSchema.ts" },
     { ctor: FilterSchema as SchemaCtor, yamlType: "filter", schemaName: "Filter", sourceFile: "apps/api/src/system/filters/FilterSchema.ts" },
     { ctor: DashboardSchema as SchemaCtor, yamlType: "dashboard", schemaName: "Dashboard", sourceFile: "apps/api/src/system/dashboards/DashboardSchema.ts" },
 ];

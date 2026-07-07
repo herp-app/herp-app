@@ -24,6 +24,7 @@ import { routeSystemLogMessages } from "./systemLogMessages.js";
 import { routeVersions } from "./versions.js";
 import { routeComments } from "./comments.js";
 import { routeTimelines } from "./timelines.js";
+import { routeWorkflows } from "./workflows.js";
 import { routeNotifications } from "./notifications.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
@@ -52,5 +53,6 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeVersions(fastify);
     routeComments(fastify);
     routeTimelines(fastify);
+    routeWorkflows(fastify);
     routeNotifications(fastify);
 }

@@ -16,6 +16,7 @@ import DisplayService from "./system/displays/DisplayService.js";
 import DashboardService from "./system/dashboards/DashboardService.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import CronService from "./system/cron/CronService.js";
+import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
 
 consoleLog(`Running environment ${process.env.NODE_ENV || "dev"}`);
 
@@ -58,6 +59,7 @@ const start = async () => {
     const personas = PersonaService.getInstance().getPersonas();
     const views = ViewService.getInstance().getViews();
     const microservices = MicroserviceService.getInstance().getMicroservices();
+    const workflows = WorkflowConfigService.getInstance().getWorkflows();
 
 
 
@@ -76,6 +78,7 @@ LayoutEmbedded(${layoutEmbedded.length}),
 Views(${views.length}),
 Menus(${menus.length}),
 Personas(${personas.length}),
+Workflows(${workflows.length}),
 Microservices(${microservices.length})`);
 };
 

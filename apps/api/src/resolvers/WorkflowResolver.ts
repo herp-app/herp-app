@@ -1,0 +1,99 @@
+import type { IWorkflow } from "../system/workflows/Workflow.js";
+import type { ISchema } from "../system/schemas/ISchema.js";
+import type { IFilter } from "../system/filters/Filter.js";
+import type { IListResponse } from "../system/utils/query/IQuery.js";
+import FilterService from "../system/filters/FilterService.js";
+import PermissionService from "../system/permissions/PermissionService.js";
+import SchemaService from "../system/schemas/SchemaService.js";
+import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
+import WorkflowConfigService from "../system/workflows/WorkflowConfigService.js";
+import { populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
+import User from "../system/user/User.js";
+
+const WORKFLOW_SCHEMA = "Workflow";
+
+/**
+ * Resolver for workflow configurations: CRUD on workflow documents, gated by
+ * the `Workflow` permission (read/create/update/delete) and persisted via
+ * migration through WorkflowConfigService.
+ *
+ * Job execution (trigger/claim/run) is the engine's concern and gets its own
+ * resolver; this one only owns the config documents.
+ */
+class WorkflowResolver {
+    private static instance: WorkflowResolver;
+
+    private constructor() {
+        const permissionService = PermissionService.getInstance();
+        for (const action of ["read", "create", "update", "delete"] as const) {
+            permissionService.register(permissionService.createPermission({
+                label: `Permission to ${action} a Workflow`,
+                type: "allow",
+                schema: WORKFLOW_SCHEMA,
+                actions: [action],
+            }));
+        }
+    }
+
+    public static getInstance(): WorkflowResolver {
+        if (!WorkflowResolver.instance) {
+            WorkflowResolver.instance = new WorkflowResolver();
+        }
+        return WorkflowResolver.instance;
+    }
+
+    private async _checkConfig(user: User, action: "read" | "create" | "update" | "delete"): Promise<void> {
+        const roles = await user.getRoles();
+        const permission = PermissionService.getInstance().createPermission({
+            label: `Permission to ${action} a Workflow`, type: "allow", schema: WORKFLOW_SCHEMA, actions: [action],
+        });
+        PermissionService.getInstance().checkPermission(permission, roles);
+    }
+
+    public async getWorkflows(user: User, filter?: IFilter<IWorkflow>): Promise<IListResponse<IWorkflow>> {
+        await this._checkConfig(user, "read");
+        const built = filter
+            ? FilterService.getInstance().getFilterSchema(new WorkflowSchema()).build(filter)
+            : undefined;
+        const data = WorkflowConfigService.getInstance().getWorkflows({ filter: built }).data.map(w => w.cloneValues());
+        return { data, length: data.length };
+    }
+
+    public async getWorkflowById(user: User, id: string): Promise<IWorkflow | undefined> {
+        await this._checkConfig(user, "read");
+        return WorkflowConfigService.getInstance().getWorkflowById(id)?.cloneValues();
+    }
+
+    public async createWorkflow(workflow: IWorkflow, user: User, source = "rest-api"): Promise<IWorkflow> {
+        await this._checkConfig(user, "create");
+        const schema = SchemaService.getInstance().getSchema("workflow");
+        const toCreate = schema.build({ ...workflow, type: "workflow", _hid: undefined } as IWorkflow);
+        const created = await WorkflowConfigService.getInstance().createWorkflow(toCreate.values as IWorkflow, source);
+        return created.cloneValues();
+    }
+
+    public async updateWorkflow(id: string, workflow: Partial<IWorkflow>, user: User, source = "rest-api"): Promise<IWorkflow> {
+        await this._checkConfig(user, "update");
+        const existing = WorkflowConfigService.getInstance().getWorkflowById(id);
+        if (!existing) throw new Error(`Workflow ${id} not found`);
+        const schema = SchemaService.getInstance().getSchema("workflow");
+        const toUpdate = schema.build({ ...existing.values, ...workflow } as IWorkflow, existing.values);
+        const updated = await WorkflowConfigService.getInstance().updateWorkflow(id, toUpdate.values as IWorkflow, source);
+        return updated.cloneValues();
+    }
+
+    public async deleteWorkflow(id: string, user: User, source = "rest-api"): Promise<void> {
+        await this._checkConfig(user, "delete");
+        await WorkflowConfigService.getInstance().deleteWorkflow(id, source);
+    }
+
+    /**
+     * The workflow config schema (with widgets populated) so the frontend can
+     * render a create/edit form. Mirrors getTimelineSchema.
+     */
+    public async getWorkflowSchema(_user: User): Promise<{ schema: ISchema }> {
+        return { schema: await populateSchemaWidgets(new WorkflowSchema().getDefinition()) };
+    }
+}
+
+export default WorkflowResolver;

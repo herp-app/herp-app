@@ -44,6 +44,8 @@ import CronService from "./system/cron/CronService.js";
 import IndexService from "./system/utils/indexProvider/IndexService.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
+import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
+import WorkflowResolver from "./resolvers/WorkflowResolver.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -119,6 +121,10 @@ export const bootstrapSystem = async (): Promise<void> => {
     // Timeline host — load configs (read), register permissions.
     await TimelineConfigService.getInstance().init();
     TimelineResolver.getInstance();
+    // Workflow configs — load (read), register permissions. The workflow
+    // engine (jobs/triggers/runner) is a separate concern and wired later.
+    await WorkflowConfigService.getInstance().init();
+    WorkflowResolver.getInstance();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

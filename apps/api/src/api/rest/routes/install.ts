@@ -194,14 +194,6 @@ export function routeInstall(fastify: FastifyInstance) {
                             ]
                         },
                         {
-                            "label" : "Nodes",
-                            "type" : "allow",
-                            "schema" : "Node",
-                            "actions" : [
-                                "read"
-                            ]
-                        },
-                        {
                             "label" : "Form Collaboration",
                             "type" : "allow",
                             "schema" : "FormCollaboration",
@@ -308,7 +300,6 @@ export function routeInstall(fastify: FastifyInstance) {
                                 "delete"
                             ]
                         }
-                        // { id : "workflow::all" },
                     ],
                 };
 

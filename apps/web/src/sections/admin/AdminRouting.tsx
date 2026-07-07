@@ -17,7 +17,6 @@ import ViewsListView from "./designer/views/ViewsListView";
 import MenuDesigner from "./designer/menus/MenuDesigner";
 import LayoutsListView from "./designer/layouts/LayoutsListView";
 import LayoutDesigner from "./designer/layouts/LayoutDesigner";
-import WorkflowDesigner from "./designer/workflows/WorkflowDesigner";
 import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
 import EntityManage from "./entities/EntityManage";
@@ -89,10 +88,6 @@ export default function AdminRouting (props: Props) {
 
         case "workflows":
             return <WorkflowsSection />
-        case "workflowEdit":
-            return <WorkflowDesigner />
-        case "workflowAdd":
-            return <WorkflowDesigner />
 
         case "systemLogMessages":
             return <LogViewer />

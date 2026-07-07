@@ -7,7 +7,6 @@ import View from '../../components/views/View';
 import { useEffect, useState } from 'react';
 import { getTableViewConfigFromSchema } from '../../components/views/ViewUtils';
 import useConfiguration from "../../utils/useConfiguration";
-import { getAdminMenu } from "./adminMenuItems";
 
 
 type Props = {
@@ -24,12 +23,8 @@ const WorkflowsSection= (props: Props) => {
         const columnsByName: Array<string> = ["label", "description", "bundle", ];
         let newConfig = getTableViewConfigFromSchema("workflows", schema.schema, {columnsByName});
         newConfig.filterSchema = {...schema.filterSchema};
-        newConfig.actions = [
-            getAdminMenu("workflowAdd"),
-        ];
-        newConfig.viewType.table.rowActions = [
-            getAdminMenu("workflowEdit"),
-        ];
+        // Designer entry points removed with the legacy workflow designer;
+        // the Phase 3 rebuild reintroduces add/edit against the new model.
         setConfiguration(newConfig);
     }, [schema]);
 

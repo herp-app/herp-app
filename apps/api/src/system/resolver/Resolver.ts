@@ -23,6 +23,9 @@ import type { ILayoutEmbedded } from "../layout/embedded/LayoutEmbedded.js";
 import type View from "../views/View.js";
 import type ViewSchema from "../views/ViewSchema.js";
 import type { IView } from "../views/View.js";
+import type Workflow from "../workflows/Workflow.js";
+import type WorkflowSchema from "../workflows/WorkflowSchema.js";
+import type { IWorkflow } from "../workflows/Workflow.js";
 import type Menu from "../menu/Menu.js";
 import type MenuSchema from "../menu/MenuSchema.js";
 import type { IMenu } from "../menu/Menu.js";
@@ -64,6 +67,7 @@ export interface ResolverOutputs {
     "LayoutEmbedded": { value: LayoutEmbedded; schema: LayoutEmbeddedSchema; obj: ILayoutEmbedded; };
     "Form": { value: Form; schema: FormSchema; obj: IForm; };
     "View": { value: View; schema: ViewSchema; obj: IView; };
+    "Workflow": { value: Workflow; schema: WorkflowSchema; obj: IWorkflow; };
     "Microservice": { value: Microservice; schema: MicroserviceSchema; obj: IMicroservice; };
     "BaseCollection": { value: BaseCollection; schema: SchemaBase; obj: IValues; };
     "User": { value: User; schema: SchemaBase; obj: IUser; };
@@ -335,6 +339,12 @@ class ResolverImpl {
                 const v = ViewService.default.getInstance().getViewById(id);
                 if (!v) throw new Error(`Resolver: view ${id} could not be resolved`);
                 return v;
+            }
+            case "workflow": {
+                const WorkflowConfigService = await import("../workflows/WorkflowConfigService.js");
+                const w = WorkflowConfigService.default.getInstance().getWorkflowById(id);
+                if (!w) throw new Error(`Resolver: workflow ${id} could not be resolved`);
+                return w;
             }
             case "microservice": {
                 const MicroserviceService = await import("../microservices/MicroserviceService.js");
