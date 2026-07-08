@@ -11,6 +11,7 @@ import HerpId from '../system/utils/idProvider/IdProvider.js';
 import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
+import FieldAsset from '../system/fields/fields/FieldAsset.js';
 import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
 import FieldMultiple from '../system/fields/fields/FieldMultiple.js';
 import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
@@ -187,6 +188,14 @@ class MongoAdapter implements StorageAdapter {
                         } 
                     }
 
+                    // Asset fields are references into the system assets
+                    // collection — without a mongoose type the value would be
+                    // silently dropped on save.
+                    if (field instanceof FieldAsset) {
+                        fieldDefinition.type = Mongoose.Schema.Types.ObjectId;
+                        fieldDefinition.ref = "system__assets";
+                    }
+
                     if (field instanceof FieldReferenceMultiple) {
                         fieldDefinition = {
                             _objectId: {
@@ -247,7 +256,7 @@ class MongoAdapter implements StorageAdapter {
         eachFieldDeep(schema, (path, fieldName, field) => {
             const promise = new Promise(async (resolve) => {
                 const populateField = async (fieldToCheck, pathToSet) => {
-                    if (fieldToCheck.fieldType === "reference") {
+                    if (fieldToCheck.fieldType === "reference" || fieldToCheck.fieldType === "asset") {
                         output = await this._models.get(collectionName).populate(
                             results, 
                             {
@@ -325,6 +334,14 @@ class MongoAdapter implements StorageAdapter {
 
             // Transform references from _hid format to mongo _id
             if (field.fieldType === "reference") {
+                const id = new HerpId(value);
+                _.set(data, path, this._convertToMongoId(id.toHexString()));
+                return;
+            }
+
+            // Asset fields store references into system__assets — same
+            // hid → ObjectId conversion as plain references.
+            if (field.fieldType === "asset") {
                 const id = new HerpId(value);
                 _.set(data, path, this._convertToMongoId(id.toHexString()));
                 return;
