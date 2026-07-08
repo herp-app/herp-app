@@ -111,6 +111,26 @@ export default class HerpRestApi {
         return result;
     }
 
+    /**
+     * Fetch raw binary bytes from an endpoint (e.g. asset blobs / previews).
+     * Unlike {@link get} the response is returned as a Buffer with its content
+     * type rather than parsed JSON, and it is never cached.
+     */
+    public async getBinary(path: string): Promise<{ data: Buffer; contentType?: string }> {
+        const result = await axios.get<ArrayBuffer>(this._uri + path, {
+            responseType: "arraybuffer",
+            headers: {
+                Authorization: this._apiSignature("get", this._config.routePrefix + path),
+            },
+        });
+
+        const contentType = result.headers["content-type"];
+        return {
+            data: Buffer.from(result.data),
+            contentType: typeof contentType === "string" ? contentType : undefined,
+        };
+    }
+
     public async post<T>(path: string, content: any, options?: RestOptions) {
         this._cache.flushAll();
         const result = await axios.post<T>(this._uri + path, content, {
