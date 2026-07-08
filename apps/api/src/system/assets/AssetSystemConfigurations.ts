@@ -25,16 +25,22 @@ export default function assetSystemConfiguration() {
 
     const sysConf = SystemConfigurationService.getInstance();
 
-    // assetType — hid of the AssetType configuration this file instantiates
+    // assetType — reference to the AssetType configuration this file
+    // instantiates. A real reference (config types resolve like Menu/Entity
+    // references do): filter forms get the picker with labels, displays
+    // render the type label instead of a raw hid.
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__string.6b0000000000000000000101",
+            _hid: "Field__reference.6b0000000000000000000101",
             type: "field",
             bundle: SYSTEM_BUNDLE,
             name: "assetAssetType",
-            fieldType: "string",
+            fieldType: "reference",
             label: "Asset type",
-            description: "Hid of the AssetType configuration this file belongs to.",
+            description: "The AssetType configuration this file belongs to.",
+            reference: {
+                type: "AssetType",
+            },
         },
         protectedFields: [],
     });
@@ -131,6 +137,29 @@ export default function assetSystemConfiguration() {
         protectedFields: [],
     });
 
+    // Detail display for the asset sidebar/admin browser. No layouts = all
+    // fields render in schema order; override/extend via a yml display with
+    // the SAME _hid (or through the display designer) — the sidebar only
+    // knows the hid.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Display.6b0000000000000000000130",
+            type: "display",
+            bundle: SYSTEM_BUNDLE,
+            name: "assetDetail",
+            label: "Asset detail",
+            description: "Meta information of an asset, rendered in the asset browser sidebar.",
+            entity: "Entity.6b0000000000000000000110",
+            defaultFieldDesign: "boxWhenLabeled",
+        },
+        protectedFields: [
+            "type",
+            "bundle",
+            "name",
+            "entity",
+        ],
+    });
+
     // Asset entity — one record per stored file
     sysConf.setConfiguration({
         configuration: {
@@ -146,6 +175,12 @@ export default function assetSystemConfiguration() {
                 blob: sysConf.getHid("field", "system", "assetBlob"),
                 meta: sysConf.getHid("field", "system", "assetMeta"),
                 preview: sysConf.getHid("field", "system", "assetPreview"),
+            },
+            // Full-text search over filename + meta (service-delivered data
+            // like OCR text lands in meta and becomes findable through the
+            // asset browser's search box).
+            search: {
+                enabled: true,
             },
         },
         protectedFields: [

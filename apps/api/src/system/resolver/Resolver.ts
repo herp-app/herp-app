@@ -386,6 +386,12 @@ class ResolverImpl {
                 if (!d) throw new Error(`Resolver: dashboard ${id} could not be resolved`);
                 return d;
             }
+            case "assettype": {
+                const AssetTypeService = await import("../assetTypes/AssetTypeService.js");
+                const a = AssetTypeService.default.getInstance().getAssetTypeById(id);
+                if (!a) throw new Error(`Resolver: assetType ${id} could not be resolved`);
+                return a;
+            }
             case "persona": {
                 const PersonaService = await import("../personas/PersonaService.js");
                 const p = PersonaService.default.getInstance().getPersonaById(id);
