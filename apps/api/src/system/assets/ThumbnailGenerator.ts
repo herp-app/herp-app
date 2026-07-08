@@ -89,7 +89,6 @@ class ThumbnailGenerator {
             data: new Uint8Array(data),
             useSystemFonts: true,
             disableFontFace: true,
-            isEvalSupported: false,
         });
         const document = await loadingTask.promise;
 
@@ -106,9 +105,9 @@ class ThumbnailGenerator {
             context.fillRect(0, 0, canvas.width, canvas.height);
 
             await page.render({
-                canvasContext: context as unknown as CanvasRenderingContext2D,
+                canvasContext: context,
                 viewport,
-            } as Parameters<typeof page.render>[0]).promise;
+            } as unknown as Parameters<typeof page.render>[0]).promise;
 
             return canvas.toBuffer("image/png");
         } finally {

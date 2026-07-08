@@ -4,6 +4,8 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import FieldService from "../fields/FieldService.js";
 import Schema from "../schemas/Schema.js";
 import AssetType from "./AssetType.js";
+import type { IField as IFieldBase } from "herp-types";
+import type Field from "../fields/Field.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import { getFieldInstance } from "../fields/fields/index.js";
 
@@ -21,8 +23,8 @@ export default class AssetTypeSchema extends Schema {
 
         this.setField("type", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "type")));
         this.setField("bundle", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "bundle")));
-        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition();
-        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "assetType" } }));
+        const nameDef = FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "name")).getDefinition() as IFieldBase;
+        this.setField("name", getFieldInstance({ ...nameDef, options: { ...nameDef.options, prefix: "assetType" } } as never) as unknown as Field);
         this.setField("label", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(SystemConfigurationService.getInstance().getHid("field", "system", "description")));
 

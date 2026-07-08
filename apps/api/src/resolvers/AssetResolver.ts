@@ -13,6 +13,7 @@ import ContentResolver from "./ContentResolver.js";
 import DataError from "../system/systemLogMessages/DataError.js";
 import FieldService from "../system/fields/FieldService.js";
 import PermissionService from "../system/permissions/PermissionService.js";
+import type Field from "../system/fields/Field.js";
 import Schema from "../system/schemas/Schema.js";
 import User from "../system/user/User.js";
 import { getFieldInstance } from "../system/fields/fields/index.js";
@@ -337,7 +338,7 @@ class AssetResolver {
                 const field = FieldService.getInstance().getFieldById(definition);
                 if (field) schema.setField(name, field);
             } else if (definition && typeof definition === "object") {
-                schema.setField(name, getFieldInstance(definition as IField));
+                schema.setField(name, getFieldInstance(definition as IField) as unknown as Field);
             }
         }
         // Throws a readable validation error on mismatch.

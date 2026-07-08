@@ -32,7 +32,7 @@ export interface IFieldAsset extends OverrideKeys<IFieldAssetBase, {
  * `items: asset`, like every other repeated field type.
  */
 export default class FieldAsset extends Field {
-    static fieldType: IFieldAsset["fieldType"] = 'asset';
+    static fieldType: IFieldAssetBase["fieldType"] = 'asset';
     static fieldInformation = { label: "Asset", description: "A file of a given asset type" };
 
     public readonly storageType = StorageTypes.Reference;

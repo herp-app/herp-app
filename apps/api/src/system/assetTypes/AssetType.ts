@@ -35,9 +35,9 @@ export default class AssetType extends BaseCollection {
         super(values, schema);
 
         this.bundle = String(this.values.bundle ?? "") as Hid<"Bundle">;
-        this.name = this.values.name;
-        this.label = this.values.label;
-        this.description = this.values.description ?? "";
+        this.name = String(this.values.name);
+        this.label = String(this.values.label);
+        this.description = String(this.values.description ?? "");
         this.allowed = (this.values.allowed ?? { extensions: [] }) as IAssetTypeAllowed;
         this.viewer = this.values.viewer as IAssetViewer | undefined;
     }

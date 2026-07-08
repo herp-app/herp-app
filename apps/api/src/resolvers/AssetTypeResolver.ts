@@ -143,7 +143,7 @@ class AssetTypeResolver {
 
     public async removeAssetType(id: string, user: User, source: string = 'system'): Promise<void> {
         const roles = await user.getRoles();
-        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles);
+        PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, {});
         await AssetTypeService.getInstance().removeAssetType(id, source);
     }
 

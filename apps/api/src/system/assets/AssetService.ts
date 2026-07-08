@@ -10,6 +10,7 @@ import type { IValues } from "../fields/BaseCollection.js";
 import BlobService from "../blobs/BlobService.js";
 import ContentService from "../content/ContentService.js";
 import CronService from "../cron/CronService.js";
+import type { IFilter } from "../filters/Filter.js";
 import FilterService from "../filters/FilterService.js";
 import AssetTypeService from "../assetTypes/AssetTypeService.js";
 import VersionSnapshotService from "../versions/VersionSnapshotService.js";
@@ -227,7 +228,7 @@ class AssetService {
     /** Page through a content collection without tripping the unlimited-query path. */
     private async *_iterateContent(bundle: string, entity: string, filterFields: IValues): AsyncIterable<IValues> {
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
-        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: filterFields });
+        const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: filterFields } as unknown as IFilter);
         let skip = 0;
         while (true) {
             const page = await ContentService.getInstance().get(bundle, entity, {
