@@ -183,6 +183,29 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                     wrapper: { ...wrapperField },
                 },
             } as IFieldDocument,
+            // Version history of the rendered record (entity-agnostic; download
+            // of previous file bytes when the record carries a blob).
+            versions: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementVersions", label: "Versions",
+                fields: {
+                    title: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "title", label: "Title",
+                    } as IFieldString,
+                },
+            } as IFieldDocument,
+            // "Used in" list of the rendered record (generic usage lookup).
+            usages: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementUsages", label: "Used in",
+                fields: {
+                    title: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "title", label: "Title",
+                    } as IFieldString,
+                },
+            } as IFieldDocument,
         },
     };
 }

@@ -84,6 +84,20 @@ async function sendBlob(request: FastifyRequest<{ Params: { id: string } }>, rep
     return reply.send(stream);
 }
 
+/** Stream a previous version's file bytes as an attachment (download). */
+async function sendVersionBlob(request: FastifyRequest<{ Params: { id: string; versionId: string } }>, reply: FastifyReply): Promise<FastifyReply> {
+    const { stream, blob, filename } = await AssetResolver.getInstance().getVersionBlobStream({
+        user: request.User,
+        id: request.params.id,
+        versionId: request.params.versionId,
+        tenant: request.tenant,
+    });
+    reply.header("content-type", blob.mimeType || "application/octet-stream");
+    reply.header("content-disposition", `attachment; filename="${encodeURIComponent(filename)}"`);
+    // See sendBlob: return the reply after send() so the stream isn't truncated.
+    return reply.send(stream);
+}
+
 
 export function routeAssets(fastify: FastifyInstance) {
 
@@ -208,6 +222,41 @@ export function routeAssets(fastify: FastifyInstance) {
             }
             reply.header("content-type", preview.mimeType);
             return reply.status(200).send(preview.stream);
+        }
+    });
+
+
+    // Stream a previous version's file bytes (download). Gated by Asset read on
+    // the current asset; accepted by the media cookie so anchor downloads work.
+    fastify.route<{ Params: { id: string; versionId: string } }>({
+        method: 'GET',
+        url: '/api/assets/:id/versions/:versionId/blob',
+        schema: {
+            description: "Download the file bytes as they were at a specific version",
+            tags: ['assets'],
+            security: [
+                {
+                    "Authorization": []
+                }
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: "string" },
+                    versionId: { type: "string" }
+                },
+                additionalProperties: false
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                return await sendVersionBlob(request, reply);
+            } catch (error) {
+                if (error instanceof BlobNotFoundError) {
+                    return reply.status(404).send({ message: "Blob not found" });
+                }
+                throw error;
+            }
         }
     });
 

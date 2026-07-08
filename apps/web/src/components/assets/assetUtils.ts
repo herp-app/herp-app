@@ -13,6 +13,11 @@ export function assetPreviewUrl(hid: string): string {
     return `${Config.backend_uri}/assets/${hid}/preview`;
 }
 
+/** Stream URL of the file bytes as they were at a specific version. */
+export function assetVersionBlobUrl(hid: string, versionHid: string): string {
+    return `${Config.backend_uri}/assets/${hid}/versions/${versionHid}/blob`;
+}
+
 /** Widget-configurable tile size (asset widget `configuration.size`). */
 export type AssetTileSize = "s" | "m" | "l" | "xl";
 

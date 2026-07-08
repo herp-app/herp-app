@@ -16,6 +16,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import type Field from "../system/fields/Field.js";
 import Schema from "../system/schemas/Schema.js";
 import User from "../system/user/User.js";
+import VersionService from "../system/versions/VersionService.js";
 import { getFieldInstance } from "../system/fields/fields/index.js";
 
 const ASSET_BUNDLE = "system";
@@ -143,6 +144,31 @@ class AssetResolver {
         const stat = await BlobService.getInstance().stat(blob.key);
         const stream = await BlobService.getInstance().getStream(blob.key, args.range);
         return { stream, blob, filename: String(asset.filename ?? "file"), stat };
+    }
+
+    /**
+     * Stream the file bytes as they were at a specific version. Gated by Asset
+     * `read` on the current asset (via getById) — whoever may read the asset may
+     * download its history; no separate version permission is required. The blob
+     * key is taken from the reconstructed point-in-time state (each version = a
+     * content-addressed blob, so the bytes are still present in the store).
+     */
+    public async getVersionBlobStream(args: { user: User; id: string; versionId: string; range?: IBlobRange; tenant?: string }): Promise<{
+        stream: Readable;
+        blob: IAssetBlob;
+        filename: string;
+        stat: IBlobStat;
+    }> {
+        const asset = await this.getById(args);
+        const reconstructed = await VersionService.getInstance().reconstruct(args.id, args.versionId);
+        const blob = reconstructed?.blob as IAssetBlob | undefined;
+        if (!blob?.key) {
+            throw new DataError({ message: `Version ${args.versionId} of asset ${args.id} has no stored file`, readableOnUi: true, variant: "warning" });
+        }
+        const stat = await BlobService.getInstance().stat(blob.key);
+        const stream = await BlobService.getInstance().getStream(blob.key, args.range);
+        const filename = String(reconstructed?.filename ?? asset.filename ?? "file");
+        return { stream, blob, filename, stat };
     }
 
 

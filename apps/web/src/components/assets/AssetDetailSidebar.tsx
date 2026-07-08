@@ -1,5 +1,5 @@
 import type { IValues } from "herp-types";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
     Box, Button, Chip, Dialog, DialogActions, DialogContent, DialogTitle,
     Divider, IconButton, LinearProgress, Tooltip, Typography,
@@ -7,25 +7,16 @@ import {
 import CloseIcon from "@mui/icons-material/Close";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import DownloadOutlinedIcon from "@mui/icons-material/DownloadOutlined";
-import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import SwapHorizIcon from "@mui/icons-material/SwapHoriz";
 import T, { useT } from "../translation/Translation";
 import useConfiguration from "../../utils/useConfiguration";
-import { getHid, getLabel } from "../../utils/helper";
-import useTabNavigate from "../../app/tabs/useTabNavigate";
 import DisplayLoader from "../displays/DisplayLoader";
 import AssetThumb from "./AssetThumb";
 import AssetViewer from "./AssetViewer";
+import UsageList from "../usages/UsageList";
 import {
     ASSET_DETAIL_DISPLAY_HID, assetBlobUrl, deleteAsset, extensionOf, fileTypeColor, replaceAssetFile,
 } from "./assetUtils";
-
-interface IUsageGroup extends IValues {
-    entityLabel: string;
-    fieldLabel: string;
-    contents: IValues[];
-    total: number;
-}
 
 export interface AssetDetailSidebarProps {
     /** Asset hid — the sidebar loads the record itself (stays fresh). */
@@ -45,7 +36,6 @@ export interface AssetDetailSidebarProps {
  */
 function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDetailSidebarProps) {
     const t = useT();
-    const { goToContent } = useTabNavigate();
     const replaceInputRef = useRef<HTMLInputElement>(null);
     const [replaceProgress, setReplaceProgress] = useState<number | undefined>(undefined);
     const [actionError, setActionError] = useState<string | undefined>(undefined);
@@ -53,13 +43,15 @@ function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDe
     const [viewerOpen, setViewerOpen] = useState(false);
 
     const { data: asset, refetch } = useConfiguration<IValues>(`/content/system/assets/${assetHid}`, { staleTime: 0 });
-    const { data: usages } = useConfiguration<{ data: IUsageGroup[]; length: number }>(`/usages/${assetHid}`, { staleTime: 1000 * 30 });
+    // Fetched again by UsageList (react-query dedupes by the shared key); kept
+    // here only for the delete-warning count.
+    const { data: usages } = useConfiguration<{ data: unknown[]; length: number }>(`/usages/${assetHid}`, { staleTime: 1000 * 30 });
 
     const filename = String(asset?.filename ?? "");
     const extension = extensionOf(filename);
     const blob = asset?.blob as { size?: number; mimeType?: string } | undefined;
 
-    const usageGroups = useMemo(() => usages?.data ?? [], [usages]);
+    const usageCount = usages?.data?.length ?? 0;
 
     const download = () => {
         const anchor = window.document.createElement("a");
@@ -137,28 +129,7 @@ function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDe
             <Divider />
 
             <Typography variant="subtitle2"><T>Used in</T></Typography>
-            {usageGroups.length === 0 && (
-                <Typography variant="caption" color="text.secondary"><T>No usages found</T></Typography>
-            )}
-            {usageGroups.map((group) => (
-                <Box key={`${group.entityLabel}-${group.fieldLabel}`} sx={{ display: "flex", flexDirection: "column", gap: 0.5 }}>
-                    <Typography variant="caption" color="text.secondary">
-                        {group.entityLabel} · {group.fieldLabel}{group.total > group.contents.length ? ` (${group.contents.length}/${group.total})` : ""}
-                    </Typography>
-                    <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5 }}>
-                        {group.contents.map((content) => (
-                            <Chip
-                                key={getHid(content)}
-                                size="small"
-                                variant="outlined"
-                                icon={<OpenInNewIcon />}
-                                label={getLabel(content)}
-                                onClick={() => { void goToContent(getHid(content)); }}
-                            />
-                        ))}
-                    </Box>
-                </Box>
-            ))}
+            <UsageList contentHid={assetHid} />
 
             <input
                 ref={replaceInputRef}
@@ -175,7 +146,7 @@ function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDe
                 <DialogTitle><T>Delete asset</T></DialogTitle>
                 <DialogContent>
                     <Typography variant="body2">
-                        {t("Delete")} „{filename}"? {usageGroups.length > 0 ? t("This asset is still used — links will break.") : ""}
+                        {t("Delete")} „{filename}"? {usageCount > 0 ? t("This asset is still used — links will break.") : ""}
                     </Typography>
                 </DialogContent>
                 <DialogActions>

@@ -42,6 +42,7 @@ export function pluginAuth(fastify: FastifyInstance) {
       const mediaAuthenticationList: Array<RegExp> = [
         /^\/api\/assets\/[^/]+\/blob$/,
         /^\/api\/assets\/[^/]+\/preview$/,
+        /^\/api\/assets\/[^/]+\/versions\/[^/]+\/blob$/,
       ];
       if (request.method === "GET" || request.method === "HEAD") {
         for (const matcher of mediaAuthenticationList) {
