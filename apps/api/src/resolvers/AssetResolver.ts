@@ -236,7 +236,7 @@ class AssetResolver {
 
         const blob = await AssetService.getInstance().storeBlob(assetType, filename, mimeType, data);
 
-        return ContentResolver.getInstance().updateContent({
+        const updated = await ContentResolver.getInstance().updateContent({
             user,
             bundle: ASSET_BUNDLE,
             entity: ASSET_ENTITY,
@@ -244,6 +244,12 @@ class AssetResolver {
             content: { filename, blob } as unknown as Partial<IContent>,
             tenant,
         });
+
+        // The cached core thumbnail still shows the OLD content — drop it so
+        // the next preview request regenerates from the new bytes.
+        await ThumbnailService.getInstance().remove(id).catch(() => undefined);
+
+        return updated;
     }
 
 
