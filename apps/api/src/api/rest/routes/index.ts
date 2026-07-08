@@ -30,6 +30,7 @@ import { routeTimelines } from "./timelines.js";
 import { routeNotifications } from "./notifications.js";
 import { routeAssetTypes } from "./assetTypes.js";
 import { routeAssets } from "./assets.js";
+import { routeUsages } from "./usages.js";
 
 export function registerRoutes(fastify: FastifyInstance) {
     routeHealth(fastify);
@@ -53,6 +54,7 @@ export function registerRoutes(fastify: FastifyInstance) {
     routeDashboards(fastify);
     routeAssetTypes(fastify);
     routeAssets(fastify);
+    routeUsages(fastify);
     routeViews(fastify);
     routeFormsCollaboration(fastify);
     routeWorkflows(fastify);
