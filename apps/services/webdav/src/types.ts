@@ -1,0 +1,143 @@
+/**
+ * Configuration and wire types of the WebDAV service. Everything lives in
+ * the service — the herp API stays untouched: the service resolves its
+ * mount trees against the EXISTING generic content/asset endpoints, signed
+ * per request with the end user's api key.
+ */
+
+// ── Mount configuration (config.json → service.service.mounts) ──────────
+
+/**
+ * One node of a mount tree. The discriminator is which key is set:
+ *
+ * - `asset`     — asset field of the current RECORD; one structural folder
+ *                 (named by `label`, default the field name) holding the
+ *                 linked Asset files.
+ * - `reference` — reference field of the current RECORD; every referenced
+ *                 record becomes a sub-folder.
+ * - `entity`    — an entity LIST: one folder (named `label`/`name`)
+ *                 containing a folder per record matching `filter`.
+ * - none        — a STATIC folder (no db query): just `name`/`label` and
+ *                 `children` of further static/entity nodes.
+ *
+ * Static and entity nodes may only appear outside record levels (mount
+ * root / inside static folders); asset and reference nodes only below a
+ * record.
+ */
+export interface IMountChild {
+    /** Static/entity nodes: technical name (stable path fallback). */
+    name?: string;
+    /**
+     * Loop node: expands its `children` once per list item at config load —
+     * the node itself creates NO folder. Inside the template
+     * `{{context(list:/item)}}` is the current string item; object items
+     * expose their properties (`{{context(list:/code)}}`). Runtime
+     * expressions (`record:`, `currentUser:`) pass through untouched.
+     */
+    list?: Array<string | Record<string, unknown>>;
+    /**
+     * Folder name. Reference levels resolve it per referenced record —
+     * `{{context(record:/path)}}` reads the record, `{{index}}` is the
+     * 1-based list position. All other kinds use it as a fixed name.
+     */
+    label?: string;
+
+    // — entity list —
+    /** Entity as "<bundle>__<entity>" or { bundle, entity }. */
+    entity?: string | { bundle: string; entity: string };
+    /** Optional mingo filter (same shape as the content list endpoints). */
+    filter?: Record<string, unknown>;
+    /** Folder-name template per record of this list. */
+    recordLabel?: string;
+    /** Listing cap for THIS list; overrides inherited/global values. */
+    listLimit?: number;
+
+    // — reference level —
+    reference?: string;
+
+    // — embedded-items level —
+    /**
+     * Field name of a `FieldMultiple(items: document|block)` on the current
+     * record: every embedded element becomes a sub-folder. `label` resolves
+     * per element (`{{context(record:/path)}}` reads the element,
+     * `{{index}}` is its 1-based position; default is the position).
+     * `children` descend into the element (asset/reference/items levels).
+     */
+    items?: string;
+
+    // — asset level —
+    asset?: string;
+    /** AssetType hid enforced on `PUT` of new files. */
+    assetType?: string;
+    /** FieldMultiple(items: asset) ⇒ true (default). A single FieldAsset
+     *  (one file) ⇒ false. */
+    multiple?: boolean;
+
+    children?: Array<IMountChild>;
+}
+
+/**
+ * A mount is the same node shape with a required unique `name`. With
+ * `entity` set it lists records directly (flat form); without it acts as
+ * a static folder over its `children`.
+ */
+export interface IMountConfig extends IMountChild {
+    name: string;
+}
+
+/** Service-specific configuration block (config.json → service.service). */
+export interface IWebdavServiceConfig {
+    id: string;
+    /** Cap of one folder listing (WebDAV has no paging). Default 200. */
+    listLimit?: number;
+    mounts?: Array<IMountConfig>;
+}
+
+// ── Auth / connection ────────────────────────────────────────────────────
+
+/** Credentials of the END USER, parsed from HTTP Basic auth. The password
+ *  is the app password minted in herp ("<apiKeyId>.<secret>", the id being
+ *  the 24-hex UserApiKeys record id); the username is informational. */
+export interface IPrincipalCredentials {
+    keyId: string;
+    secret: string;
+}
+
+/** Connection block of the herp API (config.json → service.connection). */
+export interface IApiConnection {
+    host: string;
+    port: number;
+    routePrefix?: string;
+}
+
+// ── Virtual filesystem nodes ─────────────────────────────────────────────
+
+/** One node of the virtual filesystem, shaped for a PROPFIND response. */
+export interface IWebdavEntry {
+    /** Path segment (already sanitized / suffixed). */
+    name: string;
+    collection: boolean;
+    size?: number;
+    mimeType?: string;
+    /** Strong etag (blob checksum) — files only. */
+    etag?: string;
+    mtime?: string;
+    ctime?: string;
+    /** Backing Asset content hid — files only. */
+    assetHid?: string;
+}
+
+export interface IResolveResult {
+    node: IWebdavEntry;
+    /** Present when resolved with depth 1 and the node is a collection. */
+    children?: Array<IWebdavEntry>;
+    /** True when the child listing was capped at the list limit. */
+    truncated?: boolean;
+}
+
+export interface IPutResult {
+    created: boolean;
+    assetHid: string;
+    etag?: string;
+    size?: number;
+}
