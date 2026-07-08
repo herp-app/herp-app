@@ -32,6 +32,15 @@ class FilterFormSchema extends Schema {
                 return;
             }
 
+            // keyValue filtering is not supported (FilterSchema skips these
+            // fields the same way) — offering them in the form would only
+            // produce conditions the validation rejects. Also avoids
+            // rebuilding keyValue defs whose inline `items` are no
+            // registered fields (e.g. the asset `meta` store).
+            if (field.fieldType === "keyValue") {
+                return;
+            }
+
             let fieldFilters = getFiltersForField(
                 {
                     ...field,

@@ -41,6 +41,11 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
     declare public readonly options: IFieldKeyValue["options"];
 
     private _itemsSchema: Schema;
+    /** Whether `items` was configured as a registered-field hid (string) —
+     *  getDefinition must round-trip the same shape: an inline items object
+     *  is no registered field, so serialising it as a hid would break every
+     *  consumer that rebuilds the field from its definition. */
+    private _itemsByReference: boolean;
     private _protectedIndexes: {
         [keys: number]: Array<FieldPosition>;
     } = {};
@@ -70,6 +75,7 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
             FieldKeyValue.schema,
         );
 
+        this._itemsByReference = field.items !== undefined && typeof field.items === 'string';
         try {
             if (field.items !== undefined && typeof field.items  === 'string') {
                 this._itemsSchema = new Schema("Field__" + FieldKeyValue.fieldType + "__items", { generateHid: false }).setField("items", getFieldServiceInstance().getFieldById(field.items));
@@ -252,7 +258,9 @@ export default class FieldKeyValue extends Field implements IFieldWithSubFields 
             ...super.getDefinition(),
             fieldType: FieldKeyValue.fieldType,
             defaultValue: this.defaultValue,
-            items: this._itemsSchema.getDefinition().items._hid.toString(),
+            items: this._itemsByReference
+                ? this._itemsSchema.getDefinition().items._hid.toString()
+                : this._itemsSchema.getDefinition().items,
         };
     }
 
