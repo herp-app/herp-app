@@ -1042,3 +1042,180 @@ describe("currentUser filter resolution", () => {
         expect(state.infoCalls).toBe(0);
     });
 });
+
+// ── Concurrency, fast extension rejection, temp-file swallow ──────────────
+
+const ORDER_C = "Content__his__order.0000000000000000000c0001";
+const POSITION_C = "Content__his__position.0000000000000000000c00a1";
+
+interface IConcurrencyState {
+    order: Record<string, unknown>;
+    position: Record<string, unknown>;
+    /** Every POST /api/assets (upload) — its filename. */
+    uploads: Array<string>;
+    /** Sequential id source for created assets. */
+    seq: number;
+    /** How often GET /api/asset-types/:hid was hit (cache check). */
+    assetTypeCalls: number;
+}
+
+/** Mock whose content read-modify-write has a real await gap, so a lost
+ *  update WOULD occur without serialisation — the mutex regression guard. */
+function buildConcurrencyApi(state: IConcurrencyState): FastifyInstance {
+    const app = Fastify({ logger: false });
+
+    const gap = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 8));
+
+    app.get("/api/content/his/order", (_request, reply) => reply.send({ data: [state.order], length: 1 }));
+    app.get<{ Params: { id: string } }>("/api/content/his/position/:id", async (request, reply) => {
+        if (request.params.id !== POSITION_C) return reply.status(404).send({ message: "not found" });
+        return reply.send(state.position);
+    });
+    app.get<{ Params: { id: string } }>("/api/content/:bundle/:entity/:id", async (request, reply) => {
+        // Widen the read→write window so an unserialised writer would clobber.
+        await gap();
+        return reply.send(state.position);
+    });
+    app.put<{ Params: { id: string } }>("/api/content/:bundle/:entity/:id", async (request, reply) => {
+        await gap();
+        Object.assign(state.position, request.body as Record<string, unknown>);
+        return reply.send(state.position);
+    });
+
+    app.get<{ Params: { hid: string } }>("/api/assets/:hid", (_request, reply) =>
+        reply.send({ _hid: (_request.params as { hid: string }).hid, filename: "x.pdf", blob: { size: 1, mimeType: "application/pdf", checksum: "aa" } }),
+    );
+    app.get("/api/asset-types/AssetType.print", (_request, reply) => {
+        state.assetTypeCalls += 1;
+        reply.send({ allowed: { extensions: ["pdf", "eps"] } });
+    });
+    app.post("/api/assets", async (request, reply) => {
+        const chunks: Array<Buffer> = [];
+        for await (const chunk of request.raw) chunks.push(chunk as Buffer);
+        const filename = /filename="([^"]+)"/.exec(Buffer.concat(chunks).toString("utf8"))?.[1] ?? "?";
+        state.seq += 1;
+        state.uploads.push(filename);
+        reply.send({ _hid: `Content__system__assets.0000000000000000000c1${String(state.seq).padStart(3, "0")}`, filename, blob: { size: 1, mimeType: "application/pdf", checksum: "bb" } });
+    });
+
+    app.removeAllContentTypeParsers();
+    app.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
+    app.addContentTypeParser("application/json", { parseAs: "string" }, (_request, body, done) => {
+        try {
+            done(null, JSON.parse(body as string));
+        } catch (error) {
+            done(error as Error);
+        }
+    });
+    return app;
+}
+
+const CONCURRENCY_MOUNT: IWebdavServiceConfig = {
+    id: "webdav",
+    mounts: [
+        {
+            name: "production",
+            label: "Production",
+            entity: "his__order",
+            recordLabel: "Order {{context(record:/orderNo)}}",
+            children: [
+                {
+                    reference: "positions",
+                    label: "Pos {{index}}",
+                    children: [{ asset: "printFiles", label: "Druckdateien", assetType: "AssetType.print", multiple: true }],
+                },
+            ],
+        },
+    ],
+};
+
+describe("concurrency, fast extension rejection, temp swallow", () => {
+    let mockApi: FastifyInstance;
+    let dav: FastifyInstance;
+    let state: IConcurrencyState;
+
+    beforeEach(async () => {
+        state = {
+            order: { _hid: ORDER_C, orderNo: "7000", positions: [POSITION_C] },
+            position: { _hid: POSITION_C, printFiles: [] },
+            uploads: [],
+            seq: 0,
+            assetTypeCalls: 0,
+        };
+        mockApi = buildConcurrencyApi(state);
+        await mockApi.listen({ port: 0, host: "127.0.0.1" });
+        const address = mockApi.server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+
+        dav = Fastify({ logger: false });
+        for (const method of ["PROPFIND", "PROPPATCH", "MKCOL", "LOCK"]) dav.addHttpMethod(method, { hasBody: true });
+        for (const method of ["COPY", "MOVE", "UNLOCK"]) dav.addHttpMethod(method);
+
+        const api = new HerpApi({ host: "http://127.0.0.1", port, routePrefix: "/api" });
+        const resolver = new WebdavResolver(api, CONCURRENCY_MOUNT);
+        const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+        await dav.register(async (scope) => {
+            registerDavRoutes(scope, { api, resolver, locks: new LockManager(), log });
+        });
+        await dav.ready();
+    });
+
+    afterEach(async () => {
+        await dav.close();
+        await mockApi.close();
+    });
+
+    const FOLDER = "/dav/Production/Order 7000/Pos 1/Druckdateien";
+
+    it("keeps every link when several files are dropped at once (no lost update)", async () => {
+        const files = ["a.pdf", "b.pdf", "c.pdf", "d.pdf", "e.pdf"];
+        const responses = await Promise.all(
+            files.map((name) =>
+                dav.inject({
+                    method: "PUT",
+                    url: encodeURI(`${FOLDER}/${name}`),
+                    headers: { authorization: AUTH, "content-type": "application/pdf" },
+                    payload: name,
+                }),
+            ),
+        );
+
+        expect(responses.every((r) => r.statusCode === 201)).toBe(true);
+        expect(state.uploads.sort()).toEqual(files);
+        // The decisive check: all five links survived the concurrent writes.
+        expect((state.position.printFiles as Array<string>)).toHaveLength(5);
+    });
+
+    it("rejects a forbidden extension fast, before uploading", async () => {
+        const response = await dav.inject({
+            method: "PUT",
+            url: encodeURI(`${FOLDER}/virus.exe`),
+            headers: { authorization: AUTH, "content-type": "application/octet-stream" },
+            payload: "MZ",
+        });
+        expect(response.statusCode).toBe(403);
+        expect(response.body).toContain("pdf, eps");
+        // No pointless upload happened, and nothing was linked.
+        expect(state.uploads).toHaveLength(0);
+        expect((state.position.printFiles as Array<string>)).toHaveLength(0);
+    });
+
+    it("swallows an editor/download temp file without persisting", async () => {
+        const response = await dav.inject({
+            method: "PUT",
+            url: encodeURI(`${FOLDER}/big.pdf.crdownload`),
+            headers: { authorization: AUTH, "content-type": "application/octet-stream" },
+            payload: "partial",
+        });
+        expect(response.statusCode).toBe(201);
+        expect(state.uploads).toHaveLength(0);
+        expect((state.position.printFiles as Array<string>)).toHaveLength(0);
+    });
+
+    it("caches the asset type — one lookup across many uploads", async () => {
+        for (const name of ["one.pdf", "two.pdf", "three.pdf"]) {
+            await dav.inject({ method: "PUT", url: encodeURI(`${FOLDER}/${name}`), headers: { authorization: AUTH, "content-type": "application/pdf" }, payload: name });
+        }
+        expect(state.assetTypeCalls).toBeLessThanOrEqual(1);
+    });
+});

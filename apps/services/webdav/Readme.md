@@ -186,14 +186,38 @@ A nested tree like the products example above resolves to:
 | `PROPPATCH` | 207, all properties refused (metadata is edited in the web UI). |
 | `LOCK`/`UNLOCK` | Exclusive write locks, in-memory (what Finder/Office need to save). |
 
-OS noise (`.DS_Store`, `._*`, `Thumbs.db`, `desktop.ini`, `~$*`, …) is
-accepted but never persisted; reads answer 404.
+OS noise and editor temp/lock companions (`.DS_Store`, `._*`, `Thumbs.db`,
+`desktop.ini`, `~$*`, `.~lock…#`, `.crdownload`/`.part`/`.download`,
+`.sb-*`, emacs/vim locks + swaps, trailing-`~` backups — see `src/junk.ts`)
+are accepted but never persisted; reads answer 404. Only unambiguous
+temp/lock names are swallowed — a file a user genuinely stored is never
+hidden.
 
 WebDAV clients usually PUT with `application/octet-stream` (or no
 Content-Type at all) — the service derives the real mimeType from the file
 extension in that case (`src/mime.ts`), because the stored type drives
 thumbnail generation (`image/*`, `application/pdf`) and the viewers. A
 specific client-sent type always wins.
+
+**Concurrency.** Field-link writes are serialised per (record, field) via
+an in-process mutex (`src/mutex.ts`): dropping several files into a
+`multiple` folder at once fires parallel PUTs that each read-modify-write
+the same array — without serialisation the last write clobbers the others'
+links (lost update). Guards races within one service instance (the
+deployment model); several instances writing the same field would need
+optimistic concurrency on the API.
+
+**Extension gate.** A forbidden extension is rejected *before* the upload
+streams, with a readable reason listing the allowed extensions (allowed
+list cached 5 min per AssetType). DAV clients surface only an opaque OS
+error, so the real reason lives in the service log (`traceRequests`).
+
+**Known limitation — in-place editing.** Editors that save via
+"write a random temp file, then rename it over the target" are only
+partially supported: the temp companion is swallowed but the following
+rename can't find it. Direct-PUT saving (the common WebDAV path, e.g.
+TextEdit, most image tools) works. Prefer download → edit → re-upload for
+Office-style safe-save workflows.
 
 ## Connecting
 

@@ -52,8 +52,31 @@ describe("junk detection", () => {
         }
     });
 
-    it("keeps real files", () => {
-        for (const name of ["angebot.pdf", "layout.eps", "a~b.txt", "DS_Store.txt"]) {
+    it("flags editor / download temp + lock companions", () => {
+        for (const name of [
+            "layout.psd.crdownload", // Chrome download in progress
+            "print.pdf.part",        // Firefox
+            "big.iso.download",      // Safari
+            ".sb-a1b2c3d4",          // macOS atomic-save temp dir
+            ".#report.odt",          // emacs lock
+            "#draft.txt#",           // emacs auto-save
+            "notes.txt.swp",         // vim swap
+            "chapter.tex~",          // trailing-tilde backup
+        ]) {
+            expect(isJunkName(name)).toBe(true);
+        }
+    });
+
+    it("keeps real files (no over-filtering)", () => {
+        for (const name of [
+            "angebot.pdf",
+            "layout.eps",
+            "a~b.txt",       // tilde in the middle, not trailing
+            "DS_Store.txt",
+            "banner.swf",    // Flash — must NOT match the vim .sw[po] rule
+            "report.partly", // not ".part"
+            "sketch.psd",
+        ]) {
             expect(isJunkName(name)).toBe(false);
         }
     });

@@ -2,6 +2,7 @@ import type { Readable } from "node:stream";
 import { hasExpressions, resolve as resolveExpression } from "herp-expressions";
 import { resolveContextValue, type ContextData } from "herp-context";
 import HerpApi, { ApiError, type ApiRecord } from "./herpApi.js";
+import KeyedMutex from "./mutex.js";
 import { expandListNodes } from "./mountExpansion.js";
 import type {
     IMountChild,
@@ -117,6 +118,9 @@ function nodeKindOf(child: IMountChild): "asset" | "reference" | "items" | "enti
  * on every hop. Records the user must not read simply do not appear.
  */
 const USER_CACHE_TTL_MS = 60_000;
+/** AssetTypes are yml config — they change rarely; cache the allowed
+ *  extensions to pre-validate uploads without a request per PUT. */
+const ASSET_TYPE_CACHE_TTL_MS = 300_000;
 
 export default class WebdavResolver {
     private readonly _api: HerpApi;
@@ -124,6 +128,11 @@ export default class WebdavResolver {
     private readonly _listLimit: number;
     /** currentUser per api key — one info call per principal per minute. */
     private readonly _userCache = new Map<string, { user: ApiRecord; expiresAt: number }>();
+    /** allowed extensions per AssetType hid (lowercase, no dot). */
+    private readonly _assetTypeCache = new Map<string, { extensions: Array<string>; expiresAt: number }>();
+    /** Serialises field-link writes per (record, field) — kills the
+     *  concurrent-upload lost-update race. */
+    private readonly _fieldMutex = new KeyedMutex();
 
     constructor(api: HerpApi, config: IWebdavServiceConfig) {
         this._api = api;
@@ -187,6 +196,11 @@ export default class WebdavResolver {
         if (!folder.assetTypeHid) {
             throw new ApiError(403, `Mount config of "${folder.name}" is missing assetType — uploads are disabled`);
         }
+
+        // Reject a forbidden extension BEFORE streaming the whole file up:
+        // saves a pointless large upload and yields a clear, logged reason
+        // (DAV clients only surface an opaque OS error otherwise).
+        await this._ensureExtensionAllowed(credentials, folder.assetTypeHid, filename);
 
         const created = await this._api.uploadAsset(credentials, folder.assetTypeHid, filename, mimeType, data);
 
@@ -709,6 +723,11 @@ export default class WebdavResolver {
      * the cursor may be stale by the time we write — re-read right before.
      * For embedded elements the asset field lives INSIDE the host record's
      * array field, so the whole array is rewritten on the host.
+     *
+     * Serialised per (record, top-level field): concurrent uploads into the
+     * same asset field (Finder dropping several files at once) would each
+     * read the old array and the last write would clobber the others' links
+     * (lost update). The mutex makes each read see the previous write.
      */
     private async _writeFieldLink(
         credentials: IPrincipalCredentials,
@@ -723,30 +742,38 @@ export default class WebdavResolver {
             }
             const host = parent.embedded.host;
             const recordHid = String(host.record._hid);
-            const fresh = await this._api.getContent(credentials, host.address.bundle, host.address.entity, recordHid);
-            const rawArray = fresh[parent.embedded.fieldName];
-            const array = Array.isArray(rawArray) ? [...(rawArray as Array<unknown>)] : [];
+            const arrayField = parent.embedded.fieldName;
 
-            const index = this._embeddedIndexOf(array, parent);
-            if (index === undefined) {
-                throw new ApiError(409, "The embedded element changed concurrently — reload and retry");
-            }
-            const element = { ...(array[index] as ApiRecord) };
-            element[folder.fieldName] = update(referencedHids(element[folder.fieldName]));
-            array[index] = element;
+            // The whole host array is rewritten — serialise on the array
+            // field, so writes into different elements of it don't clobber.
+            await this._fieldMutex.runExclusive(`${recordHid}:${arrayField}`, async () => {
+                const fresh = await this._api.getContent(credentials, host.address.bundle, host.address.entity, recordHid);
+                const rawArray = fresh[arrayField];
+                const array = Array.isArray(rawArray) ? [...(rawArray as Array<unknown>)] : [];
 
-            await this._api.updateContent(credentials, host.address.bundle, host.address.entity, recordHid, {
-                [parent.embedded.fieldName]: array,
+                const index = this._embeddedIndexOf(array, parent);
+                if (index === undefined) {
+                    throw new ApiError(409, "The embedded element changed concurrently — reload and retry");
+                }
+                const element = { ...(array[index] as ApiRecord) };
+                element[folder.fieldName] = update(referencedHids(element[folder.fieldName]));
+                array[index] = element;
+
+                await this._api.updateContent(credentials, host.address.bundle, host.address.entity, recordHid, {
+                    [arrayField]: array,
+                });
             });
             return;
         }
 
         const { address } = parent;
         const recordHid = String(parent.record._hid);
-        const fresh = await this._api.getContent(credentials, address.bundle, address.entity, recordHid);
-        const current = referencedHids(fresh[folder.fieldName]);
-        await this._api.updateContent(credentials, address.bundle, address.entity, recordHid, {
-            [folder.fieldName]: update(current),
+        await this._fieldMutex.runExclusive(`${recordHid}:${folder.fieldName}`, async () => {
+            const fresh = await this._api.getContent(credentials, address.bundle, address.entity, recordHid);
+            const current = referencedHids(fresh[folder.fieldName]);
+            await this._api.updateContent(credentials, address.bundle, address.entity, recordHid, {
+                [folder.fieldName]: update(current),
+            });
         });
     }
 
@@ -767,24 +794,47 @@ export default class WebdavResolver {
         return index < array.length ? index : undefined;
     }
 
-    /** Rename gate: the target extension must be allowed by the AssetType. */
-    private async _checkExtensionAllowed(credentials: IPrincipalCredentials, asset: ApiRecord, newName: string): Promise<void> {
-        const assetTypeHid = String(asset.assetType ?? "");
-        if (!assetTypeHid) return;
-        let allowed: { extensions?: Array<string> } | undefined;
+    /**
+     * Allowed extensions of an AssetType (lowercase, no dot), cached — or
+     * `undefined` when the type is not readable (user lacks assetType:read;
+     * the API upload gate then stays the sole enforcement) or has no list.
+     */
+    private async _allowedExtensions(credentials: IPrincipalCredentials, assetTypeHid: string): Promise<Array<string> | undefined> {
+        if (!assetTypeHid) return undefined;
+        const cached = this._assetTypeCache.get(assetTypeHid);
+        if (cached && cached.expiresAt > Date.now()) return cached.extensions;
+
+        let extensions: Array<string>;
         try {
             const assetType = await this._api.getAssetType(credentials, assetTypeHid);
-            allowed = assetType.allowed as { extensions?: Array<string> } | undefined;
+            const allowed = assetType.allowed as { extensions?: Array<string> } | undefined;
+            extensions = (allowed?.extensions ?? []).map((extension) => extension.toLowerCase());
         } catch (error) {
-            // The user may lack assetType:read — then the upload gate on the
-            // API stays the only enforcement; do not block the rename here.
             if (!(error instanceof ApiError) || error.status >= 500) throw error;
-            return;
+            return undefined;
         }
-        const extensions = (allowed?.extensions ?? []).map((extension) => extension.toLowerCase());
-        if (extensions.length > 0 && !extensions.includes(extensionOf(newName))) {
-            throw new ApiError(403, `".${extensionOf(newName)}" is not allowed for this asset type (allowed: ${extensions.join(", ")})`);
+        this._assetTypeCache.set(assetTypeHid, { extensions, expiresAt: Date.now() + ASSET_TYPE_CACHE_TTL_MS });
+        return extensions;
+    }
+
+    /** Fail fast (before uploading) when a filename's extension is rejected. */
+    private async _ensureExtensionAllowed(credentials: IPrincipalCredentials, assetTypeHid: string, filename: string): Promise<void> {
+        const extensions = await this._allowedExtensions(credentials, assetTypeHid);
+        if (!extensions || extensions.length === 0) return;
+        const ext = extensionOf(filename);
+        if (!extensions.includes(ext)) {
+            throw new ApiError(
+                403,
+                ext
+                    ? `".${ext}" is not allowed here — this folder accepts: ${extensions.join(", ")}`
+                    : `"${filename}" has no extension — this folder accepts: ${extensions.join(", ")}`,
+            );
         }
+    }
+
+    /** Rename gate: the target extension must be allowed by the AssetType. */
+    private async _checkExtensionAllowed(credentials: IPrincipalCredentials, asset: ApiRecord, newName: string): Promise<void> {
+        await this._ensureExtensionAllowed(credentials, String(asset.assetType ?? ""), newName);
     }
 
     // ── Entry shaping ────────────────────────────────────────────────────
