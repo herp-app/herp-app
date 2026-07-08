@@ -727,6 +727,9 @@ interface IInquiryState {
     uploads: number;
     /** Raw multipart bodies of asset uploads (to assert the file part's content-type). */
     uploadTypes: Array<string>;
+    /** Simulate an asset the principal cannot read (api answers 403). */
+    hiddenAssets: Array<string>;
+    deleted: Array<string>;
 }
 
 function buildInquiryApi(state: IInquiryState): FastifyInstance {
@@ -745,6 +748,10 @@ function buildInquiryApi(state: IInquiryState): FastifyInstance {
         reply.send(state.inquiry);
     });
     app.get<{ Params: { hid: string } }>("/api/assets/:hid", (request, reply) => {
+        if (state.hiddenAssets.includes(request.params.hid)) {
+            reply.status(403).send({ message: "You don't have the permission" });
+            return;
+        }
         request.params.hid === POSITION_IMAGE
             ? reply.send({
                   _hid: POSITION_IMAGE,
@@ -756,15 +763,25 @@ function buildInquiryApi(state: IInquiryState): FastifyInstance {
     app.post("/api/assets", async (request, reply) => {
         const chunks: Array<Buffer> = [];
         for await (const chunk of request.raw) chunks.push(chunk as Buffer);
+        const body = Buffer.concat(chunks).toString("utf8");
         state.uploads += 1;
-        state.uploadTypes.push(Buffer.concat(chunks).toString("utf8"));
+        state.uploadTypes.push(body);
+        // "strip-hid" simulates a permission-filtered create response (the
+        // caller lacks content read on system assets → no _hid comes back).
+        if (body.includes('filename="strip-hid')) {
+            reply.send({ filename: "strip-hid.jpg" });
+            return;
+        }
         reply.send({
             _hid: "Content__system__assets.00000000000000000000f0e2",
             filename: "neu.jpg",
             blob: { size: 3, mimeType: "image/jpeg", checksum: "f0e2bb" },
         });
     });
-    app.delete("/api/assets/:hid", (_request, reply) => reply.send({}));
+    app.delete<{ Params: { hid: string } }>("/api/assets/:hid", (request, reply) => {
+        state.deleted.push(request.params.hid);
+        reply.send({});
+    });
 
     app.removeAllContentTypeParsers();
     app.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
@@ -796,6 +813,8 @@ describe("embedded items levels (multiple + document)", () => {
             updates: [],
             uploads: 0,
             uploadTypes: [],
+            hiddenAssets: [],
+            deleted: [],
         };
         mockApi = buildInquiryApi(state);
         await mockApi.listen({ port: 0, host: "127.0.0.1" });
@@ -882,6 +901,45 @@ describe("embedded items levels (multiple + document)", () => {
         expect(update[0].image).toBe(POSITION_IMAGE);
         expect(update[1].image).toBe("Content__system__assets.00000000000000000000f0e2");
         expect(update[1].title).toBe("Banner");
+    });
+
+    it("never overwrites a single-field link that is merely unreadable", async () => {
+        // The linked asset exists but the api hides it (permission glitch):
+        // the folder LOOKS empty, yet a create-PUT must not orphan the link.
+        state.hiddenAssets.push(POSITION_IMAGE);
+
+        const probe = await dav.inject({
+            method: "PROPFIND",
+            url: encodeURI(`/dav/Inquiries/${INQUIRY_FOLDER}/1 - Türschild/Bild`),
+            headers: { authorization: AUTH, depth: "1" },
+        });
+        expect(probe.body).not.toContain("foto.jpg");
+
+        const response = await dav.inject({
+            method: "PUT",
+            url: encodeURI(`/dav/Inquiries/${INQUIRY_FOLDER}/1 - Türschild/Bild/neu.jpg`),
+            headers: { authorization: AUTH, "content-type": "image/jpeg" },
+            payload: "JPEG",
+        });
+        expect(response.statusCode).toBe(403);
+        expect(response.body).toContain("not readable");
+        // The freshly uploaded asset was rolled back; the field kept its link.
+        expect(state.deleted).toEqual(["Content__system__assets.00000000000000000000f0e2"]);
+        expect(state.updates).toHaveLength(0);
+        expect((state.inquiry.positions as Array<Record<string, unknown>>)[0].image).toBe(POSITION_IMAGE);
+    });
+
+    it("fails loud when the create response is permission-filtered (no _hid)", async () => {
+        const response = await dav.inject({
+            method: "PUT",
+            url: encodeURI(`/dav/Inquiries/${INQUIRY_FOLDER}/2 - Banner/Bild/strip-hid.jpg`),
+            headers: { authorization: AUTH, "content-type": "image/jpeg" },
+            payload: "JPEG",
+        });
+        expect(response.statusCode).toBe(403);
+        expect(response.body).toContain("content read permission");
+        // No field link was attempted with a broken "undefined" value.
+        expect(state.updates).toHaveLength(0);
     });
 
     it("deletes the asset of an embedded element (unlink in host array)", async () => {

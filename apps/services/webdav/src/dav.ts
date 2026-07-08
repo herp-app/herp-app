@@ -76,13 +76,29 @@ function drain(body: unknown): void {
     if (stream && typeof stream.resume === "function") stream.resume();
 }
 
-/** Map a herp API failure onto the DAV verb's status vocabulary. */
-function sendApiError(reply: FastifyReply, error: ApiError, mapping?: Partial<Record<number, number>>): void {
+interface IErrorContext {
+    log: IDavDependencies["log"];
+    method: string;
+    path: string;
+}
+
+/** Map a herp API failure onto the DAV verb's status vocabulary. Always
+ *  logged — DAV clients swallow response bodies (Finder shows "-8058"),
+ *  the service log must tell the real story. */
+function sendApiError(reply: FastifyReply, error: ApiError, context: IErrorContext, mapping?: Partial<Record<number, number>>): void {
     if (error.status === 401) {
         unauthorized(reply);
         return;
     }
-    const status = mapping?.[error.status] ?? (error.status === 404 ? 404 : error.status === 403 ? 403 : error.status === 409 ? 403 : 502);
+    // 400 = schema validation (e.g. a min-items field refusing to drop its
+    // last file) — a client-condition, not a gateway fault.
+    const status =
+        mapping?.[error.status] ??
+        (error.status === 404 ? 404 : error.status === 403 ? 403 : error.status === 409 ? 403 : error.status === 400 ? 403 : 502);
+    context.log.warn(
+        { method: context.method, path: context.path, davStatus: status, apiStatus: error.status, reason: error.message },
+        "webdav request rejected",
+    );
     reply.status(status).header("Content-Type", "text/plain; charset=utf-8").send(error.message);
 }
 
@@ -116,7 +132,7 @@ function guarded(
         } catch (error) {
             drain(request.body);
             if (error instanceof ApiError) {
-                sendApiError(reply, error);
+                sendApiError(reply, error, { log: deps.log, method: request.method, path });
                 return;
             }
             deps.log.error({ err: error, path, method: request.method }, "webdav handler failed");
@@ -221,7 +237,7 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             reply.status(207).header("Content-Type", XML_CONTENT_TYPE).send(multistatusXml(responses));
         } catch (error) {
             if (error instanceof ApiError) {
-                sendApiError(reply, error);
+                sendApiError(reply, error, { log: deps.log, method: request.method, path });
                 return;
             }
             throw error;
@@ -305,7 +321,7 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
         } catch (error) {
             if (error instanceof ApiError) {
                 // A missing intermediate collection is a 409 in WebDAV terms.
-                sendApiError(reply, error, { 404: 409 });
+                sendApiError(reply, error, { log: deps.log, method: request.method, path }, { 404: 409 });
                 return;
             }
             throw error;
@@ -366,7 +382,7 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
         } catch (error) {
             if (error instanceof ApiError) {
                 // Name collision / unsupported cross-folder move.
-                sendApiError(reply, error, { 409: 412 });
+                sendApiError(reply, error, { log: deps.log, method: request.method, path }, { 409: 412 });
                 return;
             }
             throw error;

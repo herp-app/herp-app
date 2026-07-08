@@ -190,18 +190,35 @@ export default class WebdavResolver {
 
         const created = await this._api.uploadAsset(credentials, folder.assetTypeHid, filename, mimeType, data);
 
-        try {
-            await this._writeFieldLink(credentials, folder, (current) =>
-                folder.multiple ? [...current, String(created._hid)] : String(created._hid),
+        // The create response is permission-FILTERED: without content read
+        // on system assets it comes back without _hid — linking would write
+        // the string "undefined" into the field. Fail loud instead.
+        const createdHid = created._hid ? String(created._hid) : "";
+        if (!createdHid) {
+            throw new ApiError(
+                403,
+                "Asset was created but its id is not readable — the user lacks content read permission on system assets",
             );
+        }
+
+        try {
+            await this._writeFieldLink(credentials, folder, (current) => {
+                if (!folder.multiple && current.length > 0) {
+                    // The folder LOOKED empty (a linked asset can be hidden by
+                    // a read permission/glitch) but the freshly-read field is
+                    // not — never silently orphan the existing link.
+                    throw new ApiError(409, `"${folder.name}" already holds a file that is currently not readable — refresh or remove it first`);
+                }
+                return folder.multiple ? [...current, createdHid] : createdHid;
+            });
         } catch (error) {
             // The asset would be orphaned without its field link — undo.
-            await this._api.deleteAsset(credentials, String(created._hid)).catch(() => undefined);
+            await this._api.deleteAsset(credentials, createdHid).catch(() => undefined);
             throw error;
         }
 
         const blob = created.blob as { checksum?: string; size?: number } | undefined;
-        return { created: true, assetHid: String(created._hid), etag: blob?.checksum, size: blob?.size };
+        return { created: true, assetHid: createdHid, etag: blob?.checksum, size: blob?.size };
     }
 
     /** `DELETE` a file: unlink from the field, then delete the Asset. */
