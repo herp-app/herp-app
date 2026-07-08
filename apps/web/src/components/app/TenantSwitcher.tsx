@@ -1,15 +1,38 @@
 import type { IValues } from "herp-types";
 import { useEffect } from "react";
-import { Box, MenuItem, Select } from "@mui/material";
+import { Avatar, Box, MenuItem, Select } from "@mui/material";
 import BusinessIcon from "@mui/icons-material/Business";
 import { useAtomValue, useSetAtom } from "jotai";
 import { selectedTenantAtom, setSelectedTenantAtom } from "../../app/AppContext";
 import useContent from "../../utils/useContent";
 import { getHid } from "../../utils/helper";
+import { assetPreviewUrl } from "../assets/assetUtils";
 
 interface ITenant extends IValues {
     name: string;
     title: string;
+    /** Asset reference (Image AssetType): a hid string or the populated record. */
+    logo?: string | IValues;
+}
+
+/** Square tenant logo, falling back to the generic business icon. */
+function TenantLogo({ tenant, size = 22 }: { tenant?: ITenant; size?: number }) {
+    const hid = getHid(tenant?.logo);
+    return (
+        <Avatar
+            variant="rounded"
+            src={hid ? assetPreviewUrl(hid) : undefined}
+            sx={{
+                width: size,
+                height: size,
+                bgcolor: "transparent",
+                color: "text.secondary",
+                "& img": { objectFit: "contain" },
+            }}
+        >
+            <BusinessIcon fontSize="small" />
+        </Avatar>
+    );
 }
 
 export default function TenantSwitcher() {
@@ -30,7 +53,6 @@ export default function TenantSwitcher() {
 
     return (
         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
-            <BusinessIcon fontSize="small" sx={{ color: "text.secondary" }} />
             <Select
                 size="small"
                 variant="standard"
@@ -40,7 +62,10 @@ export default function TenantSwitcher() {
             >
                 {tenants.data.map(t => (
                     <MenuItem key={getHid(t)} value={getHid(t)}>
-                        {t.title || t.name}
+                        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                            <TenantLogo tenant={t} size={20} />
+                            {t.title || t.name}
+                        </Box>
                     </MenuItem>
                 ))}
             </Select>

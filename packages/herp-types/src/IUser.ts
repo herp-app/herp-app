@@ -16,6 +16,7 @@ export interface IUser extends IValues {
     password: string;
     language: string;
     roles: Array<string>;
-    avatar?: string;
+    /** Asset reference (Image AssetType): a hid string, or the populated asset record. */
+    avatar?: string | IValues;
     userType?: Array<string>;
 }
