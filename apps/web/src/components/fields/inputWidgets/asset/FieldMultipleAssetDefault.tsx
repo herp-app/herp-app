@@ -1,16 +1,18 @@
 import type { IAssetType, IField, IFieldAsset, IFieldMultiple, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
 import { useCallback, useRef, useState } from "react";
 import {
-    Box, FormControl, FormHelperText, FormLabel, IconButton, LinearProgress, Typography,
+    Box, FormControl, FormHelperText, FormLabel, IconButton, LinearProgress, Tooltip, Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import LinkIcon from "@mui/icons-material/Link";
 import { useFormActions } from "../../../forms/formContext/FormContext";
 import FieldEditedUsersDefaultWrapper from "../../../forms/fieldsLayer/FieldEditedUsersDefault";
 import T, { useT } from "../../../translation/Translation";
 import useConfiguration from "../../../../utils/useConfiguration";
 import { getHid, isOfType } from "../../../../utils/helper";
 import AssetThumb from "../../../assets/AssetThumb";
+import AssetBrowserModal from "../../../assets/AssetBrowserModal";
 import AssetViewer from "../../../assets/AssetViewer";
 import { tileSizePx, uploadAsset } from "../../../assets/assetUtils";
 
@@ -38,6 +40,7 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
     const [uploads, setUploads] = useState<Record<string, number>>({});
     const [uploadError, setUploadError] = useState<string | undefined>(undefined);
     const [viewer, setViewer] = useState<string | IValues | undefined>(undefined);
+    const [pickerOpen, setPickerOpen] = useState(false);
 
     const assetTypeHid = itemsAssetType(field);
     const { data: assetType } = useConfiguration<IAssetType>(assetTypeHid ? `/asset-types/${assetTypeHid}` : undefined);
@@ -124,6 +127,28 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
                     <UploadFileOutlinedIcon />
                     <Typography variant="caption"><T>Upload</T></Typography>
                 </Box>
+                <Tooltip title={t("Link existing assets")}>
+                    <Box
+                        onClick={() => setPickerOpen(true)}
+                        sx={{
+                            width: size,
+                            height: size,
+                            display: "flex",
+                            flexDirection: "column",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            border: "1px dashed",
+                            borderColor: "divider",
+                            borderRadius: 1,
+                            cursor: "pointer",
+                            color: "text.secondary",
+                            "&:hover": { borderColor: "primary.main", color: "primary.main" },
+                        }}
+                    >
+                        <LinkIcon />
+                        <Typography variant="caption"><T>Link</T></Typography>
+                    </Box>
+                </Tooltip>
             </Box>
 
             {active.length > 0 && (
@@ -154,6 +179,20 @@ function FieldMultipleAssetDefault(props: IFieldsInputWidgetProps<Array<string |
                 }}
             />
 
+            {pickerOpen && (
+                <AssetBrowserModal
+                    open={pickerOpen}
+                    assetTypes={assetTypeHid ? [assetTypeHid] : undefined}
+                    multiple
+                    onApply={(hids) => {
+                        const existing = fieldValue.map((item) => getHid(item));
+                        for (const hid of hids.filter((entry) => !existing.includes(entry))) {
+                            formActions.addValueToMultiple({ schemaPath, fieldPath: [...path], value: hid });
+                        }
+                    }}
+                    onClose={() => setPickerOpen(false)}
+                />
+            )}
             {viewer && (
                 <AssetViewer asset={viewer} open={!!viewer} onClose={() => setViewer(undefined)} />
             )}

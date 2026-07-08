@@ -85,6 +85,30 @@ export function invalidateAsset(hid: string) {
     void queryClient.invalidateQueries([`/content/system/assets/${hid}`]);
 }
 
+/** Replace the file bytes of an asset (creates a Version server-side). */
+export async function replaceAssetFile(args: { hid: string; file: File; onProgress?: (percent: number) => void }): Promise<IValues> {
+    const form = new FormData();
+    form.append("file", args.file, args.file.name);
+    const response = await Axios.put(`${Config.backend_uri}/assets/${args.hid}`, form, {
+        onUploadProgress: (event) => {
+            if (args.onProgress && event.total) {
+                args.onProgress(Math.round((event.loaded / event.total) * 100));
+            }
+        },
+    });
+    invalidateAsset(args.hid);
+    return response.data as IValues;
+}
+
+/** Delete an asset record (blob bytes are collected by the server GC). */
+export async function deleteAsset(hid: string): Promise<void> {
+    await Axios.delete(`${Config.backend_uri}/assets/${hid}`);
+    invalidateAsset(hid);
+}
+
+/** Hid of the overridable system display rendering asset meta info. */
+export const ASSET_DETAIL_DISPLAY_HID = "Display.6b0000000000000000000130";
+
 /**
  * Infer the internal viewer kind from a mime type — the fallback when the
  * AssetType doesn't pin `viewer.internal.kind` explicitly.

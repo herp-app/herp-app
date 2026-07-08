@@ -1,15 +1,17 @@
 import type { IAssetType, IFieldAsset, IFieldsInputWidgetProps, IFieldWidget, IValues } from "herp-types";
 import { useCallback, useRef, useState } from "react";
 import {
-    Box, FormControl, FormHelperText, FormLabel, IconButton, LinearProgress, Typography,
+    Box, FormControl, FormHelperText, FormLabel, IconButton, LinearProgress, Tooltip, Typography,
 } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
+import LinkIcon from "@mui/icons-material/Link";
 import FieldEditedUsersDefaultWrapper from "../../../forms/fieldsLayer/FieldEditedUsersDefault";
 import T, { useT } from "../../../translation/Translation";
 import useConfiguration from "../../../../utils/useConfiguration";
 import { getHid } from "../../../../utils/helper";
 import AssetThumb from "../../../assets/AssetThumb";
+import AssetBrowserModal from "../../../assets/AssetBrowserModal";
 import AssetViewer from "../../../assets/AssetViewer";
 import { tileSizePx, uploadAsset } from "../../../assets/assetUtils";
 
@@ -29,6 +31,7 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
     const [uploadProgress, setUploadProgress] = useState<{ name: string; percent: number } | undefined>(undefined);
     const [uploadError, setUploadError] = useState<string | undefined>(undefined);
     const [viewerOpen, setViewerOpen] = useState(false);
+    const [pickerOpen, setPickerOpen] = useState(false);
 
     const assetTypeHid = getHid(field.assetType);
     const { data: assetType } = useConfiguration<IAssetType>(assetTypeHid ? `/asset-types/${assetTypeHid}` : undefined);
@@ -110,6 +113,30 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
                         <Typography variant="caption"><T>Upload</T></Typography>
                     </Box>
                 )}
+                {!hid && (
+                    <Tooltip title={t("Link existing asset")}>
+                        <Box
+                            onClick={() => setPickerOpen(true)}
+                            sx={{
+                                width: size,
+                                height: size,
+                                display: "flex",
+                                flexDirection: "column",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                border: "1px dashed",
+                                borderColor: "divider",
+                                borderRadius: 1,
+                                cursor: "pointer",
+                                color: "text.secondary",
+                                "&:hover": { borderColor: "primary.main", color: "primary.main" },
+                            }}
+                        >
+                            <LinkIcon />
+                            <Typography variant="caption"><T>Link</T></Typography>
+                        </Box>
+                    </Tooltip>
+                )}
             </Box>
 
             {uploadProgress && (
@@ -136,6 +163,14 @@ function FieldAssetDefault(props: IFieldsInputWidgetProps<AssetValue, IFieldAsse
                 }}
             />
 
+            {pickerOpen && (
+                <AssetBrowserModal
+                    open={pickerOpen}
+                    assetTypes={assetTypeHid ? [assetTypeHid] : undefined}
+                    onApply={(hids) => { if (hids[0]) commit(hids[0]); }}
+                    onClose={() => setPickerOpen(false)}
+                />
+            )}
             {viewerOpen && hid && (
                 <AssetViewer asset={typeof value === "object" && value ? value : hid} open={viewerOpen} onClose={() => setViewerOpen(false)} />
             )}

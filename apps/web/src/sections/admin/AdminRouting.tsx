@@ -22,6 +22,7 @@ import EntitiesTableView from "./entities/EntitiesTableView";
 import EntityForm from "./entities/EntityForm";
 import EntityManage from "./entities/EntityManage";
 import ServicesTableView from "./services/ServicesTableView";
+import AssetsSection from "./assets/AssetsSection";
 import WorkflowsSection from "./WorkflowsSection";
 import ServiceManage from "./services/ServiceManage";
 import LogViewer from "./systemLogMessages/LogViewer";
@@ -82,6 +83,8 @@ export default function AdminRouting (props: Props) {
         case "menuDesigner":
             return <MenuDesigner />
 
+        case "assets":
+            return <AssetsSection />
         case "services":
             return <ServicesTableView />
         case "serviceManage":
