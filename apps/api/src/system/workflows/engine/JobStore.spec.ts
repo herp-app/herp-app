@@ -174,6 +174,83 @@ describe("JobStore (atomic claiming on workflow__jobs)", () => {
         expect(second!.startedAt!.getTime()).toBe(firstStartedAt);
     });
 
+    it("resume requires the correlation token and delivers the payload one-shot", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().suspend(job._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "wait1", reason: "userTask", token: "secret-token" },
+        });
+
+        // Wrong/missing token: refused, job stays suspended.
+        expect(await JobStore.getInstance().resume(job._id, { token: "wrong", payload: {} })).toBe(false);
+        expect(await JobStore.getInstance().resume(job._id, { payload: {} })).toBe(false);
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("suspended");
+
+        // Correct token: pending with the resume channel set.
+        expect(await JobStore.getInstance().resume(job._id, { token: "secret-token", payload: { answer: 42 } })).toBe(true);
+        const woken = await JobStore.getInstance().getById(job._id);
+        expect(woken?.status).toBe("pending");
+        expect(woken?.resume).toEqual({ nodeId: "wait1", payload: { answer: 42 } });
+        expect(woken?.waitState).toBeUndefined();
+
+        // One-shot: consumed by the next persisted progress.
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().saveProgress(job._id, "runner-1", { context: emptyContext(), nodeRuns: [triggerRun()] });
+        expect((await JobStore.getInstance().getById(job._id))?.resume).toBeUndefined();
+    });
+
+    it("refuses resume for token-less waits — only wakeDueDelays wakes delays", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().suspend(job._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "delay1", reason: "delay", wakeAt: new Date(Date.now() + 60_000) },
+        });
+
+        expect(await JobStore.getInstance().resume(job._id, { payload: { evil: true } })).toBe(false);
+        expect(await JobStore.getInstance().resume(job._id, { token: "anything", payload: {} })).toBe(false);
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("suspended");
+    });
+
+    it("suspend resets startedAt: waiting time is excluded from the timeout window", async () => {
+        const job = await createJob("wfa");
+        const first = await JobStore.getInstance().claimNext("runner-1");
+        const firstStartedAt = first!.startedAt!.getTime();
+
+        await JobStore.getInstance().suspend(job._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "wait1", reason: "userTask", token: "tok" },
+        });
+        expect((await JobStore.getInstance().getById(job._id))?.startedAt).toBeUndefined();
+
+        await new Promise(resolve => setTimeout(resolve, 15));
+        await JobStore.getInstance().resume(job._id, { token: "tok", payload: {} });
+        const reclaimed = await JobStore.getInstance().claimNext("runner-1");
+        // Fresh active segment: the timeout window restarts on wake.
+        expect(reclaimed!.startedAt!.getTime()).toBeGreaterThan(firstStartedAt);
+    });
+
+    it("wakeDueDelays wakes only elapsed delay waits", async () => {
+        const due = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().suspend(due._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "delay1", reason: "delay", wakeAt: new Date(Date.now() - 1000) },
+        });
+        const future = await createJob("wfb");
+        await JobStore.getInstance().claimNext("runner-1");
+        await JobStore.getInstance().suspend(future._id, "runner-1", {
+            context: emptyContext(), nodeRuns: [triggerRun()],
+            waitState: { nodeId: "delay1", reason: "delay", wakeAt: new Date(Date.now() + 60_000) },
+        });
+
+        expect(await JobStore.getInstance().wakeDueDelays()).toBe(1);
+        expect((await JobStore.getInstance().getById(due._id))?.status).toBe("pending");
+        expect((await JobStore.getInstance().getById(due._id))?.resume?.nodeId).toBe("delay1");
+        expect((await JobStore.getInstance().getById(future._id))?.status).toBe("suspended");
+    });
+
     it("findActive scopes by workflow and concurrency key", async () => {
         await JobStore.getInstance().create({
             workflow: workflowSnapshot("wfa"), context: emptyContext(), triggerNodeRun: triggerRun(),

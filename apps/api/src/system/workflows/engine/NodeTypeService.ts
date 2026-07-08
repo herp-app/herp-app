@@ -1,6 +1,7 @@
 import type { INodeTypeDescriptor, INodeTypeMeta } from "./NodeType.js";
 import { WorkflowNodeType, WorkflowTriggerNodeType } from "./NodeType.js";
 import { DebugNode } from "./nodes/DebugNode.js";
+import { DelayNode } from "./nodes/DelayNode.js";
 import { ValueNode } from "./nodes/ValueNode.js";
 import { VariablesNode } from "./nodes/VariablesNode.js";
 import { FetchNode } from "./nodes/FetchNode.js";
@@ -8,6 +9,7 @@ import { CreateContentNode } from "./nodes/CreateContentNode.js";
 import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
 import { DeleteContentNode } from "./nodes/DeleteContentNode.js";
 import { NotifyNode } from "./nodes/NotifyNode.js";
+import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
@@ -37,6 +39,7 @@ class NodeTypeService {
             new ContentEventTrigger(),
             new ManualTrigger(),
             new DebugNode(),
+            new DelayNode(),
             new ValueNode(),
             new VariablesNode(),
             new FetchNode(),
@@ -44,6 +47,7 @@ class NodeTypeService {
             new UpdateContentNode(),
             new DeleteContentNode(),
             new NotifyNode(),
+            new AskUserInputNode(),
             new IfNode(),
             new SwitchNode(),
         ]) {

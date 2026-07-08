@@ -2,6 +2,7 @@ import { randomUUID } from "crypto";
 import type { IWorkflowJobRecord } from "./types.js";
 import JobStore from "./JobStore.js";
 import Engine from "./Engine.js";
+import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import { consoleError } from "../../utils/helper.js";
 
 const POLL_INTERVAL_MS = 5_000;
@@ -68,6 +69,7 @@ class RunnerHost {
             do {
                 this._pokeRequested = false;
                 await JobStore.getInstance().reclaimStale(STALE_CLAIM_MS);
+                await JobStore.getInstance().wakeDueDelays();
                 const deferred: string[] = [];
                 while (this._running.size < MAX_CONCURRENT_JOBS) {
                     const job = await JobStore.getInstance().claimNext(this._instanceId, deferred);
@@ -93,6 +95,7 @@ class RunnerHost {
      *  it only when the host is not started. */
     public async drainOnce(): Promise<void> {
         for (;;) {
+            await JobStore.getInstance().wakeDueDelays();
             const deferred: string[] = [];
             let executedAny = false;
             for (;;) {
@@ -142,7 +145,14 @@ class RunnerHost {
             // Progress-preserving terminal write: the engine persisted after
             // every node; this handler only holds the stale claim-time
             // snapshot and must not roll the job back to it.
-            await JobStore.getInstance().failPreservingProgress(job._id, this._instanceId, (e as Error).message);
+            const failed = await JobStore.getInstance().failPreservingProgress(job._id, this._instanceId, (e as Error).message);
+            if (failed) {
+                try {
+                    await WorkflowTaskService.getInstance().cancelForJob(job._id);
+                } catch (taskError) {
+                    consoleError(`RunnerHost: task cancel cascade for ${job._id} failed`, taskError);
+                }
+            }
         } finally {
             clearInterval(heartbeat);
         }

@@ -26,8 +26,17 @@ export interface INodeExecuteArgs {
     /** Runtime inputs with all {{...}} expressions already resolved. */
     inputs: Record<string, unknown>;
     context: JobContext;
+    /** Id of the executing job — user-task nodes persist it so an external
+     *  submission can wake exactly this job. */
+    jobId: string;
     /** The job's execution identity (runAs or the triggering user). */
     user: User;
+    /** True when this execution re-runs a node whose previous run suspended
+     *  (the job was woken) — the node must complete instead of parking again. */
+    resuming: boolean;
+    /** The wake-up payload (user task values, callback body) when this node
+     *  is the one the resume targets. */
+    resumePayload?: Record<string, unknown>;
     log: (level: JobLogLevel, message: string) => void;
 }
 

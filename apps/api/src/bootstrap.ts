@@ -34,6 +34,7 @@ import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfi
 import versionSystemConfiguration from "./system/versions/VersionSystemConfigurations.js";
 import commentSystemConfiguration from "./system/comments/CommentSystemConfigurations.js";
 import notificationSystemConfiguration from "./system/notifications/NotificationSystemConfigurations.js";
+import workflowTaskSystemConfiguration from "./system/workflows/tasks/WorkflowTaskSystemConfigurations.js";
 import VersionService from "./system/versions/VersionService.js";
 import VersionSnapshotService from "./system/versions/VersionSnapshotService.js";
 import VersionResolver from "./resolvers/VersionResolver.js";
@@ -86,6 +87,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     versionSystemConfiguration();
     commentSystemConfiguration();
     notificationSystemConfiguration();
+    workflowTaskSystemConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());

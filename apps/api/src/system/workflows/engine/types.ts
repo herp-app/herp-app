@@ -78,6 +78,13 @@ export interface IWorkflowJobRecord {
     debug: boolean;
     timeoutSeconds?: number;
     cancellationRequested?: boolean;
+    /** One-shot resume delivery: set when a suspended job is woken, consumed
+     *  by the re-execution of the waiting node and cleared with the next
+     *  persisted progress. */
+    resume?: {
+        nodeId: string;
+        payload: Record<string, unknown>;
+    };
     claimedBy?: string;
     claimHeartbeat?: Date;
     error?: string;

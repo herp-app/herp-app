@@ -11,6 +11,7 @@ import BundleService from "../../bundles/BundleService.js";
 import WorkflowConfigService from "../WorkflowConfigService.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import JobStore from "./JobStore.js";
+import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import RunnerHost from "./RunnerHost.js";
 import ContextService from "../../contexts/ContextService.js";
 import { consoleError } from "../../utils/helper.js";
@@ -154,7 +155,14 @@ class WorkflowTriggerService {
             const active = await store.findActive(String(workflow._hid), concurrencyKey);
             if (policy === "drop" && active.length > 0) return undefined;
             if (policy === "cancelRunning") {
-                for (const sibling of active) await store.requestCancel(sibling._id);
+                for (const sibling of active) {
+                    if (!(await store.requestCancel(sibling._id))) continue;
+                    try {
+                        await WorkflowTaskService.getInstance().cancelForJob(sibling._id);
+                    } catch (e) {
+                        consoleError(`Task cancel cascade for ${sibling._id} failed`, e);
+                    }
+                }
             }
             // queue: create as pending; the runner defers it while an older
             // sibling is active (checked at claim time).

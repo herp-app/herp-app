@@ -1,7 +1,9 @@
 import type { FastifyInstance } from "fastify";
 import type { IWorkflow } from "../../../system/workflows/Workflow.js";
 import type { JobStatus } from "../../../system/workflows/engine/types.js";
+import type { WorkflowTaskStatus } from "../../../system/workflows/tasks/WorkflowTaskService.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
+import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 
 /**
  * Workflow configuration CRUD on /api/workflows (gated by Workflow
@@ -45,6 +47,76 @@ export function routeWorkflows(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const data = await WorkflowResolver.getInstance().getNodeTypes(request.User);
             reply.status(200).send(data);
+        },
+    });
+
+    // ── User task inbox (static routes before /:id) ────────────────────
+    // Self-scoped in WorkflowTaskResolver (assigneeRole ∈ caller's roles);
+    // no global permission gates the inbox.
+
+    fastify.route<{ Querystring: { status?: WorkflowTaskStatus } }>({
+        method: "GET",
+        url: "/api/workflows/tasks",
+        schema: {
+            description: "List the caller's workflow task inbox (assigned via roles, default open)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            querystring: {
+                type: "object",
+                properties: { status: { type: "string", enum: ["open", "done", "cancelled"] } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowTaskResolver.getInstance().getMyTasks({
+                user: request.User,
+                status: request.query.status,
+            });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { taskId: string } }>({
+        method: "GET",
+        url: "/api/workflows/tasks/:taskId",
+        schema: {
+            description: "Get a workflow task by id (assignees only)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowTaskResolver.getInstance().getTaskById({ user: request.User, id: request.params.taskId });
+            if (!data) return reply.status(404).send({ error: `Task ${request.params.taskId} not found` });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { taskId: string }, Body: { values: Record<string, unknown> } }>({
+        method: "POST",
+        url: "/api/workflows/tasks/:taskId/submit",
+        schema: {
+            description: "Submit a workflow task's form values and wake the waiting job",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
+            body: {
+                type: "object",
+                properties: { values: { type: "object", additionalProperties: true } },
+                required: ["values"],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await WorkflowTaskResolver.getInstance().submitTask({
+                user: request.User,
+                id: request.params.taskId,
+                values: request.body.values,
+            });
+            reply.status(200).send(result);
         },
     });
 
@@ -109,6 +181,38 @@ export function routeWorkflows(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const data = await WorkflowResolver.getInstance().cancelJob(request.User, request.params.jobId);
             reply.status(200).send(data);
+        },
+    });
+
+    // Generic resume channel (external callbacks, Phase 5). Authenticated
+    // route; the correlation token is the actual gate — `resumed: false`
+    // covers both "unknown/not suspended" and "wrong token" without leaking
+    // which one it was.
+    fastify.route<{ Params: { jobId: string }, Body: { token: string; payload?: Record<string, unknown> } }>({
+        method: "POST",
+        url: "/api/workflows/jobs/:jobId/resume",
+        schema: {
+            description: "Resume a suspended workflow job with its correlation token",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { jobId: { type: "string" } }, additionalProperties: false },
+            body: {
+                type: "object",
+                properties: {
+                    token: { type: "string" },
+                    payload: { type: "object", additionalProperties: true },
+                },
+                required: ["token"],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await WorkflowResolver.getInstance().resumeJob(request.User, request.params.jobId, {
+                token: request.body.token,
+                payload: request.body.payload,
+            });
+            reply.status(200).send(result);
         },
     });
 

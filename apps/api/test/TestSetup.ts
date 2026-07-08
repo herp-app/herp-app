@@ -23,6 +23,7 @@ import tenantSystemConfiguration from "../src/system/configurations/TenantSystem
 import versionSystemConfiguration from "../src/system/versions/VersionSystemConfigurations";
 import commentSystemConfiguration from "../src/system/comments/CommentSystemConfigurations";
 import notificationSystemConfiguration from "../src/system/notifications/NotificationSystemConfigurations";
+import workflowTaskSystemConfiguration from "../src/system/workflows/tasks/WorkflowTaskSystemConfigurations.js";
 import filterSystemConfiguration from "../src/system/filters/FilterSystemConfigurations";
 import { microserviceSystemConfiguration } from "../src/system/microservices/MicroserviceSystemConfigurations";
 import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
@@ -167,6 +168,7 @@ export default class TestSetup {
             versionSystemConfiguration();
             commentSystemConfiguration();
             notificationSystemConfiguration();
+            workflowTaskSystemConfiguration();
             filterSystemConfiguration();
             microserviceSystemConfiguration();
             userApiKeysSystemConfiguration();

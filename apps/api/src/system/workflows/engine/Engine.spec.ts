@@ -329,6 +329,71 @@ describe("Engine (headless graph execution)", () => {
         expect(stored?.nodeRuns.map(r => r.nodeId)).toContain("after");
     });
 
+    it("delivers the resume payload to the woken node exactly once", async () => {
+        class WaitForAnswerNode extends WorkflowNodeType {
+            public readonly meta: INodeTypeMeta = {
+                id: "workflow/test/waitForAnswer", group: "utility", label: "Wait for answer",
+            };
+            public async execute({ resuming, resumePayload }: INodeExecuteArgs): Promise<INodeOutcome> {
+                if (!resuming) {
+                    return { suspend: { reason: "userTask", token: "tok-1" } };
+                }
+                return { outputs: { received: resumePayload ?? null } };
+            }
+        }
+        NodeTypeService.getInstance().register(new WaitForAnswerNode());
+
+        const job = await createClaimedJob({
+            nodes: [
+                trigger,
+                { id: "wait1", nodeType: "workflow/test/waitForAnswer" },
+            ],
+            edges: [{ from: "trigger", to: "wait1" }],
+        });
+
+        await Engine.getInstance().executeJob(job, "spec-runner");
+        expect((await JobStore.getInstance().getById(job._id))?.waitState?.token).toBe("tok-1");
+
+        expect(await JobStore.getInstance().resume(job._id, { token: "tok-1", payload: { approved: true } })).toBe(true);
+        const reclaimed = await JobStore.getInstance().claimNext("spec-runner");
+        await Engine.getInstance().executeJob(reclaimed!, "spec-runner");
+
+        const done = await JobStore.getInstance().getById(job._id);
+        expect(done?.status).toBe("done");
+        expect(done?.context.nodes.wait1).toEqual({ received: { approved: true } });
+        expect(done?.resume).toBeUndefined();
+    });
+
+    it("delay node parks the job and completes after the wake-up", async () => {
+        const job = await createClaimedJob({
+            nodes: [
+                trigger,
+                { id: "delay1", nodeType: "workflow/utility/delay", inputs: { seconds: 0 } },
+                { id: "after", nodeType: "workflow/utility/value", inputs: { done: true } },
+            ],
+            edges: [
+                { from: "trigger", to: "delay1" },
+                { from: "delay1", to: "after" },
+            ],
+        });
+
+        await Engine.getInstance().executeJob(job, "spec-runner");
+        const parked = await JobStore.getInstance().getById(job._id);
+        expect(parked?.status).toBe("suspended");
+        expect(parked?.waitState?.reason).toBe("delay");
+
+        // seconds=0: immediately due.
+        expect(await JobStore.getInstance().wakeDueDelays()).toBe(1);
+        const reclaimed = await JobStore.getInstance().claimNext("spec-runner");
+        await Engine.getInstance().executeJob(reclaimed!, "spec-runner");
+
+        const done = await JobStore.getInstance().getById(job._id);
+        expect(done?.status).toBe("done");
+        expect(done?.nodeRuns.filter(r => r.nodeId === "delay1").map(r => r.status)).toEqual(["suspended", "done"]);
+        expect(done?.nodeRuns.map(r => r.nodeId)).toContain("after");
+        expect(done?.nodeRuns.find(r => r.nodeId === "delay1" && r.status === "done")?.attempt).toBe(2);
+    });
+
     it("fetch node loads content through the resolver with the job user", async () => {
         const fetched = { _hid: "Content__trg__orders.1", amount: 5 };
         test.spy(ContentResolver.getInstance(), "getContentById").mockResolvedValue(fetched);

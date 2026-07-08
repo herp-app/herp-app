@@ -12,6 +12,7 @@ import NotFoundError from '../system/systemLogMessages/NotFoundError.js';
 import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
+import FieldKeyValue from '../system/fields/fields/FieldKeyValue.js';
 import FieldMultiple from '../system/fields/fields/FieldMultiple.js';
 import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
 import Filter from '../system/filters/Filter.js';
@@ -173,6 +174,13 @@ class MongoAdapter implements StorageAdapter {
                     break;
 
                 case StorageTypes.Object:
+                    // keyValue maps have DYNAMIC keys — a nested schema built
+                    // from the fixed `items` sub-schema would silently strip
+                    // every real key on save. Store them as Mixed.
+                    if (field instanceof FieldKeyValue) {
+                        fieldDefinition.type = Mongoose.Schema.Types.Mixed;
+                        break;
+                    }
                     if (isOfType<IFieldWithSubFields>(field, "getSubSchema")) {
                         schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]]);
                         continue;

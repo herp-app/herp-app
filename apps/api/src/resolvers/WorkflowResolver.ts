@@ -9,6 +9,8 @@ import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import WorkflowConfigService from "../system/workflows/WorkflowConfigService.js";
 import WorkflowTriggerService from "../system/workflows/engine/WorkflowTriggerService.js";
 import JobStore from "../system/workflows/engine/JobStore.js";
+import RunnerHost from "../system/workflows/engine/RunnerHost.js";
+import WorkflowTaskService from "../system/workflows/tasks/WorkflowTaskService.js";
 import NodeTypeService from "../system/workflows/engine/NodeTypeService.js";
 import type { INodeTypeDescriptor } from "../system/workflows/engine/NodeType.js";
 import type { IWorkflowJobRecord, JobStatus } from "../system/workflows/engine/types.js";
@@ -112,23 +114,53 @@ class WorkflowResolver {
     // Jobs are runtime state of the admin-only workflow domain: reading
     // shares the Workflow read permission, cancelling the update permission.
 
+    /** The waitState correlation token is the resume gate — it must never
+     *  leave the engine, not even towards admins reading job traces. */
+    private _sanitizeJob(job: IWorkflowJobRecord): IWorkflowJobRecord {
+        if (!job.waitState?.token) return job;
+        const { token: _token, ...waitState } = job.waitState;
+        return { ...job, waitState };
+    }
+
     public async getJobs(user: User, filter?: { workflowHid?: string; status?: JobStatus }, limit?: number): Promise<IListResponse<IWorkflowJobRecord>> {
         await this._checkConfig(user, "read");
-        const data = await JobStore.getInstance().list({
+        const jobs = await JobStore.getInstance().list({
             ...(filter?.workflowHid ? { workflowHid: filter.workflowHid } : {}),
             ...(filter?.status ? { status: filter.status } : {}),
         }, limit);
+        const data = jobs.map(job => this._sanitizeJob(job));
         return { data, length: data.length };
     }
 
     public async getJobById(user: User, id: string): Promise<IWorkflowJobRecord | undefined> {
         await this._checkConfig(user, "read");
-        return JobStore.getInstance().getById(id);
+        const job = await JobStore.getInstance().getById(id);
+        return job ? this._sanitizeJob(job) : undefined;
     }
 
     public async cancelJob(user: User, id: string): Promise<{ cancelled: boolean }> {
         await this._checkConfig(user, "update");
-        return { cancelled: await JobStore.getInstance().requestCancel(id) };
+        const cancelled = await JobStore.getInstance().requestCancel(id);
+        if (cancelled) {
+            // Cascade: a cancelled job never consumes a submission again, so
+            // its open user tasks leave the assignees' inboxes. Running jobs
+            // cancel between nodes — the engine cascades again there
+            // (idempotent, only still-open tasks are touched).
+            await WorkflowTaskService.getInstance().cancelForJob(id);
+        }
+        return { cancelled };
+    }
+
+    /**
+     * Generic resume channel (external callbacks, Phase 5): wakes a suspended
+     * job when the presented correlation token matches its wait state.
+     * Deliberately no permission check — the route is authenticated and the
+     * token is the gate (callers hold a token, not a workflow permission).
+     */
+    public async resumeJob(_user: User, id: string, args: { token?: string; payload?: Record<string, unknown> }): Promise<{ resumed: boolean }> {
+        const resumed = await JobStore.getInstance().resume(id, { token: args.token, payload: args.payload ?? {} });
+        if (resumed) RunnerHost.getInstance().poke();
+        return { resumed };
     }
 
     /**

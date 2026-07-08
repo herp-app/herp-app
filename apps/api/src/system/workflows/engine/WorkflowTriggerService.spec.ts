@@ -14,7 +14,7 @@ const ACTOR = "Content__system__users.60225da27a5b7d4bff0bf776";
 
 /** The trigger handler runs detached from the emit call stack — give the
  *  microtask/promise chain a moment to settle. */
-const settle = () => new Promise(resolve => setTimeout(resolve, 25));
+const settle = () => new Promise(resolve => setTimeout(resolve, 250));
 
 describe("WorkflowTriggerService (content events → jobs)", () => {
 
@@ -148,6 +148,44 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
 
         // The gate rejected before any job was created.
         expect(await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() })).toHaveLength(0);
+    });
+
+    it("cancelRunning cascades open user tasks of the cancelled sibling", async () => {
+        const workflow = await createWorkflow({
+            concurrency: { policy: "cancelRunning" },
+            nodes: [
+                { id: "t1", nodeType: "workflow/trigger/contentEvent", config: { entity: "orders", actions: ["create"] } },
+                {
+                    id: "ask1", nodeType: "workflow/data/askUser",
+                    config: { formSchema: { note: { type: "field", bundle: "Bundle.60225c7f7b6d3248e45a5f00", fieldType: "string", name: "note", label: "Note" } } },
+                    inputs: { title: "Check order", assigneeRole: "Content__system__roles.eeeeeeeeeeeeeeeeeeeeeeee" },
+                },
+            ],
+            edges: [{ from: "t1", to: "ask1" }],
+        });
+
+        emitContentCreate("orders", "Content__trg__orders.20");
+        await settle();
+        // First job runs into the ask node and suspends with an open task.
+        const { default: RunnerHost } = await import("./RunnerHost.js");
+        const { default: UserService } = await import("../../user/UserService.js");
+        const { default: ContentGenerator } = await import("../../../../test/ContentGenerator.js");
+        const jobUser = test.createUser(ContentGenerator.users.user());
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(jobUser);
+        await RunnerHost.getInstance().drainOnce();
+
+        const [firstJob] = await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() });
+        expect(firstJob.status).toBe("suspended");
+        const { default: WorkflowTaskService } = await import("../tasks/WorkflowTaskService.js");
+        const [openTask] = await WorkflowTaskService.getInstance().listForJob(firstJob._id);
+        expect(openTask.status).toBe("open");
+
+        // Second trigger: cancelRunning cancels the sibling AND its task.
+        emitContentCreate("orders", "Content__trg__orders.21");
+        await settle();
+        expect((await JobStore.getInstance().getById(firstJob._id))?.status).toBe("cancelled");
+        const [cancelledTask] = await WorkflowTaskService.getInstance().listForJob(firstJob._id);
+        expect(cancelledTask.status).toBe("cancelled");
     });
 
     it("cancelJob requires the Workflow update permission", async () => {

@@ -7,6 +7,7 @@ import { JobContext } from "./JobContext.js";
 import JobStore from "./JobStore.js";
 import NodeTypeService from "./NodeTypeService.js";
 import WorkflowSchema from "../WorkflowSchema.js";
+import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import UserService from "../../user/UserService.js";
 import { consoleError } from "../../utils/helper.js";
 
@@ -42,10 +43,10 @@ class Engine {
         try {
             user = await this._resolveUser(job);
         } catch (e) {
-            await store.finish(job._id, instanceId, "failed", {
+            if (await store.finish(job._id, instanceId, "failed", {
                 context: context.data, nodeRuns,
                 error: `Execution identity could not be resolved: ${(e as Error).message}`,
-            });
+            })) await this._cancelOpenUserTasks(job._id);
             return;
         }
 
@@ -60,14 +61,16 @@ class Engine {
 
         for (;;) {
             if (deadline && Date.now() > deadline) {
-                await store.finish(job._id, instanceId, "failed", {
+                if (await store.finish(job._id, instanceId, "failed", {
                     context: context.data, nodeRuns,
                     error: `Job timed out after ${job.timeoutSeconds}s`,
-                });
+                })) await this._cancelOpenUserTasks(job._id);
                 return;
             }
             if (await store.isCancellationRequested(job._id)) {
-                await store.finish(job._id, instanceId, "cancelled", { context: context.data, nodeRuns });
+                if (await store.finish(job._id, instanceId, "cancelled", { context: context.data, nodeRuns })) {
+                    await this._cancelOpenUserTasks(job._id);
+                }
                 return;
             }
 
@@ -78,13 +81,17 @@ class Engine {
                 // fail loudly, never report a silent "done".
                 const stuck = this._stuckNodes(workflow.nodes, edges, nodeRuns, nodes);
                 if (stuck.length > 0) {
-                    await store.finish(job._id, instanceId, "failed", {
+                    if (await store.finish(job._id, instanceId, "failed", {
                         context: context.data, nodeRuns,
                         error: `Nodes can never become ready (cycle or unsatisfiable join): ${stuck.join(", ")}`,
-                    });
+                    })) await this._cancelOpenUserTasks(job._id);
                     return;
                 }
-                await store.finish(job._id, instanceId, "done", { context: context.data, nodeRuns });
+                if (await store.finish(job._id, instanceId, "done", { context: context.data, nodeRuns })) {
+                    // Sweep, not no-op: the generic token resume can complete
+                    // a job while its task record is still open.
+                    await this._cancelOpenUserTasks(job._id);
+                }
                 return;
             }
 
@@ -92,10 +99,10 @@ class Engine {
             nodeRuns.push(run);
 
             if (run.status === "failed") {
-                await store.finish(job._id, instanceId, "failed", {
+                if (await store.finish(job._id, instanceId, "failed", {
                     context: context.data, nodeRuns,
                     error: `Node "${nextNode.id}" failed: ${run.error}`,
-                });
+                })) await this._cancelOpenUserTasks(job._id);
                 return;
             }
             if (run.status === "suspended") {
@@ -108,7 +115,9 @@ class Engine {
                     // Either cancellation was requested while the node ran
                     // (suspend refuses atomically) or the claim was lost.
                     if (await store.isCancellationRequested(job._id)) {
-                        await store.finish(job._id, instanceId, "cancelled", { context: context.data, nodeRuns });
+                        if (await store.finish(job._id, instanceId, "cancelled", { context: context.data, nodeRuns })) {
+                            await this._cancelOpenUserTasks(job._id);
+                        }
                     }
                     return;
                 }
@@ -122,6 +131,20 @@ class Engine {
                 consoleError(`Workflow job ${job._id}: claim lost after node "${nextNode.id}", aborting this execution`);
                 return;
             }
+        }
+    }
+
+    /** Best-effort cascade after a terminal failed/cancelled finish: the job
+     *  will never consume a submission again, so its still-open user tasks
+     *  are cancelled. Not called on "done" — the Ask-user-input node closes
+     *  its task before the job can complete, so no open task can remain.
+     *  Called only when finish() owned the claim (a lost claim means another
+     *  runner still drives the job and may legitimately keep its tasks). */
+    private async _cancelOpenUserTasks(jobId: string): Promise<void> {
+        try {
+            await WorkflowTaskService.getInstance().cancelForJob(jobId);
+        } catch (e) {
+            consoleError(`Workflow job ${jobId}: cancelling open user tasks failed`, e);
         }
     }
 
@@ -226,10 +249,11 @@ class Engine {
         context: JobContext,
         user: User,
     ): Promise<{ run: INodeRun; suspendState?: Omit<IWaitState, "nodeId"> }> {
+        const previousRuns = job.nodeRuns.filter(r => r.nodeId === node.id);
         const run: INodeRun = {
             nodeId: node.id,
             nodeType: node.nodeType,
-            attempt: 1,
+            attempt: previousRuns.length + 1,
             status: "done",
             startedAt: new Date(),
             logs: [],
@@ -248,6 +272,9 @@ class Engine {
                 workflow, node,
                 config: (node.config ?? {}) as Record<string, unknown>,
                 inputs, context, user, log,
+                jobId: job._id,
+                resuming: previousRuns.at(-1)?.status === "suspended",
+                resumePayload: job.resume?.nodeId === node.id ? job.resume.payload : undefined,
             });
 
             run.branch = outcome.branch ?? DEFAULT_BRANCH;

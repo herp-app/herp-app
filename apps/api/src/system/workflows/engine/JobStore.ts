@@ -131,7 +131,12 @@ class JobStore {
     public async saveProgress(id: string, instanceId: string, args: { context: IJobContext; nodeRuns: INodeRun[] }): Promise<boolean> {
         const result = await this._collection().updateOne(
             { _id: id, claimedBy: instanceId, status: "running" },
-            { $set: { context: args.context, nodeRuns: args.nodeRuns, updatedAt: new Date() } },
+            {
+                $set: { context: args.context, nodeRuns: args.nodeRuns, updatedAt: new Date() },
+                // The resume delivery is one-shot: consumed by the first
+                // persisted progress after the wake-up.
+                $unset: { resume: "" },
+            },
         );
         return result.matchedCount === 1;
     }
@@ -150,20 +155,70 @@ class JobStore {
                     waitState: args.waitState,
                     updatedAt: new Date(),
                 },
-                $unset: { claimedBy: "", claimHeartbeat: "" },
+                // startedAt is cleared like in release(): suspended/waiting
+                // time is excluded from the timeout window (plan decision) —
+                // the next claim's $min starts a fresh active segment.
+                $unset: { claimedBy: "", claimHeartbeat: "", startedAt: "" },
             },
         );
         return result.matchedCount === 1;
     }
 
-    /** Wake a suspended job (resume payload merged by the caller into the
-     *  context beforehand). */
+    /** Wake a suspended job without a payload (tests/admin). */
     public async wake(id: string): Promise<boolean> {
         const result = await this._collection().updateOne(
             { _id: id, status: "suspended" },
             { $set: { status: "pending", updatedAt: new Date() }, $unset: { waitState: "" } },
         );
         return result.modifiedCount === 1;
+    }
+
+    /** Resume a suspended job with a payload for the waiting node. When the
+     *  wait state carries a correlation token, the caller MUST present it —
+     *  external callbacks can never wake foreign jobs by id alone. */
+    public async resume(id: string, args: { token?: string; payload: Record<string, unknown> }): Promise<boolean> {
+        const job = await this.getById(id);
+        if (!job || job.status !== "suspended" || !job.waitState) return false;
+        // Token-less waits (delays) are woken exclusively by wakeDueDelays —
+        // without this, any caller knowing a job id could wake them early
+        // with an arbitrary payload.
+        if (!job.waitState.token || job.waitState.token !== args.token) return false;
+
+        const result = await this._collection().updateOne(
+            {
+                _id: id, status: "suspended",
+                "waitState.token": args.token,
+            },
+            {
+                $set: {
+                    status: "pending",
+                    resume: { nodeId: job.waitState.nodeId, payload: args.payload },
+                    updatedAt: new Date(),
+                },
+                $unset: { waitState: "" },
+            },
+        );
+        return result.modifiedCount === 1;
+    }
+
+    /** Wake all delay-suspended jobs whose wakeAt has passed. Called by the
+     *  runner's poll loop; the pipeline update copies the waiting nodeId into
+     *  the resume channel atomically. */
+    public async wakeDueDelays(now: Date = new Date()): Promise<number> {
+        const result = await this._collection().updateMany(
+            { status: "suspended", "waitState.reason": "delay", "waitState.wakeAt": { $lte: now } },
+            [
+                {
+                    $set: {
+                        status: "pending",
+                        resume: { nodeId: "$waitState.nodeId", payload: {} },
+                        updatedAt: "$$NOW",
+                    },
+                },
+                { $unset: "waitState" },
+            ],
+        );
+        return result.modifiedCount;
     }
 
     public async finish(id: string, instanceId: string, status: Extract<JobStatus, "done" | "failed" | "cancelled">, args: {
@@ -182,7 +237,7 @@ class JobStore {
                     endedAt: new Date(),
                     updatedAt: new Date(),
                 },
-                $unset: { claimedBy: "", claimHeartbeat: "" },
+                $unset: { claimedBy: "", claimHeartbeat: "", resume: "" },
             },
         );
         return result.matchedCount === 1;

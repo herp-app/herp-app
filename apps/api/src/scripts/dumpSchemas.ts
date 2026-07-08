@@ -33,6 +33,7 @@ import personaSystemConfiguration from "../system/personas/PersonaSystemConfigur
 import versionSystemConfiguration from "../system/versions/VersionSystemConfigurations.js";
 import commentSystemConfiguration from "../system/comments/CommentSystemConfigurations.js";
 import notificationSystemConfiguration from "../system/notifications/NotificationSystemConfigurations.js";
+import workflowTaskSystemConfiguration from "../system/workflows/tasks/WorkflowTaskSystemConfigurations.js";
 import roleSystemConfiguration from "../system/user/RoleSystemConfigurations.js";
 import userApiKeysSystemConfiguration from "../system/user/UserApiKeysSystemConfigurations.js";
 import userDevicesLoggedInSystemConfiguration from "../system/user/UserDevicesLoggedInSystemConfigurations.js";
@@ -253,6 +254,7 @@ async function main() {
         versionSystemConfiguration,
         commentSystemConfiguration,
         notificationSystemConfiguration,
+        workflowTaskSystemConfiguration,
         roleSystemConfiguration,
         userApiKeysSystemConfiguration,
         userDevicesLoggedInSystemConfiguration,

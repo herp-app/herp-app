@@ -1,0 +1,267 @@
+import type { IWorkflow } from "../Workflow.js";
+import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
+import ContentGenerator from "../../../../test/ContentGenerator.js";
+import TestSetup from "../../../../test/TestSetup.js";
+import SocketService from "../../../api/websocket/SocketService.js";
+import ContentResolver from "../../../resolvers/ContentResolver.js";
+import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
+import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
+import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
+import WorkflowConfigService from "../WorkflowConfigService.js";
+import WorkflowTriggerService from "./WorkflowTriggerService.js";
+import NodeTypeService from "./NodeTypeService.js";
+import JobStore from "./JobStore.js";
+import RunnerHost from "./RunnerHost.js";
+import UserService from "../../user/UserService.js";
+import type User from "../../user/User.js";
+
+// Content events go out via the events socket namespace — irrelevant here.
+const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
+SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
+
+/**
+ * Phase-4 milestone (plan example 1, simplified): an inquiry becomes an order
+ * once a user completes the "Ask user input" task. The flow fetches the
+ * inquiry, suspends on a user task whose title carries a resolved expression,
+ * and — woken by the inbox submission — creates the order with the submitted
+ * quantity.
+ */
+describe("User tasks e2e (ask user input via inbox)", () => {
+
+    const test = new TestSetup();
+    const bundle = ConfigurationGenerator.bundles.bundle({ name: "sales" });
+    let counter = 0;
+
+    beforeAll(async () => {
+        test.addConfiguration(bundle);
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "inquiries",
+            fields: {
+                customer: { ...ConfigurationGenerator.fields.fieldString(), name: "customer", label: "Customer" },
+                quantity: { ...ConfigurationGenerator.fields.fieldNumber(), name: "quantity", label: "Quantity", optional: true },
+            },
+        });
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "orders",
+            fields: {
+                customer: { ...ConfigurationGenerator.fields.fieldString(), name: "customer", label: "Customer" },
+                quantity: { ...ConfigurationGenerator.fields.fieldNumber(), name: "quantity", label: "Quantity" },
+            },
+        });
+        await test.enableMongoAdapter();
+        await test.beforeAll();
+        NodeTypeService.getInstance().clear();
+        NodeTypeService.getInstance().init();
+        await JobStore.getInstance().init();
+    });
+    afterAll(async () => { await test.afterAll(); });
+    beforeEach(async () => {
+        await test.beforeEach();
+        await JobStore.getInstance().init();
+    });
+    afterEach(async () => { await test.afterEach(); });
+
+    function privilegedUser(): User {
+        return test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+            ContentGenerator.users.permission("Workflow", ["all"]),
+        ]));
+    }
+
+    async function createOrderWorkflow(assigneeRoleHid: string): Promise<string> {
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `completeorder${counter++}`,
+            label: "Complete order",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                {
+                    id: "inquiry", nodeType: "workflow/data/fetch",
+                    config: { bundle: "sales", entity: "inquiries", mode: "single" },
+                    inputs: { id: "{{context(trigger:data/inquiryHid)}}" },
+                },
+                {
+                    id: "ask1", nodeType: "workflow/data/askUser",
+                    config: {
+                        formSchema: {
+                            quantity: { ...ConfigurationGenerator.fields.fieldNumber(), name: "quantity", label: "Quantity" },
+                        },
+                    },
+                    inputs: {
+                        title: "Complete order for {{context(nodes:inquiry/content/customer)}}",
+                        assigneeRole: assigneeRoleHid,
+                    },
+                },
+                {
+                    id: "order", nodeType: "workflow/data/create",
+                    config: { bundle: "sales", entity: "orders" },
+                    inputs: {
+                        content: {
+                            customer: "{{context(nodes:inquiry/content/customer)}}",
+                            quantity: "{{context(nodes:ask1/values/quantity)}}",
+                        },
+                    },
+                },
+            ],
+            edges: [
+                { from: "start", to: "inquiry" },
+                { from: "inquiry", to: "ask1" },
+                { from: "ask1", to: "order" },
+            ],
+        } as unknown as IWorkflow, "test");
+        return workflow._hid.toString();
+    }
+
+    /** Trigger the workflow for a fresh inquiry and drain until it suspends
+     *  on the ask node. Returns the suspended job's id. */
+    async function suspendOnAskNode(user: User): Promise<string> {
+        const inquiry = await ContentResolver.getInstance().createContent({
+            user, bundle: "sales", entity: "inquiries",
+            content: { customer: "ACME", quantity: 3 },
+        });
+        const workflowHid = await createOrderWorkflow(String(user.roles[0]));
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { inquiryHid: String(inquiry._hid) },
+        });
+        await RunnerHost.getInstance().drainOnce();
+        expect((await JobStore.getInstance().getById(job!._id))?.status).toBe("suspended");
+        return job!._id;
+    }
+
+    it("suspends on the ask node, delivers the task, and completes on submit", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const jobId = await suspendOnAskNode(user);
+        const suspended = await JobStore.getInstance().getById(jobId);
+        expect(suspended?.waitState?.reason).toBe("userTask");
+        expect(suspended?.waitState?.token).toBeTruthy();
+
+        // The inbox delivers the task with the title expression resolved and
+        // WITHOUT the correlation token (the resume gate must never leak).
+        const inbox = await WorkflowTaskResolver.getInstance().getMyTasks({ user });
+        expect(inbox.length).toBe(1);
+        const task = inbox.data[0];
+        expect(task.title).toBe("Complete order for ACME");
+        expect(task.status).toBe("open");
+        expect(task.jobId).toBe(jobId);
+        expect("token" in task).toBe(false);
+
+        const result = await WorkflowTaskResolver.getInstance().submitTask({
+            user, id: String(task._hid), values: { quantity: 5 },
+        });
+        expect(result).toEqual({ resumed: true });
+
+        await RunnerHost.getInstance().drainOnce();
+
+        const done = await JobStore.getInstance().getById(jobId);
+        expect(done?.status).toBe("done");
+        // The resumed ask node published the submission to the context.
+        expect(done?.context.nodes.ask1).toEqual({ values: { quantity: 5 }, taskHid: String(task._hid) });
+
+        const orders = await ContentResolver.getInstance().findContent({
+            user, bundle: "sales", entity: "orders",
+        });
+        expect(orders.data).toHaveLength(1);
+        expect(orders.data[0].customer).toBe("ACME");
+        expect(orders.data[0].quantity).toBe(5);
+
+        // The task is completed with the submitted values and leaves the inbox.
+        const completed = await WorkflowTaskService.getInstance().getById(String(task._hid));
+        expect(completed?.status).toBe("done");
+        expect(completed?.values).toEqual({ quantity: 5 });
+        expect(String(completed?.submittedBy)).toBe(user._hid.toString());
+        expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
+    });
+
+    it("hides and refuses the task for users without the assignee role", async () => {
+        const assignee = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(assignee);
+        const jobId = await suspendOnAskNode(assignee);
+
+        // Different personal role — not an assignee.
+        const stranger = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+        ]));
+
+        expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user: stranger })).data).toHaveLength(0);
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect((await WorkflowTaskResolver.getInstance().getTaskById({ user: stranger, id: String(task._hid) }))).toBeUndefined();
+        await expect(WorkflowTaskResolver.getInstance().submitTask({
+            user: stranger, id: String(task._hid), values: { quantity: 1 },
+        })).rejects.toThrow();
+
+        // Nothing happened: the task stays open, the job stays suspended.
+        expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.status).toBe("open");
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
+    });
+
+    it("rejects a second submit — the task is already done", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        await WorkflowTaskResolver.getInstance().submitTask({ user, id: String(task._hid), values: { quantity: 5 } });
+
+        await expect(WorkflowTaskResolver.getInstance().submitTask({
+            user, id: String(task._hid), values: { quantity: 7 },
+        })).rejects.toThrow(/not open/);
+
+        // The first submission stands.
+        expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.values).toEqual({ quantity: 5 });
+    });
+
+    it("cancelJob cancels the suspended job AND its open task", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+
+        const result = await WorkflowResolver.getInstance().cancelJob(user, jobId);
+        expect(result.cancelled).toBe(true);
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("cancelled");
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect(task.status).toBe("cancelled");
+        expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
+    });
+
+    it("generic resume: wrong token refused, correct token wakes the job", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+
+        // Wrong token: refused, job stays suspended (store-level gate).
+        const refused = await WorkflowResolver.getInstance().resumeJob(user, jobId, { token: "wrong", payload: {} });
+        expect(refused.resumed).toBe(false);
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
+
+        // Correct token (callback channel, Phase 5): the job completes with
+        // the payload values. The done-finish sweeps the now-orphaned open
+        // inbox task to cancelled — nothing will ever consume it.
+        const token = (await JobStore.getInstance().getById(jobId))?.waitState?.token;
+        const resumed = await WorkflowResolver.getInstance().resumeJob(user, jobId, {
+            token, payload: { values: { quantity: 2 }, taskHid: "external" },
+        });
+        expect(resumed.resumed).toBe(true);
+
+        await RunnerHost.getInstance().drainOnce();
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("done");
+        const [sweptTask] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect(sweptTask.status).toBe("cancelled");
+
+        const orders = await ContentResolver.getInstance().findContent({
+            user, bundle: "sales", entity: "orders",
+        });
+        expect(orders.data).toHaveLength(1);
+        expect(orders.data[0].quantity).toBe(2);
+    });
+});
