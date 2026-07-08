@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import HerpApi from "./herpApi.js";
 import WebdavResolver from "./resolver.js";
 import LockManager from "./locks.js";
+import FileLogger from "./logger.js";
 import { registerDavRoutes } from "./dav.js";
 import type { IWebdavServiceConfig } from "./types.js";
 
@@ -58,25 +59,28 @@ const api = new HerpApi({
 });
 const resolver = new WebdavResolver(api, serviceConfig);
 const locks = new LockManager();
+// Real logger — fastify runs with logger:false, so its .log is a no-op.
+const logger = new FileLogger(Path.join(__dirname, "../logs"));
 
 // Registered through service.routes() so the DAV scope gets its own
 // content-type parsers (raw streams) without touching /install & tasks.
 service.routes((instance) => {
-    registerDavRoutes(instance, { api, resolver, locks, log: fastify.log });
+    registerDavRoutes(instance, { api, resolver, locks, log: logger, traceRequests: serviceConfig.traceRequests });
 });
 
 const start = async (): Promise<void> => {
     try {
         await service.service.start();
-        fastify.log.info(
+        logger.info(
             {
                 api: `${connection.host}:${connection.port}`,
                 mounts: (serviceConfig.mounts ?? []).map((mount) => mount.name),
+                traceRequests: serviceConfig.traceRequests ?? false,
             },
             "herp-webdav-service started — mount http(s)://<host>:<port>/dav/",
         );
     } catch (err) {
-        fastify.log.error({ err }, "failed to start herp-webdav-service");
+        logger.error({ err }, "failed to start herp-webdav-service");
         process.exit(1);
     }
 };

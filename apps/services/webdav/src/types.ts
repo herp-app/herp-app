@@ -90,6 +90,9 @@ export interface IWebdavServiceConfig {
     id: string;
     /** Cap of one folder listing (WebDAV has no paging). Default 200. */
     listLimit?: number;
+    /** Log every request (method/path/status/ms) — diagnoses opaque client
+     *  errors (Finder "-8058"). Off by default; noisy. */
+    traceRequests?: boolean;
     mounts?: Array<IMountConfig>;
 }
 

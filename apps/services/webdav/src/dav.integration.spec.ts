@@ -630,6 +630,19 @@ describe("static folders and nested entity lists", () => {
         const rootProbe = await dav.inject({ method: "PROPFIND", url: "/dav/Produkte/Unknown", headers: { authorization: AUTH, depth: "0" } });
         expect(rootProbe.statusCode).toBe(404);
     });
+
+    it("resolves a folder addressed with an NFD-decomposed umlaut (macOS Finder)", async () => {
+        // "Türschild": the DB label is NFC (ü = U+00FC); macOS sends NFD
+        // (u + U+0308 combining diaeresis). Byte-for-byte they differ — the
+        // service must normalise both to NFC, else every umlaut folder 404s.
+        const nfc = "A632-77 - Türschild".normalize("NFC");
+        const nfd = "A632-77 - Türschild".normalize("NFD");
+        expect(nfc).not.toBe(nfd); // sanity: the two encodings really differ
+
+        const url = `/dav/Produkte/Daimler/A632/${encodeURIComponent(nfd)}/Druckdateien`;
+        const response = await dav.inject({ method: "PROPFIND", url, headers: { authorization: AUTH, depth: "0" } });
+        expect(response.statusCode).toBe(207);
+    });
 });
 
 // ── Loop nodes (list + template children) ─────────────────────────────────

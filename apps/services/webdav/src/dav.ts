@@ -31,17 +31,22 @@ export interface IDavDependencies {
     resolver: WebdavResolver;
     locks: LockManager;
     log: { info: (obj: unknown, msg?: string) => void; warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void };
+    /** Log every request (method/path/status/ms) — off by default. */
+    traceRequests?: boolean;
 }
 
 type DavRequest = FastifyRequest<{ Params: { "*"?: string } }>;
 
-/** Virtual path of the request ("" = WebDAV root), URI-decoded per segment. */
+/** Virtual path of the request ("" = WebDAV root), URI-decoded per segment.
+ *  Segments are canonicalised to Unicode NFC: macOS clients send decomposed
+ *  (NFD) paths (ä → a + combining ¨) while our generated names are NFC, so
+ *  without this an umlaut folder never matches and every write 404s. */
 function requestPath(request: DavRequest): string | undefined {
     const raw = request.params["*"] ?? "";
     try {
         return raw
             .split("/")
-            .map((segment) => decodeURIComponent(segment))
+            .map((segment) => decodeURIComponent(segment).normalize("NFC"))
             .filter((segment) => segment.length > 0)
             .join("/");
     } catch {
@@ -152,6 +157,36 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
         }
         done();
     });
+
+    // Request trace (opt-in): the full client sequence with status + timing.
+    // The one reliable way to see WHY a DAV client bails — Finder etc. hide
+    // the response body and only show an opaque OS error.
+    if (deps.traceRequests) {
+        const started = new WeakMap<FastifyRequest, number>();
+        fastify.addHook("onRequest", (request, _reply, done) => {
+            started.set(request, Date.now());
+            done();
+        });
+        fastify.addHook("onResponse", (request, reply, done) => {
+            deps.log.info(
+                {
+                    method: request.method,
+                    url: request.raw.url,
+                    status: reply.statusCode,
+                    ms: Date.now() - (started.get(request) ?? Date.now()),
+                    depth: request.headers.depth,
+                    destination: request.headers.destination,
+                    if: request.headers.if,
+                    lockToken: request.headers["lock-token"],
+                    contentLength: request.headers["content-length"],
+                    contentType: request.headers["content-type"],
+                    hasAuth: !!request.headers.authorization,
+                },
+                "dav request",
+            );
+            done();
+        });
+    }
 
     fastify.removeAllContentTypeParsers();
     fastify.addContentTypeParser("*", (_request, payload, done) => {
@@ -505,7 +540,7 @@ function destinationPath(request: DavRequest): string | undefined {
     try {
         return raw
             .split("/")
-            .map((segment) => decodeURIComponent(segment))
+            .map((segment) => decodeURIComponent(segment).normalize("NFC"))
             .filter((segment) => segment.length > 0)
             .join("/");
     } catch {

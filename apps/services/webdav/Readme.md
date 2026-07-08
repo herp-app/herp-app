@@ -112,6 +112,14 @@ folders; reference and asset levels live below records. A mount with
 - `listLimit` — cap of one listing (WebDAV has no paging). The NEAREST
   value wins: entity node → enclosing static folders/mount → global
   `service.listLimit` (default 200). A truncated listing logs a warning.
+- `traceRequests` (bool, default off) — log every request
+  (method/path/status/ms/headers) to `logs/webdav-<date>.log`. DAV clients
+  swallow response bodies (Finder only shows "-8058"); turn this on to see
+  the real client sequence and why a step failed.
+
+Folder names are Unicode-normalised to NFC. macOS sends decomposed (NFD)
+paths for write targets (`ä` → `a` + combining ¨) while the DB stores NFC;
+without normalisation every umlaut folder would 404 on write.
 - **`currentUser` in filters** — filter values may reference the calling
   user via `{{context(currentUser:/path)}}`; resolved per request against
   `GET /api/users/info` (cached 60s per api key). Per-user mounts:

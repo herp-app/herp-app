@@ -27,6 +27,15 @@ describe("sanitizeSegment", () => {
     it("caps overlong labels", () => {
         expect(sanitizeSegment("x".repeat(500)).length).toBeLessThanOrEqual(120);
     });
+
+    it("canonicalises to NFC so decomposed input matches (macOS)", () => {
+        // Build both encodings explicitly to avoid editor normalisation.
+        const decomposed = "T" + "u\u0308" + "rschild"; // NFD: u + combining diaeresis
+        const precomposed = "T" + "\u00fc" + "rschild"; // NFC: u-umlaut
+        expect(decomposed).not.toBe(precomposed);
+        expect(sanitizeSegment(decomposed)).toBe(precomposed);
+        expect(sanitizeSegment(decomposed)).toBe(sanitizeSegment(precomposed));
+    });
 });
 
 describe("record folder names", () => {

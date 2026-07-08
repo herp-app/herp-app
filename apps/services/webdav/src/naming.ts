@@ -18,9 +18,13 @@ const TRAILING_JUNK = /[. ]+$/;
 const MAX_SEGMENT_LENGTH = 120;
 const SHORT_ID_LENGTH = 6;
 
-/** Make a label safe as a path segment on Windows/macOS/Linux. */
+/** Make a label safe as a path segment on Windows/macOS/Linux. Names are
+ *  canonicalised to Unicode NFC so they compare equal to the request path —
+ *  macOS sends decomposed (NFD) segments (ä → a + combining ¨), the DB
+ *  stores precomposed (NFC); without this every umlaut folder 404s. */
 export function sanitizeSegment(label: string): string {
     const cleaned = label
+        .normalize("NFC")
         .replace(ILLEGAL_CHARS, "_")
         .replace(TRAILING_JUNK, "")
         .trim();
