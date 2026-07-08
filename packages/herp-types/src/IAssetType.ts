@@ -29,6 +29,24 @@ export interface IAssetViewerEmbedded {
     editEndpoint?: string;
 }
 
+/**
+ * Version retention policy of an AssetType. Byte-replaces create versions
+ * whose blobs are retained by the GC — this caps that growth:
+ * - `full`: keep every version (legally relevant files).
+ * - `lastN` (default): keep the newest `keep` versions (default 10);
+ *   `maxAgeDays` prunes older ones regardless of count.
+ * - `none`: no version retention at all.
+ * `squashWindowMinutes` (default 10): consecutive byte-replaces by the SAME
+ * user within the window replace the previous version instead of appending
+ * (one editing session = one version, not one per autosave).
+ */
+export interface IAssetTypeVersioning {
+    mode?: "full" | "lastN" | "none";
+    keep?: number;
+    maxAgeDays?: number;
+    squashWindowMinutes?: number;
+}
+
 /** Viewer binding of an AssetType — internal kind or embedded service. */
 export interface IAssetViewer {
     internal?: IAssetViewerInternal;
@@ -62,4 +80,6 @@ export interface IAssetType extends IValues {
     constraints?: {
         maxBytes?: number;
     };
+    /** Version retention + squash policy (default: lastN 10 / squash 10min). */
+    versioning?: IAssetTypeVersioning;
 }

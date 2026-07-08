@@ -13,8 +13,10 @@ import CronService from "../cron/CronService.js";
 import type { IFilter } from "../filters/Filter.js";
 import FilterService from "../filters/FilterService.js";
 import AssetTypeService from "../assetTypes/AssetTypeService.js";
+import VersionService from "../versions/VersionService.js";
 import VersionSnapshotService from "../versions/VersionSnapshotService.js";
 import DataError from "../systemLogMessages/DataError.js";
+import HerpId from "../utils/idProvider/IdProvider.js";
 import { getBlobConfig } from "../../serverconfig/index.js";
 import { consoleError, consoleLog } from "../utils/helper.js";
 
@@ -48,18 +50,69 @@ class AssetService {
 
     private constructor() {}
 
-    /** Register the nightly GC + manifest job. Called at boot. */
+    /** Register the nightly GC + manifest job and the version-squash policy.
+     *  Called at boot. */
     public init(): void {
         CronService.getInstance().register({
             name: "assets:gc",
             schedule: "0 4 * * *", // daily at 04:00
             runOnInit: false,
             handler: async () => {
+                const pruned = await this.pruneAssetVersions();
                 const result = await this.gc();
-                consoleLog(`Asset GC: scanned ${result.scanned}, deleted ${result.deleted}, fresh-skipped ${result.skippedFresh}`);
+                consoleLog(`Asset GC: pruned ${pruned} version(s); scanned ${result.scanned}, deleted ${result.deleted}, fresh-skipped ${result.skippedFresh}`);
                 await this.writeManifest();
             },
         });
+
+        // Autosave squashing: byte-replaces of the same user within the
+        // AssetType's window collapse into one version (see
+        // IAssetTypeVersioning). Answers 0 for non-asset content.
+        VersionService.getInstance().registerSquashWindowResolver(async (parentHid) => {
+            if (!parentHid.startsWith(`Content__${ASSET_BUNDLE}__${ASSET_ENTITY}.`)) return 0;
+            const assetType = await this._assetTypeOf(parentHid);
+            if (!assetType) return 0;
+            return assetType.versioningPolicy().squashWindowMinutes * 60 * 1000;
+        });
+    }
+
+    /**
+     * Version retention per AssetType policy (default lastN 10): prune the
+     * excess/aged versions of every asset so their blobs become sweepable.
+     * `full` keeps everything, `none` retains no versions at all.
+     */
+    public async pruneAssetVersions(): Promise<number> {
+        let pruned = 0;
+        for await (const asset of this._iterateContent(ASSET_BUNDLE, ASSET_ENTITY, {})) {
+            try {
+                const assetType = AssetTypeService.getInstance().getAssetTypeById(String(asset.assetType ?? ""));
+                if (!assetType) continue;
+                const policy = assetType.versioningPolicy();
+                if (policy.mode === "full") continue;
+                pruned += await VersionService.getInstance().pruneForParent({
+                    parent: String(asset._hid),
+                    ...(policy.mode === "none"
+                        ? { all: true }
+                        : {
+                            keep: policy.keep,
+                            maxAgeMs: policy.maxAgeDays !== undefined ? policy.maxAgeDays * 24 * 60 * 60 * 1000 : undefined,
+                        }),
+                });
+            } catch (error) {
+                consoleError(`AssetService: version pruning failed for ${String(asset._hid)}`, error);
+            }
+        }
+        return pruned;
+    }
+
+    private async _assetTypeOf(assetHid: string) {
+        try {
+            const asset = await ContentService.getInstance().getByHerpId(new HerpId(assetHid));
+            const assetTypeHid = String((asset.values as { assetType?: unknown }).assetType ?? "");
+            return AssetTypeService.getInstance().getAssetTypeById(assetTypeHid);
+        } catch {
+            return undefined;
+        }
     }
 
     /**

@@ -1,4 +1,4 @@
-import type { IAssetType as IAssetTypeBase, IAssetTypeAllowed, IAssetViewer, Hid } from "herp-types";
+import type { IAssetType as IAssetTypeBase, IAssetTypeAllowed, IAssetTypeVersioning, IAssetViewer, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import AssetTypeSchema from "./AssetTypeSchema.js";
@@ -61,6 +61,20 @@ export default class AssetType extends BaseCollection {
             return this.allowed.mimeTypes.includes(mimeType);
         }
         return true;
+    }
+
+    /**
+     * Version policy with defaults resolved: lastN 10, squash window 10min.
+     * `full` keeps everything; `none` retains no versions at all.
+     */
+    public versioningPolicy(): Required<Pick<IAssetTypeVersioning, "mode" | "keep" | "squashWindowMinutes">> & Pick<IAssetTypeVersioning, "maxAgeDays"> {
+        const configured = (this.values.versioning ?? {}) as IAssetTypeVersioning;
+        return {
+            mode: configured.mode ?? "lastN",
+            keep: configured.keep ?? 10,
+            squashWindowMinutes: configured.squashWindowMinutes ?? 10,
+            maxAgeDays: configured.maxAgeDays,
+        };
     }
 
     cloneValues(): IAssetType {

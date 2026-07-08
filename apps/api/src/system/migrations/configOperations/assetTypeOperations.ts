@@ -13,7 +13,7 @@ import { findBundleHid, configHasChanges } from './helpers.js';
  * ensureAssetType — otherwise the field silently never reaches the yml
  * (see CLAUDE.md config-migration rule).
  */
-const ASSET_TYPE_KEYS = ['label', 'description', 'allowed', 'fields', 'viewer', 'previewService', 'constraints', 'deleted'];
+const ASSET_TYPE_KEYS = ['label', 'description', 'allowed', 'fields', 'viewer', 'previewService', 'constraints', 'versioning', 'deleted'];
 
 
 export async function hasAssetTypeChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
@@ -37,7 +37,7 @@ export async function ensureAssetType(ctx: ConfigOperationContext, params: IMigr
         if (params.deleted !== undefined) data.deleted = params.deleted;
         // Optional keys: an empty value means the user cleared the field in
         // the designer — delete the yml key rather than writing an empty one.
-        for (const key of ['description', 'fields', 'viewer', 'previewService', 'constraints']) {
+        for (const key of ['description', 'fields', 'viewer', 'previewService', 'constraints', 'versioning']) {
             if (params[key] === undefined) continue;
             const value = params[key];
             const isEmpty = !value || (typeof value === 'object' && Object.keys(value as object).length === 0);

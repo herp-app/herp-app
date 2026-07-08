@@ -721,9 +721,9 @@ class MongoAdapter implements StorageAdapter {
      * @param {string} id
      * @memberof MongoAdapter
      */
-    public async deleteDocumentHardById(collectionName: string, id: string) {
+    public async deleteDocumentHardById(collectionName: string, id: string, store: StorageTarget = "main") {
         const dbId = this._convertToMongoId(id);
-        const selectedModel = this._models.get(collectionName);
+        const selectedModel = this._modelsFor(store).get(collectionName);
         await selectedModel.deleteOne({ _id: dbId });
     }
 
@@ -734,7 +734,7 @@ class MongoAdapter implements StorageAdapter {
      * @param {string} id
      * @memberof MongoAdapter
      */
-    public async deleteDocumentHard(collectionName: string, filterSet: Filter) {
+    public async deleteDocumentHard(collectionName: string, filterSet: Filter, store: StorageTarget = "main") {
 
         let filter: FilterQuery = {};
         if (filterSet) {
@@ -751,7 +751,7 @@ class MongoAdapter implements StorageAdapter {
             filter = filterValues;
         }
 
-        const selectedModel = this._models.get(collectionName);
+        const selectedModel = this._modelsFor(store).get(collectionName);
         await selectedModel.deleteMany(filter);
     }
 }

@@ -170,6 +170,39 @@ export default class AssetTypeSchema extends Schema {
             },
         }));
 
+        // Version retention + autosave squashing (see IAssetTypeVersioning).
+        this.setField("versioning", new FieldDocument({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "document",
+            name: "versioning",
+            label: "Versioning",
+            optional: true,
+            fields: {
+                mode: {
+                    type: "field", bundle: BUNDLE, fieldType: "enumeration", name: "mode",
+                    label: "Mode", optional: true,
+                    items: {
+                        full: "Keep every version",
+                        lastN: "Keep the newest N versions (default)",
+                        none: "No version retention",
+                    },
+                },
+                keep: {
+                    type: "field", bundle: BUNDLE, fieldType: "number", name: "keep",
+                    label: "Versions to keep", optional: true,
+                },
+                maxAgeDays: {
+                    type: "field", bundle: BUNDLE, fieldType: "number", name: "maxAgeDays",
+                    label: "Max version age (days)", optional: true,
+                },
+                squashWindowMinutes: {
+                    type: "field", bundle: BUNDLE, fieldType: "number", name: "squashWindowMinutes",
+                    label: "Squash window (minutes)", optional: true,
+                },
+            },
+        }));
+
         this.setField("constraints", new FieldDocument({
             type: "field",
             bundle: BUNDLE,

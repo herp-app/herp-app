@@ -83,6 +83,7 @@ class AssetTypeService {
             viewer: values.viewer,
             previewService: values.previewService,
             constraints: values.constraints,
+            versioning: values.versioning,
         } as IMigrationOperationParams;
     }
 
