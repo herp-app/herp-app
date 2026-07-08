@@ -1,26 +1,31 @@
 import type { IAssetType, IFilter, IValues, IView } from "herp-types";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-    Box, IconButton, LinearProgress, Menu, MenuItem,
-    Pagination, ToggleButton, ToggleButtonGroup, Tooltip, Typography,
+    Box, Button, ButtonGroup, IconButton, LinearProgress, Menu, MenuItem, Tooltip, Typography,
 } from "@mui/material";
+import SettingsIcon from "@mui/icons-material/Settings";
 import UploadFileOutlinedIcon from "@mui/icons-material/UploadFileOutlined";
 import { useAtomValue, useSetAtom } from "jotai";
 import T, { useT } from "../translation/Translation";
 import useConfiguration from "../../utils/useConfiguration";
 import useContent from "../../utils/useContent";
+import useLocalStorage from "../../utils/useLocalStorage";
 import { getHid } from "../../utils/helper";
 import { queryClient } from "../../Initializer";
 import {
     ViewProvider, viewDataAtom, viewDataFetchingAtom, viewQueryAtom, setViewQueryAtom,
 } from "../views/ViewContext";
 import ViewFilter from "../views/viewFilter/ViewFilter";
+import ViewPagination from "../views/ViewPagination";
 import AssetThumb from "./AssetThumb";
 import AssetViewer from "./AssetViewer";
 import { tileSizePx, uploadAsset, type AssetTileSize } from "./assetUtils";
 
 const CONTENT_PATH = "/content/system/assets";
 const REQUEST_PATH = "content/system/assets";
+
+/** Page-size steps offered in the settings menu (kanban-aligned). */
+const LIMIT_STEPS = [25, 50, 100, 250, 500];
 
 /** Pseudo view config: gives the provider a stable identity (localStorage
  *  persistence of query/filters) without a yml view — the browser renders
@@ -69,7 +74,7 @@ function AssetBrowser(props: AssetBrowserProps) {
         label: "Assets",
         viewType: {},
         defaultSort: '{"createdAt":-1}',
-        defaultLimit: 60,
+        defaultLimit: 50,
     }) as unknown as IView, []);
 
     return (
@@ -79,12 +84,56 @@ function AssetBrowser(props: AssetBrowserProps) {
     );
 }
 
+
+/** Cog menu (kanban-style): list size + tile size live here. */
+function AssetBrowserSettings({ tileSize, onTileSizeChange }: {
+    tileSize: AssetTileSize;
+    onTileSizeChange: (size: AssetTileSize) => void;
+}) {
+    const query = useAtomValue(viewQueryAtom);
+    const setQuery = useSetAtom(setViewQueryAtom);
+    const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
+
+    return <>
+        <IconButton size="small" onClick={(event) => setAnchorEl(event.currentTarget)}>
+            <SettingsIcon fontSize="small" />
+        </IconButton>
+        <Menu anchorEl={anchorEl} open={!!anchorEl} onClose={() => setAnchorEl(null)}>
+            <MenuItem>
+                <T>Number of Items:</T>
+                <ButtonGroup sx={{ ml: 1 }} size="small">
+                    {LIMIT_STEPS.map((no) => (
+                        <Button
+                            key={no}
+                            variant={no === query.limit ? "contained" : "outlined"}
+                            onClick={() => setQuery({ skip: 0, limit: no })}
+                        >{no}</Button>
+                    ))}
+                </ButtonGroup>
+            </MenuItem>
+            <MenuItem>
+                <T>Tile size:</T>
+                <ButtonGroup sx={{ ml: 1 }} size="small">
+                    {(["s", "m", "l", "xl"] as AssetTileSize[]).map((option) => (
+                        <Button
+                            key={option}
+                            variant={option === tileSize ? "contained" : "outlined"}
+                            sx={{ textTransform: "none" }}
+                            onClick={() => onTileSizeChange(option)}
+                        >{option}</Button>
+                    ))}
+                </ButtonGroup>
+            </MenuItem>
+        </Menu>
+    </>;
+}
+
 function AssetBrowserInner({
     mode, assetTypes, multiple = false, selected = [], onSelectionChange, onOpenAsset, activeAssetHid,
 }: AssetBrowserProps) {
     const t = useT();
     const uploadInputRef = useRef<HTMLInputElement>(null);
-    const [tileSize, setTileSize] = useState<AssetTileSize>("m");
+    const [tileSize, setTileSize] = useLocalStorage<AssetTileSize>("assetBrowser.tileSize", "m");
     const [uploads, setUploads] = useState<Record<string, number>>({});
     const [uploadError, setUploadError] = useState<string | undefined>(undefined);
     const [uploadMenuAnchor, setUploadMenuAnchor] = useState<HTMLElement | null>(null);
@@ -95,6 +144,14 @@ function AssetBrowserInner({
     const fetching = useAtomValue(viewDataFetchingAtom);
     const query = useAtomValue(viewQueryAtom);
     const setQuery = useSetAtom(setViewQueryAtom);
+
+    // A restored query may carry a limit from an older default (e.g. 60) —
+    // normalise to the offered steps so the settings chooser always matches.
+    useEffect(() => {
+        if (query.limit !== undefined && !LIMIT_STEPS.includes(query.limit)) {
+            setQuery({ skip: 0, limit: 50 });
+        }
+    }, [query.limit, setQuery]);
 
     const filterSchema = useConfiguration<IFilter>(`${CONTENT_PATH}/filter-schema`).data;
 
@@ -155,9 +212,6 @@ function AssetBrowserInner({
     }, [availableTypes]);
 
     const activeUploads = Object.entries(uploads);
-    const limit = query.limit ?? 60;
-    const page = Math.floor((query.skip ?? 0) / limit) + 1;
-    const totalPages = Math.max(1, Math.ceil((viewData.length ?? 0) / limit));
     const size = tileSizePx(tileSize);
 
     return (
@@ -169,16 +223,7 @@ function AssetBrowserInner({
                     filterSchema={filterSchema}
                     filterAddons={
                         <Box sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}>
-                            <ToggleButtonGroup
-                                size="small"
-                                exclusive
-                                value={tileSize}
-                                onChange={(_event, value) => value && setTileSize(value as AssetTileSize)}
-                            >
-                                {(["s", "m", "l", "xl"] as AssetTileSize[]).map((option) => (
-                                    <ToggleButton key={option} value={option} sx={{ px: 1, textTransform: "none" }}>{option}</ToggleButton>
-                                ))}
-                            </ToggleButtonGroup>
+                            <AssetBrowserSettings tileSize={tileSize} onTileSizeChange={setTileSize} />
                             {mode === "manage" && (
                                 <Tooltip title={t("Upload files")}>
                                     <IconButton size="small" color="primary" onClick={(event) => startUpload(event.currentTarget)}>
@@ -242,15 +287,9 @@ function AssetBrowserInner({
                 )}
             </Box>
 
-            {totalPages > 1 && (
-                <Pagination
-                    count={totalPages}
-                    page={page}
-                    onChange={(_event, value) => setQuery({ skip: (value - 1) * limit })}
-                    size="small"
-                    sx={{ alignSelf: "center" }}
-                />
-            )}
+            <Box sx={{ alignSelf: "center" }}>
+                <ViewPagination />
+            </Box>
 
             <input
                 ref={uploadInputRef}

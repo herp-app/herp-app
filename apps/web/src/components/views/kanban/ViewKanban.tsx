@@ -11,7 +11,7 @@ import ViewKanbanSort from "./ViewKanbanSort";
 import { getKanbanOrderFieldName } from "./ViewKanbanUtils";
 import { isOfType } from "../../../utils/helper";
 import { ViewKanbanSettings } from "./ViewKanbanSettings";
-import ViewKanbanPagination from "./ViewKanbanPagination";
+import ViewPagination from "./../ViewPagination";
 
 type Props = {
     view: IView;
@@ -62,7 +62,7 @@ function ViewKanbanView(props: {kanban: IViewKanban, view: IView}) {
             {!disableSorting && <ViewKanbanSort orderFieldKey={orderFieldKey} />}
             <ViewKanbanSettings />
             <Box flex={1} />
-            {!disablePagination && <ViewKanbanPagination />}
+            {!disablePagination && <ViewPagination />}
         </>
     ) : null;
 
