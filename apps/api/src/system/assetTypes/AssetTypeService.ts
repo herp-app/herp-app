@@ -7,6 +7,7 @@ import AssetTypeSchema from "./AssetTypeSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
+import type { IMigrationOperationParams } from "herp-types";
 import BundleService from "../bundles/BundleService.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
@@ -42,7 +43,10 @@ class AssetTypeService {
             this._assetTypes.push(newAssetType);
         }
 
-        // Load asset types from configurations
+        // Load asset types from configurations. A yml carrying the SAME _hid
+        // as a system asset type (Image/Document) overrides/extends it —
+        // that's the supported customisation path; name+bundle stays the
+        // fallback match for regular author-defined types.
         const configurationService = ConfigurationService.getInstance();
         const configAssetTypes = await configurationService.getConfigurationsByType("assetType");
         for (const configuration of configAssetTypes) {
@@ -50,7 +54,9 @@ class AssetTypeService {
                 configuration as IAssetType,
                 new AssetTypeSchema(),
                 this._assetTypes,
-                (assetType) => assetType.name === configuration.name && assetType.bundle.toString() === configuration.bundle,
+                (assetType) =>
+                    assetType._hid.toString() === String(configuration._hid)
+                    || (assetType.name === configuration.name && assetType.bundle.toString() === configuration.bundle),
             );
         }
     }
@@ -64,7 +70,7 @@ class AssetTypeService {
         return bundle.name;
     }
 
-    private _migrationParams(values: IAssetType, bundleName: string) {
+    private _migrationParams(values: IAssetType, bundleName: string): IMigrationOperationParams {
         return {
             _hid: values._hid.toString(),
             name: values.name,
@@ -77,7 +83,7 @@ class AssetTypeService {
             viewer: values.viewer,
             previewService: values.previewService,
             constraints: values.constraints,
-        };
+        } as IMigrationOperationParams;
     }
 
 
@@ -146,7 +152,7 @@ class AssetTypeService {
                 name: values.name,
                 bundle: bundleName,
                 bundleHid: values.bundle.toString(),
-            }}],
+            } as IMigrationOperationParams }],
         );
     }
 

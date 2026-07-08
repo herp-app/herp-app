@@ -36,6 +36,7 @@ import AssetResolver from "./resolvers/AssetResolver.js";
 import AssetService from "./system/assets/AssetService.js";
 import BlobService from "./system/blobs/BlobService.js";
 import assetSystemConfiguration from "./system/assets/AssetSystemConfigurations.js";
+import assetTypeSystemConfiguration from "./system/assetTypes/AssetTypeSystemConfigurations.js";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
@@ -91,6 +92,7 @@ export const bootstrapSystem = async (): Promise<void> => {
     commentSystemConfiguration();
     notificationSystemConfiguration();
     assetSystemConfiguration();
+    assetTypeSystemConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());
