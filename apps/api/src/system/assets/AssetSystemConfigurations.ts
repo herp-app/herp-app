@@ -160,6 +160,102 @@ export default function assetSystemConfiguration() {
         ],
     });
 
+    // Display widget: the asset's own image as a small preview thumb
+    // (search-result rows). Placed on the blob field; the record hid comes from
+    // the surrounding Display context (see FieldAssetImage on the web).
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.6b0000000000000000000211",
+            type: "fieldWidget",
+            bundle: SYSTEM_BUNDLE,
+            name: "assetImageThumb",
+            label: "Asset image (thumb)",
+            forField: "Field__document.6b0000000000000000000103",
+            widgetType: "FieldWidgetType.6b0000000000000000000210",
+            configuration: { variant: "thumb", size: "m" },
+        },
+        protectedFields: [],
+    });
+
+    // Display widget: the asset's own image as the large original (detail view).
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "FieldWidget.6b0000000000000000000212",
+            type: "fieldWidget",
+            bundle: SYSTEM_BUNDLE,
+            name: "assetImageFull",
+            label: "Asset image (full)",
+            forField: "Field__document.6b0000000000000000000103",
+            widgetType: "FieldWidgetType.6b0000000000000000000210",
+            configuration: { variant: "full" },
+        },
+        protectedFields: [],
+    });
+
+    // Search-result display (entity.search.resultDisplay): preview thumb on the
+    // left, filename + created-at + created-by on the right. Rendered per hit by
+    // the global search (command palette). Overridable via a yml with this hid.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Display.6b0000000000000000000131",
+            type: "display",
+            bundle: SYSTEM_BUNDLE,
+            name: "assetSearch",
+            label: "Asset search result",
+            description: "Compact search-result row: preview thumb, filename and audit info.",
+            entity: "Entity.6b0000000000000000000110",
+            defaultFieldDesign: "none",
+            layouts: [
+                {
+                    layout: "Layout.69bbb78109dc646706b8eeb1", // sidebar left (narrow left, wide right)
+                    slots: [
+                        { slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000211" },
+                        { slotId: "right", element: { field: { fieldReference: "Field__string.6b0000000000000000000102" } } },
+                        { slotId: "right", element: { field: { fieldReference: "Field__date.6075958f7f15687dd627c75e" } } },
+                        { slotId: "right", element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } } },
+                    ],
+                },
+            ],
+        },
+        protectedFields: ["type", "bundle", "name", "entity"],
+    });
+
+    // Default detail display (entity.defaultDisplay): the canonical record view
+    // opened wherever an asset is navigated to. Three columns — large original
+    // preview | version history (with previous-file download) | metadata +
+    // "used in". Overridable via a yml with this hid.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Display.6b0000000000000000000132",
+            type: "display",
+            bundle: SYSTEM_BUNDLE,
+            name: "assetDefault",
+            label: "Asset",
+            description: "Full asset detail: large preview, version history, metadata and usages.",
+            entity: "Entity.6b0000000000000000000110",
+            defaultFieldDesign: "boxWhenLabeled",
+            layouts: [
+                {
+                    layout: "Layout.70866b7a6a08f4edbfecbd62", // three columns
+                    slots: [
+                        // left: the large original image.
+                        { slotId: "left", element: { field: { fieldReference: "Field__document.6b0000000000000000000103" } }, widget: "FieldWidget.6b0000000000000000000212", fieldDesign: "none" },
+                        // middle: version history + previous-file download.
+                        { slotId: "middle", element: { versions: { title: "Versions" } } },
+                        // right: metadata (read-only) + audit info + "used in".
+                        { slotId: "right", element: { field: { fieldReference: "Field__string.6b0000000000000000000102" } } },
+                        { slotId: "right", element: { field: { fieldReference: "Field__reference.6b0000000000000000000101" } } },
+                        { slotId: "right", element: { field: { fieldReference: "Field__date.6075958f7f15687dd627c75e" } } },
+                        { slotId: "right", element: { field: { fieldReference: "Field__reference.6075957b7867c07d94d7c841" } } },
+                        { slotId: "right", element: { field: { fieldReference: "Field__keyValue.6b0000000000000000000104" } } },
+                        { slotId: "right", element: { usages: { title: "Used in" } } },
+                    ],
+                },
+            ],
+        },
+        protectedFields: ["type", "bundle", "name", "entity"],
+    });
+
     // Asset entity — one record per stored file
     sysConf.setConfiguration({
         configuration: {
@@ -169,6 +265,7 @@ export default function assetSystemConfiguration() {
             name: "assets",
             label: "Asset",
             description: "A stored file with metadata, typed by an AssetType.",
+            defaultDisplay: "Display.6b0000000000000000000132",
             fields: {
                 assetType: sysConf.getHid("field", "system", "assetAssetType"),
                 filename: sysConf.getHid("field", "system", "assetFilename"),
@@ -178,9 +275,11 @@ export default function assetSystemConfiguration() {
             },
             // Full-text search over filename + meta (service-delivered data
             // like OCR text lands in meta and becomes findable through the
-            // asset browser's search box).
+            // asset browser's search box). Each hit renders via the search
+            // display above.
             search: {
                 enabled: true,
+                resultDisplay: "Display.6b0000000000000000000131",
             },
         },
         protectedFields: [

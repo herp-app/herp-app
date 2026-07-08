@@ -309,8 +309,10 @@ export function routeInstall(fastify: FastifyInstance) {
                             ]
                         },
                         // Working with files is everyday territory — full
-                        // Asset CRUD. AssetType administration (assetType:*)
-                        // deliberately stays admin-only.
+                        // Asset CRUD. AssetType *administration* (create/update/
+                        // delete) stays admin-only, but everyone may READ asset
+                        // types so the type label ("Image"/"Document") renders
+                        // on asset displays, browsers and filters.
                         {
                             "label" : "Assets",
                             "type" : "allow",
@@ -320,6 +322,14 @@ export function routeInstall(fastify: FastifyInstance) {
                                 "create",
                                 "update",
                                 "delete"
+                            ]
+                        },
+                        {
+                            "label" : "Asset types",
+                            "type" : "allow",
+                            "schema" : "AssetType",
+                            "actions" : [
+                                "read"
                             ]
                         }
                         // { id : "workflow::all" },

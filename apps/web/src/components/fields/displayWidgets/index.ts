@@ -23,6 +23,7 @@ import FieldStringColor from "./string/FieldStringColor";
 import FieldStringContentLink from "./string/FieldStringContentLink";
 import FieldBooleanDefault from "./boolean/FieldBooleanDefault";
 import FieldAssetDefault from "./asset/FieldAssetDefault";
+import FieldAssetImage from "./asset/FieldAssetImage";
 import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 
 // {FieldType}{?SubfieldType}{ViewWidgetName}
@@ -57,6 +58,7 @@ const WidgetsById: {[key: string]: any} = {
     // Asset
     "FieldWidgetType.6b0000000000000000000202": FieldAssetDefault,
     "FieldWidgetType.6b0000000000000000000204": FieldMultipleAssetDefault,
+    "FieldWidgetType.6b0000000000000000000210": FieldAssetImage,
 
     // Date
     "FieldWidgetType.6a0000000000000000000090": FieldDateDefault,

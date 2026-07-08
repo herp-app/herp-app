@@ -1,5 +1,6 @@
 import type { IFieldWidgetType } from "../FieldWidgetType.js";
 import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
+import DisplayAssetImage from "./asset/DisplayAssetImage.js";
 import DisplayAssetMultipleDefault from "./asset/DisplayAssetMultipleDefault.js";
 import InputAssetMultipleDefault from "./asset/InputAssetMultipleDefault.js";
 import InputAssetDefault from "./asset/InputAssetDefault.js";
@@ -167,6 +168,7 @@ const widgetList: Array<IFieldWidgetType> = [
 
     // asset
     DisplayAssetDefault,
+    DisplayAssetImage,
     InputAssetDefault,
     DisplayAssetMultipleDefault,
     InputAssetMultipleDefault,
