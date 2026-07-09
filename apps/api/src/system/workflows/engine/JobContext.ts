@@ -5,6 +5,31 @@ import { hasExpressions, resolve } from "herp-expressions";
 import type { IJobContext } from "./types.js";
 import ContextService from "../../contexts/ContextService.js";
 
+/** Resolve every {{...}} expression in a value tree against the given
+ *  resolver context. Strings that are a single expression keep their raw
+ *  type (object/array); mixed text coerces to string — herp-expressions
+ *  semantics. Walks nested arrays and PLAIN objects only — rebuilding class
+ *  instances (Date from yml literals, hids, …) via Object.entries would
+ *  destroy them. Shared by JobContext.resolveInputs and the scheduled-query
+ *  trigger's condition resolution. */
+export function resolveExpressionsDeep(value: unknown, resolverContext: ResolverContext): unknown {
+    if (typeof value === "string") {
+        return hasExpressions(value) ? resolve(value, resolverContext) : value;
+    }
+    if (Array.isArray(value)) {
+        return value.map(item => resolveExpressionsDeep(item, resolverContext));
+    }
+    if (value !== null && typeof value === "object"
+        && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
+        const out: Record<string, unknown> = {};
+        for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
+            out[key] = resolveExpressionsDeep(item, resolverContext);
+        }
+        return out;
+    }
+    return value;
+}
+
 /**
  * The layered job context — the workflow's "scope". Nodes read from it via
  * {{context(<key>:<path>)}} expressions; published keys:
@@ -77,27 +102,7 @@ export class JobContext {
     public resolveInputs(inputs: Record<string, unknown> | undefined): Record<string, unknown> {
         if (!inputs) return {};
         const resolverContext = this.buildResolverContext();
-        const resolved = this._resolveValue(inputs, resolverContext) as Record<string, unknown>;
+        const resolved = resolveExpressionsDeep(inputs, resolverContext) as Record<string, unknown>;
         return structuredClone(resolved);
-    }
-
-    private _resolveValue(value: unknown, resolverContext: ResolverContext): unknown {
-        if (typeof value === "string") {
-            return hasExpressions(value) ? resolve(value, resolverContext) : value;
-        }
-        if (Array.isArray(value)) {
-            return value.map(item => this._resolveValue(item, resolverContext));
-        }
-        // Only walk PLAIN objects — rebuilding class instances (Date from yml
-        // literals, hids, …) via Object.entries would destroy them.
-        if (value !== null && typeof value === "object"
-            && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null)) {
-            const out: Record<string, unknown> = {};
-            for (const [key, item] of Object.entries(value as Record<string, unknown>)) {
-                out[key] = this._resolveValue(item, resolverContext);
-            }
-            return out;
-        }
-        return value;
     }
 }

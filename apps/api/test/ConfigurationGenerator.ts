@@ -8,7 +8,7 @@ import type { IFieldMultiple } from "../src/system/fields/fields/FieldMultiple";
 import type { IFields } from "../src/system/fields/fields";
 import type { IMenu } from "../src/system/menu/Menu";
 import type { IFieldBlock } from "../src/system/fields/fields/FieldBlock";
-import type { IMicroservice } from "../src/system/microservices/Microservice";
+import type { IMicroservice } from "../src/system/microservices/Microservice.js";
 import type { IForm } from "../src/system/forms/Form";
 import SystemConfigurationService from "../src/system/configurations/SystemConfigurationService";
 import type { ILayout } from "../src/system/layout/Layout";

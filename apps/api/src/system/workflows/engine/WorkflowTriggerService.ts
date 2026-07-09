@@ -1,23 +1,37 @@
 import type { IWorkflowNode } from "herp-types";
 import type EventLog from "../../eventLogs/EventLog.js";
+import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";
 import type { IContentEventOccurrence, IContentEventTriggerConfig } from "./nodes/ContentEventTrigger.js";
+import type { ICronTriggerConfig, ICronTriggerOccurrence } from "./nodes/CronTrigger.js";
+import type { IScheduledQueryOccurrence, IScheduledQueryTriggerConfig } from "./nodes/ScheduledQueryTrigger.js";
+import type { IFilter } from "../../filters/Filter.js";
 import type { IJobContext, INodeRun, IWorkflowJobRecord } from "./types.js";
+import type { ResolverContext } from "herp-expressions";
 import { hasExpressions, resolve } from "herp-expressions";
 import { resolveContextValue } from "herp-context";
+import { Cron } from "croner";
+import { resolveExpressionsDeep } from "./JobContext.js";
 import EventLogService from "../../eventLogs/EventLogService.js";
 import PermissionService from "../../permissions/PermissionService.js";
 import BundleService from "../../bundles/BundleService.js";
 import WorkflowConfigService from "../WorkflowConfigService.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
+import { SCHEDULED_QUERY_DEFAULT_LIMIT } from "./nodes/ScheduledQueryTrigger.js";
 import JobStore from "./JobStore.js";
+import TriggerStateStore from "./TriggerStateStore.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import RunnerHost from "./RunnerHost.js";
 import ContextService from "../../contexts/ContextService.js";
+import CronService from "../../cron/CronService.js";
+import UserService from "../../user/UserService.js";
+import ContentResolver from "../../../resolvers/ContentResolver.js";
 import { consoleError } from "../../utils/helper.js";
 
 const CONTENT_TRIGGER_ID = "workflow/trigger/contentEvent";
 const MANUAL_TRIGGER_ID = "workflow/trigger/manual";
+const CRON_TRIGGER_ID = "workflow/trigger/cron";
+const SCHEDULED_QUERY_TRIGGER_ID = "workflow/trigger/scheduledQuery";
 
 /**
  * Turns occurrences into jobs. Content events arrive via the EventLog
@@ -62,6 +76,248 @@ class WorkflowTriggerService {
                 this.registerExecutePermission(workflow);
             }
         }
+
+        this.syncScheduledTriggers();
+    }
+
+    /**
+     * Reject invalid cron expressions in a workflow's cron/scheduled-query
+     * trigger nodes. Called by WorkflowConfigService BEFORE persisting a
+     * create/update, so the author gets immediate feedback instead of a
+     * silently-logged registration failure. Missing/empty schedules are not
+     * rejected here — syncScheduledTriggers logs and skips those.
+     */
+    public validateScheduledTriggers(workflow: Workflow): void {
+        for (const node of workflow.nodes) {
+            if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) continue;
+            const schedule = ((node.config ?? {}) as ICronTriggerConfig).schedule;
+            if (typeof schedule !== "string" || schedule.length === 0) continue;
+            try {
+                // Pattern-only construction probe: validates, schedules nothing.
+                new Cron(schedule, { paused: true }).stop();
+            } catch (e) {
+                throw new Error(`Workflow "${workflow.name}": node "${node.id}" has an invalid cron schedule `
+                    + `"${schedule}": ${e instanceof Error ? e.message : String(e)}`);
+            }
+        }
+    }
+
+    /**
+     * Disarm and remove the CronService jobs of a workflow's cron/scheduled-
+     * query trigger nodes. Called by WorkflowConfigService.deleteWorkflow so
+     * a deleted workflow's schedule does not keep ticking (and error-logging
+     * "no longer exists") until restart.
+     */
+    public unregisterScheduledTriggers(workflow: Workflow): void {
+        const workflowHid = workflow._hid.toString();
+        for (const node of workflow.nodes) {
+            if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) continue;
+            CronService.getInstance().unregister(`workflow:${workflowHid}:${node.id}`);
+        }
+    }
+
+    /**
+     * (Re-)register one CronService job per cron/scheduled-query trigger node
+     * of every workflow. Called at init and again after workflow create/
+     * update (re-registration replaces the armed cron); workflow DELETION
+     * disarms via unregisterScheduledTriggers. Known limitation: triggers
+     * removed from a workflow via update keep a dead cron job until restart —
+     * its handler reloads the config, finds no matching node and does
+     * nothing.
+     */
+    public syncScheduledTriggers(): void {
+        for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
+            const workflowHid = workflow._hid.toString();
+            for (const node of workflow.nodes) {
+                if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) continue;
+                const schedule = ((node.config ?? {}) as ICronTriggerConfig).schedule;
+                if (typeof schedule !== "string" || schedule.length === 0) {
+                    consoleError(`Workflow "${workflow.name}": trigger node "${node.id}" has no cron schedule — skipped`);
+                    continue;
+                }
+                const isQuery = node.nodeType === SCHEDULED_QUERY_TRIGGER_ID;
+                const nodeId = node.id;
+                try {
+                    CronService.getInstance().register({
+                        name: `workflow:${workflowHid}:${nodeId}`,
+                        schedule,
+                        handler: () => isQuery
+                            ? this.fireScheduledQueryTrigger(workflowHid, nodeId)
+                            : this.fireScheduledTrigger(workflowHid, nodeId),
+                    });
+                } catch (e) {
+                    // One workflow's broken schedule must not abort the sync
+                    // for the rest (register arms the cron when started).
+                    consoleError(`Workflow "${workflow.name}": registering schedule for node "${nodeId}" failed`, e);
+                }
+            }
+        }
+    }
+
+    /** Fire a cron trigger tick: creates one job. Loads the workflow fresh
+     *  (the config may have changed since the cron was registered). Workflows
+     *  without runAs are skipped inside the job creation (no actor). */
+    public async fireScheduledTrigger(workflowHid: string, nodeId: string): Promise<void> {
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid);
+        const node = workflow?.nodes.find(n => n.id === nodeId && n.nodeType === CRON_TRIGGER_ID);
+        if (!workflow || !node) {
+            consoleError(`Scheduled trigger ${workflowHid}/${nodeId} no longer exists — skipped`);
+            return;
+        }
+        const occurrence: ICronTriggerOccurrence = {
+            scheduledAt: new Date().toISOString(),
+            schedule: String(((node.config ?? {}) as ICronTriggerConfig).schedule ?? ""),
+        };
+        await this._createJob(workflow, node, occurrence, undefined);
+    }
+
+    /** Fire a scheduled-query trigger tick: queries matching records with the
+     *  workflow's runAs identity (Provider layer → permission-correct) and
+     *  creates one job per record that passes the refire guard. */
+    public async fireScheduledQueryTrigger(workflowHid: string, nodeId: string): Promise<void> {
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid);
+        const node = workflow?.nodes.find(n => n.id === nodeId && n.nodeType === SCHEDULED_QUERY_TRIGGER_ID);
+        if (!workflow || !node) {
+            consoleError(`Scheduled query trigger ${workflowHid}/${nodeId} no longer exists — skipped`);
+            return;
+        }
+        // The query needs an identity — unlike the plain cron trigger this
+        // cannot fall back to "skip inside job creation": the read itself is
+        // permission-gated.
+        const runAsHid = workflow.runAs;
+        if (!runAsHid) {
+            consoleError(`Workflow "${workflow.name}": scheduled query trigger requires runAs — skipped`);
+            return;
+        }
+        const config = (node.config ?? {}) as IScheduledQueryTriggerConfig;
+        if (!config.bundle || !config.entity) {
+            consoleError(`Workflow "${workflow.name}": scheduled query trigger "${nodeId}" needs bundle and entity — skipped`);
+            return;
+        }
+        const bundle = config.bundle;
+        const entity = config.entity;
+
+        let user: User;
+        try {
+            user = await UserService.getInstance().getUserById(runAsHid);
+        } catch (e) {
+            consoleError(`Workflow "${workflow.name}": scheduled query runAs user could not be resolved`, e);
+            return;
+        }
+
+        // Resolve {{...}} expressions in the conditions against the system
+        // context (+ the runAs identity), so relative-date conditions like
+        // `updatedAt: { $lt: "{{date(now-7d)}}" }` and currentUser pills work
+        // instead of comparing the literal template string.
+        let conditions: Record<string, unknown>;
+        try {
+            const contextData = { currentUser: { values: user.cloneValues() as Record<string, unknown> } };
+            const resolverContext: ResolverContext = {
+                ...ContextService.getInstance().getSystemResolverContext(),
+                resolvePath: (contextKey: string, path: string): unknown =>
+                    resolveContextValue(contextData, contextKey, path),
+            };
+            conditions = resolveExpressionsDeep(config.conditions ?? {}, resolverContext) as Record<string, unknown>;
+        } catch (e) {
+            consoleError(`Workflow "${workflow.name}": resolving scheduled query conditions failed`, e);
+            return;
+        }
+
+        // `limit` caps JOBS CREATED per tick, not records queried: the query
+        // pages through ALL matches (ascending updatedAt for a deterministic
+        // scan order), so records beyond the page size are never starved by
+        // the refire guard re-returning the same already-guarded top page.
+        const fireLimit = Math.max(1, config.limit ?? SCHEDULED_QUERY_DEFAULT_LIMIT);
+        const scheduledAt = new Date().toISOString();
+        const stateStore = TriggerStateStore.getInstance();
+        let fired = 0;
+        let skip = 0;
+        for (;;) {
+            let result: { data: Array<Record<string, unknown>>; length: number };
+            try {
+                result = await ContentResolver.getInstance().findContent({
+                    user,
+                    bundle,
+                    entity,
+                    filter: { _hid: "", fields: conditions } as IFilter,
+                    sort: { updatedAt: 1 },
+                    limit: fireLimit,
+                    skip,
+                });
+            } catch (e) {
+                // A permission-denied query fires nothing — the resolver gate
+                // throws when the identity may not read at all.
+                consoleError(`Workflow "${workflow.name}": scheduled query failed`, e);
+                return;
+            }
+
+            for (let index = 0; index < result.data.length; index++) {
+                const content = result.data[index];
+                try {
+                    const contentHid = String(content._hid ?? "");
+                    if (!contentHid) continue;
+                    const contentUpdatedAt = this._asDate(content.updatedAt);
+
+                    const occurrence: IScheduledQueryOccurrence = {
+                        content,
+                        contentHid,
+                        bundle,
+                        entity,
+                        scheduledAt,
+                    };
+                    // Refire guard (plan decision #7), claimed atomically by
+                    // _createJob right before the insert (after the
+                    // concurrency-policy decision, so a dropped trigger does
+                    // not consume the record state): at-most-once per record
+                    // state even across instances. Only actual job creations
+                    // count toward the fire limit — guarded records are
+                    // skipped for free.
+                    const job = await this._createJob(workflow, node, occurrence, undefined,
+                        () => stateStore.tryMarkFired({ workflowHid, nodeId, contentHid, contentUpdatedAt }));
+                    if (job) fired++;
+                    if (fired >= fireLimit) {
+                        const remaining = result.length - (skip + index + 1);
+                        if (remaining > 0) {
+                            // A capped backlog must be visible, not silent.
+                            const message = `Workflow "${workflow.name}": scheduled query trigger "${nodeId}" hit its `
+                                + `fire limit of ${fireLimit} this tick — ${remaining} matching records were not `
+                                + `scanned yet and are picked up on subsequent ticks`;
+                            consoleError(message);
+                            EventLogService.getInstance().emit({
+                                source: ["system", "workflow", workflowHid, nodeId],
+                                action: "warning",
+                                name: "workflow:scheduledQuery:fireLimit",
+                                payload: { content: workflowHid, data: { message, fireLimit, remaining } },
+                            });
+                        }
+                        return;
+                    }
+                } catch (e) {
+                    // One broken record must not abort the fan-out for the rest.
+                    consoleError(`Workflow "${workflow.name}": scheduled query fire for ${String(content._hid)} failed`, e);
+                }
+            }
+
+            skip += result.data.length;
+            // Short page → all matches scanned this tick.
+            if (result.data.length < fireLimit) return;
+        }
+    }
+
+    private _asDate(value: unknown): Date | undefined {
+        if (value instanceof Date) return value;
+        if (typeof value === "string" || typeof value === "number") {
+            const date = new Date(value);
+            if (!Number.isNaN(date.getTime())) return date;
+        }
+        // Duck-typed fallback: Dates that crossed a realm boundary (e.g. the
+        // jest VM sandbox) fail `instanceof` although they are Dates.
+        if (typeof value === "object" && value !== null
+            && typeof (value as Date).getTime === "function") {
+            const time = (value as Date).getTime();
+            if (Number.isFinite(time)) return new Date(time);
+        }
+        return undefined;
     }
 
     public registerExecutePermission(workflow: Workflow): void {
@@ -130,9 +386,10 @@ class WorkflowTriggerService {
         triggerNode: IWorkflowNode,
         occurrence: Record<string, unknown>,
         actorHid: string | undefined,
+        beforeCreate?: () => Promise<boolean>,
     ): Promise<IWorkflowJobRecord | undefined> {
         const next = this._creationChain.then(() =>
-            this._createJobSerialized(workflow, triggerNode, occurrence, actorHid));
+            this._createJobSerialized(workflow, triggerNode, occurrence, actorHid, beforeCreate));
         // Keep the chain alive on failures; the caller still sees the error.
         this._creationChain = next.catch(() => undefined);
         return next;
@@ -143,6 +400,12 @@ class WorkflowTriggerService {
         triggerNode: IWorkflowNode,
         occurrence: Record<string, unknown>,
         actorHid: string | undefined,
+        /** Last gate before the insert (after the concurrency-policy decision
+         *  and the actor guard): claims external per-occurrence state, e.g.
+         *  the scheduled-query refire guard. false → skip the create. Runs
+         *  BEFORE store.create on purpose: a job lost to a crash in between
+         *  is accepted, a duplicate (reminder mail) is not. */
+        beforeCreate?: () => Promise<boolean>,
     ): Promise<IWorkflowJobRecord | undefined> {
         const store = JobStore.getInstance();
         const concurrencyKey = this._resolveConcurrencyKey(workflow, occurrence);
@@ -174,6 +437,8 @@ class WorkflowTriggerService {
             consoleError(`Workflow "${workflow.name}": trigger without actor and no runAs — skipped`);
             return undefined;
         }
+
+        if (beforeCreate && !(await beforeCreate())) return undefined;
 
         const now = new Date();
         const context: IJobContext = {

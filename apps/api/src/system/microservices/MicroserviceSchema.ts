@@ -217,23 +217,30 @@ export default class MicroserviceSchema extends Schema {
                                     fieldType: 'schema',
                                     optional: true,
                                 },
+                                // Flat field-definition maps (input/output
+                                // name → field definition), same shape as
+                                // `configuration` — the workflow engine feeds
+                                // them directly into the service node type's
+                                // input/output schemas. The former keyValue-
+                                // of-schema shape (per-port schemas) belonged
+                                // to the removed legacy engine.
                                 inputs: {
                                     type: "field",
                                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                                     name: 'inputs',
                                     label: 'Inputs',
-                                    fieldType: 'keyValue',
+                                    description: 'Runtime input fields of the workflow node this endpoint provides',
+                                    fieldType: 'schema',
                                     optional: true,
-                                    items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
                                 },
                                 outputs: {
                                     type: "field",
                                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                                     name: 'outputs',
                                     label: 'Outputs',
-                                    fieldType: 'keyValue',
+                                    description: 'Output fields the workflow node publishes to the job context',
+                                    fieldType: 'schema',
                                     optional: true,
-                                    items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
                                 },
                             }
                         },

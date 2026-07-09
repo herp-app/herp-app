@@ -1,11 +1,22 @@
 
-import type { IMicroservice as IMicroserviceBase, Hid } from "herp-types";
+import type { IMicroservice as IMicroserviceBase, IServiceNodeEndpoint as IServiceNodeEndpointBase, IServiceTask, Hid } from "herp-types";
+import type { ISchema } from "../schemas/ISchema.js";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 import BaseCollection from "../fields/BaseCollection.js";
 import MicroserviceSchema from "./MicroserviceSchema.js";
 
+/** The shared `node` endpoint contract, narrowed to the API's local ISchema:
+ *  the schemas pass through MicroserviceSchema.build, so at runtime they are
+ *  API field-definition maps (local IField shape). */
+export interface IServiceNodeEndpoint extends Omit<IServiceNodeEndpointBase, "configuration" | "inputs" | "outputs"> {
+    configuration?: ISchema;
+    inputs?: ISchema;
+    outputs?: ISchema;
+}
+
 export interface IMicroservice extends OverrideKeys<IMicroserviceBase, {
     bundle: string | Hid<"Bundle">;
+    endpoints: Array<{ task?: IServiceTask; node?: IServiceNodeEndpoint }> | undefined;
 }> {}
 
 

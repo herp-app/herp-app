@@ -1,5 +1,8 @@
 import type { INodeTypeDescriptor, INodeTypeMeta } from "./NodeType.js";
 import { WorkflowNodeType, WorkflowTriggerNodeType } from "./NodeType.js";
+import { ServiceNode } from "./nodes/ServiceNode.js";
+import MicroserviceService from "../../microservices/MicroserviceService.js";
+import { consoleError } from "../../utils/helper.js";
 import { DebugNode } from "./nodes/DebugNode.js";
 import { DelayNode } from "./nodes/DelayNode.js";
 import { ValueNode } from "./nodes/ValueNode.js";
@@ -14,6 +17,8 @@ import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { ManualTrigger } from "./nodes/ManualTrigger.js";
+import { CronTrigger } from "./nodes/CronTrigger.js";
+import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
 /**
  * Registry of executable node types. Core types register here at init;
@@ -38,6 +43,8 @@ class NodeTypeService {
         for (const nodeType of [
             new ContentEventTrigger(),
             new ManualTrigger(),
+            new CronTrigger(),
+            new ScheduledQueryTrigger(),
             new DebugNode(),
             new DelayNode(),
             new ValueNode(),
@@ -60,6 +67,44 @@ class NodeTypeService {
             throw new Error(`Node type "${nodeType.meta.id}" is already registered`);
         }
         this._nodeTypes.set(nodeType.meta.id, nodeType);
+    }
+
+    public has(id: string): boolean {
+        return this._nodeTypes.has(id);
+    }
+
+    /** Register one ServiceNode per microservice `node` endpoint from the
+     *  service registry. Only INSTALLED services get executable node types —
+     *  a merely-registered service must never receive job data. Idempotent
+     *  and refreshing: re-running (after every service installation) makes
+     *  new nodes available and updates existing ServiceNode instances
+     *  (host/port/schemas) without a restart. Same-id endpoints of DIFFERENT
+     *  services (service uniqueness is name+bundle, node ids are name-only)
+     *  are logged loudly and keep the earlier registration. */
+    public registerServiceNodeTypes(): void {
+        for (const microservice of MicroserviceService.getInstance().getMicroservices().data) {
+            if (!microservice.installed) continue;
+            const endpoints = microservice.endpoints ?? [];
+            for (const endpoint of endpoints) {
+                if (!endpoint.node?.path) continue;
+                const serviceNode = new ServiceNode({
+                    microserviceHid: microservice._hid.toString(),
+                    serviceName: microservice.name,
+                    host: microservice.host,
+                    port: microservice.port,
+                    endpoint: endpoint.node,
+                });
+                const existing = this._nodeTypes.get(serviceNode.meta.id);
+                if (existing && !(existing instanceof ServiceNode)) continue; // never shadow core node types
+                if (existing instanceof ServiceNode && existing.microserviceHid !== serviceNode.microserviceHid) {
+                    consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple microservices `
+                        + `(${existing.microserviceHid} and ${serviceNode.microserviceHid}; service uniqueness is name+bundle `
+                        + `but node ids are name-only); keeping the earlier registration`);
+                    continue;
+                }
+                this._nodeTypes.set(serviceNode.meta.id, serviceNode);
+            }
+        }
     }
 
     public getNodeType(id: string): WorkflowNodeType | undefined {

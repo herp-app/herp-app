@@ -23,7 +23,6 @@ import userSystemConfiguration from "./system/user/UserSystemConfigurations.js";
 import tenantSystemConfiguration from "./system/configurations/TenantSystemConfigurations.js";
 import roleSystemConfiguration from "./system/user/RoleSystemConfigurations.js";
 import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations.js";
-import { microserviceSystemConfiguration } from "./system/microservices/MicroserviceSystemConfigurations.js";
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService.js";
 import DisplayService from "./system/displays/DisplayService.js";
 import DashboardService from "./system/dashboards/DashboardService.js";
@@ -49,6 +48,7 @@ import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
 import WorkflowResolver from "./resolvers/WorkflowResolver.js";
 import NodeTypeService from "./system/workflows/engine/NodeTypeService.js";
 import JobStore from "./system/workflows/engine/JobStore.js";
+import TriggerStateStore from "./system/workflows/engine/TriggerStateStore.js";
 import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
@@ -81,7 +81,6 @@ export const bootstrapSystem = async (): Promise<void> => {
     roleSystemConfiguration();
     userDevicesLoggedInSystemConfiguration();
     userApiKeysSystemConfiguration();
-    microserviceSystemConfiguration();
     filterSystemConfiguration();
     personaSystemConfiguration();
     versionSystemConfiguration();
@@ -135,12 +134,17 @@ export const bootstrapSystem = async (): Promise<void> => {
     // execute jobs.
     NodeTypeService.getInstance().init();
     await JobStore.getInstance().init();
+    await TriggerStateStore.getInstance().init();
     WorkflowTriggerService.getInstance().init();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());
 
     await MicroserviceService.getInstance().init();
+    // Service-provided workflow node types: one node type per microservice
+    // `node` endpoint. After the registry is loaded; installMicroservice
+    // re-runs this so new services need no restart.
+    NodeTypeService.getInstance().registerServiceNodeTypes();
 
     await TranslationService.getInstance().init();
     await FormService.getInstance().init();

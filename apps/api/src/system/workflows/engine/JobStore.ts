@@ -2,6 +2,9 @@ import type { IWorkflow } from "../Workflow.js";
 import type { IJobContext, INodeRun, IWaitState, IWorkflowJobRecord, JobStatus } from "./types.js";
 import MongoAdapter from "../../../adapters/MongoAdapter.js";
 import { generateNewId } from "../../utils/idProvider/IdProvider.js";
+// Deferred use only (poke after an applied early resume) — the import cycle
+// RunnerHost → JobStore is safe at evaluation time.
+import RunnerHost from "./RunnerHost.js";
 
 const COLLECTION = "workflow__jobs";
 
@@ -161,7 +164,33 @@ class JobStore {
                 $unset: { claimedBy: "", claimHeartbeat: "", startedAt: "" },
             },
         );
-        return result.matchedCount === 1;
+        if (result.matchedCount !== 1) return false;
+
+        // Apply a buffered early callback (resume() raced the suspend while
+        // the job was still running): when its token matches the freshly
+        // persisted wait state, wake the job right away — atomically, so a
+        // concurrent regular resume cannot double-deliver.
+        const applied = await this._collection().updateOne(
+            {
+                _id: id,
+                status: "suspended",
+                earlyResume: { $exists: true },
+                "waitState.token": { $exists: true },
+                $expr: { $eq: ["$earlyResume.token", "$waitState.token"] },
+            },
+            [
+                {
+                    $set: {
+                        status: "pending",
+                        resume: { nodeId: "$waitState.nodeId", payload: "$earlyResume.payload" },
+                        updatedAt: "$$NOW",
+                    },
+                },
+                { $unset: ["waitState", "earlyResume"] },
+            ],
+        );
+        if (applied.modifiedCount === 1) RunnerHost.getInstance().poke();
+        return true;
     }
 
     /** Wake a suspended job without a payload (tests/admin). */
@@ -175,10 +204,28 @@ class JobStore {
 
     /** Resume a suspended job with a payload for the waiting node. When the
      *  wait state carries a correlation token, the caller MUST present it —
-     *  external callbacks can never wake foreign jobs by id alone. */
+     *  external callbacks can never wake foreign jobs by id alone.
+     *
+     *  Early callbacks: a service can call back while the node's HTTP call is
+     *  still in flight (the job is `running`, the suspend not yet persisted).
+     *  Such a resume is BUFFERED and reports true (accepted for delivery);
+     *  the token is verified against the wait state when the suspend lands
+     *  (see suspend()), preserving the non-leaking refusal semantics. */
     public async resume(id: string, args: { token?: string; payload: Record<string, unknown> }): Promise<boolean> {
         const job = await this.getById(id);
-        if (!job || job.status !== "suspended" || !job.waitState) return false;
+        if (!job) return false;
+        if (job.status === "running" && args.token) {
+            const buffered = await this._collection().updateOne(
+                { _id: id, status: "running" },
+                { $set: { earlyResume: { token: args.token, payload: args.payload }, updatedAt: new Date() } },
+            );
+            if (buffered.matchedCount === 1) return true;
+            // The job left "running" between the read and the buffer write
+            // (the suspend just landed) — retry on the fresh state. Bounded:
+            // every retry requires another concurrent status transition.
+            return this.resume(id, args);
+        }
+        if (job.status !== "suspended" || !job.waitState) return false;
         // Token-less waits (delays) are woken exclusively by wakeDueDelays —
         // without this, any caller knowing a job id could wake them early
         // with an arbitrary payload.
@@ -237,7 +284,7 @@ class JobStore {
                     endedAt: new Date(),
                     updatedAt: new Date(),
                 },
-                $unset: { claimedBy: "", claimHeartbeat: "", resume: "" },
+                $unset: { claimedBy: "", claimHeartbeat: "", resume: "", earlyResume: "" },
             },
         );
         return result.matchedCount === 1;

@@ -25,16 +25,18 @@ import commentSystemConfiguration from "../src/system/comments/CommentSystemConf
 import notificationSystemConfiguration from "../src/system/notifications/NotificationSystemConfigurations";
 import workflowTaskSystemConfiguration from "../src/system/workflows/tasks/WorkflowTaskSystemConfigurations.js";
 import filterSystemConfiguration from "../src/system/filters/FilterSystemConfigurations";
-import { microserviceSystemConfiguration } from "../src/system/microservices/MicroserviceSystemConfigurations";
 import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
 import FieldWidgetService from "../src/system/fieldWidgets/FieldWidgetService";
 import FieldWidgetTypeService from "../src/system/fieldWidgets/FieldWidgetTypeService";
 import MigrationService from "../src/system/migrations/MigrationService";
 import * as chalk from 'chalk';
+// Legacy @types/jest helper types — the @jest/globals import above shadows
+// the global `jest` types namespace in this module.
+import type { FunctionPropertyNames, SpyInstance } from "./jestTypes.js";
 
 export default class TestSetup {
 
-    mocks: {[key: string]: {[key: string]: jest.SpyInstance}} = {};
+    mocks: {[key: string]: {[key: string]: SpyInstance}} = {};
     configurations: Array<IValues> = [];
 
     // Setting variables
@@ -64,7 +66,7 @@ export default class TestSetup {
      * @return {*}  {jest.SpyInstance}
      * @memberof TestSetup
      */
-    spy<T extends {}, M extends jest.FunctionPropertyNames<Required<T>>>(instance: T, method: M): jest.SpyInstance {
+    spy<T extends {}, M extends FunctionPropertyNames<Required<T>>>(instance: T, method: M): SpyInstance {
         const module = instance.constructor.name;
         if (!this.mocks.hasOwnProperty(module)) {
             this.mocks[module] = {};
@@ -170,7 +172,6 @@ export default class TestSetup {
             notificationSystemConfiguration();
             workflowTaskSystemConfiguration();
             filterSystemConfiguration();
-            microserviceSystemConfiguration();
             userApiKeysSystemConfiguration();
         }
         await SystemConfigurationService.getInstance().init();

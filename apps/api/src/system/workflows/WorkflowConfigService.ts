@@ -10,6 +10,11 @@ import SchemaService from "../schemas/SchemaService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
+// Deferred use only (called inside create/update/delete) — the import cycle
+// WorkflowTriggerService → WorkflowConfigService is safe at evaluation time.
+import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
+import TriggerStateStore from "./engine/TriggerStateStore.js";
+import { consoleError } from "../utils/helper.js";
 
 /**
  * Manages workflow configuration documents (`*.workflow.yml`). Reads at boot
@@ -84,6 +89,10 @@ class WorkflowConfigService {
             throw new Error(`The Workflow ${newWorkflow.name} can not be created. It already exists.`);
         }
 
+        // Reject invalid cron schedules BEFORE persisting: once in the yml,
+        // the broken schedule would only surface as a boot-time log.
+        WorkflowTriggerService.getInstance().validateScheduledTriggers(newWorkflow);
+
         this._workflows.push(newWorkflow);
         const values = newWorkflow.values;
         const bundleName = this._getBundleName(values.bundle.toString());
@@ -91,6 +100,10 @@ class WorkflowConfigService {
             bundleName, source, `Create workflow ${values.name}`,
             [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
         );
+        // Arm cron/scheduled-query triggers of the new workflow right away
+        // (re-registration replaces; removed triggers stay as dead cron jobs
+        // until restart — known limitation, see syncScheduledTriggers).
+        WorkflowTriggerService.getInstance().syncScheduledTriggers();
         return newWorkflow;
     }
 
@@ -106,6 +119,8 @@ class WorkflowConfigService {
         // rebuild here — reject now instead of silently dropping the workflow
         // at the next start.
         updated.schema.build(updated.values);
+        // Reject invalid cron schedules BEFORE persisting (see createWorkflow).
+        WorkflowTriggerService.getInstance().validateScheduledTriggers(updated);
         this._workflows[index] = updated;
         const values = this._workflows[index].values;
         const bundleName = this._getBundleName(values.bundle.toString());
@@ -113,6 +128,8 @@ class WorkflowConfigService {
             bundleName, source, `Update workflow ${values.name}`,
             [{ action: "ensureWorkflow", params: this._migrationParams(values, bundleName) }],
         );
+        // Schedules may have changed — re-register (replaces armed crons).
+        WorkflowTriggerService.getInstance().syncScheduledTriggers();
         return this._workflows[index];
     }
 
@@ -121,13 +138,25 @@ class WorkflowConfigService {
         if (index < 0) {
             throw new Error(`The Workflow with the id ${id} does not exist.`);
         }
-        const values = this._workflows[index].values;
+        const workflow = this._workflows[index];
+        const values = workflow.values;
         const bundleName = this._getBundleName(values.bundle.toString());
         await MigrationService.getInstance().createAndApplyMigration(
             bundleName, source, `Delete workflow ${values.name}`,
             [{ action: "removeWorkflow", params: { name: values.name, bundle: bundleName, bundleHid: values.bundle.toString() } }],
         );
         this._workflows.splice(index, 1);
+        // Disarm the workflow's cron/scheduled-query triggers — a dead cron
+        // handler would otherwise error-log "no longer exists" every tick
+        // until restart.
+        WorkflowTriggerService.getInstance().unregisterScheduledTriggers(workflow);
+        // Garbage-collect the refire-guard rows (the hid is never reused).
+        // Best-effort: a DB hiccup must not fail the config delete.
+        try {
+            await TriggerStateStore.getInstance().deleteForWorkflow(id);
+        } catch (e) {
+            consoleError(`Trigger-state cleanup for workflow ${id} failed`, e);
+        }
     }
 
     public getWorkflowById(id: string): Workflow | undefined {

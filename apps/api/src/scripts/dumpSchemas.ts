@@ -20,7 +20,7 @@ import FieldService from "../system/fields/FieldService.js";
 import { getFieldInstance } from "../system/fields/fields/index.js";
 
 // External system-configuration registrars — these populate fields like `layouts`,
-// `entityTenantScoped`, `versionSnapshot`, `inputOutputSchema` that downstream
+// `entityTenantScoped`, `versionSnapshot` that downstream
 // schemas reference. Keep this list in sync with the ones called inside
 // `apps/api/src/index.ts` (around the bootstrapSystem step).
 import contentSystemConfiguration from "../system/content/ContentSystemConfigurations.js";
@@ -28,7 +28,6 @@ import layoutSystemConfiguration from "../system/layout/LayoutSystemConfiguratio
 import userSystemConfiguration from "../system/user/UserSystemConfigurations.js";
 import tenantSystemConfiguration from "../system/configurations/TenantSystemConfigurations.js";
 import filterSystemConfiguration from "../system/filters/FilterSystemConfigurations.js";
-import { microserviceSystemConfiguration } from "../system/microservices/MicroserviceSystemConfigurations.js";
 import personaSystemConfiguration from "../system/personas/PersonaSystemConfigurations.js";
 import versionSystemConfiguration from "../system/versions/VersionSystemConfigurations.js";
 import commentSystemConfiguration from "../system/comments/CommentSystemConfigurations.js";
@@ -249,7 +248,6 @@ async function main() {
         userSystemConfiguration,
         tenantSystemConfiguration,
         filterSystemConfiguration,
-        microserviceSystemConfiguration,
         personaSystemConfiguration,
         versionSystemConfiguration,
         commentSystemConfiguration,
