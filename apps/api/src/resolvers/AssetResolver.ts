@@ -218,7 +218,7 @@ class AssetResolver {
 
         const generation = (async () => {
             const source = await this._readBlob(blob.key);
-            const thumbnail = await ThumbnailGenerator.getInstance().generate(source, blob.mimeType);
+            const thumbnail = await ThumbnailGenerator.getInstance().generate(source, blob.mimeType, assetHid);
             if (!thumbnail) return undefined;
             return ThumbnailService.getInstance().put(assetHid, thumbnail.mimeType, Readable.from(thumbnail.buffer));
         })().finally(() => {

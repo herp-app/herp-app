@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { createCanvas } from "@napi-rs/canvas";
-import { consoleError } from "../utils/helper.js";
+import { consoleWarn } from "../utils/helper.js";
 
 /**
  * Long edge of generated thumbnails. Covers the largest tile (xl = 180 CSS
@@ -48,8 +48,10 @@ class ThumbnailGenerator {
      * Render a small webp thumbnail from original bytes. Returns undefined
      * when the type is unsupported or rendering fails (callers fall back to
      * the type icon) — a broken source file must never break the request.
+     *
+     * `context` (e.g. the asset hid) is only used to label the log line.
      */
-    public async generate(data: Buffer, mimeType: string): Promise<IGeneratedThumbnail | undefined> {
+    public async generate(data: Buffer, mimeType: string, context?: string): Promise<IGeneratedThumbnail | undefined> {
         try {
             if (mimeType === "application/pdf") {
                 const page = await this._renderPdfFirstPage(data);
@@ -61,7 +63,12 @@ class ThumbnailGenerator {
             }
             return undefined;
         } catch (error) {
-            consoleError(`ThumbnailGenerator failed for ${mimeType}`, error);
+            // Corrupt / truncated / mislabelled source files are expected in the
+            // wild — non-fatal, the caller falls back to the type icon. Log a
+            // concise warning (not an error with a stack) so genuine failures
+            // stay visible and this doesn't read like a crash.
+            const reason = error instanceof Error ? error.message : String(error);
+            consoleWarn(`ThumbnailGenerator: no preview for ${context ?? "asset"} (${mimeType}) — ${reason}`);
             return undefined;
         }
     }
