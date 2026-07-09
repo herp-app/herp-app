@@ -1219,3 +1219,155 @@ describe("concurrency, fast extension rejection, temp swallow", () => {
         expect(state.assetTypeCalls).toBeLessThanOrEqual(1);
     });
 });
+
+// ── Reverse listing: nested entity fetch scoped by the parent record ──────
+
+const CUSTOMER_ACME = "Content__crm__customer.0000000000000000000ac001";
+const CUSTOMER_GLOBEX = "Content__crm__customer.0000000000000000000g10be";
+const ORDER_A1 = "Content__sales__order.0000000000000000000a10001";
+const ORDER_A2 = "Content__sales__order.0000000000000000000a10002";
+const ORDER_G1 = "Content__sales__order.0000000000000000000g10001";
+
+interface IReverseState {
+    customers: Array<Record<string, unknown>>;
+    orders: Array<Record<string, unknown>>;
+    /** Every order-list query's resolved filter (to assert scoping). */
+    orderFilters: Array<unknown>;
+    /** Hit counters (burst-cache single-flight check). */
+    customerCalls: number;
+    orderCalls: number;
+}
+
+function buildReverseApi(state: IReverseState): FastifyInstance {
+    const app = Fastify({ logger: false });
+
+    app.get("/api/content/crm/customer", (_request, reply) => {
+        state.customerCalls += 1;
+        reply.send({ data: state.customers, length: state.customers.length });
+    });
+    app.get<{ Querystring: { filter?: string } }>("/api/content/sales/order", (request, reply) => {
+        const filter = request.query.filter ? (JSON.parse(request.query.filter) as { fields?: Record<string, { $eq?: string }> }) : undefined;
+        state.orderCalls += 1;
+        state.orderFilters.push(filter?.fields);
+        let matched = state.orders;
+        const customerEq = filter?.fields?.customer?.$eq;
+        if (customerEq !== undefined) matched = matched.filter((o) => o.customer === customerEq);
+        reply.send({ data: matched, length: matched.length });
+    });
+
+    app.removeAllContentTypeParsers();
+    app.addContentTypeParser("*", (_request, payload, done) => done(null, payload));
+    return app;
+}
+
+const REVERSE_MOUNT: IWebdavServiceConfig = {
+    id: "webdav",
+    mounts: [
+        {
+            name: "customers",
+            label: "Kunden",
+            entity: "crm__customer",
+            recordLabel: "{{context(record:/name)}}",
+            children: [
+                {
+                    // Reverse listing: orders that reference THIS customer.
+                    entity: "sales__order",
+                    label: "Bestellungen",
+                    filter: { fields: { customer: { $eq: "{{context(parent:/_hid)}}" } } },
+                    recordLabel: "{{context(record:/orderNo)}}",
+                    children: [],
+                },
+            ],
+        },
+    ],
+};
+
+describe("reverse listing (nested entity scoped by parent context)", () => {
+    let mockApi: FastifyInstance;
+    let dav: FastifyInstance;
+    let state: IReverseState;
+
+    beforeEach(async () => {
+        state = {
+            customers: [
+                { _hid: CUSTOMER_ACME, name: "ACME" },
+                { _hid: CUSTOMER_GLOBEX, name: "Globex" },
+            ],
+            orders: [
+                { _hid: ORDER_A1, orderNo: "A-1", customer: CUSTOMER_ACME },
+                { _hid: ORDER_A2, orderNo: "A-2", customer: CUSTOMER_ACME },
+                { _hid: ORDER_G1, orderNo: "G-1", customer: CUSTOMER_GLOBEX },
+            ],
+            orderFilters: [],
+            customerCalls: 0,
+            orderCalls: 0,
+        };
+        mockApi = buildReverseApi(state);
+        await mockApi.listen({ port: 0, host: "127.0.0.1" });
+        const address = mockApi.server.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+
+        dav = Fastify({ logger: false });
+        for (const method of ["PROPFIND", "PROPPATCH", "MKCOL", "LOCK"]) dav.addHttpMethod(method, { hasBody: true });
+        for (const method of ["COPY", "MOVE", "UNLOCK"]) dav.addHttpMethod(method);
+
+        const api = new HerpApi({ host: "http://127.0.0.1", port, routePrefix: "/api" });
+        const resolver = new WebdavResolver(api, REVERSE_MOUNT);
+        const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+        await dav.register(async (scope) => {
+            registerDavRoutes(scope, { api, resolver, locks: new LockManager(), log });
+        });
+        await dav.ready();
+    });
+
+    afterEach(async () => {
+        await dav.close();
+        await mockApi.close();
+    });
+
+    it("shows a 'Bestellungen' folder under each customer", async () => {
+        const response = await dav.inject({ method: "PROPFIND", url: "/dav/Kunden/ACME", headers: { authorization: AUTH, depth: "1" } });
+        expect(response.statusCode).toBe(207);
+        expect(response.body).toContain("<D:displayname>Bestellungen</D:displayname>");
+    });
+
+    it("lists only the parent customer's orders (filter scoped by parent hid)", async () => {
+        const acme = await dav.inject({ method: "PROPFIND", url: "/dav/Kunden/ACME/Bestellungen", headers: { authorization: AUTH, depth: "1" } });
+        expect(acme.statusCode).toBe(207);
+        expect(acme.body).toContain("A-1");
+        expect(acme.body).toContain("A-2");
+        expect(acme.body).not.toContain("G-1");
+
+        const globex = await dav.inject({ method: "PROPFIND", url: "/dav/Kunden/Globex/Bestellungen", headers: { authorization: AUTH, depth: "1" } });
+        expect(globex.body).toContain("G-1");
+        expect(globex.body).not.toContain("A-1");
+
+        // The parent hid really reached the query filter, not the literal expression.
+        expect(state.orderFilters).toContainEqual({ customer: { $eq: CUSTOMER_ACME } });
+        expect(state.orderFilters).toContainEqual({ customer: { $eq: CUSTOMER_GLOBEX } });
+        expect(JSON.stringify(state.orderFilters)).not.toContain("context(parent");
+    });
+
+    it("resolves a single order record folder under the reverse listing", async () => {
+        const order = await dav.inject({
+            method: "PROPFIND",
+            url: encodeURI("/dav/Kunden/ACME/Bestellungen/A-1"),
+            headers: { authorization: AUTH, depth: "0" },
+        });
+        expect(order.statusCode).toBe(207);
+    });
+
+    it("collapses a burst of identical probes into one query (single-flight)", async () => {
+        // 8 concurrent identical PROPFINDs — the shape macOS produces when it
+        // probes every folder for a "Contents" package dir.
+        const responses = await Promise.all(
+            Array.from({ length: 8 }, () =>
+                dav.inject({ method: "PROPFIND", url: "/dav/Kunden/ACME/Bestellungen", headers: { authorization: AUTH, depth: "1" } }),
+            ),
+        );
+        expect(responses.every((r) => r.statusCode === 207)).toBe(true);
+        // All eight share the in-flight queries: one customer list, one order list.
+        expect(state.customerCalls).toBe(1);
+        expect(state.orderCalls).toBe(1);
+    });
+});

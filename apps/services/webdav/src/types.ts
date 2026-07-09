@@ -90,6 +90,14 @@ export interface IWebdavServiceConfig {
     id: string;
     /** Cap of one folder listing (WebDAV has no paging). Default 200. */
     listLimit?: number;
+    /**
+     * Burst cache TTL for entity-list queries, in ms. A folder browse fans
+     * out into many identical listing queries within milliseconds (macOS
+     * probes each entry); this coalesces them into one and reuses the
+     * result briefly. Default 1500. Set 0 to disable (fully live, more
+     * queries); higher = fewer queries but staler listings.
+     */
+    listCacheTtlMs?: number;
     /** Log every request (method/path/status/ms) — diagnoses opaque client
      *  errors (Finder "-8058"). Off by default; noisy. */
     traceRequests?: boolean;

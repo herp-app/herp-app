@@ -87,9 +87,9 @@ interface IErrorContext {
     path: string;
 }
 
-/** Map a herp API failure onto the DAV verb's status vocabulary. Always
- *  logged — DAV clients swallow response bodies (Finder shows "-8058"),
- *  the service log must tell the real story. */
+/** Map a herp API failure onto the DAV verb's status vocabulary. Genuine
+ *  problems are warn-logged — DAV clients swallow response bodies (Finder
+ *  shows "-8058"), so the service log must tell the real story. */
 function sendApiError(reply: FastifyReply, error: ApiError, context: IErrorContext, mapping?: Partial<Record<number, number>>): void {
     if (error.status === 401) {
         unauthorized(reply);
@@ -100,10 +100,16 @@ function sendApiError(reply: FastifyReply, error: ApiError, context: IErrorConte
     const status =
         mapping?.[error.status] ??
         (error.status === 404 ? 404 : error.status === 403 ? 403 : error.status === 409 ? 403 : error.status === 400 ? 403 : 502);
-    context.log.warn(
-        { method: context.method, path: context.path, davStatus: status, apiStatus: error.status, reason: error.message },
-        "webdav request rejected",
-    );
+    // A 404 is a NORMAL client condition: stale paths, and above all macOS
+    // probing folders whose names look like packages (a customer "…e.V" is
+    // taken for a bundle, so Finder asks for "…/Contents"). Warn-logging
+    // these floods the log; `traceRequests` still records them if enabled.
+    if (status !== 404) {
+        context.log.warn(
+            { method: context.method, path: context.path, davStatus: status, apiStatus: error.status, reason: error.message },
+            "webdav request rejected",
+        );
+    }
     reply.status(status).header("Content-Type", "text/plain; charset=utf-8").send(error.message);
 }
 

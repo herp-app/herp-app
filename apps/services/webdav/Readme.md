@@ -81,11 +81,20 @@ Node kinds (discriminated by which key is set):
 
 - **entity list** — `entity` (`"<bundle>__<entity>"` or `{ bundle, entity }`)
   plus optional `filter` (mingo, same shape as the content endpoints),
-  `recordLabel` and `listLimit`: one folder per matching record.
+  `recordLabel` and `listLimit`: one folder per matching record. Works at
+  the mount root, inside static folders, AND directly below a record (see
+  reverse listing).
 - **static folder** — only `name`/`label` + `children`: pure structure, no
   db query. Static folders nest static folders and entity lists freely.
 - **reference level** — `reference: <field>` below a record: sub-folder per
-  referenced record.
+  referenced record (follows a forward reference FIELD).
+- **reverse listing** — an **entity list below a record**: a fresh query
+  scoped to the enclosing record via `{{context(parent:/path)}}` in its
+  `filter`. This is the folder-tree twin of a dashboard's context-scoped
+  sub-view (e.g. a customer dashboard showing that customer's orders) — no
+  DB backwards-reference field needed, just a filter. `parent` is the
+  immediate enclosing record; any of its fields work
+  (`{{context(parent:/_hid)}}`, `{{context(parent:/customerNo)}}`, …).
 - **embedded-items level** — `items: <field>` below a record, for
   `FieldMultiple(items: document|block)`: sub-folder per embedded element.
   `label` resolves per element (`{{context(record:/path)}}` reads the
@@ -112,6 +121,17 @@ folders; reference and asset levels live below records. A mount with
 - `listLimit` — cap of one listing (WebDAV has no paging). The NEAREST
   value wins: entity node → enclosing static folders/mount → global
   `service.listLimit` (default 200). A truncated listing logs a warning.
+- `listCacheTtlMs` (ms, default 1500) — burst cache for entity-list
+  queries. Browsing one folder makes macOS fan out into many identical
+  listing queries within milliseconds (it probes each entry — a customer
+  "…e.V" is taken for a package, so Finder asks for "…/Contents"). This
+  coalesces the burst into a SINGLE query (concurrent callers share the
+  in-flight promise) and reuses the result for the window. Keyed per api
+  key (results are permission-filtered) and per resolved filter (a reverse
+  listing keys on its parent's hid). Set `0` to disable (fully live, more
+  queries); higher = fewer queries but staler listings. Independent of the
+  client's own (much longer) directory cache, so it doesn't worsen how
+  quickly changes appear.
 - `traceRequests` (bool, default off) — log every request
   (method/path/status/ms/headers) to `logs/webdav-<date>.log`. DAV clients
   swallow response bodies (Finder only shows "-8058"); turn this on to see
@@ -131,6 +151,41 @@ without normalisation every umlaut folder would 404 on write.
   Any user field works as a path (`/_hid`, `/email`, …). A single
   expression keeps its raw type, so `$in` accepts
   `["{{context(currentUser:/_hid)}}"]` as well.
+- **`parent` in filters (reverse listing)** — an entity list placed below a
+  record can scope its query to that enclosing record via
+  `{{context(parent:/path)}}`. A customer folder listing the orders that
+  reference it — no DB backwards-reference field, just a filter, exactly
+  like a dashboard sub-view that reads the host record's id from context:
+
+  ```json
+  {
+      "name": "customers",
+      "label": "Kunden",
+      "entity": "crm__customer",
+      "recordLabel": "{{context(record:/name)}}",
+      "children": [
+          {
+              "entity": "sales__order",
+              "label": "Bestellungen",
+              "filter": { "fields": { "customer": { "$eq": "{{context(parent:/_hid)}}" } } },
+              "recordLabel": "{{context(record:/orderNo)}}"
+          }
+      ]
+  }
+  ```
+
+  resolves to:
+
+  ```
+  /dav/Kunden/
+    /ACME/                    ← customer record  (parent)
+      /Bestellungen/          ← reverse listing: orders where customer == ACME._hid
+        /A-1002/  /A-1005/    ← order records (may nest their own children)
+  ```
+
+  `parent` is the immediate enclosing record only; `recordLabel` still uses
+  `record` for the record being listed. `parent` needs no extra fetch (the
+  record is already in hand), so it costs nothing beyond the list query.
 - **loop nodes** — a node with `list` expands its `children` once per item
   at startup and creates no folder itself. `{{context(list:/item)}}` is the
   current string item; object items expose their properties

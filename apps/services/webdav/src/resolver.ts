@@ -3,6 +3,7 @@ import { hasExpressions, resolve as resolveExpression } from "herp-expressions";
 import { resolveContextValue, type ContextData } from "herp-context";
 import HerpApi, { ApiError, type ApiRecord } from "./herpApi.js";
 import KeyedMutex from "./mutex.js";
+import TtlCache from "./ttlCache.js";
 import { expandListNodes } from "./mountExpansion.js";
 import type {
     IMountChild,
@@ -76,6 +77,14 @@ type EntityListCursor = {
     /** Per-record descent (asset / reference levels). */
     recordChildren: Array<IMountChild>;
     name: string;
+    /**
+     * The enclosing record when this entity list sits UNDER a record — its
+     * fields are exposed to the filter as `{{context(parent:/path)}}`. This
+     * is the reverse-listing lever: a customer folder listing the orders
+     * that reference it (`order.customer == {{context(parent:/_hid)}}`),
+     * mirroring a dashboard's context-scoped sub-view.
+     */
+    parentRecord?: ApiRecord;
 };
 type RecordCursor = {
     kind: "record";
@@ -121,6 +130,13 @@ const USER_CACHE_TTL_MS = 60_000;
 /** AssetTypes are yml config — they change rarely; cache the allowed
  *  extensions to pre-validate uploads without a request per PUT. */
 const ASSET_TYPE_CACHE_TTL_MS = 300_000;
+/** Default burst-cache window for entity-list queries. */
+const DEFAULT_LIST_CACHE_TTL_MS = 1_500;
+
+interface IListResult {
+    records: Array<ApiRecord>;
+    truncated: boolean;
+}
 
 export default class WebdavResolver {
     private readonly _api: HerpApi;
@@ -133,9 +149,13 @@ export default class WebdavResolver {
     /** Serialises field-link writes per (record, field) — kills the
      *  concurrent-upload lost-update race. */
     private readonly _fieldMutex = new KeyedMutex();
+    /** Coalesces the burst of identical entity-list queries a single folder
+     *  browse produces; keyed per principal (results are permission-filtered). */
+    private readonly _listCache: TtlCache<IListResult>;
 
     constructor(api: HerpApi, config: IWebdavServiceConfig) {
         this._api = api;
+        this._listCache = new TtlCache<IListResult>(config.listCacheTtlMs ?? DEFAULT_LIST_CACHE_TTL_MS);
         // A mount either lists an entity directly (flat form) or is a
         // static folder over children — `name` is required either way.
         // Loop nodes (`list`) are expanded into plain nodes once, here.
@@ -368,6 +388,15 @@ export default class WebdavResolver {
                         if (match) return match.cursor;
                         continue;
                     }
+                    if (child.entity) {
+                        // Reverse listing: a fresh entity query scoped by the
+                        // enclosing record via `{{context(parent:/…)}}`.
+                        const name = this._staticSegment(child);
+                        if (name && (name === segment || child.name === segment)) {
+                            return this._cursorFromNode(child, name, undefined, cursor.record);
+                        }
+                        continue;
+                    }
                     if (child.reference) {
                         const referenced = await this._referencedRecords(credentials, cursor, child);
                         for (const named of referenced) {
@@ -424,6 +453,12 @@ export default class WebdavResolver {
                         }
                         continue;
                     }
+                    if (child.entity) {
+                        // Reverse-listing folder — the query runs on descent.
+                        const name = this._staticSegment(child);
+                        if (name) entries.push(this._folderEntry(name, cursor.record));
+                        continue;
+                    }
                     if (child.reference) {
                         const referenced = await this._referencedRecords(credentials, cursor, child);
                         for (const named of referenced) {
@@ -461,8 +496,14 @@ export default class WebdavResolver {
         return sanitizeSegment(child.label ?? child.name ?? "") || (child.name ?? "");
     }
 
-    /** Cursor for a configured static or entity node. */
-    private _cursorFromNode(node: IMountChild, name: string, inheritedLimit: number | undefined): StaticCursor | EntityListCursor {
+    /** Cursor for a configured static or entity node. `parentRecord` is set
+     *  when the node sits under a record (reverse listing). */
+    private _cursorFromNode(
+        node: IMountChild,
+        name: string,
+        inheritedLimit: number | undefined,
+        parentRecord?: ApiRecord,
+    ): StaticCursor | EntityListCursor {
         if (nodeKindOf(node) === "entity") {
             return {
                 kind: "entityList",
@@ -472,6 +513,7 @@ export default class WebdavResolver {
                 listLimit: node.listLimit ?? inheritedLimit ?? this._listLimit,
                 recordChildren: node.children ?? [],
                 name,
+                parentRecord,
             };
         }
         return {
@@ -496,31 +538,49 @@ export default class WebdavResolver {
         return { bundle: entity.slice(0, index), entity: entity.slice(index + separator.length) };
     }
 
-    private async _listRecords(credentials: IPrincipalCredentials, cursor: EntityListCursor): Promise<{
-        records: Array<ApiRecord>;
-        truncated: boolean;
-    }> {
-        const result = await this._api.listContent(credentials, cursor.address.bundle, cursor.address.entity, {
-            filter: await this._resolveFilter(credentials, cursor.filter),
-            limit: cursor.listLimit,
+    private async _listRecords(credentials: IPrincipalCredentials, cursor: EntityListCursor): Promise<IListResult> {
+        const filter = await this._resolveFilter(credentials, cursor.filter, cursor.parentRecord);
+        // Key per principal — the api returns permission-filtered results, so
+        // one user's listing must never be served to another. Includes the
+        // fully RESOLVED filter, so a customer's reverse listing keys on that
+        // customer's hid (ACME ≠ Globex).
+        const key = `${credentials.keyId} ${cursor.address.bundle}/${cursor.address.entity} ${cursor.listLimit} ${JSON.stringify(filter ?? null)}`;
+        return this._listCache.get(key, async () => {
+            const result = await this._api.listContent(credentials, cursor.address.bundle, cursor.address.entity, {
+                filter,
+                limit: cursor.listLimit,
+            });
+            return { records: result.data, truncated: result.length > result.data.length };
         });
-        return { records: result.data, truncated: result.length > result.data.length };
     }
 
     /**
-     * Resolve `{{context(currentUser:/path)}}` expressions inside a filter —
-     * enables per-user mounts like `createdBy: { $eq:
-     * "{{context(currentUser:/_hid)}}" }`. The user record is fetched once
-     * per principal (60s cache) and only when the filter needs it.
+     * Resolve context expressions inside a filter before querying:
+     *  - `{{context(currentUser:/path)}}` → the calling user (per-user mounts
+     *    like `createdBy: { $eq: "{{context(currentUser:/_hid)}}" }`).
+     *  - `{{context(parent:/path)}}` → the enclosing record, for reverse
+     *    listings (`order.customer == {{context(parent:/_hid)}}` under a
+     *    customer folder).
+     * The user is fetched once per principal (60s cache) and ONLY when the
+     * filter references it; `parent` needs no fetch (already in hand).
      */
     private async _resolveFilter(
         credentials: IPrincipalCredentials,
         filter: Record<string, unknown> | undefined,
+        parentRecord?: ApiRecord,
     ): Promise<Record<string, unknown> | undefined> {
-        if (!filter || !JSON.stringify(filter).includes("{{")) return filter;
+        if (!filter) return filter;
+        const serialized = JSON.stringify(filter);
+        if (!serialized.includes("{{")) return filter;
 
-        const user = await this._currentUser(credentials);
-        const data = { currentUser: { values: user } } as unknown as ContextData;
+        const contextData: Record<string, { values: ApiRecord }> = {};
+        if (serialized.includes("currentUser")) {
+            contextData.currentUser = { values: await this._currentUser(credentials) };
+        }
+        if (parentRecord) {
+            contextData.parent = { values: parentRecord };
+        }
+        const data = contextData as unknown as ContextData;
         const resolvePath = (contextKey: string, path: string): unknown => resolveContextValue(data, contextKey, path);
 
         const resolveValue = (value: unknown): unknown => {
