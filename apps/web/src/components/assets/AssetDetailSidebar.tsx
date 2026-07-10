@@ -113,8 +113,15 @@ function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDe
                 <Tooltip title={t("Replace file")}>
                     <IconButton size="small" onClick={() => replaceInputRef.current?.click()}><SwapHorizIcon fontSize="small" /></IconButton>
                 </Tooltip>
-                <Tooltip title={t("Delete asset")}>
-                    <IconButton size="small" color="error" onClick={() => setConfirmDelete(true)}><DeleteOutlineIcon fontSize="small" /></IconButton>
+                <Tooltip title={usageCount > 0
+                    ? t("Remove all usages before this asset can be deleted")
+                    : t("Delete asset")}>
+                    {/* span wrapper so the tooltip still shows on the disabled button */}
+                    <span>
+                        <IconButton size="small" color="error" disabled={usageCount > 0} onClick={() => setConfirmDelete(true)}>
+                            <DeleteOutlineIcon fontSize="small" />
+                        </IconButton>
+                    </span>
                 </Tooltip>
             </Box>
 
@@ -146,7 +153,7 @@ function AssetDetailSidebar({ assetHid, onClose, onDeleted, onChanged }: AssetDe
                 <DialogTitle><T>Delete asset</T></DialogTitle>
                 <DialogContent>
                     <Typography variant="body2">
-                        {t("Delete")} „{filename}"? {usageCount > 0 ? t("This asset is still used — links will break.") : ""}
+                        {t("Delete")} „{filename}"?
                     </Typography>
                 </DialogContent>
                 <DialogActions>

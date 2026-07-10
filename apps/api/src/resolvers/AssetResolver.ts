@@ -16,6 +16,7 @@ import PermissionService from "../system/permissions/PermissionService.js";
 import type Field from "../system/fields/Field.js";
 import Schema from "../system/schemas/Schema.js";
 import User from "../system/user/User.js";
+import UsageService from "../system/usages/UsageService.js";
 import VersionService from "../system/versions/VersionService.js";
 import { getFieldInstance } from "../system/fields/fields/index.js";
 
@@ -331,6 +332,19 @@ class AssetResolver {
     public async delete(args: { user: User; id: string; tenant?: string }): Promise<IValues> {
         const roles = await args.user.getRoles();
         PermissionService.getInstance().checkPermissionStrict(permissionDelete, roles, {});
+
+        // An asset may only be deleted once nothing references it — the user has
+        // to clear all usages first. Counted system-level (all tenants, no read
+        // filter) so no dangling reference is left behind. Surfaces as HTTP 409.
+        const usageCount = await UsageService.getInstance().countUsages(args.id);
+        if (usageCount > 0) {
+            throw new DataError({
+                message: `This asset is still used in ${usageCount} place(s). Remove those references before deleting it.`,
+                readableOnUi: true,
+                variant: "warning",
+            });
+        }
+
         const removed = await ContentResolver.getInstance().deleteContent({
             user: args.user,
             bundle: ASSET_BUNDLE,

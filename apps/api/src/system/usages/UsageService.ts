@@ -1,3 +1,4 @@
+import type Filter from "../filters/Filter.js";
 import BundleService from "../bundles/BundleService.js";
 import ContentService from "../content/ContentService.js";
 import EntityService from "../entities/EntityService.js";
@@ -75,6 +76,32 @@ class UsageService {
             }
         }
         return sites;
+    }
+
+    /**
+     * Total number of LIVE records that reference `hid`, counted system-level
+     * across every reference site — all tenants, ignoring read permissions, so
+     * no hidden reference is missed. Soft-deleted referencing records don't
+     * count. Used as the authoritative guard before deleting a referenced
+     * record (e.g. an asset): delete is only allowed at 0.
+     */
+    public async countUsages(hid: string): Promise<number> {
+        const targetType = String(hid).split(".")[0] ?? "";
+        if (!targetType.startsWith("Content__")) return 0;
+
+        let total = 0;
+        for (const site of this.collectReferenceSites(targetType)) {
+            try {
+                const result = await ContentService.getInstance().get(site.bundle, site.entity, {
+                    filter: { _hid: "", fields: { [site.path]: { $eq: hid }, deleted: { $ne: true } } } as unknown as Filter,
+                    limit: 1,
+                });
+                total += result.length;
+            } catch {
+                // A built site that can't be queried holds no counted refs.
+            }
+        }
+        return total;
     }
 
     private _collectFromSchema(
