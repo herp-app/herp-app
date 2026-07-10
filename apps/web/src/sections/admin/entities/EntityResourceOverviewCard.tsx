@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Card, CardContent, CardHeader, Divider, IconButton, List, ListItem, ListItemText, Typography } from "@mui/material";
 import EditIcon from "@mui/icons-material/Edit";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import React from "react";
 import T from "../../../components/translation/Translation";
 import MenuAction from "../../../components/menus/MenuAction";
@@ -31,11 +32,17 @@ type Props<T> = {
     getKey: (item: T) => string;
     getPrimary: (item: T) => ReactNode;
     getSecondary?: (item: T) => ReactNode;
-    /** Admin menu opened by the per-item edit button. */
-    editMenu: string;
+    /** Admin menu opened by the per-item edit button. Ignored when
+     *  `onEditItem` is set (in-place editing instead of navigation). */
+    editMenu?: string;
     /** What to hand the edit MenuAction as `item` (defaults to the item). Lets
      *  callers pass tuples/wrappers and still target the right record. */
     getEditItem?: (item: T) => unknown;
+    /** In-place edit handler — when set, the per-item edit button calls this
+     *  (e.g. to open a modal editor) instead of navigating via `editMenu`. */
+    onEditItem?: (item: T) => void;
+    /** Optional per-item delete handler — renders a delete button next to edit. */
+    onDeleteItem?: (item: T) => void;
     /** Header action (e.g. an "Add" button or a details toggle). */
     headerAction?: ReactNode;
 };
@@ -46,7 +53,32 @@ type Props<T> = {
  * per-resource icon, labels, edit menu and header action.
  */
 export default function EntityResourceOverviewCard<T>(props: Props<T>) {
-    const { title, subheader, icon, items, isLoading, emptyText, getKey, getPrimary, getSecondary, editMenu, getEditItem, headerAction } = props;
+    const { title, subheader, icon, items, isLoading, emptyText, getKey, getPrimary, getSecondary, editMenu, getEditItem, onEditItem, onDeleteItem, headerAction } = props;
+
+    const renderEditButton = (item: T): ReactNode => {
+        if (onEditItem) {
+            return <IconButton aria-label="edit" onClick={() => onEditItem(item)}>
+                <EditIcon />
+            </IconButton>;
+        }
+        if (!editMenu) return undefined;
+        return <MenuAction menu={getAdminMenu(editMenu)} item={(getEditItem ? getEditItem(item) : item) as never}>
+            <IconButton aria-label="edit">
+                <EditIcon />
+            </IconButton>
+        </MenuAction>;
+    };
+
+    const renderItemActions = (item: T): ReactNode => (
+        <Box sx={{ display: "flex" }}>
+            {renderEditButton(item)}
+            {onDeleteItem && (
+                <IconButton edge="end" aria-label="delete" color="error" onClick={() => onDeleteItem(item)}>
+                    <DeleteOutlineIcon />
+                </IconButton>
+            )}
+        </Box>
+    );
 
     const renderSecondary = (item: T): ReactNode => {
         const node = getSecondary?.(item);
@@ -70,13 +102,7 @@ export default function EntityResourceOverviewCard<T>(props: Props<T>) {
                 {items.map((item) => <React.Fragment key={getKey(item)}>
                     <ListItem
                         alignItems="flex-start"
-                        secondaryAction={
-                            <MenuAction menu={getAdminMenu(editMenu)} item={(getEditItem ? getEditItem(item) : item) as never}>
-                                <IconButton edge="end" aria-label="edit">
-                                    <EditIcon />
-                                </IconButton>
-                            </MenuAction>
-                        }
+                        secondaryAction={renderItemActions(item)}
                     >
                         <ListItemText
                             primary={getPrimary(item)}

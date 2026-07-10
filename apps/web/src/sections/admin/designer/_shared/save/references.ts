@@ -17,6 +17,7 @@ export type ResourceType =
     | 'inputWidget'
     | 'displayWidget'
     | 'entity'
+    | 'assetType'
     // Leaf resource types that show up as `refType` targets in the
     // per-variant `slots[].element.<variant>.*Reference` paths introduced
     // by notes/STANDALONE_LAYOUT_ELEMENTS.md. They're not (yet) created
@@ -217,6 +218,8 @@ export const REFERENCES: Partial<Record<ResourceType, ReferenceLocation[]>> = {
         { path: 'layouts[].slots[].widget', refType: 'displayWidget' },
     ],
     entity: [{ path: 'fields[]', refType: 'field', recursive: true, flatten: true }],
+    // AssetType mirrors the entity's metadata-field map — same `fields[]` shape.
+    assetType: [{ path: 'fields[]', refType: 'field', recursive: true, flatten: true }],
     // View resources carry references to the entity they operate on,
     // the fields used by their viewType variant, and the menus they
     // expose as actions. The kanban variant may also reference a
@@ -271,6 +274,10 @@ export const SAVE_ORDER: ResourceType[] = [
     'displayWidget',
     'field',
     'entity',
+    // AssetType, like entity, carries a `fields[]` map of metadata field refs;
+    // placed after `field` so a freshly-created field POSTs before the
+    // assetType PUT that references it.
+    'assetType',
     // Leaf types referenced from form/display slot variants. No outgoing
     // tempHid refs of their own today; placed before `form`/`display` so
     // `validateSaveOrder` sees them as already-saved when those resolve.
@@ -302,6 +309,7 @@ export const ENDPOINTS: Record<ResourceType, string> = {
     inputWidget: '/fieldWidgets',
     displayWidget: '/fieldWidgets',
     entity: '/entities',
+    assetType: '/asset-types',
     // Leaves — referenced from slot-variant paths but not (yet) written by
     // DesignerSave. Endpoints kept here for completeness so the rewriter's
     // dryRun log can label them if one ever shows up as a `kind: 'create'`.
