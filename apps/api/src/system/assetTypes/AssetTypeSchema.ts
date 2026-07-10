@@ -96,6 +96,7 @@ export default class AssetTypeSchema extends Schema {
                             fieldType: "enumeration",
                             name: "kind",
                             label: "Kind",
+                            optional: true,
                             items: {
                                 image: "Image",
                                 pdf: "PDF",
@@ -120,6 +121,7 @@ export default class AssetTypeSchema extends Schema {
                             fieldType: "reference",
                             name: "microservice",
                             label: "Microservice",
+                            optional: true,
                             reference: { type: "Microservice" },
                         },
                         viewEndpoint: {
@@ -128,6 +130,7 @@ export default class AssetTypeSchema extends Schema {
                             fieldType: "string",
                             name: "viewEndpoint",
                             label: "View endpoint",
+                            optional: true,
                         },
                         editEndpoint: {
                             type: "field",
@@ -158,6 +161,7 @@ export default class AssetTypeSchema extends Schema {
                     fieldType: "reference",
                     name: "microservice",
                     label: "Microservice",
+                    optional: true,
                     reference: { type: "Microservice" },
                 },
                 endpoint: {
@@ -166,6 +170,7 @@ export default class AssetTypeSchema extends Schema {
                     fieldType: "string",
                     name: "endpoint",
                     label: "Endpoint",
+                    optional: true,
                 },
             },
         }));
