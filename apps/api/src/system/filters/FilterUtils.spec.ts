@@ -38,4 +38,17 @@ describe("Filter Utils Tests", () => {
        expect(filter).toHaveProperty("$in");
     });
 
+    it("types $eq / $ne / $in of a FieldMultiple by the items field, not the multiple wrapper", () => {
+        // Regression: the single-value operators used to inherit the outer
+        // `multiple` fieldType, so the adapter never converted a hid value to an
+        // ObjectId — which broke asset/reference "used in" lookups for
+        // FieldMultiple(items: reference/asset).
+        const items = ConfigurationGenerator.fields.fieldReference({ type: "Content__system__assets" });
+        const filter = getFiltersForField(ConfigurationGenerator.fields.fieldMultiple(items));
+
+        expect((filter.$eq as { fieldType?: string }).fieldType).toBe("reference");
+        expect((filter.$ne as { fieldType?: string }).fieldType).toBe("reference");
+        expect((filter.$in as { items?: { fieldType?: string } }).items?.fieldType).toBe("reference");
+    });
+
 });
