@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type HerpApi from "./herpApi.js";
 import { ApiError } from "./herpApi.js";
 import type WebdavResolver from "./resolver.js";
+import type Notifier from "./notifier.js";
 import LockManager from "./locks.js";
 import { isJunkName, isJunkPath } from "./junk.js";
 import { mimeTypeFor } from "./mime.js";
@@ -31,6 +32,8 @@ export interface IDavDependencies {
     resolver: WebdavResolver;
     locks: LockManager;
     log: { info: (obj: unknown, msg?: string) => void; warn: (obj: unknown, msg?: string) => void; error: (obj: unknown, msg?: string) => void };
+    /** Pushes failure reasons back to herp (user bell + admin log). */
+    notifier?: Notifier;
     /** Log every request (method/path/status/ms) — off by default. */
     traceRequests?: boolean;
 }
@@ -83,6 +86,8 @@ function drain(body: unknown): void {
 
 interface IErrorContext {
     log: IDavDependencies["log"];
+    notifier?: Notifier;
+    credentials: IPrincipalCredentials;
     method: string;
     path: string;
 }
@@ -110,6 +115,14 @@ function sendApiError(reply: FastifyReply, error: ApiError, context: IErrorConte
             "webdav request rejected",
         );
     }
+    // Push the real reason back to herp (the client hides it). Classified on
+    // the UPSTREAM status/reason; noise (404 etc.) is dropped in the notifier.
+    context.notifier?.report(context.credentials, {
+        method: context.method,
+        path: context.path,
+        status: error.status,
+        reason: error.message,
+    });
     reply.status(status).header("Content-Type", "text/plain; charset=utf-8").send(error.message);
 }
 
@@ -143,7 +156,7 @@ function guarded(
         } catch (error) {
             drain(request.body);
             if (error instanceof ApiError) {
-                sendApiError(reply, error, { log: deps.log, method: request.method, path });
+                sendApiError(reply, error, { log: deps.log, notifier: deps.notifier, credentials, method: request.method, path });
                 return;
             }
             deps.log.error({ err: error, path, method: request.method }, "webdav handler failed");
@@ -278,7 +291,7 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             reply.status(207).header("Content-Type", XML_CONTENT_TYPE).send(multistatusXml(responses));
         } catch (error) {
             if (error instanceof ApiError) {
-                sendApiError(reply, error, { log: deps.log, method: request.method, path });
+                sendApiError(reply, error, { log: deps.log, notifier: deps.notifier, credentials, method: request.method, path });
                 return;
             }
             throw error;
@@ -362,7 +375,7 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
         } catch (error) {
             if (error instanceof ApiError) {
                 // A missing intermediate collection is a 409 in WebDAV terms.
-                sendApiError(reply, error, { log: deps.log, method: request.method, path }, { 404: 409 });
+                sendApiError(reply, error, { log: deps.log, notifier: deps.notifier, credentials, method: request.method, path }, { 404: 409 });
                 return;
             }
             throw error;
@@ -423,7 +436,7 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
         } catch (error) {
             if (error instanceof ApiError) {
                 // Name collision / unsupported cross-folder move.
-                sendApiError(reply, error, { log: deps.log, method: request.method, path }, { 409: 412 });
+                sendApiError(reply, error, { log: deps.log, notifier: deps.notifier, credentials, method: request.method, path }, { 409: 412 });
                 return;
             }
             throw error;

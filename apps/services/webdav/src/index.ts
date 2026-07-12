@@ -5,6 +5,7 @@ import HerpApi from "./herpApi.js";
 import WebdavResolver from "./resolver.js";
 import LockManager from "./locks.js";
 import FileLogger from "./logger.js";
+import Notifier from "./notifier.js";
 import { registerDavRoutes } from "./dav.js";
 import type { IWebdavServiceConfig } from "./types.js";
 
@@ -61,11 +62,14 @@ const resolver = new WebdavResolver(api, serviceConfig);
 const locks = new LockManager();
 // Real logger — fastify runs with logger:false, so its .log is a no-op.
 const logger = new FileLogger(Path.join(__dirname, "../logs"));
+// Pushes failure reasons back to herp (bell + admin log), since DAV clients
+// hide the response body.
+const notifier = new Notifier(api, logger, serviceConfig.notifications ?? {});
 
 // Registered through service.routes() so the DAV scope gets its own
 // content-type parsers (raw streams) without touching /install & tasks.
 service.routes((instance) => {
-    registerDavRoutes(instance, { api, resolver, locks, log: logger, traceRequests: serviceConfig.traceRequests });
+    registerDavRoutes(instance, { api, resolver, locks, log: logger, notifier, traceRequests: serviceConfig.traceRequests });
 });
 
 const start = async (): Promise<void> => {

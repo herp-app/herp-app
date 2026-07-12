@@ -98,6 +98,38 @@ export default class HerpApi {
         });
     }
 
+    // ── Feedback channels ────────────────────────────────────────────────
+
+    /** Notify the calling user (herp bell) — delivered via their personal
+     *  role by the API. Recipient defaults to the caller, so no user hid. */
+    public async notifyUser(
+        credentials: IPrincipalCredentials,
+        input: { message: string; severity?: string; title?: string; source?: Record<string, unknown> },
+    ): Promise<void> {
+        await this._json<unknown>(credentials, "post", "/notifications/user", {
+            data: JSON.stringify(input),
+            contentType: "application/json",
+        });
+    }
+
+    /** Write a line into herp's system log (visible in the admin log UI). */
+    public async systemLog(
+        credentials: IPrincipalCredentials,
+        input: { message: string; variant: string; category?: string; details?: string },
+    ): Promise<void> {
+        await this._json<unknown>(credentials, "post", "/system-log-messages", {
+            data: JSON.stringify({
+                message: input.message,
+                variant: input.variant,
+                category: input.category ?? "webdav",
+                details: input.details,
+                source: "server",
+                timestamp: new Date().toISOString(),
+            }),
+            contentType: "application/json",
+        });
+    }
+
     // ── Assets ───────────────────────────────────────────────────────────
 
     public async getAsset(credentials: IPrincipalCredentials, hid: string): Promise<ApiRecord> {

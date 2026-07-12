@@ -1371,3 +1371,112 @@ describe("reverse listing (nested entity scoped by parent context)", () => {
         expect(state.orderCalls).toBe(1);
     });
 });
+
+// ── Notifications: real failure through the DAV route fires both channels ──
+
+import Notifier from "./notifier.js";
+
+const CUST_N = "Content__crm__customer.0000000000000000000cn001";
+
+interface INotifyState {
+    bell: Array<{ message: string; severity?: string }>;
+    log: Array<{ message: string; variant: string; category?: string }>;
+}
+
+function buildNotifyApi(state: INotifyState): FastifyInstance {
+    const app = Fastify({ logger: false });
+
+    // Minimal tree: one customer whose single-asset `logo` folder already
+    // holds a file (getAsset below returns "existing.pdf").
+    app.get("/api/content/crm/customer", (_r, reply) =>
+        reply.send({ data: [{ _hid: CUST_N, name: "ACME", logo: "Content__system__assets.0000000000000000000c1099" }], length: 1 }),
+    );
+    app.get<{ Params: { hid: string } }>("/api/assets/:hid", (r, reply) =>
+        reply.send({ _hid: r.params.hid, filename: "existing.pdf", blob: { size: 1, mimeType: "application/pdf", checksum: "a" } }),
+    );
+
+    // The two feedback channels — record what the notifier sends.
+    app.post<{ Body: { message: string; severity?: string } }>("/api/notifications/user", (r, reply) => {
+        state.bell.push(r.body);
+        reply.send({ data: {} });
+    });
+    app.post<{ Body: { message: string; variant: string; category?: string } }>("/api/system-log-messages", (r, reply) => {
+        state.log.push(r.body);
+        reply.send({});
+    });
+
+    app.addContentTypeParser("application/json", { parseAs: "string" }, (_r, body, done) => {
+        try { done(null, JSON.parse(body as string)); } catch (e) { done(e as Error); }
+    });
+    app.addContentTypeParser("*", (_r, payload, done) => done(null, payload));
+    return app;
+}
+
+const NOTIFY_MOUNT: IWebdavServiceConfig = {
+    id: "webdav",
+    notifications: { enabled: true, throttleMs: 60000 },
+    mounts: [
+        {
+            name: "customers",
+            label: "Kunden",
+            entity: "crm__customer",
+            recordLabel: "{{context(record:/name)}}",
+            children: [
+                // Single-asset folder that already holds one file (via getAsset above).
+                { asset: "logo", label: "Logo", assetType: "AssetType.x", multiple: false },
+            ],
+        },
+    ],
+};
+
+describe("notifications on failure (end to end)", () => {
+    let mockApi: FastifyInstance;
+    let dav: FastifyInstance;
+    let state: INotifyState;
+
+    const flush = (): Promise<void> => new Promise((r) => setTimeout(r, 10));
+
+    beforeEach(async () => {
+        state = { bell: [], log: [] };
+        mockApi = buildNotifyApi(state);
+        // The customer record carries a linked logo asset so the folder is "occupied".
+        mockApi.get("/api/content/crm/customer2", () => undefined); // keep types happy (unused)
+        await mockApi.listen({ port: 0, host: "127.0.0.1" });
+        const port = (mockApi.server.address() as { port: number }).port;
+
+        dav = Fastify({ logger: false });
+        for (const m of ["PROPFIND", "PROPPATCH", "MKCOL", "LOCK"]) dav.addHttpMethod(m, { hasBody: true });
+        for (const m of ["COPY", "MOVE", "UNLOCK"]) dav.addHttpMethod(m);
+
+        const api = new HerpApi({ host: "http://127.0.0.1", port, routePrefix: "/api" });
+        const resolver = new WebdavResolver(api, NOTIFY_MOUNT);
+        const notifier = new Notifier(api, { info: () => undefined, warn: () => undefined, error: () => undefined }, NOTIFY_MOUNT.notifications);
+        await dav.register(async (scope) => {
+            registerDavRoutes(scope, { api, resolver, locks: new LockManager(), notifier, log: { info: () => undefined, warn: () => undefined, error: () => undefined } });
+        });
+        await dav.ready();
+    });
+
+    afterEach(async () => {
+        await dav.close();
+        await mockApi.close();
+    });
+
+    it("fires a user notification when a single-asset folder is already occupied", async () => {
+        // The Logo folder holds "existing.pdf"; adding a second file is rejected.
+        const response = await dav.inject({
+            method: "PUT",
+            url: encodeURI("/dav/Kunden/ACME/Logo/second.pdf"),
+            headers: { authorization: AUTH, "content-type": "application/pdf" },
+            payload: "DATA",
+        });
+        expect(response.statusCode).toBe(403);
+
+        await flush(); // fire-and-forget delivery settles
+        expect(state.bell).toHaveLength(1);
+        expect(state.bell[0].severity).toBe("info");
+        expect(state.bell[0].message).toContain("single file");
+        // info is user-only → no admin log line.
+        expect(state.log).toHaveLength(0);
+    });
+});

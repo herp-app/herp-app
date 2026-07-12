@@ -5,6 +5,22 @@
  * per request with the end user's api key.
  */
 
+import type { Severity } from "./notifyCases.js";
+
+/** Failure-feedback config (channels back to herp). See NOTIFICATIONS.md. */
+export interface INotifyConfig {
+    /** Master switch. Default true. */
+    enabled?: boolean;
+    /** Suppress an identical (user, code, path) event for this long. Default 60 s. */
+    throttleMs?: number;
+    /** Hard cap of notifications per user per minute (flood guard). Default 10. */
+    maxPerMinute?: number;
+    /** Minimum severity for a USER notification (bell). Default "info". */
+    minSeverity?: Severity;
+    /** Also write the technical line to herp's system log. Default true. */
+    log?: boolean;
+}
+
 // ── Mount configuration (config.json → service.service.mounts) ──────────
 
 /**
@@ -101,6 +117,9 @@ export interface IWebdavServiceConfig {
     /** Log every request (method/path/status/ms) — diagnoses opaque client
      *  errors (Finder "-8058"). Off by default; noisy. */
     traceRequests?: boolean;
+    /** Push failure reasons back to herp (user bell + admin log), since DAV
+     *  clients hide the response body. See NOTIFICATIONS.md. */
+    notifications?: INotifyConfig;
     mounts?: Array<IMountConfig>;
 }
 

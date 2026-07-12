@@ -136,6 +136,17 @@ folders; reference and asset levels live below records. A mount with
   (method/path/status/ms/headers) to `logs/webdav-<date>.log`. DAV clients
   swallow response bodies (Finder only shows "-8058"); turn this on to see
   the real client sequence and why a step failed.
+- `notifications` — push failure reasons back to herp, since DAV clients
+  hide them. Two channels per real failure: a plain message in the user's
+  **bell** (via `POST /api/notifications/user`, delivered to the user's
+  personal role) and, for warning+/error cases, a technical line in herp's
+  **system log** (admin UI). Config:
+  `{ enabled (default true), throttleMs (60000), maxPerMinute (10),
+  minSeverity ("info"), log (true) }`. Failures are classified to a stable
+  `causeCode` (`src/notifyCases.ts`); noise (404s, package probes) never
+  notifies. Throttled per `(user, code, path)` + a per-minute ceiling — a
+  retrying client can't flood the bell. See NOTIFICATIONS.md for the full
+  catalogue and message texts.
 
 Folder names are Unicode-normalised to NFC. macOS sends decomposed (NFD)
 paths for write targets (`ä` → `a` + combining ¨) while the DB stores NFC;
