@@ -1,9 +1,12 @@
 import type { IListResponse } from "../system/utils/query/IQuery.js";
+import type { INotificationSource } from "herp-types";
 import PermissionService from "../system/permissions/PermissionService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import NotificationService from "../system/notifications/NotificationService.js";
 import type { INotificationInput, INotificationRecord } from "../system/notifications/NotificationService.js";
+import UserService from "../system/user/UserService.js";
 import User from "../system/user/User.js";
+import NotFoundError from "../system/systemLogMessages/NotFoundError.js";
 
 const NOTIFICATION_SCHEMA = "Notification";
 const NOTIFICATION_ACTIONS = ["read", "create", "update", "delete"] as const;
@@ -86,6 +89,55 @@ class NotificationResolver {
         return NotificationService.getInstance().create({
             ...args.input,
             author: args.input.author ?? args.user._hid.toString(),
+        });
+    }
+
+    /**
+     * Deliver a notification to a SINGLE user, addressed by user hid. Since
+     * notifications are role-scoped, we resolve the recipient's personal role
+     * — the role whose `title` equals the user's `username` — and target
+     * that. Lets a service (e.g. WebDAV) notify a user without knowing about
+     * roles at all.
+     *
+     * Notifying oneself is always allowed; targeting a different user needs
+     * the `Notification:create` permission (same rule as {@link createNotification}).
+     */
+    public async notifyUser(args: {
+        user: User;
+        /** Recipient user hid; omit to notify the calling user (self). */
+        recipient?: string;
+        message: string;
+        severity?: string;
+        title?: string;
+        type?: string;
+        source?: INotificationSource;
+    }): Promise<INotificationRecord> {
+        const recipientUser = !args.recipient || args.recipient === args.user._hid.toString()
+            ? args.user
+            : await UserService.getInstance().getUserById(args.recipient);
+        const username = String((recipientUser.values as { username?: unknown }).username ?? "");
+        const roles = await recipientUser.getRoles();
+        const personalRole = roles.find((role) => role.title === username);
+        if (!personalRole) {
+            throw new NotFoundError({
+                message: `User "${args.recipient}" has no personal role (a role titled "${username}") to deliver a notification to`,
+            });
+        }
+
+        const isSelf = String(recipientUser._hid) === String(args.user._hid);
+        if (!isSelf) {
+            await this._check(args.user, "create");
+        }
+
+        return NotificationService.getInstance().create({
+            recipientRole: personalRole._hid.toString(),
+            message: args.message,
+            severity: args.severity,
+            title: args.title,
+            type: args.type,
+            source: args.source,
+            mentions: [recipientUser._hid.toString()],
+            author: args.user._hid.toString(),
         });
     }
 

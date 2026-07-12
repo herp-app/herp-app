@@ -42,6 +42,46 @@ export function routeNotifications(fastify: FastifyInstance) {
         },
     });
 
+    // Create a notification for a SINGLE user (by user hid). Resolves the
+    // user's personal role (title === username) and delivers there — lets a
+    // service notify a user without touching roles. Self is always allowed;
+    // another user needs Notification:create.
+    fastify.route<{ Body: { user?: string; message: string; severity?: string; title?: string; type?: string; source?: Record<string, unknown> } }>({
+        method: "POST",
+        url: "/api/notifications/user",
+        schema: {
+            description: "Create a notification for a single user (delivered via their personal role). Omit `user` to notify the caller.",
+            tags: ["notifications"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            body: {
+                type: "object",
+                properties: {
+                    user: { type: "string" },
+                    message: { type: "string" },
+                    severity: { type: "string", enum: ["success", "warning", "error", "info"] },
+                    title: { type: "string" },
+                    type: { type: "string" },
+                    source: { type: "object", additionalProperties: true },
+                },
+                required: ["message"],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await NotificationResolver.getInstance().notifyUser({
+                user: request.User,
+                recipient: request.body.user,
+                message: request.body.message,
+                severity: request.body.severity,
+                title: request.body.title,
+                type: request.body.type,
+                source: request.body.source,
+            });
+            reply.status(200).send({ data });
+        },
+    });
+
     // Mark a notification read.
     fastify.route<{ Params: { id: string }, Body: { read?: boolean } }>({
         method: "PATCH",
