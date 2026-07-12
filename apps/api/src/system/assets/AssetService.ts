@@ -133,6 +133,17 @@ class AssetService {
 
         const handle = await BlobService.getInstance().put(data);
 
+        // Reject empty uploads — a 0-byte stream (broken upload, empty file)
+        // must never create an Asset record. The written blob is the shared
+        // empty-content blob; the GC sweeps it once nothing references it.
+        if (handle.size === 0) {
+            throw new DataError({
+                message: `File "${filename}" is empty (0 bytes) and can not be stored.`,
+                readableOnUi: true,
+                variant: "warning",
+            });
+        }
+
         const maxBytes = (assetType.values.constraints as { maxBytes?: number } | undefined)?.maxBytes;
         if (maxBytes && handle.size > maxBytes) {
             throw new DataError({
