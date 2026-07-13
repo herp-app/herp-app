@@ -312,7 +312,7 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             return;
         }
 
-        const blob = await api.blobStream(credentials, String(result.node.assetHid), request.headers.range);
+        const blob = await api.blobStream(credentials, String(result.node.assetHid), request.headers.range, result.node.tenant);
         reply.status(blob.status);
         for (const [name, value] of Object.entries(blob.headers)) {
             reply.header(name, value);

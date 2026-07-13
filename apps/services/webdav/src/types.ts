@@ -67,6 +67,14 @@ export interface IMountChild {
     recordLabel?: string;
     /** Listing cap for THIS list; overrides inherited/global values. */
     listLimit?: number;
+    /**
+     * Tenant root: on an entity list over `system__tenants`, descending a
+     * tenant folder scopes EVERYTHING below it to that tenant (sent as the
+     * `X-Tenant` header). Access stays governed by the user's permissions —
+     * tenant is only a data partition. Put such a node at the mount root, its
+     * `children` being the normal per-tenant tree.
+     */
+    tenantScope?: boolean;
 
     // — reference level —
     reference?: string;
@@ -155,6 +163,8 @@ export interface IWebdavEntry {
     ctime?: string;
     /** Backing Asset content hid — files only. */
     assetHid?: string;
+    /** Ambient tenant scope of this node (X-Tenant for blob streaming). */
+    tenant?: string;
 }
 
 export interface IResolveResult {

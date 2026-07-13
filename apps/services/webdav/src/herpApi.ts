@@ -68,7 +68,7 @@ export default class HerpApi {
         credentials: IPrincipalCredentials,
         bundle: string,
         entity: string,
-        args: { filter?: Record<string, unknown>; limit?: number },
+        args: { filter?: Record<string, unknown>; limit?: number; tenant?: string },
     ): Promise<IListResponse> {
         const params: Array<string> = [];
         if (args.limit !== undefined) params.push(`limit=${args.limit}`);
@@ -76,12 +76,12 @@ export default class HerpApi {
         const query = params.length > 0 ? `?${params.join("&")}` : "";
 
         const path = `/content/${encodeURIComponent(bundle)}/${encodeURIComponent(entity)}${query}`;
-        return this._json<IListResponse>(credentials, "get", path);
+        return this._json<IListResponse>(credentials, "get", path, undefined, args.tenant);
     }
 
-    public async getContent(credentials: IPrincipalCredentials, bundle: string, entity: string, id: string): Promise<ApiRecord> {
+    public async getContent(credentials: IPrincipalCredentials, bundle: string, entity: string, id: string, tenant?: string): Promise<ApiRecord> {
         const path = `/content/${encodeURIComponent(bundle)}/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`;
-        return this._json<ApiRecord>(credentials, "get", path);
+        return this._json<ApiRecord>(credentials, "get", path, undefined, tenant);
     }
 
     public async updateContent(
@@ -90,12 +90,13 @@ export default class HerpApi {
         entity: string,
         id: string,
         values: Record<string, unknown>,
+        tenant?: string,
     ): Promise<ApiRecord> {
         const path = `/content/${encodeURIComponent(bundle)}/${encodeURIComponent(entity)}/${encodeURIComponent(id)}`;
         return this._json<ApiRecord>(credentials, "put", path, {
             data: JSON.stringify(values),
             contentType: "application/json",
-        });
+        }, tenant);
     }
 
     // ── Feedback channels ────────────────────────────────────────────────
@@ -132,10 +133,11 @@ export default class HerpApi {
 
     // ── Assets ───────────────────────────────────────────────────────────
 
-    public async getAsset(credentials: IPrincipalCredentials, hid: string): Promise<ApiRecord> {
-        return this._json<ApiRecord>(credentials, "get", `/assets/${encodeURIComponent(hid)}`);
+    public async getAsset(credentials: IPrincipalCredentials, hid: string, tenant?: string): Promise<ApiRecord> {
+        return this._json<ApiRecord>(credentials, "get", `/assets/${encodeURIComponent(hid)}`, undefined, tenant);
     }
 
+    /** AssetTypes are tenant-independent config — no tenant scoping needed. */
     public async getAssetType(credentials: IPrincipalCredentials, hid: string): Promise<ApiRecord> {
         return this._json<ApiRecord>(credentials, "get", `/asset-types/${encodeURIComponent(hid)}`);
     }
@@ -146,12 +148,13 @@ export default class HerpApi {
         filename: string,
         mimeType: string,
         data: Readable,
+        tenant?: string,
     ): Promise<ApiRecord> {
         const body = multipartBody(data, filename, mimeType, { assetType: assetTypeHid });
         return this._json<ApiRecord>(credentials, "post", "/assets", {
             data: body.stream,
             contentType: body.contentType,
-        });
+        }, tenant);
     }
 
     public async replaceAssetBytes(
@@ -160,20 +163,21 @@ export default class HerpApi {
         filename: string,
         mimeType: string,
         data: Readable,
+        tenant?: string,
     ): Promise<ApiRecord> {
         const body = multipartBody(data, filename, mimeType);
         return this._json<ApiRecord>(credentials, "put", `/assets/${encodeURIComponent(hid)}`, {
             data: body.stream,
             contentType: body.contentType,
-        });
+        }, tenant);
     }
 
-    public async deleteAsset(credentials: IPrincipalCredentials, hid: string): Promise<void> {
-        await this._json<ApiRecord>(credentials, "delete", `/assets/${encodeURIComponent(hid)}`);
+    public async deleteAsset(credentials: IPrincipalCredentials, hid: string, tenant?: string): Promise<void> {
+        await this._json<ApiRecord>(credentials, "delete", `/assets/${encodeURIComponent(hid)}`, undefined, tenant);
     }
 
     /** Stream the blob bytes of an asset, forwarding the client's Range. */
-    public async blobStream(credentials: IPrincipalCredentials, assetHid: string, range?: string): Promise<IBlobResponse> {
+    public async blobStream(credentials: IPrincipalCredentials, assetHid: string, range?: string, tenant?: string): Promise<IBlobResponse> {
         const pathWithPrefix = `${this._prefix}/assets/${encodeURIComponent(assetHid)}/blob`;
 
         const response = await axios<Readable>({
@@ -182,6 +186,7 @@ export default class HerpApi {
             headers: {
                 Authorization: signatureHeader(credentials, this._connection, "get", pathWithPrefix),
                 ...(range ? { Range: range } : {}),
+                ...(tenant ? { "X-Tenant": tenant } : {}),
             },
             responseType: "stream",
             validateStatus: () => true,
@@ -207,6 +212,7 @@ export default class HerpApi {
         method: "get" | "put" | "post" | "delete",
         path: string,
         body?: { data: Readable | string; contentType: string },
+        tenant?: string,
     ): Promise<T> {
         const pathWithPrefix = this._prefix + path;
 
@@ -216,6 +222,7 @@ export default class HerpApi {
             headers: {
                 Authorization: signatureHeader(credentials, this._connection, method, pathWithPrefix),
                 ...(body ? { "Content-Type": body.contentType } : {}),
+                ...(tenant ? { "X-Tenant": tenant } : {}),
             },
             data: body?.data,
             maxBodyLength: Infinity,

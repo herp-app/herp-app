@@ -86,6 +86,31 @@ Node kinds (discriminated by which key is set):
   reverse listing).
 - **static folder** — only `name`/`label` + `children`: pure structure, no
   db query. Static folders nest static folders and entity lists freely.
+- **tenant root** — an entity list over `system__tenants` with
+  `tenantScope: true`: the first folder level is one folder per tenant, and
+  descending a tenant scopes EVERYTHING below it to that tenant (sent as the
+  `X-Tenant` header on every content/asset call). Access stays governed by
+  the user's (global) permissions — tenant is only a data partition, so a
+  restricted role simply shows less. The tenant registry itself is queried
+  cross-tenant. Example:
+
+  ```json
+  {
+      "name": "byTenant",
+      "label": "Mandanten",
+      "entity": "system__tenants",
+      "recordLabel": "{{context(record:/name)}}",
+      "tenantScope": true,
+      "children": [ /* the normal per-tenant tree */ ]
+  }
+  ```
+
+  ```
+  /dav/Mandanten/
+    /ACME GmbH/        ← X-Tenant = this tenant for everything below
+      /Kunden/ …
+    /Globex AG/ …
+  ```
 - **reference level** — `reference: <field>` below a record: sub-folder per
   referenced record (follows a forward reference FIELD).
 - **reverse listing** — an **entity list below a record**: a fresh query

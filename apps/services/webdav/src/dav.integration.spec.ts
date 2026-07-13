@@ -1480,3 +1480,107 @@ describe("notifications on failure (end to end)", () => {
         expect(state.log).toHaveLength(0);
     });
 });
+
+// ── Tenant root level: descending a tenant folder scopes X-Tenant ─────────
+
+const TENANT_ACME = "Content__system__tenants.00000000000000000000ac01";
+const TENANT_GLOBEX = "Content__system__tenants.0000000000000000000g10b1";
+
+interface ITenantState {
+    /** X-Tenant header seen on each GET /api/content/his/order call. */
+    orderTenants: Array<string | undefined>;
+    tenantListCalls: number;
+}
+
+function buildTenantApi(state: ITenantState): FastifyInstance {
+    const app = Fastify({ logger: false });
+
+    // The tenant registry is cross-tenant (queried with no X-Tenant).
+    app.get("/api/content/system/tenants", (request, reply) => {
+        state.tenantListCalls += 1;
+        reply.send({ data: [{ _hid: TENANT_ACME, name: "ACME" }, { _hid: TENANT_GLOBEX, name: "Globex" }], length: 2 });
+    });
+    // Orders are tenant-scoped — return only the scoped tenant's order.
+    app.get("/api/content/his/order", (request, reply) => {
+        const xTenant = request.headers["x-tenant"] as string | undefined;
+        state.orderTenants.push(xTenant);
+        const byTenant: Record<string, unknown> = {
+            [TENANT_ACME]: { _hid: "Content__his__order.000000000000000000000a01", orderNo: "A-1" },
+            [TENANT_GLOBEX]: { _hid: "Content__his__order.000000000000000000000g01", orderNo: "G-1" },
+        };
+        const record = xTenant ? byTenant[xTenant] : undefined;
+        reply.send({ data: record ? [record] : [], length: record ? 1 : 0 });
+    });
+
+    app.addContentTypeParser("*", (_r, payload, done) => done(null, payload));
+    return app;
+}
+
+const TENANT_MOUNT: IWebdavServiceConfig = {
+    id: "webdav",
+    mounts: [
+        {
+            name: "byTenant",
+            label: "Mandanten",
+            entity: "system__tenants",
+            recordLabel: "{{context(record:/name)}}",
+            tenantScope: true,
+            children: [
+                { entity: "his__order", label: "Bestellungen", recordLabel: "{{context(record:/orderNo)}}", children: [] },
+            ],
+        },
+    ],
+};
+
+describe("tenant root level (X-Tenant scoping)", () => {
+    let mockApi: FastifyInstance;
+    let dav: FastifyInstance;
+    let state: ITenantState;
+
+    beforeEach(async () => {
+        state = { orderTenants: [], tenantListCalls: 0 };
+        mockApi = buildTenantApi(state);
+        await mockApi.listen({ port: 0, host: "127.0.0.1" });
+        const port = (mockApi.server.address() as { port: number }).port;
+
+        dav = Fastify({ logger: false });
+        for (const m of ["PROPFIND", "PROPPATCH", "MKCOL", "LOCK"]) dav.addHttpMethod(m, { hasBody: true });
+        for (const m of ["COPY", "MOVE", "UNLOCK"]) dav.addHttpMethod(m);
+
+        const api = new HerpApi({ host: "http://127.0.0.1", port, routePrefix: "/api" });
+        const resolver = new WebdavResolver(api, TENANT_MOUNT);
+        const log = { info: () => undefined, warn: () => undefined, error: () => undefined };
+        await dav.register(async (scope) => {
+            registerDavRoutes(scope, { api, resolver, locks: new LockManager(), log });
+        });
+        await dav.ready();
+    });
+
+    afterEach(async () => {
+        await dav.close();
+        await mockApi.close();
+    });
+
+    it("lists the tenants at the root level (no X-Tenant on the registry query)", async () => {
+        const response = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten", headers: { authorization: AUTH, depth: "1" } });
+        expect(response.statusCode).toBe(207);
+        expect(response.body).toContain("<D:displayname>ACME</D:displayname>");
+        expect(response.body).toContain("<D:displayname>Globex</D:displayname>");
+    });
+
+    it("scopes everything below a tenant folder to that tenant (X-Tenant header)", async () => {
+        const acme = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten/ACME/Bestellungen", headers: { authorization: AUTH, depth: "1" } });
+        expect(acme.statusCode).toBe(207);
+        expect(acme.body).toContain("A-1");
+        expect(acme.body).not.toContain("G-1");
+
+        const globex = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten/Globex/Bestellungen", headers: { authorization: AUTH, depth: "1" } });
+        expect(globex.body).toContain("G-1");
+        expect(globex.body).not.toContain("A-1");
+
+        // The order queries carried each tenant's hid as X-Tenant — and the
+        // cache keyed on tenant, so both actually ran (not one served the other).
+        expect(state.orderTenants).toContain(TENANT_ACME);
+        expect(state.orderTenants).toContain(TENANT_GLOBEX);
+    });
+});

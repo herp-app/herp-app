@@ -57,6 +57,14 @@ interface INamedRecord {
     name: string;
 }
 
+/**
+ * `tenant` is the AMBIENT tenant scope carried down every cursor: undefined
+ * at the root (⇒ herp's default tenant), set to a tenant record's hid once a
+ * `tenantScope` entity-list is crossed, then inherited by everything below
+ * and sent as the `X-Tenant` header on every content/asset call. herp treats
+ * tenant as a pure data partition and enforces access purely through the
+ * user's (global) permissions, so this only changes WHICH data is scoped.
+ */
 type RootCursor = { kind: "root" };
 /** A configured folder with NO db query behind it — pure structure. */
 type StaticCursor = {
@@ -65,6 +73,7 @@ type StaticCursor = {
     /** listLimit inherited down to nested entity lists. */
     inheritedLimit?: number;
     name: string;
+    tenant?: string;
 };
 /** A folder listing the records of one entity (+filter). */
 type EntityListCursor = {
@@ -85,6 +94,10 @@ type EntityListCursor = {
      * mirroring a dashboard's context-scoped sub-view.
      */
     parentRecord?: ApiRecord;
+    /** When true, descending a record of this list sets the tenant scope to
+     *  that record's hid (a `tenants` root level). */
+    tenantScope?: boolean;
+    tenant?: string;
 };
 type RecordCursor = {
     kind: "record";
@@ -98,6 +111,7 @@ type RecordCursor = {
      * writes must go through the host record's array field.
      */
     embedded?: { host: RecordCursor; fieldName: string; index: number };
+    tenant?: string;
 };
 type AssetFolderCursor = {
     kind: "assetFolder";
@@ -106,8 +120,9 @@ type AssetFolderCursor = {
     assetTypeHid?: string;
     multiple: boolean;
     name: string;
+    tenant?: string;
 };
-type FileCursor = { kind: "file"; folder: AssetFolderCursor; asset: ApiRecord; name: string };
+type FileCursor = { kind: "file"; folder: AssetFolderCursor; asset: ApiRecord; name: string; tenant?: string };
 type Cursor = RootCursor | StaticCursor | EntityListCursor | RecordCursor | AssetFolderCursor | FileCursor;
 
 /** Which node kind a configured child describes (see IMountChild). */
@@ -205,6 +220,7 @@ export default class WebdavResolver {
                 filename,
                 mimeType,
                 data,
+                folder.tenant,
             );
             const blob = updated.blob as { checksum?: string; size?: number } | undefined;
             return { created: false, assetHid: String(updated._hid), etag: blob?.checksum, size: blob?.size };
@@ -222,7 +238,7 @@ export default class WebdavResolver {
         // (DAV clients only surface an opaque OS error otherwise).
         await this._ensureExtensionAllowed(credentials, folder.assetTypeHid, filename);
 
-        const created = await this._api.uploadAsset(credentials, folder.assetTypeHid, filename, mimeType, data);
+        const created = await this._api.uploadAsset(credentials, folder.assetTypeHid, filename, mimeType, data, folder.tenant);
 
         // The create response is permission-FILTERED: without content read
         // on system assets it comes back without _hid — linking would write
@@ -247,7 +263,7 @@ export default class WebdavResolver {
             });
         } catch (error) {
             // The asset would be orphaned without its field link — undo.
-            await this._api.deleteAsset(credentials, createdHid).catch(() => undefined);
+            await this._api.deleteAsset(credentials, createdHid, folder.tenant).catch(() => undefined);
             throw error;
         }
 
@@ -267,7 +283,7 @@ export default class WebdavResolver {
             const remaining = current.filter((hid) => hid !== assetHid);
             return cursor.folder.multiple ? remaining : null;
         });
-        await this._api.deleteAsset(credentials, assetHid);
+        await this._api.deleteAsset(credentials, assetHid, cursor.folder.tenant);
     }
 
     /**
@@ -302,8 +318,8 @@ export default class WebdavResolver {
 
         const updated = await this._api.updateContent(credentials, "system", "assets", String(cursor.asset._hid), {
             filename: newName,
-        });
-        return this._fileEntry({ kind: "file", folder: cursor.folder, asset: updated, name: newName });
+        }, cursor.folder.tenant);
+        return this._fileEntry({ kind: "file", folder: cursor.folder, asset: updated, name: newName, tenant: cursor.folder.tenant });
     }
 
     // ── Path walking ─────────────────────────────────────────────────────
@@ -356,7 +372,7 @@ export default class WebdavResolver {
         switch (cursor.kind) {
             case "root": {
                 const mount = this._mounts.find((candidate) => this._mountSegment(candidate) === segment || candidate.name === segment);
-                return mount ? this._cursorFromNode(mount, this._mountSegment(mount), undefined) : undefined;
+                return mount ? this._cursorFromNode(mount, this._mountSegment(mount), undefined, undefined, undefined) : undefined;
             }
             case "static": {
                 for (const child of cursor.children) {
@@ -365,14 +381,14 @@ export default class WebdavResolver {
                     const name = this._staticSegment(child);
                     if (!name) continue;
                     if (name === segment || child.name === segment) {
-                        return this._cursorFromNode(child, name, cursor.inheritedLimit);
+                        return this._cursorFromNode(child, name, cursor.inheritedLimit, undefined, cursor.tenant);
                     }
                 }
                 return undefined;
             }
             case "entityList": {
                 const { records } = await this._listRecords(credentials, cursor);
-                return this._matchRecord(records, cursor.address, cursor.recordLabel, cursor.recordChildren, segment);
+                return this._matchRecord(cursor, records, segment);
             }
             case "record": {
                 for (const child of cursor.children) {
@@ -393,7 +409,7 @@ export default class WebdavResolver {
                         // enclosing record via `{{context(parent:/…)}}`.
                         const name = this._staticSegment(child);
                         if (name && (name === segment || child.name === segment)) {
-                            return this._cursorFromNode(child, name, undefined, cursor.record);
+                            return this._cursorFromNode(child, name, undefined, cursor.record, cursor.tenant);
                         }
                         continue;
                     }
@@ -401,7 +417,7 @@ export default class WebdavResolver {
                         const referenced = await this._referencedRecords(credentials, cursor, child);
                         for (const named of referenced) {
                             if (folderNameMatchesRecord(segment, String(named.record._hid ?? ""), named.name)) {
-                                return { kind: "record", address: named.address, record: named.record, children: child.children ?? [], name: named.name };
+                                return { kind: "record", address: named.address, record: named.record, children: child.children ?? [], name: named.name, tenant: cursor.tenant };
                             }
                         }
                     }
@@ -411,7 +427,7 @@ export default class WebdavResolver {
             case "assetFolder": {
                 const files = await this._assetsOf(credentials, cursor);
                 const file = files.find((candidate) => candidate.name === segment);
-                return file ? { kind: "file", folder: cursor, asset: file.asset, name: file.name } : undefined;
+                return file ? { kind: "file", folder: cursor, asset: file.asset, name: file.name, tenant: cursor.tenant } : undefined;
             }
             case "file":
                 return undefined;
@@ -497,12 +513,14 @@ export default class WebdavResolver {
     }
 
     /** Cursor for a configured static or entity node. `parentRecord` is set
-     *  when the node sits under a record (reverse listing). */
+     *  when the node sits under a record (reverse listing); `tenant` is the
+     *  ambient tenant scope inherited from above. */
     private _cursorFromNode(
         node: IMountChild,
         name: string,
         inheritedLimit: number | undefined,
-        parentRecord?: ApiRecord,
+        parentRecord: ApiRecord | undefined,
+        tenant: string | undefined,
     ): StaticCursor | EntityListCursor {
         if (nodeKindOf(node) === "entity") {
             return {
@@ -514,6 +532,8 @@ export default class WebdavResolver {
                 recordChildren: node.children ?? [],
                 name,
                 parentRecord,
+                tenantScope: node.tenantScope === true,
+                tenant,
             };
         }
         return {
@@ -521,6 +541,7 @@ export default class WebdavResolver {
             children: node.children ?? [],
             inheritedLimit: node.listLimit ?? inheritedLimit,
             name,
+            tenant,
         };
     }
 
@@ -544,11 +565,12 @@ export default class WebdavResolver {
         // one user's listing must never be served to another. Includes the
         // fully RESOLVED filter, so a customer's reverse listing keys on that
         // customer's hid (ACME ≠ Globex).
-        const key = `${credentials.keyId} ${cursor.address.bundle}/${cursor.address.entity} ${cursor.listLimit} ${JSON.stringify(filter ?? null)}`;
+        const key = `${credentials.keyId} ${cursor.tenant ?? ""} ${cursor.address.bundle}/${cursor.address.entity} ${cursor.listLimit} ${JSON.stringify(filter ?? null)}`;
         return this._listCache.get(key, async () => {
             const result = await this._api.listContent(credentials, cursor.address.bundle, cursor.address.entity, {
                 filter,
                 limit: cursor.listLimit,
+                tenant: cursor.tenant,
             });
             return { records: result.data, truncated: result.length > result.data.length };
         });
@@ -631,16 +653,23 @@ export default class WebdavResolver {
         return records.map((record, index) => ({ record, name: names.get(index) as string }));
     }
 
-    private _matchRecord(
-        records: Array<ApiRecord>,
-        address: IContentAddress,
-        labelTemplate: string | undefined,
-        children: Array<IMountChild>,
-        segment: string,
-    ): RecordCursor | undefined {
-        for (const { record, name } of this._namedRecordList(records, labelTemplate, address.entity)) {
+    /** The tenant a record cursor carries: a `tenantScope` list makes each
+     *  record set the scope to its own hid; otherwise the ambient tenant. */
+    private _recordTenant(list: EntityListCursor, record: ApiRecord): string | undefined {
+        return list.tenantScope ? String(record._hid ?? "") || undefined : list.tenant;
+    }
+
+    private _matchRecord(list: EntityListCursor, records: Array<ApiRecord>, segment: string): RecordCursor | undefined {
+        for (const { record, name } of this._namedRecordList(records, list.recordLabel, list.address.entity)) {
             if (folderNameMatchesRecord(segment, String(record._hid ?? ""), name)) {
-                return { kind: "record", address, record, children, name };
+                return {
+                    kind: "record",
+                    address: list.address,
+                    record,
+                    children: list.recordChildren,
+                    name,
+                    tenant: this._recordTenant(list, record),
+                };
             }
         }
         return undefined;
@@ -660,7 +689,7 @@ export default class WebdavResolver {
             const parsed = parseContentHid(hid);
             if (!parsed) continue;
             try {
-                const record = await this._api.getContent(credentials, parsed.bundle, parsed.entity, hid);
+                const record = await this._api.getContent(credentials, parsed.bundle, parsed.entity, hid, parent.tenant);
                 loaded.push({
                     record,
                     address: { bundle: parsed.bundle, entity: parsed.entity },
@@ -723,6 +752,7 @@ export default class WebdavResolver {
                     children: child.children ?? [],
                     name,
                     embedded: { host: parent, fieldName, index },
+                    tenant: parent.tenant,
                 },
             };
         });
@@ -751,6 +781,7 @@ export default class WebdavResolver {
             assetTypeHid: child.assetType,
             multiple: child.multiple !== false,
             name: sanitizeSegment(child.label ?? fieldName) || fieldName,
+            tenant: parent.tenant,
         };
     }
 
@@ -769,7 +800,7 @@ export default class WebdavResolver {
         const assets: Array<ApiRecord> = [];
         for (const hid of hids) {
             try {
-                assets.push(await this._api.getAsset(credentials, hid));
+                assets.push(await this._api.getAsset(credentials, hid, folder.tenant));
             } catch (error) {
                 if (!(error instanceof ApiError) || error.status >= 500) throw error;
             }
@@ -807,7 +838,7 @@ export default class WebdavResolver {
             // The whole host array is rewritten — serialise on the array
             // field, so writes into different elements of it don't clobber.
             await this._fieldMutex.runExclusive(`${recordHid}:${arrayField}`, async () => {
-                const fresh = await this._api.getContent(credentials, host.address.bundle, host.address.entity, recordHid);
+                const fresh = await this._api.getContent(credentials, host.address.bundle, host.address.entity, recordHid, folder.tenant);
                 const rawArray = fresh[arrayField];
                 const array = Array.isArray(rawArray) ? [...(rawArray as Array<unknown>)] : [];
 
@@ -821,7 +852,7 @@ export default class WebdavResolver {
 
                 await this._api.updateContent(credentials, host.address.bundle, host.address.entity, recordHid, {
                     [arrayField]: array,
-                });
+                }, folder.tenant);
             });
             return;
         }
@@ -829,11 +860,11 @@ export default class WebdavResolver {
         const { address } = parent;
         const recordHid = String(parent.record._hid);
         await this._fieldMutex.runExclusive(`${recordHid}:${folder.fieldName}`, async () => {
-            const fresh = await this._api.getContent(credentials, address.bundle, address.entity, recordHid);
+            const fresh = await this._api.getContent(credentials, address.bundle, address.entity, recordHid, folder.tenant);
             const current = referencedHids(fresh[folder.fieldName]);
             await this._api.updateContent(credentials, address.bundle, address.entity, recordHid, {
                 [folder.fieldName]: update(current),
-            });
+            }, folder.tenant);
         });
     }
 
@@ -923,6 +954,7 @@ export default class WebdavResolver {
             mtime: cursor.asset.updatedAt ? String(cursor.asset.updatedAt) : undefined,
             ctime: cursor.asset.createdAt ? String(cursor.asset.createdAt) : undefined,
             assetHid: String(cursor.asset._hid),
+            tenant: cursor.tenant,
         };
     }
 
