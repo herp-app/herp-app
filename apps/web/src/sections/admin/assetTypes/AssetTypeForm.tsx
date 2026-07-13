@@ -4,7 +4,6 @@ import { useRef, useState } from "react";
 import { LoadingButton } from "@mui/lab";
 import SaveIcon from "@mui/icons-material/Save";
 import { useNavigate } from "react-router-dom";
-import { useSetAtom } from "jotai";
 import Axios from "axios";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
@@ -13,7 +12,8 @@ import useConfiguration from "../../../utils/useConfiguration";
 import Form from "../../../components/forms/Form";
 import { useDataContextById } from "../../../app/dataContext/DataContext";
 import { useT } from "../../../components/translation/Translation";
-import { addNotificationAtom } from "../../../components/notifications/NotificationContext";
+import { useSystemLogMessage } from "../../../components/systemLogMessages/SystemLogMessagesContext";
+import { clientMessage } from "../../../components/systemLogMessages/utils";
 import LoadingConfiguration from "../../../ui/loadingIndicators/LoadingConfiguration";
 import Config from "../../../Config";
 import AssetTypeFieldsOverview from "./AssetTypeFieldsOverview";
@@ -80,7 +80,7 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
     const navigate = useNavigate();
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
 
     if (!schemaLoaded || isLoading) {
         return <LoadingConfiguration />;
@@ -144,10 +144,10 @@ const AssetTypeFormLoader = ({ contentId }: { contentId?: string }) => {
                     try {
                         if (!contentId) {
                             await Axios.post(`${Config.backend_uri}/asset-types`, valuesToSend);
-                            notify({ title: "Asset type", message: "Saved a new asset type" });
+                            addMessage(clientMessage({ title: t("Asset type"), message: t("Saved a new asset type"), variant: "success" }));
                         } else {
                             await Axios.put(`${Config.backend_uri}/asset-types/${contentId}`, valuesToSend);
-                            notify({ title: "Asset type", message: "Updated asset type" });
+                            addMessage(clientMessage({ title: t("Asset type"), message: t("Updated asset type"), variant: "success" }));
                             removeValues();
                         }
                     } catch (error) {

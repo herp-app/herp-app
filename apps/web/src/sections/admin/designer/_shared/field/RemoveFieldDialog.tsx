@@ -3,11 +3,11 @@ import type { ResourceType } from "../save/references";
 import { useState } from "react";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, Typography } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
-import { useSetAtom } from "jotai";
 import Axios from "axios";
 import Config from "../../../../../Config";
 import { useT } from "../../../../../components/translation/Translation";
-import { addNotificationAtom } from "../../../../../components/notifications/NotificationContext";
+import { useSystemLogMessage } from "../../../../../components/systemLogMessages/SystemLogMessagesContext";
+import { clientMessage } from "../../../../../components/systemLogMessages/utils";
 import { DesignerSave, useDesignerSave } from "../save/DesignerSave";
 
 export interface RemoveFieldDialogProps {
@@ -44,7 +44,7 @@ export default function RemoveFieldDialog({ open, ...rest }: RemoveFieldDialogPr
 
 function RemoveFieldDialogInner({ parentType, parentHid, parentValues, fieldKey, fieldHid, fieldLabel, onClose, onRemoved }: Omit<RemoveFieldDialogProps, "open">) {
     const t = useT();
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
     const api = useDesignerSave();
     const [busy, setBusy] = useState(false);
 
@@ -58,11 +58,11 @@ function RemoveFieldDialogInner({ parentType, parentHid, parentValues, fieldKey,
             // Best-effort cleanup of the unlinked field config (ignore when it's
             // still referenced elsewhere — the unlink already succeeded).
             if (fieldHid) await Axios.delete(`${Config.backend_uri}/fields/${fieldHid}`).catch(() => undefined);
-            notify({ title: "Field", message: `Removed field "${fieldLabel ?? fieldKey}"` });
+            addMessage(clientMessage({ title: t("Field"), message: `${t("Removed field")} "${fieldLabel ?? fieldKey}"`, variant: "success" }));
             onRemoved?.();
             onClose();
         } catch (error) {
-            notify({ title: "Field", message: (error as Error)?.message ?? "Remove failed" });
+            addMessage(clientMessage({ title: t("Field"), message: (error as Error)?.message ?? t("Remove failed"), variant: "error" }));
         } finally {
             setBusy(false);
         }

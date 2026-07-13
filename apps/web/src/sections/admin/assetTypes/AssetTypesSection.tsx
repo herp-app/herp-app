@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Tooltip, Typography } from "@mui/material";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import Axios from "axios";
-import { useSetAtom } from "jotai";
 import Section from "../../../ui/section/Section";
 import SectionHeader from "../../../ui/section/SectionHeader";
 import SectionContent from "../../../ui/section/SectionContent";
@@ -15,7 +14,8 @@ import useConfiguration from "../../../utils/useConfiguration";
 import { getAdminMenu } from "../adminMenuItems";
 import { getHid } from "../../../utils/helper";
 import T, { useT } from "../../../components/translation/Translation";
-import { addNotificationAtom } from "../../../components/notifications/NotificationContext";
+import { useSystemLogMessage } from "../../../components/systemLogMessages/SystemLogMessagesContext";
+import { clientMessage } from "../../../components/systemLogMessages/utils";
 import Config from "../../../Config";
 
 /** Trailing delete cell — config types have no menu-driven delete row action,
@@ -23,7 +23,7 @@ import Config from "../../../Config";
  *  services health lamp) and calls the AssetType DELETE endpoint. */
 function AssetTypeDeleteAction({ hid, onDeleted }: { hid: string; onDeleted: () => void }) {
     const t = useT();
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
     const [confirm, setConfirm] = useState(false);
     const [busy, setBusy] = useState(false);
 
@@ -31,12 +31,12 @@ function AssetTypeDeleteAction({ hid, onDeleted }: { hid: string; onDeleted: () 
         setBusy(true);
         try {
             await Axios.delete(`${Config.backend_uri}/asset-types/${hid}`);
-            notify({ title: "Asset type", message: "Deleted asset type" });
+            addMessage(clientMessage({ title: t("Asset type"), message: t("Deleted asset type"), variant: "success" }));
             setConfirm(false);
             onDeleted();
         } catch (error) {
             const message = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
-            notify({ title: "Asset type", message: message ?? "Delete failed" });
+            addMessage(clientMessage({ title: t("Asset type"), message: message ?? t("Delete failed"), variant: "error" }));
         } finally {
             setBusy(false);
         }

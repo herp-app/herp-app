@@ -5,10 +5,10 @@ import type { ResourceType } from "../save/references";
 import { useMemo, useRef, useState } from "react";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
-import { useSetAtom } from "jotai";
 import Form from "../../../../../components/forms/Form";
 import { useT } from "../../../../../components/translation/Translation";
-import { addNotificationAtom } from "../../../../../components/notifications/NotificationContext";
+import { useSystemLogMessage } from "../../../../../components/systemLogMessages/SystemLogMessagesContext";
+import { clientMessage } from "../../../../../components/systemLogMessages/utils";
 import generateTemporaryHid from "../../../../../utils/generateTemporaryHid";
 import { getHid } from "../../../../../utils/helper";
 import { FieldResolverProvider } from "./FieldResolver";
@@ -71,7 +71,7 @@ export default function AddFieldDialog({ parentType, parentHid, parentValues, op
 
 function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onAdded }: Omit<AddFieldDialogProps, "open">) {
     const t = useT();
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
     const api = useDesignerSave();
     const actionRef = useRef<FormActionRef>(null);
     const [saving, setSaving] = useState(false);
@@ -101,7 +101,7 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
 
         const made = createNewSubField(fieldType, bundle, taken);
         if (!made) {
-            notify({ title: "Field", message: `Cannot create a field of type "${fieldType}"` });
+            addMessage(clientMessage({ title: t("Field"), message: `${t("Cannot create a field of type")} "${fieldType}"`, variant: "error" }));
             return;
         }
 
@@ -122,11 +122,11 @@ function AddFieldDialogInner({ parentType, parentHid, parentValues, onClose, onA
         setSaving(true);
         try {
             await api.save();
-            notify({ title: "Field", message: `Added field "${made.data.label}"` });
+            addMessage(clientMessage({ title: t("Field"), message: `${t("Added field")} "${made.data.label}"`, variant: "success" }));
             onAdded?.();
             onClose();
         } catch (error) {
-            notify({ title: "Field", message: (error as Error)?.message ?? "Add failed" });
+            addMessage(clientMessage({ title: t("Field"), message: (error as Error)?.message ?? t("Add failed"), variant: "error" }));
         } finally {
             setSaving(false);
         }

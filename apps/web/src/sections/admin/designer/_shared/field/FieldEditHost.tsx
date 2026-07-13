@@ -2,10 +2,10 @@ import type { IField } from "herp-types";
 import { useEffect, useMemo, useState } from "react";
 import { Button, Dialog, DialogActions, DialogContent, DialogTitle } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
-import { useSetAtom } from "jotai";
 import useConfiguration from "../../../../../utils/useConfiguration";
 import { useT } from "../../../../../components/translation/Translation";
-import { addNotificationAtom } from "../../../../../components/notifications/NotificationContext";
+import { useSystemLogMessage } from "../../../../../components/systemLogMessages/SystemLogMessagesContext";
+import { clientMessage } from "../../../../../components/systemLogMessages/utils";
 import LoadingConfiguration from "../../../../../ui/loadingIndicators/LoadingConfiguration";
 import { FieldResolverProvider, useFieldResolver } from "./FieldResolver";
 import { DesignerSave, useDesignerSave, useChanges } from "../save/DesignerSave";
@@ -50,7 +50,7 @@ export default function FieldEditHost({ fieldHid, open, onClose, onSaved }: Fiel
 
 function FieldEditHostInner({ fieldHid, onClose, onSaved }: { fieldHid: string; onClose: () => void; onSaved?: () => void }) {
     const t = useT();
-    const notify = useSetAtom(addNotificationAtom);
+    const { addMessage } = useSystemLogMessage();
     const resolver = useFieldResolver();
     const api = useDesignerSave();
     const changes = useChanges();
@@ -71,11 +71,11 @@ function FieldEditHostInner({ fieldHid, onClose, onSaved }: { fieldHid: string; 
         setSaving(true);
         try {
             await api.save();
-            notify({ title: "Field", message: "Saved field" });
+            addMessage(clientMessage({ title: t("Field"), message: t("Saved field"), variant: "success" }));
             onSaved?.();
             onClose();
         } catch (error) {
-            notify({ title: "Field", message: (error as Error)?.message ?? "Save failed" });
+            addMessage(clientMessage({ title: t("Field"), message: (error as Error)?.message ?? t("Save failed"), variant: "error" }));
         } finally {
             setSaving(false);
         }
