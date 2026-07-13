@@ -1,8 +1,8 @@
-import type { Connection, OnConnect, OnEdgesChange, OnNodesChange } from 'reactflow';
+import type { Connection, Node, NodeDragHandler, OnConnect, OnEdgesChange, OnNodesChange } from 'reactflow';
 import type { IListResponse, IWorkflow } from 'herp-types';
-import type { INodeTypeDescriptor } from './workflowTypes';
+import type { INodeTypeDescriptor, WorkflowNodeData } from './workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
-import { Box, Button, styled } from '@mui/material';
+import { Box, Button, Chip, styled } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import ReactFlow, { Background, Controls } from 'reactflow';
 import 'reactflow/dist/style.css';
@@ -26,14 +26,16 @@ import {
     useWorkflowEdges,
     useWorkflowMeta,
     useWorkflowNodes,
+    useWorkflowTraceJobId,
 } from './WorkflowDesignerContext';
-import { extractWorkflowMeta, isValidConnection, toReactFlow } from './workflowMapping';
+import { extractWorkflowMeta, findContainerDrop, isValidConnection, toReactFlow } from './workflowMapping';
 import { nodeRegistry } from './nodes/NodeRegistry';
 import EdgeLine from './ui/EdgeLine';
 import ConnectionLine from './ui/ConnectionLine';
 import WorkflowDesignerSidebar from './WorkflowDesignerSidebar';
 import WorkflowContextPublisher from './WorkflowContextPublisher';
 import WorkflowSync from './WorkflowSync';
+import { WorkflowTraceProvider } from './trace/WorkflowTraceContext';
 
 const DesignerBox = styled(Box)(({ theme }) => ({
     background: theme.palette.background.paper,
@@ -112,6 +114,10 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     const hasChanges = pendingChanges.length > 0;
     const notify = useSetAtom(addNotificationAtom);
 
+    // Trace mode: the canvas becomes a read-only overlay of one job's trace.
+    const traceJobId = useWorkflowTraceJobId();
+    const traceMode = traceJobId !== undefined;
+
     // A freshly created workflow adopts the SaveResult hid as its contentId
     // so subsequent saves become updates.
     const [createdHid, setCreatedHid] = useState<string | undefined>(undefined);
@@ -140,6 +146,16 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         [nodes, edges],
     );
 
+    // Drop-into-container (chosen v1 variant): dropping a node with its
+    // center inside a loop container's box reparents it (position becomes
+    // container-relative, extent clamps it from then on). Dragging OUT is
+    // impossible with extent:'parent' — the node-edit sidebar offers
+    // "Remove from loop" instead.
+    const onNodeDragStop: NodeDragHandler = useCallback((_event, node) => {
+        const drop = findContainerDrop(node as Node<WorkflowNodeData>, nodes);
+        if (drop) actions.reparentNode(node.id, drop.parentId, drop.position);
+    }, [actions, nodes]);
+
     const handleSave = useCallback(async () => {
         try {
             const results = await save();
@@ -159,18 +175,58 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         }
     }, [save, notify, hid]);
 
+    // Trace mode disables every edit interaction: no dragging, no new
+    // connections, no delete key — the graph is a read-only overlay until
+    // "Back to editing" (sidebar) clears the trace job.
+    const canvas = (
+        <SidebarRight
+            id={'workflowDesignerSidebar'}
+            open={true}
+            sidebar={<WorkflowDesignerSidebar />}
+        >
+            <DesignerBox>
+                <ReactFlow
+                    nodes={nodes}
+                    edges={edges}
+                    onNodesChange={onNodesChange}
+                    onEdgesChange={onEdgesChange}
+                    onConnect={onConnect}
+                    onNodeDragStop={traceMode ? undefined : onNodeDragStop}
+                    isValidConnection={checkConnection}
+                    nodeTypes={nodeTypes}
+                    edgeTypes={edgeTypes}
+                    connectionLineComponent={ConnectionLine}
+                    nodesDraggable={!traceMode}
+                    nodesConnectable={!traceMode}
+                    edgesUpdatable={!traceMode}
+                    deleteKeyCode={traceMode ? null : 'Backspace'}
+                    fitView
+                >
+                    <Background />
+                    <Controls />
+                </ReactFlow>
+            </DesignerBox>
+        </SidebarRight>
+    );
+
     return <Section>
         <SectionHeader
             title={typeof meta.label === 'string' && meta.label ? meta.label : t('Workflow Designer')}
             subtitle="Design the workflow's trigger and control flow"
             actions={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    {traceMode && <Chip
+                        size="small"
+                        color="info"
+                        label={<T>Trace mode</T>}
+                        onDelete={() => actions.setTraceJob(undefined)}
+                    />}
                     <DesignerHistoryButtons />
                     <Button
                         size="small"
                         variant="contained"
                         startIcon={<SaveIcon />}
-                        disabled={!hasChanges}
+                        disabled={!hasChanges || traceMode}
                         onClick={handleSave}
                         sx={{ ml: 1 }}
                     >
@@ -182,29 +238,9 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         <SectionContent>
             <WorkflowSync hid={hid} />
             <WorkflowContextPublisher />
-            <SidebarRight
-                id={'workflowDesignerSidebar'}
-                open={true}
-                sidebar={<WorkflowDesignerSidebar />}
-            >
-                <DesignerBox>
-                    <ReactFlow
-                        nodes={nodes}
-                        edges={edges}
-                        onNodesChange={onNodesChange}
-                        onEdgesChange={onEdgesChange}
-                        onConnect={onConnect}
-                        isValidConnection={checkConnection}
-                        nodeTypes={nodeTypes}
-                        edgeTypes={edgeTypes}
-                        connectionLineComponent={ConnectionLine}
-                        fitView
-                    >
-                        <Background />
-                        <Controls />
-                    </ReactFlow>
-                </DesignerBox>
-            </SidebarRight>
+            {traceJobId
+                ? <WorkflowTraceProvider jobId={traceJobId}>{canvas}</WorkflowTraceProvider>
+                : canvas}
         </SectionContent>
     </Section>;
 }

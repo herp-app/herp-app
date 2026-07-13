@@ -50,6 +50,7 @@ import NodeTypeService from "./system/workflows/engine/NodeTypeService.js";
 import JobStore from "./system/workflows/engine/JobStore.js";
 import TriggerStateStore from "./system/workflows/engine/TriggerStateStore.js";
 import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
+import WorkflowRetentionService from "./system/workflows/engine/WorkflowRetentionService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -136,6 +137,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     await JobStore.getInstance().init();
     await TriggerStateStore.getInstance().init();
     WorkflowTriggerService.getInstance().init();
+    // Daily retention sweep: finished jobs + orphaned trigger states.
+    WorkflowRetentionService.getInstance().init();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());

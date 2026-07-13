@@ -9,12 +9,16 @@ import { getSchemaValidation } from '../../../../components/forms/SchemaValidato
 import { useHistory } from '../_shared/history/HistoryProvider';
 import {
     DEFAULT_BRANCH,
-    WORKFLOW_NODE_TYPE,
+    GROUP_DEFAULT_HEIGHT,
+    GROUP_DEFAULT_WIDTH,
+    WORKFLOW_GROUP_NODE_TYPE,
     isValidConnection,
     nextNodeId,
     nextNodePosition,
+    pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
     rfEdge,
+    rfNodeType,
 } from './workflowMapping';
 
 /**
@@ -89,6 +93,11 @@ workflowSelectedNodeIdAtom.debugLabel = 'WorkflowDesigner:selectedNodeId';
 const workflowRestoreVersionAtom = atom<Record<string, number>>({});
 workflowRestoreVersionAtom.debugLabel = 'WorkflowDesigner:restoreVersion';
 
+/** The job whose trace is shown on the canvas (trace mode). Selection-like
+ *  state: NOT part of the history — undo/redo never re-enters trace mode. */
+const workflowTraceJobIdAtom = atom<Record<string, string | undefined>>({});
+workflowTraceJobIdAtom.debugLabel = 'WorkflowDesigner:traceJobId';
+
 // ── Action atoms ─────────────────────────────────────────────────────
 // Each mutating action returns a { prev, next } snapshot pair so the hook
 // layer can push it into the history (or null when nothing changed).
@@ -156,19 +165,73 @@ const connectActionAtom = atom(
     },
 );
 
-/** Place a new node from the palette at a free position with a unique id. */
+/** Place a new node from the palette at a free position with a unique id.
+ *  Loop containers render as sized group nodes. */
 const addNodeActionAtom = atom(
     null,
     (get, set, p: { instanceId: string; descriptor: INodeTypeDescriptor }): ActionResult | null => {
         const prev = readSnapshot(get, p.instanceId);
         const node: Node<WorkflowNodeData> = {
             id: nextNodeId(prev.nodes),
-            type: WORKFLOW_NODE_TYPE,
+            type: rfNodeType(p.descriptor),
             position: nextNodePosition(prev.nodes),
             data: { descriptor: p.descriptor, config: {}, inputs: {} },
         };
+        if (node.type === WORKFLOW_GROUP_NODE_TYPE) {
+            node.style = { width: GROUP_DEFAULT_WIDTH, height: GROUP_DEFAULT_HEIGHT };
+        }
         set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: [...prev.nodes, node] });
         return { prev, next: readSnapshot(get, p.instanceId) };
+    },
+);
+
+/**
+ * Reparent a node INTO a loop container (drag-onto-group, see
+ * findContainerDrop) or OUT of it (parentId undefined — the sidebar's
+ * "Remove from loop"). Positions convert between absolute and
+ * container-relative; edges that would cross the container boundary are
+ * pruned (the backend rejects them); the array keeps parents before
+ * children (ReactFlow requirement).
+ */
+const reparentNodeActionAtom = atom(
+    null,
+    (get, set, p: { instanceId: string; nodeId: string; parentId?: string; position: { x: number; y: number } }): ActionResult | null => {
+        const prev = readSnapshot(get, p.instanceId);
+        const node = prev.nodes.find((n) => n.id === p.nodeId);
+        if (!node) return null;
+        if ((node.parentNode ?? undefined) === p.parentId) return null;
+        if (p.parentId) {
+            const container = prev.nodes.find((n) => n.id === p.parentId);
+            if (!container || container.type !== WORKFLOW_GROUP_NODE_TYPE) return null;
+            // No nesting, no triggers inside loops (backend validation).
+            if (node.data.descriptor.container === true || node.data.descriptor.trigger) return null;
+        }
+
+        const updated: Node<WorkflowNodeData> = { ...node, position: p.position };
+        if (p.parentId) {
+            updated.parentNode = p.parentId;
+            updated.extent = 'parent';
+        } else {
+            delete updated.parentNode;
+            delete updated.extent;
+        }
+        // Keep parents before children: a (re)parented node moves to the end.
+        const nextNodes = [...prev.nodes.filter((n) => n.id !== p.nodeId), updated];
+        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: nextNodes });
+
+        const nextEdges = pruneCrossLevelEdges(nextNodes, prev.edges);
+        if (nextEdges !== prev.edges) {
+            set(workflowEdgesAtom, { ...get(workflowEdgesAtom), [p.instanceId]: nextEdges });
+        }
+        return { prev, next: readSnapshot(get, p.instanceId) };
+    },
+);
+
+/** Enter/leave trace mode — selection-like, never recorded in history. */
+const setTraceJobActionAtom = atom(
+    null,
+    (get, set, p: { instanceId: string; jobId: string | undefined }): void => {
+        set(workflowTraceJobIdAtom, { ...get(workflowTraceJobIdAtom), [p.instanceId]: p.jobId });
     },
 );
 
@@ -306,6 +369,16 @@ export function useWorkflowSelectedNode(): Node<WorkflowNodeData> | undefined {
     );
 }
 
+/** The job shown in trace mode, undefined while editing. */
+export function useWorkflowTraceJobId(): string | undefined {
+    const instanceId = useActiveInstanceId();
+    const selector = useMemo(
+        () => atom((get): string | undefined => (instanceId ? get(workflowTraceJobIdAtom)[instanceId] : undefined)),
+        [instanceId],
+    );
+    return useAtomValue(selector);
+}
+
 // ── Action hooks ─────────────────────────────────────────────────────
 
 export interface WorkflowDesignerActions {
@@ -316,6 +389,10 @@ export interface WorkflowDesignerActions {
     setNodeConfig: (nodeId: string, config: Record<string, unknown>) => void;
     setNodeInputs: (nodeId: string, inputs: Record<string, unknown>) => void;
     setMeta: (meta: Partial<IWorkflow>) => void;
+    /** Reparent into (parentId set) or out of (undefined) a loop container. */
+    reparentNode: (nodeId: string, parentId: string | undefined, position: { x: number; y: number }) => void;
+    /** Enter (jobId) / leave (undefined) trace mode — not recorded in history. */
+    setTraceJob: (jobId: string | undefined) => void;
 }
 
 export function useWorkflowDesignerActions(): WorkflowDesignerActions {
@@ -329,6 +406,8 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
     const doSetNodeConfig = useSetAtom(setNodeConfigActionAtom);
     const doSetNodeInputs = useSetAtom(setNodeInputsActionAtom);
     const doSetMeta = useSetAtom(setMetaActionAtom);
+    const doReparentNode = useSetAtom(reparentNodeActionAtom);
+    const doSetTraceJob = useSetAtom(setTraceJobActionAtom);
 
     return useMemo<WorkflowDesignerActions>(() => {
         const push = (result: ActionResult | null, label: string, mergeKey?: string, debounceMs?: number): void => {
@@ -390,8 +469,19 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
                 if (!instanceId) return;
                 push(doSetMeta({ instanceId, meta }), 'Edit workflow settings', 'meta');
             },
+            reparentNode: (nodeId, parentId, position) => {
+                if (!instanceId) return;
+                // Same mergeKey as the drag's position changes: the drop
+                // gesture (move + reparent) collapses into ONE history entry.
+                push(doReparentNode({ instanceId, nodeId, parentId, position }),
+                    parentId ? 'Move node into loop' : 'Move node out of loop', `move:${nodeId}`);
+            },
+            setTraceJob: (jobId) => {
+                if (!instanceId) return;
+                doSetTraceJob({ instanceId, jobId });
+            },
         };
-    }, [instanceId, history, doNodeChanges, doEdgeChanges, doConnect, doAddNode, doSetNodeConfig, doSetNodeInputs, doSetMeta]);
+    }, [instanceId, history, doNodeChanges, doEdgeChanges, doConnect, doAddNode, doSetNodeConfig, doSetNodeInputs, doSetMeta, doReparentNode, doSetTraceJob]);
 }
 
 // ── Provider ─────────────────────────────────────────────────────────
@@ -423,6 +513,7 @@ function WorkflowDesignerInit(props: WorkflowDesignerProviderProps & { instanceI
     const setMeta = useSetAtom(workflowMetaAtom);
     const setSelected = useSetAtom(workflowSelectedNodeIdAtom);
     const setRestoreVersion = useSetAtom(workflowRestoreVersionAtom);
+    const setTraceJobId = useSetAtom(workflowTraceJobIdAtom);
     const restoreState = useSetAtom(restoreStateActionAtom);
 
     // Initialize synchronously on first render so children read the correct
@@ -457,8 +548,9 @@ function WorkflowDesignerInit(props: WorkflowDesignerProviderProps & { instanceI
             setMeta(removeKey);
             setSelected(removeKey);
             setRestoreVersion(removeKey);
+            setTraceJobId(removeKey);
         };
-    }, [props.instanceId, setNodes, setEdges, setMeta, setSelected, setRestoreVersion]);
+    }, [props.instanceId, setNodes, setEdges, setMeta, setSelected, setRestoreVersion, setTraceJobId]);
 
     return <>{props.children}</>;
 }

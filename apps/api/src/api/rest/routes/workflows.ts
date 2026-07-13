@@ -134,7 +134,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 type: "object",
                 properties: {
                     workflowHid: { type: "string" },
-                    status: { type: "string", enum: ["pending", "running", "suspended", "done", "failed", "cancelled"] },
+                    status: { type: "string", enum: ["pending", "running", "suspended", "compensating", "done", "failed", "cancelled", "compensated"] },
                     limit: { type: "integer", minimum: 1, maximum: 200 },
                 },
                 additionalProperties: false,

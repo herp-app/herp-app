@@ -8,8 +8,10 @@ import RunnerHost from "./RunnerHost.js";
 
 const COLLECTION = "workflow__jobs";
 
-/** Statuses that occupy a concurrency slot for queue/drop/cancelRunning. */
-const ACTIVE_STATUSES: JobStatus[] = ["pending", "running", "suspended"];
+/** Statuses that occupy a concurrency slot for queue/drop/cancelRunning.
+ *  Compensating jobs still hold their claim and finish momentarily — they
+ *  count as active so a sibling cannot slip past drop/queue meanwhile. */
+const ACTIVE_STATUSES: JobStatus[] = ["pending", "running", "suspended", "compensating"];
 
 /**
  * Owns the `workflow__jobs` MongoDB collection. Raw collection (no content
@@ -268,13 +270,29 @@ class JobStore {
         return result.modifiedCount;
     }
 
-    public async finish(id: string, instanceId: string, status: Extract<JobStatus, "done" | "failed" | "cancelled">, args: {
+    /**
+     * Fenced transition running → compensating BEFORE the compensation sweep
+     * deletes anything: a stale runner whose job was reclaimed meanwhile gets
+     * `false` here and must not compensate records of a job another runner is
+     * legitimately re-executing. finish() completes the compensating job.
+     */
+    public async beginCompensation(id: string, instanceId: string): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, claimedBy: instanceId, status: "running" },
+            { $set: { status: "compensating", updatedAt: new Date() } },
+        );
+        return result.matchedCount === 1;
+    }
+
+    public async finish(id: string, instanceId: string, status: Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">, args: {
         context: IJobContext;
         nodeRuns: INodeRun[];
         error?: string;
     }): Promise<boolean> {
         const result = await this._collection().updateOne(
-            { _id: id, claimedBy: instanceId, status: "running" },
+            // "compensating": the failure path transitions there (fenced)
+            // before its sweep and finishes as failed/compensated afterwards.
+            { _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } },
             {
                 $set: {
                     status,
@@ -296,7 +314,9 @@ class JobStore {
      *  snapshot. Fenced like every post-claim write. */
     public async failPreservingProgress(id: string, instanceId: string, error: string): Promise<boolean> {
         const result = await this._collection().updateOne(
-            { _id: id, claimedBy: instanceId, status: "running" },
+            // "compensating" too: a crash inside the compensation sweep must
+            // not strand the job in a non-terminal status forever.
+            { _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } },
             {
                 $set: { status: "failed", error, endedAt: new Date(), updatedAt: new Date() },
                 $unset: { claimedBy: "", claimHeartbeat: "" },
@@ -359,6 +379,18 @@ class JobStore {
             },
         );
         return result.modifiedCount;
+    }
+
+    /** Retention: hard-delete terminally finished jobs (done/failed/
+     *  cancelled/compensated) that ended before the cutoff. Active jobs
+     *  (pending/running/suspended) are never touched — a long-suspended job
+     *  outliving the retention window is by design. */
+    public async purgeFinished(cutoff: Date): Promise<number> {
+        const result = await this._collection().deleteMany({
+            status: { $in: ["done", "failed", "cancelled", "compensated"] },
+            endedAt: { $lt: cutoff },
+        });
+        return result.deletedCount;
     }
 
     public async list(filter: Partial<Pick<IWorkflowJobRecord, "workflowHid" | "status">>, limit = 50): Promise<IWorkflowJobRecord[]> {

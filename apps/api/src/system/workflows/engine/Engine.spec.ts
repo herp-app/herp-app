@@ -156,6 +156,34 @@ describe("Engine (headless graph execution)", () => {
         expect(ranSmall).toContain("merge");
     });
 
+    it("fails the node on unreadable conditions instead of degrading to match-all", async () => {
+        // A broken JSON string can only come from a hand-edited yml — the
+        // config write gate rejects it, but the engine must still fail loudly
+        // instead of silently taking the true branch.
+        const job = await createClaimedJob({
+            triggerData: { value: 1 },
+            nodes: [
+                trigger,
+                {
+                    id: "if1", nodeType: "workflow/logic/if",
+                    config: { conditions: "{not json" },
+                    inputs: { value: "{{context(trigger:data/value)}}" },
+                },
+                { id: "after", nodeType: "workflow/utility/value", inputs: { ok: true } },
+            ],
+            edges: [
+                { from: "trigger", to: "if1" },
+                { from: "if1", fromBranch: "true", to: "after" },
+            ],
+        });
+
+        await Engine.getInstance().executeJob(job, "spec-runner");
+        const done = await JobStore.getInstance().getById(job._id);
+        expect(done?.status).toBe("failed");
+        expect(done?.error).toContain("invalid conditions");
+        expect(done?.nodeRuns.map(r => r.nodeId)).not.toContain("after");
+    });
+
     it("routes through the first matching switch case", async () => {
         const job = await createClaimedJob({
             triggerData: { kind: "order" },

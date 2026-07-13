@@ -18,7 +18,9 @@ import BundleService from "../../bundles/BundleService.js";
 import WorkflowConfigService from "../WorkflowConfigService.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { SCHEDULED_QUERY_DEFAULT_LIMIT } from "./nodes/ScheduledQueryTrigger.js";
+import { parseConditions } from "./nodes/conditions.js";
 import JobStore from "./JobStore.js";
+import JobDocumentService from "./JobDocumentService.js";
 import TriggerStateStore from "./TriggerStateStore.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import RunnerHost from "./RunnerHost.js";
@@ -205,6 +207,15 @@ class WorkflowTriggerService {
             return;
         }
 
+        // UNREADABLE conditions fire NOTHING: a silent match-all would fan
+        // out one job per readable record every tick.
+        const parsedConditions = parseConditions(config.conditions);
+        if (parsedConditions === undefined) {
+            consoleError(`Workflow "${workflow.name}": scheduled query trigger "${nodeId}" has invalid conditions — `
+                + "expected a Mongo-style filter object (or a JSON string of one); firing nothing");
+            return;
+        }
+
         // Resolve {{...}} expressions in the conditions against the system
         // context (+ the runAs identity), so relative-date conditions like
         // `updatedAt: { $lt: "{{date(now-7d)}}" }` and currentUser pills work
@@ -217,7 +228,7 @@ class WorkflowTriggerService {
                 resolvePath: (contextKey: string, path: string): unknown =>
                     resolveContextValue(contextData, contextKey, path),
             };
-            conditions = resolveExpressionsDeep(config.conditions ?? {}, resolverContext) as Record<string, unknown>;
+            conditions = resolveExpressionsDeep(parsedConditions, resolverContext) as Record<string, unknown>;
         } catch (e) {
             consoleError(`Workflow "${workflow.name}": resolving scheduled query conditions failed`, e);
             return;
@@ -472,6 +483,9 @@ class WorkflowTriggerService {
             runAsHid: runAsHid ? String(runAsHid) : undefined,
             triggeredByHid,
         });
+        // Live-view side channel (fire-and-forget, publish never throws):
+        // in practice a no-op — nobody can observe a job before its id exists.
+        JobDocumentService.getInstance().publish(job);
         RunnerHost.getInstance().poke();
         return job;
     }

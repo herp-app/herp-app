@@ -25,6 +25,9 @@
     "app": {
         "notifications": {
             "retentionDays": 7
+        },
+        "workflows": {
+            "jobRetentionDays": 30
         }
     }
 }

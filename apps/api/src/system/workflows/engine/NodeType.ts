@@ -1,11 +1,12 @@
-import type { IWorkflowNode } from "herp-types";
+import type { INodeTypeDescriptor as INodeTypeDescriptorShared, IWorkflowNode, WorkflowNodeTypeGroup } from "herp-types";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IWaitState, JobLogLevel } from "./types.js";
 import type { JobContext } from "./JobContext.js";
 import type Workflow from "../Workflow.js";
 import type User from "../../user/User.js";
 
-export type NodeTypeGroup = "trigger" | "data" | "logic" | "calculation" | "service" | "utility";
+/** Shared with the wire descriptor (herp-types) — one source of truth. */
+export type NodeTypeGroup = WorkflowNodeTypeGroup;
 
 export interface INodeTypeMeta {
     /** Stable registry id referenced by IWorkflowNode.nodeType,
@@ -16,6 +17,18 @@ export interface INodeTypeMeta {
     label: string;
     description?: string;
     icon?: string;
+}
+
+/**
+ * Engine-provided runner for a container node's child subgraph (the nodes
+ * with `parent === containerId`). Loop containers (forEach/while) call
+ * runIteration once per pass; each run executes the children with the same
+ * ready/dead-edge scheduling the main graph uses, against the given child
+ * context scope. Suspending nodes inside a subgraph are not supported —
+ * the iteration fails with a clear message.
+ */
+export interface ISubgraphRunner {
+    runIteration(args: { containerId: string; iteration: number; context: JobContext }): Promise<void>;
 }
 
 export interface INodeExecuteArgs {
@@ -37,6 +50,23 @@ export interface INodeExecuteArgs {
     /** The wake-up payload (user task values, callback body) when this node
      *  is the one the resume targets. */
     resumePayload?: Record<string, unknown>;
+    /** Runner for this node's child subgraph (container nodes only). */
+    subgraph: ISubgraphRunner;
+    log: (level: JobLogLevel, message: string) => void;
+}
+
+/** What a compensation call receives: the node's design-time shape plus its
+ *  published outputs (`context.nodes[nodeId]`) — everything needed to undo
+ *  the effect (e.g. delete the record the run created). */
+export interface ICompensateArgs {
+    workflow: Workflow;
+    node: IWorkflowNode;
+    config: Record<string, unknown>;
+    /** The outputs this node published (`context.nodes[nodeId]`). */
+    outputs: Record<string, unknown>;
+    context: JobContext;
+    user: User;
+    jobId: string;
     log: (level: JobLogLevel, message: string) => void;
 }
 
@@ -73,7 +103,26 @@ export abstract class WorkflowNodeType {
      *  designer renders a free key/value editor then. */
     public readonly freeformInputs: boolean = false;
 
+    /** True when the node type can undo its effect after a job failure
+     *  (best-effort compensation, no ACID: a failed job whose done nodes
+     *  compensated successfully finishes as `compensated`). v1: only the
+     *  Create-content node is compensable. */
+    public readonly compensable: boolean = false;
+
+    /** True for loop containers (forEach/while): the designer renders them
+     *  as a group node child nodes can be placed into (`IWorkflowNode.parent`)
+     *  and the engine runs their child subgraph through the SubgraphRunner. */
+    public readonly container: boolean = false;
+
     public abstract execute(args: INodeExecuteArgs): Promise<INodeOutcome>;
+
+    /** Undo this node's effect. Called by the engine on a failed job for
+     *  every DONE main-graph run whose node type is compensable (reverse
+     *  execution order). Override together with `compensable = true`; the
+     *  base implementation refuses. */
+    public async compensate(_args: ICompensateArgs): Promise<void> {
+        throw new Error(`Node type ${this.meta.id} is not compensable`);
+    }
 
     /** Serializable descriptor for the designer (node palette, config and
      *  input forms, branch handles, pill discovery). */
@@ -83,6 +132,8 @@ export abstract class WorkflowNodeType {
             branches: this.branches,
             trigger: this instanceof WorkflowTriggerNodeType,
             freeformInputs: this.freeformInputs,
+            compensable: this.compensable,
+            container: this.container,
             configurationSchema: this.configurationSchema,
             inputSchema: this.inputSchema,
             outputSchema: this.outputSchema,
@@ -90,10 +141,10 @@ export abstract class WorkflowNodeType {
     }
 }
 
-export interface INodeTypeDescriptor extends INodeTypeMeta {
-    branches: string[];
-    trigger: boolean;
-    freeformInputs: boolean;
+/** The shared wire descriptor (herp-types) with the schema fields narrowed
+ *  to the API's richer runtime ISchema (override-keys pattern — the shape on
+ *  the wire stays identical). */
+export interface INodeTypeDescriptor extends Omit<INodeTypeDescriptorShared, "configurationSchema" | "inputSchema" | "outputSchema"> {
     configurationSchema?: ISchema;
     inputSchema?: ISchema;
     outputSchema?: ISchema;

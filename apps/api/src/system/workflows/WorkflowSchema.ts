@@ -126,6 +126,11 @@ export default class WorkflowSchema extends Schema {
                         description: "Runtime inputs; values may contain {{...}} expressions against the job context",
                         optional: true,
                     },
+                    parent: {
+                        type: "field", bundle: BUNDLE, fieldType: "string", name: "parent", label: "Parent",
+                        description: "Id of the container node (loop) this node belongs to; absent = top level",
+                        optional: true,
+                    },
                 },
             },
         }));

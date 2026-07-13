@@ -2,11 +2,13 @@ import { Query } from "mingo";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
+import { parseConditions } from "./conditions.js";
 
 interface ISwitchCase {
     /** Branch name edges attach to. */
     branch: string;
-    /** Mingo filter evaluated against the resolved inputs. */
+    /** Mingo filter evaluated against the resolved inputs (tolerantly read
+     *  via parseConditions: object, JSON string or IFilter wrapper). */
     conditions: Record<string, unknown>;
 }
 
@@ -46,7 +48,14 @@ export class SwitchNode extends WorkflowNodeType {
         const cases = (config.cases ?? []) as ISwitchCase[];
         for (const switchCase of cases) {
             if (!switchCase?.branch) continue;
-            if (new Query(switchCase.conditions ?? {}).test(inputs)) {
+            // UNREADABLE case conditions fail the node loudly — a silent
+            // match-all would hijack every job onto this case's branch.
+            const conditions = parseConditions(switchCase.conditions);
+            if (conditions === undefined) {
+                throw new Error(`Switch node case "${switchCase.branch}" has invalid conditions — `
+                    + "expected a Mongo-style filter object (or a JSON string of one)");
+            }
+            if (new Query(conditions).test(inputs)) {
                 return { outputs: { branch: switchCase.branch }, branch: switchCase.branch };
             }
         }

@@ -1,10 +1,18 @@
+import type { WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
 import type { IWorkflow } from "../Workflow.js";
 
-export type JobStatus = "pending" | "running" | "suspended" | "done" | "failed" | "cancelled";
+/** Single source of truth is herp-types (shared with the REST enum and the
+ *  web app). `compensating` = fenced transition while the engine undoes done
+ *  nodes of a failed job; `compensated` = the job failed AND at least one
+ *  done node's effect was successfully undone (best-effort compensation;
+ *  `error` stays set). */
+export type JobStatus = WorkflowJobStatus;
 
-export type NodeRunStatus = "done" | "failed" | "suspended";
+/** `cancelled` marks a loop container aborted because the job's cancellation
+ *  was requested mid-loop (not a node failure). */
+export type NodeRunStatus = WorkflowNodeRunStatus;
 
-export type JobLogLevel = "info" | "warning" | "error";
+export type JobLogLevel = WorkflowJobLogLevel;
 
 export interface IJobLogEntry {
     level: JobLogLevel;
@@ -22,13 +30,21 @@ export interface INodeRun {
     status: NodeRunStatus;
     /** Branch the node released (edges with this fromBranch become satisfied). */
     branch?: string;
+    /** Loop child runs only: the container this run executed under. The main
+     *  scheduler ignores runs carrying a containerId — child runs never
+     *  satisfy top-level edges. */
+    containerId?: string;
+    /** Loop child runs only: the 0-based iteration of the container pass. */
+    iteration?: number;
     startedAt: Date;
     endedAt?: Date;
     error?: string;
     logs: IJobLogEntry[];
     /** Resolved inputs snapshot — debug flag only. */
     inputs?: Record<string, unknown>;
-    /** Outputs snapshot — debug flag only (outputs always live in context.nodes). */
+    /** Outputs snapshot — debug flag, and ALWAYS for compensable node types
+     *  (needed for compensation: loop child publications live in the
+     *  discarded child scope, so the run snapshot is the only undo source). */
     outputs?: Record<string, unknown>;
 }
 

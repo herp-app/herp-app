@@ -69,7 +69,9 @@ export class JobContext {
         this._data.vars[name] = value;
     }
 
-    private _toContextData(): ContextData {
+    /** The layered context data map the resolver reads. Public (engine
+     *  internal) so child scopes can overlay their parent's layers. */
+    public toContextData(): ContextData {
         return {
             trigger: { values: this._data.trigger },
             nodes: { values: this._data.nodes },
@@ -79,8 +81,22 @@ export class JobContext {
         };
     }
 
+    /**
+     * Create one loop-iteration scope (loop containers, plan decision 3):
+     * fresh `nodes` area, a `loop` context key (`{{context(loop:item)}}`,
+     * `{{context(loop:index)}}`) and own `vars` — writes stay local while
+     * reads overlay the parent (trigger/nodes/vars/workflow/currentUser stay
+     * readable). Pass a shared `vars` object to persist variables across
+     * iterations (While); omit it for a fresh one per iteration (ForEach).
+     * Child scopes are never persisted — they live only for the container
+     * node's execution.
+     */
+    public createChildContext(args: { loop: Record<string, unknown>; vars?: Record<string, unknown> }): JobContext {
+        return new ChildJobContext(this, args.loop, args.vars ?? {});
+    }
+
     public buildResolverContext(): ResolverContext {
-        const data = this._toContextData();
+        const data = this.toContextData();
         return {
             ...ContextService.getInstance().getSystemResolverContext(),
             currentUser: this._data.currentUser,
@@ -104,5 +120,47 @@ export class JobContext {
         const resolverContext = this.buildResolverContext();
         const resolved = resolveExpressionsDeep(inputs, resolverContext) as Record<string, unknown>;
         return structuredClone(resolved);
+    }
+
+    /** Resolve a single value tree against this context — same semantics and
+     *  deep-clone guarantee as resolveInputs (used e.g. for the ForEach
+     *  node's per-iteration `collect` expression). */
+    public resolveValue(value: unknown): unknown {
+        const resolved = resolveExpressionsDeep(value, this.buildResolverContext());
+        return structuredClone(resolved);
+    }
+}
+
+/**
+ * One loop-iteration scope. The child overlays the parent (merge layering,
+ * same model as the UI data context): its `nodes` publications and `vars`
+ * writes stay local; every parent layer remains readable; the extra `loop`
+ * key carries the iteration state (item/index).
+ */
+class ChildJobContext extends JobContext {
+
+    private readonly _parent: JobContext;
+    private readonly _loop: Record<string, unknown>;
+
+    constructor(parent: JobContext, loop: Record<string, unknown>, vars: Record<string, unknown>) {
+        super({
+            trigger: parent.data.trigger,
+            nodes: {},
+            vars,
+            workflow: parent.data.workflow,
+            currentUser: parent.data.currentUser,
+        });
+        this._parent = parent;
+        this._loop = loop;
+    }
+
+    public override toContextData(): ContextData {
+        const parent = this._parent.toContextData();
+        return {
+            ...parent,
+            nodes: { values: { ...parent.nodes?.values, ...this.data.nodes } },
+            vars: { values: { ...parent.vars?.values, ...this.data.vars } },
+            loop: { values: this._loop },
+        };
     }
 }

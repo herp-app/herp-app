@@ -4,18 +4,24 @@ import type { IWorkflow } from "herp-types";
 import type { INodeTypeDescriptor, WorkflowNodeData } from "./workflowTypes";
 import {
     DEFAULT_BRANCH,
+    GROUP_DEFAULT_HEIGHT,
+    GROUP_DEFAULT_WIDTH,
     SWITCH_NODE_TYPE_ID,
     WORKFLOW_EDGE_TYPE,
+    WORKFLOW_GROUP_NODE_TYPE,
     WORKFLOW_NODE_TYPE,
     branchesOf,
     extractWorkflowMeta,
+    findContainerDrop,
     fromReactFlow,
     isValidConnection,
     nextNodeId,
     nextNodePosition,
+    pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
     toReactFlow,
     upstreamNodeIds,
+    upstreamNodeIdsScoped,
 } from "./workflowMapping";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -28,6 +34,8 @@ function createDescriptor(overrides: Partial<INodeTypeDescriptor> = {}): INodeTy
         branches: [DEFAULT_BRANCH],
         trigger: false,
         freeformInputs: false,
+        compensable: false,
+        container: false,
         ...overrides,
     };
 }
@@ -52,6 +60,13 @@ const switchDescriptor = createDescriptor({
     group: "logic",
     label: "Switch",
     freeformInputs: true,
+});
+
+const forEachDescriptor = createDescriptor({
+    id: "workflow/logic/forEach",
+    group: "logic",
+    label: "For each",
+    container: true,
 });
 
 function createNode(
@@ -189,6 +204,148 @@ describe("fromReactFlow", () => {
         const roundTripped = fromReactFlow(nodes, edges, extractWorkflowMeta(workflow));
 
         expect(roundTripped).toEqual(workflow);
+    });
+});
+
+// ── Loop containers (parent round-trip) ────────────────────────────────────
+
+describe("loop containers", () => {
+    it("maps containers to group nodes and children to parented nodes", () => {
+        const workflow = createWorkflow({
+            nodes: [
+                // Child listed BEFORE its container on purpose — the mapping
+                // must normalize the order (ReactFlow wants parents first).
+                { id: "c1", nodeType: ifDescriptor.id, position: { x: 40, y: 80 }, parent: "f1" },
+                { id: "f1", nodeType: forEachDescriptor.id, position: { x: 100, y: 100 } },
+                { id: "t1", nodeType: triggerDescriptor.id, position: { x: 0, y: 0 } },
+            ],
+            edges: [{ from: "t1", to: "f1" }],
+        });
+
+        const { nodes } = toReactFlow(workflow, descriptorMap(triggerDescriptor, ifDescriptor, forEachDescriptor));
+
+        const container = nodes.find((n) => n.id === "f1");
+        const child = nodes.find((n) => n.id === "c1");
+        expect(container?.type).toBe(WORKFLOW_GROUP_NODE_TYPE);
+        expect(container?.style).toEqual({ width: GROUP_DEFAULT_WIDTH, height: GROUP_DEFAULT_HEIGHT });
+        expect(child?.type).toBe(WORKFLOW_NODE_TYPE);
+        expect(child?.parentNode).toBe("f1");
+        expect(child?.extent).toBe("parent");
+        // parents come before children in the array
+        expect(nodes.findIndex((n) => n.id === "f1")).toBeLessThan(nodes.findIndex((n) => n.id === "c1"));
+    });
+
+    it("grows the container box to fit persisted children", () => {
+        const workflow = createWorkflow({
+            nodes: [
+                { id: "f1", nodeType: forEachDescriptor.id, position: { x: 0, y: 0 } },
+                { id: "c1", nodeType: ifDescriptor.id, position: { x: 500, y: 300 }, parent: "f1" },
+            ],
+        });
+        const { nodes } = toReactFlow(workflow, descriptorMap(ifDescriptor, forEachDescriptor));
+        const container = nodes.find((n) => n.id === "f1");
+        expect(container?.style).toEqual({ width: 760, height: 440 });
+    });
+
+    it("round-trips parent through to/fromReactFlow", () => {
+        const workflow = createWorkflow({
+            nodes: [
+                { id: "f1", nodeType: forEachDescriptor.id, position: { x: 100, y: 100 } },
+                { id: "c1", nodeType: ifDescriptor.id, position: { x: 40, y: 80 }, parent: "f1" },
+            ],
+            edges: [],
+        });
+
+        const { nodes, edges } = toReactFlow(workflow, descriptorMap(ifDescriptor, forEachDescriptor));
+        const roundTripped = fromReactFlow(nodes, edges, extractWorkflowMeta(workflow));
+
+        expect(roundTripped).toEqual(workflow);
+        expect(roundTripped.nodes?.find((n) => n.id === "c1")?.parent).toBe("f1");
+        // no ReactFlow internals leak into the config
+        expect(roundTripped.nodes?.find((n) => n.id === "f1")).not.toHaveProperty("style");
+    });
+});
+
+describe("upstreamNodeIdsScoped", () => {
+    //  t → f1 (container with children a → b), plus top-level x after f1
+    const nodes = [
+        createNode("t", triggerDescriptor),
+        { ...createNode("f1", forEachDescriptor), type: WORKFLOW_GROUP_NODE_TYPE },
+        createNode("x", createDescriptor()),
+        { ...createNode("a", createDescriptor({ id: "workflow/data/a" })), parentNode: "f1" },
+        { ...createNode("b", createDescriptor({ id: "workflow/data/b" })), parentNode: "f1" },
+    ];
+    const edges = [createEdge("t", "f1"), createEdge("f1", "x"), createEdge("a", "b")];
+
+    it("children see sibling predecessors plus the container's upstream — not the container", () => {
+        expect(upstreamNodeIdsScoped("b", nodes, edges)).toEqual(new Set(["a", "t"]));
+        expect(upstreamNodeIdsScoped("a", nodes, edges)).toEqual(new Set(["t"]));
+    });
+
+    it("falls back to the plain walk for top-level nodes", () => {
+        expect(upstreamNodeIdsScoped("x", nodes, edges)).toEqual(new Set(["f1", "t"]));
+        expect(upstreamNodeIdsScoped("x", nodes, edges)).toEqual(upstreamNodeIds("x", edges));
+    });
+});
+
+describe("findContainerDrop", () => {
+    const container = {
+        ...createNode("f1", forEachDescriptor, {}, { x: 100, y: 100 }),
+        type: WORKFLOW_GROUP_NODE_TYPE,
+        style: { width: 480, height: 280 },
+    };
+
+    it("detects a drop whose node center lies inside the container box", () => {
+        const dragged = { ...createNode("n9", createDescriptor(), {}, { x: 200, y: 160 }), width: 100, height: 40 };
+        const drop = findContainerDrop(dragged, [container, dragged]);
+        expect(drop).toEqual({ parentId: "f1", position: { x: 100, y: 60 } });
+    });
+
+    it("clamps the relative position below the container's label row", () => {
+        const dragged = { ...createNode("n9", createDescriptor(), {}, { x: 110, y: 105 }), width: 100, height: 40 };
+        const drop = findContainerDrop(dragged, [container, dragged]);
+        expect(drop).toEqual({ parentId: "f1", position: { x: 16, y: 48 } });
+    });
+
+    it("ignores drops outside, containers, triggers and already-parented nodes", () => {
+        const outside = { ...createNode("n9", createDescriptor(), {}, { x: 700, y: 700 }), width: 100, height: 40 };
+        expect(findContainerDrop(outside, [container, outside])).toBeUndefined();
+
+        const otherContainer = { ...createNode("f2", forEachDescriptor, {}, { x: 200, y: 160 }), width: 100, height: 40 };
+        expect(findContainerDrop(otherContainer, [container, otherContainer])).toBeUndefined();
+
+        const trigger = { ...createNode("t9", triggerDescriptor, {}, { x: 200, y: 160 }), width: 100, height: 40 };
+        expect(findContainerDrop(trigger, [container, trigger])).toBeUndefined();
+
+        const child = { ...createNode("c9", createDescriptor(), {}, { x: 20, y: 60 }), parentNode: "f1", width: 100, height: 40 };
+        expect(findContainerDrop(child, [container, child])).toBeUndefined();
+    });
+});
+
+describe("pruneCrossLevelEdges", () => {
+    it("drops edges whose ends live on different parent levels", () => {
+        const nodes = [
+            createNode("t", triggerDescriptor),
+            { ...createNode("f1", forEachDescriptor), type: WORKFLOW_GROUP_NODE_TYPE },
+            { ...createNode("a", createDescriptor({ id: "workflow/data/a" })), parentNode: "f1" },
+            { ...createNode("b", createDescriptor({ id: "workflow/data/b" })), parentNode: "f1" },
+        ];
+        const edges = [
+            createEdge("t", "f1"),   // top-level ↔ top-level: kept
+            createEdge("a", "b"),    // sibling ↔ sibling: kept
+            createEdge("t", "a"),    // top-level → child: pruned
+            createEdge("a", "f1"),   // child → its container: pruned
+        ];
+        expect(pruneCrossLevelEdges(nodes, edges)).toEqual([
+            createEdge("t", "f1"),
+            createEdge("a", "b"),
+        ]);
+    });
+
+    it("returns the same array instance when nothing crosses", () => {
+        const nodes = [createNode("t", triggerDescriptor), createNode("x", createDescriptor())];
+        const edges = [createEdge("t", "x")];
+        expect(pruneCrossLevelEdges(nodes, edges)).toBe(edges);
     });
 });
 
@@ -344,6 +501,26 @@ describe("isValidConnection", () => {
     it("rejects unknown nodes", () => {
         expect(isValidConnection({ source: "ghost", sourceHandle: null, target: "b" }, nodes, edges).valid).toBe(false);
         expect(isValidConnection({ source: null, sourceHandle: null, target: "b" }, nodes, edges).valid).toBe(false);
+    });
+
+    it("rejects connections crossing a loop container boundary", () => {
+        const withContainer = [
+            ...nodes,
+            { ...createNode("f1", forEachDescriptor), type: WORKFLOW_GROUP_NODE_TYPE },
+            { ...createNode("in1", createDescriptor({ id: "workflow/data/in1" })), parentNode: "f1" },
+            { ...createNode("in2", createDescriptor({ id: "workflow/data/in2" })), parentNode: "f1" },
+        ];
+
+        // top-level → child and child → container are both cross-level
+        const crossIn = isValidConnection({ source: "b", sourceHandle: null, target: "in1" }, withContainer, edges);
+        expect(crossIn.valid).toBe(false);
+        expect(crossIn.reason).toMatch(/container/);
+        const childToContainer = isValidConnection({ source: "in1", sourceHandle: null, target: "f1" }, withContainer, edges);
+        expect(childToContainer.valid).toBe(false);
+
+        // sibling ↔ sibling and top-level ↔ container stay allowed
+        expect(isValidConnection({ source: "in1", sourceHandle: null, target: "in2" }, withContainer, edges).valid).toBe(true);
+        expect(isValidConnection({ source: "b", sourceHandle: null, target: "f1" }, withContainer, edges).valid).toBe(true);
     });
 
     it("rejects connections that would create a cycle", () => {

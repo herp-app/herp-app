@@ -692,6 +692,32 @@ describe("Service nodes + scheduling e2e", () => {
         expect(String(jobs[0].context.trigger.contentHid)).not.toBe(String(offerNew._hid));
     });
 
+    it("scheduled query fires NOTHING on unreadable conditions (hand-edited yml) instead of match-all", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer" },
+        });
+
+        // Created with VALID conditions (the write gate rejects broken ones),
+        // then corrupted in memory — simulating a hand-edited yml loaded at
+        // boot, which never passes the create/update gates.
+        const workflowHid = await createScheduledQueryWorkflow(user._hid.toString());
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const sqNode = workflow.nodes.find(n => n.id === "sq")!;
+        (sqNode.config as Record<string, unknown>).conditions = "{not json";
+
+        const findContent = test.spy(ContentResolver.getInstance(), "findContent");
+        await WorkflowTriggerService.getInstance().fireScheduledQueryTrigger(workflowHid, "sq");
+
+        // Zero jobs, and the trigger bailed out BEFORE querying (that early
+        // return is where the error is logged): a match-all degradation
+        // would have fanned out one job per readable record.
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(0);
+        expect(findContent).not.toHaveBeenCalled();
+    });
+
     it("tryMarkFired claims atomically — the second claim for the same record state loses", async () => {
         const stateStore = TriggerStateStore.getInstance();
         const key = {

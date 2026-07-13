@@ -1,6 +1,7 @@
 import { randomUUID } from "crypto";
 import type { IWorkflowJobRecord } from "./types.js";
 import JobStore from "./JobStore.js";
+import JobDocumentService from "./JobDocumentService.js";
 import Engine from "./Engine.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
 import { consoleError } from "../../utils/helper.js";
@@ -19,6 +20,13 @@ const MAX_CONCURRENT_JOBS = 4;
  * Suspend-instead-of-block keeps the concurrency cap meaningful: waiting
  * jobs release their slot, so MAX_CONCURRENT_JOBS caps actual work, not
  * workflow lifetimes.
+ *
+ * KNOWN LIMIT (multi-instance live sync): the live trace projection
+ * (JobDocumentService) is process-local. Because THIS embedded host runs in
+ * the API process, its publish() calls reach the observers joined there.
+ * Extracting the runner keeps the claim contract working unchanged, but the
+ * live view then needs a cross-process channel into JobDocumentService —
+ * see the note there.
  */
 class RunnerHost {
     private static instance: RunnerHost;
@@ -152,6 +160,11 @@ class RunnerHost {
                 } catch (taskError) {
                     consoleError(`RunnerHost: task cancel cascade for ${job._id} failed`, taskError);
                 }
+                // Mirror the terminal state into the live document (no-op
+                // unless observed). Re-read on purpose: this handler only
+                // holds the stale claim-time snapshot.
+                const updated = await JobStore.getInstance().getById(job._id);
+                if (updated) JobDocumentService.getInstance().publish(updated);
             }
         } finally {
             clearInterval(heartbeat);

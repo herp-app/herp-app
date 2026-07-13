@@ -105,6 +105,17 @@ class TriggerStateStore {
     public async deleteForWorkflow(workflowHid: string): Promise<void> {
         await this._collection().deleteMany({ workflowHid });
     }
+
+    /** Retention sweep: remove guard rows whose workflow no longer exists
+     *  (deleteForWorkflow is best-effort on config delete and can be missed
+     *  by a crash). Hids are never reused, so this can never re-arm a live
+     *  guard. */
+    public async purgeForMissingWorkflows(existingWorkflowHids: string[]): Promise<number> {
+        const result = await this._collection().deleteMany({
+            workflowHid: { $nin: existingWorkflowHids },
+        });
+        return result.deletedCount;
+    }
 }
 
 export default TriggerStateStore;

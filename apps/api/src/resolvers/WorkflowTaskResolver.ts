@@ -2,6 +2,7 @@ import type { IListResponse } from "../system/utils/query/IQuery.js";
 import type { IWorkflowTaskRecord, WorkflowTaskStatus } from "../system/workflows/tasks/WorkflowTaskService.js";
 import WorkflowTaskService from "../system/workflows/tasks/WorkflowTaskService.js";
 import JobStore from "../system/workflows/engine/JobStore.js";
+import JobDocumentService from "../system/workflows/engine/JobDocumentService.js";
 import RunnerHost from "../system/workflows/engine/RunnerHost.js";
 import PermissionService from "../system/permissions/PermissionService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
@@ -97,6 +98,13 @@ class WorkflowTaskResolver {
 
         await WorkflowTaskService.getInstance().submit(args.id, validated, args.user._hid.toString());
         RunnerHost.getInstance().poke();
+        // Mirror the suspended → pending transition into the live document
+        // right away — the engine only publishes again once a runner claims
+        // the job. Guarded: without an observer even the re-read is wasted.
+        if (JobDocumentService.getInstance().isObserved(task.jobId)) {
+            const updated = await JobStore.getInstance().getById(task.jobId);
+            if (updated) JobDocumentService.getInstance().publish(updated);
+        }
         return { resumed: true };
     }
 }

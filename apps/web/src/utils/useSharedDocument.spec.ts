@@ -798,4 +798,38 @@ describe("useSharedDocument Battle Proof Tests", () => {
             expect(result.current.document).toEqual({ name: "d", count: 10 });
         });
     });
+
+    // ────────────────────────────────────────────────────────────────
+    // Disabled hook (enabled: false)
+    // ────────────────────────────────────────────────────────────────
+    describe("enabled flag", () => {
+
+        it("enabled: false connects NO socket (useSocketConnection gets null) and keeps the default document", () => {
+            vi.mocked(useSocketConnection).mockImplementation(((namespace: string | null) =>
+                namespace === null
+                    ? [null, mockEmit]
+                    : [mockSocket as unknown as ReturnType<typeof useSocketConnection>[0], mockEmit]
+            ) as typeof useSocketConnection);
+
+            const { result } = renderHook(() =>
+                useSharedDocument<TestDoc>({
+                    namespace: "/workflowJob/j1",
+                    enabled: false,
+                    defaultDocument: { name: "initial", count: 0 },
+                })
+            );
+
+            expect(vi.mocked(useSocketConnection)).toHaveBeenCalledWith(null, { disconnectOnUnmount: true });
+            // No listeners were attached anywhere — especially not on the
+            // root "/" socket.
+            expect(mockSocket.listenerCount("document-init")).toBe(0);
+            expect(mockSocket.listenerCount("connect")).toBe(0);
+            expect(result.current.document).toEqual({ name: "initial", count: 0 });
+        });
+
+        it("enabled: true (default) passes the namespace through", () => {
+            renderHook(() => useSharedDocument<TestDoc>({ namespace: "/workflowJob/j1" }));
+            expect(vi.mocked(useSocketConnection)).toHaveBeenCalledWith("/workflowJob/j1", { disconnectOnUnmount: true });
+        });
+    });
 });

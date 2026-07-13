@@ -4,20 +4,29 @@ import T from '../../../../components/translation/Translation';
 import WorkflowSidebarMetaForm from './ui/WorkflowSidebarMetaForm';
 import WorkflowSidebarNodeEdit from './ui/WorkflowSidebarNodeEdit';
 import NodeSelector from './ui/NodeSelector';
-import { useWorkflowSelectedNode } from './WorkflowDesignerContext';
+import WorkflowRunsPanel from './trace/WorkflowRunsPanel';
+import WorkflowTraceSidebar from './trace/WorkflowTraceSidebar';
+import { useWorkflowSelectedNode, useWorkflowTraceJobId } from './WorkflowDesignerContext';
 
 enum TabValues {
     workflowConfigurationForm = 0,
     availableNodes = 1,
+    runs = 2,
 }
 
 export default function WorkflowDesignerSidebar() {
     const [activeTab, setActiveTab] = useState<TabValues>(TabValues.workflowConfigurationForm);
     const selectedNode = useWorkflowSelectedNode();
+    const traceJobId = useWorkflowTraceJobId();
 
     const handleChange = (event: React.SyntheticEvent, newValue: TabValues) => {
         setActiveTab(newValue);
     };
+
+    // Trace mode replaces the whole sidebar: job summary + per-node runs.
+    if (traceJobId) {
+        return <WorkflowTraceSidebar />;
+    }
 
     if (selectedNode) {
         return <WorkflowSidebarNodeEdit key={selectedNode.id} node={selectedNode} />;
@@ -33,6 +42,10 @@ export default function WorkflowDesignerSidebar() {
                 label={<T>Nodes</T>}
                 value={TabValues.availableNodes}
             />
+            <Tab
+                label={<T>Runs</T>}
+                value={TabValues.runs}
+            />
         </Tabs>
 
         <TabPanel index={TabValues.workflowConfigurationForm} value={activeTab}>
@@ -40,6 +53,9 @@ export default function WorkflowDesignerSidebar() {
         </TabPanel>
         <TabPanel index={TabValues.availableNodes} value={activeTab}>
             <NodeSelector />
+        </TabPanel>
+        <TabPanel index={TabValues.runs} value={activeTab}>
+            <WorkflowRunsPanel />
         </TabPanel>
     </Box>;
 }

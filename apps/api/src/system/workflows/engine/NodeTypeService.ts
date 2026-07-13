@@ -15,6 +15,8 @@ import { NotifyNode } from "./nodes/NotifyNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
+import { ForEachNode } from "./nodes/ForEachNode.js";
+import { WhileNode } from "./nodes/WhileNode.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { ManualTrigger } from "./nodes/ManualTrigger.js";
 import { CronTrigger } from "./nodes/CronTrigger.js";
@@ -57,6 +59,8 @@ class NodeTypeService {
             new AskUserInputNode(),
             new IfNode(),
             new SwitchNode(),
+            new ForEachNode(),
+            new WhileNode(),
         ]) {
             this.register(nodeType);
         }

@@ -1,4 +1,5 @@
 import type { IValues } from "./general.js";
+import type { ISchema } from "./ISchema.js";
 
 
 /**
@@ -36,6 +37,11 @@ export interface IWorkflowNode {
     /** Runtime inputs; values may contain {{...}} expressions resolved against
      *  the job context when the node executes. */
     inputs?: Record<string, unknown>;
+    /** Id of the container node this node belongs to (loop containers like
+     *  forEach/while). Child nodes and their edges are executed by the
+     *  container's subgraph runner, never by the main scheduler. Nesting is
+     *  not supported (a container must not itself have a parent). */
+    parent?: string;
 }
 
 /** A control-flow edge. Data never travels along edges — nodes read from the
@@ -69,4 +75,149 @@ export interface IWorkflow extends IValues {
     runAs?: string;
     nodes?: IWorkflowNode[];
     edges?: IWorkflowEdge[];
+}
+
+// ── Node type descriptor (wire format of GET /api/workflows/nodeTypes) ──
+
+export type WorkflowNodeTypeGroup = 'trigger' | 'data' | 'logic' | 'calculation' | 'service' | 'utility';
+
+/**
+ * Serializable descriptor of a registered workflow node type — the single
+ * shared shape of the designer palette payload. The API narrows the schema
+ * fields to its richer runtime ISchema; the web app extends it with
+ * designer-local flags.
+ */
+export interface INodeTypeDescriptor {
+    /** Stable registry id referenced by `IWorkflowNode.nodeType`,
+     *  e.g. `workflow/logic/if`. Service node types are namespaced by their
+     *  service name. */
+    id: string;
+    group: WorkflowNodeTypeGroup;
+    label: string;
+    description?: string;
+    /** Material icon name. */
+    icon?: string;
+    /** Named output branches (edges attach to a branch). */
+    branches: string[];
+    /** Triggers have no input handle and accept no incoming edges. */
+    trigger: boolean;
+    /** True: the node takes arbitrary key/value inputs instead of a fixed
+     *  input schema — the designer renders a key/value editor. */
+    freeformInputs: boolean;
+    /** True when the node type can undo its effect after a job failure
+     *  (best-effort compensation). */
+    compensable: boolean;
+    /** True for loop containers (forEach/while): rendered as a group node
+     *  whose children carry `IWorkflowNode.parent`. */
+    container: boolean;
+    configurationSchema?: ISchema;
+    inputSchema?: ISchema;
+    outputSchema?: ISchema;
+}
+
+// ── Job wire types (REST `/workflows/jobs` + live SharedDocument) ──────
+
+/** `compensating` = fenced transition while the engine undoes done nodes of
+ *  a failed job; `compensated` = the failure sweep undid at least one effect. */
+export type WorkflowJobStatus =
+    | 'pending' | 'running' | 'suspended' | 'compensating'
+    | 'done' | 'failed' | 'cancelled' | 'compensated';
+
+/** `cancelled` marks a loop container aborted because the job's cancellation
+ *  was requested mid-loop (not a node failure). */
+export type WorkflowNodeRunStatus = 'done' | 'failed' | 'suspended' | 'cancelled';
+
+export type WorkflowJobLogLevel = 'info' | 'warning' | 'error';
+
+export interface IWorkflowJobLogEntryWire {
+    level: WorkflowJobLogLevel;
+    message: string;
+    at: string;
+}
+
+/** One node execution record as it arrives over the wire (ISO date strings).
+ *  Loop child runs carry their real node id plus `containerId`/`iteration`. */
+export interface IWorkflowNodeRunWire {
+    nodeId: string;
+    nodeType: string;
+    attempt: number;
+    status: WorkflowNodeRunStatus;
+    branch?: string;
+    /** Loop child runs only: the container this run executed under. */
+    containerId?: string;
+    /** Loop child runs only: the 0-based iteration of the container pass. */
+    iteration?: number;
+    startedAt: string;
+    endedAt?: string;
+    error?: string;
+    logs: IWorkflowJobLogEntryWire[];
+    /** Only present on debug jobs (milestone level strips snapshots). */
+    inputs?: Record<string, unknown>;
+    outputs?: Record<string, unknown>;
+}
+
+/** A workflow job as it arrives over the wire — REST (`/workflows/jobs`) or
+ *  the live SharedDocument projection (`/workflowJob/<jobId>`). */
+export interface IWorkflowJobWire {
+    _id: string;
+    /** Only on the live SharedDocument projection (document carrier = job id). */
+    _hid?: string;
+    workflowHid: string;
+    workflowName: string;
+    bundle: string;
+    status: WorkflowJobStatus;
+    nodeRuns: IWorkflowNodeRunWire[];
+    debug: boolean;
+    error?: string;
+    waitState?: { nodeId: string; reason: string; wakeAt?: string; payload?: Record<string, unknown> };
+    /** Only present on debug jobs. */
+    context?: {
+        trigger: Record<string, unknown>;
+        nodes: Record<string, Record<string, unknown>>;
+        vars: Record<string, unknown>;
+        workflow: Record<string, unknown>;
+    };
+    cancellationRequested?: boolean;
+    createdAt: string;
+    updatedAt: string;
+    startedAt?: string;
+    endedAt?: string;
+}
+
+// ── Shared conditions parsing ──────────────────────────────────────────
+
+/**
+ * Strict reading of a workflow `conditions` config value, shared by the API
+ * engine (If/Switch/While, scheduled-query trigger) and the designer's
+ * condition builder. Accepted shapes:
+ *   - a plain mingo/Mongo-style filter object (the builder's storage format),
+ *   - a JSON string of one (hand-written or copied configs),
+ *   - an IFilter-shaped wrapper (`{ _hid, fields: {...} }` — the wire format
+ *     of the reusable filter field), unwrapped to its `fields` map.
+ * Absent values (undefined/null/empty string) mean "no conditions" and yield
+ * `{}` (matches everything). UNREADABLE values (broken JSON, non-object)
+ * yield `undefined` — callers must fail loudly instead of silently degrading
+ * to a match-all filter.
+ */
+export function parseWorkflowConditions(value: unknown): Record<string, unknown> | undefined {
+    let parsed: unknown = value;
+    if (parsed === undefined || parsed === null) return {};
+    if (typeof parsed === 'string') {
+        if (parsed.trim() === '') return {};
+        try {
+            parsed = JSON.parse(parsed);
+        } catch {
+            return undefined;
+        }
+    }
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return undefined;
+    const record = parsed as Record<string, unknown>;
+    // IFilter wrapper: requires the `_hid` carrier next to `fields`, so a
+    // legitimate condition on an input literally named "fields" never
+    // unwraps by accident.
+    if ('_hid' in record && 'fields' in record
+        && record.fields && typeof record.fields === 'object' && !Array.isArray(record.fields)) {
+        return record.fields as Record<string, unknown>;
+    }
+    return record;
 }

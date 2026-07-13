@@ -8,11 +8,29 @@ import type { INodeTypeDescriptor, WorkflowNodeData } from './workflowTypes';
  * model. No React, no Jotai — fully unit-testable (see workflowMapping.spec).
  */
 
-/** The single ReactFlow node type every workflow node renders as. */
+/** The single ReactFlow node type every regular workflow node renders as. */
 export const WORKFLOW_NODE_TYPE = 'workflowNode';
+
+/** Loop containers (forEach/while) render as a group node children can be
+ *  placed into (`IWorkflowNode.parent`). */
+export const WORKFLOW_GROUP_NODE_TYPE = 'workflowGroup';
 
 /** The ReactFlow edge type (renders via EdgeLine). */
 export const WORKFLOW_EDGE_TYPE = 'edgeLine';
+
+/** Initial canvas size of a freshly placed loop container. Persisted child
+ *  positions grow the box on load (see containerDimensions); live resizing
+ *  is not supported in v1. */
+export const GROUP_DEFAULT_WIDTH = 480;
+export const GROUP_DEFAULT_HEIGHT = 280;
+
+/** Free space kept right of / below the outermost child. */
+const GROUP_CHILD_MARGIN_X = 260;
+const GROUP_CHILD_MARGIN_Y = 140;
+
+/** Padding a dropped child keeps from the container's label row / left edge. */
+export const GROUP_CHILD_MIN_X = 16;
+export const GROUP_CHILD_MIN_Y = 48;
 
 export const DEFAULT_BRANCH = 'default';
 
@@ -36,6 +54,8 @@ function unknownDescriptor(nodeType: string): INodeTypeDescriptor {
         branches: [DEFAULT_BRANCH],
         trigger: false,
         freeformInputs: true,
+        compensable: false,
+        container: false,
         unknown: true,
     };
 }
@@ -51,11 +71,32 @@ export function rfEdge(from: string, branch: string, to: string): Edge {
     };
 }
 
+/** The ReactFlow node type a descriptor renders as. */
+export function rfNodeType(descriptor: INodeTypeDescriptor): string {
+    return descriptor.container === true ? WORKFLOW_GROUP_NODE_TYPE : WORKFLOW_NODE_TYPE;
+}
+
+/** Canvas size of a loop container so every child (positions are relative to
+ *  the container) fits inside — extent:'parent' clamps children to this box. */
+export function containerDimensions(children: Array<Pick<Node, 'position'>>): { width: number; height: number } {
+    let width = GROUP_DEFAULT_WIDTH;
+    let height = GROUP_DEFAULT_HEIGHT;
+    for (const child of children) {
+        width = Math.max(width, child.position.x + GROUP_CHILD_MARGIN_X);
+        height = Math.max(height, child.position.y + GROUP_CHILD_MARGIN_Y);
+    }
+    return { width, height };
+}
+
 export function toReactFlow(
     workflow: IWorkflow,
     descriptors: Map<string, INodeTypeDescriptor>,
 ): { nodes: Node<WorkflowNodeData>[]; edges: Edge[] } {
-    const nodes = (workflow.nodes ?? []).map((node): Node<WorkflowNodeData> => {
+    const configNodes = workflow.nodes ?? [];
+    // ReactFlow requires parent nodes BEFORE their children in the array —
+    // normalize the order (top-level first, container children after).
+    const ordered = [...configNodes.filter((n) => !n.parent), ...configNodes.filter((n) => !!n.parent)];
+    const nodes = ordered.map((node): Node<WorkflowNodeData> => {
         const descriptor = descriptors.get(node.nodeType);
         const data: WorkflowNodeData = {
             descriptor: descriptor ?? unknownDescriptor(node.nodeType),
@@ -67,13 +108,26 @@ export function toReactFlow(
             data.touched = true;
             data.errors = [`Unknown node type "${node.nodeType}"`];
         }
-        return {
+        const rf: Node<WorkflowNodeData> = {
             id: node.id,
-            type: WORKFLOW_NODE_TYPE,
+            type: rfNodeType(data.descriptor),
+            // Child positions are RELATIVE to their container (ReactFlow
+            // semantics, persisted 1:1 — the engine ignores positions).
             position: { x: node.position?.x ?? 0, y: node.position?.y ?? 0 },
             data,
         };
+        if (node.parent) {
+            rf.parentNode = node.parent;
+            rf.extent = 'parent';
+        }
+        return rf;
     });
+    // Size every container to fit its persisted children.
+    for (const node of nodes) {
+        if (node.type !== WORKFLOW_GROUP_NODE_TYPE) continue;
+        const { width, height } = containerDimensions(nodes.filter((n) => n.parentNode === node.id));
+        node.style = { width, height };
+    }
     const edges = (workflow.edges ?? []).map((edge) => rfEdge(edge.from, edge.fromBranch ?? DEFAULT_BRANCH, edge.to));
     return { nodes, edges };
 }
@@ -110,6 +164,7 @@ export function fromReactFlow(
         if (node.data.label !== undefined) out.label = node.data.label;
         if (Object.keys(node.data.config).length > 0) out.config = node.data.config;
         if (Object.keys(node.data.inputs).length > 0) out.inputs = node.data.inputs;
+        if (node.parentNode !== undefined) out.parent = node.parentNode;
         return out;
     });
 
@@ -224,6 +279,12 @@ export function isValidConnection(
     if (targetNode.data.descriptor.trigger) {
         return { valid: false, reason: 'Trigger nodes cannot have incoming connections' };
     }
+    // Container gate (mirrors the backend validation): an edge lives on ONE
+    // level — either both ends are top-level or both are children of the
+    // SAME container. Containers themselves connect normally on the top level.
+    if ((sourceNode.parentNode ?? null) !== (targetNode.parentNode ?? null)) {
+        return { valid: false, reason: 'Connections cannot cross a loop container boundary' };
+    }
     const branch = connection.sourceHandle ?? DEFAULT_BRANCH;
     if (!branchesOf(sourceNode).includes(branch)) {
         return { valid: false, reason: `The source node has no "${branch}" branch` };
@@ -261,6 +322,86 @@ export function upstreamNodeIds(nodeId: string, edges: Array<Pick<Edge, 'source'
         for (const predecessor of incoming.get(current) ?? []) stack.push(predecessor);
     }
     return result;
+}
+
+/**
+ * Upstream analysis respecting loop containers: a container CHILD sees its
+ * sibling predecessors (sibling edges only) PLUS everything upstream of the
+ * container itself — exactly the data its runtime child scope can read. The
+ * container is NOT included (its outputs publish only after it completes).
+ * Top-level nodes fall back to the plain upstream walk.
+ */
+export function upstreamNodeIdsScoped(
+    nodeId: string,
+    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode'>>,
+    edges: Array<Pick<Edge, 'source' | 'target'>>,
+): Set<string> {
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!node?.parentNode) return upstreamNodeIds(nodeId, edges);
+    const siblings = new Set(nodes.filter((n) => n.parentNode === node.parentNode).map((n) => n.id));
+    const siblingEdges = edges.filter((edge) => siblings.has(edge.source) && siblings.has(edge.target));
+    const result = upstreamNodeIds(nodeId, siblingEdges);
+    for (const id of upstreamNodeIds(node.parentNode, edges)) result.add(id);
+    return result;
+}
+
+// ── Drop into a container ────────────────────────────────────────────
+
+export interface ContainerDrop {
+    parentId: string;
+    /** Position RELATIVE to the container (ReactFlow child semantics). */
+    position: { x: number; y: number };
+}
+
+function numericStyle(value: number | string | undefined, fallback: number): number {
+    return typeof value === 'number' ? value : fallback;
+}
+
+/**
+ * Drag-onto-group detection (used by onNodeDragStop): returns the container
+ * a just-dropped node landed in — the node's center inside the group's box —
+ * with its position converted to container-relative coordinates (clamped
+ * below the label row). Ineligible drops return undefined: nodes that
+ * already have a parent (extent:'parent' keeps them inside anyway),
+ * containers (nesting is not supported) and triggers.
+ */
+export function findContainerDrop(
+    node: Node<WorkflowNodeData>,
+    nodes: Node<WorkflowNodeData>[],
+): ContainerDrop | undefined {
+    if (node.parentNode) return undefined;
+    if (node.data.descriptor.container === true || node.data.descriptor.trigger) return undefined;
+    const absolute = node.positionAbsolute ?? node.position;
+    const centerX = absolute.x + (node.width ?? 0) / 2;
+    const centerY = absolute.y + (node.height ?? 0) / 2;
+    for (const candidate of nodes) {
+        if (candidate.id === node.id || candidate.type !== WORKFLOW_GROUP_NODE_TYPE) continue;
+        const width = numericStyle(candidate.style?.width, GROUP_DEFAULT_WIDTH);
+        const height = numericStyle(candidate.style?.height, GROUP_DEFAULT_HEIGHT);
+        const inside = centerX >= candidate.position.x && centerX <= candidate.position.x + width
+            && centerY >= candidate.position.y && centerY <= candidate.position.y + height;
+        if (!inside) continue;
+        return {
+            parentId: candidate.id,
+            position: {
+                x: Math.max(GROUP_CHILD_MIN_X, Math.round(absolute.x - candidate.position.x)),
+                y: Math.max(GROUP_CHILD_MIN_Y, Math.round(absolute.y - candidate.position.y)),
+            },
+        };
+    }
+    return undefined;
+}
+
+/** Drop every edge that would cross a container boundary after a reparenting
+ *  (both ends must share the same parent level). Same-reference return when
+ *  nothing crosses. */
+export function pruneCrossLevelEdges(nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode'>>, edges: Edge[]): Edge[] {
+    const parentOf = new Map(nodes.map((n) => [n.id, n.parentNode ?? null]));
+    const pruned = edges.filter((edge) => {
+        if (!parentOf.has(edge.source) || !parentOf.has(edge.target)) return true;
+        return parentOf.get(edge.source) === parentOf.get(edge.target);
+    });
+    return pruned.length === edges.length ? edges : pruned;
 }
 
 // ── Canvas placement helpers ─────────────────────────────────────────

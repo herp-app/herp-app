@@ -58,6 +58,11 @@ export interface IAppConfigurations {
          *  hard-deleted by the retention job. Default 7. */
         retentionDays?: number;
     };
+    workflows?: {
+        /** Days a finished workflow job (done/failed/cancelled/compensated)
+         *  is kept before the retention job hard-deletes it. Default 30. */
+        jobRetentionDays?: number;
+    };
   }
 
 export interface IDataConfiguration {

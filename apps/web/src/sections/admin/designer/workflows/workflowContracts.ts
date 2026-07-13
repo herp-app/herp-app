@@ -50,11 +50,25 @@ export const workflowInfoContext = defineContext({
     description: 'The running workflow (name, label, hid, startedAt).',
 });
 
-/** Everything the node-edit sidebar's pill picker may offer. */
+export const workflowLoopContext = defineContext({
+    key: 'loop',
+    availability: 'workflow-scope',
+    schemaSource: 'static',
+    valueSource: 'workflow',
+    side: 'both',
+    synced: false,
+    description: 'The loop scope inside a forEach/while container: item (forEach only) and index. '
+        + 'Published by the designer only while a container child is selected.',
+});
+
+/** Everything the node-edit sidebar's pill picker may offer. `loop` is in
+ *  the list, but its key only becomes pickable while the publisher actually
+ *  publishes it (selected node lives inside a container). */
 export const workflowNodeEditContracts: ContextContract[] = [
     workflowTriggerContext,
     workflowNodesContext,
     workflowVarsContext,
     workflowInfoContext,
+    workflowLoopContext,
     currentUser,
 ];

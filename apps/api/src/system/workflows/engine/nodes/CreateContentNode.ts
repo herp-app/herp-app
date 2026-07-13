@@ -1,5 +1,5 @@
 import type { IValues } from "../../../fields/BaseCollection.js";
-import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
+import type { ICompensateArgs, INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
 import { field } from "./nodeFields.js";
@@ -28,6 +28,11 @@ export class CreateContentNode extends WorkflowNodeType {
         description: "Create a content record",
         icon: "add_circle",
     };
+
+    /** Compensable (v1: the ONLY compensable node type — update/delete would
+     *  need before-state snapshots): a failed job undoes the create by
+     *  deleting the record again (best effort, no ACID). */
+    public override readonly compensable: boolean = true;
 
     public override readonly configurationSchema = {
         bundle: field("bundle", "string", "Bundle"),
@@ -66,5 +71,32 @@ export class CreateContentNode extends WorkflowNodeType {
             tenant,
         });
         return { outputs: { content } };
+    }
+
+    /** Undo the create: delete the record this run published as
+     *  `outputs.content` — through the resolver with the job's execution
+     *  identity. The undo tenant is the CREATED record's tenant (execute()
+     *  may have written into an explicit tenant differing from the trigger's
+     *  ambient one — deleting under the trigger tenant would be refused);
+     *  the trigger tenant is only the fallback for records without one. */
+    public override async compensate({ config, outputs, context, user }: ICompensateArgs): Promise<void> {
+        const { bundle, entity } = config as IContentNodeConfig;
+        const created = outputs.content as IValues | undefined;
+        const id = created?._hid !== undefined && created?._hid !== null ? String(created._hid) : "";
+        if (!bundle || !entity || !id) {
+            throw new Error("the created record is unknown (missing outputs.content._hid)");
+        }
+        const createdTenant = created?.tenant;
+        const triggerTenant = context.data.trigger.tenant;
+        const tenant = typeof createdTenant === "string" && createdTenant !== ""
+            ? createdTenant
+            : (typeof triggerTenant === "string" ? triggerTenant : undefined);
+        const deleted = await ContentResolver.getInstance().deleteContent({
+            user, bundle, entity, id,
+            tenant,
+        });
+        if (!deleted) {
+            throw new Error(`delete of ${id} was refused (not found or foreign tenant)`);
+        }
     }
 }

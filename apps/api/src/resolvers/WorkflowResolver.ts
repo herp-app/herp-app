@@ -9,6 +9,10 @@ import WorkflowSchema from "../system/workflows/WorkflowSchema.js";
 import WorkflowConfigService from "../system/workflows/WorkflowConfigService.js";
 import WorkflowTriggerService from "../system/workflows/engine/WorkflowTriggerService.js";
 import JobStore from "../system/workflows/engine/JobStore.js";
+import JobDocumentService from "../system/workflows/engine/JobDocumentService.js";
+import type { WorkflowJobDocument } from "../system/workflows/engine/JobDocumentService.js";
+import type SharedDocumentUser from "../system/sharedDocument/SharedDocumentUser.js";
+import { projectJobDocument, sanitizeJobRecord } from "../system/workflows/engine/jobProjection.js";
 import RunnerHost from "../system/workflows/engine/RunnerHost.js";
 import WorkflowTaskService from "../system/workflows/tasks/WorkflowTaskService.js";
 import NodeTypeService from "../system/workflows/engine/NodeTypeService.js";
@@ -115,11 +119,10 @@ class WorkflowResolver {
     // shares the Workflow read permission, cancelling the update permission.
 
     /** The waitState correlation token is the resume gate — it must never
-     *  leave the engine, not even towards admins reading job traces. */
+     *  leave the engine, not even towards admins reading job traces. Shared
+     *  with the live SharedDocument projection (jobProjection.ts). */
     private _sanitizeJob(job: IWorkflowJobRecord): IWorkflowJobRecord {
-        if (!job.waitState?.token) return job;
-        const { token: _token, ...waitState } = job.waitState;
-        return { ...job, waitState };
+        return sanitizeJobRecord(job);
     }
 
     public async getJobs(user: User, filter?: { workflowHid?: string; status?: JobStatus }, limit?: number): Promise<IListResponse<IWorkflowJobRecord>> {
@@ -147,8 +150,49 @@ class WorkflowResolver {
             // cancel between nodes — the engine cascades again there
             // (idempotent, only still-open tasks are touched).
             await WorkflowTaskService.getInstance().cancelForJob(id);
+            // Pending/suspended jobs transition terminally without a runner —
+            // mirror the new state into the live document. Guarded: without
+            // an observer even the re-read would be wasted work.
+            if (JobDocumentService.getInstance().isObserved(id)) {
+                const updated = await JobStore.getInstance().getById(id);
+                if (updated) JobDocumentService.getInstance().publish(updated);
+            }
         }
         return { cancelled };
+    }
+
+    /**
+     * Join the live SharedDocument projection of a job (socket namespace
+     * `/workflowJob/<jobId>`). Gated by the Workflow read permission — the
+     * same gate as the REST trace. Hydrates the lazily created instance from
+     * the store (MongoDB stays the source of truth); subsequent engine
+     * progress arrives via JobDocumentService.publish.
+     */
+    public async joinJobDocument(user: User, jobId: string): Promise<{ room: WorkflowJobDocument; userDoc: SharedDocumentUser }> {
+        await this._checkConfig(user, "read");
+        // Join-race order matters: create the instance FIRST, then read the
+        // store. The reverse (read, then create) has a gap in which an engine
+        // publish is still a no-op (no instance yet) although the read
+        // already returned the older state — a job finishing in that gap
+        // would leave the seeded document stale forever.
+        const service = JobDocumentService.getInstance();
+        const preExisting = service.isObserved(jobId);
+        const room = service.getOrCreate(jobId);
+        const job = await JobStore.getInstance().getById(jobId);
+        if (!job) {
+            // Drop the just-created empty instance again — but never one that
+            // other observers already keep alive.
+            if (!preExisting) room.delete();
+            throw new Error(`Job ${jobId} not found`);
+        }
+        // First observer: seed the document. setInitialDocument no-ops when
+        // the room is already hydrated (kept fresh by publish since); the
+        // closing publish converges the hydrated case onto the fresh read —
+        // together they make the join race-free in both directions.
+        room.setInitialDocument(projectJobDocument(job));
+        service.publish(job);
+        const userDoc = await room.join(user);
+        return { room, userDoc };
     }
 
     /**
@@ -159,7 +203,17 @@ class WorkflowResolver {
      */
     public async resumeJob(_user: User, id: string, args: { token?: string; payload?: Record<string, unknown> }): Promise<{ resumed: boolean }> {
         const resumed = await JobStore.getInstance().resume(id, { token: args.token, payload: args.payload ?? {} });
-        if (resumed) RunnerHost.getInstance().poke();
+        if (resumed) {
+            RunnerHost.getInstance().poke();
+            // Mirror the suspended → pending transition into the live
+            // document right away — the engine only publishes again once a
+            // runner claims the job. Guarded: without an observer even the
+            // re-read would be wasted work.
+            if (JobDocumentService.getInstance().isObserved(id)) {
+                const updated = await JobStore.getInstance().getById(id);
+                if (updated) JobDocumentService.getInstance().publish(updated);
+            }
+        }
         return { resumed };
     }
 

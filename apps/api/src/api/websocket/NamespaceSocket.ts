@@ -1,5 +1,7 @@
-import type { EventListenerMap, ISocketEventsClient, ISocketEventsServer } from "herp-types";
+import type { EventListenerMap, IPatchClient, ISocketEventsClient, ISocketEventsServer } from "herp-types";
 import type { DefaultEventsMap } from "socket.io";
+import type SharedDocumentInstance from "../../system/sharedDocument/SharedDocumentInstance.js";
+import type SharedDocumentUser from "../../system/sharedDocument/SharedDocumentUser.js";
 import { Socket, Server, Namespace } from "socket.io";
 import jwt from "jsonwebtoken";
 import * as Configs from '../../serverconfig/index.js';
@@ -156,7 +158,69 @@ export default abstract class NamespaceSocket<ListenerEventMap extends EventsMap
      */
     protected _socket(socket: Socket<EventListenerMap<ListenerEventMap & ISocketEventsClient>, EventListenerMap<EmitEventMap & ISocketEventsServer>, DefaultEventsMap, any>) {
 
-        
+
+    }
+
+    /**
+     * Standard wiring between one connected socket and a joined
+     * SharedDocument user: init emit, patch/sync/presence fan-out, the
+     * client-side patch/sync/presence listeners and the disconnect handling.
+     * Extracted so namespaces exposing a shared document don't re-implement
+     * the protocol (currently used by WorkflowJobsNamespace; migrating the
+     * pre-existing FormCollaboration/Context namespaces is a follow-up —
+     * they add custom behavior around several of these events).
+     */
+    protected _wireSharedDocumentSocket(args: {
+        socket: Socket;
+        room: SharedDocumentInstance;
+        userDoc: SharedDocumentUser;
+        /** Runs on disconnect INSTEAD of the default `userDoc.leave()` —
+         *  e.g. to leave only when the user's last socket disconnected. */
+        onDisconnect?: () => void | Promise<void>;
+    }): void {
+        const { socket, room, userDoc } = args;
+
+        socket.emit("document-init", { version: userDoc.version, document: userDoc.getDocument() ?? {} });
+
+        userDoc.onChange(() => {
+            socket.emit("document-patch", userDoc.patchHistory[userDoc.patchHistory.length - 1]);
+        });
+
+        userDoc.onSync((sync) => {
+            socket.emit("sync-2", sync);
+        });
+
+        userDoc.onPresentChange((users) => {
+            socket.emit("presence-update", users);
+        });
+
+        userDoc.pingPresent();
+        socket.emit("presence-update", room.presence);
+
+        socket.on("document-patch", (patch: IPatchClient) => {
+            if (!patch) {
+                return;
+            }
+            if (userDoc.getDocument()) {
+                userDoc.patch(patch);
+            }
+        });
+
+        socket.on("sync-1", (clientStateHash: string) => {
+            if (userDoc.getDocument()) {
+                if (userDoc.getStateHash() !== clientStateHash) {
+                    socket.emit("sync-2", { version: userDoc.version, document: userDoc.getDocument() });
+                }
+            }
+        });
+
+        socket.on("presence-ping", () => {
+            userDoc.pingPresent();
+        });
+
+        socket.on("disconnect", () => {
+            void (args.onDisconnect ?? (() => userDoc.leave()))();
+        });
     }
 
     protected async _loadUser(socket: Socket, token: string) {

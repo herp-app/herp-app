@@ -14,6 +14,8 @@ import BundleService from "../bundles/BundleService.js";
 // WorkflowTriggerService → WorkflowConfigService is safe at evaluation time.
 import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
 import TriggerStateStore from "./engine/TriggerStateStore.js";
+import NodeTypeService from "./engine/NodeTypeService.js";
+import { parseConditions } from "./engine/nodes/conditions.js";
 import { consoleError } from "../utils/helper.js";
 
 /**
@@ -92,6 +94,8 @@ class WorkflowConfigService {
         // Reject invalid cron schedules BEFORE persisting: once in the yml,
         // the broken schedule would only surface as a boot-time log.
         WorkflowTriggerService.getInstance().validateScheduledTriggers(newWorkflow);
+        this._validateContainerGraph(newWorkflow);
+        this._validateNodeConditions(newWorkflow);
 
         this._workflows.push(newWorkflow);
         const values = newWorkflow.values;
@@ -121,6 +125,8 @@ class WorkflowConfigService {
         updated.schema.build(updated.values);
         // Reject invalid cron schedules BEFORE persisting (see createWorkflow).
         WorkflowTriggerService.getInstance().validateScheduledTriggers(updated);
+        this._validateContainerGraph(updated);
+        this._validateNodeConditions(updated);
         this._workflows[index] = updated;
         const values = this._workflows[index].values;
         const bundleName = this._getBundleName(values.bundle.toString());
@@ -156,6 +162,75 @@ class WorkflowConfigService {
             await TriggerStateStore.getInstance().deleteForWorkflow(id);
         } catch (e) {
             consoleError(`Trigger-state cleanup for workflow ${id} failed`, e);
+        }
+    }
+
+    /**
+     * Container-graph gate (loop subgraphs, plan decision: containers, no
+     * cycles). Rejects BEFORE persisting:
+     *   - a `parent` referencing a node that does not exist,
+     *   - nested containers (a child that itself has children),
+     *   - trigger nodes inside a container (triggers never execute — a child
+     *     trigger would silently never run and confuse the subgraph roots),
+     *   - edges crossing a container boundary, INCLUDING container ↔ child
+     *     edges: control flow enters a container only through the container
+     *     node itself; the runtime ignores such edges everywhere, so allowing
+     *     them would only fake a semantic that does not exist.
+     */
+    private _validateContainerGraph(workflow: Workflow): void {
+        const nodes = workflow.nodes;
+        const byId = new Map(nodes.map(n => [n.id, n]));
+        for (const node of nodes) {
+            if (!node.parent) continue;
+            const container = byId.get(node.parent);
+            if (!container) {
+                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown container "${node.parent}"`);
+            }
+            if (container.parent) {
+                throw new Error(`Workflow "${workflow.name}": nested containers are not supported `
+                    + `("${container.id}" is a child of "${container.parent}" and has child "${node.id}")`);
+            }
+            if (NodeTypeService.getInstance().isTrigger(node.nodeType)) {
+                throw new Error(`Workflow "${workflow.name}": trigger node "${node.id}" cannot be placed inside `
+                    + `container "${node.parent}" — triggers only start workflows and never run in a loop body`);
+            }
+        }
+        for (const edge of workflow.edges) {
+            const fromParent = byId.get(edge.from)?.parent;
+            const toParent = byId.get(edge.to)?.parent;
+            if (fromParent === toParent) continue; // both top level or siblings
+            throw new Error(`Workflow "${workflow.name}": edge "${edge.from}" → "${edge.to}" crosses a container `
+                + `boundary (edges may only connect siblings inside the same container or top-level nodes)`);
+        }
+    }
+
+    /**
+     * Conditions write gate: reject BEFORE persisting when a known
+     * conditions-bearing node (If/While/scheduled-query trigger, Switch
+     * cases) carries an unreadable conditions value. At runtime unreadable
+     * conditions fail the node / fire nothing — this gate gives the author
+     * the feedback at save time instead.
+     */
+    private _validateNodeConditions(workflow: Workflow): void {
+        const reject = (nodeId: string, what: string): never => {
+            throw new Error(`Workflow "${workflow.name}": node "${nodeId}" has invalid ${what} — `
+                + "expected a Mongo-style filter object (or a JSON string of one)");
+        };
+        for (const node of workflow.nodes) {
+            const config = (node.config ?? {}) as Record<string, unknown>;
+            if (node.nodeType === "workflow/logic/if"
+                || node.nodeType === "workflow/logic/while"
+                || node.nodeType === "workflow/trigger/scheduledQuery") {
+                if (parseConditions(config.conditions) === undefined) reject(node.id, "conditions");
+            }
+            if (node.nodeType === "workflow/logic/switch" && Array.isArray(config.cases)) {
+                for (const item of config.cases as Array<Record<string, unknown> | undefined>) {
+                    if (!item?.branch) continue;
+                    if (parseConditions(item.conditions) === undefined) {
+                        reject(node.id, `conditions in case "${String(item.branch)}"`);
+                    }
+                }
+            }
         }
     }
 

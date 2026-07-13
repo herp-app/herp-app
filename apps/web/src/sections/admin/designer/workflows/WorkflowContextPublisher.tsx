@@ -9,13 +9,17 @@ import {
     useWorkflowNodes,
     useWorkflowSelectedNodeId,
 } from './WorkflowDesignerContext';
-import { VARIABLES_NODE_TYPE_ID, upstreamNodeIds } from './workflowMapping';
+import { VARIABLES_NODE_TYPE_ID, upstreamNodeIdsScoped } from './workflowMapping';
 import {
     workflowInfoContext,
+    workflowLoopContext,
     workflowNodesContext,
     workflowTriggerContext,
     workflowVarsContext,
 } from './workflowContracts';
+
+/** ForEach publishes `loop.item` + `loop.index`; While only `loop.index`. */
+const FOREACH_NODE_TYPE_ID = 'workflow/logic/forEach';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -27,6 +31,18 @@ function stringField(name: string, label: string): IField {
         type: 'field',
         bundle: BUNDLE,
         fieldType: 'string',
+        name,
+        label,
+        optional: true,
+    };
+}
+
+function loopField(name: string, fieldType: string, label: string): IField {
+    return {
+        _hid: `workflowDesignerContext.loop.${name}`,
+        type: 'field',
+        bundle: BUNDLE,
+        fieldType,
         name,
         label,
         optional: true,
@@ -123,16 +139,35 @@ export default function WorkflowContextPublisher() {
     const { setContext: setNodes, clear: clearNodes } = usePublishContext(workflowNodesContext);
     const { setContext: setVars, clear: clearVars } = usePublishContext(workflowVarsContext);
     const { setContext: setWorkflow, clear: clearWorkflow } = usePublishContext(workflowInfoContext);
+    const { setContext: setLoop, clear: clearLoop } = usePublishContext(workflowLoopContext);
 
     const triggerSchema = useMemo<ISchema>(() => {
         const trigger = nodes.find((node) => node.data.descriptor.trigger);
         return trigger?.data.descriptor.outputSchema ?? {};
     }, [nodes]);
 
+    // Container-aware: a child of a loop sees its sibling predecessors plus
+    // everything upstream of the container (= its runtime child scope).
     const upstream = useMemo<Set<string>>(
-        () => (selectedNodeId ? upstreamNodeIds(selectedNodeId, edges) : new Set<string>()),
-        [selectedNodeId, edges],
+        () => (selectedNodeId ? upstreamNodeIdsScoped(selectedNodeId, nodes, edges) : new Set<string>()),
+        [selectedNodeId, nodes, edges],
     );
+
+    // Loop scope pills: published ONLY while the selected node lives inside a
+    // container — the pickable `loop` keys exist at runtime exactly there.
+    const selectedParent = useMemo<Node<WorkflowNodeData> | undefined>(() => {
+        const selected = selectedNodeId ? nodes.find((node) => node.id === selectedNodeId) : undefined;
+        return selected?.parentNode ? nodes.find((node) => node.id === selected.parentNode) : undefined;
+    }, [selectedNodeId, nodes]);
+
+    const loopSchema = useMemo<ISchema>(() => {
+        if (!selectedParent) return {};
+        const fields: ISchema = { index: loopField('index', 'number', 'Iteration index') };
+        if (selectedParent.data.descriptor.id === FOREACH_NODE_TYPE_ID) {
+            fields.item = loopField('item', 'unknown', 'Current item');
+        }
+        return fields;
+    }, [selectedParent]);
 
     const nodesSchema = useMemo<ISchema>(() => buildNodesSchema(nodes, upstream), [nodes, upstream]);
     const varsSchema = useMemo<ISchema>(() => buildVarsSchema(nodes, upstream), [nodes, upstream]);
@@ -157,14 +192,19 @@ export default function WorkflowContextPublisher() {
     useEffect(() => { setNodes(EMPTY_VALUES, nodesSchema); }, [setNodes, nodesSchema]);
     useEffect(() => { setVars(EMPTY_VALUES, varsSchema); }, [setVars, varsSchema]);
     useEffect(() => { setWorkflow(workflowValues, workflowSchema); }, [setWorkflow, workflowValues, workflowSchema]);
+    useEffect(() => {
+        if (selectedParent) setLoop(EMPTY_VALUES, loopSchema);
+        else clearLoop();
+    }, [selectedParent, loopSchema, setLoop, clearLoop]);
 
-    // Clear all four keys on unmount (setters are stable — runs once).
+    // Clear all keys on unmount (setters are stable — runs once).
     useEffect(() => () => {
         clearTrigger();
         clearNodes();
         clearVars();
         clearWorkflow();
-    }, [clearTrigger, clearNodes, clearVars, clearWorkflow]);
+        clearLoop();
+    }, [clearTrigger, clearNodes, clearVars, clearWorkflow, clearLoop]);
 
     return null;
 }

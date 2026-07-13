@@ -1,37 +1,28 @@
 import type { Edge, Node } from 'reactflow';
-import type { ISchema, IWorkflow } from 'herp-types';
+import type {
+    INodeTypeDescriptor as INodeTypeDescriptorWire,
+    IWorkflow,
+    IWorkflowJobLogEntryWire,
+    IWorkflowJobWire,
+    IWorkflowNodeRunWire,
+    WorkflowJobStatus,
+    WorkflowNodeRunStatus,
+    WorkflowNodeTypeGroup,
+} from 'herp-types';
 
 /**
- * Designer-side mirror of the backend's node-type descriptor wire format
- * (`GET /api/workflows/nodeTypes`, see apps/api NodeType.ts). Kept local to
- * the web app on purpose — the descriptor is an API payload, not a shared
- * config document type.
+ * Designer-side view of the shared workflow wire types (herp-types) — the
+ * descriptor payload of `GET /api/workflows/nodeTypes` and the job trace
+ * records of REST (`/workflows/jobs`) and the live SharedDocument projection
+ * (`/workflowJob/<jobId>`). Only designer-LOCAL extras live here; the wire
+ * shapes themselves have one source of truth.
  */
 
-export type NodeTypeGroup = 'trigger' | 'data' | 'logic' | 'calculation' | 'service' | 'utility';
+export type NodeTypeGroup = WorkflowNodeTypeGroup;
+export type { WorkflowJobStatus, WorkflowNodeRunStatus };
 
-export interface INodeTypeDescriptor {
-    /** Stable registry id referenced by `IWorkflowNode.nodeType`,
-     *  e.g. `workflow/logic/if`. */
-    id: string;
-    group: NodeTypeGroup;
-    label: string;
-    description?: string;
-    /** Material icon name. */
-    icon?: string;
-    /** Named output branches (edges attach to a branch). If: ["true","false"],
-     *  most others: ["default"]. Switch handles are derived from the node's
-     *  own config instead — see `branchesOf`. */
-    branches: string[];
-    /** Triggers have no input handle and accept no incoming edges. */
-    trigger: boolean;
-    /** True: the node takes arbitrary key/value inputs (debug, value,
-     *  variables, if, switch) — the designer renders a key/value editor
-     *  instead of a schema-driven inputs form. */
-    freeformInputs: boolean;
-    configurationSchema?: ISchema;
-    inputSchema?: ISchema;
-    outputSchema?: ISchema;
+/** The shared wire descriptor plus designer-local flags. */
+export interface INodeTypeDescriptor extends INodeTypeDescriptorWire {
     /** True for the designer-local placeholder descriptor of an unresolvable
      *  node type — durable flag so revalidation re-derives the
      *  "Unknown node type" error instead of wiping it. */
@@ -57,3 +48,18 @@ export interface WorkflowDesignerState {
     edges: Edge[];
     meta: Partial<IWorkflow>;
 }
+
+// ── Job trace wire types (shared, see herp-types IWorkflow) ─────────────
+
+/** Statuses whose jobs still change — the trace view joins these live.
+ *  `compensating` is transient (the failure sweep is running) and always
+ *  followed by a terminal patch. */
+export const ACTIVE_JOB_STATUSES: readonly WorkflowJobStatus[] = ['pending', 'running', 'suspended', 'compensating'];
+
+export function isActiveJobStatus(status: WorkflowJobStatus | undefined): boolean {
+    return status !== undefined && ACTIVE_JOB_STATUSES.includes(status);
+}
+
+export type IWorkflowJobLogEntry = IWorkflowJobLogEntryWire;
+export type IWorkflowNodeRun = IWorkflowNodeRunWire;
+export type IWorkflowJobRecord = IWorkflowJobWire;

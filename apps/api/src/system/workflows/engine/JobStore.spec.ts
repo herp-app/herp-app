@@ -83,6 +83,38 @@ describe("JobStore (atomic claiming on workflow__jobs)", () => {
         expect(reclaimed?.claimedBy).toBeUndefined();
     });
 
+    it("beginCompensation fences the sweep on the claim: running → compensating, then finish completes", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+
+        expect(await JobStore.getInstance().beginCompensation(job._id, "runner-2")).toBe(false);
+        expect(await JobStore.getInstance().beginCompensation(job._id, "runner-1")).toBe(true);
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("compensating");
+        // A compensating job is not claimable and not reclaimable.
+        expect(await JobStore.getInstance().claimNext("runner-2")).toBeUndefined();
+        expect(await JobStore.getInstance().reclaimStale(-1)).toBe(0);
+
+        // finish() completes from "compensating" (the failure path's write).
+        expect(await JobStore.getInstance().finish(job._id, "runner-1", "compensated", {
+            context: emptyContext(), nodeRuns: [triggerRun()], error: "boom",
+        })).toBe(true);
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("compensated");
+    });
+
+    it("beginCompensation refuses after the job was reclaimed as stale", async () => {
+        const job = await createJob("wfa");
+        await JobStore.getInstance().claimNext("runner-1");
+        expect(await JobStore.getInstance().reclaimStale(-1)).toBe(1);
+
+        // The stale runner must not sweep — and stays fenced out even after
+        // another runner re-claims the job.
+        expect(await JobStore.getInstance().beginCompensation(job._id, "runner-1")).toBe(false);
+        const reclaimed = await JobStore.getInstance().claimNext("runner-2");
+        expect(reclaimed?._id).toBe(job._id);
+        expect(await JobStore.getInstance().beginCompensation(job._id, "runner-1")).toBe(false);
+        expect((await JobStore.getInstance().getById(job._id))?.status).toBe("running");
+    });
+
     it("suspend parks the job unclaimed; wake makes it claimable again", async () => {
         const job = await createJob("wfa");
         await JobStore.getInstance().claimNext("runner-1");

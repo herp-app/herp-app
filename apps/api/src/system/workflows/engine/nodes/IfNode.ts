@@ -2,6 +2,7 @@ import { Query } from "mingo";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
+import { parseConditions } from "./conditions.js";
 
 /**
  * Branches on filter conditions. `config.conditions` is a mingo/Mongo-style
@@ -34,7 +35,13 @@ export class IfNode extends WorkflowNodeType {
     };
 
     public async execute({ config, inputs }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const conditions = (config.conditions ?? {}) as Record<string, unknown>;
+        // Tolerant read: plain object, JSON string, or IFilter wrapper.
+        // UNREADABLE conditions fail the node loudly — silently degrading to
+        // a match-all filter would take the true branch on broken configs.
+        const conditions = parseConditions(config.conditions);
+        if (conditions === undefined) {
+            throw new Error("If node has invalid conditions — expected a Mongo-style filter object (or a JSON string of one)");
+        }
         const matches = new Query(conditions).test(inputs);
         return { outputs: { result: matches }, branch: matches ? "true" : "false" };
     }

@@ -3,6 +3,7 @@ import ConfigurationGenerator from "../../../test/ConfigurationGenerator.js";
 import TestSetup from "../../../test/TestSetup.js";
 import type { IWorkflow } from "./Workflow.js";
 import WorkflowConfigService from "./WorkflowConfigService.js";
+import NodeTypeService from "./engine/NodeTypeService.js";
 
 type MigrationCall = [string, string, string, IMigrationOperation[]];
 
@@ -14,6 +15,10 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
     beforeAll(async () => {
         test.addConfiguration(bundle);
         await test.beforeAll();
+        // The container-graph gate asks the registry which node types are
+        // triggers — register the core types like the bootstrap does.
+        NodeTypeService.getInstance().clear();
+        NodeTypeService.getInstance().init();
     });
     afterAll(async () => { await test.afterAll(); });
     beforeEach(async () => { await test.beforeEach(); });
@@ -78,6 +83,137 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         expect(deleteCall[3][0].action).toBe("removeWorkflow");
         expect(deleteCall[3][0].params.name).toBe("inquiryconvert");
         expect(service.getWorkflowById(hid)).toBeUndefined();
+    });
+
+    it("rejects nested containers (a child that itself has children)", async () => {
+        await expect(WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: "nestedloops",
+            label: "Nested loops",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "outer", nodeType: "workflow/logic/forEach", inputs: { items: "{{context(trigger:data/items)}}" } },
+                { id: "inner", nodeType: "workflow/logic/forEach", parent: "outer", inputs: { items: "{{context(loop:item)}}" } },
+                { id: "leaf", nodeType: "workflow/utility/value", parent: "inner", inputs: { v: 1 } },
+            ] as IWorkflowNode[],
+            edges: [{ from: "start", to: "outer" }],
+        } as IWorkflow, "test")).rejects.toThrow("nested containers are not supported");
+    });
+
+    it("rejects edges crossing a container boundary and unknown parents", async () => {
+        const service = WorkflowConfigService.getInstance();
+        const base = {
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            label: "Boundary",
+        };
+
+        // Child → outside sibling of another scope.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "boundaryedge",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "loop", nodeType: "workflow/logic/forEach", inputs: { items: "{{context(trigger:data/items)}}" } },
+                { id: "pick", nodeType: "workflow/utility/value", parent: "loop", inputs: { v: 1 } },
+                { id: "after", nodeType: "workflow/utility/value", inputs: { v: 2 } },
+            ] as IWorkflowNode[],
+            edges: [
+                { from: "start", to: "loop" },
+                { from: "pick", to: "after" },
+            ],
+        } as IWorkflow, "test")).rejects.toThrow("crosses a container boundary");
+
+        // Parent referencing a node that does not exist.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "ghostparent",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "orphan", nodeType: "workflow/utility/value", parent: "ghost", inputs: { v: 1 } },
+            ] as IWorkflowNode[],
+            edges: [],
+        } as IWorkflow, "test")).rejects.toThrow('references the unknown container "ghost"');
+
+        // Container ↔ child edges: the runtime ignores them everywhere, so
+        // they are rejected instead of faking a semantic that does not exist.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "containerchildedge",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "loop", nodeType: "workflow/logic/forEach", inputs: { items: "{{context(trigger:data/items)}}" } },
+                { id: "pick", nodeType: "workflow/utility/value", parent: "loop", inputs: { v: 1 } },
+            ] as IWorkflowNode[],
+            edges: [
+                { from: "start", to: "loop" },
+                { from: "loop", to: "pick" },
+            ],
+        } as IWorkflow, "test")).rejects.toThrow("crosses a container boundary");
+    });
+
+    it("rejects trigger nodes placed inside a container", async () => {
+        await expect(WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: "triggerinloop",
+            label: "Trigger in loop",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "loop", nodeType: "workflow/logic/forEach", inputs: { items: "{{context(trigger:data/items)}}" } },
+                { id: "innerTrigger", nodeType: "workflow/trigger/manual", parent: "loop" },
+            ] as IWorkflowNode[],
+            edges: [{ from: "start", to: "loop" }],
+        } as IWorkflow, "test")).rejects.toThrow('trigger node "innerTrigger" cannot be placed inside container "loop"');
+    });
+
+    it("rejects unreadable conditions at write time (If/While/Switch/scheduled query)", async () => {
+        const service = WorkflowConfigService.getInstance();
+        const base = {
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            label: "Conditions gate",
+        };
+
+        await expect(service.createWorkflow({
+            ...base,
+            name: "brokenif",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "if1", nodeType: "workflow/logic/if", config: { conditions: "{not json" }, inputs: { v: 1 } },
+            ] as IWorkflowNode[],
+            edges: [{ from: "start", to: "if1" }],
+        } as IWorkflow, "test")).rejects.toThrow('node "if1" has invalid conditions');
+
+        await expect(service.createWorkflow({
+            ...base,
+            name: "brokenswitch",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                {
+                    id: "sw1", nodeType: "workflow/logic/switch",
+                    config: { cases: [{ branch: "a", conditions: 42 }] },
+                    inputs: { v: 1 },
+                },
+            ] as IWorkflowNode[],
+            edges: [{ from: "start", to: "sw1" }],
+        } as IWorkflow, "test")).rejects.toThrow('node "sw1" has invalid conditions in case "a"');
+
+        // Valid shapes still pass: plain objects, JSON strings, absence.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "validconditions",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "if1", nodeType: "workflow/logic/if", config: { conditions: '{"v":{"$gt":1}}' }, inputs: { v: 1 } },
+            ] as IWorkflowNode[],
+            edges: [{ from: "start", to: "if1" }],
+        } as IWorkflow, "test")).resolves.toBeDefined();
     });
 
     it("updateWorkflow rejects nodes that would not survive the create-mode rebuild at boot", async () => {

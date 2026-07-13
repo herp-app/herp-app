@@ -1,10 +1,12 @@
 import type { NodeProps } from 'reactflow';
 import type { INodeTypeDescriptor, WorkflowNodeData } from '../workflowTypes';
 import React, { useEffect } from 'react';
-import { Typography } from '@mui/material';
+import { Box, Typography } from '@mui/material';
 import { Position, useUpdateNodeInternals } from 'reactflow';
 import NodeDisplay, { NodeDisplayError, NodeDisplayHandle, NodeDisplayIcon, NodeDisplayText } from '../ui/NodeDisplay';
 import { branchesOf } from '../workflowMapping';
+import { useWorkflowTrace } from '../trace/WorkflowTraceContext';
+import NodeTraceBadge from '../trace/NodeTraceBadge';
 
 /**
  * The single generic canvas node: NodeDisplay look, color by descriptor
@@ -16,6 +18,12 @@ export default function WorkflowNode({ id, data, selected }: NodeProps<WorkflowN
     const { descriptor } = data;
     const branches = branchesOf({ data });
     const multiBranch = branches.length > 1;
+
+    // Trace mode overlay: nodes that never ran are dimmed; ran nodes carry a
+    // status badge (NodeTraceBadge). Null outside trace mode.
+    const trace = useWorkflowTrace();
+    const traceInfo = trace?.nodeTraces.get(id);
+    const dimmed = !!trace && (!traceInfo || traceInfo.runs.length === 0);
 
     // ReactFlow only re-measures a node's handle bounds on mount, resize or
     // type/position-prop changes. Switch nodes derive their source handles
@@ -34,7 +42,10 @@ export default function WorkflowNode({ id, data, selected }: NodeProps<WorkflowN
             {!descriptor.trigger && (
                 <NodeDisplayHandle type="target" position={Position.Left} group={descriptor.group} />
             )}
-            <WorkflowNodePreview descriptor={descriptor} label={data.label} selected={selected} errorText={data.errors?.join(' · ')} />
+            <Box sx={{ opacity: dimmed ? 0.35 : 1 }}>
+                <WorkflowNodePreview descriptor={descriptor} label={data.label} selected={selected} errorText={data.errors?.join(' · ')} />
+            </Box>
+            <NodeTraceBadge nodeId={id} />
             {branches.map((branch, index) => {
                 const top = `${((index + 1) / (branches.length + 1)) * 100}%`;
                 return (
