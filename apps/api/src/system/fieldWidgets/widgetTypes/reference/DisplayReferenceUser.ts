@@ -12,10 +12,10 @@ const DisplayReferenceUser: IFieldWidgetType = {
     configurationSchema: {
         displayLabel: widgetPreset.displayLabel,
         variant: widgetPreset.displayVariant,
-        showUserName: {
+        hideUserName: {
             ...widgetPreset.hideLabel,
-            name: "showUserName",
-            label: "Show user name (after the avatar)",
+            name: "hideUserName",
+            label: "Hide user name (show only the avatar)",
         },
     },
 };
