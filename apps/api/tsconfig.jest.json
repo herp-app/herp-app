@@ -2,6 +2,11 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "verbatimModuleSyntax": false,
-    "isolatedModules": true
-  }
+    "isolatedModules": true,
+    "rootDir": "."
+  },
+  "include": [
+    "src/**/**.ts",
+    "test/**/**.ts"
+  ]
 }

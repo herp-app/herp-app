@@ -74,6 +74,23 @@ export default function tenantSystemConfiguration() {
         protectedFields: [],
     });
 
+    // logo — the tenant's brand image, shown in the tenant switcher app bar.
+    // Reference into the Asset module, typed by the system Image AssetType.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__asset.69f0e00100000000000000a8",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "tenantLogo",
+            fieldType: "asset",
+            label: "Logo",
+            description: "Brand image of the tenant, shown in the tenant switcher.",
+            optional: true,
+            assetType: "AssetType.6b0000000000000000000120",
+        },
+        protectedFields: [],
+    });
+
     // The reference field that gets injected into every content schema
     // so each piece of content can be linked to a tenant.
     sysConf.setConfiguration({
@@ -127,6 +144,7 @@ export default function tenantSystemConfiguration() {
                 timezone: sysConf.getHid("field", "system", "tenantTimezone"),
                 language: sysConf.getHid("field", "system", "tenantLanguage"),
                 baseCurrency: sysConf.getHid("field", "system", "tenantBaseCurrency"),
+                logo: sysConf.getHid("field", "system", "tenantLogo"),
             },
         },
         protectedFields: ["type", "bundle", "name"],
@@ -193,6 +211,7 @@ export default function tenantSystemConfiguration() {
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a3" } }, slotId: "middle" },
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a4" } }, slotId: "middle" },
                         { element: { field: { fieldReference: "Field__string.69f0e00100000000000000a5" } }, slotId: "middle" },
+                        { element: { field: { fieldReference: "Field__asset.69f0e00100000000000000a8" } }, slotId: "middle" },
                     ],
                 },
             ],

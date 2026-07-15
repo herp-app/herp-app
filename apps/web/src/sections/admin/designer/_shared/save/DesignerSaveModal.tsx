@@ -37,6 +37,7 @@ const GROUP_LABELS: Record<ResourceType, string> = {
     displayWidget: 'Display Widgets',
     field: 'Fields',
     entity: 'Entity',
+    assetType: 'Asset Types',
     layout: 'Layouts',
     form: 'Forms',
     display: 'Displays',

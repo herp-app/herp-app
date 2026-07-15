@@ -2,7 +2,7 @@ import type { IView, IViewCardList, IViewProps } from "herp-types";
 import { Box } from "@mui/material";
 import ViewFilter from "../viewFilter/ViewFilter";
 import ViewKanbanSort from "../kanban/ViewKanbanSort";
-import ViewKanbanPagination from "../kanban/ViewKanbanPagination";
+import ViewPagination from "../ViewPagination";
 import ViewCardListGrid, { type CardSlotComponents } from "./ViewCardListGrid";
 
 type Props = {
@@ -52,7 +52,7 @@ function ViewCardListView(props: { cardList: IViewCardList; view: IView; disable
         <>
             {!disableSorting && <ViewKanbanSort />}
             <Box flex={1} />
-            {!disablePagination && <ViewKanbanPagination />}
+            {!disablePagination && <ViewPagination />}
         </>
     ) : null;
 

@@ -8,6 +8,8 @@ import LayoutView from './LayoutView';
 import LayoutBadge from './LayoutBadge';
 import LayoutMessage from './LayoutMessage';
 import LayoutTimeline from '../timeline/LayoutTimeline';
+import LayoutVersions from '../versions/LayoutVersions';
+import LayoutUsages from '../usages/LayoutUsages';
 import { getHid } from '../../utils/helper';
 import { getSlotElementKind } from './elementUtils';
 import HtmlComment from '../../utils/HtmlComment';
@@ -117,6 +119,16 @@ const LAYOUT_ELEMENT_RENDERERS: Record<LayoutSlotElementVariantKey, ElementRende
         const message = slot.element.message;
         if (!message) return undefined;
         return <LayoutMessage message={message} />;
+    },
+    versions: ({ slot }) => {
+        const versions = slot.element.versions;
+        if (!versions) return undefined;
+        return <LayoutVersions title={versions.title} />;
+    },
+    usages: ({ slot }) => {
+        const usages = slot.element.usages;
+        if (!usages) return undefined;
+        return <LayoutUsages title={usages.title} />;
     },
 };
 

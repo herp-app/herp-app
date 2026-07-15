@@ -216,14 +216,24 @@ class ResolverImpl {
         const cached = this._cache.get(id);
         if (cached) return cached as ResolverOutputs[T]["value"];
 
-        // A populated value staged by `validate` — build it instead of fetching.
+        // A populated value staged by `validate` — build it instead of fetching,
+        // but ONLY when it is complete. `read` strips sensitive fields (password)
+        // AND enforces required fields, so an incomplete embedded object — e.g. an
+        // auth-projection user missing the required realName/username, embedded as
+        // createdBy/updatedBy or a login userDevice — throws. In that case we drop
+        // the partial prime and fall through to an authoritative DB read rather than
+        // poisoning the shared cache with the partial for every later populate.
         const pending = this._pendingRaw.get(id);
         if (pending) {
             this._pendingRaw.delete(id);
             const schema = await this.getSchema((pending.schemaName ?? id.split(".")[0]) as keyof ResolverOutputs);
-            const built = schema.build(pending.raw, undefined, { validationMode: ValidationMode.saveLoad });
-            this._cache.set(id, built);
-            return built as ResolverOutputs[T]["value"];
+            try {
+                const built = schema.build(pending.raw, undefined, { validationMode: ValidationMode.read });
+                this._cache.set(id, built);
+                return built as ResolverOutputs[T]["value"];
+            } catch {
+                // Incomplete prime — ignore it and fetch the authoritative record below.
+            }
         }
 
         const typePrefix = id.split(".")[0];
@@ -291,8 +301,15 @@ class ResolverImpl {
 
         const typePrefix = schemaName ?? id.split(".")[0];
         const schema = await this.getSchema(typePrefix as keyof ResolverOutputs);
-        const built = schema.build(raw as IValues, undefined, { validationMode: ValidationMode.saveLoad });
-        this._cache.set(id, built);
+        try {
+            // Only cache complete values — `read` enforces required and strips
+            // sensitive fields, so a partial raw is rejected and a later resolve()
+            // fetches the authoritative record from the DB instead.
+            const built = schema.build(raw as IValues, undefined, { validationMode: ValidationMode.read });
+            this._cache.set(id, built);
+        } catch {
+            // Incomplete raw — don't seed the shared cache with a partial.
+        }
     }
 
 
@@ -375,6 +392,12 @@ class ResolverImpl {
                 const d = DashboardService.default.getInstance().getDashboardById(id);
                 if (!d) throw new Error(`Resolver: dashboard ${id} could not be resolved`);
                 return d;
+            }
+            case "assettype": {
+                const AssetTypeService = await import("../assetTypes/AssetTypeService.js");
+                const a = AssetTypeService.default.getInstance().getAssetTypeById(id);
+                if (!a) throw new Error(`Resolver: assetType ${id} could not be resolved`);
+                return a;
             }
             case "persona": {
                 const PersonaService = await import("../personas/PersonaService.js");

@@ -78,6 +78,7 @@ const ALLOWED_FIELDS_INPUT = [
     'label', 'description', 'reference', 'format',
     'defaultInputWidget',
     'name', 'bundle', 'defaultValue', 'optional', 'options', 'unique',
+    'assetType',
 ] as const;
 
 // Display mode (DisplayDesigner sidebar): basic identity + display widget.
@@ -91,6 +92,9 @@ const ALLOWED_FIELDS_DISPLAY = [
 const IDENTITY_FIELDS = ['label', 'description', 'name', 'bundle'];
 const IDENTITY_FIELDS_DISPLAY = ['label', 'description'];
 const REFERENCE_FIELDS = ['reference'];
+// FieldAsset settings — which AssetType the slot accepts. Many files =
+// FieldMultiple with items: asset, so there is no multiple toggle here.
+const ASSET_FIELDS = ['assetType'];
 // Disabled in display mode — read-only inspection.
 const DISPLAY_DISABLED_FIELDS = new Set<string>(['label', 'description']);
 
@@ -483,10 +487,11 @@ function buildFieldEditLayout(schema: ISchema, designerMode: DesignerMode): Layo
     } else {
         pushFieldset('identity', 'Identity', identityFields);
         pushFieldset('reference', 'Reference', REFERENCE_FIELDS);
+        pushFieldset('asset', 'Asset', ASSET_FIELDS);
         pushFieldset('widgets', widgetLabel, widgetFields);
 
         const explicit = new Set<string>([
-            ...identityFields, ...REFERENCE_FIELDS, ...widgetFields,
+            ...identityFields, ...REFERENCE_FIELDS, ...ASSET_FIELDS, ...widgetFields,
         ]);
         const advancedNames = Object.keys(schema).filter((n) => !explicit.has(n) && hidByName[n]);
         pushCollapse('advanced', 'Advanced', advancedNames);

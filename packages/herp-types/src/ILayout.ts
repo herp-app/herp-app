@@ -272,6 +272,26 @@ export interface IElementMessageVariant {
     wrapper?: "card" | "plain" | "none";
 }
 
+/**
+ * Version history of the record currently rendered (the display's own record —
+ * resolved from the data context, not a reference). Entity-agnostic: works on
+ * any content type. For records that carry a `blob` handle (assets), each
+ * version row additionally offers a download of that version's file bytes.
+ */
+export interface IElementVersionsVariant {
+    /** Optional section heading (literal or herp-expression). */
+    title?: string;
+}
+
+/**
+ * "Used in" list of the record currently rendered: every content record that
+ * references it (generic usage lookup, GET /usages/:hid). Entity-agnostic.
+ */
+export interface IElementUsagesVariant {
+    /** Optional section heading (literal or herp-expression). */
+    title?: string;
+}
+
 export interface ILayoutSlotElement {
     field?: IElementFieldVariant;
     embeddedLayout?: IElementEmbeddedLayoutVariant;
@@ -281,6 +301,8 @@ export interface ILayoutSlotElement {
     timeline?: IElementTimelineVariant;
     badge?: IElementBadgeVariant;
     message?: IElementMessageVariant;
+    versions?: IElementVersionsVariant;
+    usages?: IElementUsagesVariant;
     // Heading / spacer / divider land here as their kinds ship.
 }
 
@@ -332,6 +354,8 @@ export function slotElementVariantKey(
     if (element.timeline) return "timeline";
     if (element.badge) return "badge";
     if (element.message) return "message";
+    if (element.versions) return "versions";
+    if (element.usages) return "usages";
     return undefined;
 }
 

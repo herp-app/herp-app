@@ -440,9 +440,12 @@ function ViewProviderInner({ data: propData, query: propQuery, configuration, se
         ));
     }, [resolvedBase]);
 
-    // The live filter, with any expressions resolved (pass-through when it has none).
+    // The live filter, with any expressions resolved (pass-through when it
+    // has none). ALWAYS drop empty values — a half-built condition in the
+    // filter form (e.g. an `$in` picker whose next entry isn't chosen yet)
+    // emits while incomplete, and the backend rejects `""` as a reference.
     const resolvedLiveFilter = useMemo<IFilter | undefined>(() => {
-        if (!liveFilterHasExpr) return liveQuery.filter;
+        if (!liveFilterHasExpr) return dropEmptyFilterValues(liveQuery.filter);
         return dropEmptyFilterValues(resolvedBase?.live as IFilter | undefined);
     }, [liveFilterHasExpr, liveQuery.filter, resolvedBase]);
 

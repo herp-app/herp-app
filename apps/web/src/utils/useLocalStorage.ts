@@ -48,5 +48,7 @@ export default function useLocalStorage<T>(key: string, initialValue: T) {
         }
     };
 
-    return [storedValue, setValue];
+    // Tuple type — without `as const`, destructuring yields value|setter
+    // unions at every call site.
+    return [storedValue, setValue] as const;
 }

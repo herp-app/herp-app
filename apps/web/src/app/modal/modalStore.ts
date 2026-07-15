@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { atom } from 'jotai';
 
 /**
@@ -37,6 +38,9 @@ export interface ModalEntry {
     applyLabel?: string;
     showApply: boolean;
     showClose: boolean;
+    /** Extra path-bar actions (icon buttons etc.), rendered left of Apply —
+     *  e.g. the asset viewer's download button. */
+    actions?: ReactNode;
     /** Portal target — the slot `<div>` ModalRoot renders for this entry. The
      *  `<Modal>` renders its children into it, so content lives in the modal's
      *  own React tree (state survives becoming inactive) while displaying in

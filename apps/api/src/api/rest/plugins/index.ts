@@ -9,6 +9,7 @@ import { pluginAuth } from "./auth.js";
 import { pluginServiceProxy } from "./serviceProxy.js";
 import { pluginDevUiProxy } from "./devUiProxy.js";
 import { pluginTenant } from "./tenant.js";
+import { pluginMultipart } from "./multipart.js";
 
 export async function registerPlugins(fastify: FastifyInstance) {
     pluginCors(fastify);
@@ -18,6 +19,7 @@ export async function registerPlugins(fastify: FastifyInstance) {
     pluginAuth(fastify);
     pluginServiceProxy(fastify);
     pluginTenant(fastify);
+    pluginMultipart(fastify);
     await pluginSwagger(fastify);
     pluginStatic(fastify);
     await pluginDevUiProxy(fastify);

@@ -35,6 +35,19 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
 
     let conditions = conditionsPerField[field.fieldType] ? conditionsPerField[field.fieldType] : ["$eq"];
 
+    // Single-value operators ($eq / $ne, and each $in item) on a FieldMultiple
+    // must be typed by the ITEMS field, not the multiple wrapper. Otherwise an
+    // asset/reference item value stays a raw hid string on the wire — the
+    // adapter only converts hid→ObjectId for `reference`/`asset` field types,
+    // never for `multiple` — so e.g. `{printFiles: {$eq: <assetHid>}}` never
+    // matches the stored ObjectId elements (this broke asset "used in" lookups
+    // for FieldMultiple(items: asset)). Mongo matches a scalar against array
+    // elements, so a single item value is the correct shape.
+    const singleValueField: IField =
+        (field.fieldType === "multiple" && isOfType<IFieldMultiple>(field, "items") && typeof (field as IFieldMultiple).items !== "string")
+            ? (field as IFieldMultiple).items as IField
+            : field;
+
     if (!options?.disable$not) {
         fieldFilters.$not = {
             ...field,
@@ -55,35 +68,28 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
 
     if (conditions.includes("$eq")) {
         fieldFilters.$eq = {
-            ...field,
+            ...singleValueField,
             name: "equal",
             label: "equal",
             protected: false,
             optional: true,
-            defaultValue: mode === "form" ? field.defaultValue : undefined,
+            defaultValue: mode === "form" ? singleValueField.defaultValue : undefined,
         };
     }
 
     if (conditions.includes("$ne")) {
         fieldFilters.$ne = {
-            ...field,
+            ...singleValueField,
             name: "notEqual",
             label: "not equal",
             protected: false,
             optional: true,
-            defaultValue: mode === "form" ? field.defaultValue : undefined,
+            defaultValue: mode === "form" ? singleValueField.defaultValue : undefined,
         };
     }
 
     if (conditions.includes("$in")) {
-        let fieldForIn = field;
-
-        if (field.fieldType === "multiple" && isOfType<IFieldMultiple>(field, "items")) {
-            // After the Hid-string refactor, `field.items` is either a hid
-            // string (the new persisted shape — keep the outer multiple as
-            // the filter target) or a populated IField object (drill in).
-            fieldForIn = typeof field.items === "string" ? field : field.items;
-        }
+        const fieldForIn = singleValueField;
 
         // The $in items are single-valued — propagate field.defaultValue only when
         // it is itself single (not an Array from a multiple-typed source field).

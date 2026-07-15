@@ -478,25 +478,27 @@ class ContentResolver {
 
         const schema = ContentService.getInstance().getContentSchemaByName(bundle, entity);
 
-        let contentToCreate = schema.build({
-            ...content, 
-            createdBy: user.values, 
-            updatedBy: user.values, 
-            createdAt: new Date(), 
-            updatedAt: new Date(), 
-        });
+        // Enforce field-level create permissions for every user: strip fields
+        // the user may not write. If a stripped field is required, the
+        // schema.build below throws — that is the intended "partial write
+        // access" error.
+        const permittedContent = permissionChecker.applyPermissionOnContent(content);
 
-        // Allow overriding of createdBy Fields with permission
+        // The audit fields (createdBy/createdAt and their updated* siblings)
+        // are forced to the acting user and now — EXCEPT when the user holds
+        // the override permission, in which case the payload values win. This
+        // lets the integrator replay the original author/timestamps from the
+        // source system (e.g. AvERP) instead of stamping itself as the creator.
+        const audit = {
+            createdBy: user.values,
+            updatedBy: user.values,
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        };
         const overrideDatePermissionChecker = PermissionService.getInstance().permission(permissionOverrideCreatedFields, roles);
-        if (!overrideDatePermissionChecker.hasAccessStrict(contentToCreate)) {
-            contentToCreate = schema.build({
-                createdBy: user.values, 
-                updatedBy: user.values, 
-                createdAt: new Date(), 
-                updatedAt: new Date(), 
-                ...permissionChecker.applyPermissionOnContent(content), 
-            });
-        }
+        const contentToCreate = overrideDatePermissionChecker.hasAccessStrict(content)
+            ? schema.build({ ...audit, ...permittedContent }) // payload wins → keeps original author/timestamps
+            : schema.build({ ...permittedContent, ...audit }); // audit wins → acting user + now
         
         let contentCreated;
 

@@ -7,6 +7,7 @@ export { ensureLayout, removeLayout, hasLayoutChanges } from './layoutOperations
 export { ensureFieldWidget, removeFieldWidget, hasFieldWidgetChanges } from './fieldWidgetOperations.js';
 export { ensureDisplay, removeDisplay, hasDisplayChanges } from './displayOperations.js';
 export { ensureDashboard, removeDashboard, hasDashboardChanges } from './dashboardOperations.js';
+export { ensureAssetType, removeAssetType, hasAssetTypeChanges } from './assetTypeOperations.js';
 export { ensureView, removeView, hasViewChanges } from './viewOperations.js';
 export { ensureForm, removeForm, hasFormChanges } from './formOperations.js';
 export { ensureTimeline, removeTimeline, hasTimelineChanges } from './timelineOperations.js';

@@ -251,6 +251,34 @@ describe("Test ContentResolver", () => {
         });
 
 
+        it("should keep the payload's createdBy/createdAt when the user may override created fields", async () => {
+            // The integrator imports records from foreign systems (e.g. AvERP)
+            // and replays the original author + timestamps. With the
+            // `content.createdFields` override permission these must survive
+            // instead of being stamped with the acting user / now.
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Content", ["all"]),
+                ContentGenerator.users.permission("Special", ["create"], {fields: ["content.createdFields"]}),
+            ]));
+            const originalAuthor = "Content__system__users.60225da27a5b7d4bff0bf776";
+            const content = await ContentResolver.getInstance().createContent({user, bundle: "foo", entity: "bar", content: {
+                ...exampleContent,
+                createdBy: originalAuthor,
+                updatedBy: originalAuthor,
+                createdAt: new Date('2001-02-03T04:05:06.000Z'),
+                updatedAt: new Date('2002-03-04T05:06:07.000Z'),
+            }});
+
+            expect(createMock).toHaveBeenCalled();
+            expect(content.label).toBe("TV");
+            expect(content.createdBy.toString()).toBe(originalAuthor);
+            expect(content.createdBy.toString()).not.toBe(user._hid.toString());
+            expect(content.updatedBy.toString()).toBe(originalAuthor);
+            expect(content.createdAt).toEqual(new Date('2001-02-03T04:05:06.000Z'));
+            expect(content.updatedAt).toEqual(new Date('2002-03-04T05:06:07.000Z'));
+        });
+
+
         it("should create a user but should proxy information to UserService", async () => {
             const user = test.createUser(ContentGenerator.users.user([
                 ContentGenerator.users.permission("Content", ["all"]),

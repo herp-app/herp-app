@@ -526,6 +526,84 @@ const adminMenuItems: Array<IMenu> = [
         }
     },
 
+    // ASSETS
+    {
+        _hid: "Menu.6b0000000000000000000140",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Assets",
+        name: "assets",
+        icon: "perm_media",
+        parent: "Menu.639830ae97358f8ef3d26835",
+        action: {
+            _hid: "Field__block__fields.6b0000000000000000000141",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "assets",
+            },
+        }
+    },
+
+    // ASSET TYPES
+    {
+        _hid: "Menu.6b0000000000000000000150",
+        type: "menu",
+        bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+        label: "Asset Types",
+        name: "assetTypes",
+        icon: "category",
+        parent: "Menu.6b0000000000000000000140",
+        action: {
+            _hid: "Field__block__fields.6b0000000000000000000151",
+            link: {
+                _hid: "",
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                type: "admin",
+                name: "assetTypes",
+            },
+        }
+    },
+        {
+            _hid: "Menu.6b0000000000000000000152",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Add",
+            name: "assetTypeAdd",
+            parent: "Menu.6b0000000000000000000150",
+            hiddenInLeftSidebar: true,
+            icon: "add",
+            action: {
+                _hid: "Field__block__fields.6b0000000000000000000153",
+                edit: {
+                    _hid: "",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    type: "admin",
+                    name: "assetTypeAdd",
+                },
+            }
+        },
+        {
+            _hid: "Menu.6b0000000000000000000154",
+            type: "menu",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            label: "Edit",
+            name: "assetTypeEdit",
+            parent: "Menu.6b0000000000000000000150",
+            hiddenInLeftSidebar: true,
+            icon: "edit",
+            action: {
+                _hid: "Field__block__fields.6b0000000000000000000155",
+                edit: {
+                    _hid: "",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    type: "admin",
+                    name: "assetTypeEdit",
+                },
+            }
+        },
+
     // MICROSERVICES
     {
         _hid: "Menu.61361807e9326b85feae18e2",

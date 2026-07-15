@@ -55,3 +55,6 @@ out
 
 \.DS_Store
 apps/services/*/.next/*
+
+# Asset module runtime data (blob store + thumbnails)
+apps/api/data/

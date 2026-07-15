@@ -40,6 +40,10 @@ export function eachFieldDeep (schema: SchemaBase, adjuster: (path: FieldPath, f
 export function eachFieldValueDeep (baseCollection: BaseCollection, adjuster: (path: FieldPath, fieldName: string, field: IField, value: unknown) => void) {
 
     const runner = (values: IValues | Array<IValues>, schema: SchemaBase, chain: FieldPath) => {
+        // Stored nulls are legal (keepEmptyValues) and `typeof null ===
+        // "object"` — guard both the entry and the object branches below,
+        // otherwise a null document/keyValue value crashes the whole walk.
+        if (!values) return;
         for (const[fieldName, value] of Object.entries(values)) {
             const subDocument = schema.name === "Field__multiple__items" ? schema.fields.items : schema.fields[fieldName];
             if (Array.isArray(value) && subDocument && isOfType<IFieldWithSubFields>(subDocument, "getSubSchema")) {
@@ -62,7 +66,7 @@ export function eachFieldValueDeep (baseCollection: BaseCollection, adjuster: (p
                     }
                 });
                 
-            } else if (typeof value === "object" && subDocument && isOfType<IFieldWithSubFields>(subDocument, "getSubSchema")) {
+            } else if (value !== null && typeof value === "object" && subDocument && isOfType<IFieldWithSubFields>(subDocument, "getSubSchema")) {
                 // handle key value objects
                 if (subDocument.getDefinition().fieldType === "keyValue") {
                     const subDocumentValue = subDocument.getSubSchema().fields.items;

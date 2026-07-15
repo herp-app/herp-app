@@ -11,9 +11,15 @@
         "jwtAccessExpiration": 180,
         "jwtRefreshExpiration": 7776000,
         "jwtSecret": "default-seed-128484934745843939",
-        "cors": ["*"],
+        "cors": [
+            "*"
+        ],
         "routePrefix": "",
-        "plugins": ["logger", "jwt-auth", "swagger"],
+        "plugins": [
+            "logger",
+            "jwt-auth",
+            "swagger"
+        ],
         "consoleLogging": true,
         "version": 2,
         "logDir": "logs",
@@ -29,5 +35,8 @@
         "workflows": {
             "jobRetentionDays": 30
         }
+    },
+    "blobs": {
+        "path": "data/blobs"
     }
 }

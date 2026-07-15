@@ -26,6 +26,13 @@ import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLog
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService.js";
 import DisplayService from "./system/displays/DisplayService.js";
 import DashboardService from "./system/dashboards/DashboardService.js";
+import AssetTypeService from "./system/assetTypes/AssetTypeService.js";
+import AssetTypeResolver from "./resolvers/AssetTypeResolver.js";
+import AssetResolver from "./resolvers/AssetResolver.js";
+import AssetService from "./system/assets/AssetService.js";
+import BlobService from "./system/blobs/BlobService.js";
+import assetSystemConfiguration from "./system/assets/AssetSystemConfigurations.js";
+import assetTypeSystemConfiguration from "./system/assetTypes/AssetTypeSystemConfigurations.js";
 import filterSystemConfiguration from "./system/filters/FilterSystemConfigurations.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import personaSystemConfiguration from "./system/personas/PersonaSystemConfigurations.js";
@@ -88,6 +95,8 @@ export const bootstrapSystem = async (): Promise<void> => {
     commentSystemConfiguration();
     notificationSystemConfiguration();
     workflowTaskSystemConfiguration();
+    assetSystemConfiguration();
+    assetTypeSystemConfiguration();
 
     SystemConfigurationService.getInstance().init();
     MigrationService.getInstance().registerAdapter(new ConfigMigrationAdapter());
@@ -153,6 +162,13 @@ export const bootstrapSystem = async (): Promise<void> => {
     await FormService.getInstance().init();
     await DisplayService.getInstance().init();
     await DashboardService.getInstance().init();
+    await AssetTypeService.getInstance().init();
+    // Register the assetType admin + asset permissions, blob store and the
+    // nightly GC/manifest job.
+    AssetTypeResolver.getInstance();
+    AssetResolver.getInstance();
+    BlobService.getInstance().init();
+    AssetService.getInstance().init();
     await LayoutService.getInstance().init();
     await ViewService.getInstance().init();
 

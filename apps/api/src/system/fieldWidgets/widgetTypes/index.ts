@@ -1,4 +1,9 @@
 import type { IFieldWidgetType } from "../FieldWidgetType.js";
+import DisplayAssetDefault from "./asset/DisplayAssetDefault.js";
+import DisplayAssetImage from "./asset/DisplayAssetImage.js";
+import DisplayAssetMultipleDefault from "./asset/DisplayAssetMultipleDefault.js";
+import InputAssetMultipleDefault from "./asset/InputAssetMultipleDefault.js";
+import InputAssetDefault from "./asset/InputAssetDefault.js";
 import DisplayBlockContent from "./block/DisplayBlockContent.js";
 import DisplayBlockDefault from "./block/DisplayBlockDefault.js";
 import InputBlockButtonGroup from "./block/InputBlockButtonGroup.js";
@@ -160,6 +165,13 @@ const widgetList: Array<IFieldWidgetType> = [
 
     // filter
     InputFilterChips,
+
+    // asset
+    DisplayAssetDefault,
+    DisplayAssetImage,
+    InputAssetDefault,
+    DisplayAssetMultipleDefault,
+    InputAssetMultipleDefault,
 ];
 
 export default widgetList;

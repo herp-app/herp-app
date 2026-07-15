@@ -7,6 +7,8 @@ import TableChartIcon from '@mui/icons-material/TableChart';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import LabelIcon from '@mui/icons-material/Label';
 import AnnouncementIcon from '@mui/icons-material/Announcement';
+import HistoryIcon from '@mui/icons-material/History';
+import AccountTreeIcon from '@mui/icons-material/AccountTree';
 import { LayoutElementDraggable } from '../field/FieldDraggables';
 import { TextElementSettings } from './TextElementSettings';
 import { DisplayElementSettings } from './DisplayElementSettings';
@@ -14,6 +16,7 @@ import { ViewElementSettings } from './ViewElementSettings';
 import { TimelineElementSettings } from './TimelineElementSettings';
 import { BadgeElementSettings } from './BadgeElementSettings';
 import { MessageElementSettings } from './MessageElementSettings';
+import { TitleElementSettings } from './TitleElementSettings';
 import LayoutText from '../../../../../components/layout/LayoutText';
 import LayoutView from '../../../../../components/layout/LayoutView';
 import LayoutDisplay from '../../../../../components/layout/LayoutDisplay';
@@ -30,7 +33,7 @@ import { getHid, isValidHid } from '../../../../../utils/helper';
  * reads this registry, so adding an element is one entry here plus its herp-types
  * variant arm and its runtime renderer (Layout.tsx). No more 3× wiring.
  */
-export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message';
+export type StandaloneKind = 'text' | 'display' | 'view' | 'timeline' | 'badge' | 'message' | 'versions' | 'usages';
 
 interface StandaloneElementDef {
     kind: StandaloneKind;
@@ -128,7 +131,47 @@ export const STANDALONE_ELEMENTS: StandaloneElementDef[] = [
         isConfigured: (el) => !!el.message?.body,
         renderCanvas: (el) => <LayoutMessage message={el.message!} />,
     },
+    {
+        kind: 'versions',
+        label: 'Versions',
+        description: "The record's version history (with previous-file download)",
+        Icon: HistoryIcon,
+        empty: () => ({ versions: { title: '' } }),
+        renderSettings: (el, update) =>
+            el.versions ? <TitleElementSettings heading="Versions Element" value={el.versions} onChange={(next) => update({ versions: next })} /> : null,
+        placeholder: 'Versions — history of this record',
+        // No required config — always renderable against a record.
+        isConfigured: (el) => !!el.versions,
+        // The designer has no content record, so a live list can't render —
+        // show a labelled card instead.
+        renderCanvas: (el) => <ElementCanvasCard Icon={HistoryIcon} label={el.versions?.title || 'Versions'} kind="versions" />,
+    },
+    {
+        kind: 'usages',
+        label: 'Used in',
+        description: 'Every record that references this record',
+        Icon: AccountTreeIcon,
+        empty: () => ({ usages: { title: '' } }),
+        renderSettings: (el, update) =>
+            el.usages ? <TitleElementSettings heading="Used-in Element" value={el.usages} onChange={(next) => update({ usages: next })} /> : null,
+        placeholder: 'Used in — references to this record',
+        isConfigured: (el) => !!el.usages,
+        renderCanvas: (el) => <ElementCanvasCard Icon={AccountTreeIcon} label={el.usages?.title || 'Used in'} kind="usages" />,
+    },
 ];
+
+/** Labelled placeholder card for element kinds that need a live content record
+ *  (versions / usages) — the designer canvas has none, so render a static
+ *  identifier instead of the live feed. */
+function ElementCanvasCard({ Icon, label, kind }: { Icon: SvgIconComponent; label: string; kind: string }) {
+    return (
+        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, p: 0.5 }}>
+            <Icon sx={{ fontSize: 18, color: 'info.main' }} />
+            <Typography variant="body2" sx={{ color: 'info.main', flexGrow: 1 }}>{label}</Typography>
+            <Typography variant="caption" sx={{ color: 'text.disabled' }}>{kind}</Typography>
+        </Box>
+    );
+}
 
 /** Canvas preview for a placed timeline element — a labelled card (no live feed,
  *  the designer has no parent record). Resolves the timeline's label for clarity. */

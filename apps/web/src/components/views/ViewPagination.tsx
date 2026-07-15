@@ -1,13 +1,13 @@
 import { Box, IconButton } from "@mui/material";
-import { useT } from "../../translation/Translation";
+import { useT } from "../translation/Translation";
 import { useAtomValue, useSetAtom } from "jotai";
-import { viewQueryAtom, viewDataAtom, setViewQueryAtom } from "../ViewContext";
+import { viewQueryAtom, viewDataAtom, setViewQueryAtom } from "./ViewContext";
 import FirstPageIcon from '@mui/icons-material/FirstPage';
 import KeyboardArrowLeft from '@mui/icons-material/KeyboardArrowLeft';
 import KeyboardArrowRight from '@mui/icons-material/KeyboardArrowRight';
 import LastPageIcon from '@mui/icons-material/LastPage';
 
-interface KanbanPaginationActionsProps {
+interface PaginationActionsProps {
     count: number;
     page: number;
     rowsPerPage: number;
@@ -17,7 +17,7 @@ interface KanbanPaginationActionsProps {
     ) => void;
   }
 
-function KanbanPaginationActions(props: KanbanPaginationActionsProps) {
+function PaginationActions(props: PaginationActionsProps) {
     const { count, page, rowsPerPage, onPageChange } = props;
   
     const handleFirstPageButtonClick = (
@@ -73,7 +73,9 @@ function KanbanPaginationActions(props: KanbanPaginationActionsProps) {
   }
 
 
-export default function ViewKanbanPagination () {
+/** Generic view pagination — atom-driven (viewQueryAtom/viewDataAtom),
+ *  shared by kanban, card list and the asset browser. */
+export default function ViewPagination () {
     const t = useT();
     const query = useAtomValue(viewQueryAtom);
     const data = useAtomValue(viewDataAtom);
@@ -91,7 +93,7 @@ export default function ViewKanbanPagination () {
         <Box>
           {t("$from - $to of $count", {"$from": skip, "$to": skip + limit, "$count": count})}
         </Box>
-        <KanbanPaginationActions
+        <PaginationActions
           count={count}
           onPageChange={onPageChange}
           page={Math.round(skip / limit)}

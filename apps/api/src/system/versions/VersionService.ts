@@ -6,9 +6,11 @@ import { consoleError } from "../utils/helper.js";
 import { buildVersionValues } from "./buildVersionValues.js";
 import type { IContentChangeInput } from "./buildVersionValues.js";
 import { eventToContentChange } from "./eventToContentChange.js";
+import MongoAdapter from "../../adapters/MongoAdapter.js";
 import VersionSnapshotService from "./VersionSnapshotService.js";
 import type EventLog from "../eventLogs/EventLog.js";
 import type { IValues } from "../fields/BaseCollection.js";
+import type { IFilter } from "../filters/Filter.js";
 import type { IVersion as IVersionBase, Hid } from "herp-types";
 import type { OverrideKeys } from "../utils/TypescriptHelpers.js";
 
@@ -23,6 +25,15 @@ export interface IVersion extends OverrideKeys<IVersionBase, {
 
 const VERSION_BUNDLE = "system";
 const VERSION_ENTITY = "versions";
+const VERSION_COLLECTION = "system__versions";
+
+/**
+ * Resolves the squash window (ms) for a content change — consecutive update
+ * versions by the SAME actor within the window replace the previous version
+ * instead of appending (one editing session = one version). Registered by
+ * modules that own a policy (e.g. AssetService per AssetType); 0 = never.
+ */
+export type SquashWindowResolver = (parentHid: string, actor: string) => Promise<number>;
 
 /**
  * Versions module — light history.
@@ -41,6 +52,13 @@ class VersionService {
 
     /** Stable bound handler so re-subscribing replaces rather than stacks. */
     private readonly _handler = (event: EventLog) => this._onEvent(event);
+
+    private _squashResolvers: SquashWindowResolver[] = [];
+
+    /** Register a squash-window policy (first non-zero answer wins). */
+    public registerSquashWindowResolver(resolver: SquashWindowResolver) {
+        this._squashResolvers.push(resolver);
+    }
 
     public static getInstance(): VersionService {
         if (!VersionService.instance) {
@@ -82,6 +100,16 @@ class VersionService {
      */
     public async record(input: IContentChangeInput): Promise<void> {
         const now = new Date();
+
+        // Autosave squashing: within the policy window, an update by the same
+        // actor REPLACES the previous update-version instead of appending.
+        if (input.action === "update") {
+            try {
+                await this._squashPreviousVersion(input, now);
+            } catch (e) {
+                consoleError("VersionService: squash check failed", e);
+            }
+        }
         const values = buildVersionValues(input, now);
         const schema = ContentService.getInstance().getContentSchemaByName(VERSION_BUNDLE, VERSION_ENTITY);
         const content = schema.build(values);
@@ -98,6 +126,60 @@ class VersionService {
                 tenant: input.tenant,
             });
         }
+    }
+
+    private async _squashPreviousVersion(input: IContentChangeInput, now: Date): Promise<void> {
+        let windowMs = 0;
+        for (const resolver of this._squashResolvers) {
+            windowMs = await resolver(input.parentHid, input.actor);
+            if (windowMs > 0) break;
+        }
+        if (windowMs <= 0) return;
+
+        const [latest] = await this.list({ parent: { $eq: input.parentHid } });
+        if (!latest) return;
+        const createdAt = latest.createdAt ? new Date(String(latest.createdAt)).getTime() : 0;
+        if (
+            latest.action !== "update"
+            || String(latest.createdBy ?? "") !== input.actor
+            || now.getTime() - createdAt >= windowMs
+        ) {
+            return;
+        }
+        await this._deleteVersions([String(latest._hid)]);
+    }
+
+    /** Hard-delete version records + their snapshots. */
+    private async _deleteVersions(versionHids: string[]): Promise<void> {
+        for (const hid of versionHids) {
+            const objectId = hid.split(".").pop() ?? "";
+            await MongoAdapter.getInstance().deleteDocumentHardById(VERSION_COLLECTION, objectId);
+        }
+        await VersionSnapshotService.getInstance().deleteForVersions(versionHids);
+    }
+
+    /**
+     * Retention pruning for one content document: keep the newest `keep`
+     * versions (and drop everything older than `maxAgeMs` when set); with
+     * `all` every version goes. Returns the number of removed versions.
+     * Blobs referenced only by pruned versions become sweepable for the GC.
+     */
+    public async pruneForParent(args: { parent: string; keep?: number; maxAgeMs?: number; all?: boolean }): Promise<number> {
+        const versions = await this.list({ parent: { $eq: args.parent } });
+        const now = Date.now();
+        const prunable = versions.filter((version, index) => {
+            if (args.all) return true;
+            if (args.keep !== undefined && index >= args.keep) return true;
+            if (args.maxAgeMs !== undefined) {
+                const createdAt = version.createdAt ? new Date(String(version.createdAt)).getTime() : 0;
+                if (now - createdAt > args.maxAgeMs) return true;
+            }
+            return false;
+        });
+        if (prunable.length > 0) {
+            await this._deleteVersions(prunable.map((version) => String(version._hid)));
+        }
+        return prunable.length;
     }
 
     /**
@@ -119,7 +201,7 @@ class VersionService {
      * filter is built by the caller (resolver / aggregator) — e.g.
      * `{ parent: { $eq: hid } }` to scope to one content, or `{}` for all.
      */
-    public async list(filterFields: IValues = {}): Promise<IVersion[]> {
+    public async list(filterFields: IFilter["fields"] = {}): Promise<IVersion[]> {
         const schema = ContentService.getInstance().getContentSchemaByName(VERSION_BUNDLE, VERSION_ENTITY);
         const filter = FilterService.getInstance().getFilterSchema(schema).build({ _hid: "", fields: filterFields });
         const result = await ContentService.getInstance().get(VERSION_BUNDLE, VERSION_ENTITY, {

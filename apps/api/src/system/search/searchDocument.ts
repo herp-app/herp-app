@@ -6,7 +6,7 @@ import { populateByLevel, populateByPath } from "../schemas/SchemaUtils.js";
 
 /**
  * Reference fields excluded from population by default. The audit fields point
- * to users whose (temporary) base64 avatar blobs would bloat every document.
+ * to full user records whose populated data would bloat every document.
  * They are kept out of the index entirely.
  */
 const DEFAULT_EXCLUDE_PATHS = ["createdBy", "updatedBy"];

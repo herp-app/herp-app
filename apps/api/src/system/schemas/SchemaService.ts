@@ -1,3 +1,4 @@
+import AssetTypeSchema from "../assetTypes/AssetTypeSchema.js";
 import BundleSchema from "../bundles/BundleSchema.js";
 import ContextSchema from "../contexts/ContextSchema.js";
 import DashboardSchema from "../dashboards/DashboardSchema.js";
@@ -33,6 +34,7 @@ type SchemaRegistry = {
     microservice?: MicroserviceSchema;
     display?: DisplaySchema;
     dashboard?: DashboardSchema;
+    assetType?: AssetTypeSchema;
     context?: ContextSchema;
     permission?: PermissionSchema;
     eventLog?: EventLogSchema;
@@ -135,6 +137,9 @@ class SchemaService {
                     break;
                 case "dashboard":
                     this._registry.dashboard = new DashboardSchema();
+                    break;
+                case "assetType":
+                    this._registry.assetType = new AssetTypeSchema();
                     break;
                 case "context":
                     this._registry.context = new ContextSchema();

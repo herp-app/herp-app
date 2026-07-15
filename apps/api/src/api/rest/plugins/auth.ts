@@ -36,6 +36,33 @@ export function pluginAuth(fastify: FastifyInstance) {
           }
       }
 
+      // Read-only asset media endpoints: loaded browser-natively (<img> /
+      // <video> / <object> / download links), which cannot attach the
+      // Authorization header. GET/HEAD only — writes stay header-authed.
+      const mediaAuthenticationList: Array<RegExp> = [
+        /^\/api\/assets\/[^/]+\/blob$/,
+        /^\/api\/assets\/[^/]+\/preview$/,
+        /^\/api\/assets\/[^/]+\/versions\/[^/]+\/blob$/,
+      ];
+      if (request.method === "GET" || request.method === "HEAD") {
+        for (const matcher of mediaAuthenticationList) {
+          if (
+            (request?.routeOptions.url && request.routeOptions.url.match(matcher))
+            || (request.url || "").split("?")[0].match(matcher)
+          ) {
+            //@ts-ignore
+            return fastify.auth([
+              //@ts-ignore
+              fastify.apiKey,
+              //@ts-ignore
+              fastify.authenticateMedia,
+            ], {
+              relation: 'or'
+            })(request, reply, done);
+          }
+        }
+      }
+
       let authenticate = false;
       for (const matcher of authenticationList) {
         if (request?.routeOptions.url && request.routeOptions.url.match(matcher)) {

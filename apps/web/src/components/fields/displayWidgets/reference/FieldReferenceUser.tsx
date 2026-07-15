@@ -10,8 +10,8 @@ import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 interface IFieldReferenceUserWidgetConfiguration extends IValues {
     displayLabel?: DisplayLabelMode;
     variant?: FieldDisplayVariant;
-    /** Render the user's name after the avatar. Default false. */
-    showUserName?: boolean;
+    /** Hide the user's name and render only the avatar. Default false (name is shown). */
+    hideUserName?: boolean;
 }
 
 function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFieldReference, IFieldWidget<IFieldReferenceUserWidgetConfiguration>>) {
@@ -34,7 +34,7 @@ function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFi
     }
 
     const hasValue = !!reference;
-    const showUserName = !!configuration?.configuration?.showUserName;
+    const hideUserName = !!configuration?.configuration?.hideUserName;
 
     // Show the skeleton only while the user is still loading. A failed fetch
     // (e.g. a dangling reference to a deleted user) resolves to nothing instead
@@ -50,7 +50,7 @@ function FieldReferenceUser(props: IFieldsDisplayWidgetProps<string | IUser, IFi
                 {reference && (
                     <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, verticalAlign: 'middle' }}>
                         <UserAvatar user={reference} />
-                        {showUserName && <Typography variant="body2" component="span">{reference.realName}</Typography>}
+                        {!hideUserName && <Typography variant="body2" component="span">{reference.realName}</Typography>}
                     </Box>
                 )}
             </FieldDisplayLabel>

@@ -104,16 +104,19 @@ export default function userSystemConfiguration() {
         protectedFields: [],
     });
 
-    // Avatar base 64
+    // Avatar — reference into the Asset module, typed by the system Image
+    // AssetType. Replaces the legacy base64 string (cleared by data migration
+    // 0003; the document key stays `avatar`, users must re-upload).
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__string.627a11e389e02ee60d83c5ef",
+            _hid: "Field__asset.627a11e389e02ee60d83c5ef",
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             name: "userAvatar",
-            fieldType: "string",
+            fieldType: "asset",
             label: "Avatar",
             optional: true,
+            assetType: "AssetType.6b0000000000000000000120",
         },
         protectedFields: [],
     });
@@ -357,6 +360,11 @@ export default function userSystemConfiguration() {
                 {
                     layout: "Layout.70866b7a6a08f4edbfecbd62", // three column layout
                     slots: [
+                        // avatar field
+                        {
+                            element: { field: { fieldReference: "Field__asset.627a11e389e02ee60d83c5ef" } },
+                            slotId: "middle"
+                        },
                         // real name field
                         {
                             element: { field: { fieldReference: "Field__string.613731682a4f572e33758d22" } },

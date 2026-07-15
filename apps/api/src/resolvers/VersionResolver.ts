@@ -45,7 +45,7 @@ class VersionResolver extends ModulePermissionResolver<VersionAction> {
      */
     public async list(args: { user: User; filter?: IFilter }): Promise<IListResponse<IVersion>> {
         const roles = await args.user.getRoles();
-        const versions = await VersionService.getInstance().list((args.filter?.fields ?? {}) as IValues);
+        const versions = await VersionService.getInstance().list(args.filter?.fields ?? {});
         const data = versions.filter((v) => this.can(roles, String(v.parent ?? ""), "read"));
         return { data, length: data.length };
     }

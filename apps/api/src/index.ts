@@ -44,12 +44,17 @@ const start = async () => {
     CronService.getInstance().start();
     // Arm the embedded workflow runner (claim loop on workflow__jobs).
     RunnerHost.getInstance().start();
-    const stopSchedulers = () => {
+    // Registering a signal handler DISABLES Node's default exit-on-signal —
+    // without an explicit exit the process keeps serving forever and the dev
+    // watcher (tsx) can never restart it (it lingers as an unkillable
+    // zombie holding the port). Stop the schedulers, then really leave.
+    const shutdown = () => {
         CronService.getInstance().stop();
         RunnerHost.getInstance().stop();
+        process.exit(0);
     };
-    process.on("SIGTERM", stopSchedulers);
-    process.on("SIGINT", stopSchedulers);
+    process.on("SIGTERM", shutdown);
+    process.on("SIGINT", shutdown);
 
     const bundles = BundleService.getInstance().getBundles();
     const entities = EntityService.getInstance().getEntities();

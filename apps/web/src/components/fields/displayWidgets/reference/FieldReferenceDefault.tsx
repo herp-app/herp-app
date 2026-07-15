@@ -4,6 +4,7 @@ import { useMemo } from 'react';
 import { hasExpressions } from 'herp-expressions';
 import { getHid, getLabel } from '../../../../utils/helper';
 import HtmlComment from '../../../../utils/HtmlComment';
+import getFetchPathById from '../../../../utils/getFetchPathById';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import { derivePopulatePaths, resolveTemplate, withPopulate } from '../../../../utils/referenceTemplate';
@@ -31,17 +32,18 @@ function FieldReferenceDefault(props: IFieldsDisplayWidgetProps<string | IValues
     const templatePopulate = derivePopulatePaths(widget?.configuration?.template);
 
     let contentUrl: string | undefined;
-    if (field.reference.type.startsWith('Content__') && value) {
-        const referenceType = field.reference.type.split('__');
-        contentUrl = referenceType[0] === 'Content' && referenceType.length === 3
-            ? withPopulate(`/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`, templatePopulate)
-            : undefined;
-    }
-    if (field.reference.type.startsWith('Entity') && value) {
-        contentUrl = `/entities/${getHid(value)}`;
-    }
-    if (field.reference.type.startsWith('Bundle') && value) {
-        contentUrl = `/bundles/${getHid(value)}`;
+    if (value) {
+        if (field.reference.type.startsWith('Content__')) {
+            const referenceType = field.reference.type.split('__');
+            contentUrl = referenceType[0] === 'Content' && referenceType.length === 3
+                ? withPopulate(`/content/${referenceType[1]}/${referenceType[2]}/${getHid(value)}`, templatePopulate)
+                : undefined;
+        } else {
+            // Config-type reference (Entity / Bundle / View / Form / AssetType / …):
+            // resolve via the config endpoint (getFetchPathById) so the label
+            // renders instead of a blank — configs carry a `label`.
+            contentUrl = `${getFetchPathById(field.reference.type)}/${getHid(value)}`;
+        }
     }
 
     const { data: content, isLoading } = useConfiguration<IValues>(contentUrl, { staleTime: 1000 * 60 * 5 });

@@ -20,6 +20,7 @@ const FIELD_TYPES = [
     "boolean", "string", "document", "multiple", "schema", "date", "number",
     "block", "enumeration", "password", "serial", "hid", "reference",
     "referenceBackwards", "referenceMultiple", "keyValue", "unknown", "filter",
+    "asset",
 ] as const;
 
 /**
@@ -180,6 +181,29 @@ export function buildSlotElementField(opts: { hid: string }): IFieldBlock {
                         name: "icon", label: "Icon",
                     } as IFieldString,
                     wrapper: { ...wrapperField },
+                },
+            } as IFieldDocument,
+            // Version history of the rendered record (entity-agnostic; download
+            // of previous file bytes when the record carries a blob).
+            versions: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementVersions", label: "Versions",
+                fields: {
+                    title: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "title", label: "Title",
+                    } as IFieldString,
+                },
+            } as IFieldDocument,
+            // "Used in" list of the rendered record (generic usage lookup).
+            usages: {
+                type: "field", fieldType: "document", bundle: B, optional: true,
+                name: "elementUsages", label: "Used in",
+                fields: {
+                    title: {
+                        type: "field", fieldType: "string", bundle: B, optional: true,
+                        name: "title", label: "Title",
+                    } as IFieldString,
                 },
             } as IFieldDocument,
         },
