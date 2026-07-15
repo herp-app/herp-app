@@ -124,20 +124,21 @@ class NotificationResolver {
             });
         }
 
-        const isSelf = String(recipientUser._hid) === String(args.user._hid);
-        if (!isSelf) {
-            await this._check(args.user, "create");
-        }
-
-        return NotificationService.getInstance().create({
-            recipientRole: personalRole._hid.toString(),
-            message: args.message,
-            severity: args.severity,
-            title: args.title,
-            type: args.type,
-            source: args.source,
-            mentions: [recipientUser._hid.toString()],
-            author: args.user._hid.toString(),
+        // Delegate to createNotification: its self-vs-permission check
+        // (recipientRole ∈ the caller's roles) already covers both cases —
+        // notifying oneself resolves to a role the caller holds (no grant), a
+        // different user's personal role does not (needs Notification:create).
+        return this.createNotification({
+            user: args.user,
+            input: {
+                recipientRole: personalRole._hid.toString(),
+                message: args.message,
+                severity: args.severity,
+                title: args.title,
+                type: args.type,
+                source: args.source,
+                mentions: [recipientUser._hid.toString()],
+            },
         });
     }
 

@@ -94,16 +94,19 @@ describe("NotificationResolver", () => {
         it("notifies the caller (recipient omitted) without the create permission", async () => {
             const acting = userWith([]); // no Notification permission at all
             const username = String((acting.values as { username?: unknown }).username ?? "");
-            // The caller's own personal role (title === their username).
+            // The caller's own personal role (title === their username). A user
+            // holds their personal role, so its hid is one of `user.roles` —
+            // which is exactly why self-delivery needs no `create` grant.
+            const personalRoleHid = String(acting.roles[0]);
             jest.spyOn(acting, "getRoles").mockResolvedValue([
-                { title: username, _hid: { toString: () => "Role.self" } },
+                { title: username, _hid: { toString: () => personalRoleHid } },
             ] as any);
             const create = jest.spyOn(NotificationService.getInstance(), "create").mockResolvedValue({} as any);
 
             await NotificationResolver.getInstance().notifyUser({ user: acting, message: "hi me" }); // no recipient ⇒ self
 
             expect(create).toHaveBeenCalled();
-            expect((create.mock.calls[0][0] as any).recipientRole).toBe("Role.self");
+            expect((create.mock.calls[0][0] as any).recipientRole).toBe(personalRoleHid);
         });
 
         it("requires Notification:create to notify a different user", async () => {
