@@ -1,4 +1,4 @@
-import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IFilter, IValues } from 'herp-types';
+import type { IFieldReference, IFieldsInputWidgetProps, IFieldWidget, IFilter, IFilterFields, IValues } from 'herp-types';
 import { TextField, InputAdornment, CircularProgress, Button } from '@mui/material';
 import Autocomplete from '@mui/material/Autocomplete';
 import { Box } from '@mui/system';
@@ -7,6 +7,7 @@ import useDataContextResolver from '../../../../app/dataContext/useDataContextRe
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
+import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
@@ -31,10 +32,16 @@ interface ReferenceOption {
 
 function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
     const t = useT();
-    const {value, initialValue, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
+    const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
+    // Search-as-you-type term. The option list is fetched capped (default
+    // limit), so items beyond the cap are unreachable by client-side filtering
+    // alone. We push a debounced term to the server as a `$regex` on the label
+    // field(s) so any matching item is pulled in and becomes selectable.
+    const [searchTerm, setSearchTerm] = React.useState("");
+    const debouncedSearchTerm = useDebouncedValue(searchTerm.trim(), 300);
     const formActions = useFormActions();
     const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
@@ -44,9 +51,11 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     });
 
 
-    // Load the single content to display a readable label
-    // We load initial content on its own to get deleted infos
-    const {data: content, isFetching} = useContentById(initialValue ? getHid(initialValue) : undefined);
+    // Load the currently selected content on its own (independently of the
+    // capped/searched options list) so the selection stays displayable and is
+    // never dropped just because it sits outside the fetched page. Falls back to
+    // the initial value; also surfaces deleted infos.
+    const {data: content, isFetching} = useContentById((value || initialValue) ? getHid(value || initialValue) : undefined);
 
     // Where to load all options
     let contentUrl = field.reference?.type ? getFetchPathById(field.reference.type) : undefined;
@@ -64,15 +73,46 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         }
     }
 
+    // Merge the reference filter with a server-side label search so typing
+    // reaches items beyond the fetch cap. Only direct (non-nested) label fields
+    // are searchable server-side; nested/populated label paths cannot be matched
+    // by a Mongo `$regex` and stay on client-side filtering of the capped list.
+    const requestFilter = useMemo<IFilter | undefined>(() => {
+        const base = resolvedFilter && !resolveError ? resolvedFilter as IFilter : undefined;
+        if (!debouncedSearchTerm) {
+            return base;
+        }
+
+        const labelFields = (widget?.configuration?.labelField ?? "")
+            .split(",")
+            .map(part => part.trim())
+            .filter(part => part.length > 0 && !part.includes("."));
+        if (labelFields.length === 0) {
+            return base;
+        }
+
+        // Case-insensitive "contains" via the inline (?i) flag; escape regex
+        // metacharacters so the raw input matches literally.
+        const escaped = debouncedSearchTerm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const orBranches: IFilterFields[] = labelFields.map(labelField => ({ [labelField]: { $regex: `(?i)${escaped}` } }));
+
+        const baseFields = base?.fields ?? {};
+        const mergedFields: IFilterFields = Object.keys(baseFields).length > 0
+            ? { $and: [baseFields, { $or: orBranches }] }
+            : { $or: orBranches };
+
+        return { ...(base ?? { _hid: "" }), fields: mergedFields };
+    }, [resolvedFilter, resolveError, debouncedSearchTerm, widget?.configuration?.labelField]);
+
     // Load options list
-    const {data: optionsList, refetch: reloadReferenceList} = useContent(
+    const {data: optionsList, refetch: reloadReferenceList, isFetching: optionsFetching} = useContent(
         (!resolveError && contentUrl) ? contentUrl  : undefined,
         {
-            filter: resolvedFilter && !resolveError ? resolvedFilter as IFilter : undefined,
+            filter: requestFilter,
             populate: populate.length > 0 ? populate : undefined,
         }
     );
-    const loading = isFetching;
+    const loading = isFetching || optionsFetching;
 
     // Transform optionList to options array
     const [fieldValue, options, hasInvisibleOptions] = useMemo(() => {
@@ -96,36 +136,45 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             });
         }
 
-        // add content when not in options but selected and initial value
-        if (!touched && content && getHid(content) === value && initialValue === value  && options.length <= 0) {
-            let name: string = getLabel(content, widget?.configuration?.labelField);
-            if (content.deleted) {
+        // Keep the currently selected value present & displayable even when it
+        // falls outside the fetched page (capped by the default limit or
+        // narrowed by an active search term). Its content is loaded by id above,
+        // independently of the list. A value whose content still satisfies the
+        // reference filter is valid; deleted content is kept too (shown with a
+        // "deleted" prefix).
+        const referenceFilterQuery = new Query((resolvedFilter as IFilter | undefined)?.fields ?? {});
+        const selectedContentMatchesValue = !!(content && value && getHid(content) === value);
+        const selectedValueValid = selectedContentMatchesValue &&
+            (!!content!.deleted || referenceFilterQuery.find([content!]).count() > 0);
+
+        if (selectedValueValid && !options.some(o => o.value === getHid(content!))) {
+            let name: string = getLabel(content!, widget?.configuration?.labelField);
+            if (content!.deleted) {
                 name = t("deleted") + ": " + name;
             }
-            options.push({name, value: content._hid.toString(), key: content._hid.toString(), visible: true});
+            options.push({name, value: content!._hid.toString(), key: content!._hid.toString(), visible: true});
         }
-
-
 
         let fieldValue = null;
         if (value) {
             const valueHid = getHid(value);
-            if (options.length > 0 && valueHid) {
-                const foundOption = options.find(item => item.value === valueHid);
-                if (foundOption) {
-                    fieldValue = {name: foundOption.name, value: valueHid, key: valueHid, visible: true};
-                }
-
-                if (!foundOption) {
-                    setTimeout(() => {
-                        formActions.setValue({ fieldPath: path, value: null });
-                    }, 100);
-                }
+            const foundOption = valueHid ? options.find(item => item.value === valueHid) : undefined;
+            if (foundOption) {
+                fieldValue = {name: foundOption.name, value: valueHid, key: valueHid, visible: true};
+            } else if (!debouncedSearchTerm && selectedContentMatchesValue && !selectedValueValid) {
+                // The value's own content loaded but no longer satisfies the
+                // reference filter (e.g. a dependent filter changed) → clear it.
+                // Deliberately narrow: never clear on missing/loading content or
+                // while a search is only narrowing the visible options, so a valid
+                // selection is never dropped.
+                setTimeout(() => {
+                    formActions.setValue({ fieldPath: path, value: null });
+                }, 100);
             }
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, value, initialValue, optionsList, widget?.configuration?.labelField, formActions, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter]);
+    }, [content, value, optionsList, widget?.configuration?.labelField, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, debouncedSearchTerm, t]);
 
 
 
@@ -154,6 +203,18 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             }}
             onClose={() => {
                 setOpen(false);
+                // Drop the search term so the next open shows the full (capped)
+                // list again; the selected value stays displayed via `value`.
+                setSearchTerm("");
+            }}
+            onInputChange={(event, newInputValue, reason) => {
+                // Only actual typing drives the server-side search. 'reset' fires
+                // when a selection sets the input to its label, 'clear' on clear.
+                if (reason === "input") {
+                    setSearchTerm(newInputValue);
+                } else if (reason === "clear") {
+                    setSearchTerm("");
+                }
             }}
             value={fieldValue}
             isOptionEqualToValue={(option, value) => {
