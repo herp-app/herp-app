@@ -1,14 +1,17 @@
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type HerpApi from "./herpApi.js";
 import { ApiError } from "./herpApi.js";
 import type WebdavResolver from "./resolver.js";
 import type Notifier from "./notifier.js";
 import LockManager from "./locks.js";
+import PendingFiles from "./pendingFiles.js";
+import TempOverlay from "./tempOverlay.js";
+import type { IOverlayChild } from "./tempOverlay.js";
 import { isJunkName, isJunkPath } from "./junk.js";
 import { mimeTypeFor } from "./mime.js";
 import { parseBasicAuth } from "./auth.js";
-import type { IPrincipalCredentials, IWebdavEntry } from "./types.js";
+import type { IPrincipalCredentials, IResolveResult, IWebdavEntry } from "./types.js";
 import {
     encodeHref,
     extractLockOwner,
@@ -82,6 +85,52 @@ function unauthorized(reply: FastifyReply): void {
 function drain(body: unknown): void {
     const stream = body as Readable | undefined;
     if (stream && typeof stream.resume === "function") stream.resume();
+}
+
+/** Last path segment (the file name). */
+function baseName(path: string): string {
+    return path.split("/").filter((segment) => segment.length > 0).pop() ?? "";
+}
+
+/** True when `dst` is the safe-save backup name of `src`: a same-folder sibling
+ *  `<original>.sb-XXXX-YYYY`. macOS's atomic replace renames the original aside
+ *  to this before dropping the new version into place. */
+function isSafeSaveBackup(src: string, dst: string): boolean {
+    const s = src.split("/").filter((segment) => segment.length > 0);
+    const d = dst.split("/").filter((segment) => segment.length > 0);
+    if (s.slice(0, -1).join("/") !== d.slice(0, -1).join("/")) return false;
+    const from = s[s.length - 1] ?? "";
+    const to = d[d.length - 1] ?? "";
+    return from.length > 0 && to.startsWith(`${from}.sb-`);
+}
+
+/** A synthetic 0-byte file entry for a not-yet-written placeholder. */
+function placeholderEntry(name: string): IWebdavEntry {
+    return { name, collection: false, size: 0, mimeType: mimeTypeFor(name, undefined), mtime: new Date().toISOString() };
+}
+
+/** A staged overlay node as a PROPFIND/HEAD entry. */
+function overlayEntry(child: IOverlayChild): IWebdavEntry {
+    return { name: child.name, collection: child.collection, size: child.size, mimeType: child.mimeType, mtime: child.mtime };
+}
+
+/** Buffer a whole request body with a hard cap (staged atomic-save files).
+ *  Returns null when the cap is exceeded so the caller can fall back. */
+async function bufferBody(body: unknown, cap: number): Promise<Buffer | null> {
+    const stream = body as Readable | undefined;
+    if (!stream || typeof stream[Symbol.asyncIterator] !== "function") return Buffer.alloc(0);
+    const chunks: Array<Buffer> = [];
+    let size = 0;
+    for await (const chunk of stream) {
+        const buffer = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk as string);
+        size += buffer.length;
+        if (size > cap) {
+            stream.resume();
+            return null;
+        }
+        chunks.push(buffer);
+    }
+    return Buffer.concat(chunks);
 }
 
 interface IErrorContext {
@@ -167,6 +216,13 @@ function guarded(
 
 export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependencies): void {
     const { api, resolver, locks } = deps;
+    // Zero-byte placeholders from a client's create-then-write sequence (see
+    // PendingFiles). Kept per principal so one user's create is invisible to
+    // another.
+    const pending = new PendingFiles();
+    // In-memory staging for a client's atomic save (temp sub-dir + MOVE over the
+    // original — see TempOverlay). Also per principal.
+    const overlay = new TempOverlay();
 
     // WebDAV clients sometimes PUT without a Content-Type; make sure the
     // catch-all parser (raw stream) is used instead of a 415.
@@ -256,8 +312,35 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             return;
         }
 
+        const depth = depthHeader === "1" ? 1 : 0;
+
+        // Staged atomic-save paths live only in memory — answer for them here.
+        if (overlay.handles(credentials.keyId, path)) {
+            const self = overlay.stat(credentials.keyId, path);
+            if (!self) {
+                reply.status(404).send();
+                return;
+            }
+            const selfHref = hrefOf(request, path, self.collection);
+            const selfLock = locks.get(path);
+            const staged: Array<string> = [
+                responseXml(
+                    selfHref,
+                    overlayEntry(self),
+                    selfLock ? lockDiscoveryXml(selfLock.token, selfLock.owner, remainingSeconds(selfLock.expiresAt), selfHref) : undefined,
+                ),
+            ];
+            if (depth === 1 && self.collection) {
+                for (const child of overlay.children(credentials.keyId, path)) {
+                    if (isJunkName(child.name)) continue;
+                    staged.push(responseXml(hrefOf(request, `${path}/${child.name}`, child.collection), overlayEntry(child)));
+                }
+            }
+            reply.status(207).header("Content-Type", XML_CONTENT_TYPE).send(multistatusXml(staged));
+            return;
+        }
+
         try {
-            const depth = depthHeader === "1" ? 1 : 0;
             const result = await resolver.resolve(credentials, path, depth);
 
             const selfHref = hrefOf(request, path, result.node.collection);
@@ -270,8 +353,10 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
                 ),
             ];
 
+            const realNames = new Set<string>();
             for (const child of result.children ?? []) {
                 if (isJunkName(child.name)) continue;
+                realNames.add(child.name);
                 const childPath = path.length > 0 ? `${path}/${child.name}` : child.name;
                 const childLock = locks.get(childPath);
                 const childHref = hrefOf(request, childPath, child.collection);
@@ -284,12 +369,43 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
                 );
             }
 
+            // Placeholder files created but not yet written appear as 0-byte
+            // children so the client sees the file it just created; staged temp
+            // dirs (safe-save) appear as their in-memory selves.
+            if (depth === 1) {
+                for (const name of pending.childrenOf(credentials.keyId, path)) {
+                    if (realNames.has(name) || isJunkName(name)) continue;
+                    const childPath = path.length > 0 ? `${path}/${name}` : name;
+                    responses.push(responseXml(hrefOf(request, childPath, false), placeholderEntry(name)));
+                }
+                for (const child of overlay.children(credentials.keyId, path)) {
+                    if (realNames.has(child.name) || isJunkName(child.name)) continue;
+                    responses.push(responseXml(hrefOf(request, `${path}/${child.name}`, child.collection), overlayEntry(child)));
+                }
+            }
+
             if (result.truncated) {
                 deps.log.warn({ path }, "webdav listing truncated at server list limit");
             }
 
             reply.status(207).header("Content-Type", XML_CONTENT_TYPE).send(multistatusXml(responses));
         } catch (error) {
+            // A placeholder file has no backing asset yet — answer for it as a
+            // 0-byte resource so the client's post-create stat succeeds.
+            if (error instanceof ApiError && error.status === 404 && pending.has(credentials.keyId, path)) {
+                const selfHref = hrefOf(request, path, false);
+                const selfLock = locks.get(path);
+                reply.status(207).header("Content-Type", XML_CONTENT_TYPE).send(
+                    multistatusXml([
+                        responseXml(
+                            selfHref,
+                            placeholderEntry(baseName(path)),
+                            selfLock ? lockDiscoveryXml(selfLock.token, selfLock.owner, remainingSeconds(selfLock.expiresAt), selfHref) : undefined,
+                        ),
+                    ]),
+                );
+                return;
+            }
             if (error instanceof ApiError) {
                 sendApiError(reply, error, { log: deps.log, notifier: deps.notifier, credentials, method: request.method, path });
                 return;
@@ -305,7 +421,29 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             return;
         }
 
-        const result = await resolver.resolve(credentials, path, 1);
+        // Staged file (safe-save in progress) — serve the buffered bytes.
+        if (overlay.handles(credentials.keyId, path)) {
+            const staged = overlay.getFile(credentials.keyId, path);
+            reply
+                .status(200)
+                .header("Content-Type", staged?.mimeType ?? mimeTypeFor(baseName(path), undefined))
+                .header("Content-Length", String(staged?.data.length ?? 0))
+                .header("Accept-Ranges", "bytes")
+                .send(staged ? staged.data : "");
+            return;
+        }
+
+        let result: IResolveResult;
+        try {
+            result = await resolver.resolve(credentials, path, 1);
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 404 && pending.has(credentials.keyId, path)) {
+                // Not-yet-written placeholder — an empty file.
+                reply.status(200).header("Content-Type", mimeTypeFor(baseName(path), undefined)).header("Content-Length", "0").send();
+                return;
+            }
+            throw error;
+        }
 
         if (result.node.collection) {
             reply.status(200).header("Content-Type", "text/html; charset=utf-8").send(folderHtml(request, path, result.node, result.children ?? []));
@@ -328,7 +466,32 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             reply.status(404).send();
             return;
         }
-        const result = await resolver.resolve(credentials, path, 0);
+        // Staged file/dir (safe-save in progress).
+        if (overlay.handles(credentials.keyId, path)) {
+            const self = overlay.stat(credentials.keyId, path);
+            if (!self) {
+                reply.status(404).send();
+                return;
+            }
+            if (self.collection) {
+                reply.status(200).header("Content-Type", "text/html; charset=utf-8").send();
+                return;
+            }
+            sendFileHead(reply, overlayEntry(self));
+            reply.send();
+            return;
+        }
+        let result: IResolveResult;
+        try {
+            result = await resolver.resolve(credentials, path, 0);
+        } catch (error) {
+            if (error instanceof ApiError && error.status === 404 && pending.has(credentials.keyId, path)) {
+                sendFileHead(reply, placeholderEntry(baseName(path)));
+                reply.send();
+                return;
+            }
+            throw error;
+        }
         if (result.node.collection) {
             reply.status(200).header("Content-Type", "text/html; charset=utf-8").send();
             return;
@@ -359,6 +522,38 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             return;
         }
 
+        // Inside an atomic-save staging dir: buffer the bytes in the overlay.
+        // Nothing reaches herp until the client MOVEs this file onto a real
+        // asset path (see MOVE), which commits it as an Asset write.
+        if (overlay.handles(credentials.keyId, path)) {
+            const buffered = await bufferBody(request.body, overlay.maxFileBytes);
+            if (buffered === null) {
+                reply.status(413).send("Staged file exceeds the in-memory limit");
+                return;
+            }
+            overlay.putFile(
+                credentials.keyId,
+                path,
+                buffered,
+                mimeTypeFor(filename, request.headers["content-type"] as string | undefined),
+                new Date().toISOString(),
+            );
+            reply.status(201).header("Content-Length", "0").send();
+            return;
+        }
+
+        // Empty create: Finder/Explorer bring a file into existence with a
+        // 0-byte PUT, then LOCK + PUT the real bytes. herp cannot store a
+        // 0-byte asset, so acknowledge the create as a placeholder (served as a
+        // 0-byte file until the real bytes arrive) instead of failing it — a
+        // rejected create makes the client abort the whole copy.
+        if (request.headers["content-length"] === "0") {
+            drain(request.body);
+            pending.register(credentials.keyId, path);
+            reply.status(201).header("Content-Length", "0").send();
+            return;
+        }
+
         try {
             // Derive the real type from the filename when the client sent a
             // generic one — Finder/Explorer PUT octet-stream, and the stored
@@ -369,6 +564,8 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
                 mimeTypeFor(filename, request.headers["content-type"] as string | undefined),
                 request.body as Readable,
             );
+            // Real bytes stored — the placeholder (if any) is now a real asset.
+            pending.clear(credentials.keyId, path);
             reply.status(result.created ? 201 : 204);
             if (result.etag) reply.header("ETag", `"${result.etag}"`);
             reply.send();
@@ -393,14 +590,41 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
             reply.status(423).send("Locked");
             return;
         }
-        await resolver.deleteFile(credentials, path);
+        // Staged temp dir / file / backup ref — the delete is purely in-memory
+        // (tearing down the temp dir and backup at the end of a safe save).
+        if (overlay.handles(credentials.keyId, path)) {
+            overlay.remove(credentials.keyId, path);
+            locks.release(path);
+            reply.status(204).send();
+            return;
+        }
+        // A placeholder that never received its bytes has no backing asset —
+        // dropping the registry entry is the whole delete.
+        const wasPending = pending.has(credentials.keyId, path);
+        pending.clear(credentials.keyId, path);
+        try {
+            await resolver.deleteFile(credentials, path);
+        } catch (error) {
+            if (!(wasPending && error instanceof ApiError && error.status === 404)) throw error;
+        }
         locks.release(path);
         reply.status(204).send();
     });
 
-    // ── MKCOL / COPY — structure is config-derived ───────────────────────
-    const mkcol = guarded(deps, async ({ request, reply }) => {
+    // ── MKCOL — only an atomic-save staging dir inside an asset folder ────
+    const mkcol = guarded(deps, async ({ request, reply, credentials, path }) => {
         drain(request.body);
+        const segments = path.split("/").filter((segment) => segment.length > 0);
+        const parent = segments.slice(0, -1).join("/");
+        // A client's safe-save creates a temp sub-dir (e.g. `NAME.sb-XXXX`) next
+        // to the file it replaces. Allow it only where its files map back to
+        // real assets: directly in an asset folder, or nested in an existing
+        // staging dir. Everywhere else the tree is config-derived.
+        if (segments.length > 0 && (overlay.inScope(credentials.keyId, parent) || (await resolver.isAssetFolder(credentials, parent)))) {
+            overlay.registerDir(credentials.keyId, path);
+            reply.status(201).send();
+            return;
+        }
         reply.status(403).send("Folders are defined by the herp mount configuration");
     });
 
@@ -427,6 +651,65 @@ export function registerDavRoutes(fastify: FastifyInstance, deps: IDavDependenci
         if (!locks.mayWrite(path, credentials.keyId, ifHeader) || !locks.mayWrite(destination, credentials.keyId, ifHeader)) {
             reply.status(423).send("Locked");
             return;
+        }
+
+        const srcStaged = overlay.handles(credentials.keyId, path);
+        const dstStaged = overlay.handles(credentials.keyId, destination);
+        // The original moved aside to a `<name>.sb-XXXX` backup sibling: keep the
+        // real asset in place (its bytes are rewritten by the commit that
+        // follows) and just remember the backup so its later stat/DELETE work.
+        if (!srcStaged && !dstStaged && isSafeSaveBackup(path, destination)) {
+            overlay.putRef(credentials.keyId, destination, path);
+            locks.release(path);
+            reply.status(201).send();
+            return;
+        }
+        if (srcStaged || dstStaged) {
+            try {
+                if (srcStaged && dstStaged) {
+                    // Rearranging inside the staging area — stays in memory.
+                    overlay.move(credentials.keyId, path, destination);
+                    locks.release(path);
+                    reply.status(201).send();
+                    return;
+                }
+                if (srcStaged && !dstStaged) {
+                    // COMMIT: the staged new version is moved onto its real asset
+                    // path — this is the one write that reaches herp.
+                    const staged = overlay.getFile(credentials.keyId, path);
+                    if (!staged) {
+                        // A directory or a moved-aside backup — nothing to persist.
+                        overlay.remove(credentials.keyId, path);
+                        locks.release(path);
+                        reply.status(204).send();
+                        return;
+                    }
+                    const result = await resolver.putFile(
+                        credentials,
+                        destination,
+                        mimeTypeFor(baseName(destination), staged.mimeType),
+                        Readable.from(staged.data),
+                    );
+                    overlay.remove(credentials.keyId, path);
+                    pending.clear(credentials.keyId, destination);
+                    locks.release(path);
+                    if (result.etag) reply.header("ETag", `"${result.etag}"`);
+                    reply.status(result.created ? 201 : 204).send();
+                    return;
+                }
+                // real → staging: the original is moved aside as a backup. Keep
+                // the real asset untouched (backups are discarded when the temp
+                // dir is deleted) and just remember the reference.
+                overlay.putRef(credentials.keyId, destination, path);
+                reply.status(201).send();
+                return;
+            } catch (error) {
+                if (error instanceof ApiError) {
+                    sendApiError(reply, error, { log: deps.log, notifier: deps.notifier, credentials, method: request.method, path }, { 404: 409 });
+                    return;
+                }
+                throw error;
+            }
         }
 
         try {

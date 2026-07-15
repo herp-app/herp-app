@@ -200,6 +200,18 @@ export default class WebdavResolver {
         return { node, children: children.entries, truncated: children.truncated || undefined };
     }
 
+    /** True when `path` is an asset folder (files live directly here). Used to
+     *  gate MKCOL: a client's atomic-save staging dir is only allowed where its
+     *  files would map back to real assets. */
+    public async isAssetFolder(credentials: IPrincipalCredentials, path: string): Promise<boolean> {
+        try {
+            const cursor = await this._walk(credentials, this._segments(path));
+            return cursor.kind === "assetFolder";
+        } catch {
+            return false;
+        }
+    }
+
     /**
      * `PUT` a file: an existing name replaces the Asset bytes (a Version),
      * a new name creates an Asset and links it into the folder's field.
@@ -392,6 +404,17 @@ export default class WebdavResolver {
             }
             case "record": {
                 for (const child of cursor.children) {
+                    if (nodeKindOf(child) === "static") {
+                        // A static grouping folder under a record (e.g. the
+                        // static children of a tenant folder). It is not
+                        // record-relative — it just carries the ambient tenant
+                        // down to its own entity/static children.
+                        const name = this._staticSegment(child);
+                        if (name && (name === segment || child.name === segment)) {
+                            return this._cursorFromNode(child, name, undefined, undefined, cursor.tenant);
+                        }
+                        continue;
+                    }
                     if (child.asset) {
                         const folder = this._assetFolderCursor(cursor, child);
                         if (folder.name === segment) return folder;
@@ -459,6 +482,13 @@ export default class WebdavResolver {
             case "record": {
                 const entries: Array<IWebdavEntry> = [];
                 for (const child of cursor.children) {
+                    if (nodeKindOf(child) === "static") {
+                        // Static grouping folder under a record (e.g. a tenant
+                        // folder's static children) — list it by name.
+                        const name = this._staticSegment(child);
+                        if (name) entries.push({ name, collection: true });
+                        continue;
+                    }
                     if (child.asset) {
                         entries.push(this._folderEntry(this._assetFolderCursor(cursor, child).name, cursor.record));
                         continue;

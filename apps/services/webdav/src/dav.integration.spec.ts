@@ -282,6 +282,115 @@ describe("dav end-to-end against a mocked herp API", () => {
         expect(linkUpdate?.body.printFiles).toEqual([ASSET_1, "Content__system__assets.00000000000000000000f002"]);
     });
 
+    it("accepts an empty create as a 0-byte placeholder, then stores the real bytes", async () => {
+        const dir = `/dav/Production/${ORDER_FOLDER}/${POSITION_FOLDER}/Druckdateien`;
+        const filePath = `${dir}/neu.pdf`;
+
+        // 1) Finder's first PUT is empty — herp can't store 0 bytes, so we hold
+        //    it as a placeholder and DON'T upload anything yet.
+        const create = await dav.inject({
+            method: "PUT",
+            url: encodeURI(filePath),
+            headers: { authorization: AUTH, "content-length": "0" },
+        });
+        expect(create.statusCode).toBe(201);
+        expect(state.uploads).toHaveLength(0);
+
+        // 2) The placeholder is visible as a 0-byte file — in the folder listing
+        //    and on its own stat/HEAD — so the client's post-create checks pass.
+        const listing = await dav.inject({ method: "PROPFIND", url: encodeURI(dir), headers: { authorization: AUTH, depth: "1" } });
+        expect(listing.body).toContain("<D:displayname>neu.pdf</D:displayname>");
+        expect(listing.body).toContain("<D:getcontentlength>0</D:getcontentlength>");
+
+        const stat = await dav.inject({ method: "PROPFIND", url: encodeURI(filePath), headers: { authorization: AUTH, depth: "0" } });
+        expect(stat.statusCode).toBe(207);
+        expect(stat.body).toContain("<D:getcontentlength>0</D:getcontentlength>");
+
+        const head = await dav.inject({ method: "HEAD", url: encodeURI(filePath), headers: { authorization: AUTH } });
+        expect(head.statusCode).toBe(200);
+        expect(head.headers["content-length"]).toBe("0");
+
+        // 3) The real bytes arrive — now the asset is created and linked, and
+        //    the placeholder is gone.
+        const write = await dav.inject({
+            method: "PUT",
+            url: encodeURI(filePath),
+            headers: { authorization: AUTH, "content-type": "application/pdf" },
+            payload: "REALDATA",
+        });
+        expect(write.statusCode).toBe(201);
+        expect(state.uploads[0]?.filename).toBe("neu.pdf");
+        expect(state.uploads[0]?.body).toContain("REALDATA");
+    });
+
+    it("deletes an unwritten placeholder without calling the API", async () => {
+        const dir = `/dav/Production/${ORDER_FOLDER}/${POSITION_FOLDER}/Druckdateien`;
+        const filePath = `${dir}/tmp.pdf`;
+        await dav.inject({ method: "PUT", url: encodeURI(filePath), headers: { authorization: AUTH, "content-length": "0" } });
+
+        const del = await dav.inject({ method: "DELETE", url: encodeURI(filePath), headers: { authorization: AUTH } });
+        expect(del.statusCode).toBe(204);
+        expect(state.deleted).toEqual([]); // no backing asset ever existed
+
+        const listing = await dav.inject({ method: "PROPFIND", url: encodeURI(dir), headers: { authorization: AUTH, depth: "1" } });
+        expect(listing.body).not.toContain("tmp.pdf");
+    });
+
+    it("commits a macOS sandboxed safe-save (MKCOL → PUT → move-aside → commit → cleanup)", async () => {
+        const dir = `/dav/Production/${ORDER_FOLDER}/${POSITION_FOLDER}/Druckdateien`;
+        const file = `${dir}/angebot.pdf`;
+        const tempDir = `${file}.sb-a36fad2c-9bJUcx`;
+        const tempFile = `${tempDir}/angebot.pdf`;
+        const backup = `${file}.sb-a36fad2c-vyLhKE`;
+
+        // 1) Stage the new version in a temp sub-dir (allowed: it's in an asset
+        //    folder). 2) Write the new bytes there — nothing reaches herp yet.
+        expect((await dav.inject({ method: "MKCOL", url: encodeURI(tempDir), headers: { authorization: AUTH } })).statusCode).toBe(201);
+        const stage = await dav.inject({
+            method: "PUT",
+            url: encodeURI(tempFile),
+            headers: { authorization: AUTH, "content-type": "application/pdf" },
+            payload: "EDITEDPDF",
+        });
+        expect(stage.statusCode).toBe(201);
+        expect(state.uploads).toHaveLength(0);
+        expect(state.updates).toHaveLength(0);
+
+        // The staged file serves its buffered bytes; the temp dir is listed.
+        expect((await dav.inject({ method: "GET", url: encodeURI(tempFile), headers: { authorization: AUTH } })).body).toBe("EDITEDPDF");
+        const dirList = await dav.inject({ method: "PROPFIND", url: encodeURI(dir), headers: { authorization: AUTH, depth: "1" } });
+        expect(dirList.body).toContain("angebot.pdf.sb-a36fad2c-9bJUcx");
+
+        // 3) Original is moved aside to a `.sb-…` backup sibling — this must NOT
+        //    fail the extension gate and must NOT touch the real asset.
+        const aside = await dav.inject({
+            method: "MOVE",
+            url: encodeURI(file),
+            headers: { authorization: AUTH, destination: encodeURI(backup) },
+        });
+        expect(aside.statusCode).toBe(201);
+        expect(state.updates).toHaveLength(0);
+
+        // 4) The staged new version is moved into place — the one write to herp,
+        //    a byte replace of the existing asset (not a new upload).
+        const commit = await dav.inject({
+            method: "MOVE",
+            url: encodeURI(tempFile),
+            headers: { authorization: AUTH, destination: encodeURI(file) },
+        });
+        expect([201, 204]).toContain(commit.statusCode);
+        expect(state.uploads).toHaveLength(0);
+        const replace = state.updates.find((update) => update.path.includes("/api/assets/"));
+        expect(String(replace?.body.multipart)).toContain("EDITEDPDF");
+
+        // 5) Tear down the temp dir and the backup — both in-memory only.
+        expect((await dav.inject({ method: "DELETE", url: encodeURI(backup), headers: { authorization: AUTH } })).statusCode).toBe(204);
+        expect((await dav.inject({ method: "DELETE", url: encodeURI(tempDir), headers: { authorization: AUTH } })).statusCode).toBe(204);
+        expect(state.deleted).toEqual([]); // the real asset was never deleted
+        const gone = await dav.inject({ method: "PROPFIND", url: encodeURI(dir), headers: { authorization: AUTH, depth: "1" } });
+        expect(gone.body).not.toContain(".sb-a36fad2c");
+    });
+
     it("replaces an existing file on PUT (same name)", async () => {
         const response = await dav.inject({
             method: "PUT",
@@ -1526,7 +1635,15 @@ const TENANT_MOUNT: IWebdavServiceConfig = {
             recordLabel: "{{context(record:/name)}}",
             tenantScope: true,
             children: [
-                { entity: "his__order", label: "Bestellungen", recordLabel: "{{context(record:/orderNo)}}", children: [] },
+                // A tenant folder's children are STATIC grouping folders — the
+                // entity list sits one level below, still tenant-scoped.
+                {
+                    name: "orders",
+                    label: "Bestellungen",
+                    children: [
+                        { entity: "his__order", label: "Alle", recordLabel: "{{context(record:/orderNo)}}", children: [] },
+                    ],
+                },
             ],
         },
     ],
@@ -1568,13 +1685,19 @@ describe("tenant root level (X-Tenant scoping)", () => {
         expect(response.body).toContain("<D:displayname>Globex</D:displayname>");
     });
 
+    it("lists a tenant folder's static child folders", async () => {
+        const response = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten/ACME", headers: { authorization: AUTH, depth: "1" } });
+        expect(response.statusCode).toBe(207);
+        expect(response.body).toContain("<D:displayname>Bestellungen</D:displayname>");
+    });
+
     it("scopes everything below a tenant folder to that tenant (X-Tenant header)", async () => {
-        const acme = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten/ACME/Bestellungen", headers: { authorization: AUTH, depth: "1" } });
+        const acme = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten/ACME/Bestellungen/Alle", headers: { authorization: AUTH, depth: "1" } });
         expect(acme.statusCode).toBe(207);
         expect(acme.body).toContain("A-1");
         expect(acme.body).not.toContain("G-1");
 
-        const globex = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten/Globex/Bestellungen", headers: { authorization: AUTH, depth: "1" } });
+        const globex = await dav.inject({ method: "PROPFIND", url: "/dav/Mandanten/Globex/Bestellungen/Alle", headers: { authorization: AUTH, depth: "1" } });
         expect(globex.body).toContain("G-1");
         expect(globex.body).not.toContain("A-1");
 
