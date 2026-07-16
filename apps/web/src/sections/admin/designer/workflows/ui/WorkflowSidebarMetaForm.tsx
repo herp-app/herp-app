@@ -1,8 +1,11 @@
 import type { ISchema, IValues, IWorkflow } from 'herp-types';
 import { useCallback, useMemo } from 'react';
+import { useHydrateAtoms } from 'jotai/utils';
+import { ScopeProvider } from 'jotai-scope';
 import Form from '../../../../../components/forms/Form';
 import LoadingConfiguration from '../../../../../ui/loadingIndicators/LoadingConfiguration';
 import useConfiguration from '../../../../../utils/useConfiguration';
+import { showOnlyHumanUsersAtom } from '../../../../../app/AppContext';
 import { useWorkflowDesignerActions, useWorkflowMeta, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 
 /**
@@ -22,6 +25,18 @@ const META_FIELDS: ReadonlyArray<keyof IWorkflow & string> = [
     'timeout',
     'runAs',
 ];
+
+/** Atoms scoped for the meta form subtree (stable module-level reference). */
+const SCOPED_ATOMS = [showOnlyHumanUsersAtom];
+
+/** Flips the EXISTING global human-users-only lever inside this scope only:
+ *  a workflow's runAs identity is typically a service account, so its user
+ *  picker must offer non-human users too. No parallel mechanism — the same
+ *  atom that will later back the app-wide setting. */
+function ShowAllUsersScope({ children }: { children: React.ReactNode }) {
+    useHydrateAtoms([[showOnlyHumanUsersAtom, false]]);
+    return <>{children}</>;
+}
 
 export default function WorkflowSidebarMetaForm() {
     const meta = useWorkflowMeta();
@@ -65,13 +80,18 @@ export default function WorkflowSidebarMetaForm() {
         return <LoadingConfiguration />;
     }
 
-    return <Form
-        hid={'workflowConfigurationEdit'}
-        name="workflowConfigurationEdit"
-        schema={filteredSchema}
-        values={values}
-        onChange={handleChange}
-        publishContext={false}
-        resetSignal={restoreVersion}
-    />;
+    return <ScopeProvider atoms={SCOPED_ATOMS}>
+        <ShowAllUsersScope>
+            <Form
+                showSaveButton={false}
+                hid={'workflowConfigurationEdit'}
+                name="workflowConfigurationEdit"
+                schema={filteredSchema}
+                values={values}
+                onChange={handleChange}
+                publishContext={false}
+                resetSignal={restoreVersion}
+            />
+        </ShowAllUsersScope>
+    </ScopeProvider>;
 }

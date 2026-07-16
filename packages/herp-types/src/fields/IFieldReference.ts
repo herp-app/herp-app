@@ -1,7 +1,7 @@
 import type { IField, IFieldOptions } from "../IFields.js";
 
 export interface IFieldReferenceOptions extends IFieldOptions {
-    
+
 }
 
 

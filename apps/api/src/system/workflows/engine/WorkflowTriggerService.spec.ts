@@ -24,6 +24,13 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
 
     beforeAll(async () => {
         test.addConfiguration(bundle);
+        // The entity-binding write gate verifies contentEvent entity names —
+        // the "orders" entity the triggers below listen on has to exist.
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "orders",
+        });
         await test.enableMongoAdapter();
         await test.beforeAll();
         NodeTypeService.getInstance().clear();

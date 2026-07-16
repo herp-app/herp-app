@@ -196,6 +196,7 @@ export default function WorkflowConditionsEditor({ node }: { node: Node<Workflow
                 <T>These conditions use operators or keys the visual builder cannot represent — edit the raw value so nothing gets lost.</T>
             </Typography>
             <Form
+                showSaveButton={false}
                 hid={'workflowNodeConditionsRawEdit'}
                 key={`conditions-raw-${node.id}`}
                 name="workflowNodeConditionsRawEdit"

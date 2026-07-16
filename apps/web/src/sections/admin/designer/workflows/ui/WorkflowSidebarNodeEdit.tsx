@@ -1,5 +1,6 @@
 import type { Node } from 'reactflow';
 import type { IDataInputScope, IFieldKeyValue, ISchema, IValues } from 'herp-types';
+import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo } from 'react';
 import { Button, Typography } from '@mui/material';
@@ -11,12 +12,27 @@ import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 import { workflowNodeEditContracts } from '../workflowContracts';
 import WorkflowConditionsEditor from './WorkflowConditionsEditor';
+import { WorkflowBundleNameAutocomplete, WorkflowEntityNameAutocomplete } from './WorkflowEntityBindingWidgets';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /** Pill picker scope for node inputs: workflow context, dates, current user. */
 const NODE_INPUT_SCOPE: IDataInputScope = {
     pillTypes: ['context', 'date', 'user'],
+};
+
+/**
+ * Bundle/entity NAME autocompletes for the node CONFIG form — covers the
+ * Create/Update/Delete/Fetch data nodes and the contentEvent/scheduledQuery
+ * triggers (their config schemas all use root-level `bundle`/`entity` keys).
+ * Module-level constant: new component identities per render would remount
+ * the widgets (see the memoisation note in WidgetConfigurator).
+ */
+const CONFIG_FORM_OVERRIDES: IFormOverrides = {
+    componentByPath: [
+        [/^bundle$/, WorkflowBundleNameAutocomplete],
+        [/^entity$/, WorkflowEntityNameAutocomplete],
+    ],
 };
 
 /** Hard-coded schema for the freeform key/value inputs editor. */
@@ -134,12 +150,14 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
         {hasConfigSchema && <LayoutFieldset label="Configuration" _hid={'configuration'}>
             <Form
+                showSaveButton={false}
                 hid={'workflowNodeConfigurationEdit'}
                 key={`config-${node.id}`}
                 name="workflowNodeConfigurationEdit"
                 schema={genericConfigSchema}
                 values={{ _hid: '', ...node.data.config }}
                 onChange={handleConfigChange}
+                overrides={CONFIG_FORM_OVERRIDES}
                 publishContext={false}
                 resetSignal={restoreVersion}
                 configuration={{
@@ -157,6 +175,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
         {descriptor.freeformInputs && <LayoutFieldset label="Inputs" _hid={'inputs'}>
             <Form
+                showSaveButton={false}
                 hid={'workflowNodeInputsEdit'}
                 key={`inputs-${node.id}`}
                 name="workflowNodeInputsEdit"
@@ -174,6 +193,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
         {!descriptor.freeformInputs && hasInputSchema && <LayoutFieldset label="Inputs" _hid={'inputs'}>
             <Form
+                showSaveButton={false}
                 hid={'workflowNodeInputsEdit'}
                 key={`inputs-${node.id}`}
                 name="workflowNodeInputsEdit"

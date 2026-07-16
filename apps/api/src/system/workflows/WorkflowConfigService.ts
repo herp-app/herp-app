@@ -10,6 +10,7 @@ import SchemaService from "../schemas/SchemaService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
+import EntityService from "../entities/EntityService.js";
 // Deferred use only (called inside create/update/delete) — the import cycle
 // WorkflowTriggerService → WorkflowConfigService is safe at evaluation time.
 import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
@@ -98,6 +99,7 @@ class WorkflowConfigService {
         this._validateContainerGraph(newWorkflow);
         this._validateManualTriggers(newWorkflow);
         this._validateNodeConditions(newWorkflow);
+        this._validateEntityBindings(newWorkflow);
 
         this._workflows.push(newWorkflow);
         const values = newWorkflow.values;
@@ -130,6 +132,7 @@ class WorkflowConfigService {
         this._validateContainerGraph(updated);
         this._validateManualTriggers(updated);
         this._validateNodeConditions(updated);
+        this._validateEntityBindings(updated);
         this._workflows[index] = updated;
         const values = this._workflows[index].values;
         const bundleName = this._getBundleName(values.bundle.toString());
@@ -264,6 +267,51 @@ class WorkflowConfigService {
                         reject(node.id, `conditions in case "${String(item.branch)}"`);
                     }
                 }
+            }
+        }
+    }
+
+    /**
+     * Entity-binding gate: nodes referencing content by bundle/entity NAME
+     * (data nodes, contentEvent/scheduledQuery triggers) must point at
+     * bundles/entities that actually exist — reject BEFORE persisting so a
+     * typo surfaces at save time instead of as a runtime node failure.
+     * Values containing `{{` are expressions resolved at runtime and are
+     * skipped; empty/missing values are allowed (other gates own those).
+     */
+    private _validateEntityBindings(workflow: Workflow): void {
+        const boundNodeTypes = new Set([
+            "workflow/data/create",
+            "workflow/data/update",
+            "workflow/data/delete",
+            "workflow/data/fetch",
+            "workflow/trigger/contentEvent",
+            "workflow/trigger/scheduledQuery",
+        ]);
+        // Only non-empty plain strings WITHOUT an expression are checkable
+        // at design time.
+        const checkable = (value: unknown): value is string =>
+            typeof value === "string" && value.length > 0 && !value.includes("{{");
+
+        for (const node of workflow.nodes) {
+            if (!boundNodeTypes.has(node.nodeType)) continue;
+            const config = (node.config ?? {}) as { bundle?: unknown; entity?: unknown };
+            const bundle = checkable(config.bundle) ? config.bundle : undefined;
+            const entity = checkable(config.entity) ? config.entity : undefined;
+
+            if (bundle !== undefined && !BundleService.getInstance().getBundleByName(bundle)) {
+                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown bundle "${bundle}"`);
+            }
+            if (entity === undefined) continue;
+            if (bundle !== undefined) {
+                if (!EntityService.getInstance().getEntityByName(bundle, entity)) {
+                    throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown entity `
+                        + `"${entity}" in bundle "${bundle}"`);
+                }
+            } else if (!EntityService.getInstance().getEntities().data.some(e => e.name === entity)) {
+                // contentEvent allows an entity without a bundle — it still
+                // has to exist somewhere.
+                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown entity "${entity}"`);
             }
         }
     }

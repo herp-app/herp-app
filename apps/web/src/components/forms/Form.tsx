@@ -25,6 +25,9 @@ type Props = {
     values?: IValues;
     onSubmit?: FormActionSubmit;
     onChange?: FormActionChange;
+    /** false hides the built-in Save button — for hosts that persist through
+     *  onChange (e.g. designer sidebars). Default: shown. */
+    showSaveButton?: boolean;
     actionRef?: React.Ref<FormActionRef>;
     closeRef?: React.Ref<FormCloseRef>;
     collaborationId?: string;
@@ -50,7 +53,7 @@ type Props = {
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -101,7 +104,7 @@ export default function Form(props: Props) {
                 <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
             </FormCollaborationEditorsWrapper>}
             <FieldsLayer schema={schema} overrides={overrides} />
-            <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} />
+            <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
         </SharedDocumentVersionProvider>
     </FormProvider>
 }

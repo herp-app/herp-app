@@ -7,6 +7,7 @@ import FieldService from "../fields/FieldService.js";
 import FieldBoolean from "../fields/fields/FieldBoolean.js";
 import FieldNumber from "../fields/fields/FieldNumber.js";
 import FieldString from "../fields/fields/FieldString.js";
+import FieldReference from "../fields/fields/FieldReference.js";
 import FieldDocument from "../fields/fields/FieldDocument.js";
 import FieldMultiple from "../fields/fields/FieldMultiple.js";
 import { getFieldInstance } from "../fields/fields/index.js";
@@ -93,14 +94,20 @@ export default class WorkflowSchema extends Schema {
             options: { min: 1 },
         }));
 
-        this.setField("runAs", new FieldString({
+        // Reference to a user content — the web auto-renders the user picker
+        // for Content__system__users and stores the hid string; the engine
+        // keeps consuming the hid unchanged.
+        this.setField("runAs", new FieldReference({
             type: "field",
             bundle: BUNDLE,
-            fieldType: "string",
+            fieldType: "reference",
             name: "runAs",
             label: "Run as",
             description: "User hid the jobs run as; absent = the triggering user",
             optional: true,
+            reference: {
+                type: "Content__system__users",
+            },
         }));
 
         this.setField("nodes", new FieldMultiple({

@@ -14,6 +14,12 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
 
     beforeAll(async () => {
         test.addConfiguration(bundle);
+        // Known entity for the entity-binding gate tests below.
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "orders",
+        });
         await test.beforeAll();
         // The container-graph gate asks the registry which node types are
         // triggers — register the core types like the bootstrap does.
@@ -265,6 +271,54 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
             ] as IWorkflowNode[],
             edges: [],
         } as IWorkflow, "test")).resolves.toBeDefined();
+    });
+
+    it("gates entity bindings: unknown bundle/entity reject, valid/expression/empty pass", async () => {
+        const service = WorkflowConfigService.getInstance();
+        const base = {
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            label: "Entity bindings",
+        };
+        const flow = (name: string, config: Record<string, unknown>, nodeType = "workflow/data/fetch") => ({
+            ...base,
+            name,
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "n1", nodeType, config, inputs: { v: 1 } },
+            ] as IWorkflowNode[],
+            edges: [{ from: "start", to: "n1" }],
+        } as unknown as IWorkflow);
+
+        // Valid bundle + entity pass.
+        await expect(service.createWorkflow(flow("bindingsvalid", { bundle: "wf", entity: "orders" }), "test"))
+            .resolves.toBeDefined();
+
+        // Unknown entity in an existing bundle is rejected.
+        await expect(service.createWorkflow(flow("bindingsbadentity", { bundle: "wf", entity: "ghosts" }), "test"))
+            .rejects.toThrow('node "n1" references the unknown entity "ghosts" in bundle "wf"');
+
+        // Unknown bundle is rejected.
+        await expect(service.createWorkflow(flow("bindingsbadbundle", { bundle: "nope", entity: "orders" }), "test"))
+            .rejects.toThrow('node "n1" references the unknown bundle "nope"');
+
+        // Entity without bundle (contentEvent) must exist in at least one bundle.
+        await expect(service.createWorkflow(
+            flow("bindingseventknown", { entity: "orders", actions: ["create"] }, "workflow/trigger/contentEvent"), "test",
+        )).resolves.toBeDefined();
+        await expect(service.createWorkflow(
+            flow("bindingseventghost", { entity: "ghosts", actions: ["create"] }, "workflow/trigger/contentEvent"), "test",
+        )).rejects.toThrow('node "n1" references the unknown entity "ghosts"');
+
+        // {{...}} expressions resolve at runtime and are skipped.
+        await expect(service.createWorkflow(
+            flow("bindingsexpression", { bundle: "{{context(trigger:bundle)}}", entity: "{{context(trigger:entity)}}" }), "test",
+        )).resolves.toBeDefined();
+
+        // Empty values are allowed (other gates / runtime own those).
+        await expect(service.createWorkflow(flow("bindingsempty", { bundle: "", entity: "" }), "test"))
+            .resolves.toBeDefined();
     });
 
     it("updateWorkflow rejects nodes that would not survive the create-mode rebuild at boot", async () => {
