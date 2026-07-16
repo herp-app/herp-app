@@ -434,11 +434,24 @@ export const WORKFLOW_PLACEHOLDER_NODE_TYPE = 'workflowPlaceholder';
 export const PLACEHOLDER_TRIGGER_ID = 'placeholder:trigger';
 export const PLACEHOLDER_ACTION_ID = 'placeholder:action';
 
+/** The edge-drop ghost node (drop a connection onto empty canvas). */
+export const WORKFLOW_GHOST_NODE_TYPE = 'workflowGhost';
+export const GHOST_NODE_ID = 'placeholder:ghost';
+export const GHOST_EDGE_ID = 'placeholder:ghost-edge';
+
 /** The placeholder kind behind a canvas node id, undefined for real nodes. */
 export function placeholderKindOf(id: string | undefined): 'trigger' | 'action' | undefined {
     if (id === PLACEHOLDER_TRIGGER_ID) return 'trigger';
     if (id === PLACEHOLDER_ACTION_ID) return 'action';
     return undefined;
+}
+
+/** True for every render-time overlay node id (empty-state placeholders,
+ *  edge-drop ghost). Overlay nodes are never in the designer store — their
+ *  ReactFlow changes must never cause store writes (see
+ *  nodeChangesActionAtom). */
+export function isOverlayNodeId(id: string | undefined): boolean {
+    return id !== undefined && id.startsWith('placeholder:');
 }
 
 /** Horizontal gap between a (real or hinted) trigger and the action hint. */
@@ -498,7 +511,10 @@ export function derivePlaceholders(
             // trigger exposes a single id-less handle.
             sourceHandle: trigger ? branchesOf(trigger)[0] : undefined,
             target: PLACEHOLDER_ACTION_ID,
-            type: 'smoothstep',
+            // Built-in bezier (NOT 'default' — that is remapped to the
+            // gradient EdgeLine, which reads node descriptors overlays
+            // don't have) so the hint curves like the real edges.
+            type: 'simplebezier',
             animated: true,
             deletable: false,
             focusable: false,

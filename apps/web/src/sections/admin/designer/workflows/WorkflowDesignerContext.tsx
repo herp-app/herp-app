@@ -12,6 +12,7 @@ import {
     GROUP_DEFAULT_HEIGHT,
     GROUP_DEFAULT_WIDTH,
     WORKFLOW_GROUP_NODE_TYPE,
+    isOverlayNodeId,
     isValidConnection,
     nextNodeId,
     nextNodePosition,
@@ -121,17 +122,18 @@ function readSnapshot(get: Getter, instanceId: string): WorkflowDesignerState {
 const nodeChangesActionAtom = atom(
     null,
     (get, set, p: { instanceId: string; changes: NodeChange[] }): ActionResult | null => {
-        // Placeholder overlay nodes are NOT in the store. Their measurement
-        // changes (dimensions/position) must be dropped BEFORE any store
-        // write: writing an (identical) array would re-derive fresh overlay
-        // node objects, ReactFlow would re-measure them and emit the same
-        // changes again — an infinite loop. Only their select changes count,
-        // and only toward the selection atom.
+        // Overlay nodes (empty-state placeholders, edge-drop ghost) are NOT
+        // in the store. Their measurement changes (dimensions/position) must
+        // be dropped BEFORE any store write: writing an (identical) array
+        // would re-derive fresh overlay node objects, ReactFlow would
+        // re-measure them and emit the same changes again — an infinite
+        // loop. Only placeholder select changes count, and only toward the
+        // selection atom.
         const placeholderSelect = p.changes.find(
             (c) => c.type === 'select' && c.selected && placeholderKindOf(c.id) !== undefined,
         );
         const storeChanges = p.changes.filter(
-            (c) => !('id' in c) || placeholderKindOf(c.id) === undefined,
+            (c) => !('id' in c) || !isOverlayNodeId(c.id),
         );
 
         if (storeChanges.length === 0) {
@@ -217,6 +219,9 @@ const addNodeActionAtom = atom(
         descriptor: INodeTypeDescriptor;
         position?: { x: number; y: number };
         connectFrom?: { nodeId: string; branch: string };
+        /** Create directly inside a loop container (position is
+         *  container-relative then). Containers and triggers never nest. */
+        parentId?: string;
     }): ActionResult | null => {
         const prev = readSnapshot(get, p.instanceId);
         const node: Node<WorkflowNodeData> = {
@@ -227,6 +232,11 @@ const addNodeActionAtom = atom(
         };
         if (node.type === WORKFLOW_GROUP_NODE_TYPE) {
             node.style = { width: GROUP_DEFAULT_WIDTH, height: GROUP_DEFAULT_HEIGHT };
+        }
+        if (p.parentId && !p.descriptor.trigger && p.descriptor.container !== true
+            && prev.nodes.some((n) => n.id === p.parentId && n.type === WORKFLOW_GROUP_NODE_TYPE)) {
+            node.parentNode = p.parentId;
+            node.extent = 'parent';
         }
         set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: [...prev.nodes, node] });
         // Triggers never take an inbound edge; a vanished source is ignored.
@@ -441,11 +451,13 @@ export interface WorkflowDesignerActions {
     connect: (connection: Connection) => void;
     addNode: (descriptor: INodeTypeDescriptor) => void;
     /** Place a node at an exact position, optionally wired from an existing
-     *  node's branch (placeholder, edge-drop ghost and palette-DnD flows). */
+     *  node's branch and/or inside a loop container (placeholder, edge-drop
+     *  ghost and palette-DnD flows). */
     addNodePlaced: (
         descriptor: INodeTypeDescriptor,
         position: { x: number; y: number },
         connectFrom?: { nodeId: string; branch: string },
+        parentId?: string,
     ) => void;
     setNodeConfig: (nodeId: string, config: Record<string, unknown>) => void;
     setNodeInputs: (nodeId: string, inputs: Record<string, unknown>) => void;
@@ -522,9 +534,9 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
                 if (!instanceId) return;
                 push(doAddNode({ instanceId, descriptor }), 'Add node');
             },
-            addNodePlaced: (descriptor, position, connectFrom) => {
+            addNodePlaced: (descriptor, position, connectFrom, parentId) => {
                 if (!instanceId) return;
-                push(doAddNode({ instanceId, descriptor, position, connectFrom }), 'Add node');
+                push(doAddNode({ instanceId, descriptor, position, connectFrom, parentId }), 'Add node');
             },
             setNodeConfig: (nodeId, config) => {
                 if (!instanceId) return;

@@ -1,7 +1,8 @@
-import type { Connection, Node, NodeDragHandler, OnConnect, OnEdgesChange, OnNodesChange } from 'reactflow';
+import type { Connection, ConnectionLineComponentProps, Edge, Node, NodeDragHandler, OnConnect, OnConnectEnd, OnEdgesChange, OnNodesChange } from 'reactflow';
 import type { IListResponse, IWorkflow } from 'herp-types';
-import type { INodeTypeDescriptor, WorkflowNodeData } from './workflowTypes';
-import { useCallback, useMemo, useState } from 'react';
+import type { INodeTypeDescriptor, WorkflowGhostData, WorkflowNodeData } from './workflowTypes';
+import type { ConnectionDropState } from './ui/ConnectionLine';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, styled } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
 import ReactFlow, { Background, Controls } from 'reactflow';
@@ -29,10 +30,22 @@ import {
     useWorkflowSelectedNodeId,
     useWorkflowTraceJobId,
 } from './WorkflowDesignerContext';
-import { derivePlaceholders, extractWorkflowMeta, findContainerDrop, isValidConnection, toReactFlow } from './workflowMapping';
+import {
+    DEFAULT_BRANCH,
+    GHOST_EDGE_ID,
+    GHOST_NODE_ID,
+    GROUP_CHILD_MIN_X,
+    GROUP_CHILD_MIN_Y,
+    WORKFLOW_GHOST_NODE_TYPE,
+    derivePlaceholders,
+    extractWorkflowMeta,
+    findContainerDrop,
+    isValidConnection,
+    toReactFlow,
+} from './workflowMapping';
 import { nodeRegistry } from './nodes/NodeRegistry';
 import EdgeLine from './ui/EdgeLine';
-import ConnectionLine from './ui/ConnectionLine';
+import ConnectionLine, { IDLE_DROP_STATE } from './ui/ConnectionLine';
 import WorkflowDesignerSidebar from './WorkflowDesignerSidebar';
 import WorkflowContextPublisher from './WorkflowContextPublisher';
 import WorkflowSync from './WorkflowSync';
@@ -140,17 +153,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         () => (traceMode ? { nodes: [], edges: [] } : derivePlaceholders(nodes)),
         [nodes, traceMode],
     );
-    const displayNodes: Node[] = useMemo(
-        () => (placeholders.nodes.length === 0
-            ? nodes
-            : [...nodes, ...placeholders.nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId }))]),
-        [nodes, placeholders, selectedNodeId],
-    );
     const onPaneClick = useCallback(() => actions.selectPlaceholder(undefined), [actions]);
-    const displayEdges = useMemo(
-        () => (placeholders.edges.length === 0 ? edges : [...edges, ...placeholders.edges]),
-        [edges, placeholders],
-    );
 
     const onNodesChange: OnNodesChange = useCallback(
         (changes) => actions.applyNodeChanges(changes),
@@ -168,6 +171,113 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         (connection: Connection) => isValidConnection(connection, nodes, edges).valid,
         [nodes, edges],
     );
+
+    // ── Edge-drop ghost ──────────────────────────────────────────────
+    // Resting a dragged connection over empty canvas arms the drop (the
+    // ConnectionLine shows the hint and reports through this ref); releasing
+    // spawns a pending ghost node with the node picker. Picking materializes
+    // node + edge in ONE history entry; closing the picker discards it.
+    const dropStateRef = useRef<ConnectionDropState>(IDLE_DROP_STATE);
+    const connectionLineComponent = useCallback(
+        (props: ConnectionLineComponentProps) => (
+            <ConnectionLine {...props} onDropStateChange={(state) => { dropStateRef.current = state; }} />
+        ),
+        [],
+    );
+    const [pendingGhost, setPendingGhost] = useState<{
+        position: { x: number; y: number };
+        fromNodeId: string;
+        fromBranch: string;
+    } | undefined>(undefined);
+
+    const onConnectEnd: OnConnectEnd = useCallback(() => {
+        const state = dropStateRef.current;
+        dropStateRef.current = IDLE_DROP_STATE;
+        if (traceMode || !state.wouldSpawn || !state.fromNodeId) return;
+        setPendingGhost({
+            position: { x: state.x, y: state.y },
+            fromNodeId: state.fromNodeId,
+            fromBranch: state.fromBranch ?? DEFAULT_BRANCH,
+        });
+    }, [traceMode]);
+
+    const cancelGhost = useCallback(() => setPendingGhost(undefined), []);
+    const materializeGhost = useCallback((descriptor: INodeTypeDescriptor) => {
+        if (!pendingGhost) return;
+        // A source inside a loop container forces the new node into the same
+        // container (a cross-level edge would be rejected) — position becomes
+        // container-relative and keeps clear of the label row.
+        const fromNode = nodes.find((n) => n.id === pendingGhost.fromNodeId);
+        const container = fromNode?.parentNode
+            ? nodes.find((n) => n.id === fromNode.parentNode)
+            : undefined;
+        const position = container
+            ? {
+                x: Math.max(GROUP_CHILD_MIN_X, pendingGhost.position.x - container.position.x),
+                y: Math.max(GROUP_CHILD_MIN_Y, pendingGhost.position.y - container.position.y),
+            }
+            : pendingGhost.position;
+        actions.addNodePlaced(
+            descriptor,
+            position,
+            { nodeId: pendingGhost.fromNodeId, branch: pendingGhost.fromBranch },
+            container?.id,
+        );
+        setPendingGhost(undefined);
+    }, [actions, nodes, pendingGhost]);
+
+    // Types the ghost may become: no triggers (they never take an inbound
+    // edge); no containers inside a container (no nesting).
+    const ghostFilter = useCallback((descriptor: INodeTypeDescriptor) => {
+        if (descriptor.trigger) return false;
+        const fromNode = nodes.find((n) => n.id === pendingGhost?.fromNodeId);
+        if (fromNode?.parentNode && descriptor.container === true) return false;
+        return true;
+    }, [nodes, pendingGhost]);
+
+    const ghost = useMemo((): { nodes: Node<WorkflowGhostData>[]; edges: Edge[] } => {
+        if (!pendingGhost || traceMode) return { nodes: [], edges: [] };
+        return {
+            nodes: [{
+                id: GHOST_NODE_ID,
+                type: WORKFLOW_GHOST_NODE_TYPE,
+                position: pendingGhost.position,
+                draggable: false,
+                selectable: true,
+                connectable: false,
+                deletable: false,
+                style: { width: 200 },
+                data: { filter: ghostFilter, onPick: materializeGhost, onCancel: cancelGhost },
+            }],
+            edges: [{
+                id: GHOST_EDGE_ID,
+                source: pendingGhost.fromNodeId,
+                sourceHandle: pendingGhost.fromBranch,
+                target: GHOST_NODE_ID,
+                // Built-in bezier — same reasoning as the placeholder edge.
+                type: 'simplebezier',
+                animated: true,
+                deletable: false,
+                focusable: false,
+                style: { opacity: 0.5, pointerEvents: 'none' },
+            }],
+        };
+    }, [pendingGhost, traceMode, ghostFilter, materializeGhost, cancelGhost]);
+
+    // The canvas renders store nodes/edges plus the overlays (empty-state
+    // placeholders, edge-drop ghost).
+    const displayNodes: Node[] = useMemo(() => {
+        if (placeholders.nodes.length === 0 && ghost.nodes.length === 0) return nodes;
+        return [
+            ...nodes,
+            ...placeholders.nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId })),
+            ...ghost.nodes,
+        ];
+    }, [nodes, placeholders, ghost, selectedNodeId]);
+    const displayEdges = useMemo(() => {
+        if (placeholders.edges.length === 0 && ghost.edges.length === 0) return edges;
+        return [...edges, ...placeholders.edges, ...ghost.edges];
+    }, [edges, placeholders, ghost]);
 
     // Drop-into-container (chosen v1 variant): dropping a node with its
     // center inside a loop container's box reparents it (position becomes
@@ -215,11 +325,12 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                     onEdgesChange={onEdgesChange}
                     onConnect={onConnect}
                     onNodeDragStop={traceMode ? undefined : onNodeDragStop}
+                    onConnectEnd={onConnectEnd}
                     onPaneClick={onPaneClick}
                     isValidConnection={checkConnection}
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}
-                    connectionLineComponent={ConnectionLine}
+                    connectionLineComponent={connectionLineComponent}
                     nodesDraggable={!traceMode}
                     nodesConnectable={!traceMode}
                     edgesUpdatable={!traceMode}

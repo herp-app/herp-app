@@ -49,6 +49,16 @@ export interface WorkflowPlaceholderData {
     kind: 'trigger' | 'action';
 }
 
+/** The `data` payload of the edge-drop ghost node (dropping a connection
+ *  onto empty canvas): pick materializes the node wired to the dragged
+ *  branch, cancel discards the ghost. Render-time overlay like the
+ *  placeholders — the callbacks live only in memory. */
+export interface WorkflowGhostData {
+    filter: (descriptor: INodeTypeDescriptor) => boolean;
+    onPick: (descriptor: INodeTypeDescriptor) => void;
+    onCancel: () => void;
+}
+
 /** The designer state snapshot pushed to / restored from history. */
 export interface WorkflowDesignerState {
     nodes: Node<WorkflowNodeData>[];
