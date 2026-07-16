@@ -434,6 +434,9 @@ export const WORKFLOW_PLACEHOLDER_NODE_TYPE = 'workflowPlaceholder';
 export const PLACEHOLDER_TRIGGER_ID = 'placeholder:trigger';
 export const PLACEHOLDER_ACTION_ID = 'placeholder:action';
 
+/** dataTransfer MIME key carrying a node type id during palette drag & drop. */
+export const NODE_DRAG_MIME = 'application/x-herp-workflow-nodetype';
+
 /** The edge-drop ghost node (drop a connection onto empty canvas). */
 export const WORKFLOW_GHOST_NODE_TYPE = 'workflowGhost';
 export const GHOST_NODE_ID = 'placeholder:ghost';

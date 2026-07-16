@@ -1,12 +1,13 @@
 import type { NodeProps } from 'reactflow';
-import type { WorkflowPlaceholderData } from '../workflowTypes';
-import { useMemo, useState } from 'react';
+import type { INodeTypeDescriptor, WorkflowPlaceholderData } from '../workflowTypes';
+import { useCallback, useMemo, useState } from 'react';
 import { Box, Icon, Popover, Typography, styled } from '@mui/material';
 import { Position } from 'reactflow';
 import T from '../../../../../components/translation/Translation';
+import { useWorkflowDesignerActions, useWorkflowNodes } from '../WorkflowDesignerContext';
 import { NodeDisplayHandle } from '../ui/NodeDisplay';
 import NodeSelector from '../ui/NodeSelector';
-import { placeholderDescriptorFilter, usePlaceholderPick } from '../ui/WorkflowSidebarPlaceholderPicker';
+import { PLACEHOLDER_ACTION_ID, PLACEHOLDER_TRIGGER_ID, branchesOf, derivePlaceholders } from '../workflowMapping';
 
 const DashedBox = styled(Box, {
     shouldForwardProp: (prop) => prop !== 'active',
@@ -26,23 +27,45 @@ const DashedBox = styled(Box, {
 }));
 
 /**
- * Empty-state hint node ("Add trigger" / "Add action"): dashed outline.
- * Clicking opens the in-place picker popover AND selects the placeholder
- * (via the regular ReactFlow selection path), so the sidebar shows the
- * fitting picker as well — both routes share usePlaceholderPick.
- * Placeholders are a render-time overlay (derivePlaceholders); they carry
- * no designer state and never cause store writes.
+ * Empty-state hint node ("Add trigger" / "Add action"): dashed outline,
+ * click opens ONLY the in-place picker popover — the sidebar stays out of
+ * it. Picking materializes the real node at the hint's position (the
+ * action hint wires it to the existing trigger) and the new node is
+ * selected right away, so its settings open in the sidebar. Placeholders
+ * are a render-time overlay (derivePlaceholders); they carry no designer
+ * state and never cause store writes.
  */
-export default function WorkflowPlaceholderNode({ data, selected }: NodeProps<WorkflowPlaceholderData>) {
+export default function WorkflowPlaceholderNode({ data }: NodeProps<WorkflowPlaceholderData>) {
     const [anchor, setAnchor] = useState<HTMLElement | null>(null);
-    const { pick } = usePlaceholderPick(data.kind);
-    const filter = useMemo(() => placeholderDescriptorFilter(data.kind), [data.kind]);
+    const nodes = useWorkflowNodes();
+    const { addNodePlaced } = useWorkflowDesignerActions();
     const isTrigger = data.kind === 'trigger';
+
+    const filter = useCallback(
+        (descriptor: INodeTypeDescriptor) => (isTrigger ? descriptor.trigger === true : descriptor.trigger !== true),
+        [isTrigger],
+    );
+
+    // Same derivation the canvas overlay uses — the created node lands
+    // exactly where the hint is shown.
+    const placeholder = useMemo(() => {
+        const id = isTrigger ? PLACEHOLDER_TRIGGER_ID : PLACEHOLDER_ACTION_ID;
+        return derivePlaceholders(nodes).nodes.find((node) => node.id === id);
+    }, [nodes, isTrigger]);
+
+    const pick = useCallback((descriptor: INodeTypeDescriptor) => {
+        setAnchor(null);
+        if (!placeholder) return;
+        const trigger = isTrigger ? undefined : nodes.find((node) => node.data.descriptor.trigger === true);
+        addNodePlaced(descriptor, placeholder.position, trigger
+            ? { nodeId: trigger.id, branch: branchesOf(trigger)[0] }
+            : undefined);
+    }, [addNodePlaced, isTrigger, nodes, placeholder]);
 
     return (
         <>
             {!isTrigger && <NodeDisplayHandle type="target" position={Position.Left} />}
-            <DashedBox active={selected} onClick={(event) => setAnchor(event.currentTarget)}>
+            <DashedBox active={anchor !== null} onClick={(event) => setAnchor(event.currentTarget)}>
                 <Icon>add</Icon>
                 <Typography>
                     <T>{isTrigger ? 'Add trigger' : 'Add action'}</T>
@@ -57,13 +80,7 @@ export default function WorkflowPlaceholderNode({ data, selected }: NodeProps<Wo
                 transformOrigin={{ vertical: 'center', horizontal: 'left' }}
                 className="nowheel nodrag"
             >
-                <NodeSelector
-                    filter={filter}
-                    onSelect={(descriptor) => {
-                        setAnchor(null);
-                        pick(descriptor);
-                    }}
-                />
+                <NodeSelector filter={filter} onSelect={pick} />
             </Popover>
         </>
     );

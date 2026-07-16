@@ -7,6 +7,7 @@ import useConfiguration from '../../../../../utils/useConfiguration';
 import { capitalizeFirstLetter } from '../../../../../utils/helper';
 import { useWorkflowDesignerActions } from '../WorkflowDesignerContext';
 import { WorkflowNodePreview } from '../nodes/WorkflowNode';
+import { NODE_DRAG_MIME } from '../workflowMapping';
 
 /** Palette group order (mirrors the execution mental model). */
 const GROUP_ORDER: NodeTypeGroup[] = ['trigger', 'data', 'logic', 'calculation', 'service', 'utility'];
@@ -67,7 +68,18 @@ export default function NodeSelector({ filter, onSelect }: NodeSelectorProps) {
             {grouped.map(([group, descriptors]) => (<React.Fragment key={group}>
                 <ListSubheader>{capitalizeFirstLetter(group)}</ListSubheader>
                 {descriptors.map((descriptor) => (
-                    <ListItemButton key={descriptor.id} onClick={() => select(descriptor)}>
+                    <ListItemButton
+                        key={descriptor.id}
+                        onClick={() => select(descriptor)}
+                        // Palette entries (default select mode) can also be
+                        // dragged onto the canvas; picker popovers stay
+                        // click-only.
+                        draggable={onSelect === undefined}
+                        onDragStart={(event) => {
+                            event.dataTransfer.setData(NODE_DRAG_MIME, descriptor.id);
+                            event.dataTransfer.effectAllowed = 'move';
+                        }}
+                    >
                         <Tooltip
                             placement="right"
                             title={

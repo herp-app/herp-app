@@ -1,4 +1,4 @@
-import type { Connection, ConnectionLineComponentProps, Edge, Node, NodeDragHandler, OnConnect, OnConnectEnd, OnEdgesChange, OnNodesChange } from 'reactflow';
+import type { Connection, ConnectionLineComponentProps, Edge, Node, NodeDragHandler, OnConnect, OnConnectEnd, OnEdgesChange, OnNodesChange, ReactFlowInstance } from 'reactflow';
 import type { IListResponse, IWorkflow } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowGhostData, WorkflowNodeData } from './workflowTypes';
 import type { ConnectionDropState } from './ui/ConnectionLine';
@@ -27,7 +27,6 @@ import {
     useWorkflowEdges,
     useWorkflowMeta,
     useWorkflowNodes,
-    useWorkflowSelectedNodeId,
     useWorkflowTraceJobId,
 } from './WorkflowDesignerContext';
 import {
@@ -36,6 +35,7 @@ import {
     GHOST_NODE_ID,
     GROUP_CHILD_MIN_X,
     GROUP_CHILD_MIN_Y,
+    NODE_DRAG_MIME,
     WORKFLOW_GHOST_NODE_TYPE,
     derivePlaceholders,
     extractWorkflowMeta,
@@ -145,15 +145,12 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
 
     // Empty-state hints ("Add trigger" / "Add action"): a render-time overlay
     // appended to the canvas arrays only — never in the store, the history or
-    // the saved workflow. Clicking one selects its id (the sidebar shows the
-    // fitting picker); other ReactFlow changes targeting placeholder ids fall
-    // through applyNodeChanges as unknown-id no-ops.
-    const selectedNodeId = useWorkflowSelectedNodeId();
+    // the saved workflow. Clicking one opens its in-place picker popover;
+    // ReactFlow changes targeting overlay ids never reach the store.
     const placeholders = useMemo(
         () => (traceMode ? { nodes: [], edges: [] } : derivePlaceholders(nodes)),
         [nodes, traceMode],
     );
-    const onPaneClick = useCallback(() => actions.selectPlaceholder(undefined), [actions]);
 
     const onNodesChange: OnNodesChange = useCallback(
         (changes) => actions.applyNodeChanges(changes),
@@ -264,16 +261,47 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         };
     }, [pendingGhost, traceMode, ghostFilter, materializeGhost, cancelGhost]);
 
+    // ── Palette drag & drop ──────────────────────────────────────────
+    // Sidebar palette entries are draggable (NODE_DRAG_MIME carries the node
+    // type id); dropping places the node at the cursor — onto a loop
+    // container box directly as its child. Click-to-add stays untouched.
+    const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
+    const { data: nodeTypesList } = useConfiguration<IListResponse<INodeTypeDescriptor>>('/workflows/nodeTypes');
+    const descriptors = useMemo<Map<string, INodeTypeDescriptor>>(
+        () => new Map((nodeTypesList?.data ?? []).map((descriptor) => [descriptor.id, descriptor])),
+        [nodeTypesList],
+    );
+    const onDragOver = useCallback((event: React.DragEvent) => {
+        if (traceMode || !event.dataTransfer.types.includes(NODE_DRAG_MIME)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+    }, [traceMode]);
+    const onDrop = useCallback((event: React.DragEvent) => {
+        if (traceMode || !rfInstance) return;
+        const descriptor = descriptors.get(event.dataTransfer.getData(NODE_DRAG_MIME));
+        if (!descriptor) return;
+        event.preventDefault();
+        const cursor = rfInstance.screenToFlowPosition({ x: event.clientX, y: event.clientY });
+        // Center the node body on the cursor, then check for a container hit
+        // with the same geometry findContainerDrop uses for drag-onto-group.
+        const position = { x: Math.round(cursor.x - 100), y: Math.round(cursor.y - 28) };
+        const probe: Node<WorkflowNodeData> = {
+            id: '__palette-drop__',
+            position,
+            width: 200,
+            height: 56,
+            data: { descriptor, config: {}, inputs: {} },
+        };
+        const containerDrop = findContainerDrop(probe, nodes);
+        actions.addNodePlaced(descriptor, containerDrop?.position ?? position, undefined, containerDrop?.parentId);
+    }, [traceMode, rfInstance, descriptors, nodes, actions]);
+
     // The canvas renders store nodes/edges plus the overlays (empty-state
     // placeholders, edge-drop ghost).
     const displayNodes: Node[] = useMemo(() => {
         if (placeholders.nodes.length === 0 && ghost.nodes.length === 0) return nodes;
-        return [
-            ...nodes,
-            ...placeholders.nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId })),
-            ...ghost.nodes,
-        ];
-    }, [nodes, placeholders, ghost, selectedNodeId]);
+        return [...nodes, ...placeholders.nodes, ...ghost.nodes];
+    }, [nodes, placeholders, ghost]);
     const displayEdges = useMemo(() => {
         if (placeholders.edges.length === 0 && ghost.edges.length === 0) return edges;
         return [...edges, ...placeholders.edges, ...ghost.edges];
@@ -317,8 +345,9 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             open={true}
             sidebar={<WorkflowDesignerSidebar />}
         >
-            <DesignerBox>
+            <DesignerBox onDragOver={onDragOver} onDrop={onDrop}>
                 <ReactFlow
+                    onInit={setRfInstance}
                     nodes={displayNodes}
                     edges={displayEdges}
                     onNodesChange={onNodesChange}
@@ -326,7 +355,6 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                     onConnect={onConnect}
                     onNodeDragStop={traceMode ? undefined : onNodeDragStop}
                     onConnectEnd={onConnectEnd}
-                    onPaneClick={onPaneClick}
                     isValidConnection={checkConnection}
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}

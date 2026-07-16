@@ -16,7 +16,6 @@ import {
     isValidConnection,
     nextNodeId,
     nextNodePosition,
-    placeholderKindOf,
     pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
     rfEdge,
@@ -123,29 +122,15 @@ const nodeChangesActionAtom = atom(
     null,
     (get, set, p: { instanceId: string; changes: NodeChange[] }): ActionResult | null => {
         // Overlay nodes (empty-state placeholders, edge-drop ghost) are NOT
-        // in the store. Their measurement changes (dimensions/position) must
-        // be dropped BEFORE any store write: writing an (identical) array
-        // would re-derive fresh overlay node objects, ReactFlow would
-        // re-measure them and emit the same changes again — an infinite
-        // loop. Only placeholder select changes count, and only toward the
-        // selection atom.
-        const placeholderSelect = p.changes.find(
-            (c) => c.type === 'select' && c.selected && placeholderKindOf(c.id) !== undefined,
-        );
+        // in the store. Their changes must be dropped BEFORE any store
+        // write: writing an (identical) array would re-derive fresh overlay
+        // node objects, ReactFlow would re-measure them and emit the same
+        // changes again — an infinite loop. Overlay interaction happens in
+        // their picker popovers only, never through selection.
         const storeChanges = p.changes.filter(
             (c) => !('id' in c) || !isOverlayNodeId(c.id),
         );
-
-        if (storeChanges.length === 0) {
-            // Pure placeholder interaction: at most update the selection.
-            if (placeholderSelect && placeholderSelect.type === 'select') {
-                set(workflowSelectedNodeIdAtom, {
-                    ...get(workflowSelectedNodeIdAtom),
-                    [p.instanceId]: placeholderSelect.id,
-                });
-            }
-            return null;
-        }
+        if (storeChanges.length === 0) return null;
 
         const prev = readSnapshot(get, p.instanceId);
         const applied = applyNodeChanges(storeChanges, prev.nodes) as Node<WorkflowNodeData>[];
@@ -157,27 +142,11 @@ const nodeChangesActionAtom = atom(
             return node;
         });
         set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: validated });
-        // Selection: a selected store node wins; a placeholder click selects
-        // the placeholder id (the sidebar shows the fitting picker); a
-        // standing placeholder selection survives unrelated store changes
-        // and is cleared by the canvas' onPaneClick.
-        const current = get(workflowSelectedNodeIdAtom)[p.instanceId];
-        const nextSelected = validated.find((n) => n.selected)?.id
-            ?? (placeholderSelect && placeholderSelect.type === 'select' ? placeholderSelect.id : undefined)
-            ?? (placeholderKindOf(current) !== undefined ? current : undefined);
         set(workflowSelectedNodeIdAtom, {
             ...get(workflowSelectedNodeIdAtom),
-            [p.instanceId]: nextSelected,
+            [p.instanceId]: validated.find((n) => n.selected)?.id,
         });
         return { prev, next: readSnapshot(get, p.instanceId) };
-    },
-);
-
-/** Directly set/clear a placeholder selection (canvas pane click clears). */
-const selectPlaceholderActionAtom = atom(
-    null,
-    (get, set, p: { instanceId: string; id: string | undefined }): void => {
-        set(workflowSelectedNodeIdAtom, { ...get(workflowSelectedNodeIdAtom), [p.instanceId]: p.id });
     },
 );
 
@@ -238,7 +207,15 @@ const addNodeActionAtom = atom(
             node.parentNode = p.parentId;
             node.extent = 'parent';
         }
-        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: [...prev.nodes, node] });
+        // A fresh node is selected right away — the sidebar opens its
+        // settings without an extra click. The previous selection deselects
+        // like a regular ReactFlow deselect (touched + revalidation).
+        node.selected = true;
+        const deselected = prev.nodes.map((n) => (n.selected
+            ? { ...n, selected: false, data: revalidate({ ...n.data, touched: true }) }
+            : n));
+        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: [...deselected, node] });
+        set(workflowSelectedNodeIdAtom, { ...get(workflowSelectedNodeIdAtom), [p.instanceId]: node.id });
         // Triggers never take an inbound edge; a vanished source is ignored.
         if (p.connectFrom && !p.descriptor.trigger
             && prev.nodes.some((n) => n.id === p.connectFrom?.nodeId)) {
@@ -466,9 +443,6 @@ export interface WorkflowDesignerActions {
     reparentNode: (nodeId: string, parentId: string | undefined, position: { x: number; y: number }) => void;
     /** Enter (jobId) / leave (undefined) trace mode — not recorded in history. */
     setTraceJob: (jobId: string | undefined) => void;
-    /** Select (id) / clear (undefined) an empty-state placeholder — the
-     *  sidebar shows the fitting node picker. Not recorded in history. */
-    selectPlaceholder: (id: string | undefined) => void;
 }
 
 export function useWorkflowDesignerActions(): WorkflowDesignerActions {
@@ -484,7 +458,6 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
     const doSetMeta = useSetAtom(setMetaActionAtom);
     const doReparentNode = useSetAtom(reparentNodeActionAtom);
     const doSetTraceJob = useSetAtom(setTraceJobActionAtom);
-    const doSelectPlaceholder = useSetAtom(selectPlaceholderActionAtom);
 
     return useMemo<WorkflowDesignerActions>(() => {
         const push = (result: ActionResult | null, label: string, mergeKey?: string, debounceMs?: number): void => {
@@ -561,12 +534,8 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
                 if (!instanceId) return;
                 doSetTraceJob({ instanceId, jobId });
             },
-            selectPlaceholder: (id) => {
-                if (!instanceId) return;
-                doSelectPlaceholder({ instanceId, id });
-            },
         };
-    }, [instanceId, history, doNodeChanges, doEdgeChanges, doConnect, doAddNode, doSetNodeConfig, doSetNodeInputs, doSetMeta, doReparentNode, doSetTraceJob, doSelectPlaceholder]);
+    }, [instanceId, history, doNodeChanges, doEdgeChanges, doConnect, doAddNode, doSetNodeConfig, doSetNodeInputs, doSetMeta, doReparentNode, doSetTraceJob]);
 }
 
 // ── Provider ─────────────────────────────────────────────────────────
