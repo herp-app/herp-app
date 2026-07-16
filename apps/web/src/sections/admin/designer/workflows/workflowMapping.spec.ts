@@ -23,6 +23,7 @@ import {
     PLACEHOLDER_TRIGGER_ID,
     WORKFLOW_PLACEHOLDER_NODE_TYPE,
     derivePlaceholders,
+    requirementErrors,
     toReactFlow,
     upstreamNodeIds,
     upstreamNodeIdsScoped,
@@ -162,6 +163,47 @@ describe("toReactFlow", () => {
         expect(nodes[0].data.descriptor.id).toBe("service/gone/away");
         expect(nodes[0].data.descriptor.branches).toEqual([DEFAULT_BRANCH]);
     });
+
+    it("flags nodes whose requirements the workflow meta does not satisfy", () => {
+        const cronDescriptor = createDescriptor({
+            id: "workflow/trigger/cron",
+            group: "trigger",
+            label: "Schedule",
+            trigger: true,
+            requires: ["workflow.runAs"],
+        });
+        const nodes = [{ id: "n1", nodeType: cronDescriptor.id }];
+
+        const withoutRunAs = toReactFlow(createWorkflow({ nodes }), descriptorMap(cronDescriptor));
+        expect(withoutRunAs.nodes[0].data.errors).toEqual(['Requires workflow setting "runAs"']);
+
+        const withRunAs = toReactFlow(
+            createWorkflow({ nodes, runAs: "Content__system__users.1" }),
+            descriptorMap(cronDescriptor),
+        );
+        expect(withRunAs.nodes[0].data.errors).toBeUndefined();
+    });
+});
+
+describe("requirementErrors", () => {
+    it("reports unmet workflow.<key> requirements (undefined/null/empty string)", () => {
+        const descriptor = createDescriptor({ requires: ["workflow.runAs"] });
+        expect(requirementErrors(descriptor, {})).toEqual(['Requires workflow setting "runAs"']);
+        expect(requirementErrors(descriptor, { runAs: "" })).toEqual(['Requires workflow setting "runAs"']);
+        expect(requirementErrors(descriptor, { runAs: null as unknown as string })).toEqual(['Requires workflow setting "runAs"']);
+    });
+
+    it("is silent when the requirement is met or none are declared", () => {
+        const descriptor = createDescriptor({ requires: ["workflow.runAs"] });
+        expect(requirementErrors(descriptor, { runAs: "Content__system__users.1" })).toEqual([]);
+        expect(requirementErrors(createDescriptor(), {})).toEqual([]);
+    });
+
+    it("ignores entries with foreign prefixes", () => {
+        const descriptor = createDescriptor({ requires: ["service:mailer", "workflow.runAs"] });
+        expect(requirementErrors(descriptor, { runAs: "Content__system__users.1" })).toEqual([]);
+        expect(requirementErrors(descriptor, {})).toEqual(['Requires workflow setting "runAs"']);
+    });
 });
 
 describe("fromReactFlow", () => {
@@ -190,6 +232,7 @@ describe("fromReactFlow", () => {
     it("round-trips a workflow through toReactFlow → fromReactFlow", () => {
         const workflow = createWorkflow({
             description: "Round trip",
+            icon: "account_tree",
             debug: true,
             concurrency: { policy: "queue", key: "{{context(trigger:/contentId)}}" },
             timeout: 60,

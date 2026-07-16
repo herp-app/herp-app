@@ -223,7 +223,7 @@ class WorkflowResolver {
      * separate from the admin-only config permissions, so a role can be
      * allowed to press the button without seeing the configs.
      */
-    public async triggerWorkflow(id: string, data: Record<string, unknown> | undefined, user: User, tenant?: string): Promise<{ jobId?: string; dropped: boolean }> {
+    public async triggerWorkflow(id: string, data: Record<string, unknown> | undefined, user: User, tenant?: string, trigger?: string): Promise<{ jobId?: string; dropped: boolean }> {
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
         if (!workflow) throw new Error(`Workflow ${id} not found`);
 
@@ -245,6 +245,7 @@ class WorkflowResolver {
             userHid: user._hid.toString(),
             data,
             tenant,
+            triggerKey: trigger,
         });
         return { jobId: job?._id, dropped: job === undefined };
     }

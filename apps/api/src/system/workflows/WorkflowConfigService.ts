@@ -73,6 +73,7 @@ class WorkflowConfigService {
             bundleHid: values.bundle.toString(),
             label: values.label,
             description: values.description,
+            icon: values.icon,
             debug: values.debug,
             concurrency: values.concurrency,
             timeout: values.timeout,
@@ -95,6 +96,7 @@ class WorkflowConfigService {
         // the broken schedule would only surface as a boot-time log.
         WorkflowTriggerService.getInstance().validateScheduledTriggers(newWorkflow);
         this._validateContainerGraph(newWorkflow);
+        this._validateManualTriggers(newWorkflow);
         this._validateNodeConditions(newWorkflow);
 
         this._workflows.push(newWorkflow);
@@ -126,6 +128,7 @@ class WorkflowConfigService {
         // Reject invalid cron schedules BEFORE persisting (see createWorkflow).
         WorkflowTriggerService.getInstance().validateScheduledTriggers(updated);
         this._validateContainerGraph(updated);
+        this._validateManualTriggers(updated);
         this._validateNodeConditions(updated);
         this._workflows[index] = updated;
         const values = this._workflows[index].values;
@@ -201,6 +204,37 @@ class WorkflowConfigService {
             if (fromParent === toParent) continue; // both top level or siblings
             throw new Error(`Workflow "${workflow.name}": edge "${edge.from}" → "${edge.to}" crosses a container `
                 + `boundary (edges may only connect siblings inside the same container or top-level nodes)`);
+        }
+    }
+
+    /**
+     * Manual-trigger gate: several manual triggers are only addressable via
+     * distinct `config.key` values (REST passes the key as `trigger`).
+     * Rejects BEFORE persisting: duplicate non-empty keys, and any keyless
+     * manual trigger as soon as more than one exists — otherwise
+     * triggerManually could never select deterministically.
+     */
+    private _validateManualTriggers(workflow: Workflow): void {
+        const triggers = workflow.nodes.filter(n => n.nodeType === "workflow/trigger/manual");
+        const seen = new Map<string, string>(); // key → node id
+        const keyless: string[] = [];
+        for (const node of triggers) {
+            const raw = ((node.config ?? {}) as { key?: unknown }).key;
+            const key = typeof raw === "string" ? raw.trim() : "";
+            if (key.length === 0) {
+                keyless.push(node.id);
+                continue;
+            }
+            const duplicate = seen.get(key);
+            if (duplicate) {
+                throw new Error(`Workflow "${workflow.name}": manual trigger nodes "${duplicate}" and "${node.id}" `
+                    + `share the key "${key}" — keys must be distinct`);
+            }
+            seen.set(key, node.id);
+        }
+        if (triggers.length > 1 && keyless.length > 0) {
+            throw new Error(`Workflow "${workflow.name}": several manual triggers require distinct keys — `
+                + `node(s) ${keyless.map(id => `"${id}"`).join(", ")} have none`);
         }
     }
 

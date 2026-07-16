@@ -40,7 +40,7 @@ export const SWITCH_NODE_TYPE_ID = 'workflow/logic/switch';
 /** Variables nodes publish their freeform inputs as `vars.*` context keys. */
 export const VARIABLES_NODE_TYPE_ID = 'workflow/utility/variables';
 
-const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'debug', 'concurrency', 'timeout', 'runAs'] as const;
+const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'icon', 'debug', 'concurrency', 'timeout', 'runAs'] as const;
 
 // ── IWorkflow → ReactFlow ────────────────────────────────────────────
 
@@ -58,6 +58,26 @@ function unknownDescriptor(nodeType: string): INodeTypeDescriptor {
         container: false,
         unknown: true,
     };
+}
+
+/**
+ * Environment requirements of a node type that the current workflow meta does
+ * not satisfy. Each `requires` entry of the form `workflow.<key>` is unmet
+ * while `meta[<key>]` is undefined/null/empty string; entries with other
+ * prefixes are ignored (reserved for future requirement scopes). The designer
+ * shows these as error chips — the runtime keeps enforcing its own guards.
+ */
+export function requirementErrors(descriptor: INodeTypeDescriptor, meta: Partial<IWorkflow>): string[] {
+    const errors: string[] = [];
+    for (const requirement of descriptor.requires ?? []) {
+        if (!requirement.startsWith('workflow.')) continue;
+        const key = requirement.slice('workflow.'.length);
+        const value = (meta as Record<string, unknown>)[key];
+        if (value === undefined || value === null || value === '') {
+            errors.push(`Requires workflow setting "${key}"`);
+        }
+    }
+    return errors;
 }
 
 /** Build the canonical ReactFlow edge for a workflow edge. */
@@ -104,10 +124,15 @@ export function toReactFlow(
             inputs: node.inputs ?? {},
         };
         if (node.label !== undefined) data.label = node.label;
+        const errors: string[] = [];
         if (!descriptor) {
             data.touched = true;
-            data.errors = [`Unknown node type "${node.nodeType}"`];
+            errors.push(`Unknown node type "${node.nodeType}"`);
         }
+        // Unmet environment requirements show right after loading a persisted
+        // workflow — not only once the node is touched.
+        errors.push(...requirementErrors(data.descriptor, workflow));
+        if (errors.length > 0) data.errors = errors;
         const rf: Node<WorkflowNodeData> = {
             id: node.id,
             type: rfNodeType(data.descriptor),
@@ -147,6 +172,7 @@ export function fromReactFlow(
         label: meta.label ?? '',
     };
     if (meta.description !== undefined) workflow.description = meta.description;
+    if (meta.icon !== undefined) workflow.icon = meta.icon;
     if (meta.debug !== undefined) workflow.debug = meta.debug;
     if (meta.concurrency !== undefined) workflow.concurrency = meta.concurrency;
     if (meta.timeout !== undefined) workflow.timeout = meta.timeout;

@@ -18,6 +18,7 @@ import {
     nextNodePosition,
     pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
+    requirementErrors,
     rfEdge,
     rfNodeType,
 } from './workflowMapping';
@@ -36,9 +37,11 @@ export const WORKFLOW_HISTORY_MODULE_ID = 'workflowDesigner';
 
 // ── Validation ───────────────────────────────────────────────────────
 
-/** Validate config + inputs against the descriptor's schemas. Only called
- *  for touched nodes (touched = was deselected at least once). */
-function validateNodeData(data: WorkflowNodeData): string[] | undefined {
+/** Validate a node's data against the descriptor. Requirement errors (unmet
+ *  `requires` entries against the workflow meta) and the unknown-type error
+ *  are ALWAYS computed; the config/inputs schema errors stay gated by
+ *  `touched` (touched = was deselected at least once). */
+function validateNodeData(data: WorkflowNodeData, meta: Partial<IWorkflow>): string[] | undefined {
     const errors: string[] = [];
     // Re-derive the unknown-type error from the durable descriptor flag —
     // the placeholder descriptor has empty schemas, so without this the
@@ -46,27 +49,29 @@ function validateNodeData(data: WorkflowNodeData): string[] | undefined {
     if (data.descriptor.unknown) {
         errors.push(`Unknown node type "${data.descriptor.id}"`);
     }
-    if (data.descriptor.configurationSchema && Object.keys(data.descriptor.configurationSchema).length > 0) {
-        try {
-            getSchemaValidation(data.descriptor.configurationSchema).validateSync({ ...data.config });
-        } catch {
-            errors.push('Configuration incomplete');
+    errors.push(...requirementErrors(data.descriptor, meta));
+    if (data.touched) {
+        if (data.descriptor.configurationSchema && Object.keys(data.descriptor.configurationSchema).length > 0) {
+            try {
+                getSchemaValidation(data.descriptor.configurationSchema).validateSync({ ...data.config });
+            } catch {
+                errors.push('Configuration incomplete');
+            }
         }
-    }
-    if (!data.descriptor.freeformInputs && data.descriptor.inputSchema && Object.keys(data.descriptor.inputSchema).length > 0) {
-        try {
-            getSchemaValidation(data.descriptor.inputSchema).validateSync({ ...data.inputs });
-        } catch {
-            errors.push('Inputs incomplete');
+        if (!data.descriptor.freeformInputs && data.descriptor.inputSchema && Object.keys(data.descriptor.inputSchema).length > 0) {
+            try {
+                getSchemaValidation(data.descriptor.inputSchema).validateSync({ ...data.inputs });
+            } catch {
+                errors.push('Inputs incomplete');
+            }
         }
     }
     return errors.length > 0 ? errors : undefined;
 }
 
-/** Re-run validation for a touched node's data; returns a fresh data object. */
-function revalidate(data: WorkflowNodeData): WorkflowNodeData {
-    if (!data.touched) return data;
-    const errors = validateNodeData(data);
+/** Re-run validation for a node's data; returns a fresh data object. */
+function revalidate(data: WorkflowNodeData, meta: Partial<IWorkflow>): WorkflowNodeData {
+    const errors = validateNodeData(data, meta);
     const next: WorkflowNodeData = { ...data };
     if (errors) next.errors = errors;
     else delete next.errors;
@@ -137,7 +142,7 @@ const nodeChangesActionAtom = atom(
         const validated = applied.map((node) => {
             const before = prev.nodes.find((n) => n.id === node.id);
             if (before?.selected && !node.selected) {
-                return { ...node, data: revalidate({ ...node.data, touched: true }) };
+                return { ...node, data: revalidate({ ...node.data, touched: true }, prev.meta) };
             }
             return node;
         });
@@ -197,7 +202,9 @@ const addNodeActionAtom = atom(
             id: nextNodeId(prev.nodes),
             type: rfNodeType(p.descriptor),
             position: p.position ?? nextNodePosition(prev.nodes),
-            data: { descriptor: p.descriptor, config: {}, inputs: {} },
+            // Validated right away: unmet requirement chips (e.g. a cron
+            // trigger without runAs) show without waiting for a deselect.
+            data: revalidate({ descriptor: p.descriptor, config: {}, inputs: {} }, prev.meta),
         };
         if (node.type === WORKFLOW_GROUP_NODE_TYPE) {
             node.style = { width: GROUP_DEFAULT_WIDTH, height: GROUP_DEFAULT_HEIGHT };
@@ -212,7 +219,7 @@ const addNodeActionAtom = atom(
         // like a regular ReactFlow deselect (touched + revalidation).
         node.selected = true;
         const deselected = prev.nodes.map((n) => (n.selected
-            ? { ...n, selected: false, data: revalidate({ ...n.data, touched: true }) }
+            ? { ...n, selected: false, data: revalidate({ ...n.data, touched: true }, prev.meta) }
             : n));
         set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: [...deselected, node] });
         set(workflowSelectedNodeIdAtom, { ...get(workflowSelectedNodeIdAtom), [p.instanceId]: node.id });
@@ -282,7 +289,7 @@ const setNodeConfigActionAtom = atom(
     (get, set, p: { instanceId: string; nodeId: string; config: Record<string, unknown> }): ActionResult | null => {
         const prev = readSnapshot(get, p.instanceId);
         const nextNodes = prev.nodes.map((node) => node.id === p.nodeId
-            ? { ...node, data: revalidate({ ...node.data, config: p.config }) }
+            ? { ...node, data: revalidate({ ...node.data, config: p.config }, prev.meta) }
             : node);
         set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: nextNodes });
         // Prune edges attached to branches that no longer exist (e.g. a
@@ -305,7 +312,7 @@ const setNodeInputsActionAtom = atom(
     (get, set, p: { instanceId: string; nodeId: string; inputs: Record<string, unknown> }): ActionResult | null => {
         const prev = readSnapshot(get, p.instanceId);
         const nextNodes = prev.nodes.map((node) => node.id === p.nodeId
-            ? { ...node, data: revalidate({ ...node.data, inputs: p.inputs }) }
+            ? { ...node, data: revalidate({ ...node.data, inputs: p.inputs }, prev.meta) }
             : node);
         set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: nextNodes });
         return { prev, next: readSnapshot(get, p.instanceId) };
@@ -318,6 +325,10 @@ const setMetaActionAtom = atom(
     (get, set, p: { instanceId: string; meta: Partial<IWorkflow> }): ActionResult | null => {
         const prev = readSnapshot(get, p.instanceId);
         set(workflowMetaAtom, { ...get(workflowMetaAtom), [p.instanceId]: p.meta });
+        // Requirement chips depend on the meta (e.g. runAs set/cleared) —
+        // revalidate every node against the NEW meta so they toggle live.
+        const nextNodes = prev.nodes.map((node) => ({ ...node, data: revalidate(node.data, p.meta) }));
+        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: nextNodes });
         return { prev, next: readSnapshot(get, p.instanceId) };
     },
 );

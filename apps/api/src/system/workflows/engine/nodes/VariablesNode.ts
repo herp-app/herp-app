@@ -8,7 +8,7 @@ export class VariablesNode extends WorkflowNodeType {
         id: "workflow/utility/variables",
         group: "utility",
         label: "Variables",
-        description: "Set variables in the workflow context (vars.*)",
+        description: "Sets workflow variables — read them anywhere via vars.<name>",
         icon: "tune",
     };
 

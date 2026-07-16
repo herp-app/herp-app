@@ -8,19 +8,19 @@ import SaveIcon from '@mui/icons-material/Save';
 import ReactFlow, { Background, Controls } from 'reactflow';
 import 'reactflow/dist/style.css';
 import './reactflow.css';
-import { useSetAtom } from 'jotai';
 import Section from '../../../../ui/section/Section';
 import SectionContent from '../../../../ui/section/SectionContent';
 import SectionHeader from '../../../../ui/section/SectionHeader';
 import SidebarRight from '../../../../ui/SidebarRight';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
 import T, { useT } from '../../../../components/translation/Translation';
-import { addNotificationAtom } from '../../../../components/notifications/NotificationContext';
 import { DataContextProvider, useDataContextById } from '../../../../app/dataContext/DataContext';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { HistoryProvider } from '../_shared/history/HistoryProvider';
 import { DesignerHistoryButtons } from '../_shared/history/DesignerHistoryButtons';
-import { DesignerSave, useChanges, useDesignerSave } from '../_shared/save/DesignerSave';
+import { DesignerSave, useChanges } from '../_shared/save/DesignerSave';
+import DesignerSaveModal from '../_shared/save/DesignerSaveModal';
+import type { SaveResult } from '../_shared/save/references';
 import {
     WorkflowDesignerProvider,
     useWorkflowDesignerActions,
@@ -123,10 +123,8 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     const edges = useWorkflowEdges();
     const meta = useWorkflowMeta();
     const actions = useWorkflowDesignerActions();
-    const { save } = useDesignerSave();
     const pendingChanges = useChanges();
     const hasChanges = pendingChanges.length > 0;
-    const notify = useSetAtom(addNotificationAtom);
 
     // Trace mode: the canvas becomes a read-only overlay of one job's trace.
     const traceJobId = useWorkflowTraceJobId();
@@ -317,24 +315,14 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         if (drop) actions.reparentNode(node.id, drop.parentId, drop.position);
     }, [actions, nodes]);
 
-    const handleSave = useCallback(async () => {
-        try {
-            const results = await save();
-            const created = results.find((result) => result.type === 'workflow' && result.tempHid);
-            if (created) setCreatedHid(created.hid);
-            notify({
-                title: 'Workflow',
-                message: hid ? 'Updated workflow' : 'Saved a new workflow',
-                severity: 'success',
-            });
-        } catch (error) {
-            notify({
-                title: 'Workflow',
-                message: error instanceof Error ? error.message : 'Saving the workflow failed',
-                severity: 'error',
-            });
-        }
-    }, [save, notify, hid]);
+    // Saving runs through the shared DesignerSaveModal (progress, success
+    // and errors live in the modal — the notification bell is reserved for
+    // user-directed actionable items, never save feedback).
+    const [saveModalOpen, setSaveModalOpen] = useState(false);
+    const handleSaveSuccess = useCallback((results: SaveResult[]) => {
+        const created = results.find((result) => result.type === 'workflow' && result.tempHid);
+        if (created) setCreatedHid(created.hid);
+    }, []);
 
     // Trace mode disables every edit interaction: no dragging, no new
     // connections, no delete key — the graph is a read-only overlay until
@@ -390,7 +378,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                         variant="contained"
                         startIcon={<SaveIcon />}
                         disabled={!hasChanges || traceMode}
-                        onClick={handleSave}
+                        onClick={() => setSaveModalOpen(true)}
                         sx={{ ml: 1 }}
                     >
                         <T>Save</T>
@@ -399,6 +387,11 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             }
         />
         <SectionContent>
+            <DesignerSaveModal
+                open={saveModalOpen}
+                onClose={() => setSaveModalOpen(false)}
+                onSuccess={handleSaveSuccess}
+            />
             <WorkflowSync hid={hid} />
             <WorkflowContextPublisher />
             {traceJobId

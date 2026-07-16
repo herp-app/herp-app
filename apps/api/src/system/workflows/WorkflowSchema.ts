@@ -32,6 +32,20 @@ export default class WorkflowSchema extends Schema {
         this.setField("label", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "label")));
         this.setField("description", FieldService.getInstance().getFieldById(sysConf.getHid("field", "system", "description")));
 
+        this.setField("icon", new FieldString({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "string",
+            name: "icon",
+            label: "Icon",
+            description: "Material icon name shown in lists and menus",
+            optional: true,
+            // System iconInputWidget instance — populateSchemaWidgets expands
+            // the hid to the full widget object, whose widgetType resolves to
+            // the FieldStringIcon picker on the web.
+            defaultInputWidget: "FieldWidget.67ce1a01b3f4e7a1c0d5e020",
+        }));
+
         // Full tracing: per-node input/output snapshots + live context deltas.
         this.setField("debug", new FieldBoolean({
             type: "field",

@@ -216,6 +216,57 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
         } as IWorkflow, "test")).resolves.toBeDefined();
     });
 
+    it("gates manual trigger keys: duplicates and multiple keyless reject, valid setups pass", async () => {
+        const service = WorkflowConfigService.getInstance();
+        const base = {
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            label: "Manual keys",
+        };
+
+        // Duplicate non-empty keys (trimmed comparison) are rejected.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "dupkeys",
+            nodes: [
+                { id: "m1", nodeType: "workflow/trigger/manual", config: { key: "scan" } },
+                { id: "m2", nodeType: "workflow/trigger/manual", config: { key: " scan " } },
+            ] as IWorkflowNode[],
+            edges: [],
+        } as IWorkflow, "test")).rejects.toThrow('share the key "scan"');
+
+        // More than one manual trigger with any key empty is rejected.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "keylesspair",
+            nodes: [
+                { id: "m1", nodeType: "workflow/trigger/manual", config: { key: "scan" } },
+                { id: "m2", nodeType: "workflow/trigger/manual" },
+            ] as IWorkflowNode[],
+            edges: [],
+        } as IWorkflow, "test")).rejects.toThrow("several manual triggers require distinct keys");
+
+        // A single keyless manual trigger stays valid.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "singlekeyless",
+            nodes: [{ id: "m1", nodeType: "workflow/trigger/manual" }] as IWorkflowNode[],
+            edges: [],
+        } as IWorkflow, "test")).resolves.toBeDefined();
+
+        // Several manual triggers with distinct keys stay valid.
+        await expect(service.createWorkflow({
+            ...base,
+            name: "distinctkeys",
+            nodes: [
+                { id: "m1", nodeType: "workflow/trigger/manual", config: { key: "scan" } },
+                { id: "m2", nodeType: "workflow/trigger/manual", config: { key: "button" } },
+            ] as IWorkflowNode[],
+            edges: [],
+        } as IWorkflow, "test")).resolves.toBeDefined();
+    });
+
     it("updateWorkflow rejects nodes that would not survive the create-mode rebuild at boot", async () => {
         const service = WorkflowConfigService.getInstance();
         const created = await service.createWorkflow({

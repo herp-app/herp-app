@@ -8,7 +8,7 @@ export class ValueNode extends WorkflowNodeType {
         id: "workflow/utility/value",
         group: "utility",
         label: "Value",
-        description: "Publish fixed or computed values to the context",
+        description: "Publishes fixed or computed values — downstream nodes read them via nodes.<id>.<key>",
         icon: "data_object",
     };
 

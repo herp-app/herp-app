@@ -7,6 +7,7 @@ import { DebugNode } from "./nodes/DebugNode.js";
 import { DelayNode } from "./nodes/DelayNode.js";
 import { ValueNode } from "./nodes/ValueNode.js";
 import { VariablesNode } from "./nodes/VariablesNode.js";
+import { LogMessageNode } from "./nodes/LogMessageNode.js";
 import { FetchNode } from "./nodes/FetchNode.js";
 import { CreateContentNode } from "./nodes/CreateContentNode.js";
 import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
@@ -51,6 +52,7 @@ class NodeTypeService {
             new DelayNode(),
             new ValueNode(),
             new VariablesNode(),
+            new LogMessageNode(),
             new FetchNode(),
             new CreateContentNode(),
             new UpdateContentNode(),

@@ -27,6 +27,10 @@ export class CronTrigger extends WorkflowTriggerNodeType {
         icon: "schedule",
     };
 
+    /** Cron occurrences have no actor — job creation is skipped without a
+     *  runAs identity. */
+    public override readonly requires = ["workflow.runAs"];
+
     public override readonly configurationSchema = {
         schedule: field("schedule", "string", "Schedule", {
             description: "Cron expression, e.g. \"0 3 * * *\" (daily at 03:00)",

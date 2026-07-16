@@ -15,6 +15,13 @@ export class ManualTrigger extends WorkflowTriggerNodeType {
         icon: "play_arrow",
     };
 
+    public override readonly configurationSchema = {
+        key: field("key", "string", "Key", {
+            optional: true,
+            description: "Distinguishes several manual triggers — pass it as `trigger` when starting via REST",
+        }),
+    };
+
     public override readonly outputSchema = {
         data: field("data", "unknown", "Payload", { description: "The request payload passed to the trigger" }),
         actor: field("actor", "string", "Actor"),

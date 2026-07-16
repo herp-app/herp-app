@@ -63,6 +63,8 @@ export interface IWorkflow extends IValues {
     name: string;
     label: string;
     description?: string;
+    /** Material icon name — workflow meta, shown in lists/menus. */
+    icon?: string;
     /** Full tracing: persist per-node input/output snapshots and stream
      *  context deltas to the job SharedDocument. Off = milestone records only. */
     debug?: boolean;
@@ -110,6 +112,10 @@ export interface INodeTypeDescriptor {
     /** True for loop containers (forEach/while): rendered as a group node
      *  whose children carry `IWorkflowNode.parent`. */
     container: boolean;
+    /** Environment requirements in `workflow.<metaKey>` form (e.g.
+     *  `workflow.runAs`). The designer shows an error chip while unmet;
+     *  the runtime keeps enforcing its own guards. */
+    requires?: string[];
     configurationSchema?: ISchema;
     inputSchema?: ISchema;
     outputSchema?: ISchema;

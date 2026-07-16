@@ -380,10 +380,30 @@ class WorkflowTriggerService {
         data?: Record<string, unknown>;
         /** Ambient tenant of the triggering request; data nodes forward it. */
         tenant?: string;
+        /** Selects one of several manual trigger nodes by its configured
+         *  `key`; omissible while the workflow has exactly one. */
+        triggerKey?: string;
     }): Promise<IWorkflowJobRecord | undefined> {
-        const node = args.workflow.nodes.find(n => n.nodeType === MANUAL_TRIGGER_ID);
-        if (!node) {
+        const candidates = args.workflow.nodes.filter(n => n.nodeType === MANUAL_TRIGGER_ID);
+        let node: IWorkflowNode | undefined;
+        if (args.triggerKey !== undefined) {
+            // Trimmed on both sides — the config-service uniqueness gate
+            // validates trimmed keys, so matching must not be stricter.
+            const wanted = args.triggerKey.trim();
+            node = candidates.find(n => (((n.config ?? {}) as { key?: string }).key ?? "").trim() === wanted);
+            if (!node) {
+                throw new Error(`Workflow "${args.workflow.name}" has no manual trigger with key "${args.triggerKey}"`);
+            }
+        } else if (candidates.length === 1) {
+            node = candidates[0];
+        } else if (candidates.length === 0) {
             throw new Error(`Workflow "${args.workflow.name}" has no manual trigger`);
+        } else {
+            const keys = candidates
+                .map(n => ((n.config ?? {}) as { key?: string }).key)
+                .filter((key): key is string => typeof key === "string" && key.length > 0);
+            throw new Error(`Workflow "${args.workflow.name}" has several manual triggers — `
+                + `pass \`trigger\` with one of: ${keys.join(", ")}`);
         }
         return this._createJob(
             args.workflow, node,

@@ -114,6 +114,11 @@ export abstract class WorkflowNodeType {
      *  and the engine runs their child subgraph through the SubgraphRunner. */
     public readonly container: boolean = false;
 
+    /** Environment requirements in `workflow.<metaKey>` form (e.g.
+     *  `workflow.runAs`). The designer shows an error chip while unmet;
+     *  the runtime keeps enforcing its own guards. */
+    public readonly requires: string[] = [];
+
     public abstract execute(args: INodeExecuteArgs): Promise<INodeOutcome>;
 
     /** Undo this node's effect. Called by the engine on a failed job for
@@ -134,6 +139,7 @@ export abstract class WorkflowNodeType {
             freeformInputs: this.freeformInputs,
             compensable: this.compensable,
             container: this.container,
+            requires: this.requires,
             configurationSchema: this.configurationSchema,
             inputSchema: this.inputSchema,
             outputSchema: this.outputSchema,

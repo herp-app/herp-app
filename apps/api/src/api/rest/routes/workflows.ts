@@ -292,7 +292,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
     // Manual trigger: start a job through the workflow's manual trigger
     // node. Gated by the per-workflow execute permission, not the config
     // permissions.
-    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown> } | null }>({
+    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown>; trigger?: string } | null }>({
         method: "POST",
         url: "/api/workflows/:id/trigger",
         schema: {
@@ -303,7 +303,12 @@ export function routeWorkflows(fastify: FastifyInstance) {
             params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
             body: {
                 type: ["object", "null"],
-                properties: { data: { type: "object", additionalProperties: true } },
+                properties: {
+                    data: { type: "object", additionalProperties: true },
+                    // Selects one of several manual trigger nodes by its
+                    // configured key; omissible with exactly one trigger.
+                    trigger: { type: "string" },
+                },
                 additionalProperties: false,
             },
         },
@@ -313,6 +318,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 request.body?.data,
                 request.User,
                 request.tenant,
+                request.body?.trigger,
             );
             reply.status(200).send(result);
         },

@@ -44,6 +44,10 @@ export class ScheduledQueryTrigger extends WorkflowTriggerNodeType {
         icon: "manage_search",
     };
 
+    /** Like the plain cron trigger the tick has no actor, and the query
+     *  itself additionally needs the read identity (Provider layer). */
+    public override readonly requires = ["workflow.runAs"];
+
     public override readonly configurationSchema = {
         schedule: field("schedule", "string", "Schedule", {
             description: "Cron expression, e.g. \"0 7 * * *\"",
