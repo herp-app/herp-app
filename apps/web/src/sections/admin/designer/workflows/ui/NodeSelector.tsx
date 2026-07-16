@@ -11,20 +11,31 @@ import { WorkflowNodePreview } from '../nodes/WorkflowNode';
 /** Palette group order (mirrors the execution mental model). */
 const GROUP_ORDER: NodeTypeGroup[] = ['trigger', 'data', 'logic', 'calculation', 'service', 'utility'];
 
-export default function NodeSelector() {
+export interface NodeSelectorProps {
+    /** Restricts the offered node types (e.g. the placeholder pickers only
+     *  offer triggers / non-triggers). Default: all types. */
+    filter?: (descriptor: INodeTypeDescriptor) => boolean;
+    /** Selection handler; default adds the node at a free canvas position
+     *  (palette behavior). */
+    onSelect?: (descriptor: INodeTypeDescriptor) => void;
+}
+
+export default function NodeSelector({ filter, onSelect }: NodeSelectorProps) {
     const { data: loaded } = useConfiguration<IListResponse<INodeTypeDescriptor>>('/workflows/nodeTypes');
     const { addNode } = useWorkflowDesignerActions();
     const [search, setSearch] = useState<string>('');
+    const select = onSelect ?? addNode;
 
     const grouped = useMemo<Array<[NodeTypeGroup, INodeTypeDescriptor[]]>>(() => {
         const query = search.trim().toLowerCase();
         const matching = (loaded?.data ?? []).filter((descriptor) =>
-            query === '' || descriptor.label.toLowerCase().includes(query));
+            (filter === undefined || filter(descriptor))
+            && (query === '' || descriptor.label.toLowerCase().includes(query)));
         return GROUP_ORDER
             .map((group): [NodeTypeGroup, INodeTypeDescriptor[]] =>
                 [group, matching.filter((descriptor) => descriptor.group === group)])
             .filter(([, descriptors]) => descriptors.length > 0);
-    }, [search, loaded]);
+    }, [search, loaded, filter]);
 
     return <Card>
         <TextField
@@ -56,7 +67,7 @@ export default function NodeSelector() {
             {grouped.map(([group, descriptors]) => (<React.Fragment key={group}>
                 <ListSubheader>{capitalizeFirstLetter(group)}</ListSubheader>
                 {descriptors.map((descriptor) => (
-                    <ListItemButton key={descriptor.id} onClick={() => addNode(descriptor)}>
+                    <ListItemButton key={descriptor.id} onClick={() => select(descriptor)}>
                         <Tooltip
                             placement="right"
                             title={

@@ -26,9 +26,10 @@ import {
     useWorkflowEdges,
     useWorkflowMeta,
     useWorkflowNodes,
+    useWorkflowSelectedNodeId,
     useWorkflowTraceJobId,
 } from './WorkflowDesignerContext';
-import { extractWorkflowMeta, findContainerDrop, isValidConnection, toReactFlow } from './workflowMapping';
+import { derivePlaceholders, extractWorkflowMeta, findContainerDrop, isValidConnection, toReactFlow } from './workflowMapping';
 import { nodeRegistry } from './nodes/NodeRegistry';
 import EdgeLine from './ui/EdgeLine';
 import ConnectionLine from './ui/ConnectionLine';
@@ -129,6 +130,28 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         edgeLine: EdgeLine,
     }), []);
 
+    // Empty-state hints ("Add trigger" / "Add action"): a render-time overlay
+    // appended to the canvas arrays only — never in the store, the history or
+    // the saved workflow. Clicking one selects its id (the sidebar shows the
+    // fitting picker); other ReactFlow changes targeting placeholder ids fall
+    // through applyNodeChanges as unknown-id no-ops.
+    const selectedNodeId = useWorkflowSelectedNodeId();
+    const placeholders = useMemo(
+        () => (traceMode ? { nodes: [], edges: [] } : derivePlaceholders(nodes)),
+        [nodes, traceMode],
+    );
+    const displayNodes: Node[] = useMemo(
+        () => (placeholders.nodes.length === 0
+            ? nodes
+            : [...nodes, ...placeholders.nodes.map((node) => ({ ...node, selected: node.id === selectedNodeId }))]),
+        [nodes, placeholders, selectedNodeId],
+    );
+    const onPaneClick = useCallback(() => actions.selectPlaceholder(undefined), [actions]);
+    const displayEdges = useMemo(
+        () => (placeholders.edges.length === 0 ? edges : [...edges, ...placeholders.edges]),
+        [edges, placeholders],
+    );
+
     const onNodesChange: OnNodesChange = useCallback(
         (changes) => actions.applyNodeChanges(changes),
         [actions],
@@ -186,12 +209,13 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         >
             <DesignerBox>
                 <ReactFlow
-                    nodes={nodes}
-                    edges={edges}
+                    nodes={displayNodes}
+                    edges={displayEdges}
                     onNodesChange={onNodesChange}
                     onEdgesChange={onEdgesChange}
                     onConnect={onConnect}
                     onNodeDragStop={traceMode ? undefined : onNodeDragStop}
+                    onPaneClick={onPaneClick}
                     isValidConnection={checkConnection}
                     nodeTypes={nodeTypes}
                     edgeTypes={edgeTypes}

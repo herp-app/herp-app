@@ -3,10 +3,12 @@ import { useState } from 'react';
 import T from '../../../../components/translation/Translation';
 import WorkflowSidebarMetaForm from './ui/WorkflowSidebarMetaForm';
 import WorkflowSidebarNodeEdit from './ui/WorkflowSidebarNodeEdit';
+import WorkflowSidebarPlaceholderPicker from './ui/WorkflowSidebarPlaceholderPicker';
 import NodeSelector from './ui/NodeSelector';
 import WorkflowRunsPanel from './trace/WorkflowRunsPanel';
 import WorkflowTraceSidebar from './trace/WorkflowTraceSidebar';
-import { useWorkflowSelectedNode, useWorkflowTraceJobId } from './WorkflowDesignerContext';
+import { useWorkflowSelectedNode, useWorkflowSelectedNodeId, useWorkflowTraceJobId } from './WorkflowDesignerContext';
+import { placeholderKindOf } from './workflowMapping';
 
 enum TabValues {
     workflowConfigurationForm = 0,
@@ -17,6 +19,7 @@ enum TabValues {
 export default function WorkflowDesignerSidebar() {
     const [activeTab, setActiveTab] = useState<TabValues>(TabValues.workflowConfigurationForm);
     const selectedNode = useWorkflowSelectedNode();
+    const selectedNodeId = useWorkflowSelectedNodeId();
     const traceJobId = useWorkflowTraceJobId();
 
     const handleChange = (event: React.SyntheticEvent, newValue: TabValues) => {
@@ -30,6 +33,12 @@ export default function WorkflowDesignerSidebar() {
 
     if (selectedNode) {
         return <WorkflowSidebarNodeEdit key={selectedNode.id} node={selectedNode} />;
+    }
+
+    // A selected empty-state placeholder shows the fitting node picker.
+    const placeholderKind = placeholderKindOf(selectedNodeId);
+    if (placeholderKind) {
+        return <WorkflowSidebarPlaceholderPicker key={placeholderKind} kind={placeholderKind} />;
     }
 
     return <Box>

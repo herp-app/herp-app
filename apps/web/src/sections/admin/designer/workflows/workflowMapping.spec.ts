@@ -19,6 +19,10 @@ import {
     nextNodePosition,
     pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
+    PLACEHOLDER_ACTION_ID,
+    PLACEHOLDER_TRIGGER_ID,
+    WORKFLOW_PLACEHOLDER_NODE_TYPE,
+    derivePlaceholders,
     toReactFlow,
     upstreamNodeIds,
     upstreamNodeIdsScoped,
@@ -592,5 +596,55 @@ describe("nextNodePosition", () => {
             createNode("n2", ifDescriptor, {}, { x: 340, y: 300 }),
         ];
         expect(nextNodePosition(nodes)).toEqual({ x: 600, y: 300 });
+    });
+});
+
+describe("derivePlaceholders", () => {
+    it("hints trigger AND action on an empty canvas, connected with a dashed edge", () => {
+        const { nodes, edges } = derivePlaceholders([]);
+        expect(nodes.map((n) => n.id)).toEqual([PLACEHOLDER_TRIGGER_ID, PLACEHOLDER_ACTION_ID]);
+        expect(nodes.every((n) => n.type === WORKFLOW_PLACEHOLDER_NODE_TYPE)).toBe(true);
+        expect(edges).toHaveLength(1);
+        expect(edges[0].source).toBe(PLACEHOLDER_TRIGGER_ID);
+        expect(edges[0].sourceHandle).toBeUndefined();
+        expect(edges[0].target).toBe(PLACEHOLDER_ACTION_ID);
+    });
+
+    it("placeholders are inert (but selectable — ReactFlow drops pointer events otherwise)", () => {
+        const { nodes, edges } = derivePlaceholders([]);
+        for (const node of nodes) {
+            expect(node.draggable).toBe(false);
+            expect(node.selectable).toBe(true);
+            expect(node.connectable).toBe(false);
+            expect(node.deletable).toBe(false);
+        }
+        expect(edges[0].deletable).toBe(false);
+        expect(edges[0].style?.pointerEvents).toBe("none");
+    });
+
+    it("with only a trigger, hints the action right of it, wired from the trigger's first branch", () => {
+        const trigger = createNode("n1", triggerDescriptor, {}, { x: 40, y: 80 });
+        const { nodes, edges } = derivePlaceholders([trigger]);
+        expect(nodes.map((n) => n.id)).toEqual([PLACEHOLDER_ACTION_ID]);
+        expect(nodes[0].position.x).toBeGreaterThan(trigger.position.x);
+        expect(nodes[0].position.y).toBe(trigger.position.y);
+        expect(edges).toHaveLength(1);
+        expect(edges[0].source).toBe("n1");
+        expect(edges[0].sourceHandle).toBe(DEFAULT_BRANCH);
+    });
+
+    it("with only actions, hints just the trigger without an edge", () => {
+        const action = createNode("n1", ifDescriptor, {}, { x: 300, y: 80 });
+        const { nodes, edges } = derivePlaceholders([action]);
+        expect(nodes.map((n) => n.id)).toEqual([PLACEHOLDER_TRIGGER_ID]);
+        expect(edges).toHaveLength(0);
+    });
+
+    it("shows nothing once a trigger and an action exist", () => {
+        const graph = [
+            createNode("n1", triggerDescriptor),
+            createNode("n2", ifDescriptor, {}, { x: 300, y: 0 }),
+        ];
+        expect(derivePlaceholders(graph)).toEqual({ nodes: [], edges: [] });
     });
 });

@@ -42,6 +42,13 @@ export interface WorkflowNodeData {
     errors?: string[];
 }
 
+/** The `data` payload of the empty-state placeholder nodes ("Add trigger" /
+ *  "Add action") — render-time overlay only, never part of the designer
+ *  store, history or the saved workflow. */
+export interface WorkflowPlaceholderData {
+    kind: 'trigger' | 'action';
+}
+
 /** The designer state snapshot pushed to / restored from history. */
 export interface WorkflowDesignerState {
     nodes: Node<WorkflowNodeData>[];

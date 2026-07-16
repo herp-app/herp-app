@@ -1,6 +1,6 @@
 import type { Connection, Edge, Node } from 'reactflow';
 import type { IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
-import type { INodeTypeDescriptor, WorkflowNodeData } from './workflowTypes';
+import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } from './workflowTypes';
 
 /**
  * Pure mapping + validation helpers between the persisted `IWorkflow`
@@ -423,4 +423,89 @@ export function nextNodePosition(nodes: Array<Pick<Node<WorkflowNodeData>, 'posi
         if (node.position.x > rightmost.position.x) rightmost = node;
     }
     return { x: rightmost.position.x + 260, y: rightmost.position.y };
+}
+
+// ── Empty-state placeholders ─────────────────────────────────────────
+
+/** Dashed "Add trigger" / "Add action" hint nodes shown while the graph is
+ *  still missing that part. Render-time overlay only. */
+export const WORKFLOW_PLACEHOLDER_NODE_TYPE = 'workflowPlaceholder';
+
+export const PLACEHOLDER_TRIGGER_ID = 'placeholder:trigger';
+export const PLACEHOLDER_ACTION_ID = 'placeholder:action';
+
+/** The placeholder kind behind a canvas node id, undefined for real nodes. */
+export function placeholderKindOf(id: string | undefined): 'trigger' | 'action' | undefined {
+    if (id === PLACEHOLDER_TRIGGER_ID) return 'trigger';
+    if (id === PLACEHOLDER_ACTION_ID) return 'action';
+    return undefined;
+}
+
+/** Horizontal gap between a (real or hinted) trigger and the action hint. */
+const PLACEHOLDER_GAP_X = 320;
+
+/**
+ * Derive the placeholder overlay for the current graph: a dashed trigger
+ * hint while no trigger node exists, a dashed action hint while no
+ * non-trigger node exists, connected with a dashed edge (from the real
+ * trigger's first branch once one exists). The overlay is appended to the
+ * rendered nodes/edges only — placeholders never enter the designer store,
+ * the history or the saved workflow.
+ */
+export function derivePlaceholders(
+    nodes: Node<WorkflowNodeData>[],
+): { nodes: Node<WorkflowPlaceholderData>[]; edges: Edge[] } {
+    const trigger = nodes.find((node) => node.data.descriptor.trigger === true);
+    const hasAction = nodes.some((node) => node.data.descriptor.trigger !== true);
+    if (trigger && hasAction) return { nodes: [], edges: [] };
+
+    const shared = {
+        type: WORKFLOW_PLACEHOLDER_NODE_TYPE,
+        draggable: false,
+        // selectable keeps the node wrapper's pointer events alive (ReactFlow
+        // sets pointer-events:none on non-selectable non-draggable nodes and
+        // the picker click would never land). The select change itself is a
+        // no-op: placeholders are not in the store, applyNodeChanges drops
+        // changes for unknown ids.
+        selectable: true,
+        connectable: false,
+        deletable: false,
+        style: { width: 200 },
+    };
+
+    const placeholderNodes: Node<WorkflowPlaceholderData>[] = [];
+    const placeholderEdges: Edge[] = [];
+    if (!trigger) {
+        placeholderNodes.push({
+            ...shared,
+            id: PLACEHOLDER_TRIGGER_ID,
+            position: { x: 100, y: 200 },
+            data: { kind: 'trigger' },
+        });
+    }
+    if (!hasAction) {
+        const anchor = trigger?.position ?? { x: 100, y: 200 };
+        placeholderNodes.push({
+            ...shared,
+            id: PLACEHOLDER_ACTION_ID,
+            position: { x: anchor.x + PLACEHOLDER_GAP_X, y: anchor.y },
+            data: { kind: 'action' },
+        });
+        placeholderEdges.push({
+            id: 'placeholder:edge',
+            source: trigger ? trigger.id : PLACEHOLDER_TRIGGER_ID,
+            // The real trigger's handles are its branch ids; the placeholder
+            // trigger exposes a single id-less handle.
+            sourceHandle: trigger ? branchesOf(trigger)[0] : undefined,
+            target: PLACEHOLDER_ACTION_ID,
+            type: 'smoothstep',
+            animated: true,
+            deletable: false,
+            focusable: false,
+            // The hint edge never captures pointer events — it cannot be
+            // selected or deleted, only looked at.
+            style: { opacity: 0.5, pointerEvents: 'none' },
+        });
+    }
+    return { nodes: placeholderNodes, edges: placeholderEdges };
 }
