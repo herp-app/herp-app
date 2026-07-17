@@ -156,3 +156,21 @@ export interface IVersionManifest {
     bundles?: Record<string, string>;
     services?: Record<string, string>;
 }
+
+
+/**
+ * A migration a service ships in its install manifest.
+ *
+ * The service ships only the ensure operations, a label, and the target bundle NAME; the core
+ * assigns `source` (the service name), `sequence`, and `_mid` when it applies the migration via
+ * `MigrationService.createAndApplyMigration` — this split keeps sequence numbers collision-free
+ * with locally-authored (designer) migrations in the same bundle.
+ */
+export interface IServiceMigration {
+    /** Target bundle NAME (the directory under configurations/), e.g. "shipping" — not the bundle hid. */
+    bundle: string;
+    /** Human-readable label; becomes the migration label and filename slug. */
+    label: string;
+    /** Ordered ensure* operations. Idempotent and merge-into-existing (config layer only). */
+    operations: IMigrationOperation[];
+}

@@ -18,4 +18,16 @@ export const MicroserviceInstallSchema = Joi.object().keys({
             filters: Joi.string().optional(),
         }),
     ),
+    migrations: Joi.array().items(
+        Joi.object().keys({
+            bundle: Joi.string().required(),
+            label: Joi.string().required(),
+            operations: Joi.array().items(
+                Joi.object().keys({
+                    action: Joi.string().required(),
+                    params: Joi.object().unknown().required(),
+                }),
+            ).min(1).required(),
+        }),
+    ).optional(),
 });

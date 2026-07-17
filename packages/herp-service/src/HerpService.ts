@@ -186,6 +186,7 @@ export function defineService<ServiceConfiguration = {}>(
             ...(permission.filter !== undefined ? { filter: permission.filter } : {}),
         })),
         configurations: manifest.configurations ?? [],
+        migrations: manifest.migrations ?? [],
     };
 
     return new HerpService<ServiceConfiguration>(serviceInformation, installationData, options);

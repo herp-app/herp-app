@@ -1,4 +1,5 @@
 import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
+import type { IServiceMigration } from "./IMigration.js";
 
 
 
@@ -36,6 +37,8 @@ export interface IServiceInstallationData {
         }
     >,
     permissions?: Array<Omit<IPermission, "_hid">>;
+    /** Ensure migrations the service ships; the core applies them via MigrationService at install. */
+    migrations?: Array<IServiceMigration>;
 }
 
 export interface IServiceInstallationResponse {

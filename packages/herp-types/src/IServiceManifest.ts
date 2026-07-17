@@ -39,6 +39,11 @@ export interface IServiceManifest {
     permissions?: Array<IServiceManifestPermission>;
     /** Configurations delivered at install (unchanged wire shape). */
     configurations?: IServiceInstallationData["configurations"];
+    /**
+     * Ensure migrations the service ships. Hand-authored for now; generated from the service's
+     * config by the capture tool in a later step. Applied via MigrationService at install.
+     */
+    migrations?: IServiceInstallationData["migrations"];
     /** Declared outbound destinations. Declaration only — not enforced until H2. */
     egress?: Array<string>;
 }

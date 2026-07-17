@@ -1,7 +1,7 @@
 import type { IMicroservice } from './Microservice.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus } from 'herp-types';
+import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceMigration } from 'herp-types';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
@@ -21,6 +21,7 @@ import { buildQueryParameters } from '../utils/query/QueryUtils.js';
 import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
+import { applyServiceMigrations } from './applyServiceMigrations.js';
 
 export interface IMicroserviceInstallation {
     configurations: Array<{
@@ -28,6 +29,7 @@ export interface IMicroserviceInstallation {
         name: string;
     }>;
     permissions: Array<IPermission>;
+    migrations?: Array<IServiceMigration>;
 }
 
 /**
@@ -287,6 +289,10 @@ class MicroserviceService {
                 }
             }
         }
+
+        // apply the service's shipped ensure migrations (merge into the versioned config folder,
+        // tracked and idempotent) — the sanctioned config-delivery path
+        await applyServiceMigrations(microservice.name, response.migrations);
 
         // send connection credentials to microservice if implemented
         const responseToService = {
