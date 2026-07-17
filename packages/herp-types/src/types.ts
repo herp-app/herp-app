@@ -10,6 +10,7 @@ export * from './Hid.js';
 export * from './general.js';
 export * from './app.js';
 export * from './IMicroservice.js';
+export * from './IServiceManifest.js';
 export * from './namespaceEvents.js';
 export * from './ISchema.js';
 export * from './ISearch.js';

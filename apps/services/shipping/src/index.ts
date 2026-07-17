@@ -1,7 +1,8 @@
-import HerpService from "herp-service";
+import { defineService } from "herp-service";
 import * as Path from 'path';
 import { fileURLToPath } from "node:url";
 import { FormCollaboration } from "herp-connect/sdk";
+import pkg from "../package.json";
 
 interface IServiceInquiryConfiguration {
 
@@ -9,48 +10,6 @@ interface IServiceInquiryConfiguration {
 
 export interface IConfiguration {
     services: Array<IServiceInquiryConfiguration>;
-}
-
-const serviceInformation = {
-  _hid: "Microservice.69142a7f5571cd8f533539a8",
-  name: "shipping.herp.app",
-  label: "Shipping Manager",
-  description: "Manages parcels and calculates shipping costs",
-  bundle: "Bundle.691304f599c1f62ba23b1d61",
-  type: "microservice",
-  version: "1.0.0",
-  endpoints: [],
-}
-
-const installData = {
-  permissions: [
-    {
-      label: "Shipping",
-      type: "allow",
-      schema: "Content__shipping",
-      actions: ["all"],
-    },
-    {
-      label: "Masterdata",
-      type: "allow",
-      schema: "Content__masterdata",
-      actions: ["read"],
-    },
-    {
-      label: "Users",
-      type: "allow",
-      schema: "Content__system__users",
-      actions: ["read"],
-    },
-    {
-      label: "Form Collaboration",
-      type: "allow",
-      schema: "formCollaboration",
-      actions: ["read"],
-    },
-  ],
-  configurations: [
-  ]
 }
 
 interface IShippingForm {
@@ -80,7 +39,21 @@ interface IShippingForm {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname  = Path.dirname(__filename);
 
-const service = new HerpService(serviceInformation, installData, {
+const service = defineService<IConfiguration>({
+  hid: "Microservice.69142a7f5571cd8f533539a8",
+  name: "shipping.herp.app",
+  label: "Shipping Manager",
+  description: "Manages parcels and calculates shipping costs",
+  bundle: "Bundle.691304f599c1f62ba23b1d61",
+  version: pkg.version,
+  permissions: [
+    { label: "Shipping", type: "allow", schema: "Content__shipping", actions: ["all"] },
+    { label: "Masterdata", type: "allow", schema: "Content__masterdata", actions: ["read"] },
+    // Optional: only used for presence display; may be revoked at install (graceful degradation).
+    { label: "Users", type: "allow", schema: "Content__system__users", actions: ["read"], required: false },
+    { label: "Form Collaboration", type: "allow", schema: "formCollaboration", actions: ["read"] },
+  ],
+}, {
   configurationPath: Path.join(__dirname, '../configuration/config.json'),
 });
 

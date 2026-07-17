@@ -1,4 +1,4 @@
-import type { IMicroservice, IServiceInstallationData, IServiceTask } from "herp-types";
+import type { IMicroservice, IServiceInstallationData, IServiceManifest, IServiceTask } from "herp-types";
 import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
@@ -149,4 +149,44 @@ export default class HerpService<ServiceConfiguration = {}> {
         await addon.register(this, options);
     }
 
+}
+
+/**
+ * Build a service from a single declarative manifest.
+ *
+ * This is the thin-SDK authoring entry: instead of hand-writing the `serviceInformation` +
+ * `installData` split in every `index.ts`, a service declares one {@link IServiceManifest} and
+ * gets back a fully configured {@link HerpService}. The core is unchanged — `defineService`
+ * produces exactly the two positional arguments the constructor already accepts.
+ */
+export function defineService<ServiceConfiguration = {}>(
+    manifest: IServiceManifest,
+    options?: IHerpServiceOptions,
+): HerpService<ServiceConfiguration> {
+    const serviceInformation: Omit<IMicroservice, "host" | "port"> = {
+        _hid: manifest.hid,
+        type: "microservice",
+        name: manifest.name,
+        label: manifest.label,
+        description: manifest.description,
+        bundle: manifest.bundle,
+        version: manifest.version,
+        endpoints: [],
+    };
+
+    const installationData: IServiceInstallationData = {
+        // Strip the manifest-only `required` flag before it reaches the core install endpoint,
+        // which rejects unknown keys on a permission entry.
+        permissions: manifest.permissions?.map((permission) => ({
+            label: permission.label,
+            type: permission.type,
+            schema: permission.schema,
+            actions: permission.actions,
+            ...(permission.fields ? { fields: permission.fields } : {}),
+            ...(permission.filter !== undefined ? { filter: permission.filter } : {}),
+        })),
+        configurations: manifest.configurations ?? [],
+    };
+
+    return new HerpService<ServiceConfiguration>(serviceInformation, installationData, options);
 }
