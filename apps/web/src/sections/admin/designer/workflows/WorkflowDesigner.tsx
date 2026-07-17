@@ -366,6 +366,11 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
             subtitle="Design the workflow's trigger and control flow"
             actions={
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                    {meta.disabled === true && <Chip
+                        size="small"
+                        color="warning"
+                        label={<T>Disabled</T>}
+                    />}
                     {traceMode && <Chip
                         size="small"
                         color="info"

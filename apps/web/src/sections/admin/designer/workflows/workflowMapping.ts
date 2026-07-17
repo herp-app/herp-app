@@ -40,7 +40,7 @@ export const SWITCH_NODE_TYPE_ID = 'workflow/logic/switch';
 /** Variables nodes publish their freeform inputs as `vars.*` context keys. */
 export const VARIABLES_NODE_TYPE_ID = 'workflow/utility/variables';
 
-const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'icon', 'debug', 'concurrency', 'timeout', 'runAs'] as const;
+const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout', 'runAs'] as const;
 
 // ── IWorkflow → ReactFlow ────────────────────────────────────────────
 
@@ -173,6 +173,7 @@ export function fromReactFlow(
     };
     if (meta.description !== undefined) workflow.description = meta.description;
     if (meta.icon !== undefined) workflow.icon = meta.icon;
+    if (meta.disabled !== undefined) workflow.disabled = meta.disabled;
     if (meta.debug !== undefined) workflow.debug = meta.debug;
     if (meta.concurrency !== undefined) workflow.concurrency = meta.concurrency;
     if (meta.timeout !== undefined) workflow.timeout = meta.timeout;

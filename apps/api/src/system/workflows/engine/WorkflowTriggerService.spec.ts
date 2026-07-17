@@ -132,6 +132,25 @@ describe("WorkflowTriggerService (content events → jobs)", () => {
         expect(oldest.cancellationRequested).toBe(true);
     });
 
+    it("disabled workflows ignore matching content events", async () => {
+        const workflow = await createWorkflow({ disabled: true });
+        emitContentCreate("orders", "Content__trg__orders.9");
+        await settle();
+
+        expect(await JobStore.getInstance().list({ workflowHid: workflow._hid.toString() })).toHaveLength(0);
+    });
+
+    it("disabled workflows reject manual starts", async () => {
+        const workflow = await createWorkflow({
+            disabled: true,
+            nodes: [{ id: "m1", nodeType: "workflow/trigger/manual" }],
+            edges: [],
+        });
+        await expect(WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: ACTOR,
+        })).rejects.toThrow(/is disabled/);
+    });
+
     it("manual trigger requires a manual trigger node", async () => {
         const workflow = await createWorkflow({});
         await expect(WorkflowTriggerService.getInstance().triggerManually({

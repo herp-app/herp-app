@@ -48,6 +48,12 @@ export default class Workflow extends BaseCollection {
         return this.values.debug === true;
     }
 
+    /** true suspends NEW runs (triggers, manual starts); config and
+     *  already-created jobs are untouched. Absent = active. */
+    public get disabled(): boolean {
+        return this.values.disabled === true;
+    }
+
     public get concurrency(): IWorkflowConcurrency | undefined {
         return this.values.concurrency;
     }

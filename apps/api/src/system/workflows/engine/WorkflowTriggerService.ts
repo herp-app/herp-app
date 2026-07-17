@@ -129,6 +129,12 @@ class WorkflowTriggerService {
      */
     public syncScheduledTriggers(): void {
         for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
+            // Disabled workflows keep their config but must not run — disarm
+            // any previously registered schedules instead of registering.
+            if (workflow.disabled) {
+                this.unregisterScheduledTriggers(workflow);
+                continue;
+            }
             const workflowHid = workflow._hid.toString();
             for (const node of workflow.nodes) {
                 if (node.nodeType !== CRON_TRIGGER_ID && node.nodeType !== SCHEDULED_QUERY_TRIGGER_ID) continue;
@@ -166,6 +172,9 @@ class WorkflowTriggerService {
             consoleError(`Scheduled trigger ${workflowHid}/${nodeId} no longer exists — skipped`);
             return;
         }
+        // Belt and braces — sync disarms schedules of disabled workflows, but
+        // the config may have flipped between arming and this tick.
+        if (workflow.disabled) return;
         const occurrence: ICronTriggerOccurrence = {
             scheduledAt: new Date().toISOString(),
             schedule: String(((node.config ?? {}) as ICronTriggerConfig).schedule ?? ""),
@@ -183,6 +192,7 @@ class WorkflowTriggerService {
             consoleError(`Scheduled query trigger ${workflowHid}/${nodeId} no longer exists — skipped`);
             return;
         }
+        if (workflow.disabled) return;
         // The query needs an identity — unlike the plain cron trigger this
         // cannot fall back to "skip inside job creation": the read itself is
         // permission-gated.
@@ -358,6 +368,7 @@ class WorkflowTriggerService {
 
         const trigger = new ContentEventTrigger();
         for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
+            if (workflow.disabled) continue;
             for (const node of workflow.nodes) {
                 if (node.nodeType !== CONTENT_TRIGGER_ID) continue;
                 try {
@@ -384,6 +395,9 @@ class WorkflowTriggerService {
          *  `key`; omissible while the workflow has exactly one. */
         triggerKey?: string;
     }): Promise<IWorkflowJobRecord | undefined> {
+        if (args.workflow.disabled) {
+            throw new Error(`Workflow "${args.workflow.name}" is disabled`);
+        }
         const candidates = args.workflow.nodes.filter(n => n.nodeType === MANUAL_TRIGGER_ID);
         let node: IWorkflowNode | undefined;
         if (args.triggerKey !== undefined) {

@@ -76,6 +76,7 @@ class WorkflowConfigService {
             description: values.description,
             icon: values.icon,
             debug: values.debug,
+            disabled: values.disabled,
             concurrency: values.concurrency,
             timeout: values.timeout,
             runAs: values.runAs?.toString(),

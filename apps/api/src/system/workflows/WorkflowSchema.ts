@@ -58,6 +58,18 @@ export default class WorkflowSchema extends Schema {
             optional: true,
         }));
 
+        // Suspends NEW runs while keeping the configuration and existing
+        // jobs — triggers stop firing, manual starts are rejected.
+        this.setField("disabled", new FieldBoolean({
+            type: "field",
+            bundle: BUNDLE,
+            fieldType: "boolean",
+            name: "disabled",
+            label: "Disabled",
+            description: "Suspend new runs (triggers and manual starts); configuration and existing jobs are kept",
+            optional: true,
+        }));
+
         this.setField("concurrency", new FieldDocument({
             type: "field",
             bundle: BUNDLE,

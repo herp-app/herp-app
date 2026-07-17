@@ -21,6 +21,7 @@ const META_FIELDS: ReadonlyArray<keyof IWorkflow & string> = [
     'description',
     'icon',
     'debug',
+    'disabled',
     'concurrency',
     'timeout',
     'runAs',

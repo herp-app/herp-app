@@ -11,7 +11,7 @@ import { findBundleHid } from './helpers.js';
 
 // Optional workflow keys: persisted when set, removed from the yml when
 // cleared. `label` is handled separately (always written, never removed).
-const WORKFLOW_OPTIONAL_KEYS = ['description', 'icon', 'debug', 'concurrency', 'timeout', 'runAs', 'nodes', 'edges'] as const;
+const WORKFLOW_OPTIONAL_KEYS = ['description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout', 'runAs', 'nodes', 'edges'] as const;
 
 function isEmpty(value: unknown): boolean {
     if (value === undefined || value === null || value === '' || value === false) return true;

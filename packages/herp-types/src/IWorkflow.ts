@@ -68,6 +68,10 @@ export interface IWorkflow extends IValues {
     /** Full tracing: persist per-node input/output snapshots and stream
      *  context deltas to the job SharedDocument. Off = milestone records only. */
     debug?: boolean;
+    /** true suspends NEW runs: triggers stop firing and manual starts are
+     *  rejected, while the configuration and already-created jobs are kept.
+     *  Absent = active. */
+    disabled?: boolean;
     concurrency?: IWorkflowConcurrency;
     /** Job timeout in seconds of active execution time (suspended/waiting time
      *  is excluded). */
