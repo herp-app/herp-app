@@ -1,4 +1,4 @@
-import type { IField, IFieldsInputWidgetProps, IFieldWidget } from 'herp-types';
+import type { IFieldsInputWidgetProps } from 'herp-types';
 import { InputAdornment, TextField } from '@mui/material';
 import React, { useState } from 'react';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
@@ -37,7 +37,7 @@ function parseText(text: string): unknown {
  * DataInput instead (like FieldStringDefault) so expression strings with
  * context pills stay authorable.
  */
-function FieldUnknownDefault(props: IFieldsInputWidgetProps<unknown, IField, IFieldWidget>) {
+function FieldUnknownDefault(props: IFieldsInputWidgetProps<unknown>) {
     const t = useT();
     const { value, field, onChange, onFocus, onBlur, error, errorShow, focusingUsers, editedUsers, updating, formConfiguration } = props;
     const path = props.path ? props.path : [];

@@ -13,6 +13,8 @@ import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion
 import { workflowNodeEditContracts } from '../workflowContracts';
 import WorkflowConditionsEditor from './WorkflowConditionsEditor';
 import { WorkflowBundleNameAutocomplete, WorkflowEntityNameAutocomplete } from './WorkflowEntityBindingWidgets';
+import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
+import { NodeEditProvider } from './NodeEditContext';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -32,6 +34,18 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
     componentByPath: [
         [/^bundle$/, WorkflowBundleNameAutocomplete],
         [/^entity$/, WorkflowEntityNameAutocomplete],
+    ],
+};
+
+/**
+ * Entity content form for the Create/Update data nodes' `content` input —
+ * only their inputs form receives this override (selected per node type
+ * below); every other node keeps the default widget chain. Module-level
+ * constant for the same remount reasoning as CONFIG_FORM_OVERRIDES.
+ */
+const ENTITY_CONTENT_FORM_OVERRIDES: IFormOverrides = {
+    componentByPath: [
+        [/^content$/, WorkflowEntityContentWidget],
     ],
 };
 
@@ -95,6 +109,12 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     const hasConfigSchema = !!genericConfigSchema && Object.keys(genericConfigSchema).length > 0;
     const inputSchema = descriptor.inputSchema;
     const hasInputSchema = !!inputSchema && Object.keys(inputSchema).length > 0;
+    // Entity content form for exactly the create/update data nodes — both
+    // referenced values are module-stable, so the chosen overrides identity
+    // never changes for a given node type.
+    const inputsFormOverrides = ENTITY_CONTENT_NODE_TYPES.includes(descriptor.id)
+        ? ENTITY_CONTENT_FORM_OVERRIDES
+        : undefined;
 
     // extent:'parent' makes dragging OUT of a loop container impossible —
     // leaving the loop is an explicit action (position becomes absolute,
@@ -192,24 +212,27 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
         </LayoutFieldset>}
 
         {!descriptor.freeformInputs && hasInputSchema && <LayoutFieldset label="Inputs" _hid={'inputs'}>
-            <Form
-                showSaveButton={false}
-                hid={'workflowNodeInputsEdit'}
-                key={`inputs-${node.id}`}
-                name="workflowNodeInputsEdit"
-                schema={inputSchema}
-                values={{ _hid: '', ...node.data.inputs }}
-                onChange={handleInputsChange}
-                publishContext={false}
-                allowDataInput
-                resetSignal={restoreVersion}
-                configuration={{
-                    dataInputScope: NODE_INPUT_SCOPE,
-                    showErrors: touched,
-                    validateOnLoad: touched,
-                    emitInvalidValues: true,
-                }}
-            />
+            <NodeEditProvider nodeTypeId={descriptor.id} config={node.data.config}>
+                <Form
+                    showSaveButton={false}
+                    hid={'workflowNodeInputsEdit'}
+                    key={`inputs-${node.id}`}
+                    name="workflowNodeInputsEdit"
+                    schema={inputSchema}
+                    values={{ _hid: '', ...node.data.inputs }}
+                    onChange={handleInputsChange}
+                    overrides={inputsFormOverrides}
+                    publishContext={false}
+                    allowDataInput
+                    resetSignal={restoreVersion}
+                    configuration={{
+                        dataInputScope: NODE_INPUT_SCOPE,
+                        showErrors: touched,
+                        validateOnLoad: touched,
+                        emitInvalidValues: true,
+                    }}
+                />
+            </NodeEditProvider>
         </LayoutFieldset>}
     </ConfigContext>;
 }

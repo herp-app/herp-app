@@ -1,6 +1,6 @@
 import type { FormActionChange, FormActionRef, FormActionSubmit, FormError } from "./FormAction"
 import type { FormCloseRef } from "./formHelper/FormWindowCloseHandler"
-import type { HerpId, IDataInputScope, IForm, ISchema, IValues, LayoutField } from "herp-types"
+import type { FieldPath, HerpId, IDataInputScope, IForm, ISchema, IValues, LayoutField } from "herp-types"
 import type { IFormConfiguration, IFormOverrides } from "./FormInterfaces"
 import React, { useEffect, useMemo } from "react"
 import { useDataContextSet, useDataContextClear } from "../../app/dataContext/DataContext"
@@ -48,12 +48,15 @@ type Props = {
      */
     publishContext?: boolean;
     resetSignal?: number;
+    /** Wraps each top-level field row (passthrough to FieldsLayer) — e.g. to
+     *  append a per-row remove button. Nested layers are not affected. */
+    fieldWrapper?: (props: { children: React.ReactElement, path: FieldPath }) => React.ReactElement;
 }
 
 const FormCollaborationEditorsDefaultWrapper = (props: {children: React.ReactElement}) => <>{props.children}</>;
 
 export default function Form(props: Props) {
-    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton} = props;
+    const { schema, name, hid, layouts, values, onSubmit, onChange, onErrors, actionRef, closeRef, collaborationId, formCollaborationEditorsWrapper, configuration, overrides, contextKey, allowDataInput, dataInputScope, publishContext = true, resetSignal, showSaveButton, fieldWrapper} = props;
     const user = useAtomValue(userAtom);
     const FormCollaborationEditorsWrapper = formCollaborationEditorsWrapper ? formCollaborationEditorsWrapper : FormCollaborationEditorsDefaultWrapper; // memo function to stop remounting on each rerender!
     const [setContext ]= useDataContextSet(contextKey ? contextKey : "formValues");
@@ -103,7 +106,7 @@ export default function Form(props: Props) {
             {collaborationId && <FormCollaborationEditorsWrapper>
                 <FormCollaborationEditors collaborationId={collaborationId}  formId={hid} />
             </FormCollaborationEditorsWrapper>}
-            <FieldsLayer schema={schema} overrides={overrides} />
+            <FieldsLayer schema={schema} overrides={overrides} fieldWrapper={fieldWrapper} />
             <FormAction ref={actionRef} onSubmit={onSubmit} onChange={onChange} onErrors={onErrors} contextKey={contextKey} showSaveButton={showSaveButton} />
         </SharedDocumentVersionProvider>
     </FormProvider>
