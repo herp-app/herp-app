@@ -75,6 +75,12 @@ class MongoMigrationAdapter implements MigrationAdapter {
 
     public async removeField(params: IMigrationOperationParams): Promise<void> {
         const { entity, name, bundle } = params;
+
+        if (params.strategy === 'keep') {
+            consoleLog(`Field "${name}" removed from config; existing values kept (strategy: keep)`);
+            return;
+        }
+
         const collectionName = this._getCollectionName(bundle, entity);
         const db = this._getDb();
 
@@ -98,12 +104,12 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const exists = await this._collectionExists(db, collectionName);
         if (!exists) return;
 
-        const result = await db.collection(collectionName).updateMany(
-            {},
-            { $rename: { [from]: to } },
-        );
+        const update = params.strategy === 'drop'
+            ? { $unset: { [from]: '' } }
+            : { $rename: { [from]: to } };
+        const result = await db.collection(collectionName).updateMany({}, update);
 
-        consoleLog(`Renamed field "${from}" to "${to}" in ${result.modifiedCount} documents in "${collectionName}"`);
+        consoleLog(`Renamed field "${from}" to "${to}" (${params.strategy ?? 'move'}) in ${result.modifiedCount} documents in "${collectionName}"`);
     }
 
 
@@ -120,6 +126,15 @@ class MongoMigrationAdapter implements MigrationAdapter {
 
         const exists = await this._collectionExists(db, collectionName);
         if (!exists) return;
+
+        if (transform === 'drop') {
+            const dropResult = await db.collection(collectionName).updateMany(
+                {},
+                { $unset: { [name]: '' } },
+            );
+            consoleLog(`Changed field "${name}" type (drop) — cleared ${dropResult.modifiedCount} documents in "${collectionName}"`);
+            return;
+        }
 
         const conversionExpr = this._getConversionExpression(transform, name);
         const result = await db.collection(collectionName).updateMany(
@@ -140,12 +155,36 @@ class MongoMigrationAdapter implements MigrationAdapter {
         const exists = await this._collectionExists(db, collectionName);
         if (!exists) return;
 
-        const result = await db.collection(collectionName).updateMany(
-            { $or: [{ [name]: { $exists: false } }, { [name]: null }] },
-            { $set: { [name]: defaultValue } },
-        );
+        const collection = db.collection(collectionName);
+        const target = { $or: [{ [name]: { $exists: false } }, { [name]: null }] };
 
-        consoleLog(`Set default for field "${name}" on ${result.modifiedCount} documents in "${collectionName}"`);
+        // Switch cascade: each branch fills the still-empty records that match its filter (which then
+        // no longer match `target`), so the first matching branch wins; the default fills the rest.
+        let filled = 0;
+        for (const branch of params.branches ?? []) {
+            const branchResult = await collection.updateMany(
+                { $and: [target, this._toMongoQuery(branch.filter)] },
+                { $set: { [name]: branch.value } },
+            );
+            filled += branchResult.modifiedCount;
+        }
+
+        const result = await collection.updateMany(target, { $set: { [name]: defaultValue } });
+
+        consoleLog(`Set default for field "${name}" on ${filled + result.modifiedCount} documents in "${collectionName}" (${(params.branches ?? []).length} branch(es))`);
+    }
+
+
+    /** Extract a MongoDB match from an IFilter — its `fields` map is already operator-shaped. */
+    private _toMongoQuery(filter: unknown): Record<string, unknown> {
+        if (filter && typeof filter === 'object') {
+            const fields = (filter as { fields?: unknown }).fields;
+            if (fields && typeof fields === 'object') {
+                return fields as Record<string, unknown>;
+            }
+            return filter as Record<string, unknown>;
+        }
+        return {};
     }
 
 

@@ -57,6 +57,7 @@ export * from './ISharedDocument.js';
 export * from './IWorkflow.js';
 export * from "./api.js";
 export * from './IMigration.js';
+export * from './IFieldMigrationDecision.js';
 export * from './ISystemLogMessage.js';
 export * from './IVersion.js';
 export * from './IComment.js';

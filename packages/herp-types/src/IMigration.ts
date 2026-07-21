@@ -93,8 +93,12 @@ export interface IMigrationOperationParams {
     from?: string;
     /** Target field name (for rename) or target type (for changeType) */
     to?: string;
-    /** Data transformation strategy (for changeFieldType) */
+    /** Data transformation strategy (for changeFieldType): a cast (toString/toNumber/toBoolean/toDate) or 'drop'. */
     transform?: string;
+    /** Keep/drop/move strategy for mutative field ops: renameField ('move'|'drop'), removeField ('drop'|'keep'). */
+    strategy?: 'move' | 'drop' | 'keep';
+    /** Ordered (filter → value) switch-cascade for setDefault backfill; the fallback value is `default`. */
+    branches?: Array<{ filter: unknown; value: unknown }>;
     /** Adapter-specific script (e.g. MongoDB aggregation pipeline) */
     pipeline?: unknown[];
     /** Target collection name (for script operations) */

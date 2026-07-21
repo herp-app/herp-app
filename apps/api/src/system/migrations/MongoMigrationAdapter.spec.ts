@@ -407,4 +407,65 @@ describe('MongoMigrationAdapter', () => {
             ).rejects.toThrow(/pipeline/);
         });
     });
+
+
+    describe('strategy variants (data-migration decisions)', () => {
+
+        it('renameField strategy:drop → unsets the old key instead of moving it', async () => {
+            await insertDocs(db, 'shop__product', [
+                { name: 'Widget', price: 10 },
+                { name: 'Gadget', price: 20 },
+            ]);
+            await adapter.renameField({ entity: 'product', from: 'price', to: 'cost', bundle: 'shop', strategy: 'drop' });
+            const docs = await getDocs(db, 'shop__product');
+            expect(docs.every(d => !('price' in d) && !('cost' in d) && 'name' in d)).toBe(true);
+        });
+
+        it('changeFieldType transform:drop → clears the field values', async () => {
+            await insertDocs(db, 'shop__product', [
+                { name: 'Widget', code: 123 },
+                { name: 'Gadget', code: 456 },
+            ]);
+            await adapter.changeFieldType({ entity: 'product', name: 'code', bundle: 'shop', from: 'number', to: 'string', transform: 'drop' });
+            const docs = await getDocs(db, 'shop__product');
+            expect(docs.every(d => !('code' in d) && 'name' in d)).toBe(true);
+        });
+
+        it('removeField strategy:keep → leaves the values in place', async () => {
+            await insertDocs(db, 'shop__product', [{ name: 'Widget', category: 'tools' }]);
+            await adapter.removeField({ entity: 'product', name: 'category', bundle: 'shop', strategy: 'keep' });
+            const docs = await getDocs(db, 'shop__product');
+            expect(docs[0].category).toBe('tools');
+        });
+
+        it('setDefault cascade → first matching branch wins, default fills the rest, non-empty untouched', async () => {
+            await insertDocs(db, 'shop__product', [
+                { name: 'A', tier: 'gold' },
+                { name: 'B', tier: 'silver' },
+                { name: 'C', tier: 'bronze' },
+                { name: 'D', tier: 'gold', discount: 99 },
+            ]);
+            await adapter.setDefault({
+                entity: 'product', name: 'discount', bundle: 'shop',
+                default: 0,
+                branches: [
+                    { filter: { fields: { tier: 'gold' } }, value: 20 },
+                    { filter: { fields: { tier: 'silver' } }, value: 10 },
+                ],
+            });
+            const docs = await getDocs(db, 'shop__product');
+            const by = (n: string) => docs.find(d => d.name === n) as Document;
+            expect(by('A').discount).toBe(20);
+            expect(by('B').discount).toBe(10);
+            expect(by('C').discount).toBe(0);
+            expect(by('D').discount).toBe(99);
+        });
+
+        it('ensureField with a default but no entity → touches no data (standalone field)', async () => {
+            await insertDocs(db, 'shop__product', [{ name: 'Widget' }]);
+            await adapter.ensureField({ name: 'note', bundle: 'shop', fieldType: 'string', default: 'x' });
+            const docs = await getDocs(db, 'shop__product');
+            expect(docs.every(d => !('note' in d))).toBe(true);
+        });
+    });
 });

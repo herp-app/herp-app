@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { IFieldMigrationDecision } from "herp-types";
 import type { IField } from "../../../system/fields/Field.js";
 import FieldResolver from "../../../resolvers/FieldResolver.js";
 import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
@@ -119,7 +120,9 @@ export function routeFields(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const field = await FieldResolver.getInstance().updateField(request.params.id, request.body as Partial<IField>, request.User, 'rest-api');
+                // `__migration` is a side-band data-migration decision channel, not field data.
+                const { __migration, ...body } = (request.body ?? {}) as Partial<IField> & { __migration?: Array<IFieldMigrationDecision> };
+                const field = await FieldResolver.getInstance().updateField(request.params.id, body as Partial<IField>, request.User, 'rest-api', __migration);
                 reply.status(200).send(field);
             }
         }

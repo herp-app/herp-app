@@ -1,4 +1,5 @@
 import type { FastifyInstance } from "fastify";
+import type { IFieldMigrationDecision } from "herp-types";
 import type { IEntity } from "../../../system/entities/Entity.js";
 import EntityResolver from "../../../resolvers/EntityResolver.js";
 import { buildQueryParameters } from "../../../system/utils/query/QueryUtils.js";
@@ -152,7 +153,9 @@ export function routeEntities(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             if (request.params.id) {
-                const entity = await EntityResolver.getInstance().updateEntity(request.params.id, request.body as Partial<IEntity>, request.User);
+                // `__migration` is a side-band data-migration decision channel, not entity data.
+                const { __migration, ...body } = (request.body ?? {}) as Partial<IEntity> & { __migration?: Array<IFieldMigrationDecision> };
+                const entity = await EntityResolver.getInstance().updateEntity(request.params.id, body as Partial<IEntity>, request.User, __migration);
                 reply.status(200).send(entity);
             }
         }

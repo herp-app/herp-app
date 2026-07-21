@@ -1,3 +1,4 @@
+import type { IFieldMigrationDecision } from "herp-types";
 import type { IEntity, IEntityPopulated } from "../system/entities/Entity.js";
 import type { IListResponse, IListSort } from "../system/utils/query/IQuery.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
@@ -193,7 +194,7 @@ class EntityResolver {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityResolver
      */
-    public async updateEntity(id: string, entity: Partial<IEntity>, user: User): Promise<Partial<IEntity>> {
+    public async updateEntity(id: string, entity: Partial<IEntity>, user: User, decisions?: Array<IFieldMigrationDecision>): Promise<Partial<IEntity>> {
         const roles = await user.getRoles();
         const permissionChecker = PermissionService.getInstance().checkPermissionStrict(permissionUpdate, roles, entity);
         const toUpdateWithPermission = permissionChecker.applyPermissionOnContent(entity);
@@ -204,7 +205,8 @@ class EntityResolver {
         //  makes a complete dataset out of partial data considering the permissions (strips forbidden fields)
         const entityUpdateData = schemaUpdate.build(toUpdateWithPermission as IEntity, loadedEntity.values);
 
-        const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values);
+        // `decisions` is side-band data-migration context, not entity schema data.
+        const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values, 'form-designer', decisions);
         
         // Trigger events
         EventLogService.getInstance().emit({

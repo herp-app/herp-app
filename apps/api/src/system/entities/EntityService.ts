@@ -1,6 +1,6 @@
 import type { IEntity } from "./Entity.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
-import type { IMigrationOperation, Hid } from "herp-types";
+import type { IMigrationOperation, IFieldMigrationDecision, Hid } from "herp-types";
 import EntitySchema from "./EntitySchema.js";
 import Entity from "./Entity.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
@@ -147,7 +147,7 @@ class EntityService {
      * @return {*}  {Promise<Entity>}
      * @memberof EntityService
      */
-    public async updateEntity(id: string, entityConfiguration: IEntity): Promise<Entity> {
+    public async updateEntity(id: string, entityConfiguration: IEntity, source: string = 'form-designer', decisions?: Array<IFieldMigrationDecision>): Promise<Entity> {
         const existingEntityArrayIndex = this.entities.findIndex(entity => entity._hid.toString() === id);
 
         if (existingEntityArrayIndex < 0) {
@@ -193,11 +193,15 @@ class EntityService {
             }
         }
 
-        // Removed fields: a field hid no longer referenced under any key.
+        // Removed fields: a field hid no longer referenced under any key. An authored `remove`
+        // decision picks whether stored values are dropped (default) or kept orphaned.
+        const removeDecisions = (decisions ?? []).filter((d) => d.kind === 'remove');
         for (const [name, hid] of Object.entries(oldFields)) {
             if (!newHids.has(fieldHidOf(hid)) && !this._isSystemField(name)) {
+                const decision = removeDecisions.find((d) => d.field === name);
                 operations.push({ action: 'removeField', params: {
                     entity: oldEntity.name, bundle: bundleName, name,
+                    ...(decision?.kind === 'remove' && decision.strategy === 'keep' ? { strategy: 'keep' } : {}),
                 }});
             }
         }
@@ -205,7 +209,7 @@ class EntityService {
         // Create migration for field changes
         if (operations.length > 0) {
             await MigrationService.getInstance().createAndApplyMigration(
-                bundleName, 'form-designer', `Update entity ${oldEntity.name}`,
+                bundleName, source, `Update entity ${oldEntity.name}`,
                 operations,
             );
         }
