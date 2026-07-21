@@ -34,6 +34,7 @@ export default interface MigrationAdapter {
     // --- Field operations ---
 
     ensureField?(params: IMigrationOperationParams): Promise<void>;
+    ensureFieldInEntity?(params: IMigrationOperationParams): Promise<void>;
     addField?(params: IMigrationOperationParams): Promise<void>;
     removeField?(params: IMigrationOperationParams): Promise<void>;
     renameField?(params: IMigrationOperationParams): Promise<void>;

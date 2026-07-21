@@ -16,6 +16,7 @@ export type MigrationAction =
     | 'renameEntity'
     // Field operations
     | 'ensureField'
+    | 'ensureFieldInEntity'
     | 'addField'
     | 'removeField'
     | 'renameField'

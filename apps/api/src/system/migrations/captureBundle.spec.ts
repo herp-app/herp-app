@@ -1,0 +1,140 @@
+import * as Fs from 'fs';
+import * as Path from 'path';
+import * as os from 'os';
+import * as yaml from 'js-yaml';
+import type { IValues } from 'herp-types';
+import ConfigMigrationAdapter from './ConfigMigrationAdapter.js';
+import { captureBundle } from './captureBundle.js';
+
+const BUNDLE_HID = 'Bundle.b00000000000000000000001';
+const PARCEL_HID = 'Entity.e00000000000000000000001';
+const CARRIER_HID = 'Entity.e00000000000000000000002';
+const WIDTH_HID = 'Field__number.f0000000000000000001';
+const NOTE_HID = 'Field__string.f0000000000000000002';
+const SOLO_HID = 'Field__string.f0000000000000000003';
+const ADMIN_HID = 'Field__string.f0000000000000000009';
+const FORM_HID = 'Form.aa0000000000000000000001';
+const VIEW_HID = 'View.aa0000000000000000000001';
+const MENU_HID = 'Menu.aa0000000000000000000001';
+
+/** Synthetic raw config objects for a bundle, as they would be parsed from disk. */
+function sourceConfigs(): Array<IValues> {
+    return [
+        { _hid: BUNDLE_HID, type: 'bundle', name: 'testbundle', label: 'Test Bundle' },
+        // NOTE docked into BOTH entities (multi-entity)
+        { _hid: PARCEL_HID, type: 'entity', bundle: BUNDLE_HID, name: 'parcel', label: 'Parcel', fields: { width: WIDTH_HID, note: NOTE_HID } },
+        { _hid: CARRIER_HID, type: 'entity', bundle: BUNDLE_HID, name: 'carrier', label: 'Carrier', fields: { note: NOTE_HID } },
+        { _hid: WIDTH_HID, type: 'field', bundle: BUNDLE_HID, name: 'width', fieldType: 'number', label: 'Width', defaultValue: 0, options: { min: 0 } },
+        { _hid: NOTE_HID, type: 'field', bundle: BUNDLE_HID, name: 'note', fieldType: 'string', label: 'Note' },
+        { _hid: SOLO_HID, type: 'field', bundle: BUNDLE_HID, name: 'solo', fieldType: 'string', label: 'Solo' },
+        { _hid: FORM_HID, type: 'form', bundle: BUNDLE_HID, name: 'parcelForm', label: 'Parcel Form', entity: PARCEL_HID, layouts: [] },
+        { _hid: VIEW_HID, type: 'view', bundle: BUNDLE_HID, name: 'parcelView', label: 'Parcels', viewType: { table: {} }, entity: PARCEL_HID },
+        { _hid: MENU_HID, type: 'menu', bundle: BUNDLE_HID, name: 'parcelMenu', label: 'Parcels', action: { link: VIEW_HID } },
+    ];
+}
+
+function findYaml(dir: string, filename: string): string | null {
+    for (const entry of Fs.readdirSync(dir, { withFileTypes: true })) {
+        const full = Path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+            const found = findYaml(full, filename);
+            if (found) return found;
+        } else if (entry.name === filename) {
+            return full;
+        }
+    }
+    return null;
+}
+
+function readConfig<T>(dir: string, filename: string): T {
+    const path = findYaml(dir, filename);
+    if (!path) throw new Error(`config file not found: ${filename}`);
+    return yaml.load(Fs.readFileSync(path, 'utf-8')) as T;
+}
+
+async function writeYaml(filePath: string, data: unknown) {
+    await Fs.promises.mkdir(Path.dirname(filePath), { recursive: true });
+    await Fs.promises.writeFile(filePath, yaml.dump(data));
+}
+
+async function applyOps(tmpDir: string, ops: Array<{ action: string; params: unknown }>) {
+    const adapter = new ConfigMigrationAdapter(tmpDir) as unknown as Record<string, (p: unknown) => Promise<void>>;
+    for (const op of ops) {
+        await adapter[op.action](op.params);
+    }
+}
+
+
+describe('captureBundle', () => {
+    let tmpDir: string;
+
+    beforeEach(async () => {
+        tmpDir = await Fs.promises.mkdtemp(Path.join(os.tmpdir(), 'herp-capture-'));
+    });
+
+    afterEach(async () => {
+        await Fs.promises.rm(tmpDir, { recursive: true, force: true });
+    });
+
+
+    it('round-trips a bundle: applying captured ops reproduces entities, fields, docks and docs', async () => {
+        const ops = captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID);
+        await applyOps(tmpDir, ops);
+
+        // entity + its fields map, rebuilt via ensureFieldInEntity (order-independent contents)
+        const parcel = readConfig<any>(tmpDir, 'parcel.entity.yml');
+        expect(parcel._hid).toBe(PARCEL_HID);
+        expect(parcel.fields).toEqual({ width: WIDTH_HID, note: NOTE_HID });
+
+        // MULTI-ENTITY: the same field docked into the second entity too
+        const carrier = readConfig<any>(tmpDir, 'carrier.entity.yml');
+        expect(carrier.fields).toEqual({ note: NOTE_HID });
+
+        // field file: stable hid + value keys + passthrough survive
+        const width = readConfig<any>(tmpDir, 'width.field.yml');
+        expect(width._hid).toBe(WIDTH_HID);
+        expect(width.fieldType).toBe('number');
+        expect(width.defaultValue).toBe(0);
+        expect(width.options).toEqual({ min: 0 });
+
+        // standalone field exists
+        expect(findYaml(tmpDir, 'solo.field.yml')).not.toBeNull();
+
+        // document types reproduced with stable hids + refs
+        expect(readConfig<any>(tmpDir, 'parcelForm.form.yml')._hid).toBe(FORM_HID);
+        expect(readConfig<any>(tmpDir, 'parcelView.view.yml').entity).toBe(PARCEL_HID);
+        expect(readConfig<any>(tmpDir, 'parcelMenu.menu.yml').action).toEqual({ link: VIEW_HID });
+    });
+
+
+    it('emits ops in dependency order: bundle < entities < fields < docks < doc types', async () => {
+        const actions: Array<string> = captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID).map((o) => o.action);
+        const first = (a: string) => actions.indexOf(a);
+        expect(first('ensureBundle')).toBeLessThan(first('ensureEntity'));
+        expect(first('ensureEntity')).toBeLessThan(first('ensureField'));
+        expect(first('ensureField')).toBeLessThan(first('ensureFieldInEntity'));
+        expect(first('ensureFieldInEntity')).toBeLessThan(first('ensureView'));
+        expect(actions.filter((a) => a === 'ensureFieldInEntity')).toHaveLength(3); // width→parcel, note→parcel, note→carrier
+    });
+
+
+    it('never deletes foreign fields: docking preserves an admin-added field the service does not know about', async () => {
+        // Pre-seed the target as if an admin already built the parcel entity with their own field.
+        await writeYaml(Path.join(tmpDir, 'testbundle', 'testbundle.bundle.yml'), {
+            _hid: BUNDLE_HID, type: 'bundle', name: 'testbundle', label: 'Test Bundle',
+        });
+        await writeYaml(Path.join(tmpDir, 'testbundle', 'entities', 'parcel.entity.yml'), {
+            _hid: PARCEL_HID, type: 'entity', bundle: BUNDLE_HID, name: 'parcel', label: 'Parcel',
+            fields: { adminNote: ADMIN_HID },
+        });
+        await writeYaml(Path.join(tmpDir, 'testbundle', 'fields', 'adminNote.field.yml'), {
+            _hid: ADMIN_HID, type: 'field', bundle: BUNDLE_HID, name: 'adminNote', fieldType: 'string', label: 'Admin Note',
+        });
+
+        await applyOps(tmpDir, captureBundle(sourceConfigs(), 'testbundle', BUNDLE_HID));
+
+        // Admin field survives AND the service's fields were added alongside it.
+        const parcel = readConfig<any>(tmpDir, 'parcel.entity.yml');
+        expect(parcel.fields).toEqual({ adminNote: ADMIN_HID, width: WIDTH_HID, note: NOTE_HID });
+    });
+});

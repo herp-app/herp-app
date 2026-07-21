@@ -1,0 +1,107 @@
+import type { IMigrationOperation, IMigrationOperationParams, MigrationAction } from 'herp-types';
+
+/** A raw parsed config object. Kept structural so both herp-types' and the api's `IValues` fit. */
+type ConfigObject = Record<string, unknown>;
+
+/**
+ * Leaf document config types, in an emit order where a type's referents already exist by the time
+ * it is applied (layout before views/forms; views before menus that link to them).
+ */
+const DOC_TYPE_ORDER: Array<string> = [
+    'layout', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget', 'assetType', 'timeline',
+];
+
+const DOC_ACTION: Record<string, MigrationAction> = {
+    layout: 'ensureLayout',
+    view: 'ensureView',
+    form: 'ensureForm',
+    display: 'ensureDisplay',
+    dashboard: 'ensureDashboard',
+    menu: 'ensureMenu',
+    persona: 'ensurePersona',
+    fieldWidget: 'ensureFieldWidget',
+    assetType: 'ensureAssetType',
+    timeline: 'ensureTimeline',
+};
+
+/**
+ * Turn a raw config object into ensure-op params: drop `type` (a literal the writer sets) and the
+ * excluded keys, remap the stored bundle HID to the bundle NAME the writers expect, and pass the
+ * hid as `bundleHid` so the generic writers skip the lookup.
+ */
+function toParams(config: ConfigObject, bundleName: string, bundleHid: string, omitKeys: Array<string>): IMigrationOperationParams {
+    const params: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(config)) {
+        if (key === 'type' || omitKeys.includes(key)) {
+            continue;
+        }
+        params[key] = value;
+    }
+    params.bundle = bundleName;
+    params.bundleHid = bundleHid;
+    return params as IMigrationOperationParams;
+}
+
+/**
+ * Capture a bundle's config as one merged list of `ensure*` operations — the inverse of the config
+ * ensure-writers. Applying the result reproduces the bundle's config, MERGING into (never
+ * overwriting) whatever the target instance already has. This is the generator behind dev→live
+ * promotion and export-as-service; migrations are never hand-authored.
+ *
+ * The mapping is generic (drop `type`, remap bundle hid→name, forward `_hid`) except for the
+ * entity/field pair, which is decomposed so no `fields` map is ever written wholesale:
+ *   - each entity → `ensureEntity` (without its `fields` map);
+ *   - each field → standalone `ensureField` (creates the field file);
+ *   - each `entity.fields[key] = fieldHid` → `ensureFieldInEntity` (additive dock by hid; a field
+ *     referenced by N entities yields N docks).
+ *
+ * @param configObjects raw parsed config yml objects belonging to the bundle (all types), including
+ *                      the bundle's own config
+ * @param bundleName    the bundle NAME (op params + folder layout use the name)
+ * @param bundleHid     the bundle hid (kept as the on-disk `bundle` key)
+ */
+export function captureBundle(configObjects: Array<ConfigObject>, bundleName: string, bundleHid: string): Array<IMigrationOperation> {
+    const ops: Array<IMigrationOperation> = [];
+    const byType = (type: string): Array<ConfigObject> => configObjects.filter((config) => config.type === type);
+
+    // 1. bundle
+    const bundleConfig = configObjects.find((config) => config.type === 'bundle' && String(config._hid) === bundleHid)
+        ?? configObjects.find((config) => config.type === 'bundle');
+    if (bundleConfig) {
+        ops.push({ action: 'ensureBundle', params: toParams(bundleConfig, bundleName, bundleHid, ['bundle']) });
+    }
+
+    // 2. entities (without their fields map — the docks below rebuild it additively)
+    const entities = byType('entity');
+    for (const entity of entities) {
+        ops.push({ action: 'ensureEntity', params: toParams(entity, bundleName, bundleHid, ['fields', 'bundle']) });
+    }
+
+    // 3. fields — standalone, creating the field files
+    for (const field of byType('field')) {
+        ops.push({ action: 'ensureField', params: toParams(field, bundleName, bundleHid, ['bundle']) });
+    }
+
+    // 4. dock each field into its entity/entities by hid (additive, preserves foreign fields)
+    for (const entity of entities) {
+        const entityName = String(entity.name);
+        const fields = entity.fields;
+        if (fields && typeof fields === 'object') {
+            for (const [key, fieldHid] of Object.entries(fields as Record<string, unknown>)) {
+                ops.push({
+                    action: 'ensureFieldInEntity',
+                    params: { entity: entityName, key, field: String(fieldHid), bundle: bundleName, bundleHid },
+                });
+            }
+        }
+    }
+
+    // 5. document types, in dependency-friendly order
+    for (const type of DOC_TYPE_ORDER) {
+        for (const config of byType(type)) {
+            ops.push({ action: DOC_ACTION[type], params: toParams(config, bundleName, bundleHid, ['bundle']) });
+        }
+    }
+
+    return ops;
+}

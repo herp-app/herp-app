@@ -16,6 +16,7 @@ const HAS_CHANGES_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     ensureBundle: ops.hasBundleChanges,
     ensureEntity: ops.hasEntityChanges,
     ensureField: ops.hasFieldChanges,
+    ensureFieldInEntity: ops.hasFieldInEntityChanges,
     ensureForm: ops.hasFormChanges,
     ensureView: ops.hasViewChanges,
     ensureDisplay: ops.hasDisplayChanges,
@@ -42,7 +43,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
     private static readonly SUPPORTED_ACTIONS: Set<MigrationAction> = new Set([
         'ensureBundle', 'removeBundle',
         'ensureEntity', 'createEntity', 'removeEntity', 'renameEntity',
-        'ensureField', 'addField', 'removeField', 'renameField',
+        'ensureField', 'ensureFieldInEntity', 'addField', 'removeField', 'renameField',
         'changeFieldType', 'setDefault',
         'ensureMenu', 'removeMenu',
         'ensurePersona', 'removePersona',
@@ -121,6 +122,10 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     public async ensureField(params: IMigrationOperationParams): Promise<void> {
         return ops.ensureField(this._ctx, params);
+    }
+
+    public async ensureFieldInEntity(params: IMigrationOperationParams): Promise<void> {
+        return ops.ensureFieldInEntity(this._ctx, params);
     }
 
     public async addField(params: IMigrationOperationParams): Promise<void> {

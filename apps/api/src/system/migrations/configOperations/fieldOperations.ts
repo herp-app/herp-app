@@ -98,6 +98,60 @@ export async function ensureField(ctx: ConfigOperationContext, params: IMigratio
 }
 
 
+/**
+ * Dock an already-created field (referenced by hid) into an entity under a given key.
+ *
+ * Purely additive and idempotent: it sets exactly `entityData.fields[key]` and never touches other
+ * entries, so admin- or other-service-added fields on the entity survive. Unlike `ensureField`, it
+ * does NOT create the field (the field must already exist, e.g. from a prior standalone
+ * `ensureField`) and it keys the entity map by an explicit `key` rather than the field name — so the
+ * same field can be docked into multiple entities, each with its own key.
+ */
+export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
+    const { entity, bundle } = params;
+    const key = String(params.key);
+    const fieldHid = String(params.field);
+    const bundleHid = await findBundleHid(ctx, bundle);
+
+    const entityFile = await findEntity(ctx, entity, bundleHid);
+    if (!entityFile) {
+        throw new Error(`Entity "${entity}" not found in bundle "${bundle}"`);
+    }
+
+    const entityData = entityFile.data as EntityConfig;
+    if (entityData.fields?.[key] && String(entityData.fields[key]) === fieldHid) {
+        consoleLog(`Field "${fieldHid}" already docked on entity "${entity}" under key "${key}", skipping`);
+        return;
+    }
+
+    const fieldFile = await ctx.fileAdapter.findFile<FieldConfig>(
+        ctx.configurationsPath,
+        { type: 'field', _hid: fieldHid },
+    );
+    if (!fieldFile) {
+        throw new Error(`Field "${fieldHid}" not found in bundle "${bundle}" — create it with ensureField first`);
+    }
+
+    if (!entityData.fields) entityData.fields = {};
+    entityData.fields[key] = fieldHid;
+    await writeEntityBack(ctx, entityFile);
+
+    consoleLog(`Docked field "${fieldHid}" into entity "${entity}" under key "${key}"`);
+}
+
+
+export async function hasFieldInEntityChanges(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<boolean> {
+    const bundleHid = await findBundleHid(ctx, params.bundle);
+    const entityFile = await findEntity(ctx, params.entity, bundleHid);
+    if (!entityFile) {
+        // Entity missing — the ensure op will throw; report a change so it is attempted.
+        return true;
+    }
+    const current = (entityFile.data as EntityConfig).fields?.[String(params.key)];
+    return String(current) !== String(params.field);
+}
+
+
 export async function addField(ctx: ConfigOperationContext, params: IMigrationOperationParams): Promise<void> {
     const { entity, name, bundle, fieldType, label } = params;
     const bundleHid = await findBundleHid(ctx, bundle);

@@ -1,6 +1,6 @@
 export { ensureBundle, removeBundle, hasBundleChanges } from './bundleOperations.js';
 export { ensureEntity, createEntity, removeEntity, renameEntity, hasEntityChanges } from './entityOperations.js';
-export { ensureField, addField, removeField, renameField, changeFieldType, setDefault, hasFieldChanges } from './fieldOperations.js';
+export { ensureField, ensureFieldInEntity, addField, removeField, renameField, changeFieldType, setDefault, hasFieldChanges, hasFieldInEntityChanges } from './fieldOperations.js';
 export { ensureMenu, removeMenu, hasMenuChanges } from './menuOperations.js';
 export { ensurePersona, removePersona, hasPersonaChanges } from './personaOperations.js';
 export { ensureLayout, removeLayout, hasLayoutChanges } from './layoutOperations.js';
