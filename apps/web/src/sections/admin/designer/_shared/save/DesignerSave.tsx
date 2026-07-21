@@ -9,7 +9,8 @@ import React, {
 } from 'react';
 import { atom, useAtomValue, useSetAtom } from 'jotai';
 import Axios from 'axios';
-import type { IField, IFieldWidget, IValues } from 'herp-types';
+import type { IField, IFieldWidget, IValues, IFieldMigrationDecision } from 'herp-types';
+import type { DraftFieldMigration } from './fieldMigration/types';
 import Config from '../../../../../Config';
 import { queryClient } from '../../../../../Initializer';
 import { getLabel } from '../../../../../utils/helper';
@@ -83,6 +84,15 @@ export interface SaveOptions {
      * If absent, the error is rethrown and the save terminates.
      */
     onError?: (event: { type: ResourceType; op: ChangeOp; label: string; error: Error }) => Promise<'ignore' | 'stop'>;
+    /**
+     * Called before any op is sent when field changes imply data migrations (rename/type/default/
+     * remove). Returns the chosen decisions (transmitted with the field/entity ops) or 'cancel' to
+     * abort the save with the change-set intact. If field migrations are detected but no handler is
+     * wired, the save throws — every real save entry point wires this.
+     */
+    onMigrationReview?: (drafts: Array<DraftFieldMigration>) => Promise<Array<IFieldMigrationDecision> | 'cancel'>;
+    /** The entity a field edit belongs to, so its data migrations can name the target collection. */
+    entityName?: string;
 }
 
 export interface DesignerSaveRef {
@@ -286,6 +296,34 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
         const onError = options?.onError;
         let aborted = false;
 
+        // Field data-migration review gate: capture the user's data strategies BEFORE any op is sent.
+        // rename/changeType/setDefault ride the field PUT (keyed by field hid); remove rides the
+        // entity PUT. Decisions are transmitted per op as `__migration` in sendOp.
+        const fieldMigrations = new Map<string, IFieldMigrationDecision[]>();
+        const entityMigrations: IFieldMigrationDecision[] = [];
+        const drafts = storeRef.current?.getMigrationDrafts({ entity: options?.entityName ?? '' }) ?? [];
+        if (drafts.length > 0) {
+            if (!options?.onMigrationReview) {
+                throw new Error('Field changes require data-migration decisions but no review handler is wired.');
+            }
+            const resolved = await options.onMigrationReview(drafts);
+            if (resolved === 'cancel') {
+                onProgress?.({ phase: 'aborted', results });
+                return results;
+            }
+            resolved.forEach((decision, i) => {
+                const draft = drafts[i];
+                if (!draft) return;
+                if (draft.kind === 'remove') {
+                    entityMigrations.push(decision);
+                } else {
+                    const existing = fieldMigrations.get(draft._fieldHid) ?? [];
+                    existing.push(decision);
+                    fieldMigrations.set(draft._fieldHid, existing);
+                }
+            });
+        }
+
         outer: for (const type of SAVE_ORDER) {
             const ops = snap[type];
             if (!ops) continue;
@@ -309,7 +347,7 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
                 const label = extractOpLabel(op);
                 onProgress?.({ phase: 'op-start', type, op, label });
                 try {
-                    const result = await sendOp(type, op, tempToReal, isDry);
+                    const result = await sendOp(type, op, tempToReal, isDry, fieldMigrations, entityMigrations);
                     if (op.kind === 'create') tempToReal.set(op.tempHid, result.hid);
                     results.push(result);
                     groupDone++;
@@ -493,6 +531,8 @@ async function sendOp(
     op: ChangeOp,
     tempToReal: Map<string, string>,
     dryRun: boolean,
+    fieldMigrations?: Map<string, IFieldMigrationDecision[]>,
+    entityMigrations?: IFieldMigrationDecision[],
 ): Promise<SaveResult> {
     const endpoint = ENDPOINTS[type];
     // `flattenRefsForWire` collapses embedded `{ _hid, ... }` values at
@@ -518,12 +558,20 @@ async function sendOp(
         const realHid = tempToReal.get(op.hid) ?? op.hid;
         const data = stripHid(flattenRefsForWire(type, rewriteRefs(type, op.data, tempToReal)));
         assertNoUnresolvedTempHids(type, 'PUT', `${endpoint}/${realHid}`, data, tempToReal, op);
+        // Attach authored data-migration decisions as a side-band control field the API reads
+        // before schema.build: field mutations on the field PUT, removals on the entity PUT.
+        const migration = type === 'field' ? fieldMigrations?.get(op.hid)
+            : type === 'entity' ? (entityMigrations && entityMigrations.length > 0 ? entityMigrations : undefined)
+            : undefined;
+        const body = migration && migration.length > 0
+            ? { ...(data as Record<string, unknown>), __migration: migration }
+            : data;
         if (dryRun) {
             // eslint-disable-next-line no-console
-            console.log('[DesignerSave dryRun] PUT', `${endpoint}/${realHid}`, { data });
+            console.log('[DesignerSave dryRun] PUT', `${endpoint}/${realHid}`, { data: body });
             return { type, hid: realHid };
         }
-        await Axios.put(`${Config.backend_uri}${endpoint}/${realHid}`, data);
+        await Axios.put(`${Config.backend_uri}${endpoint}/${realHid}`, body);
         return { type, hid: realHid };
     }
     // delete

@@ -8,6 +8,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import T, { useT } from '../../../../../components/translation/Translation';
 import { Modal } from '../../../../../app/modal/Modal';
 import { useDesignerSave, type SaveProgressEvent } from './DesignerSave';
+import { useFieldMigrationDecisions } from './fieldMigration/useFieldMigrationDecisions';
 import {
     SAVE_ORDER, type ResourceType, type SaveResult,
 } from './references';
@@ -85,6 +86,7 @@ export default function DesignerSaveModal({
 }: DesignerSaveModalProps) {
     const t = useT();
     const { save } = useDesignerSave();
+    const { request: onMigrationReview, reviewNode } = useFieldMigrationDecisions();
     const [groups, setGroups] = useState<GroupState[]>([]);
     const [logs, setLogs] = useState<LogEntry[]>([]);
     const [errorPrompt, setErrorPrompt] = useState<ErrorPrompt | null>(null);
@@ -165,12 +167,13 @@ export default function DesignerSaveModal({
                     },
                 });
             }),
+            onMigrationReview,
         }).catch(() => {
             // onError swallows ops with handlers; an exception here means save
             // hit something unrecoverable. Show as final aborted state.
             setPhase('aborted');
         });
-    }, [open, save]);
+    }, [open, save, onMigrationReview]);
 
     // Auto-scroll the log to the bottom on new entries.
     useEffect(() => {
@@ -214,6 +217,7 @@ export default function DesignerSaveModal({
             showClose={phase !== 'running'}
             canClose={() => phase !== 'running'}
         >
+            {reviewNode}
             <Box sx={{ p: 2 }}>
                 {phase === 'done' && (
                     <Box sx={{ mb: 2 }}>

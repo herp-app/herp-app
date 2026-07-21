@@ -1,0 +1,64 @@
+import type { IFieldMigrationDecision } from "herp-types";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import { Box, Typography } from "@mui/material";
+import { Modal } from "../../../../../../app/modal/Modal";
+import FieldMigrationDecisionRow from "./FieldMigrationDecisionRow";
+import { toDecision, type DraftFieldMigration } from "./types";
+
+/**
+ * Save-gate controller for field data-migration decisions. `request(drafts)` opens a blocking review
+ * modal listing every detected mutation and resolves once the user confirms (→ the wire decisions)
+ * or cancels (→ 'cancel'). Reusable across every save entry point (DesignerSaveModal, FieldEditHost)
+ * because all field edits converge on one save flow. Mirrors the existing awaited-promise `onError`
+ * pattern. Render `reviewNode` somewhere in the host.
+ */
+export function useFieldMigrationDecisions(): {
+    request: (drafts: Array<DraftFieldMigration>) => Promise<Array<IFieldMigrationDecision> | "cancel">;
+    reviewNode: ReactNode;
+} {
+    const [open, setOpen] = useState(false);
+    const [drafts, setDrafts] = useState<Array<DraftFieldMigration>>([]);
+    const resolveRef = useRef<((result: Array<IFieldMigrationDecision> | "cancel") => void) | null>(null);
+
+    const request = useCallback((next: Array<DraftFieldMigration>) => {
+        return new Promise<Array<IFieldMigrationDecision> | "cancel">((resolve) => {
+            resolveRef.current = resolve;
+            setDrafts(next);
+            setOpen(true);
+        });
+    }, []);
+
+    const settle = useCallback((result: Array<IFieldMigrationDecision> | "cancel") => {
+        setOpen(false);
+        resolveRef.current?.(result);
+        resolveRef.current = null;
+    }, []);
+
+    const confirm = useCallback(() => {
+        setDrafts((current) => {
+            settle(current.map(toDecision));
+            return current;
+        });
+    }, [settle]);
+
+    const cancel = useCallback(() => settle("cancel"), [settle]);
+
+    const updateDraft = useCallback((index: number, next: DraftFieldMigration) => {
+        setDrafts((prev) => prev.map((draft, i) => (i === index ? next : draft)));
+    }, []);
+
+    const reviewNode = (
+        <Modal open={open} label="Review data migrations" size="md" onApply={confirm} onClose={cancel} applyLabel="Apply & save">
+            <Box sx={{ p: 1 }}>
+                <Typography variant="body2" sx={{ mb: 1 }}>
+                    These field changes affect stored data. Choose what happens to existing records, then save.
+                </Typography>
+                {drafts.map((draft, index) => (
+                    <FieldMigrationDecisionRow key={`${draft._fieldHid}:${draft.kind}:${index}`} draft={draft} onChange={(next) => updateDraft(index, next)} />
+                ))}
+            </Box>
+        </Modal>
+    );
+
+    return { request, reviewNode };
+}

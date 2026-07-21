@@ -175,24 +175,9 @@ export default function FieldEdit({
     const showsInput = designerMode === 'input' || designerMode === 'all';
     const showsDisplay = designerMode === 'display' || designerMode === 'all';
 
-    // A persisted field already has a real `_hid`. Once a field exists on
-    // disk renaming its `name` (the schema key in the parent entity /
-    // document / block) is a multi-step migration: every BaseCollection
-    // record carrying values under the old key has to be re-keyed, and
-    // every reference in forms / displays / layouts has to follow. The
-    // designer doesn't ship that flow yet, and naïve renames produce
-    // duplicate keys in the parent's `fields` map (the old key isn't
-    // removed) and orphaned values in the data. Until we wire a proper
-    // rename migration we omit `name` from the settings form entirely
-    // once a field is persisted — the auto-slug machine-name widget kept
-    // accepting edits even with `disabled: true`, so the only reliable
-    // lock is to drop the slot. tempHid-creates still expose `name` so
-    // the user can pick one before the first save.
-    const isPersistedField = !!hid && !hid.startsWith('__tmp_') && !hid.startsWith('__sim_');
-    const NAME_OMITTED_FIELDS = useMemo(
-        () => new Set<string>(isPersistedField ? ['name'] : []),
-        [isPersistedField],
-    );
+    // Renaming a persisted field is now supported: the save gate captures a data-migration decision
+    // (rename the stored key vs drop the values) and the API re-keys existing records at persist.
+    // So `name` stays editable for saved fields, not just fresh tempHid creates.
 
     const schemaForForm = useMemo<ISchema>(() => {
         if (!fieldTypeInfo?.schema) return {};
@@ -200,11 +185,8 @@ export default function FieldEdit({
         const out: ISchema = {};
         for (const [k, sub] of Object.entries(fieldTypeInfo.schema)) {
             if (!allow.has(k)) continue;
-            // Drop `name` outright once the field is on disk — see comment
-            // above on `NAME_OMITTED_FIELDS`. Display mode separately flags
-            // `label` / `description` as read-only context-only inputs; in
+            // Display mode flags `label` / `description` as read-only context-only inputs; in
             // 'all' mode those stay editable.
-            if (NAME_OMITTED_FIELDS.has(k)) continue;
             if (designerMode === 'display' && DISPLAY_DISABLED_FIELDS.has(k)) {
                 out[k] = { ...sub, disabled: true } as IField;
             } else {
@@ -212,7 +194,7 @@ export default function FieldEdit({
             }
         }
         return out;
-    }, [fieldTypeInfo, designerMode, NAME_OMITTED_FIELDS]);
+    }, [fieldTypeInfo, designerMode]);
 
     const layouts = useMemo<LayoutField>(
         () => buildFieldEditLayout(schemaForForm, designerMode),

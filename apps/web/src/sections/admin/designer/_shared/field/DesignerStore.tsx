@@ -11,6 +11,8 @@ import {
 } from 'react';
 import { isEqual } from 'lodash';
 import { rewriteRefs } from '../save/references';
+import { detectFieldMigrations } from '../save/fieldMigration/detectFieldMigrations';
+import type { DraftFieldMigration } from '../save/fieldMigration/types';
 import useConfiguration from '../../../../../utils/useConfiguration';
 
 /**
@@ -117,6 +119,9 @@ export interface DesignerStoreApi {
     commitBaseline(tempToReal?: Map<string, string>): void;
     /** Compute the save-plan from baseline vs current. */
     getDiff(): DesignerChange[];
+    /** Detect the field data-migrations (rename/type/default/remove) implied by baseline-vs-current,
+     *  with their strategy unset — driven at save time. Creates (no baseline) produce none. */
+    getMigrationDrafts(ctx: { entity: string }): DraftFieldMigration[];
 }
 
 const StateContext = createContext<DesignerStoreState>(emptyState);
@@ -154,6 +159,22 @@ export function DesignerStoreProvider({ children }: { children: ReactNode }) {
         },
         getDiff() {
             return computeDiff(stateRef.current);
+        },
+        getMigrationDrafts(ctx) {
+            const state = stateRef.current;
+            const drafts: DraftFieldMigration[] = [];
+            for (const [hid, current] of Object.entries(state.fields)) {
+                const baseline = state.baselineFields[hid];
+                if (baseline && !isEqual(current, baseline)) {
+                    drafts.push(...detectFieldMigrations(baseline, current, { entity: ctx.entity, fieldHid: hid }));
+                }
+            }
+            for (const hid of state.deletedFieldHids) {
+                if (state.baselineFields[hid]) {
+                    drafts.push(...detectFieldMigrations(state.baselineFields[hid], null, { entity: ctx.entity, fieldHid: hid }));
+                }
+            }
+            return drafts;
         },
     }), []);
 
