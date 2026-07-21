@@ -243,7 +243,7 @@ describe("Loop containers, compensation and retention e2e", () => {
 
     // ── While ───────────────────────────────────────────────────────────
 
-    it("while re-resolves inputs per iteration and persists body vars across iterations", async () => {
+    it("while re-evaluates context-root conditions per iteration and persists body vars across iterations", async () => {
         const user = privilegedUser();
         test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
 
@@ -255,8 +255,9 @@ describe("Loop containers, compensation and retention e2e", () => {
                 { id: "seed", nodeType: "workflow/utility/variables", inputs: { count: 0 } },
                 {
                     id: "w", nodeType: "workflow/logic/while",
-                    config: { conditions: { done: { $ne: 2 } } },
-                    inputs: { done: "{{context(vars:count)}}" },
+                    // Context-first conditions: the field key is a context
+                    // path evaluated against the CHILD scope per iteration.
+                    config: { conditions: { "vars.count": { $ne: 2 } } },
                 },
                 // Body: counter via a Variables node (persists across
                 // iterations in the ONE while child scope).
@@ -275,7 +276,7 @@ describe("Loop containers, compensation and retention e2e", () => {
         const done = await JobStore.getInstance().getById(jobId);
 
         expect(done?.status).toBe("done");
-        // count: 0 (seed) → body writes 0, 1, 2 → condition done=2 stops.
+        // count: 0 (seed) → body writes 0, 1, 2 → condition count=2 stops.
         expect(done?.context.nodes.w).toEqual({ iterations: 3 });
         // The body wrote the CHILD scope only — the parent seed is untouched.
         expect(done?.context.vars).toEqual({ count: 0 });
@@ -284,6 +285,43 @@ describe("Loop containers, compensation and retention e2e", () => {
             ["seed", undefined, undefined],
             ["inc", "w", 0], ["inc", "w", 1], ["inc", "w", 2],
             ["w", undefined, undefined],
+        ]);
+        // Trace inputs on the container run: everything each per-iteration
+        // evaluation looked at, keyed by iteration index — the final
+        // non-matching evaluation included. Evaluations happen BEFORE the
+        // body pass, so they observe the previous pass's write.
+        expect(done?.nodeRuns.find(r => r.nodeId === "w")?.inputs).toEqual({
+            "0": { "vars.count": 0 },
+            "1": { "vars.count": 0 },
+            "2": { "vars.count": 1 },
+            "3": { "vars.count": 2 },
+        });
+    });
+
+    it("loop-child decision runs record their inspected loop-scope values as inputs", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const workflowHid = await createWorkflow({
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                { id: "loop", nodeType: "workflow/logic/forEach", inputs: { items: "{{context(trigger:data/items)}}" } },
+                {
+                    id: "check", nodeType: "workflow/logic/if", parent: "loop",
+                    config: { conditions: { "loop.index": { $gte: 1 } } },
+                },
+            ],
+            edges: [{ from: "start", to: "loop" }],
+        });
+
+        const jobId = await runWorkflow(workflowHid, { items: ["a", "b"] }, user);
+        const done = await JobStore.getInstance().getById(jobId);
+
+        expect(done?.status).toBe("done");
+        const checkRuns = done?.nodeRuns.filter(r => r.nodeId === "check" && r.containerId === "loop") ?? [];
+        expect(checkRuns.map(r => [r.iteration, r.branch, r.inputs])).toEqual([
+            [0, "false", { "loop.index": 0 }],
+            [1, "true", { "loop.index": 1 }],
         ]);
     });
 

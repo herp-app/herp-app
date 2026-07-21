@@ -62,6 +62,13 @@ class Engine {
             });
             return;
         }
+        // Expose the execution identity to expressions and condition
+        // snapshots ({{context(currentUser:…)}} / conditions on
+        // `currentUser.…`) — same values the scheduled-query trigger exposes.
+        // Credentials never enter the context: an inspected condition key
+        // would persist its value into the job record.
+        const { password: _password, ...safeUserValues } = user.cloneValues() as Record<string, unknown>;
+        context.attachExecutionUser(safeUserValues);
 
         // Rebuild the workflow from the snapshot (never from the live config).
         const workflow = new WorkflowSchema().build(job.workflowSnapshot);

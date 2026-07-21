@@ -77,6 +77,12 @@ export interface INodeOutcome {
     outputs?: Record<string, unknown>;
     branch?: string;
     suspend?: Omit<IWaitState, "nodeId">;
+    /** Everything a decision node looked at (condition context paths /
+     *  computed expression keys → observed values). Stored as the run's
+     *  `inputs` snapshot UNCONDITIONALLY — the trace must show WHY a branch
+     *  was taken, debug flag or not (mirrors the always-on compensable
+     *  output snapshots). */
+    traceInputs?: Record<string, unknown>;
 }
 
 export const DEFAULT_BRANCH = "default";

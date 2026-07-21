@@ -115,14 +115,15 @@ describe("Engine (headless graph execution)", () => {
     });
 
     it("takes the matching if-branch and joins the diamond afterwards", async () => {
+        // Context-first conditions: field keys are context paths evaluated
+        // against the job context root — no inputs involved.
         const diamond = (value: number) => createClaimedJob({
             triggerData: { value },
             nodes: [
                 trigger,
                 {
                     id: "if1", nodeType: "workflow/logic/if",
-                    config: { conditions: { value: { $gte: 10 } } },
-                    inputs: { value: "{{context(trigger:data/value)}}" },
+                    config: { conditions: { "trigger.data.value": { $gte: 10 } } },
                 },
                 { id: "big", nodeType: "workflow/utility/value", inputs: { path: "big" } },
                 { id: "small", nodeType: "workflow/utility/value", inputs: { path: "small" } },
@@ -156,6 +157,67 @@ describe("Engine (headless graph execution)", () => {
         expect(ranSmall).toContain("merge");
     });
 
+    it("records the inspected condition values as the if run's inputs — debug flag independent", async () => {
+        const job = await createClaimedJob({
+            triggerData: { value: 42 },
+            nodes: [
+                trigger,
+                {
+                    id: "if1", nodeType: "workflow/logic/if",
+                    // currentUser paths observe the execution identity.
+                    config: { conditions: { "trigger.data.value": { $gte: 10 }, "currentUser.email": "engine@test.local" } },
+                },
+                { id: "after", nodeType: "workflow/utility/value", inputs: { ok: true } },
+            ],
+            edges: [
+                { from: "trigger", to: "if1" },
+                { from: "if1", fromBranch: "true", to: "after" },
+            ],
+        });
+
+        await Engine.getInstance().executeJob(job, "spec-runner");
+        const done = await JobStore.getInstance().getById(job._id);
+        expect(done?.status).toBe("done");
+        expect(done?.nodeRuns.map(r => r.nodeId)).toContain("after");
+        // The job runs WITHOUT the debug flag — trace inputs land anyway.
+        expect(done?.debug).toBeFalsy();
+        const ifRun = done?.nodeRuns.find(r => r.nodeId === "if1");
+        expect(ifRun?.inputs).toEqual({
+            "trigger.data.value": 42,
+            "currentUser.email": "engine@test.local",
+        });
+    });
+
+    it("evaluates computed {{…}} condition keys against the job context", async () => {
+        const job = await createClaimedJob({
+            triggerData: { value: 42 },
+            nodes: [
+                trigger,
+                {
+                    id: "if1", nodeType: "workflow/logic/if",
+                    // The KEY itself is an expression — resolved like node
+                    // input expressions, then compared by the operator.
+                    config: { conditions: { "{{context(trigger:data/value)}}": { $eq: 42 } } },
+                },
+                { id: "yes", nodeType: "workflow/utility/value", inputs: { hit: true } },
+            ],
+            edges: [
+                { from: "trigger", to: "if1" },
+                { from: "if1", fromBranch: "true", to: "yes" },
+            ],
+        });
+
+        await Engine.getInstance().executeJob(job, "spec-runner");
+        const done = await JobStore.getInstance().getById(job._id);
+        expect(done?.status).toBe("done");
+        expect(done?.nodeRuns.map(r => r.nodeId)).toContain("yes");
+        // The inspected map records the ORIGINAL expression key with its
+        // resolved value.
+        expect(done?.nodeRuns.find(r => r.nodeId === "if1")?.inputs).toEqual({
+            "{{context(trigger:data/value)}}": 42,
+        });
+    });
+
     it("fails the node on unreadable conditions instead of degrading to match-all", async () => {
         // A broken JSON string can only come from a hand-edited yml — the
         // config write gate rejects it, but the engine must still fail loudly
@@ -167,7 +229,6 @@ describe("Engine (headless graph execution)", () => {
                 {
                     id: "if1", nodeType: "workflow/logic/if",
                     config: { conditions: "{not json" },
-                    inputs: { value: "{{context(trigger:data/value)}}" },
                 },
                 { id: "after", nodeType: "workflow/utility/value", inputs: { ok: true } },
             ],
@@ -193,11 +254,10 @@ describe("Engine (headless graph execution)", () => {
                     id: "switch1", nodeType: "workflow/logic/switch",
                     config: {
                         cases: [
-                            { branch: "inquiry", conditions: { kind: "inquiry" } },
-                            { branch: "order", conditions: { kind: "order" } },
+                            { branch: "inquiry", conditions: { "trigger.data.kind": "inquiry" } },
+                            { branch: "order", conditions: { "trigger.data.kind": "order" } },
                         ],
                     },
-                    inputs: { kind: "{{context(trigger:data/kind)}}" },
                 },
                 { id: "handleOrder", nodeType: "workflow/utility/value", inputs: { handled: "order" } },
                 { id: "handleOther", nodeType: "workflow/utility/value", inputs: { handled: "other" } },
@@ -214,6 +274,10 @@ describe("Engine (headless graph execution)", () => {
         const ran = done!.nodeRuns.map(r => r.nodeId);
         expect(ran).toContain("handleOrder");
         expect(ran).not.toContain("handleOther");
+        // Trace inputs: the union of what all EVALUATED cases looked at.
+        expect(done!.nodeRuns.find(r => r.nodeId === "switch1")?.inputs).toEqual({
+            "trigger.data.kind": "order",
+        });
     });
 
     it("fails the job when a node type is unknown", async () => {

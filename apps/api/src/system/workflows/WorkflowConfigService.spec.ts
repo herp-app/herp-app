@@ -191,7 +191,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
             name: "brokenif",
             nodes: [
                 { id: "start", nodeType: "workflow/trigger/manual" },
-                { id: "if1", nodeType: "workflow/logic/if", config: { conditions: "{not json" }, inputs: { v: 1 } },
+                { id: "if1", nodeType: "workflow/logic/if", config: { conditions: "{not json" } },
             ] as IWorkflowNode[],
             edges: [{ from: "start", to: "if1" }],
         } as IWorkflow, "test")).rejects.toThrow('node "if1" has invalid conditions');
@@ -204,7 +204,6 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
                 {
                     id: "sw1", nodeType: "workflow/logic/switch",
                     config: { cases: [{ branch: "a", conditions: 42 }] },
-                    inputs: { v: 1 },
                 },
             ] as IWorkflowNode[],
             edges: [{ from: "start", to: "sw1" }],
@@ -216,7 +215,7 @@ describe("WorkflowConfigService (CRUD via migration)", () => {
             name: "validconditions",
             nodes: [
                 { id: "start", nodeType: "workflow/trigger/manual" },
-                { id: "if1", nodeType: "workflow/logic/if", config: { conditions: '{"v":{"$gt":1}}' }, inputs: { v: 1 } },
+                { id: "if1", nodeType: "workflow/logic/if", config: { conditions: '{"trigger.data.v":{"$gt":1}}' } },
             ] as IWorkflowNode[],
             edges: [{ from: "start", to: "if1" }],
         } as IWorkflow, "test")).resolves.toBeDefined();

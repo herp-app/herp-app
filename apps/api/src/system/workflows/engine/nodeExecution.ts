@@ -40,7 +40,9 @@ export interface IExecuteNodeOnceResult {
  * Snapshots: inputs/outputs land on the run only with the job's debug flag —
  * EXCEPT outputs of compensable node types, which are always snapshotted
  * (needed for compensation: a loop child's publications live in the
- * discarded child scope, so the run snapshot is the only undo source).
+ * discarded child scope, so the run snapshot is the only undo source), and
+ * EXCEPT `traceInputs` of decision outcomes (If/While/Switch), which always
+ * land as the run's inputs — the trace must show what a decision looked at.
  */
 export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExecuteNodeOnceResult> {
     const { node, context } = args;
@@ -73,6 +75,11 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
             resumePayload: args.resumePayload,
             subgraph: args.subgraph,
         });
+
+        // Decision nodes report everything they looked at — always stored
+        // (debug-flag independent, like compensable output snapshots): the
+        // trace must show WHY a branch was taken.
+        if (outcome.traceInputs) run.inputs = outcome.traceInputs;
 
         run.branch = outcome.branch ?? DEFAULT_BRANCH;
         run.status = outcome.suspend ? "suspended" : "done";

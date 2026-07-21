@@ -48,12 +48,25 @@ export class JobContext {
 
     private readonly _data: IJobContext;
 
+    /** Execution identity values (runAs or triggering user), attached by the
+     *  engine per execution — NOT part of the persisted job context (the user
+     *  is re-resolved fresh on every claim so role changes apply). Feeds the
+     *  `currentUser` context layer for expressions and condition snapshots. */
+    private _executionUserValues?: Record<string, unknown>;
+
     constructor(data: IJobContext) {
         this._data = data;
     }
 
     public get data(): IJobContext {
         return this._data;
+    }
+
+    /** Attach the execution user's values so `{{context(currentUser:…)}}`
+     *  expressions and condition snapshots read the real identity (child
+     *  scopes inherit through the parent's context layers). */
+    public attachExecutionUser(values: Record<string, unknown>): void {
+        this._executionUserValues = values;
     }
 
     /** Publish a node's outputs. Immutable: a second write for the same node
@@ -77,8 +90,23 @@ export class JobContext {
             nodes: { values: this._data.nodes },
             vars: { values: this._data.vars },
             workflow: { values: this._data.workflow },
-            currentUser: { values: this._data.currentUser ? { ...this._data.currentUser } : {} },
+            currentUser: { values: this._executionUserValues ?? (this._data.currentUser ? { ...this._data.currentUser } : {}) },
         };
+    }
+
+    /**
+     * Plain evaluation snapshot of the context root for THIS scope — the
+     * object condition queries evaluate against (mingo resolves dotted paths
+     * like `trigger.content.amount` natively). Same shape the designer
+     * contracts promise: trigger/nodes/vars/workflow/currentUser, plus `loop`
+     * inside a loop-iteration scope (child contexts overlay their parent).
+     */
+    public buildEvaluationSnapshot(): Record<string, unknown> {
+        const snapshot: Record<string, unknown> = {};
+        for (const [key, entry] of Object.entries(this.toContextData())) {
+            snapshot[key] = entry?.values ?? {};
+        }
+        return snapshot;
     }
 
     /**
