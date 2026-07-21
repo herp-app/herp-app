@@ -16,6 +16,7 @@ import WorkflowConditionsEditor from './WorkflowConditionsEditor';
 import WorkflowSwitchCasesEditor from './WorkflowSwitchCasesEditor';
 import { WorkflowBundleNameAutocomplete, WorkflowEntityNameAutocomplete } from './WorkflowEntityBindingWidgets';
 import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
+import WorkflowEntityFilterWidget, { FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
 import { NodeEditProvider } from './NodeEditContext';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -29,6 +30,10 @@ const NODE_INPUT_SCOPE: IDataInputScope = {
  * Bundle/entity NAME autocompletes for the node CONFIG form — covers the
  * Create/Update/Delete/Fetch data nodes and the contentEvent/scheduledQuery
  * triggers (their config schemas all use root-level `bundle`/`entity` keys).
+ * The `conditions` override only ever renders for the scheduled-query trigger:
+ * If/While/Switch remove their conditions/cases keys from the generic config
+ * schema (dedicated builders above), and the entity filter widget falls back
+ * to the raw editor for any foreign node type anyway.
  * Module-level constant: new component identities per render would remount
  * the widgets (see the memoisation note in WidgetConfigurator).
  */
@@ -36,6 +41,7 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
     componentByPath: [
         [/^bundle$/, WorkflowBundleNameAutocomplete],
         [/^entity$/, WorkflowEntityNameAutocomplete],
+        [/^conditions$/, WorkflowEntityFilterWidget],
     ],
 };
 
@@ -48,6 +54,14 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
 const ENTITY_CONTENT_FORM_OVERRIDES: IFormOverrides = {
     componentByPath: [
         [/^content$/, WorkflowEntityContentWidget],
+    ],
+};
+
+/** Entity filter builder for the Fetch node's `filter` input (selected per
+ *  node type below). Module-level constant for the same remount reasoning. */
+const FETCH_INPUTS_FORM_OVERRIDES: IFormOverrides = {
+    componentByPath: [
+        [/^filter$/, WorkflowEntityFilterWidget],
     ],
 };
 
@@ -118,12 +132,15 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     const hasConfigSchema = !!genericConfigSchema && Object.keys(genericConfigSchema).length > 0;
     const inputSchema = descriptor.inputSchema;
     const hasInputSchema = !!inputSchema && Object.keys(inputSchema).length > 0;
-    // Entity content form for exactly the create/update data nodes — both
-    // referenced values are module-stable, so the chosen overrides identity
-    // never changes for a given node type.
+    // Entity content form for exactly the create/update data nodes, entity
+    // filter builder for the fetch node — all referenced values are
+    // module-stable, so the chosen overrides identity never changes for a
+    // given node type.
     const inputsFormOverrides = ENTITY_CONTENT_NODE_TYPES.includes(descriptor.id)
         ? ENTITY_CONTENT_FORM_OVERRIDES
-        : undefined;
+        : descriptor.id === FETCH_NODE_TYPE
+            ? FETCH_INPUTS_FORM_OVERRIDES
+            : undefined;
 
     // extent:'parent' makes dragging OUT of a loop container impossible —
     // leaving the loop is an explicit action (position becomes absolute,
@@ -184,28 +201,34 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
         </LayoutFieldset>}
 
         {hasConfigSchema && <LayoutFieldset label="Configuration" _hid={'configuration'}>
-            <Form
-                showSaveButton={false}
-                hid={'workflowNodeConfigurationEdit'}
-                key={`config-${node.id}`}
-                name="workflowNodeConfigurationEdit"
-                schema={genericConfigSchema}
-                values={{ _hid: '', ...node.data.config }}
-                onChange={handleConfigChange}
-                overrides={CONFIG_FORM_OVERRIDES}
-                publishContext={false}
-                resetSignal={restoreVersion}
-                configuration={{
-                    showErrors: touched,
-                    validateOnLoad: touched,
-                    // Node config is design-time draft state: keep currently
-                    // invalid values in the onChange payload — the replace
-                    // semantics of setNodeConfig would otherwise silently
-                    // delete the previously valid value (for a switch node
-                    // even config.cases, collapsing its branch handles).
-                    emitInvalidValues: true,
-                }}
-            />
+            {/* NodeEditProvider: config-form widgets that need the SIBLING
+                config values (the scheduled-query conditions builder reads
+                the live bundle/entity binding) — same delivery as the inputs
+                form below. */}
+            <NodeEditProvider nodeTypeId={descriptor.id} config={node.data.config}>
+                <Form
+                    showSaveButton={false}
+                    hid={'workflowNodeConfigurationEdit'}
+                    key={`config-${node.id}`}
+                    name="workflowNodeConfigurationEdit"
+                    schema={genericConfigSchema}
+                    values={{ _hid: '', ...node.data.config }}
+                    onChange={handleConfigChange}
+                    overrides={CONFIG_FORM_OVERRIDES}
+                    publishContext={false}
+                    resetSignal={restoreVersion}
+                    configuration={{
+                        showErrors: touched,
+                        validateOnLoad: touched,
+                        // Node config is design-time draft state: keep currently
+                        // invalid values in the onChange payload — the replace
+                        // semantics of setNodeConfig would otherwise silently
+                        // delete the previously valid value (for a switch node
+                        // even config.cases, collapsing its branch handles).
+                        emitInvalidValues: true,
+                    }}
+                />
+            </NodeEditProvider>
         </LayoutFieldset>}
 
         {descriptor.freeformInputs && <LayoutFieldset label="Inputs" _hid={'inputs'}>

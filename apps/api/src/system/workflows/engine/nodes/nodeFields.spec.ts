@@ -93,6 +93,17 @@ describe("nodeFields / node type descriptor hids", () => {
         }
     });
 
+    it("entity-filter descriptor fields carry fieldType `filter` (designer filter builder)", () => {
+        const service = initRegistry();
+        const byId = new Map(service.getNodeTypeDescriptors().map(d => [d.id, d]));
+
+        const fetchFilter = byId.get("workflow/data/fetch")?.inputSchema?.filter;
+        expect(fetchFilter?.fieldType).toBe("filter");
+
+        const scheduledConditions = byId.get("workflow/trigger/scheduledQuery")?.configurationSchema?.conditions;
+        expect(scheduledConditions?.fieldType).toBe("filter");
+    });
+
     it("getNodeTypeDescriptors returns identical _hids across two registry inits", () => {
         const first = descriptorHids(initRegistry().getNodeTypeDescriptors());
         // Re-init constructs fresh node instances — a per-instance random

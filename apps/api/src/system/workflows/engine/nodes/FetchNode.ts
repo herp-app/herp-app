@@ -44,7 +44,14 @@ export class FetchNode extends WorkflowNodeType {
 
     public override readonly inputSchema = {
         id: field("id", "string", "Id", { description: "Content hid for a single fetch", optional: true }),
-        filter: field("filter", "unknown", "Filter", { description: "herp filter object", optional: true }),
+        // fieldType `filter` renders the entity filter builder in the designer
+        // (the web injects `filterSchema` from the node's bundle/entity config
+        // binding at render time — it cannot be static here). The stored value
+        // stays the herp filter object the engine consumes today.
+        filter: field("filter", "filter", "Filter", {
+            description: "herp filter object; condition values may contain {{...}} expressions",
+            optional: true,
+        }),
     };
 
     public override readonly outputSchema = {

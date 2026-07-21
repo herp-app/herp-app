@@ -125,6 +125,14 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
         schema = Yup.mixed();
     }
 
+    // `filter` fields hold a serialized filter: classic config forms store the
+    // chips widget's JSON STRING, the workflow node forms store the parsed
+    // filter OBJECT (Fetch `filter` input / scheduled-query `conditions`).
+    // The Yup.string() fallback would reject the object shape.
+    if (field.fieldType === "filter") {
+        schema = Yup.mixed();
+    }
+
 
     if (!field.optional && options?.forceOptional !== true && field.fieldType !== "block" && !field.protected && !field.options?.disabled) {
         schema = schema.required("This field is required");

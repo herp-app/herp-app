@@ -54,7 +54,12 @@ export class ScheduledQueryTrigger extends WorkflowTriggerNodeType {
         }),
         bundle: field("bundle", "string", "Bundle"),
         entity: field("entity", "string", "Entity"),
-        conditions: field("conditions", "unknown", "Conditions", {
+        // fieldType `filter` renders the entity filter builder in the designer
+        // (the web injects `filterSchema` from the bundle/entity config binding
+        // at render time). The stored value stays the plain mingo condition
+        // map this trigger parses today (parseConditions also accepts JSON
+        // strings and IFilter wrappers).
+        conditions: field("conditions", "filter", "Conditions", {
             description: "Filter conditions the records must match (mingo/Mongo syntax); "
                 + "values may contain {{...}} expressions, e.g. {\"updatedAt\": {\"$lt\": \"{{date(now-7d)}}\"}}",
             optional: true,
