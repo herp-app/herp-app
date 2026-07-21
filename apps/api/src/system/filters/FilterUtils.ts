@@ -125,6 +125,24 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
         };
     }
 
+    // Companion to `$regex`: regex flags in the portable `{ $regex, $options }`
+    // form (e.g. `"i"` for a case-insensitive contains) — valid in MongoDB AND
+    // in mingo-backed in-memory lists (/bundles, /entities), unlike inline
+    // `(?i)` flags which JS RegExp rejects. Whitelisted here so Schema.build
+    // does not silently strip it from request filters; filter FORMS
+    // (mode "form") deliberately do not render an operator input for it.
+    if (conditions.includes("$regex") && mode === "filter") {
+        fieldFilters.$options = {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "options",
+            label: "Regex options",
+            protected: false,
+            optional: true,
+        };
+    }
+
     if (conditions.includes("$gt")) {
         fieldFilters.$gt = {
                 ...field,

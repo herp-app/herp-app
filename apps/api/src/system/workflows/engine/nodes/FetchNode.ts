@@ -2,7 +2,7 @@ import type { IFilter } from "../../../filters/Filter.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
-import { field } from "./nodeFields.js";
+import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 
 export interface IFetchNodeConfig {
     /** Bundle name (e.g. "his"). */
@@ -33,8 +33,8 @@ export class FetchNode extends WorkflowNodeType {
     };
 
     public override readonly configurationSchema = {
-        bundle: field("bundle", "string", "Bundle"),
-        entity: field("entity", "string", "Entity"),
+        bundle: bundleBindingField(),
+        entity: entityBindingField(),
         mode: field("mode", "enumeration", "Mode", {
             items: { single: "Single record", multiple: "Multiple records" },
             defaultValue: "single",

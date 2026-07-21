@@ -7,6 +7,7 @@ import useDataContextResolver from '../../../../app/dataContext/useDataContextRe
 import { getHid, getLabel } from '../../../../utils/helper';
 import useContent from '../../../../utils/useContent';
 import useContentById from '../../../../utils/useContentById';
+import useDebouncedValue from '../../../../utils/useDebouncedValue';
 import FieldEditedUsersDefaultWrapper from '../../../forms/fieldsLayer/FieldEditedUsersDefault';
 import FieldFocusingUsers from '../../../forms/fieldsLayer/FieldFocusingUsers';
 import { useFormActions } from '../../../forms/formContext/FormContext';
@@ -16,25 +17,26 @@ import getFetchPathById from '../../../../utils/getFetchPathById';
 import { Query } from "mingo";
 import { has } from 'lodash';
 import useSystemEvents from '../../../../utils/socket/useSystemEvents';
+import type { ReferenceOption } from './referenceWidgetHelpers';
+import { buildReferenceSearchFilter, referenceOptionValue, withRawValueOption } from './referenceWidgetHelpers';
 
-interface IFieldReferenceDefaultConfiguration extends IValues {
+export interface IFieldReferenceDefaultConfiguration extends IValues {
     labelField?: string;
     localFilter?: string;
 }
 
-interface ReferenceOption {
-    name: string;
-    value: string;
-    key?: string;
-    visible?: boolean;
-}
-
 function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldReference, IFieldWidget<IFieldReferenceDefaultConfiguration>>) {
     const t = useT();
-    const {value, initialValue, field, onChange, touched, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
+    const {value, initialValue, field, onChange, error, errorShow, onBlur, onFocus, focusingUsers, editedUsers, overrides, path, formConfiguration, widget, updating } = props;
     const overrideProps = getOverrides("TextField", overrides, path);
     const [open, setOpen] = React.useState(false);
     const [showInvisible, setShowInvisible] = React.useState(false);
+    // Search-as-you-type term. The option list is fetched capped (default
+    // limit), so items beyond the cap are unreachable by client-side filtering
+    // alone. We push a debounced term to the server as a `$regex` on the label
+    // field(s) so any matching item is pulled in and becomes selectable.
+    const [searchTerm, setSearchTerm] = React.useState("");
+    const debouncedSearchTerm = useDebouncedValue(searchTerm.trim(), 300);
     const formActions = useFormActions();
     const {resolved: resolvedFilter, error: resolveError} = useDataContextResolver(field.reference?.filter ? JSON.parse(field.reference.filter) : undefined, {
        currentPosition: path,
@@ -44,9 +46,19 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
     });
 
 
-    // Load the single content to display a readable label
-    // We load initial content on its own to get deleted infos
-    const {data: content, isFetching} = useContentById(initialValue ? getHid(initialValue) : undefined);
+    // `valueKey` switches the STORED value from the item's hid to the
+    // referenced BC's `values[valueKey]` (e.g. the workflow bundle/entity
+    // NAME bindings); display and selection still resolve through the BC.
+    const valueKey = field.options?.valueKey;
+
+    // Load the currently selected content on its own (independently of the
+    // capped/searched options list) so the selection stays displayable and is
+    // never dropped just because it sits outside the fetched page. Falls back to
+    // the initial value; also surfaces deleted infos. Hid storage only:
+    // valueKey-stored values are plain BC values the by-id endpoints cannot
+    // resolve — their display resolves from the options list / raw value.
+    const selectedContentHid = !valueKey && (value || initialValue) ? getHid(value || initialValue) : undefined;
+    const {data: content, isFetching} = useContentById(selectedContentHid);
 
     // Where to load all options
     let contentUrl = field.reference?.type ? getFetchPathById(field.reference.type) : undefined;
@@ -64,15 +76,26 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
         }
     }
 
+    // Merge the reference filter with a server-side label search so typing
+    // reaches items beyond the fetch cap (portable `$regex`/`$options` form —
+    // see buildReferenceSearchFilter). Only direct (non-nested) label fields
+    // are searchable server-side; nested/populated label paths stay on
+    // client-side filtering of the capped list.
+    const requestFilter = useMemo<IFilter | undefined>(() => buildReferenceSearchFilter({
+        base: resolvedFilter && !resolveError ? resolvedFilter as IFilter : undefined,
+        term: debouncedSearchTerm,
+        labelField: widget?.configuration?.labelField,
+    }), [resolvedFilter, resolveError, debouncedSearchTerm, widget?.configuration?.labelField]);
+
     // Load options list
-    const {data: optionsList, refetch: reloadReferenceList} = useContent(
+    const {data: optionsList, refetch: reloadReferenceList, isFetching: optionsFetching} = useContent(
         (!resolveError && contentUrl) ? contentUrl  : undefined,
         {
-            filter: resolvedFilter && !resolveError ? resolvedFilter as IFilter : undefined,
+            filter: requestFilter,
             populate: populate.length > 0 ? populate : undefined,
         }
     );
-    const loading = isFetching;
+    const loading = isFetching || optionsFetching;
 
     // Transform optionList to options array
     const [fieldValue, options, hasInvisibleOptions] = useMemo(() => {
@@ -92,40 +115,60 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
                     }
                 }
 
-                return {name, value: item._hid.toString(), key: item._hid.toString(), visible};
+                // The persisted option value: `values[valueKey]` when a
+                // valueKey is configured (hid fallback), plain hid otherwise.
+                return {name, value: referenceOptionValue(item, valueKey), key: item._hid.toString(), visible};
             });
         }
 
-        // add content when not in options but selected and initial value
-        if (!touched && content && getHid(content) === value && initialValue === value  && options.length <= 0) {
-            let name: string = getLabel(content, widget?.configuration?.labelField);
-            if (content.deleted) {
+        // Keep the currently selected value present & displayable even when it
+        // falls outside the fetched page (capped by the default limit or
+        // narrowed by an active search term). Its content is loaded by id above,
+        // independently of the list. A value whose content still satisfies the
+        // reference filter is valid; deleted content is kept too (shown with a
+        // "deleted" prefix).
+        const referenceFilterQuery = new Query((resolvedFilter as IFilter | undefined)?.fields ?? {});
+        const selectedContentMatchesValue = !!(content && value && getHid(content) === value);
+        const selectedValueValid = selectedContentMatchesValue &&
+            (!!content!.deleted || referenceFilterQuery.find([content!]).count() > 0);
+
+        if (selectedValueValid && !options.some(o => o.value === getHid(content!))) {
+            let name: string = getLabel(content!, widget?.configuration?.labelField);
+            if (content!.deleted) {
                 name = t("deleted") + ": " + name;
             }
-            options.push({name, value: content._hid.toString(), key: content._hid.toString(), visible: true});
+            options.push({name, value: content!._hid.toString(), key: content!._hid.toString(), visible: true});
         }
 
-
+        // valueKey mode: a stored value the loaded options do not contain
+        // (legacy/unknown value, narrowed or still-loading list) stays
+        // displayable as a raw synthetic option and is never wiped.
+        options = withRawValueOption(options, value, valueKey);
 
         let fieldValue = null;
         if (value) {
-            const valueHid = getHid(value);
-            if (options.length > 0 && valueHid) {
-                const foundOption = options.find(item => item.value === valueHid);
-                if (foundOption) {
-                    fieldValue = {name: foundOption.name, value: valueHid, key: valueHid, visible: true};
-                }
-
-                if (!foundOption) {
-                    setTimeout(() => {
-                        formActions.setValue({ fieldPath: path, value: null });
-                    }, 100);
-                }
+            // In valueKey mode the stored value IS the option value (a plain
+            // BC value like a name); getHid passes plain strings through, so
+            // hid mode keeps its unwrapping.
+            const storedValue = valueKey ? value : getHid(value);
+            const foundOption = storedValue ? options.find(item => item.value === storedValue) : undefined;
+            if (foundOption) {
+                fieldValue = {name: foundOption.name, value: storedValue, key: storedValue, visible: true};
+            } else if (!debouncedSearchTerm && selectedContentMatchesValue && !selectedValueValid) {
+                // The value's own content loaded but no longer satisfies the
+                // reference filter (e.g. a dependent filter changed) → clear it.
+                // Deliberately narrow: never clear on missing/loading content or
+                // while a search is only narrowing the visible options, so a valid
+                // selection is never dropped. Never reached in valueKey mode
+                // (no by-id content there — legacy values must survive).
+                setTimeout(() => {
+                    formActions.setValue({ fieldPath: path, value: null });
+                }, 100);
             }
         }
 
         return [fieldValue, options, visibleOptions > 0];
-    }, [content, value, initialValue, optionsList, widget?.configuration?.labelField, formActions, touched, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter]);
+    }, [content, value, optionsList, widget?.configuration?.labelField, formActions, path, resolveLocalFilterError, resolvedLocalFilter, widget?.configuration?.localFilter, resolvedFilter, debouncedSearchTerm, t, valueKey]);
 
 
 
@@ -154,6 +197,18 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
             }}
             onClose={() => {
                 setOpen(false);
+                // Drop the search term so the next open shows the full (capped)
+                // list again; the selected value stays displayed via `value`.
+                setSearchTerm("");
+            }}
+            onInputChange={(event, newInputValue, reason) => {
+                // Only actual typing drives the server-side search. 'reset' fires
+                // when a selection sets the input to its label, 'clear' on clear.
+                if (reason === "input") {
+                    setSearchTerm(newInputValue);
+                } else if (reason === "clear") {
+                    setSearchTerm("");
+                }
             }}
             value={fieldValue}
             isOptionEqualToValue={(option, value) => {
@@ -201,12 +256,15 @@ function FieldReferenceDefault(props: IFieldsInputWidgetProps<string, IFieldRefe
                     margin="normal"
                     style={{width: "100%"}}
                     fullWidth
-                    onBlur={() => { onBlur(fieldValue ? getHid(fieldValue.value) : null); }}
+                    onBlur={() => { onBlur(fieldValue ? (valueKey ? fieldValue.value : getHid(fieldValue.value)) : null); }}
                     onFocus={onFocus}
                     {...overrideProps ? overrideProps : {}}
                 />
                 )}
-            onChange={(e, newValue) => { onBlur(newValue ? newValue.value : null); onChange(newValue ? getHid(newValue.value) : null); }} 
+            // valueKey mode stores the option value as-is (the BC's
+            // `values[valueKey]`, e.g. a name); hid mode keeps unwrapping
+            // through getHid.
+            onChange={(e, newValue) => { onBlur(newValue ? newValue.value : null); onChange(newValue ? (valueKey ? newValue.value : getHid(newValue.value)) : null); }}
             disabled={((updating && field.protected) || !!field.options?.disabled) && formConfiguration.mode !== "search"}
         />
     </FieldEditedUsersDefaultWrapper>

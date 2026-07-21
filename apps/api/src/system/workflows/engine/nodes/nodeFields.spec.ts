@@ -93,6 +93,38 @@ describe("nodeFields / node type descriptor hids", () => {
         }
     });
 
+    it("bundle/entity binding config fields are reference fields storing the NAME via valueKey", () => {
+        const service = initRegistry();
+        const byId = new Map(service.getNodeTypeDescriptors().map(d => [d.id, d]));
+
+        const boundNodeTypes = [
+            "workflow/data/create",
+            "workflow/data/update",
+            "workflow/data/delete",
+            "workflow/data/fetch",
+            "workflow/trigger/contentEvent",
+            "workflow/trigger/scheduledQuery",
+        ];
+
+        for (const nodeTypeId of boundNodeTypes) {
+            const configuration = byId.get(nodeTypeId)?.configurationSchema;
+            for (const [name, referenceType] of [["bundle", "Bundle"], ["entity", "Entity"]] as const) {
+                const bindingField = configuration?.[name];
+                // The designer renders the STANDARD reference widget for these;
+                // `valueKey: "name"` keeps the stored value the plain NAME the
+                // engine / write-time validation / NodeEditContext consumers use.
+                expect({ nodeTypeId, name, fieldType: bindingField?.fieldType }).toEqual({ nodeTypeId, name, fieldType: "reference" });
+                expect(bindingField?.reference).toEqual({ type: referenceType });
+                expect(bindingField?.options).toEqual({ valueKey: "name" });
+            }
+        }
+
+        // Trigger OUTPUTS publish the resolved names as plain strings — they
+        // are values, not bindings, and must stay string fields.
+        expect(byId.get("workflow/trigger/contentEvent")?.outputSchema?.bundle?.fieldType).toBe("string");
+        expect(byId.get("workflow/trigger/scheduledQuery")?.outputSchema?.entity?.fieldType).toBe("string");
+    });
+
     it("entity-filter descriptor fields carry fieldType `filter` (designer filter builder)", () => {
         const service = initRegistry();
         const byId = new Map(service.getNodeTypeDescriptors().map(d => [d.id, d]));

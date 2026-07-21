@@ -14,7 +14,7 @@ import { IF_NODE_TYPE_ID, SWITCH_NODE_TYPE_ID, WHILE_NODE_TYPE_ID } from '../wor
 import { workflowNodeEditContracts } from '../workflowContracts';
 import WorkflowConditionsEditor from './WorkflowConditionsEditor';
 import WorkflowSwitchCasesEditor from './WorkflowSwitchCasesEditor';
-import { WorkflowBundleNameAutocomplete, WorkflowEntityNameAutocomplete } from './WorkflowEntityBindingWidgets';
+import WorkflowEntityReferenceWidget from './WorkflowEntityReferenceWidget';
 import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
 import WorkflowEntityFilterWidget, { FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
 import { NodeEditProvider } from './NodeEditContext';
@@ -27,9 +27,12 @@ const NODE_INPUT_SCOPE: IDataInputScope = {
 };
 
 /**
- * Bundle/entity NAME autocompletes for the node CONFIG form — covers the
- * Create/Update/Delete/Fetch data nodes and the contentEvent/scheduledQuery
- * triggers (their config schemas all use root-level `bundle`/`entity` keys).
+ * Node CONFIG form overrides. The bundle/entity NAME bindings of the data
+ * nodes and contentEvent/scheduledQuery triggers render through the STANDARD
+ * reference widget (their descriptor fields are `reference` fields with
+ * `options.valueKey: 'name'`); only `entity` needs a thin wrapper that scopes
+ * the options to the sibling `bundle` value (see WorkflowEntityReferenceWidget
+ * for why that cannot be a pure-config filter).
  * The `conditions` override only ever renders for the scheduled-query trigger:
  * If/While/Switch remove their conditions/cases keys from the generic config
  * schema (dedicated builders above), and the entity filter widget falls back
@@ -39,8 +42,7 @@ const NODE_INPUT_SCOPE: IDataInputScope = {
  */
 const CONFIG_FORM_OVERRIDES: IFormOverrides = {
     componentByPath: [
-        [/^bundle$/, WorkflowBundleNameAutocomplete],
-        [/^entity$/, WorkflowEntityNameAutocomplete],
+        [/^entity$/, WorkflowEntityReferenceWidget],
         [/^conditions$/, WorkflowEntityFilterWidget],
     ],
 };

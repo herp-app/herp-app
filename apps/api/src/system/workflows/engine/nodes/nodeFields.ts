@@ -21,3 +21,27 @@ export function field(name: string, fieldType: string, label: string, extra: Par
         ...extra,
     } as IField;
 }
+
+/**
+ * Bundle NAME binding of node configs: the designer renders the standard
+ * reference widget (options from `/bundles`), but the generic `valueKey`
+ * option makes it PERSIST the bundle's `name` instead of the hid — workflow
+ * ymls reference bundle/entity by name for readability, and the engine,
+ * write-time validation and designer consumers all match on names.
+ */
+export function bundleBindingField(extra: Partial<IField> = {}): IField {
+    return field("bundle", "reference", "Bundle", {
+        reference: { type: "Bundle" },
+        options: { valueKey: "name" },
+        ...extra,
+    });
+}
+
+/** Entity NAME binding of node configs — see {@link bundleBindingField}. */
+export function entityBindingField(extra: Partial<IField> = {}): IField {
+    return field("entity", "reference", "Entity", {
+        reference: { type: "Entity" },
+        options: { valueKey: "name" },
+        ...extra,
+    });
+}

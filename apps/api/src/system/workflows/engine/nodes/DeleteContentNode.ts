@@ -1,7 +1,7 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
-import { field } from "./nodeFields.js";
+import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 
 interface IContentNodeConfig {
     bundle?: string;
@@ -22,8 +22,8 @@ export class DeleteContentNode extends WorkflowNodeType {
     };
 
     public override readonly configurationSchema = {
-        bundle: field("bundle", "string", "Bundle"),
-        entity: field("entity", "string", "Entity"),
+        bundle: bundleBindingField(),
+        entity: entityBindingField(),
     };
 
     public override readonly inputSchema = {

@@ -1,6 +1,6 @@
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
-import { field } from "./nodeFields.js";
+import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 
 export interface IContentEventTriggerConfig {
     /** Entity name the trigger listens to (e.g. "orders"). */
@@ -41,8 +41,8 @@ export class ContentEventTrigger extends WorkflowTriggerNodeType {
     };
 
     public override readonly configurationSchema = {
-        bundle: field("bundle", "string", "Bundle", { description: "Bundle name; absent = any bundle", optional: true }),
-        entity: field("entity", "string", "Entity", { description: "Entity name the trigger listens to" }),
+        bundle: bundleBindingField({ description: "Bundle name; absent = any bundle", optional: true }),
+        entity: entityBindingField({ description: "Entity name the trigger listens to" }),
         actions: field("actions", "multiple", "Actions", {
             description: "Content actions that fire the trigger; absent = all",
             optional: true,

@@ -1,6 +1,6 @@
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
-import { field } from "./nodeFields.js";
+import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
 
 export const SCHEDULED_QUERY_DEFAULT_LIMIT = 100;
 
@@ -52,8 +52,8 @@ export class ScheduledQueryTrigger extends WorkflowTriggerNodeType {
         schedule: field("schedule", "string", "Schedule", {
             description: "Cron expression, e.g. \"0 7 * * *\"",
         }),
-        bundle: field("bundle", "string", "Bundle"),
-        entity: field("entity", "string", "Entity"),
+        bundle: bundleBindingField(),
+        entity: entityBindingField(),
         // fieldType `filter` renders the entity filter builder in the designer
         // (the web injects `filterSchema` from the bundle/entity config binding
         // at render time). The stored value stays the plain mingo condition
