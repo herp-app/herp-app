@@ -10,8 +10,10 @@ import LayoutFieldset from '../../../../../components/layout/components/LayoutFi
 import T from '../../../../../components/translation/Translation';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
+import { IF_NODE_TYPE_ID, SWITCH_NODE_TYPE_ID, WHILE_NODE_TYPE_ID } from '../workflowMapping';
 import { workflowNodeEditContracts } from '../workflowContracts';
 import WorkflowConditionsEditor from './WorkflowConditionsEditor';
+import WorkflowSwitchCasesEditor from './WorkflowSwitchCasesEditor';
 import { WorkflowBundleNameAutocomplete, WorkflowEntityNameAutocomplete } from './WorkflowEntityBindingWidgets';
 import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
 import { NodeEditProvider } from './NodeEditContext';
@@ -92,20 +94,27 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     const { descriptor, touched } = node.data;
 
     const configSchema = descriptor.configurationSchema;
-    // Conditions builder: nodes whose conditions match against their OWN
-    // resolved inputs (freeform-input nodes: If, While). The scheduled-query
-    // trigger also has a `conditions` config key, but it matches CONTENT
-    // records — its conditions stay in the generic config form.
-    const hasConditionsBuilder = !!configSchema && 'conditions' in configSchema && descriptor.freeformInputs;
-    // The builder owns the conditions key — the generic config form renders
-    // the REMAINING keys (e.g. While's maxIterations), not a duplicate raw
-    // conditions field next to the builder.
+    // Conditions builder: nodes whose conditions evaluate against the JOB
+    // CONTEXT ROOT (If/While — context paths / computed keys). The
+    // scheduled-query trigger also has a `conditions` config key, but it
+    // matches CONTENT records — its conditions stay in the generic config
+    // form.
+    const hasConditionsBuilder = !!configSchema && 'conditions' in configSchema
+        && (descriptor.id === IF_NODE_TYPE_ID || descriptor.id === WHILE_NODE_TYPE_ID);
+    // Switch: per-case conditions builder + branch name instead of the
+    // generic (JSON-ish) cases editing.
+    const hasCasesBuilder = !!configSchema && 'cases' in configSchema && descriptor.id === SWITCH_NODE_TYPE_ID;
+    // The builders own their keys — the generic config form renders the
+    // REMAINING keys (e.g. While's maxIterations), not a duplicate raw
+    // conditions/cases field next to a builder.
     const genericConfigSchema = useMemo<ISchema | undefined>(() => {
         if (!configSchema) return undefined;
-        if (!hasConditionsBuilder) return configSchema;
-        const { conditions: _conditions, ...rest } = configSchema;
+        if (!hasConditionsBuilder && !hasCasesBuilder) return configSchema;
+        const rest: ISchema = { ...configSchema };
+        if (hasConditionsBuilder) delete rest.conditions;
+        if (hasCasesBuilder) delete rest.cases;
         return rest;
-    }, [configSchema, hasConditionsBuilder]);
+    }, [configSchema, hasConditionsBuilder, hasCasesBuilder]);
     const hasConfigSchema = !!genericConfigSchema && Object.keys(genericConfigSchema).length > 0;
     const inputSchema = descriptor.inputSchema;
     const hasInputSchema = !!inputSchema && Object.keys(inputSchema).length > 0;
@@ -131,15 +140,17 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
     const handleConfigChange = useCallback((values: IValues) => {
         const next = stripFormHid(values);
-        // The generic form does not carry the conditions key while the
-        // builder owns it — preserve it across setNodeConfig's replace
-        // semantics, otherwise editing e.g. maxIterations would silently
-        // delete the node's conditions.
+        // The generic form does not carry the keys a builder owns — preserve
+        // them across setNodeConfig's replace semantics, otherwise editing
+        // e.g. maxIterations would silently delete the node's conditions.
         if (hasConditionsBuilder && node.data.config.conditions !== undefined) {
             next.conditions = node.data.config.conditions;
         }
+        if (hasCasesBuilder && node.data.config.cases !== undefined) {
+            next.cases = node.data.config.cases;
+        }
         setNodeConfig(node.id, next);
-    }, [node.id, node.data.config.conditions, hasConditionsBuilder, setNodeConfig]);
+    }, [node.id, node.data.config.conditions, node.data.config.cases, hasConditionsBuilder, hasCasesBuilder, setNodeConfig]);
 
     const handleInputsChange = useCallback((values: IValues) => {
         setNodeInputs(node.id, stripFormHid(values));
@@ -166,6 +177,10 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
         {hasConditionsBuilder && <LayoutFieldset label="Conditions" _hid={'conditions'}>
             <WorkflowConditionsEditor key={`conditions-${node.id}`} node={node} />
+        </LayoutFieldset>}
+
+        {hasCasesBuilder && <LayoutFieldset label="Cases" _hid={'cases'}>
+            <WorkflowSwitchCasesEditor key={`cases-${node.id}`} node={node} />
         </LayoutFieldset>}
 
         {hasConfigSchema && <LayoutFieldset label="Configuration" _hid={'configuration'}>

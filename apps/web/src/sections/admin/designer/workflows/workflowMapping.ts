@@ -37,6 +37,13 @@ export const DEFAULT_BRANCH = 'default';
 /** Switch derives its branch handles from `config.cases[].branch`. */
 export const SWITCH_NODE_TYPE_ID = 'workflow/logic/switch';
 
+/** If/While get the context-path conditions builder for `config.conditions`. */
+export const IF_NODE_TYPE_ID = 'workflow/logic/if';
+export const WHILE_NODE_TYPE_ID = 'workflow/logic/while';
+
+/** ForEach containers publish `loop.item` + `loop.index`; While only `loop.index`. */
+export const FOREACH_NODE_TYPE_ID = 'workflow/logic/forEach';
+
 /** Variables nodes publish their freeform inputs as `vars.*` context keys. */
 export const VARIABLES_NODE_TYPE_ID = 'workflow/utility/variables';
 
@@ -370,6 +377,143 @@ export function upstreamNodeIdsScoped(
     const result = upstreamNodeIds(nodeId, siblingEdges);
     for (const id of upstreamNodeIds(node.parentNode, edges)) result.add(id);
     return result;
+}
+
+// ── Condition field-path options ─────────────────────────────────────
+
+/**
+ * One grouped option of the conditions builder's field autocomplete: a
+ * context path in dot notation — exactly the mingo field key the engine
+ * evaluates against the job context root.
+ */
+export interface ConditionFieldOption {
+    /** Context path, e.g. `trigger.content.amount` or `nodes.n2.total`. */
+    path: string;
+    /** Display label — the path itself, so choosing an option shows exactly
+     *  the key that gets saved. */
+    label: string;
+    /** Grouping header: the context root (`trigger`, `nodes`, `vars`,
+     *  `workflow`, `loop`, `currentUser`). */
+    group: string;
+    /** herp fieldType of the value at this path where one is KNOWN — the
+     *  descriptors' declared output schemas, `loop.index` (number) and the
+     *  static `workflow.*` meta (string). Drives the typed operator list and
+     *  value editor of the conditions builder; absent (vars, currentUser,
+     *  freeform-mirrored keys, `loop.item`) = unknown shape → the builder's
+     *  generic treatment. */
+    fieldType?: string;
+}
+
+/** One published output key of a node with its declared fieldType — absent
+ *  for freeform-mirrored input keys (their value shape is up to the author). */
+export interface PublishedOutputField {
+    key: string;
+    fieldType?: string;
+}
+
+/** Key + declared-type pairs a node publishes to `nodes.<id>` at runtime:
+ *  its declared output schema when present; freeform nodes without one
+ *  (Value/Debug/Variables) republish their resolved inputs 1:1 — mirror the
+ *  design-time input keys untyped. Field-level twin of
+ *  WorkflowContextPublisher's `nodes` schema publishing. */
+export function nodePublishedOutputFields(node: Pick<Node<WorkflowNodeData>, 'data'>): PublishedOutputField[] {
+    const declared = node.data.descriptor.outputSchema;
+    if (declared && Object.keys(declared).length > 0) {
+        return Object.entries(declared).map(([key, field]) => ({ key, fieldType: field.fieldType }));
+    }
+    if (!node.data.descriptor.freeformInputs) return [];
+    return Object.keys(node.data.inputs).map((key) => ({ key }));
+}
+
+/** The keys a node publishes to `nodes.<id>` at runtime — key-level view of
+ *  nodePublishedOutputFields (shared with the context publisher). */
+export function nodePublishedOutputKeys(node: Pick<Node<WorkflowNodeData>, 'data'>): string[] {
+    return nodePublishedOutputFields(node).map((field) => field.key);
+}
+
+/** Union of the input keys of all UPSTREAM Variables nodes — the `vars.*`
+ *  keys readable at a node (first assignment wins; key-level twin of
+ *  WorkflowContextPublisher's `vars` schema publishing). */
+export function upstreamVariablesKeys(
+    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'data'>>,
+    upstream: Set<string>,
+): string[] {
+    const keys: string[] = [];
+    for (const node of nodes) {
+        if (!upstream.has(node.id)) continue;
+        if (node.data.descriptor.id !== VARIABLES_NODE_TYPE_ID) continue;
+        for (const key of Object.keys(node.data.inputs)) {
+            if (!keys.includes(key)) keys.push(key);
+        }
+    }
+    return keys;
+}
+
+/** Static `workflow.*` job-meta paths (what the runtime job context seeds). */
+const WORKFLOW_META_PATHS = ['name', 'label', 'hid', 'startedAt'] as const;
+
+/** Convenience `currentUser.*` subpaths — the group accepts ANY subpath (the
+ *  builder's field side is freeSolo), these are just the common offers. */
+const CURRENT_USER_PATHS = ['_hid', 'username', 'email', 'realName'] as const;
+
+/**
+ * Grouped context-path options for a node's conditions builder — everything
+ * the engine's evaluation snapshot exposes for THIS node at runtime:
+ * `trigger.*` from the trigger node's output schema, `nodes.<id>.*` for
+ * UPSTREAM nodes only (loop-scope aware via upstreamNodeIdsScoped),
+ * `vars.*` from upstream Variables nodes, the static `workflow.*` job meta,
+ * `loop.*` while the node lives inside a container, and `currentUser` with
+ * free subpaths. The options are offers, not a whitelist — the builder's
+ * field side stays freeSolo (arbitrary paths and `{{…}}` computed keys).
+ */
+export function conditionFieldOptions(
+    nodeId: string,
+    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>>,
+    edges: Array<Pick<Edge, 'source' | 'target'>>,
+): ConditionFieldOption[] {
+    const option = (group: string, path: string, fieldType?: string): ConditionFieldOption =>
+        ({ path, label: path, group, ...(fieldType !== undefined ? { fieldType } : {}) });
+    const options: ConditionFieldOption[] = [];
+
+    const trigger = nodes.find((node) => node.data.descriptor.trigger);
+    for (const [key, field] of Object.entries(trigger?.data.descriptor.outputSchema ?? {})) {
+        options.push(option('trigger', `trigger.${key}`, field.fieldType));
+    }
+
+    // Container-aware: a loop child sees its sibling predecessors plus
+    // everything upstream of the container (= its runtime child scope).
+    const upstream = upstreamNodeIdsScoped(nodeId, nodes, edges);
+    for (const node of nodes) {
+        if (!upstream.has(node.id)) continue;
+        for (const { key, fieldType } of nodePublishedOutputFields(node)) {
+            options.push(option('nodes', `nodes.${node.id}.${key}`, fieldType));
+        }
+    }
+
+    // Variable value shapes are up to the author — untyped on purpose.
+    for (const key of upstreamVariablesKeys(nodes, upstream)) {
+        options.push(option('vars', `vars.${key}`));
+    }
+
+    for (const key of WORKFLOW_META_PATHS) {
+        options.push(option('workflow', `workflow.${key}`, 'string'));
+    }
+
+    // Loop scope: exists at runtime exactly while the node is a container
+    // child; `item` only inside a ForEach (its shape is collection-defined).
+    const self = nodes.find((node) => node.id === nodeId);
+    const parent = self?.parentNode ? nodes.find((node) => node.id === self.parentNode) : undefined;
+    if (parent) {
+        if (parent.data.descriptor.id === FOREACH_NODE_TYPE_ID) options.push(option('loop', 'loop.item'));
+        options.push(option('loop', 'loop.index', 'number'));
+    }
+
+    options.push(option('currentUser', 'currentUser'));
+    for (const key of CURRENT_USER_PATHS) {
+        options.push(option('currentUser', `currentUser.${key}`));
+    }
+
+    return options;
 }
 
 // ── Drop into a container ────────────────────────────────────────────

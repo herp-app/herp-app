@@ -9,7 +9,12 @@ import {
     useWorkflowNodes,
     useWorkflowSelectedNodeId,
 } from './WorkflowDesignerContext';
-import { VARIABLES_NODE_TYPE_ID, upstreamNodeIdsScoped } from './workflowMapping';
+import {
+    FOREACH_NODE_TYPE_ID,
+    nodePublishedOutputKeys,
+    upstreamNodeIdsScoped,
+    upstreamVariablesKeys,
+} from './workflowMapping';
 import {
     workflowInfoContext,
     workflowLoopContext,
@@ -17,9 +22,6 @@ import {
     workflowTriggerContext,
     workflowVarsContext,
 } from './workflowContracts';
-
-/** ForEach publishes `loop.item` + `loop.index`; While only `loop.index`. */
-const FOREACH_NODE_TYPE_ID = 'workflow/logic/forEach';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -53,13 +55,13 @@ function loopField(name: string, fieldType: string, label: string): IField {
  *  declared output schema when present; freeform nodes without one
  *  (Value/Debug/Variables) republish their resolved inputs 1:1 as outputs
  *  at runtime — mirror the design-time input keys as `unknown` fields so
- *  downstream pills can pick them. */
+ *  downstream pills can pick them (keys via the shared
+ *  nodePublishedOutputKeys, also used by the conditions path options). */
 function nodeOutputFields(node: Node<WorkflowNodeData>): ISchema {
     const declared = node.data.descriptor.outputSchema;
     if (declared && Object.keys(declared).length > 0) return declared;
-    if (!node.data.descriptor.freeformInputs) return {};
     const fields: ISchema = {};
-    for (const key of Object.keys(node.data.inputs)) {
+    for (const key of nodePublishedOutputKeys(node)) {
         fields[key] = {
             _hid: `workflowDesignerContext.nodes.${node.id}.${key}`,
             type: 'field',
@@ -95,25 +97,21 @@ function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>
 }
 
 /** `vars` schema: the union of the input keys of all upstream Variables
- *  nodes — each declared as an `unknown` field (value shape is up to the
+ *  nodes (shared upstreamVariablesKeys, also used by the conditions path
+ *  options) — each declared as an `unknown` field (value shape is up to the
  *  author). */
 function buildVarsSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>): ISchema {
     const schema: ISchema = {};
-    for (const node of nodes) {
-        if (!upstream.has(node.id)) continue;
-        if (node.data.descriptor.id !== VARIABLES_NODE_TYPE_ID) continue;
-        for (const key of Object.keys(node.data.inputs)) {
-            if (schema[key]) continue;
-            schema[key] = {
-                _hid: `workflowDesignerContext.vars.${key}`,
-                type: 'field',
-                bundle: BUNDLE,
-                fieldType: 'unknown',
-                name: key,
-                label: key,
-                optional: true,
-            };
-        }
+    for (const key of upstreamVariablesKeys(nodes, upstream)) {
+        schema[key] = {
+            _hid: `workflowDesignerContext.vars.${key}`,
+            type: 'field',
+            bundle: BUNDLE,
+            fieldType: 'unknown',
+            name: key,
+            label: key,
+            optional: true,
+        };
     }
     return schema;
 }

@@ -1,22 +1,28 @@
 import { describe, it, expect } from "vitest";
 import type { Edge, Node } from "reactflow";
-import type { IWorkflow } from "herp-types";
+import type { IField, IWorkflow } from "herp-types";
 import type { INodeTypeDescriptor, WorkflowNodeData } from "./workflowTypes";
 import {
     DEFAULT_BRANCH,
+    FOREACH_NODE_TYPE_ID,
     GROUP_DEFAULT_HEIGHT,
     GROUP_DEFAULT_WIDTH,
     SWITCH_NODE_TYPE_ID,
+    VARIABLES_NODE_TYPE_ID,
+    WHILE_NODE_TYPE_ID,
     WORKFLOW_EDGE_TYPE,
     WORKFLOW_GROUP_NODE_TYPE,
     WORKFLOW_NODE_TYPE,
     branchesOf,
+    conditionFieldOptions,
     extractWorkflowMeta,
     findContainerDrop,
     fromReactFlow,
     isValidConnection,
     nextNodeId,
     nextNodePosition,
+    nodePublishedOutputFields,
+    nodePublishedOutputKeys,
     pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
     PLACEHOLDER_ACTION_ID,
@@ -27,6 +33,7 @@ import {
     toReactFlow,
     upstreamNodeIds,
     upstreamNodeIdsScoped,
+    upstreamVariablesKeys,
 } from "./workflowMapping";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -57,14 +64,12 @@ const ifDescriptor = createDescriptor({
     group: "logic",
     label: "If",
     branches: ["true", "false"],
-    freeformInputs: true,
 });
 
 const switchDescriptor = createDescriptor({
     id: SWITCH_NODE_TYPE_ID,
     group: "logic",
     label: "Switch",
-    freeformInputs: true,
 });
 
 const forEachDescriptor = createDescriptor({
@@ -689,5 +694,205 @@ describe("derivePlaceholders", () => {
             createNode("n2", ifDescriptor, {}, { x: 300, y: 0 }),
         ];
         expect(derivePlaceholders(graph)).toEqual({ nodes: [], edges: [] });
+    });
+});
+
+// ── Condition field-path options ───────────────────────────────────────────
+
+function schemaField(name: string, fieldType: string = "unknown"): IField {
+    return {
+        _hid: `spec.${name}`,
+        type: "field",
+        bundle: "Bundle.1",
+        fieldType,
+        name,
+        label: name,
+    };
+}
+
+describe("nodePublishedOutputKeys", () => {
+    it("prefers the declared output schema over freeform input mirroring", () => {
+        const declared = createNode("n1", createDescriptor({
+            freeformInputs: true,
+            outputSchema: { content: schemaField("content") },
+        }), { inputs: { ignored: 1 } });
+        expect(nodePublishedOutputKeys(declared)).toEqual(["content"]);
+    });
+
+    it("mirrors input keys for freeform nodes without an output schema, else nothing", () => {
+        const freeform = createNode("n1", createDescriptor({ freeformInputs: true }), { inputs: { a: 1, b: 2 } });
+        expect(nodePublishedOutputKeys(freeform)).toEqual(["a", "b"]);
+        const fixed = createNode("n2", createDescriptor(), { inputs: { a: 1 } });
+        expect(nodePublishedOutputKeys(fixed)).toEqual([]);
+    });
+});
+
+describe("nodePublishedOutputFields", () => {
+    it("pairs declared output keys with their fieldTypes", () => {
+        const declared = createNode("n1", createDescriptor({
+            outputSchema: { total: schemaField("total", "number"), content: schemaField("content") },
+        }));
+        expect(nodePublishedOutputFields(declared)).toEqual([
+            { key: "total", fieldType: "number" },
+            { key: "content", fieldType: "unknown" },
+        ]);
+    });
+
+    it("mirrors freeform input keys UNTYPED (their value shape is authored)", () => {
+        const freeform = createNode("n1", createDescriptor({ freeformInputs: true }), { inputs: { a: 1 } });
+        expect(nodePublishedOutputFields(freeform)).toEqual([{ key: "a" }]);
+    });
+});
+
+describe("conditionFieldOptions", () => {
+    const manualTrigger = createDescriptor({
+        id: "workflow/trigger/manual",
+        group: "trigger",
+        label: "Manual",
+        trigger: true,
+        outputSchema: { data: schemaField("data"), actor: schemaField("actor", "string") },
+    });
+    const fetchDescriptor = createDescriptor({
+        outputSchema: { content: schemaField("content"), length: schemaField("length", "number") },
+    });
+    const valueDescriptor = createDescriptor({
+        id: "workflow/utility/value",
+        group: "utility",
+        label: "Value",
+        freeformInputs: true,
+    });
+    const variablesDescriptor = createDescriptor({
+        id: VARIABLES_NODE_TYPE_ID,
+        group: "utility",
+        label: "Variables",
+        freeformInputs: true,
+    });
+    const whileDescriptor = createDescriptor({
+        id: WHILE_NODE_TYPE_ID,
+        group: "logic",
+        label: "While",
+        container: true,
+    });
+
+    /** trigger → fetch1 → vars1 → if1 → down1 (down1 on the true branch). */
+    function linearGraph(): { nodes: Node<WorkflowNodeData>[]; edges: Edge[] } {
+        return {
+            nodes: [
+                createNode("t1", manualTrigger),
+                createNode("fetch1", fetchDescriptor),
+                createNode("vars1", variablesDescriptor, { inputs: { counter: 0 } }),
+                createNode("if1", ifDescriptor),
+                createNode("down1", valueDescriptor, { inputs: { out: "x" } }),
+            ],
+            edges: [
+                createEdge("t1", "fetch1"),
+                createEdge("fetch1", "vars1"),
+                createEdge("vars1", "if1"),
+                createEdge("if1", "down1", "true"),
+            ],
+        };
+    }
+
+    it("offers trigger paths from the trigger node's output schema", () => {
+        const { nodes, edges } = linearGraph();
+        const options = conditionFieldOptions("if1", nodes, edges);
+        const triggerOptions = options.filter((o) => o.group === "trigger");
+        expect(triggerOptions.map((o) => o.path)).toEqual(["trigger.data", "trigger.actor"]);
+        // Labels show exactly the key that gets saved.
+        expect(triggerOptions[0].label).toBe("trigger.data");
+    });
+
+    it("offers nodes.<id> paths for UPSTREAM nodes only", () => {
+        const { nodes, edges } = linearGraph();
+        const paths = conditionFieldOptions("if1", nodes, edges).map((o) => o.path);
+        expect(paths).toContain("nodes.fetch1.content");
+        // The trigger node also publishes its outputs under nodes.<id>.
+        expect(paths).toContain("nodes.t1.data");
+        // Downstream nodes and the node itself are not readable.
+        expect(paths.some((p) => p.startsWith("nodes.down1."))).toBe(false);
+        expect(paths.some((p) => p.startsWith("nodes.if1."))).toBe(false);
+    });
+
+    it("mirrors freeform input keys as nodes.<id> paths (no declared output schema)", () => {
+        const { nodes, edges } = linearGraph();
+        const paths = conditionFieldOptions("if1", nodes, edges).map((o) => o.path);
+        expect(paths).toContain("nodes.vars1.counter");
+    });
+
+    it("offers vars keys of upstream Variables nodes only", () => {
+        const { nodes, edges } = linearGraph();
+        expect(conditionFieldOptions("if1", nodes, edges).map((o) => o.path)).toContain("vars.counter");
+        // fetch1 sits BEFORE the Variables node — no vars options there.
+        const before = conditionFieldOptions("fetch1", nodes, edges).filter((o) => o.group === "vars");
+        expect(before).toEqual([]);
+    });
+
+    it("always offers the static workflow meta paths", () => {
+        const { nodes, edges } = linearGraph();
+        const workflowPaths = conditionFieldOptions("if1", nodes, edges)
+            .filter((o) => o.group === "workflow").map((o) => o.path);
+        expect(workflowPaths).toEqual(["workflow.name", "workflow.label", "workflow.hid", "workflow.startedAt"]);
+    });
+
+    it("carries declared fieldTypes on schema-backed options, none elsewhere", () => {
+        const { nodes, edges } = linearGraph();
+        const options = conditionFieldOptions("if1", nodes, edges);
+        const byPath = new Map(options.map((o) => [o.path, o.fieldType]));
+        // Declared output schema types are carried verbatim ('unknown' included).
+        expect(byPath.get("trigger.actor")).toBe("string");
+        expect(byPath.get("trigger.data")).toBe("unknown");
+        expect(byPath.get("nodes.fetch1.length")).toBe("number");
+        expect(byPath.get("nodes.fetch1.content")).toBe("unknown");
+        // Freeform-mirrored input keys, vars and currentUser have no declared
+        // type; the static workflow meta is string-typed.
+        expect(byPath.get("nodes.vars1.counter")).toBeUndefined();
+        expect(byPath.get("vars.counter")).toBeUndefined();
+        expect(byPath.get("currentUser.email")).toBeUndefined();
+        expect(byPath.get("workflow.name")).toBe("string");
+    });
+
+    it("offers loop paths only inside containers — item only under a forEach", () => {
+        const nodes: Node<WorkflowNodeData>[] = [
+            createNode("t1", manualTrigger),
+            { ...createNode("each1", forEachDescriptor), type: WORKFLOW_GROUP_NODE_TYPE },
+            { ...createNode("w1", whileDescriptor), type: WORKFLOW_GROUP_NODE_TYPE },
+            { ...createNode("cEach", ifDescriptor), parentNode: "each1" },
+            { ...createNode("cWhile", ifDescriptor), parentNode: "w1" },
+        ];
+        const edges: Edge[] = [createEdge("t1", "each1"), createEdge("t1", "w1")];
+
+        expect(forEachDescriptor.id).toBe(FOREACH_NODE_TYPE_ID);
+        const inForEach = conditionFieldOptions("cEach", nodes, edges).filter((o) => o.group === "loop");
+        expect(inForEach.map((o) => o.path)).toEqual(["loop.item", "loop.index"]);
+        // The runtime index is a number; the item's shape is collection-defined.
+        expect(inForEach.find((o) => o.path === "loop.index")?.fieldType).toBe("number");
+        expect(inForEach.find((o) => o.path === "loop.item")?.fieldType).toBeUndefined();
+
+        const inWhile = conditionFieldOptions("cWhile", nodes, edges).filter((o) => o.group === "loop");
+        expect(inWhile.map((o) => o.path)).toEqual(["loop.index"]);
+
+        const topLevel = conditionFieldOptions("each1", nodes, edges).filter((o) => o.group === "loop");
+        expect(topLevel).toEqual([]);
+    });
+
+    it("offers currentUser as a group with the free-subpath base entry", () => {
+        const { nodes, edges } = linearGraph();
+        const userPaths = conditionFieldOptions("if1", nodes, edges)
+            .filter((o) => o.group === "currentUser").map((o) => o.path);
+        expect(userPaths[0]).toBe("currentUser");
+        expect(userPaths).toContain("currentUser._hid");
+        expect(userPaths).toContain("currentUser.email");
+    });
+});
+
+describe("upstreamVariablesKeys", () => {
+    it("unions input keys of upstream Variables nodes, first assignment wins", () => {
+        const nodes = [
+            createNode("v1", createDescriptor({ id: VARIABLES_NODE_TYPE_ID, freeformInputs: true }), { inputs: { a: 1, b: 2 } }),
+            createNode("v2", createDescriptor({ id: VARIABLES_NODE_TYPE_ID, freeformInputs: true }), { inputs: { b: 3, c: 4 } }),
+            createNode("other", createDescriptor({ freeformInputs: true }), { inputs: { d: 5 } }),
+        ];
+        expect(upstreamVariablesKeys(nodes, new Set(["v1", "v2", "other"]))).toEqual(["a", "b", "c"]);
+        expect(upstreamVariablesKeys(nodes, new Set(["v2"]))).toEqual(["b", "c"]);
     });
 });
