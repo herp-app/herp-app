@@ -147,11 +147,25 @@ class MigrationTracker {
 
     /**
      * Removes migration tracking entries for a specific bundle.
-     * Called after a version bump to clean up.
+     * Reserved for a full uninstall (removing an entire bundle's history).
      */
     public async clearMigrationsForBundle(bundle: string): Promise<number> {
         this._ensureInitialized();
         const result = await this._MigrationStatus.deleteMany({ bundle });
+        return result.deletedCount;
+    }
+
+
+    /**
+     * Removes specific migration tracking entries by mid. Used by the version-bump squash to forget
+     * only config-only migrations, leaving data migrations' run-once entries intact.
+     */
+    public async clearMigrations(mids: string[]): Promise<number> {
+        this._ensureInitialized();
+        if (mids.length === 0) {
+            return 0;
+        }
+        const result = await this._MigrationStatus.deleteMany({ _mid: { $in: mids } });
         return result.deletedCount;
     }
 

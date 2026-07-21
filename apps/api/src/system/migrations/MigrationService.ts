@@ -10,6 +10,7 @@ import type MigrationAdapter from './MigrationAdapter.js';
 import { consoleLog, consoleWarn } from '../utils/helper.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
+import { isConfigOnlyMigration } from './migrationClassification.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = Path.dirname(__filename);
@@ -188,8 +189,9 @@ class MigrationService {
 
 
     /**
-     * Checks version.yml against _herp_meta.
-     * If a version was bumped, deletes applied migration files for that bundle.
+     * Checks version.yml against _herp_meta. On a bundle version bump, squashes that bundle's
+     * config-only (idempotent-ensure) migrations — file + tracker entry — while leaving data
+     * migrations (mutative, run-once) untouched so they are never re-applied.
      */
     private async _handleVersionBumps(configurationsPath: string): Promise<void> {
         const versionFilePath = Path.join(configurationsPath, 'version.yml');
@@ -229,8 +231,11 @@ class MigrationService {
 
             if (diskVersion && diskVersion !== dbVersion) {
                 consoleLog(`Version bump detected for bundle "${bundle}": ${dbVersion || 'none'} → ${diskVersion}`);
-                await this._cleanupMigrations(bundle, configurationsPath);
-                await this._tracker.clearMigrationsForBundle(bundle);
+                // Squash only config-only (idempotent) migrations; data migrations keep their file
+                // and tracker entry so they stay run-once. File deletion and tracker clearing use
+                // the same set of mids to stay in sync.
+                const clearedMids = await this._cleanupMigrations(bundle, configurationsPath);
+                await this._tracker.clearMigrations(clearedMids);
             }
         }
 
@@ -245,9 +250,12 @@ class MigrationService {
 
 
     /**
-     * Deletes applied migration files from disk for a bundle.
+     * Deletes the CONFIG-ONLY migration files of a bundle from disk (the idempotent-ensure squash);
+     * data-bearing migrations are left in place. Returns the `_mid`s of the files it deleted so the
+     * caller can clear exactly those from the tracker.
      */
-    private async _cleanupMigrations(bundle: string, configurationsPath: string): Promise<void> {
+    private async _cleanupMigrations(bundle: string, configurationsPath: string): Promise<string[]> {
+        const clearedMids: string[] = [];
         const migrationDirs = [
             Path.join(configurationsPath, bundle, 'migrations'),
             Path.join(configurationsPath, '_migrations'),
@@ -265,12 +273,14 @@ class MigrationService {
                 if (entry.isFile() && entry.name.endsWith('.migration.yml')) {
                     const fullPath = Path.join(dir, entry.name);
                     try {
-                        // Only delete if this migration belongs to the bundle being cleaned
                         const content = await Fs.promises.readFile(fullPath, 'utf-8');
                         const parsed = yaml.load(content) as IMigration;
-                        if (parsed?.bundle === bundle) {
+                        // Squash only config-only migrations of this bundle; keep data-bearing ones
+                        // (their tracker entry is the run-once guard).
+                        if (parsed?.bundle === bundle && isConfigOnlyMigration(parsed)) {
                             await Fs.promises.unlink(fullPath);
-                            consoleLog(`Deleted migration file: ${entry.name}`);
+                            clearedMids.push(parsed._mid);
+                            consoleLog(`Deleted config migration file: ${entry.name}`);
                         }
                     } catch (error) {
                         consoleWarn(`Failed to cleanup migration file ${fullPath}: ${error}`);
@@ -278,6 +288,8 @@ class MigrationService {
                 }
             }
         }
+
+        return clearedMids;
     }
 
 

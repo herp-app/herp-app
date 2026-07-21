@@ -637,4 +637,49 @@ describe('MigrationService', () => {
             expect(status.applied).toHaveLength(0);
         });
     });
+
+
+    describe('version bump — two-layer squash', () => {
+
+        it('squashes config-only migrations but preserves data migrations so they never re-run', async () => {
+            const configMig = createMigration({
+                _mid: 'Migration.b.1', bundle: 'b', sequence: 1, label: 'config',
+                operations: [{ action: 'ensureEntity', params: { name: 'e', bundle: 'b' } }],
+            });
+            const dataMig = createMigration({
+                _mid: 'Migration.b.2', bundle: 'b', sequence: 2, label: 'data',
+                operations: [{ action: 'script', params: {} }],
+            });
+            await writeMigrationFile(tmpDir, 'b/migrations/0001__config.migration.yml', configMig);
+            await writeMigrationFile(tmpDir, 'b/migrations/0002__data.migration.yml', dataMig);
+            await writeVersionFile(tmpDir, { herp: '1.0.0', bundles: { b: '1.0.0' }, services: {} });
+
+            const service1 = MigrationService.getInstance();
+            service1.registerAdapter(createMockAdapter('test', ['ensureEntity', 'script']));
+            await service1.init(tmpDir);
+            expect((await service1.getStatus()).applied).toHaveLength(2);
+
+            // Bump the bundle version and re-init.
+            await writeVersionFile(tmpDir, { herp: '1.0.0', bundles: { b: '1.1.0' }, services: {} });
+            (MigrationService as any).instance = undefined;
+            const service2 = MigrationService.getInstance();
+            const adapter2 = createMockAdapter('test', ['ensureEntity', 'script']);
+            service2.registerAdapter(adapter2);
+            await service2.init(tmpDir);
+
+            const configFile = Path.join(tmpDir, 'b', 'migrations', '0001__config.migration.yml');
+            const dataFile = Path.join(tmpDir, 'b', 'migrations', '0002__data.migration.yml');
+
+            // config-only migration squashed: file removed AND tracker entry forgotten
+            expect(Fs.existsSync(configFile)).toBe(false);
+            // data migration preserved: file kept AND still recorded applied (run-once guard)
+            expect(Fs.existsSync(dataFile)).toBe(true);
+            const appliedMids = (await service2.getStatus()).applied.map((m) => m._mid);
+            expect(appliedMids).toContain('Migration.b.2');
+            expect(appliedMids).not.toContain('Migration.b.1');
+
+            // and the data migration was NOT re-applied on the bumped init
+            expect(adapter2.script as jest.Mock).not.toHaveBeenCalled();
+        });
+    });
 });
