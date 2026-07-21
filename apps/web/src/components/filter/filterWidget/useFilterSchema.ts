@@ -9,6 +9,12 @@ export interface FieldOption {
     group: string;
 }
 
+/** Optional wildcard block key: when a filter schema carries a field block
+ *  under this key, operator/value lookups for paths the schema does not
+ *  declare fall back to it — the enabler for freeSolo field paths (the
+ *  underscore prefix keeps it out of the offered field options). */
+export const FILTER_DEFAULT_FIELD_KEY = "__default__";
+
 export interface OperatorOption {
     key: string;
     label: string;
@@ -42,8 +48,13 @@ export function useFilterSchema(filterSchema: IFilter | undefined): FilterSchema
 
                 const rawLabel = (field as IField).label ?? path;
                 const label = resolveLabel(rawLabel);
+                // Explicit group on the block field wins (keeps the label a
+                // plain path/name); otherwise the "Group - Label" convention.
+                const explicitGroup = (field as IField & { group?: unknown }).group;
                 const labelParts = label.split(" - ");
-                const group = labelParts.length > 1 ? labelParts.slice(0, -1).join(" - ") : "";
+                const group = typeof explicitGroup === "string"
+                    ? explicitGroup
+                    : labelParts.length > 1 ? labelParts.slice(0, -1).join(" - ") : "";
 
                 fieldOptions.push({
                     path,
@@ -54,10 +65,14 @@ export function useFilterSchema(filterSchema: IFilter | undefined): FilterSchema
             }
         }
 
+        // Unknown paths fall back to the schema's wildcard block when one is
+        // declared (freeSolo field paths) — declared paths keep their block.
+        const getBlockField = (fieldPath: string): IField | undefined =>
+            (filterFields?.[fieldPath] ?? filterFields?.[FILTER_DEFAULT_FIELD_KEY]) as IField | undefined;
+
         const getOperatorsForField = (fieldPath: string): OperatorOption[] => {
-            if (!filterFields?.[fieldPath]) return [];
-            const blockField = filterFields[fieldPath] as IField;
-            if (!blockField.fields) return [];
+            const blockField = getBlockField(fieldPath);
+            if (!blockField?.fields) return [];
 
             return Object.entries(blockField.fields as ISchema)
                 .filter(([key]) => key.startsWith("$") && key !== "$not")
@@ -68,9 +83,8 @@ export function useFilterSchema(filterSchema: IFilter | undefined): FilterSchema
         };
 
         const getValueField = (fieldPath: string, operator: string): IField | undefined => {
-            if (!filterFields?.[fieldPath]) return undefined;
-            const blockField = filterFields[fieldPath] as IField;
-            if (!blockField.fields) return undefined;
+            const blockField = getBlockField(fieldPath);
+            if (!blockField?.fields) return undefined;
             return (blockField.fields as ISchema)[operator] as IField | undefined;
         };
 
@@ -89,7 +103,7 @@ function resolveLabel(label: string): string {
  *  sub-fields ($eq, $in, ...). Those sub-fields are spread copies of the source
  *  field, so they carry the real fieldType — read it from there. */
 function extractInnerFieldType(blockField: IField): string {
-    const subFields = (blockField as any).fields as ISchema | undefined;
+    const subFields = (blockField as { fields?: ISchema }).fields;
     if (subFields && typeof subFields === "object") {
         const eq = subFields["$eq"] as IField | undefined;
         if (eq?.fieldType) return eq.fieldType;
@@ -106,7 +120,7 @@ function getFilterSchemaFields(filterSchema: IFilter | undefined): ISchema | und
     if (!filterSchema) return undefined;
 
     // The filter schema has structure: { filters: { items: { fields: { ... } } } }
-    const filters = (filterSchema as any).filters;
+    const filters = (filterSchema as { filters?: { items?: { fields?: ISchema } } }).filters;
     if (!filters?.items?.fields) return undefined;
-    return filters.items.fields as ISchema;
+    return filters.items.fields;
 }
