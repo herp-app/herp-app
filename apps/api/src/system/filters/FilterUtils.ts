@@ -1,26 +1,16 @@
+import { FILTER_NOT_FIELD, FILTER_OPERATORS, FILTER_REGEX_OPTIONS_FIELD, filterOperatorKeysForFieldType } from "herp-types";
+import type { FilterMode } from "herp-types";
 import type { IField } from "../fields/Field.js";
 import type { IFieldMultiple } from "../fields/fields/FieldMultiple.js";
 import type { ISchema } from "../schemas/ISchema.js";
 import { isOfType } from "../utils/helper.js";
 
-const conditionsPerField: {[key: string]: Array<"$eq" | "$ne" | "$in" | "$regex" | "$gt" | "$gte" | "$lt" | "$lte" | "$exists">} = {
-    "block": ["$eq", "$exists"],
-    "boolean": ["$eq", "$ne"],
-    "hid": ["$eq", "$in", "$exists"],
-    "string": ["$eq", "$regex", "$exists"],
-    "serial": ["$eq", "$regex"],
-    "enumeration": ["$in", "$exists"],
-    // `$eq` matches a single referenced hid directly — simpler than `$in`
-    // (whose value field is an array) when filtering by one reference, e.g.
-    // `createdBy $eq {{context(currentUser:/currentUser)}}`.
-    "reference": ["$eq", "$in", "$exists"],
-    "number": ["$eq", "$gt", "$gte", "$lt", "$lte", "$exists"],
-    "date": ["$gt", "$lt", "$exists"],
-    "multiple": ["$in"],
-};
+// Operator sets, labels and names come from the SHARED module
+// herp-types/filterOperators — the single source the web-side condition
+// builders consume too. This file only owns the api Field/ISchema
+// construction around them.
 
-
-export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter" = "filter", options?: {disable$not?: boolean}): ISchema {
+export function getFiltersForField(fieldToFilter: IField, mode: FilterMode = "filter", options?: {disable$not?: boolean}): ISchema {
     let field = {...fieldToFilter};
 
     // Filtering by a field must stay possible even when the field itself is
@@ -33,7 +23,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
 
     let fieldFilters: ISchema = {};
 
-    let conditions = conditionsPerField[field.fieldType] ? conditionsPerField[field.fieldType] : ["$eq"];
+    // "filter" mode serves the full operator set, "form" mode the per-type set.
+    const conditions = filterOperatorKeysForFieldType(field.fieldType, mode);
 
     // Single-value operators ($eq / $ne, and each $in item) on a FieldMultiple
     // must be typed by the ITEMS field, not the multiple wrapper. Otherwise an
@@ -52,8 +43,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
         fieldFilters.$not = {
             ...field,
             fieldType: "document",
-            name: "not",
-            label: "Not",
+            name: FILTER_NOT_FIELD.name,
+            label: FILTER_NOT_FIELD.label,
             protected: false,
             optional: true,
             defaultValue: undefined,
@@ -61,16 +52,11 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
         };
     }
 
-    // filter mode sets conditions to all conditions
-    if (mode === "filter") {
-        conditions = ["$eq", "$ne", "$in", "$regex", "$gt", "$lt", "$gte", "$lte", "$exists"];
-    }
-
     if (conditions.includes("$eq")) {
         fieldFilters.$eq = {
             ...singleValueField,
-            name: "equal",
-            label: "equal",
+            name: FILTER_OPERATORS.$eq.name,
+            label: FILTER_OPERATORS.$eq.label,
             protected: false,
             optional: true,
             defaultValue: mode === "form" ? singleValueField.defaultValue : undefined,
@@ -80,8 +66,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     if (conditions.includes("$ne")) {
         fieldFilters.$ne = {
             ...singleValueField,
-            name: "notEqual",
-            label: "not equal",
+            name: FILTER_OPERATORS.$ne.name,
+            label: FILTER_OPERATORS.$ne.label,
             protected: false,
             optional: true,
             defaultValue: mode === "form" ? singleValueField.defaultValue : undefined,
@@ -98,8 +84,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
             : undefined;
 
         fieldFilters.$in = {
-            name: "in",
-            label: "one of",
+            name: FILTER_OPERATORS.$in.name,
+            label: FILTER_OPERATORS.$in.label,
             type: "field",
             fieldType: "multiple",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
@@ -117,8 +103,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     if (conditions.includes("$regex") ) {
         fieldFilters.$regex = {
                 ...field,
-                name: "regex",
-                label: "contains",
+                name: FILTER_OPERATORS.$regex.name,
+                label: FILTER_OPERATORS.$regex.label,
                 protected: false,
                 optional: true,
                 defaultValue: mode === "form" ? field.defaultValue : undefined,
@@ -136,8 +122,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "string",
-            name: "options",
-            label: "Regex options",
+            name: FILTER_REGEX_OPTIONS_FIELD.name,
+            label: FILTER_REGEX_OPTIONS_FIELD.label,
             protected: false,
             optional: true,
         };
@@ -146,8 +132,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     if (conditions.includes("$gt")) {
         fieldFilters.$gt = {
                 ...field,
-                name: "gt",
-                label: "greater than",
+                name: FILTER_OPERATORS.$gt.name,
+                label: FILTER_OPERATORS.$gt.label,
                 protected: false,
                 optional: true,
                 defaultValue: mode === "form" ? field.defaultValue : undefined,
@@ -157,8 +143,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     if (conditions.includes("$gte")) {
         fieldFilters.$gte = {
                 ...field,
-                name: "gte",
-                label: "greater than or equal",
+                name: FILTER_OPERATORS.$gte.name,
+                label: FILTER_OPERATORS.$gte.label,
                 protected: false,
                 optional: true,
                 defaultValue: mode === "form" ? field.defaultValue : undefined,
@@ -168,8 +154,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     if (conditions.includes("$lt")) {
         fieldFilters.$lt = {
                 ...field,
-                name: "lt",
-                label: "lower than",
+                name: FILTER_OPERATORS.$lt.name,
+                label: FILTER_OPERATORS.$lt.label,
                 protected: false,
                 optional: true,
                 defaultValue: mode === "form" ? field.defaultValue : undefined,
@@ -179,8 +165,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
     if (conditions.includes("$lte")) {
         fieldFilters.$lte = {
                 ...field,
-                name: "lte",
-                label: "lower than or equal",
+                name: FILTER_OPERATORS.$lte.name,
+                label: FILTER_OPERATORS.$lte.label,
                 protected: false,
                 optional: true,
                 defaultValue: mode === "form" ? field.defaultValue : undefined,
@@ -192,8 +178,8 @@ export function getFiltersForField(fieldToFilter: IField, mode: "form" | "filter
             type: "field",
             bundle: "Bundle.60225c7f7b6d3248e45a5f00",
             fieldType: "boolean",
-            name: "exists",
-            label: "exists",
+            name: FILTER_OPERATORS.$exists.name,
+            label: FILTER_OPERATORS.$exists.label,
             protected: false,
             optional: true,
             defaultValue: mode === "form" ? true : undefined,

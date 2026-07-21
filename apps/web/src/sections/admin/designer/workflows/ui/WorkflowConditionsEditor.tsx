@@ -1,10 +1,10 @@
-import type { IFilter, ISchema, IValues } from 'herp-types';
+import type { FilterOperatorKey, IFilter, ISchema, IValues } from 'herp-types';
 import type { Node } from 'reactflow';
 import type { ConditionFieldOption } from '../workflowMapping';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
 import { Typography } from '@mui/material';
-import { parseWorkflowConditions } from 'herp-types';
+import { FILTER_OPERATORS, filterOperatorKeysForFieldType, parseWorkflowConditions } from 'herp-types';
 import { stableStringify } from 'herp-types/utils';
 import T from '../../../../../components/translation/Translation';
 import Form from '../../../../../components/forms/Form';
@@ -15,68 +15,58 @@ import { conditionFieldOptions } from '../workflowMapping';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
-/** Operator labels — the same wording the api's normal filter schemas use
- *  (filters/FilterUtils.ts). */
-const OPERATOR_LABELS: Record<string, string> = {
-    $eq: 'equal',
-    $ne: 'not equal',
-    $gt: 'greater than',
-    $gte: 'greater than or equal',
-    $lt: 'lower than',
-    $lte: 'lower than or equal',
-    $in: 'one of',
-    $regex: 'contains',
-    $exists: 'exists',
-};
-
 /** Generic operator set for paths whose value shape is unknown at design
  *  time (untyped options, freeSolo custom paths, computed `{{…}}` keys):
  *  the full comparison range with `unknown` value inputs (JSON/text editor —
  *  numbers stay numbers, strings stay strings). The engine's loose
- *  comparison makes cross-type operands behave at runtime. */
-const GENERIC_OPERATOR_KEYS: readonly string[] = ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$in', '$exists'];
+ *  comparison makes cross-type operands behave at runtime. Workflow-builder
+ *  specific (deliberately no $regex on untyped values) — labels and typed
+ *  sets come from the SHARED herp-types/filterOperators module. */
+const GENERIC_OPERATOR_KEYS: readonly FilterOperatorKey[] = ['$eq', '$ne', '$gt', '$gte', '$lt', '$lte', '$in', '$exists'];
 
-/** Typed operator sets per path fieldType — the client-side mirror of the
- *  normal filter builder's mapping (api: filters/FilterUtils.ts
- *  `conditionsPerField`, form mode) for the SELF-CONTAINED scalar types the
- *  descriptors' output schemas declare. Types whose value editor needs field
+/** The path fieldTypes whose value editor is SELF-CONTAINED (the type name
+ *  alone determines the input widget). Types whose value editor needs field
  *  config beyond the type name (enumeration items, reference entities,
  *  multiple items, …) and `unknown` keep the generic treatment above. */
-const TYPED_OPERATOR_KEYS: Record<string, readonly string[]> = {
-    string: ['$eq', '$regex', '$exists'],
-    number: ['$eq', '$gt', '$gte', '$lt', '$lte', '$exists'],
-    boolean: ['$eq', '$ne'],
-    date: ['$gt', '$lt', '$exists'],
-};
+const SELF_CONTAINED_FIELD_TYPES: readonly string[] = ['string', 'number', 'boolean', 'date'];
+
+/** The typed operator set for a self-contained path fieldType — sourced from
+ *  the shared filter-operator tables ("form" mode, exactly what the api's
+ *  normal filter builder offers for these types); undefined keeps the
+ *  generic treatment. */
+function typedOperatorKeys(fieldType: string | undefined): readonly FilterOperatorKey[] | undefined {
+    if (fieldType === undefined || !SELF_CONTAINED_FIELD_TYPES.includes(fieldType)) return undefined;
+    return filterOperatorKeysForFieldType(fieldType, 'form');
+}
 
 type AnyField = Record<string, unknown>;
 
 /** Value editor field for one operator of a block, typed by the path's
- *  fieldType where known (`unknown` otherwise): `$in` wraps the type in a
- *  multiple, `$exists` is a boolean toggle, `$regex` takes the pattern as
- *  text — the same shapes the api's FilterFormSchema produces. */
-function valueField(key: string, op: string, valueType: string): AnyField {
+ *  fieldType where known (`unknown` otherwise). Label and value shape come
+ *  from the shared operator descriptor — the same shapes the api's
+ *  FilterFormSchema produces: `$in` (multiple-of-type) wraps the type in a
+ *  multiple, `$exists` (boolean) is a toggle, same-type operators (incl.
+ *  `$regex`, offered for string paths only) take one value of the type. */
+function valueField(key: string, op: FilterOperatorKey, valueType: string): AnyField {
+    const descriptor = FILTER_OPERATORS[op];
     const base: AnyField = {
         _hid: `workflowConditions.${key}.${op}`,
         type: 'field',
         bundle: BUNDLE,
         fieldType: valueType,
         name: op.slice(1),
-        label: OPERATOR_LABELS[op] ?? op,
+        label: descriptor.label,
         optional: true,
     };
-    if (op === '$in') {
+    if (descriptor.valueShape === 'multiple-of-type') {
         return {
             ...base,
             fieldType: 'multiple',
             items: { ...base, _hid: `${String(base._hid)}.item`, name: 'item', label: 'Item' },
         };
     }
-    if (op === '$exists') {
+    if (descriptor.valueShape === 'boolean') {
         return { ...base, fieldType: 'boolean' };
-    }
-    if (op === '$regex') {
-        return { ...base, fieldType: 'string' };
     }
     return base;
 }
@@ -87,7 +77,7 @@ function valueField(key: string, op: string, valueType: string): AnyField {
  *  operator list and value input depend on the type exactly like normal
  *  filters — everything else gets the generic set. */
 function operatorBlock(key: string, label: string, group?: string, fieldType?: string): AnyField {
-    const typedOperators = fieldType !== undefined ? TYPED_OPERATOR_KEYS[fieldType] : undefined;
+    const typedOperators = typedOperatorKeys(fieldType);
     const valueType = typedOperators !== undefined && fieldType !== undefined ? fieldType : 'unknown';
     const operatorFields: Record<string, AnyField> = {};
     for (const op of typedOperators ?? GENERIC_OPERATOR_KEYS) {
@@ -146,8 +136,7 @@ function normalizeConditionFields(fields: Record<string, unknown>): Record<strin
  *  custom freeSolo paths, computed `{{…}}` keys). */
 function offeredOperatorKeys(key: string, fieldOptions: ConditionFieldOption[]): readonly string[] {
     const fieldType = fieldOptions.find((option) => option.path === key)?.fieldType;
-    const typed = fieldType !== undefined ? TYPED_OPERATOR_KEYS[fieldType] : undefined;
-    return typed ?? GENERIC_OPERATOR_KEYS;
+    return typedOperatorKeys(fieldType) ?? GENERIC_OPERATOR_KEYS;
 }
 
 /** What the builder can represent — and thus what an edit round trip would
