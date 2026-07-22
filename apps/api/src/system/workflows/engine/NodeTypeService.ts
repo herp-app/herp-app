@@ -9,6 +9,7 @@ import { ValueNode } from "./nodes/ValueNode.js";
 import { VariablesNode } from "./nodes/VariablesNode.js";
 import { LogMessageNode } from "./nodes/LogMessageNode.js";
 import { FetchNode } from "./nodes/FetchNode.js";
+import { FetchListNode } from "./nodes/FetchListNode.js";
 import { CreateContentNode } from "./nodes/CreateContentNode.js";
 import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
 import { DeleteContentNode } from "./nodes/DeleteContentNode.js";
@@ -56,6 +57,7 @@ class NodeTypeService {
             new VariablesNode(),
             new LogMessageNode(),
             new FetchNode(),
+            new FetchListNode(),
             new CreateContentNode(),
             new UpdateContentNode(),
             new DeleteContentNode(),

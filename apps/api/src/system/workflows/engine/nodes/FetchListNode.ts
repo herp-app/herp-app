@@ -1,0 +1,74 @@
+import type { IFilter } from "../../../filters/Filter.js";
+import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
+import { WorkflowNodeType } from "../NodeType.js";
+import ContentResolver from "../../../../resolvers/ContentResolver.js";
+import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
+
+export interface IFetchListNodeConfig {
+    /** Bundle name (e.g. "his"). */
+    bundle?: string;
+    /** Entity name (e.g. "orders"). */
+    entity?: string;
+    limit?: number;
+    /** Entity field to sort by; resolver default (newest first) when empty. */
+    sortBy?: string;
+    sortOrder?: "asc" | "desc";
+}
+
+/**
+ * Fetches a LIST of content records through the ContentResolver with the
+ * job's execution identity (Provider layer enforces the runAs permissions).
+ * Single records are the Fetch-data node's job — the split keeps the config
+ * surfaces clean: a list needs `limit`, never an `id`.
+ */
+export class FetchListNode extends WorkflowNodeType {
+    public readonly meta: INodeTypeMeta = {
+        id: "workflow/data/fetchList",
+        group: "data",
+        label: "Fetch list",
+        description: "Load a filtered list of content records into the context",
+        icon: "downloading",
+    };
+
+    public override readonly configurationSchema = {
+        bundle: bundleBindingField(),
+        entity: entityBindingField(),
+        limit: field("limit", "number", "Limit", { optional: true, options: { min: 1 } }),
+        sortBy: field("sortBy", "string", "Sort by", {
+            optional: true,
+            description: "Entity field name to sort by; empty = newest first",
+        }),
+        sortOrder: field("sortOrder", "enumeration", "Sort order", {
+            optional: true,
+            items: { asc: "Ascending", desc: "Descending" },
+            defaultValue: "asc",
+        }),
+    };
+
+    public override readonly inputSchema = {
+        // fieldType `filter` renders the entity filter builder in the designer
+        // (filterSchema injected from the bundle/entity binding at render time).
+        filter: field("filter", "filter", "Filter", {
+            description: "herp filter object; condition values may contain {{...}} expressions",
+            optional: true,
+        }),
+    };
+
+    public override readonly outputSchema = {
+        items: field("items", "unknown", "Items", { description: "The fetched records", optional: true }),
+        length: field("length", "number", "Length", { optional: true }),
+    };
+
+    public async execute({ config, inputs, user }: INodeExecuteArgs): Promise<INodeOutcome> {
+        const { bundle, entity, limit, sortBy, sortOrder } = config as IFetchListNodeConfig;
+        if (!bundle || !entity) {
+            throw new Error("Fetch list node requires bundle and entity in its configuration");
+        }
+        const filter = (inputs.filter ?? undefined) as IFilter | undefined;
+        const sort = typeof sortBy === "string" && sortBy.trim().length > 0
+            ? { [sortBy.trim()]: sortOrder === "desc" ? -1 as const : 1 as const }
+            : undefined;
+        const result = await ContentResolver.getInstance().findContent({ user, bundle, entity, filter, limit, sort });
+        return { outputs: { items: result.data, length: result.length } };
+    }
+}

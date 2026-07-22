@@ -1,7 +1,9 @@
 import type { IField, IFieldDocument, ISchema, IValues } from 'herp-types';
 import type { Node } from 'reactflow';
 import type { WorkflowNodeData } from './workflowTypes';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
+import { isEqual } from 'lodash';
+import { useQueries } from '@tanstack/react-query';
 import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import { usePublishContext } from '../../../../app/dataContext/usePublishContext';
 import {
@@ -12,7 +14,10 @@ import {
 } from './WorkflowDesignerContext';
 import {
     ASK_USER_NODE_TYPE_ID,
+    FETCH_LIST_NODE_TYPE_ID,
+    FETCH_NODE_TYPE_ID,
     FOREACH_NODE_TYPE_ID,
+    entityBindingOf,
     nodePublishedOutputKeys,
     upstreamNodeIdsScoped,
     upstreamVariablesKeys,
@@ -53,14 +58,65 @@ function loopField(name: string, fieldType: string, label: string): IField {
     };
 }
 
+/** Entity field schemas by "bundle/entity" — the pill-picker expansion of
+ *  fetch outputs. */
+type EntitySchemaMap = Record<string, ISchema>;
+
+function entitySchemaKey(binding: { bundle: string; entity: string }): string {
+    return `${binding.bundle}/${binding.entity}`;
+}
+
 /** Output fields a node publishes under `nodes.<id>`: the descriptor's
  *  declared output schema when present; freeform nodes without one
  *  (Value/Debug/Variables) republish their resolved inputs 1:1 as outputs
  *  at runtime — mirror the design-time input keys as `unknown` fields so
  *  downstream pills can pick them (keys via the shared
  *  nodePublishedOutputKeys, also used by the conditions path options). */
-function nodeOutputFields(node: Node<WorkflowNodeData>): ISchema {
+function nodeOutputFields(node: Node<WorkflowNodeData>, entitySchemas: EntitySchemaMap): ISchema {
     const declared = node.data.descriptor.outputSchema;
+    // Fetch nodes: expose the bound entity's fields — `content` (single)
+    // resp. `items` (list) become document fields carrying the entity
+    // schema, so the pill picker offers `content.<field>` instead of one
+    // opaque unknown.
+    if (declared && (node.data.descriptor.id === FETCH_NODE_TYPE_ID || node.data.descriptor.id === FETCH_LIST_NODE_TYPE_ID)) {
+        const binding = entityBindingOf(node);
+        const fields = binding ? entitySchemas[entitySchemaKey(binding)] : undefined;
+        if (fields && Object.keys(fields).length > 0) {
+            if (node.data.descriptor.id === FETCH_NODE_TYPE_ID) {
+                const content: IFieldDocument = {
+                    _hid: `workflowDesignerContext.nodes.${node.id}.content`,
+                    type: 'field',
+                    bundle: BUNDLE,
+                    fieldType: 'document',
+                    name: 'content',
+                    label: 'Content',
+                    optional: true,
+                    fields,
+                };
+                return { ...declared, content };
+            }
+            const items: IField = {
+                _hid: `workflowDesignerContext.nodes.${node.id}.items`,
+                type: 'field',
+                bundle: BUNDLE,
+                fieldType: 'multiple',
+                name: 'items',
+                label: 'Items',
+                optional: true,
+                items: {
+                    _hid: `workflowDesignerContext.nodes.${node.id}.items.item`,
+                    type: 'field',
+                    bundle: BUNDLE,
+                    fieldType: 'document',
+                    name: 'item',
+                    label: 'Item',
+                    optional: true,
+                    fields,
+                } as IField,
+            } as IField;
+            return { ...declared, items };
+        }
+    }
     // Ask-user nodes: expose the inline form's structure — `values` becomes
     // a document field with the form fields as sub-fields, so the pill
     // picker offers `values.<field>` instead of one opaque blob.
@@ -99,7 +155,7 @@ function nodeOutputFields(node: Node<WorkflowNodeData>): ISchema {
 
 /** `nodes` schema: one document field per UPSTREAM node of the selected
  *  node, carrying that node type's declared output schema. */
-function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>): ISchema {
+function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>, entitySchemas: EntitySchemaMap): ISchema {
     const schema: ISchema = {};
     for (const node of nodes) {
         if (!upstream.has(node.id)) continue;
@@ -111,7 +167,7 @@ function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>
             name: node.id,
             label: node.data.label ?? node.data.descriptor.label,
             optional: true,
-            fields: nodeOutputFields(node),
+            fields: nodeOutputFields(node, entitySchemas),
         };
         schema[node.id] = field;
     }
@@ -189,7 +245,53 @@ export default function WorkflowContextPublisher() {
         return fields;
     }, [selectedParent]);
 
-    const nodesSchema = useMemo<ISchema>(() => buildNodesSchema(nodes, upstream), [nodes, upstream]);
+    // Entity schemas of the fetch nodes' bundle/entity bindings — fetched
+    // once per distinct binding (react-query cached) so the pill picker can
+    // offer the entity fields under `content` / `items`.
+    const bindings = useMemo(() => {
+        const seen = new Map<string, { bundle: string; entity: string }>();
+        for (const node of nodes) {
+            const id = node.data.descriptor.id;
+            if (id !== FETCH_NODE_TYPE_ID && id !== FETCH_LIST_NODE_TYPE_ID) continue;
+            const binding = entityBindingOf(node);
+            if (binding) seen.set(entitySchemaKey(binding), binding);
+        }
+        return Array.from(seen.values());
+    }, [nodes]);
+    const entityQueries = useQueries({
+        queries: bindings.map((binding) => ({
+            queryKey: [`/entities/${binding.bundle}/${binding.entity}`],
+            staleTime: 1000 * 60 * 5,
+        })),
+    });
+    // Deep-equal stabilized: useQueries returns a fresh array every render —
+    // without the ref the schema objects would be rebuilt (new identities)
+    // each render and the publish effect would loop.
+    const entitySchemasRaw = useMemo<EntitySchemaMap>(() => {
+        const map: EntitySchemaMap = {};
+        bindings.forEach((binding, index) => {
+            const entity = entityQueries[index]?.data as { fields?: Record<string, unknown> } | undefined;
+            if (!entity?.fields) return;
+            const fields: ISchema = {};
+            for (const [name, definition] of Object.entries(entity.fields)) {
+                // Unpopulated references stay hid strings — only embedded
+                // field definitions are usable for the picker.
+                if (definition && typeof definition === 'object' && typeof (definition as IField).fieldType === 'string') {
+                    fields[name] = definition as IField;
+                }
+            }
+            if (Object.keys(fields).length > 0) map[entitySchemaKey(binding)] = fields;
+        });
+        return map;
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [bindings, ...entityQueries.map((query) => query.data)]);
+    const entitySchemasRef = useRef<EntitySchemaMap>(entitySchemasRaw);
+    if (!isEqual(entitySchemasRef.current, entitySchemasRaw)) {
+        entitySchemasRef.current = entitySchemasRaw;
+    }
+    const entitySchemas = entitySchemasRef.current;
+
+    const nodesSchema = useMemo<ISchema>(() => buildNodesSchema(nodes, upstream, entitySchemas), [nodes, upstream, entitySchemas]);
     const varsSchema = useMemo<ISchema>(() => buildVarsSchema(nodes, upstream), [nodes, upstream]);
 
     const workflowSchema = useMemo<ISchema>(() => ({

@@ -120,7 +120,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
                 { id: "start", nodeType: "workflow/trigger/manual" },
                 {
                     id: "inquiry", nodeType: "workflow/data/fetch",
-                    config: { bundle: "sales", entity: "inquiries", mode: "single" },
+                    config: { bundle: "sales", entity: "inquiries" },
                     inputs: { id: "{{context(trigger:data/inquiryHid)}}" },
                 },
                 {

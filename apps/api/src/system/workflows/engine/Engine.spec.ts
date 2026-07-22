@@ -496,7 +496,7 @@ describe("Engine (headless graph execution)", () => {
                 trigger,
                 {
                     id: "fetch1", nodeType: "workflow/data/fetch",
-                    config: { bundle: "trg", entity: "orders", mode: "single" },
+                    config: { bundle: "trg", entity: "orders" },
                     inputs: { id: "{{context(trigger:data/id)}}" },
                 },
             ],

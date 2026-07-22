@@ -91,7 +91,7 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
                 { id: "start", nodeType: "workflow/trigger/manual" },
                 {
                     id: "article", nodeType: "workflow/data/fetch",
-                    config: { bundle: "stock", entity: "articles", mode: "single" },
+                    config: { bundle: "stock", entity: "articles" },
                     inputs: { id: "{{context(trigger:data/articleHid)}}" },
                 },
                 {
@@ -172,6 +172,55 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
         expect(adjusted.stock).toBe(7);
         // Partial update: unspecified fields survive the merge.
         expect(adjusted.label).toBe("T-Shirt XL");
+    });
+
+    it("fetch takes the first filter match, fetch list returns the filtered set", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        for (const [label, stock] of [["A", 5], ["B", 0], ["C", 12]] as const) {
+            await ContentResolver.getInstance().createContent({
+                user, bundle: "stock", entity: "articles", content: { label, stock },
+            });
+        }
+
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `fetchsplit${counter++}`,
+            label: "Fetch split",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                {
+                    id: "one", nodeType: "workflow/data/fetch",
+                    config: { bundle: "stock", entity: "articles" },
+                    inputs: { filter: { _hid: "", fields: { stock: { $gt: 0 } } } },
+                },
+                {
+                    id: "many", nodeType: "workflow/data/fetchList",
+                    config: { bundle: "stock", entity: "articles", limit: 10, sortBy: "label", sortOrder: "asc" },
+                    inputs: { filter: { _hid: "", fields: { stock: { $gt: 0 } } } },
+                },
+            ],
+            edges: [
+                { from: "start", to: "one" },
+                { from: "one", to: "many" },
+            ],
+        } as unknown as IWorkflow, "test");
+
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow: WorkflowConfigService.getInstance().getWorkflowById(workflow._hid.toString())!,
+            userHid: user._hid.toString(),
+        });
+        await RunnerHost.getInstance().drainOnce();
+
+        const done = await JobStore.getInstance().getById(job!._id);
+        expect(done?.status).toBe("done");
+        const one = done?.context.nodes.one as { content?: { label?: string } };
+        expect(one.content?.label).toBe("C"); // first match in resolver order (newest first)
+        const many = done?.context.nodes.many as { items?: Array<{ label?: string }>; length?: number };
+        expect(many.length).toBe(2);
+        expect(many.items?.map(i => i.label)).toEqual(["A", "C"]); // sorted by label asc
     });
 
     it("delete node soft-deletes through the provider layer", async () => {

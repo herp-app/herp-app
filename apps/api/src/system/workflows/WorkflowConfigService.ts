@@ -292,6 +292,7 @@ class WorkflowConfigService {
             "workflow/data/update",
             "workflow/data/delete",
             "workflow/data/fetch",
+            "workflow/data/fetchList",
             "workflow/trigger/contentEvent",
             "workflow/trigger/scheduledQuery",
         ]);

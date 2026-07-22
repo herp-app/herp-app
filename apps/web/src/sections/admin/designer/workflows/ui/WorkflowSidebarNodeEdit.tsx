@@ -16,7 +16,7 @@ import WorkflowConditionsEditor from './WorkflowConditionsEditor';
 import WorkflowSwitchCasesEditor from './WorkflowSwitchCasesEditor';
 import WorkflowEntityReferenceWidget from './WorkflowEntityReferenceWidget';
 import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
-import WorkflowEntityFilterWidget, { FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
+import WorkflowEntityFilterWidget, { FETCH_LIST_NODE_TYPE, FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
 import WorkflowFormSchemaWidget from './WorkflowFormSchemaWidget';
 import { NodeEditProvider } from './NodeEditContext';
 
@@ -145,7 +145,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     // given node type.
     const inputsFormOverrides = ENTITY_CONTENT_NODE_TYPES.includes(descriptor.id)
         ? ENTITY_CONTENT_FORM_OVERRIDES
-        : descriptor.id === FETCH_NODE_TYPE
+        : descriptor.id === FETCH_NODE_TYPE || descriptor.id === FETCH_LIST_NODE_TYPE
             ? FETCH_INPUTS_FORM_OVERRIDES
             : undefined;
 

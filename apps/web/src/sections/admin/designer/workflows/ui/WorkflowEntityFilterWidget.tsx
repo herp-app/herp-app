@@ -31,6 +31,7 @@ import { useNodeEdit } from './NodeEditContext';
  */
 
 export const FETCH_NODE_TYPE = 'workflow/data/fetch';
+export const FETCH_LIST_NODE_TYPE = 'workflow/data/fetchList';
 export const SCHEDULED_QUERY_NODE_TYPE = 'workflow/trigger/scheduledQuery';
 
 /** How the edited node persists its filter value. */
@@ -41,7 +42,7 @@ export type EntityFilterStorage = 'filter' | 'conditions';
  *  scheduled-query `conditions` config keeps the plain mingo condition map
  *  its trigger parses. Foreign node types get no builder. */
 export function entityFilterStorage(nodeTypeId: string | undefined): EntityFilterStorage | undefined {
-    if (nodeTypeId === FETCH_NODE_TYPE) return 'filter';
+    if (nodeTypeId === FETCH_NODE_TYPE || nodeTypeId === FETCH_LIST_NODE_TYPE) return 'filter';
     if (nodeTypeId === SCHEDULED_QUERY_NODE_TYPE) return 'conditions';
     return undefined;
 }
@@ -230,6 +231,21 @@ function WorkflowEntityFilterWidget(props: IFieldsInputWidgetProps<unknown>) {
         schemaQueryFailed: schemaQuery.isError,
         schemaEmpty: schemaQuery.isSuccess && !hasFilterableFields(schemaQuery.data),
     })) {
+        // Binding simply not chosen yet (no expression involved) and nothing
+        // stored: a raw JSON editor would be noise — tell the author what
+        // unlocks the builder instead. An existing value or an
+        // expression-bound bundle/entity keeps the raw editor (editable data
+        // must never disappear).
+        const expressionBound = [nodeEdit?.config.bundle, nodeEdit?.config.entity]
+            .some((raw) => typeof raw === 'string' && raw.includes('{{'));
+        const bindingMissing = Boolean(storage) && (!bundleName || !entityName) && !expressionBound;
+        const valueEmpty = value === undefined || value === null || value === ''
+            || (typeof value === 'object' && Object.keys(value as object).filter((key) => key !== '_hid').length === 0);
+        if (bindingMissing && valueEmpty) {
+            return <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                <T>Select a bundle and entity first — the filter builder works on the entity's fields.</T>
+            </Typography>;
+        }
         return <>
             {lossy && (
                 <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

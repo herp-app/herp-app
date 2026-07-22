@@ -51,6 +51,23 @@ export const VARIABLES_NODE_TYPE_ID = 'workflow/utility/variables';
 /** Ask-user nodes expand their inline form as `values.<field>` output keys. */
 export const ASK_USER_NODE_TYPE_ID = 'workflow/data/askUser';
 
+export const FETCH_NODE_TYPE_ID = 'workflow/data/fetch';
+
+export const FETCH_LIST_NODE_TYPE_ID = 'workflow/data/fetchList';
+
+/**
+ * The plain-name entity binding of a node's config (`bundle` + `entity`),
+ * undefined when either is absent or an expression — only design-time
+ * checkable bindings can drive schema lookups (pill picker expansion).
+ */
+export function entityBindingOf(node: Pick<Node<WorkflowNodeData>, 'data'>): { bundle: string; entity: string } | undefined {
+    const config = node.data.config as { bundle?: unknown; entity?: unknown };
+    const bundle = typeof config.bundle === 'string' ? config.bundle.trim() : '';
+    const entity = typeof config.entity === 'string' ? config.entity.trim() : '';
+    if (!bundle || !entity || bundle.includes('{{') || entity.includes('{{')) return undefined;
+    return { bundle, entity };
+}
+
 const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout', 'runAs'] as const;
 
 // ── IWorkflow → ReactFlow ────────────────────────────────────────────
