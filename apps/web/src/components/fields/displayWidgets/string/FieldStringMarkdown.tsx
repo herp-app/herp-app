@@ -5,7 +5,10 @@ import Typography from '@mui/material/Typography';
 import Link from '@mui/material/Link';
 import Button from '@mui/material/Button';
 import Box from '@mui/material/Box';
+import Tooltip from '@mui/material/Tooltip';
 import AlternateEmailIcon from '@mui/icons-material/AlternateEmail';
+import useWorkflowMenuTrigger from '../../../menus/useWorkflowMenuTrigger';
+import WorkflowTriggerStatusIcon from '../../../menus/WorkflowTriggerStatusIcon';
 import HtmlComment from '../../../../utils/HtmlComment';
 import { FieldDisplayLabel, resolveDisplayLabel } from '../FieldDisplayLabel';
 import useConfiguration from '../../../../utils/useConfiguration';
@@ -69,22 +72,48 @@ function MenuLinkAnchor({ href, children }: { href: string; children?: React.Rea
     // hierarchy) — required by useTabNavigate.go.
     const { data: menu } = useConfiguration<IMenu>(menuHid ? `/menus/${menuHid}` : undefined);
     const { go } = useTabNavigate();
+    // Workflow arm: the link fires the trigger instead of navigating (record
+    // from the surrounding data context, entity gate, live run status in the
+    // tooltip). Inert for every other arm.
+    const workflowTrigger = useWorkflowMenuTrigger(menu);
+    const isWorkflow = workflowTrigger.isWorkflowAction;
+    const disabled = !menu || (isWorkflow && workflowTrigger.disabled);
     const handleClick = (e: React.MouseEvent) => {
         e.preventDefault();
-        if (menu) go(menu);
+        if (!menu || disabled) return;
+        if (isWorkflow) workflowTrigger.start();
+        else go(menu);
     };
-    if (style === 'button') {
-        return (
-            <Button size="small" variant="outlined" onClick={handleClick} disabled={!menu}>
+    if (isWorkflow && !workflowTrigger.visible) {
+        // No execute permission — render the text without an action.
+        return <>{children}</>;
+    }
+    const statusIcon = isWorkflow ? <WorkflowTriggerStatusIcon status={workflowTrigger.status} /> : null;
+    const anchor = style === 'button'
+        ? (
+            <Button size="small" variant="outlined" onClick={handleClick} disabled={disabled} endIcon={statusIcon}>
                 {children}
             </Button>
+        )
+        : (
+            <Link
+                onClick={handleClick}
+                sx={{
+                    cursor: !disabled ? 'pointer' : 'default',
+                    opacity: disabled ? 0.6 : 1,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 0.5,
+                }}
+            >
+                {children}
+                {statusIcon}
+            </Link>
         );
+    if (isWorkflow && workflowTrigger.tooltip) {
+        return <Tooltip title={workflowTrigger.tooltip}><span>{anchor}</span></Tooltip>;
     }
-    return (
-        <Link onClick={handleClick} sx={{ cursor: menu ? 'pointer' : 'default' }}>
-            {children}
-        </Link>
-    );
+    return anchor;
 }
 
 const options = {

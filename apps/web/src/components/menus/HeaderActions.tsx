@@ -4,6 +4,7 @@ import Icon from "../../ui/Icon";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
 import useTabNavigate from "../../app/tabs/useTabNavigate";
 import { useT } from "../translation/Translation";
+import WorkflowActionButton from "./WorkflowActionButton";
 
 type Props = {
     /** Populated menu actions (references resolved by the form/display resolver). */
@@ -58,6 +59,12 @@ export function HeaderActionButton(props: HeaderActionButtonProps) {
     const t = useT();
     const { action, contentId } = props;
     const { go } = useTabNavigate();
+
+    // Workflow trigger arm: self-contained button (record explicitly from
+    // the host section, live run status inline).
+    if (action.action?.workflow) {
+        return <WorkflowActionButton action={action} contentId={contentId} />;
+    }
 
     // edit/display arms need a record to act on. In a form's create mode there
     // is no contentId yet, so disable rather than navigate to an empty record.
