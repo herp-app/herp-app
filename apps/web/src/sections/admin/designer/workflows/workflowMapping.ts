@@ -1,5 +1,5 @@
 import type { Connection, Edge, Node } from 'reactflow';
-import type { ISchema, IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
+import type { IField, ISchema, IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
 import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } from './workflowTypes';
 
@@ -54,6 +54,58 @@ export const ASK_USER_NODE_TYPE_ID = 'workflow/data/askUser';
 export const FETCH_NODE_TYPE_ID = 'workflow/data/fetch';
 
 export const FETCH_LIST_NODE_TYPE_ID = 'workflow/data/fetchList';
+
+/**
+ * A stored input value that is EXACTLY one `{{context(...)}}` pill: its
+ * context key and path. Mixed templates ("x {{...}} y") or computed
+ * expressions yield undefined — only a pure binding can drive design-time
+ * schema derivation (e.g. the loop item's element schema).
+ */
+export function parseSingleContextExpression(value: unknown): { contextKey: string; path: string } | undefined {
+    if (typeof value !== 'string') return undefined;
+    const match = /^\s*\{\{context\(([^)]*)\)\}\}\s*$/.exec(value);
+    if (!match) return undefined;
+    // Mirrors the herp-expressions parser: params split by ";" (fallback
+    // etc.), the context selector by the FIRST ":".
+    const selector = match[1].split(';')[0] ?? '';
+    const colon = selector.indexOf(':');
+    const contextKey = (colon >= 0 ? selector.slice(0, colon) : selector).trim();
+    const path = (colon >= 0 ? selector.slice(colon + 1) : '').trim();
+    if (!contextKey) return undefined;
+    return { contextKey, path };
+}
+
+/**
+ * The field a context path points at inside a published designer schema —
+ * walks document `fields` and multiple `items` ("list/items" → the items
+ * field of the `list` node's output). Path segments use "/" or "."
+ * (the runtime resolver normalizes both). Undefined on any miss.
+ */
+export function fieldAtContextPath(schema: ISchema, path: string): IField | undefined {
+    const segments = path
+        .replace(/^\.?\//, '')
+        .split(/[/.]/)
+        .map((segment) => segment.trim())
+        .filter((segment) => segment.length > 0);
+    let currentSchema: ISchema | undefined = schema;
+    let current: IField | undefined;
+    for (const segment of segments) {
+        if (!currentSchema) return undefined;
+        current = currentSchema[segment] as IField | undefined;
+        if (!current) return undefined;
+        const fields = (current as IField & { fields?: ISchema }).fields;
+        currentSchema = fields && typeof fields === 'object' ? fields : undefined;
+    }
+    return current;
+}
+
+/** Element field of a LIST-typed field (multiple → its items), undefined for
+ *  anything else — the design-time type of `loop.item`. */
+export function elementFieldOf(source: IField | undefined): IField | undefined {
+    if (!source || source.fieldType !== 'multiple') return undefined;
+    const items = (source as IField & { items?: IField }).items;
+    return items && typeof items === 'object' ? items : undefined;
+}
 
 /**
  * The plain-name entity binding of a node's config (`bundle` + `entity`),

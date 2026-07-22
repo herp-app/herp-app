@@ -42,7 +42,16 @@ export class ForEachNode extends WorkflowNodeType {
     };
 
     public override readonly inputSchema = {
-        items: field("items", "unknown", "Items", { description: "The array to iterate (expressions allowed)" }),
+        // Typed as `multiple` (unknown items) so the designer's pill picker
+        // only offers LIST fields for this input — the compatibility gate
+        // matches on the target field type. The `expressions` config makes
+        // the designer form START in dynamic (pill) mode: an items array is
+        // practically always a context binding, never typed in statically.
+        items: field("items", "multiple", "Items", {
+            description: "The array to iterate (expressions allowed)",
+            items: field("item", "unknown", "Item", { optional: true }),
+            expressions: { mode: "store", allowed: ["context"] },
+        }),
     };
 
     public override readonly outputSchema = {

@@ -119,6 +119,11 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
                 return (isOfType<IFieldReference>(sourceField, "fieldType", "reference") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.reference.type, targetField.reference.type))
                             || (isOfType<IFieldHid>(sourceField, "fieldType", "hid") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.idType, targetField.reference.type));
             case "multiple":
+                // `unknown` sources (workflow vars, untyped node outputs) may
+                // carry arrays at runtime — blocking them would make list
+                // inputs (e.g. ForEach items) unusable with dynamic values;
+                // a mis-typed value still fails loudly in the runtime guards.
+                if (sourceField.fieldType === "unknown") return true;
                 return isOfType<IFieldMultiple>(sourceField, "fieldType", "multiple") && isOfType<IFieldMultiple>(targetField, "fieldType", "multiple")  && fieldCompare(sourceField.items, targetField.items);
         }
 

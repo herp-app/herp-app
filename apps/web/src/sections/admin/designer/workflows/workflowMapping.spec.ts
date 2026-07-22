@@ -35,6 +35,9 @@ import {
     upstreamNodeIdsScoped,
     upstreamVariablesKeys,
     withoutExpressionValues,
+    parseSingleContextExpression,
+    fieldAtContextPath,
+    elementFieldOf,
 } from "./workflowMapping";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -959,5 +962,57 @@ describe("withoutExpressionValues", () => {
         } as unknown as ISchema;
         const { schema: outSchema } = withoutExpressionValues(required, { assigneeRole: "{{context(trigger:/actor)}}" });
         expect(Object.keys(outSchema)).toEqual([]);
+    });
+});
+
+describe("parseSingleContextExpression", () => {
+    it("parses a pure context pill into key and path", () => {
+        expect(parseSingleContextExpression("{{context(nodes:list/items)}}"))
+            .toEqual({ contextKey: "nodes", path: "list/items" });
+        expect(parseSingleContextExpression("  {{context(trigger:data)}}  "))
+            .toEqual({ contextKey: "trigger", path: "data" });
+    });
+
+    it("drops the fallback parameter", () => {
+        expect(parseSingleContextExpression("{{context(nodes:list/items;defaultValue:x )}}"))
+            .toEqual({ contextKey: "nodes", path: "list/items" });
+    });
+
+    it("rejects mixed templates, other expressions and non-strings", () => {
+        expect(parseSingleContextExpression("x {{context(nodes:a)}}")).toBeUndefined();
+        expect(parseSingleContextExpression("{{date(now)}}")).toBeUndefined();
+        expect(parseSingleContextExpression(42)).toBeUndefined();
+        expect(parseSingleContextExpression(undefined)).toBeUndefined();
+    });
+});
+
+describe("fieldAtContextPath / elementFieldOf", () => {
+    const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+    const label: IField = { _hid: "f.label", type: "field", bundle: BUNDLE, fieldType: "string", name: "label", label: "Label" };
+    const schema = {
+        list: {
+            _hid: "n.list", type: "field", bundle: BUNDLE, fieldType: "document", name: "list", label: "List",
+            fields: {
+                items: {
+                    _hid: "n.list.items", type: "field", bundle: BUNDLE, fieldType: "multiple", name: "items", label: "Items",
+                    items: { _hid: "n.list.items.item", type: "field", bundle: BUNDLE, fieldType: "document", name: "item", label: "Item", fields: { label } },
+                },
+            },
+        },
+    } as unknown as ISchema;
+
+    it("walks document fields along slash paths", () => {
+        const found = fieldAtContextPath(schema, "list/items");
+        expect(found?.fieldType).toBe("multiple");
+        expect(fieldAtContextPath(schema, "list.items")?.fieldType).toBe("multiple");
+        expect(fieldAtContextPath(schema, "list/missing")).toBeUndefined();
+    });
+
+    it("elementFieldOf yields the items field of a list, nothing else", () => {
+        const element = elementFieldOf(fieldAtContextPath(schema, "list/items"));
+        expect(element?.fieldType).toBe("document");
+        expect(Object.keys((element as IField & { fields: ISchema }).fields)).toEqual(["label"]);
+        expect(elementFieldOf(label)).toBeUndefined();
+        expect(elementFieldOf(undefined)).toBeUndefined();
     });
 });
