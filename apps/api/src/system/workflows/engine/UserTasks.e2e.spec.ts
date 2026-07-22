@@ -4,6 +4,8 @@ import ContentGenerator from "../../../../test/ContentGenerator.js";
 import TestSetup from "../../../../test/TestSetup.js";
 import SocketService from "../../../api/websocket/SocketService.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
+import FormCollaborationResolver from "../../../resolvers/FormCollaborationResolver.js";
+import { registerWorkflowTaskCollaborationHost } from "../../workflows/tasks/WorkflowTaskCollaborationHost.js";
 import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
 import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 import WorkflowTaskService from "../tasks/WorkflowTaskService.js";
@@ -56,6 +58,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         await test.beforeAll();
         NodeTypeService.getInstance().clear();
         NodeTypeService.getInstance().init();
+        registerWorkflowTaskCollaborationHost();
         await JobStore.getInstance().init();
     });
     afterAll(async () => { await test.afterAll(); });
@@ -72,7 +75,41 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         ]));
     }
 
-    async function createOrderWorkflow(assigneeRoleHid: string): Promise<string> {
+    /** The ask node's `formSchema` in the two accepted shapes: the inline
+     *  designer's IWorkflowUserForm blob (default — the designer's storage
+     *  format) or the legacy plain field-definition map. */
+    function askFormSchema(shape: "blob" | "legacy"): Record<string, unknown> {
+        const quantity = {
+            ...ConfigurationGenerator.fields.fieldNumber(),
+            _hid: "Field__number.6a00000000000000000000e0",
+            name: "quantity",
+            label: "Quantity",
+        };
+        if (shape === "legacy") return { quantity };
+        return {
+            fields: [quantity],
+            form: {
+                _hid: "Form.workflowUserForm",
+                type: "form",
+                bundle: bundle._hid.toString(),
+                name: "workflowUserForm",
+                label: "User input form",
+                entity: {
+                    _hid: "Entity.workflowUserForm",
+                    type: "entity",
+                    bundle: bundle._hid.toString(),
+                    name: "workflowUserForm",
+                    label: "Form fields",
+                    // Flat blob shape: names → hid strings into `fields`.
+                    fields: { quantity: String(quantity._hid) },
+                },
+                layouts: [],
+            },
+            widgets: [],
+        };
+    }
+
+    async function createOrderWorkflow(assigneeRoleHid: string, formShape: "blob" | "legacy" = "blob"): Promise<string> {
         const workflow = await WorkflowConfigService.getInstance().createWorkflow({
             _hid: undefined,
             type: "workflow",
@@ -89,9 +126,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
                 {
                     id: "ask1", nodeType: "workflow/data/askUser",
                     config: {
-                        formSchema: {
-                            quantity: { ...ConfigurationGenerator.fields.fieldNumber(), name: "quantity", label: "Quantity" },
-                        },
+                        formSchema: askFormSchema(formShape),
                     },
                     inputs: {
                         title: "Complete order for {{context(nodes:inquiry/content/customer)}}",
@@ -120,12 +155,12 @@ describe("User tasks e2e (ask user input via inbox)", () => {
 
     /** Trigger the workflow for a fresh inquiry and drain until it suspends
      *  on the ask node. Returns the suspended job's id. */
-    async function suspendOnAskNode(user: User): Promise<string> {
+    async function suspendOnAskNode(user: User, formShape: "blob" | "legacy" = "blob"): Promise<string> {
         const inquiry = await ContentResolver.getInstance().createContent({
             user, bundle: "sales", entity: "inquiries",
             content: { customer: "ACME", quantity: 3 },
         });
-        const workflowHid = await createOrderWorkflow(String(user.roles[0]));
+        const workflowHid = await createOrderWorkflow(String(user.roles[0]), formShape);
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
         const job = await WorkflowTriggerService.getInstance().triggerManually({
             workflow, userHid: user._hid.toString(), data: { inquiryHid: String(inquiry._hid) },
@@ -181,6 +216,27 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
     });
 
+    it("still accepts the legacy plain field-definition formSchema", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const jobId = await suspendOnAskNode(user, "legacy");
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect(task.status).toBe("open");
+
+        await WorkflowTaskResolver.getInstance().submitTask({
+            user, id: String(task._hid), values: { quantity: 4 },
+        });
+        await RunnerHost.getInstance().drainOnce();
+
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("done");
+        const orders = await ContentResolver.getInstance().findContent({
+            user, bundle: "sales", entity: "orders",
+        });
+        expect(orders.data).toHaveLength(1);
+        expect(orders.data[0].quantity).toBe(4);
+    });
+
     it("hides and refuses the task for users without the assignee role", async () => {
         const assignee = privilegedUser();
         test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(assignee);
@@ -202,6 +258,95 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         // Nothing happened: the task stays open, the job stays suspended.
         expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.status).toBe("open");
         expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
+    });
+
+    it("opens the task collaboration room for assignees only (room id = task hid)", async () => {
+        const assignee = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+            ContentGenerator.users.permission("Workflow", ["all"]),
+            ContentGenerator.users.permission("FormCollaboration", ["all"]),
+        ]));
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(assignee);
+        const jobId = await suspendOnAskNode(assignee);
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+
+        const room = await FormCollaborationResolver.getInstance().getCollaboration({
+            collaborationId: String(task._hid), user: assignee,
+        });
+        expect(room.name).toBe(String(task._hid));
+        // Same id → the whole assignee role shares ONE room.
+        const again = await FormCollaborationResolver.getInstance().getCollaboration({
+            collaborationId: String(task._hid), user: assignee,
+        });
+        expect(again).toBe(room);
+
+        // Holder of a different role: refused despite collaboration permission.
+        const stranger = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+            ContentGenerator.users.permission("FormCollaboration", ["all"]),
+        ]));
+        await expect(FormCollaborationResolver.getInstance().getCollaboration({
+            collaborationId: String(task._hid), user: stranger,
+        })).rejects.toThrow();
+
+        // Tear the room down — its presence-cleaning interval would leak
+        // out of the test worker otherwise.
+        room.delete();
+    });
+
+    it("syncs edits through the task collaboration room", async () => {
+        const assignee = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+            ContentGenerator.users.permission("Workflow", ["all"]),
+            ContentGenerator.users.permission("FormCollaboration", ["all"]),
+        ]));
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(assignee);
+        const jobId = await suspendOnAskNode(assignee);
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+
+        const room = await FormCollaborationResolver.getInstance().getCollaboration({
+            collaborationId: String(task._hid), user: assignee,
+        });
+        const userDoc = await room.join(assignee);
+
+        // The first opener pushes the client's default document — at that
+        // moment no field has registered yet (FormCollaborationEditors
+        // renders before FieldsLayer), so renderedFields is empty.
+        room.setInitialDocument({
+            initialContent: { quantity: null },
+            collaborators: [],
+            renderedFields: {},
+        });
+
+        // A mounting/edited field arrives as an `add` of its full state. The
+        // state's `_hid` is the FIELD's hid — in task forms a designer-minted
+        // readable one (regression: the state schema parsed it as ObjectId,
+        // threw, and silently dropped the entry — every fan-out patch then
+        // carried EMPTY operations while the version kept climbing).
+        const result = userDoc.patch({
+            fromVersion: room.version,
+            toVersion: room.version + 1,
+            operations: [{
+                op: "add",
+                path: "/renderedFields/quantity",
+                value: {
+                    _hid: "Field.workflow_x0",
+                    path: ["quantity"], schemaPath: ["quantity"], value: 9, initialValue: null,
+                    changed: true, touched: true, errorShow: false, excluded: false,
+                    focus: [], edits: [],
+                },
+            }],
+        });
+        expect(result).toBe("applied");
+        // The change reached the room document AND the patch history — that
+        // history entry is exactly what fans out to the other sockets.
+        const rendered = room.document.renderedFields as Record<string, { value?: unknown; _hid?: unknown }>;
+        expect(rendered.quantity.value).toBe(9);
+        expect(rendered.quantity._hid).toBe("Field.workflow_x0");
+        expect(room.patchHistory).toHaveLength(1);
+        expect(room.patchHistory[0].operations.length).toBeGreaterThan(0);
+
+        room.delete();
     });
 
     it("rejects a second submit — the task is already done", async () => {

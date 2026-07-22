@@ -55,6 +55,7 @@ export * from './ITranslation.js';
 export * from './IFormCollaboration.js';
 export * from './ISharedDocument.js';
 export * from './IWorkflow.js';
+export * from './IWorkflowUserForm.js';
 export * from "./api.js";
 export * from './IMigration.js';
 export * from './ISystemLogMessage.js';

@@ -131,6 +131,6 @@ function SmokeInner() {
  */
 function SaveRefBridge({ saveRefOut }: { saveRefOut: React.MutableRefObject<DesignerSaveRef | null> }) {
     const api = useDesignerSave();
-    saveRefOut.current = { save: api.save, getChanges: api.getChanges };
+    saveRefOut.current = { save: api.save, getChanges: api.getChanges, getStoreState: api.getStoreState };
     return null;
 }

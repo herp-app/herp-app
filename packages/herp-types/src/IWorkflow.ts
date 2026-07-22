@@ -194,6 +194,29 @@ export interface IWorkflowJobWire {
     endedAt?: string;
 }
 
+export type WorkflowTaskStatus = 'open' | 'done' | 'cancelled';
+
+/** A workflow user task as it arrives over the wire (`/workflows/tasks`).
+ *  Assignment is per role; the correlation token that wakes the suspended
+ *  job lives only in the job's waitState, never on the task. */
+export interface IWorkflowTaskWire {
+    _hid: string;
+    title: string;
+    description?: string;
+    /** `ISchema` field map or `IWorkflowUserForm` blob — read it with
+     *  `parseWorkflowUserForm`. */
+    formSchema: unknown;
+    assigneeRole: string;
+    status: WorkflowTaskStatus;
+    jobId: string;
+    nodeId: string;
+    due?: string;
+    values?: Record<string, unknown>;
+    submittedBy?: string;
+    createdAt?: string;
+    updatedAt?: string;
+}
+
 // ── Shared conditions parsing ──────────────────────────────────────────
 
 /**

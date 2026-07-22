@@ -1,5 +1,6 @@
 import type { Connection, Edge, Node } from 'reactflow';
-import type { IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
+import type { ISchema, IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
+import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } from './workflowTypes';
 
 /**
@@ -47,6 +48,9 @@ export const FOREACH_NODE_TYPE_ID = 'workflow/logic/forEach';
 /** Variables nodes publish their freeform inputs as `vars.*` context keys. */
 export const VARIABLES_NODE_TYPE_ID = 'workflow/utility/variables';
 
+/** Ask-user nodes expand their inline form as `values.<field>` output keys. */
+export const ASK_USER_NODE_TYPE_ID = 'workflow/data/askUser';
+
 const META_KEYS = ['_hid', 'bundle', 'name', 'label', 'description', 'icon', 'debug', 'disabled', 'concurrency', 'timeout', 'runAs'] as const;
 
 // ── IWorkflow → ReactFlow ────────────────────────────────────────────
@@ -74,6 +78,29 @@ function unknownDescriptor(nodeType: string): INodeTypeDescriptor {
  * prefixes are ignored (reserved for future requirement scopes). The designer
  * shows these as error chips — the runtime keeps enforcing its own guards.
  */
+/**
+ * Design-time node values may hold `{{...}}` expressions in ANY field type
+ * (a date input carrying `{{date(now+7d)}}` is perfectly valid). For the
+ * designer's completeness check an expression counts as "filled" and its
+ * field is excluded from the typed Yup validation — the engine resolves and
+ * the api validates the real value at runtime.
+ */
+export function withoutExpressionValues(
+    schema: ISchema,
+    values: Record<string, unknown>,
+): { schema: ISchema; values: Record<string, unknown> } {
+    const isExpression = (value: unknown): boolean => typeof value === 'string' && value.includes('{{');
+    const outSchema: ISchema = {};
+    for (const [key, field] of Object.entries(schema)) {
+        if (!isExpression(values[key])) outSchema[key] = field;
+    }
+    const outValues: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(values)) {
+        if (!isExpression(value)) outValues[key] = value;
+    }
+    return { schema: outSchema, values: outValues };
+}
+
 export function requirementErrors(descriptor: INodeTypeDescriptor, meta: Partial<IWorkflow>): string[] {
     const errors: string[] = [];
     for (const requirement of descriptor.requires ?? []) {
@@ -417,6 +444,19 @@ export interface PublishedOutputField {
  *  design-time input keys untyped. Field-level twin of
  *  WorkflowContextPublisher's `nodes` schema publishing. */
 export function nodePublishedOutputFields(node: Pick<Node<WorkflowNodeData>, 'data'>): PublishedOutputField[] {
+    // Ask-user nodes publish the submitted form values — expand the inline
+    // form's fields as typed `values.<name>` keys so downstream pills and
+    // condition paths see the form structure instead of one opaque blob.
+    if (node.data.descriptor.id === ASK_USER_NODE_TYPE_ID) {
+        const parsed = parseWorkflowUserForm(node.data.config.formSchema);
+        const formFields = parsed ? workflowUserFormSchema(parsed) : {};
+        const expanded = Object.entries(formFields)
+            .map(([key, field]): PublishedOutputField => ({ key: `values.${key}`, fieldType: field.fieldType }));
+        if (expanded.length > 0) {
+            return [...expanded, { key: 'taskHid', fieldType: 'string' }];
+        }
+        // Empty/unreadable form: fall through to the declared schema.
+    }
     const declared = node.data.descriptor.outputSchema;
     if (declared && Object.keys(declared).length > 0) {
         return Object.entries(declared).map(([key, field]) => ({ key, fieldType: field.fieldType }));

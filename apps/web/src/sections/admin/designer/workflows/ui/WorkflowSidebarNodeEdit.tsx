@@ -17,6 +17,7 @@ import WorkflowSwitchCasesEditor from './WorkflowSwitchCasesEditor';
 import WorkflowEntityReferenceWidget from './WorkflowEntityReferenceWidget';
 import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
 import WorkflowEntityFilterWidget, { FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
+import WorkflowFormSchemaWidget from './WorkflowFormSchemaWidget';
 import { NodeEditProvider } from './NodeEditContext';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -44,6 +45,10 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
     componentByPath: [
         [/^entity$/, WorkflowEntityReferenceWidget],
         [/^conditions$/, WorkflowEntityFilterWidget],
+        // Ask-user-input inline form designer; falls back to the raw editor
+        // for any other node type carrying a `formSchema` config key (the
+        // widget gates on NodeEditContext's nodeTypeId itself).
+        [/^formSchema$/, WorkflowFormSchemaWidget],
     ],
 };
 

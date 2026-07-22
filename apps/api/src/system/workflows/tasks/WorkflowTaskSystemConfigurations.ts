@@ -47,13 +47,22 @@ export default function workflowTaskSystemConfiguration() {
 
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__schema.6a0000000000000000000062",
+            // keyValue (dumb object storage), NOT the generic `schema`
+            // field: the value is either a plain field map or the designer's
+            // IWorkflowUserForm blob — its validation is owned by
+            // WorkflowUserFormSchema at the consumers (node fail-fast,
+            // submission), never by generic field plumbing.
+            _hid: "Field__keyValue.6a0000000000000000000062",
             type: "field",
             bundle: SYSTEM_BUNDLE,
             name: "workflowTaskFormSchema",
-            fieldType: "schema",
+            fieldType: "keyValue",
             label: "Form schema",
-            description: "Field definitions of the fill-in form; submissions are validated against them.",
+            description: "Fill-in form definition (field map or IWorkflowUserForm blob); submissions validate through WorkflowUserFormSchema.",
+            items: {
+                type: "field", bundle: SYSTEM_BUNDLE, name: "items", fieldType: "unknown",
+                label: "Value", optional: true,
+            },
         },
         protectedFields: [],
     });

@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import type { Edge, Node } from "reactflow";
-import type { IField, IWorkflow } from "herp-types";
+import type { IField, ISchema, IWorkflow } from "herp-types";
 import type { INodeTypeDescriptor, WorkflowNodeData } from "./workflowTypes";
 import {
     DEFAULT_BRANCH,
@@ -34,6 +34,7 @@ import {
     upstreamNodeIds,
     upstreamNodeIdsScoped,
     upstreamVariablesKeys,
+    withoutExpressionValues,
 } from "./workflowMapping";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -894,5 +895,69 @@ describe("upstreamVariablesKeys", () => {
         ];
         expect(upstreamVariablesKeys(nodes, new Set(["v1", "v2", "other"]))).toEqual(["a", "b", "c"]);
         expect(upstreamVariablesKeys(nodes, new Set(["v2"]))).toEqual(["b", "c"]);
+    });
+});
+
+describe("nodePublishedOutputFields — ask-user form expansion", () => {
+    const askUserDescriptor = createDescriptor({
+        id: "workflow/data/askUser",
+        group: "data",
+        label: "Ask user input",
+        branches: [DEFAULT_BRANCH],
+    });
+    // outputSchema mirror of the api descriptor (values: unknown, taskHid).
+    askUserDescriptor.outputSchema = {
+        values: { _hid: "workflowNodeField.values", type: "field", bundle: "B", fieldType: "unknown", name: "values", label: "Submitted values" },
+        taskHid: { _hid: "workflowNodeField.taskHid", type: "field", bundle: "B", fieldType: "string", name: "taskHid", label: "Task hid" },
+    } as INodeTypeDescriptor["outputSchema"];
+
+    it("expands the inline form fields as typed values.<name> keys", () => {
+        const legacyFormSchema = {
+            amount: { _hid: "Field.1", type: "field", bundle: "B", fieldType: "number", name: "amount", label: "Amount" },
+            note: { _hid: "Field.2", type: "field", bundle: "B", fieldType: "string", name: "note", label: "Note", optional: true },
+        };
+        const node = createNode("n1", askUserDescriptor, { config: { formSchema: legacyFormSchema } });
+        const fields = nodePublishedOutputFields(node);
+        expect(fields).toEqual([
+            { key: "values.amount", fieldType: "number" },
+            { key: "values.note", fieldType: "string" },
+            { key: "taskHid", fieldType: "string" },
+        ]);
+    });
+
+    it("falls back to the declared schema for an empty or unreadable form", () => {
+        const empty = createNode("n1", askUserDescriptor, { config: {} });
+        expect(nodePublishedOutputFields(empty).map((f) => f.key)).toEqual(["values", "taskHid"]);
+        const broken = createNode("n2", askUserDescriptor, { config: { formSchema: "not a schema" } });
+        expect(nodePublishedOutputFields(broken).map((f) => f.key)).toEqual(["values", "taskHid"]);
+    });
+});
+
+describe("withoutExpressionValues", () => {
+    const schema: ISchema = {
+        title: { _hid: "f.title", type: "field", bundle: "B", fieldType: "string", name: "title", label: "Title" },
+        due: { _hid: "f.due", type: "field", bundle: "B", fieldType: "date", name: "due", label: "Due", optional: true },
+    } as unknown as ISchema;
+
+    it("drops expression-valued keys from schema AND values (expression = filled)", () => {
+        const { schema: outSchema, values } = withoutExpressionValues(schema, {
+            title: "Check", due: "{{date(now+7d)}}",
+        });
+        expect(Object.keys(outSchema)).toEqual(["title"]);
+        expect(values).toEqual({ title: "Check" });
+    });
+
+    it("keeps plain values untouched", () => {
+        const { schema: outSchema, values } = withoutExpressionValues(schema, { title: "Check", due: "2026-08-01" });
+        expect(Object.keys(outSchema)).toEqual(["title", "due"]);
+        expect(values).toEqual({ title: "Check", due: "2026-08-01" });
+    });
+
+    it("a required field carrying an expression no longer fails required", () => {
+        const required: ISchema = {
+            assigneeRole: { _hid: "f.role", type: "field", bundle: "B", fieldType: "reference", name: "assigneeRole", label: "Role", reference: { type: "Content__system__roles" } },
+        } as unknown as ISchema;
+        const { schema: outSchema } = withoutExpressionValues(required, { assigneeRole: "{{context(trigger:/actor)}}" });
+        expect(Object.keys(outSchema)).toEqual([]);
     });
 });

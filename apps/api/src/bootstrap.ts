@@ -54,6 +54,7 @@ import TimelineResolver from "./resolvers/TimelineResolver.js";
 import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
 import WorkflowResolver from "./resolvers/WorkflowResolver.js";
 import NodeTypeService from "./system/workflows/engine/NodeTypeService.js";
+import { registerWorkflowTaskCollaborationHost } from "./system/workflows/tasks/WorkflowTaskCollaborationHost.js";
 import JobStore from "./system/workflows/engine/JobStore.js";
 import TriggerStateStore from "./system/workflows/engine/TriggerStateStore.js";
 import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
@@ -143,6 +144,10 @@ export const bootstrapSystem = async (): Promise<void> => {
     // in index.ts next to CronService — non-server entry points must not
     // execute jobs.
     NodeTypeService.getInstance().init();
+    // Task fill-in forms collaborate through a HOSTED room (no registered
+    // Form behind the id) — the workflow registers its host here, the
+    // collaboration resolver stays feature-agnostic.
+    registerWorkflowTaskCollaborationHost();
     await JobStore.getInstance().init();
     await TriggerStateStore.getInstance().init();
     WorkflowTriggerService.getInstance().init();

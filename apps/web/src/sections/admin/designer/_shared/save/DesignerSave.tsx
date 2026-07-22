@@ -88,6 +88,15 @@ export interface SaveOptions {
 export interface DesignerSaveRef {
     save: (options?: SaveOptions) => Promise<SaveResult[]>;
     getChanges: () => DesignerChange[];
+    /**
+     * Current flat field/widget maps of the wrapped DesignerStore, or null
+     * when no store wraps this save boundary. The change-set alone is a DIFF
+     * — embedded designer hosts (workflow Ask-user-input inline form) need
+     * the FULL session state to serialize `{ fields, form, layout, widgets }`
+     * into their config blob, so this exposes the store's current maps
+     * through the same imperative ref as save/getChanges.
+     */
+    getStoreState: () => { fields: Record<string, IField>; widgets: Record<string, IFieldWidget> } | null;
 }
 
 export interface DesignerSaveProps {
@@ -432,15 +441,20 @@ export function DesignerSave({ onChange, onSave, saveRef, dryRun, children }: De
         return result;
     }, [instanceId, setInstances]);
 
+    const getStoreState = useCallback(
+        () => storeRef.current?.getState() ?? null,
+        [],
+    );
+
     useImperativeHandle(
         saveRef,
-        () => ({ save, getChanges }),
-        [save, getChanges],
+        () => ({ save, getChanges, getStoreState }),
+        [save, getChanges, getStoreState],
     );
 
     const apiValue = useMemo(
-        () => ({ pushChange, removeChange, clearChanges, save, getChanges }),
-        [pushChange, removeChange, clearChanges, save, getChanges],
+        () => ({ pushChange, removeChange, clearChanges, save, getChanges, getStoreState }),
+        [pushChange, removeChange, clearChanges, save, getChanges, getStoreState],
     );
 
     return (
@@ -660,6 +674,7 @@ interface DesignerSaveApi {
     clearChanges: () => void;
     save: (options?: SaveOptions) => Promise<SaveResult[]>;
     getChanges: () => DesignerChange[];
+    getStoreState: DesignerSaveRef['getStoreState'];
 }
 
 const DesignerSaveApiContext = createContext<DesignerSaveApi | null>(null);

@@ -21,6 +21,7 @@ import {
     requirementErrors,
     rfEdge,
     rfNodeType,
+    withoutExpressionValues,
 } from './workflowMapping';
 
 /**
@@ -51,16 +52,20 @@ function validateNodeData(data: WorkflowNodeData, meta: Partial<IWorkflow>): str
     }
     errors.push(...requirementErrors(data.descriptor, meta));
     if (data.touched) {
+        // Expression-valued keys count as filled and skip the typed checks —
+        // e.g. a relative due date `{{date(now+7d)}}` in a date input.
         if (data.descriptor.configurationSchema && Object.keys(data.descriptor.configurationSchema).length > 0) {
+            const config = withoutExpressionValues(data.descriptor.configurationSchema, data.config);
             try {
-                getSchemaValidation(data.descriptor.configurationSchema).validateSync({ ...data.config });
+                getSchemaValidation(config.schema).validateSync({ ...config.values });
             } catch {
                 errors.push('Configuration incomplete');
             }
         }
         if (!data.descriptor.freeformInputs && data.descriptor.inputSchema && Object.keys(data.descriptor.inputSchema).length > 0) {
+            const inputs = withoutExpressionValues(data.descriptor.inputSchema, data.inputs);
             try {
-                getSchemaValidation(data.descriptor.inputSchema).validateSync({ ...data.inputs });
+                getSchemaValidation(inputs.schema).validateSync({ ...inputs.values });
             } catch {
                 errors.push('Inputs incomplete');
             }

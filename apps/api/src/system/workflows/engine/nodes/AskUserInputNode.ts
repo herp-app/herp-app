@@ -1,8 +1,11 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
-import { randomUUID } from "crypto";
+import type { IWorkflowUserForm } from "herp-types";
 import type { ISchema } from "../../../schemas/ISchema.js";
+import { randomUUID } from "crypto";
 import { WorkflowNodeType } from "../NodeType.js";
+import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
 import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
+import WorkflowUserFormSchema from "../../tasks/WorkflowUserFormSchema.js";
 import { field } from "./nodeFields.js";
 
 /** Required string input: rejects absent values and non-primitives (a
@@ -52,6 +55,12 @@ export class AskUserInputNode extends WorkflowNodeType {
         formSchema: field("formSchema", "schema", "Form schema", {
             description: "Field definitions of the form the assignee fills in",
         }),
+        mode: field("mode", "enumeration", "Delivery", {
+            optional: true,
+            items: { inbox: "Task inbox + notification", direct: "Open directly" },
+            description: "inbox (default): task appears in the assignees' inbox and the role is notified. "
+                + "direct: the form opens immediately for online assignees (no notification; the task still lists in the inbox)",
+        }),
     };
 
     public override readonly inputSchema = {
@@ -77,11 +86,14 @@ export class AskUserInputNode extends WorkflowNodeType {
             };
         }
 
+        // `formSchema` is either a legacy plain field-definition map or the
+        // inline designer's `IWorkflowUserForm` blob. The blob travels WHOLE
+        // onto the task record — the inbox needs form/layout/widgets to
+        // render.
         const formSchema = config.formSchema;
-        if (formSchema === null || typeof formSchema !== "object" || Array.isArray(formSchema)
-            || Object.keys(formSchema).length === 0) {
-            throw new Error("Ask user input node requires a non-empty `formSchema` object in its configuration");
-        }
+        // Fail fast on unreadable/empty/broken forms (missing field
+        // references throw here) — better at suspend time than at submit.
+        WorkflowUserFormSchema.fromConfig(formSchema);
 
         // Idempotent: a lost claim re-runs this node — reuse the task the
         // first run already created instead of duplicating it.
@@ -89,7 +101,7 @@ export class AskUserInputNode extends WorkflowNodeType {
         const task = existing ?? await WorkflowTaskService.getInstance().create({
             title: requiredString(inputs, "title"),
             description: optionalString(inputs, "description"),
-            formSchema: formSchema as ISchema,
+            formSchema: formSchema as ISchema | IWorkflowUserForm,
             assigneeRole: requiredString(inputs, "assigneeRole"),
             jobId,
             nodeId: node.id,
@@ -97,6 +109,34 @@ export class AskUserInputNode extends WorkflowNodeType {
             author: user._hid.toString(),
         });
         log("info", `User task ${String(task._hid)} ${existing ? "reused" : "created"} for role ${String(task.assigneeRole)}`);
+
+        // Delivery — only for a freshly created task (an idempotent re-run
+        // must not notify or pop the dialog twice). "direct" pushes an open
+        // signal to online assignees instead of notifying the role; the task
+        // is in the inbox list either way.
+        if (!existing) {
+            if (config.mode === "direct") {
+                WorkflowTaskService.getInstance().announceDirectOpen(task);
+            } else {
+                // The task itself is the primary artifact — a failed
+                // notification (e.g. missing permission of the run-as user)
+                // must not fail the node.
+                try {
+                    await NotificationResolver.getInstance().createNotification({
+                        user,
+                        input: {
+                            recipientRole: String(task.assigneeRole),
+                            title: task.title,
+                            message: task.description ?? task.title,
+                            icon: "assignment_ind",
+                            type: "workflowTask",
+                        },
+                    });
+                } catch (error) {
+                    log("warning", `Task notification failed: ${error instanceof Error ? error.message : String(error)}`);
+                }
+            }
+        }
 
         // The correlation token lives ONLY in the wait state (with the task
         // hid for the submit-side correlation check) — never on the task.

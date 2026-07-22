@@ -47,10 +47,13 @@ const LAYOUT_CHOICE_MODULE_ID = 'formDesigner.layoutChoice';
  * stack with FormDesignerEditor as the editor UI.
  */
 export function FormDesignerInner({
-    form, saveActions,
+    form, saveActions, hideSave,
 }: {
     form: IForm;
     saveActions?: SaveAction[];
+    /** Suppress the editor's own save UI (embedded sessions — the host owns
+     *  the apply/cancel lifecycle, nothing persists through this designer). */
+    hideSave?: boolean;
 }) {
     const { pushChange, getChanges } = useDesignerSave();
     const { setSelection } = useSelection();
@@ -494,6 +497,7 @@ export function FormDesignerInner({
                         });
                     }}
                     saveActions={saveActions}
+                    hideSave={hideSave}
                     formMetadata={{
                         label: editedForm.label,
                         name: editedForm.name,

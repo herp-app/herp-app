@@ -1,62 +1,45 @@
 import ContentService from "../../content/ContentService.js";
+import EventLogService from "../../eventLogs/EventLogService.js";
 import FilterService from "../../filters/FilterService.js";
-import Schema from "../../schemas/Schema.js";
 import NotFoundError from "../../systemLogMessages/NotFoundError.js";
-import { getFieldInstance } from "../../fields/fields/index.js";
+import WorkflowUserFormSchema from "./WorkflowUserFormSchema.js";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IFilter } from "../../filters/Filter.js";
-import type { Hid } from "herp-types";
+import type { Hid, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskStatus } from "herp-types";
+import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
 
 const WORKFLOW_TASK_BUNDLE = "system";
 const WORKFLOW_TASK_ENTITY = "workflowTasks";
 
-export type WorkflowTaskStatus = "open" | "done" | "cancelled";
+export type { WorkflowTaskStatus } from "herp-types";
 
-export interface IWorkflowTaskInput {
-    title: string;
-    description?: string;
-    /** Field definitions of the fill-in form (same shape as entity fields). */
-    formSchema: ISchema;
-    /** Role hid whose holders receive the task. */
-    assigneeRole: string;
-    jobId: string;
-    nodeId: string;
-    due?: Date;
-    /** User hid recorded as createdBy/updatedBy (the job's execution identity). */
-    author: string;
-}
-
-export interface IWorkflowTaskRecord extends IValues {
-    _hid: Hid;
-    title: string;
-    description?: string;
-    formSchema: ISchema;
+/** Api-side task record: the shared wire base (herp-types) with the keys
+ *  the platform types differently — hids as `Hid`, dates as `Date`, the
+ *  form as its real union (base/override pattern, see IPersona). */
+export interface IWorkflowTaskRecord extends OverrideKeys<IWorkflowTaskBase, {
+    /** Either a legacy plain field-definition map or the designer's
+     *  `IWorkflowUserForm` blob — the FULL blob is stored so the inbox can
+     *  render form/layout/widgets. */
+    formSchema: ISchema | IWorkflowUserForm;
     assigneeRole: Hid;
-    status: WorkflowTaskStatus;
-    jobId: string;
-    nodeId: string;
     due?: Date;
-    values?: Record<string, unknown>;
     submittedBy?: Hid;
     createdAt?: Date;
     updatedAt?: Date;
+}>, IValues {
+    _hid: Hid;
     deleted?: boolean;
 }
 
-/**
- * Ad-hoc schema over a task's stored `formSchema` field definitions: a
- * submission is validated exactly like content, without the form ever being
- * a registered entity (pattern: Schema + getFieldInstance).
- */
-class WorkflowTaskFormSchema extends Schema {
-    constructor(formSchema: ISchema) {
-        // No hid: submissions are plain value objects, not content records.
-        super("WorkflowTaskForm", { generateHid: false });
-        for (const [name, definition] of Object.entries(formSchema)) {
-            this.setField(name, getFieldInstance(definition));
-        }
-    }
+/** Create command of a task (the Ask-user-input node's call): the record
+ *  fields the node provides, plus the execution author. */
+export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
+    "title" | "description" | "formSchema" | "jobId" | "nodeId" | "due"> {
+    /** Role hid whose holders receive the task. */
+    assigneeRole: string;
+    /** User hid recorded as createdBy/updatedBy (the job's execution identity). */
+    author: string;
 }
 
 /**
@@ -82,6 +65,30 @@ class WorkflowTaskService {
         return ContentService.getInstance().getContentSchemaByName(WORKFLOW_TASK_BUNDLE, WORKFLOW_TASK_ENTITY);
     }
 
+    /** Best-effort change signal on the generic `/events` stream. The payload
+     *  carries only the task hid + assignee role — clients holding the role
+     *  re-fetch through the permission-gated REST inbox, so no task content
+     *  ever travels the broadcast. `open` additionally asks online assignees
+     *  to open the fill-in dialog right away (direct delivery mode). */
+    private _emitEvent(action: "create" | "update" | "open", task: IWorkflowTaskRecord) {
+        try {
+            EventLogService.getInstance().emit({
+                source: ["workflowTask", String(task.assigneeRole)],
+                action,
+                name: `workflowTask:${action}`,
+                payload: { content: String(task._hid), data: String(task.assigneeRole) },
+            });
+        } catch {
+            /* non-critical */
+        }
+    }
+
+    /** Ask online assignees to open the task's form immediately (the
+     *  Ask-user-input node's "direct" delivery mode). */
+    public announceDirectOpen(task: IWorkflowTaskRecord): void {
+        this._emitEvent("open", task);
+    }
+
     /** Create an open task. The correlation token lives ONLY in the job's
      *  waitState (never on the task record): task records are regular
      *  content and must not carry the resume gate. */
@@ -102,7 +109,9 @@ class WorkflowTaskService {
             updatedAt: now,
         };
         const created = await ContentService.getInstance().create(this._schema().build(values));
-        return created.values as IWorkflowTaskRecord;
+        const record = created.values as IWorkflowTaskRecord;
+        this._emitEvent("create", record);
+        return record;
     }
 
     public async getById(id: string): Promise<IWorkflowTaskRecord | undefined> {
@@ -143,13 +152,17 @@ class WorkflowTaskService {
     }
 
     /**
-     * Validate a submission against the task's stored form schema. Throws a
-     * ValidationError on failure; returns the validated values. Public so the
-     * resolver can validate BEFORE resuming the job — a resume followed by a
-     * failing validation would wake the job without completing the task.
+     * Validate a submission against the task's stored form schema — a legacy
+     * plain field-definition map OR the designer's `IWorkflowUserForm` blob;
+     * both parse through {@link WorkflowUserFormSchema}. Throws a
+     * ValidationError on failure and an Error on unreadable/broken schemas;
+     * returns the validated values.
+     * Public so the resolver can validate BEFORE resuming the job — a resume
+     * followed by a failing validation would wake the job without completing
+     * the task.
      */
-    public validateSubmission(formSchema: ISchema, values: Record<string, unknown>): Record<string, unknown> {
-        const validated = new WorkflowTaskFormSchema(formSchema).build(values, undefined, { strict: true });
+    public validateSubmission(formSchema: ISchema | IWorkflowUserForm, values: Record<string, unknown>): Record<string, unknown> {
+        const validated = WorkflowUserFormSchema.fromConfig(formSchema).build(values, undefined, { strict: true });
         return validated.values as Record<string, unknown>;
     }
 
@@ -172,7 +185,9 @@ class WorkflowTaskService {
             updatedAt: new Date(),
         };
         const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
-        return updated.values as IWorkflowTaskRecord;
+        const record = updated.values as IWorkflowTaskRecord;
+        this._emitEvent("update", record);
+        return record;
     }
 
     /** Cancel every still-open task of a job (job failed/cancelled — nothing
@@ -187,7 +202,8 @@ class WorkflowTaskService {
                 bundle: WORKFLOW_TASK_BUNDLE, entity: WORKFLOW_TASK_ENTITY, id,
             });
             const merged: IValues = { ...existing.values, status: "cancelled", updatedAt: new Date() };
-            await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+            const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));
+            this._emitEvent("update", updated.values as IWorkflowTaskRecord);
             cancelled++;
         }
         return cancelled;

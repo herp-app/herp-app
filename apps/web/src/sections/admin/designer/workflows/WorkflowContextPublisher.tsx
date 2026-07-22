@@ -1,7 +1,8 @@
-import type { IField, ISchema, IValues } from 'herp-types';
+import type { IField, IFieldDocument, ISchema, IValues } from 'herp-types';
 import type { Node } from 'reactflow';
 import type { WorkflowNodeData } from './workflowTypes';
 import { useEffect, useMemo } from 'react';
+import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import { usePublishContext } from '../../../../app/dataContext/usePublishContext';
 import {
     useWorkflowEdges,
@@ -10,6 +11,7 @@ import {
     useWorkflowSelectedNodeId,
 } from './WorkflowDesignerContext';
 import {
+    ASK_USER_NODE_TYPE_ID,
     FOREACH_NODE_TYPE_ID,
     nodePublishedOutputKeys,
     upstreamNodeIdsScoped,
@@ -59,6 +61,26 @@ function loopField(name: string, fieldType: string, label: string): IField {
  *  nodePublishedOutputKeys, also used by the conditions path options). */
 function nodeOutputFields(node: Node<WorkflowNodeData>): ISchema {
     const declared = node.data.descriptor.outputSchema;
+    // Ask-user nodes: expose the inline form's structure — `values` becomes
+    // a document field with the form fields as sub-fields, so the pill
+    // picker offers `values.<field>` instead of one opaque blob.
+    if (node.data.descriptor.id === ASK_USER_NODE_TYPE_ID && declared) {
+        const parsed = parseWorkflowUserForm(node.data.config.formSchema);
+        const formFields = parsed ? workflowUserFormSchema(parsed) : {};
+        if (Object.keys(formFields).length > 0) {
+            const values: IFieldDocument = {
+                _hid: `workflowDesignerContext.nodes.${node.id}.values`,
+                type: 'field',
+                bundle: BUNDLE,
+                fieldType: 'document',
+                name: 'values',
+                label: 'Submitted values',
+                optional: true,
+                fields: formFields,
+            };
+            return { ...declared, values };
+        }
+    }
     if (declared && Object.keys(declared).length > 0) return declared;
     const fields: ISchema = {};
     for (const key of nodePublishedOutputKeys(node)) {

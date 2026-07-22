@@ -58,7 +58,7 @@ function CaseInner({ selected, onReset }: { selected: string; onReset: () => voi
     const api = useDesignerSave();
     const changes = useChanges();
     const saveRef = useRef<DesignerSaveRef | null>(null);
-    saveRef.current = { save: api.save, getChanges: api.getChanges };
+    saveRef.current = { save: api.save, getChanges: api.getChanges, getStoreState: api.getStoreState };
 
     const isNew = selected === NEW_OPTION;
 

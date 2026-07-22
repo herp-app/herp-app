@@ -12,6 +12,22 @@ import EntityService from "../system/entities/EntityService.js";
 import ContentService from "../system/content/ContentService.js";
 import Resolver from "../system/resolver/Resolver.js";
 
+/**
+ * A HOSTED collaboration room: rooms whose id does not belong to a
+ * registered Form — e.g. blob-based forms (workflow tasks render their form
+ * from a stored blob). A host claims its ids, authorizes the joiner (throw
+ * a PermissionError to refuse) and names the bundle/entity the room is
+ * scoped to. Features register their host at boot — this resolver stays
+ * free of feature knowledge, and any future blob-form feature becomes
+ * collaboration-capable by registering a host.
+ */
+export interface ICollaborationHost {
+    /** True when this host owns the collaboration id. */
+    matches(collaborationId: string): boolean;
+    /** Authorize the joiner and name the room's scope. */
+    authorize(collaborationId: string, user: User): Promise<{ bundle: HerpId; entity: HerpId }>;
+}
+
 export interface IFormEditor {
     userId: HerpId;
 }
@@ -89,6 +105,15 @@ class FormCollaborationResolver {
 
          // check join permission
         PermissionService.getInstance().checkPermission(this.permissionJoin, roles);
+
+        // Hosted rooms (blob-based forms): the host authorizes the joiner
+        // and scopes the room; there is no registered Form behind the id and
+        // content permissions stay unset — the hosted form is fully visible
+        // and editable to everyone the host lets in.
+        const host = this._hosts.find((candidate) => candidate.matches(collaborationId));
+        if (host) {
+            return this._getHostedCollaboration(host, collaborationId, user);
+        }
 
         let collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
         
@@ -169,6 +194,24 @@ class FormCollaborationResolver {
             });
         }
 
+        return collaboration;
+    }
+
+    private _hosts: ICollaborationHost[] = [];
+
+    /** Register a host for rooms without a registered Form (see
+     *  {@link ICollaborationHost}). Idempotent per host instance. */
+    public registerCollaborationHost(host: ICollaborationHost): void {
+        if (this._hosts.includes(host)) return;
+        this._hosts.push(host);
+    }
+
+    private async _getHostedCollaboration(host: ICollaborationHost, collaborationId: string, user: User): Promise<FormCollaboration> {
+        const scope = await host.authorize(collaborationId, user);
+        let collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
+        if (!collaboration) {
+            collaboration = FormCollaborationService.getInstance().createCollaboration(collaborationId, scope.bundle, scope.entity);
+        }
         return collaboration;
     }
 
