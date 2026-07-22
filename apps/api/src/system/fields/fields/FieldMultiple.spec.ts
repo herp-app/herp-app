@@ -341,4 +341,59 @@ describe("FieldMultiple Tests", () => {
         }).toThrow();
     });
 
+    it("updateItems 'replace' must not inherit old item keys at the same index", async () => {
+        const documentItems: () => IFieldMultiple["items"] = () => ({
+            type: "field",
+            name: "test",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "document",
+            label: "Edge",
+            fields: {
+                from: {
+                    type: "field",
+                    name: "test",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "From",
+                },
+                fromBranch: {
+                    type: "field",
+                    name: "test",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "string",
+                    label: "From branch",
+                    optional: true,
+                },
+            }
+        });
+        const before = [
+            {from: "n5", fromBranch: "true"},
+            {from: "n5", fromBranch: "false"},
+        ];
+        const sent = [
+            {from: "n6"},
+            {from: "n1"},
+        ];
+
+        // Default index-pairing: the absent optional key resurrects the OLD
+        // item's value at the same position.
+        const merged = new FieldMultiple({ ...fieldConfiguration(), items: documentItems() })
+            .validate({validationMode: ValidationMode.update}, sent, before);
+        expect(merged).toEqual([
+            {from: "n6", fromBranch: "true"},
+            {from: "n1", fromBranch: "false"},
+        ]);
+
+        // With updateItems 'replace' the sent array is authoritative.
+        const replaced = new FieldMultiple({
+            ...fieldConfiguration(),
+            items: documentItems(),
+            options: { updateItems: "replace" },
+        }).validate({validationMode: ValidationMode.update}, sent, before);
+        expect(replaced).toEqual([
+            {from: "n6"},
+            {from: "n1"},
+        ]);
+    });
+
 });

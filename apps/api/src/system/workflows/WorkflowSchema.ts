@@ -129,6 +129,12 @@ export default class WorkflowSchema extends Schema {
             name: "nodes",
             label: "Nodes",
             optional: true,
+            // The designer always sends the complete graph and omits empty
+            // optional keys (config/inputs/label/parent). The default
+            // index-pairing update would graft the OLD node's keys at the
+            // same array position onto an unrelated node after a
+            // delete/reorder — the sent array must win as-is.
+            options: { updateItems: "replace" },
             items: {
                 type: "field",
                 bundle: BUNDLE,
@@ -175,6 +181,9 @@ export default class WorkflowSchema extends Schema {
             name: "edges",
             label: "Edges",
             optional: true,
+            // Same as nodes: `fromBranch` is omitted for the default branch,
+            // index-pairing would resurrect another edge's branch onto it.
+            options: { updateItems: "replace" },
             items: {
                 type: "field",
                 bundle: BUNDLE,

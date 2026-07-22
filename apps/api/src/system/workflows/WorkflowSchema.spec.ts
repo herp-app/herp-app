@@ -99,4 +99,36 @@ describe("WorkflowSchema Tests", () => {
         delete (data.edges![0] as Partial<IWorkflowEdge>).to;
         expect(() => schema.build(data)).toThrow();
     });
+
+    // Regression: the designer sends the whole graph and omits fromBranch on
+    // default-branch edges and config/inputs on plain nodes. An update must
+    // treat both arrays as authoritative — the default multiple-field
+    // index-pairing grafted the previous edge's fromBranch (and the previous
+    // node's config) onto whatever item moved to that position.
+    it("updating with reordered edges must not inherit fromBranch by index", () => {
+        const before = validWorkflow();
+        before.edges = [
+            { from: "trigger", fromBranch: "true", to: "debugOut" },
+            { from: "trigger", fromBranch: "false", to: "debugOut" },
+        ];
+        const previous = schema.build(before).values as IWorkflow;
+
+        const update = validWorkflow();
+        update.nodes = [
+            { id: "trigger", nodeType: "NodeTypeMeta.60bd8989fbb09614608860b6" },
+            { id: "debugOut", nodeType: "NodeTypeMeta.60bebe3cbe2e9d6da93ce844" },
+        ];
+        update.edges = [
+            { from: "debugOut", to: "trigger" },
+            { from: "trigger", to: "debugOut" },
+        ];
+        const updated = schema.build(update, previous as never).values as IWorkflow;
+
+        expect(updated.edges).toEqual([
+            { from: "debugOut", to: "trigger" },
+            { from: "trigger", to: "debugOut" },
+        ]);
+        expect(updated.nodes![0].config).toBeUndefined();
+        expect(updated.nodes![1].inputs).toBeUndefined();
+    });
 });
