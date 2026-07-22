@@ -1,0 +1,54 @@
+import type { INodeTypeMeta } from "../NodeType.js";
+import { WorkflowTriggerNodeType } from "../NodeType.js";
+import { field } from "./nodeFields.js";
+
+/**
+ * Fired from a menu action button (views, displays, forms, markdown links).
+ * The button pulls its payload from the surrounding data context: the acting
+ * user becomes `actor`, the open record (when present) `contentId`. The
+ * optional bundle/entity gate restricts WHERE the trigger accepts a content —
+ * the button disables itself on mismatch and the server rejects it as well.
+ */
+export class MenuTrigger extends WorkflowTriggerNodeType {
+    public readonly meta: INodeTypeMeta = {
+        id: "workflow/trigger/menu",
+        group: "trigger",
+        label: "Menu trigger",
+        description: "Fires from a menu action button; carries the acting user and the open record",
+        icon: "smart_button",
+    };
+
+    public override readonly configurationSchema = {
+        key: field("key", "string", "Key", {
+            optional: true,
+            description: "Distinguishes several menu triggers — selected by the menu action",
+        }),
+        bundle: field("bundle", "reference", "Bundle gate", {
+            optional: true,
+            reference: { type: "Bundle" },
+            options: { valueKey: "name" },
+            description: "Only accept records of this bundle (empty = any)",
+        }),
+        entity: field("entity", "reference", "Entity gate", {
+            optional: true,
+            reference: { type: "Entity" },
+            options: { valueKey: "name" },
+            description: "Only accept records of this entity (empty = any)",
+        }),
+        once: field("once", "boolean", "Once per record", {
+            optional: true,
+            description: "Fire at most once per record: an active or completed run blocks further "
+                + "starts for the same content (failed/cancelled runs do not). Requires a record",
+        }),
+    };
+
+    public override readonly outputSchema = {
+        actor: field("actor", "string", "Actor", { description: "Hid of the user who pressed the button" }),
+        contentId: field("contentId", "string", "Content id", {
+            optional: true,
+            description: "Hid of the record open where the button was pressed",
+        }),
+        data: field("data", "unknown", "Payload", { optional: true }),
+        tenant: field("tenant", "string", "Tenant", { optional: true }),
+    };
+}

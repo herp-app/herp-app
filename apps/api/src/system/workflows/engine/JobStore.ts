@@ -400,6 +400,26 @@ class JobStore {
             .limit(limit)
             .toArray();
     }
+
+    /**
+     * Once-guard of external triggers: does a job exist that THIS trigger
+     * node already created for THIS record and that still counts as "ran"
+     * (active or done)? Failed/cancelled runs do not block a retry. The
+     * trigger's done-run is seeded at job creation, so a just-created job is
+     * immediately visible to the query.
+     */
+    public async hasBlockingJobForTrigger(workflowHid: string, triggerNodeId: string, contentId: string): Promise<boolean> {
+        const found = await this._collection().findOne(
+            {
+                workflowHid,
+                "context.trigger.contentId": contentId,
+                nodeRuns: { $elemMatch: { nodeId: triggerNodeId } },
+                status: { $in: [...ACTIVE_STATUSES, "done"] },
+            },
+            { projection: { _id: 1 } },
+        );
+        return found !== null;
+    }
 }
 
 export default JobStore;

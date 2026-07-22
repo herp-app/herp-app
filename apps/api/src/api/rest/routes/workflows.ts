@@ -292,11 +292,11 @@ export function routeWorkflows(fastify: FastifyInstance) {
     // Manual trigger: start a job through the workflow's manual trigger
     // node. Gated by the per-workflow execute permission, not the config
     // permissions.
-    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown>; trigger?: string } | null }>({
+    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown>; trigger?: string; source?: "manual" | "menu"; contentId?: string } | null }>({
         method: "POST",
         url: "/api/workflows/:id/trigger",
         schema: {
-            description: "Start a workflow via its manual trigger",
+            description: "Start a workflow via an external trigger (manual REST call or menu action button)",
             tags: ["workflows"],
             response: 200,
             security: [{ "Authorization": [] }],
@@ -305,9 +305,13 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 type: ["object", "null"],
                 properties: {
                     data: { type: "object", additionalProperties: true },
-                    // Selects one of several manual trigger nodes by its
-                    // configured key; omissible with exactly one trigger.
+                    // Selects one of several trigger nodes of the source's
+                    // type by its configured key; omissible with exactly one.
                     trigger: { type: "string" },
+                    // Trigger source; default "manual". "menu" additionally
+                    // accepts the open record and enforces the entity gate.
+                    source: { type: "string", enum: ["manual", "menu"] },
+                    contentId: { type: "string" },
                 },
                 additionalProperties: false,
             },
@@ -319,8 +323,42 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 request.User,
                 request.tenant,
                 request.body?.trigger,
+                { source: request.body?.source, contentId: request.body?.contentId },
             );
             reply.status(200).send(result);
+        },
+    });
+
+    // Trigger metadata a button needs BEFORE firing (existence, entity
+    // gate, disabled flag). Same execute-permission gate as the trigger.
+    fastify.route<{ Params: { id: string }, Querystring: { source?: "manual" | "menu"; trigger?: string; contentId?: string } }>({
+        method: "GET",
+        url: "/api/workflows/:id/trigger-info",
+        schema: {
+            description: "Metadata of an external trigger (entity gate, disabled flag, once-per-record state)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
+            querystring: {
+                type: "object",
+                properties: {
+                    source: { type: "string", enum: ["manual", "menu"] },
+                    trigger: { type: "string" },
+                    // Record of the button's context — answers `alreadyRan`
+                    // for once-per-record triggers.
+                    contentId: { type: "string" },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getTriggerInfo(request.params.id, request.User, {
+                source: request.query.source ?? "menu",
+                trigger: request.query.trigger,
+                contentId: request.query.contentId,
+            });
+            reply.status(200).send(data);
         },
     });
 

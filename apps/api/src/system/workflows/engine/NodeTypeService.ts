@@ -20,6 +20,7 @@ import { ForEachNode } from "./nodes/ForEachNode.js";
 import { WhileNode } from "./nodes/WhileNode.js";
 import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
 import { ManualTrigger } from "./nodes/ManualTrigger.js";
+import { MenuTrigger } from "./nodes/MenuTrigger.js";
 import { CronTrigger } from "./nodes/CronTrigger.js";
 import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
 
@@ -46,6 +47,7 @@ class NodeTypeService {
         for (const nodeType of [
             new ContentEventTrigger(),
             new ManualTrigger(),
+            new MenuTrigger(),
             new CronTrigger(),
             new ScheduledQueryTrigger(),
             new DebugNode(),

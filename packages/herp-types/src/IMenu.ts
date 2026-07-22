@@ -12,6 +12,21 @@ export interface IMenuAction extends IValues {
     display?: IMenuLink;
     delete?: boolean;
     custom?: string;
+    workflow?: IMenuActionWorkflow;
+}
+
+/**
+ * Menu action arm that starts a workflow through one of its menu-trigger
+ * nodes. The button pulls its data (current user, contentId) from the data
+ * context where it is rendered and disables itself when the trigger's
+ * entity gate does not match.
+ */
+export interface IMenuActionWorkflow extends IValues {
+    /** Workflow hid (standard reference storage). */
+    workflow: string;
+    /** `key` of the menu-trigger node; omissible while the workflow has
+     *  exactly one menu trigger. */
+    trigger?: string;
 }
 
 /**

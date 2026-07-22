@@ -32,8 +32,17 @@ import { consoleError } from "../../utils/helper.js";
 
 const CONTENT_TRIGGER_ID = "workflow/trigger/contentEvent";
 const MANUAL_TRIGGER_ID = "workflow/trigger/manual";
+const MENU_TRIGGER_ID = "workflow/trigger/menu";
 const CRON_TRIGGER_ID = "workflow/trigger/cron";
 const SCHEDULED_QUERY_TRIGGER_ID = "workflow/trigger/scheduledQuery";
+
+/** Explicitly fired trigger sources sharing the selection/payload contract
+ *  of `triggerExternal`. Later members: bulk, webhook, mobile. */
+export type ExternalTriggerSource = "manual" | "menu";
+const EXTERNAL_TRIGGER_NODE_TYPES: Record<ExternalTriggerSource, string> = {
+    manual: MANUAL_TRIGGER_ID,
+    menu: MENU_TRIGGER_ID,
+};
 
 /**
  * Turns occurrences into jobs. Content events arrive via the EventLog
@@ -74,7 +83,7 @@ class WorkflowTriggerService {
         // without the admin-only config permissions. Workflows created at
         // runtime register theirs via registerExecutePermission().
         for (const workflow of WorkflowConfigService.getInstance().getWorkflows().data) {
-            if (workflow.nodes.some(n => n.nodeType === MANUAL_TRIGGER_ID)) {
+            if (workflow.nodes.some(n => n.nodeType === MANUAL_TRIGGER_ID || n.nodeType === MENU_TRIGGER_ID)) {
                 this.registerExecutePermission(workflow);
             }
         }
@@ -344,12 +353,29 @@ class WorkflowTriggerService {
     public registerExecutePermission(workflow: Workflow): void {
         const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
         const permissionService = PermissionService.getInstance();
+        const base = `Workflow__${bundle.name}__${workflow.name}`;
         permissionService.register(permissionService.createPermission({
             label: `Permission to execute the workflow ${workflow.name}`,
             type: "allow",
-            schema: `Workflow__${bundle.name}__${workflow.name}`,
+            schema: base,
             actions: ["execute"],
         }));
+        // Keyed variants: grantable per trigger — a role holding only the
+        // keyed permission may fire exactly that trigger (prefix chain,
+        // never granted automatically).
+        const externalTypes = Object.values(EXTERNAL_TRIGGER_NODE_TYPES) as string[];
+        for (const node of workflow.nodes) {
+            if (!externalTypes.includes(node.nodeType)) continue;
+            const raw = ((node.config ?? {}) as { key?: unknown }).key;
+            const key = typeof raw === "string" ? raw.trim() : "";
+            if (!key) continue;
+            permissionService.register(permissionService.createPermission({
+                label: `Permission to execute the "${key}" trigger of the workflow ${workflow.name}`,
+                type: "allow",
+                schema: `${base}__${key}`,
+                actions: ["execute"],
+            }));
+        }
     }
 
     private async _onContentEvent(event: EventLog): Promise<void> {
@@ -395,35 +421,115 @@ class WorkflowTriggerService {
          *  `key`; omissible while the workflow has exactly one. */
         triggerKey?: string;
     }): Promise<IWorkflowJobRecord | undefined> {
+        return this.triggerExternal({ ...args, source: "manual" });
+    }
+
+    /**
+     * Shared entry of all explicitly fired trigger sources (REST manual call,
+     * menu action button; later: bulk, webhook, mobile). Selects the source's
+     * trigger node by `key`, validates the source-specific payload (menu:
+     * the entity gate) and creates the job.
+     */
+    public async triggerExternal(args: {
+        workflow: Workflow;
+        source: ExternalTriggerSource;
+        userHid: string;
+        data?: Record<string, unknown>;
+        /** Ambient tenant of the triggering request; data nodes forward it. */
+        tenant?: string;
+        /** Selects one of several trigger nodes of the source's type by its
+         *  configured `key`; omissible while the workflow has exactly one. */
+        triggerKey?: string;
+        /** Menu source: hid of the record open where the button was pressed. */
+        contentId?: string;
+    }): Promise<IWorkflowJobRecord | undefined> {
         if (args.workflow.disabled) {
             throw new Error(`Workflow "${args.workflow.name}" is disabled`);
         }
-        const candidates = args.workflow.nodes.filter(n => n.nodeType === MANUAL_TRIGGER_ID);
-        let node: IWorkflowNode | undefined;
-        if (args.triggerKey !== undefined) {
+        const node = this.selectExternalTriggerNode(args.workflow, args.source, args.triggerKey);
+        const occurrence: Record<string, unknown> = {
+            data: args.data ?? {},
+            actor: args.userHid,
+            tenant: args.tenant,
+        };
+        let beforeCreate: (() => Promise<boolean>) | undefined;
+        if (args.source === "menu") {
+            this._checkMenuTriggerGate(args.workflow, node, args.contentId);
+            occurrence.contentId = args.contentId;
+            const config = (node.config ?? {}) as { once?: unknown };
+            if (config.once === true) {
+                const contentId = args.contentId;
+                if (!contentId) {
+                    throw new Error(`Workflow "${args.workflow.name}": the menu trigger fires once per record — none was passed`);
+                }
+                if (await this.hasAlreadyRun(args.workflow, node, contentId)) {
+                    throw new Error(`Workflow "${args.workflow.name}" already ran for this record`);
+                }
+                // Race backstop: the check above and the insert are apart —
+                // re-check inside the serialized creation chain, where no
+                // second creation can interleave.
+                beforeCreate = () => this.hasAlreadyRun(args.workflow, node, contentId).then(ran => !ran);
+            }
+        }
+        return this._createJob(args.workflow, node, occurrence, args.userHid, beforeCreate);
+    }
+
+    /** Once-guard state of a menu trigger: an active or done job of this
+     *  trigger node for this record counts as "ran". */
+    public hasAlreadyRun(workflow: Workflow, node: IWorkflowNode, contentId: string): Promise<boolean> {
+        return JobStore.getInstance().hasBlockingJobForTrigger(workflow._hid.toString(), node.id, contentId);
+    }
+
+    /** The source's trigger node, selected by its configured `key` —
+     *  omissible while the workflow has exactly one node of that type.
+     *  Public: the resolver's trigger-info endpoint reuses the selection. */
+    public selectExternalTriggerNode(workflow: Workflow, source: ExternalTriggerSource, triggerKey?: string): IWorkflowNode {
+        const nodeTypeId = EXTERNAL_TRIGGER_NODE_TYPES[source];
+        const label = `${source} trigger`;
+        const candidates = workflow.nodes.filter(n => n.nodeType === nodeTypeId);
+        if (triggerKey !== undefined) {
             // Trimmed on both sides — the config-service uniqueness gate
             // validates trimmed keys, so matching must not be stricter.
-            const wanted = args.triggerKey.trim();
-            node = candidates.find(n => (((n.config ?? {}) as { key?: string }).key ?? "").trim() === wanted);
+            const wanted = triggerKey.trim();
+            const node = candidates.find(n => (((n.config ?? {}) as { key?: string }).key ?? "").trim() === wanted);
             if (!node) {
-                throw new Error(`Workflow "${args.workflow.name}" has no manual trigger with key "${args.triggerKey}"`);
+                throw new Error(`Workflow "${workflow.name}" has no ${label} with key "${triggerKey}"`);
             }
-        } else if (candidates.length === 1) {
-            node = candidates[0];
-        } else if (candidates.length === 0) {
-            throw new Error(`Workflow "${args.workflow.name}" has no manual trigger`);
-        } else {
-            const keys = candidates
-                .map(n => ((n.config ?? {}) as { key?: string }).key)
-                .filter((key): key is string => typeof key === "string" && key.length > 0);
-            throw new Error(`Workflow "${args.workflow.name}" has several manual triggers — `
-                + `pass \`trigger\` with one of: ${keys.join(", ")}`);
+            return node;
         }
-        return this._createJob(
-            args.workflow, node,
-            { data: args.data ?? {}, actor: args.userHid, tenant: args.tenant },
-            args.userHid,
-        );
+        if (candidates.length === 1) {
+            return candidates[0];
+        }
+        if (candidates.length === 0) {
+            throw new Error(`Workflow "${workflow.name}" has no ${label}`);
+        }
+        const keys = candidates
+            .map(n => ((n.config ?? {}) as { key?: string }).key)
+            .filter((key): key is string => typeof key === "string" && key.length > 0);
+        throw new Error(`Workflow "${workflow.name}" has several ${label}s — `
+            + `pass \`trigger\` with one of: ${keys.join(", ")}`);
+    }
+
+    /**
+     * Entity gate of a menu trigger: with a configured bundle/entity (names,
+     * like all node-config bindings) the button's record must exist and
+     * match. Without a gate any record — or none — passes.
+     */
+    private _checkMenuTriggerGate(workflow: Workflow, node: IWorkflowNode, contentId: string | undefined): void {
+        const config = (node.config ?? {}) as { bundle?: string; entity?: string };
+        const gateBundle = (config.bundle ?? "").trim();
+        const gateEntity = (config.entity ?? "").trim();
+        if (!gateBundle && !gateEntity) return;
+        const parts = (contentId ?? "").split(".")[0].split("__");
+        const [prefix, bundleName, entityName] = parts;
+        if (prefix !== "Content" || parts.length !== 3) {
+            throw new Error(`Workflow "${workflow.name}": the menu trigger requires a record of `
+                + `${gateBundle || "*"}/${gateEntity || "*"} — none was passed`);
+        }
+        if ((gateBundle && bundleName !== gateBundle) || (gateEntity && entityName !== gateEntity)) {
+            throw new Error(`Workflow "${workflow.name}": the menu trigger only accepts records of `
+                + `${gateBundle || "*"}/${gateEntity || "*"} (got ${bundleName}/${entityName})`);
+        }
     }
 
     private _createJob(

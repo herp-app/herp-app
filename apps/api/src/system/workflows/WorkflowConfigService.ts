@@ -212,33 +212,39 @@ class WorkflowConfigService {
     }
 
     /**
-     * Manual-trigger gate: several manual triggers are only addressable via
-     * distinct `config.key` values (REST passes the key as `trigger`).
-     * Rejects BEFORE persisting: duplicate non-empty keys, and any keyless
-     * manual trigger as soon as more than one exists — otherwise
-     * triggerManually could never select deterministically.
+     * Keyed-trigger gate (manual + menu): several triggers of one type are
+     * only addressable via distinct `config.key` values (REST passes the key
+     * as `trigger`, menu actions store it on the action). Rejects BEFORE
+     * persisting: duplicate non-empty keys, and any keyless trigger as soon
+     * as more than one of its type exists — otherwise the selection could
+     * never be deterministic.
      */
     private _validateManualTriggers(workflow: Workflow): void {
-        const triggers = workflow.nodes.filter(n => n.nodeType === "workflow/trigger/manual");
-        const seen = new Map<string, string>(); // key → node id
-        const keyless: string[] = [];
-        for (const node of triggers) {
-            const raw = ((node.config ?? {}) as { key?: unknown }).key;
-            const key = typeof raw === "string" ? raw.trim() : "";
-            if (key.length === 0) {
-                keyless.push(node.id);
-                continue;
+        for (const [nodeTypeId, label] of [
+            ["workflow/trigger/manual", "manual trigger"],
+            ["workflow/trigger/menu", "menu trigger"],
+        ] as const) {
+            const triggers = workflow.nodes.filter(n => n.nodeType === nodeTypeId);
+            const seen = new Map<string, string>(); // key → node id
+            const keyless: string[] = [];
+            for (const node of triggers) {
+                const raw = ((node.config ?? {}) as { key?: unknown }).key;
+                const key = typeof raw === "string" ? raw.trim() : "";
+                if (key.length === 0) {
+                    keyless.push(node.id);
+                    continue;
+                }
+                const duplicate = seen.get(key);
+                if (duplicate) {
+                    throw new Error(`Workflow "${workflow.name}": ${label} nodes "${duplicate}" and "${node.id}" `
+                        + `share the key "${key}" — keys must be distinct`);
+                }
+                seen.set(key, node.id);
             }
-            const duplicate = seen.get(key);
-            if (duplicate) {
-                throw new Error(`Workflow "${workflow.name}": manual trigger nodes "${duplicate}" and "${node.id}" `
-                    + `share the key "${key}" — keys must be distinct`);
+            if (triggers.length > 1 && keyless.length > 0) {
+                throw new Error(`Workflow "${workflow.name}": several ${label}s require distinct keys — `
+                    + `node(s) ${keyless.map(id => `"${id}"`).join(", ")} have none`);
             }
-            seen.set(key, node.id);
-        }
-        if (triggers.length > 1 && keyless.length > 0) {
-            throw new Error(`Workflow "${workflow.name}": several manual triggers require distinct keys — `
-                + `node(s) ${keyless.map(id => `"${id}"`).join(", ")} have none`);
         }
     }
 

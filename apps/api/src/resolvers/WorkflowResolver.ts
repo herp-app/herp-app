@@ -1,4 +1,6 @@
+import type Workflow from "../system/workflows/Workflow.js";
 import type { IWorkflow } from "../system/workflows/Workflow.js";
+import type { ExternalTriggerSource } from "../system/workflows/engine/WorkflowTriggerService.js";
 import type { ISchema } from "../system/schemas/ISchema.js";
 import type { IFilter } from "../system/filters/Filter.js";
 import type { IListResponse } from "../system/utils/query/IQuery.js";
@@ -169,7 +171,23 @@ class WorkflowResolver {
      * progress arrives via JobDocumentService.publish.
      */
     public async joinJobDocument(user: User, jobId: string): Promise<{ room: WorkflowJobDocument; userDoc: SharedDocumentUser }> {
-        await this._checkConfig(user, "read");
+        // Workflow read (admin trace) OR the per-workflow execute permission:
+        // whoever may press a trigger button may watch the status of the
+        // workflow's jobs (the button's run feedback).
+        try {
+            await this._checkConfig(user, "read");
+        } catch (readError) {
+            const preflight = await JobStore.getInstance().getById(jobId);
+            const workflow = preflight
+                ? WorkflowConfigService.getInstance().getWorkflowById(preflight.workflowHid)
+                : undefined;
+            if (!workflow) throw readError;
+            // Check with the key of the trigger that fired THIS job (first
+            // seeded run) — a base grant passes via the prefix chain, a
+            // key-scoped grant exactly for its trigger's jobs.
+            const triggerNode = workflow.nodes.find(n => n.id === preflight?.nodeRuns[0]?.nodeId);
+            await this._checkExecute(user, workflow, triggerNode ? this._nodeKey(triggerNode) : undefined);
+        }
         // Join-race order matters: create the instance FIRST, then read the
         // store. The reverse (read, then create) has a gap in which an engine
         // publish is still a no-op (no instance yet) although the read
@@ -218,36 +236,98 @@ class WorkflowResolver {
     }
 
     /**
-     * Start a workflow via its manual trigger. Gated by a per-workflow
-     * execute permission (`Workflow__<bundle>__<name>`, plan decision #5) —
-     * separate from the admin-only config permissions, so a role can be
-     * allowed to press the button without seeing the configs.
+     * Start a workflow via one of its external triggers (manual REST call,
+     * menu action button). Gated by the per-trigger execute permission chain
+     * (see _checkExecute) — separate from the admin-only config permissions,
+     * so a role can be allowed to press the button without seeing the
+     * configs.
      */
-    public async triggerWorkflow(id: string, data: Record<string, unknown> | undefined, user: User, tenant?: string, trigger?: string): Promise<{ jobId?: string; dropped: boolean }> {
+    public async triggerWorkflow(
+        id: string,
+        data: Record<string, unknown> | undefined,
+        user: User,
+        tenant?: string,
+        trigger?: string,
+        options?: { source?: ExternalTriggerSource; contentId?: string },
+    ): Promise<{ jobId?: string; dropped: boolean }> {
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
         if (!workflow) throw new Error(`Workflow ${id} not found`);
+        const source = options?.source ?? "manual";
+        const node = WorkflowTriggerService.getInstance().selectExternalTriggerNode(workflow, source, trigger);
+        await this._checkExecute(user, workflow, this._nodeKey(node));
 
-        const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
-        if (!bundle) throw new Error(`Bundle ${workflow.bundle} of workflow ${workflow.name} not found`);
-        const roles = await user.getRoles();
-        PermissionService.getInstance().checkPermission(
-            PermissionService.getInstance().createPermission({
-                label: `Permission to execute the workflow ${workflow.name}`,
-                type: "allow",
-                schema: `Workflow__${bundle.name}__${workflow.name}`,
-                actions: ["execute"],
-            }),
-            roles,
-        );
-
-        const job = await WorkflowTriggerService.getInstance().triggerManually({
+        const job = await WorkflowTriggerService.getInstance().triggerExternal({
             workflow,
+            source,
             userHid: user._hid.toString(),
             data,
             tenant,
             triggerKey: trigger,
+            contentId: options?.contentId,
         });
         return { jobId: job?._id, dropped: job === undefined };
+    }
+
+    /**
+     * Metadata a trigger button needs BEFORE firing: whether the selected
+     * trigger exists, its entity gate, and — for once-per-record triggers
+     * with a passed record — whether it already ran. Gated by the execute
+     * permission (not config read) — exactly the audience that may press
+     * the button.
+     */
+    public async getTriggerInfo(
+        id: string,
+        user: User,
+        args: { source: ExternalTriggerSource; trigger?: string; contentId?: string },
+    ): Promise<{ disabled: boolean; gate?: { bundle?: string; entity?: string }; alreadyRan?: boolean }> {
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(id);
+        if (!workflow) throw new Error(`Workflow ${id} not found`);
+        const node = WorkflowTriggerService.getInstance().selectExternalTriggerNode(
+            workflow, args.source, args.trigger,
+        );
+        await this._checkExecute(user, workflow, this._nodeKey(node));
+
+        const config = (node.config ?? {}) as { bundle?: string; entity?: string; once?: unknown };
+        const bundle = (config.bundle ?? "").trim();
+        const entity = (config.entity ?? "").trim();
+        const alreadyRan = config.once === true && args.contentId
+            ? await WorkflowTriggerService.getInstance().hasAlreadyRun(workflow, node, args.contentId)
+            : undefined;
+        return {
+            disabled: workflow.disabled === true,
+            ...(bundle || entity ? { gate: { ...(bundle ? { bundle } : {}), ...(entity ? { entity } : {}) } } : {}),
+            ...(alreadyRan !== undefined ? { alreadyRan } : {}),
+        };
+    }
+
+    /** The trigger node's configured key (trimmed), undefined when none. */
+    private _nodeKey(node: { config?: Record<string, unknown> }): string | undefined {
+        const raw = (node.config ?? {}).key;
+        const key = typeof raw === "string" ? raw.trim() : "";
+        return key.length > 0 ? key : undefined;
+    }
+
+    /**
+     * Per-trigger execute permission chain: the check runs against
+     * `Workflow__<bundle>__<name>__<triggerKey>` (without the key segment
+     * for keyless triggers). Grants match as a prefix chain — a role
+     * granted `Workflow__<bundle>__<name>` may fire EVERY trigger of the
+     * workflow, a grant including the key segment only that one trigger.
+     */
+    private async _checkExecute(user: User, workflow: Workflow, triggerKey?: string): Promise<void> {
+        const bundle = BundleService.getInstance().getBundleById(workflow.bundle.toString());
+        if (!bundle) throw new Error(`Bundle ${workflow.bundle} of workflow ${workflow.name} not found`);
+        const roles = await user.getRoles();
+        const schema = `Workflow__${bundle.name}__${workflow.name}${triggerKey ? `__${triggerKey}` : ""}`;
+        PermissionService.getInstance().checkPermission(
+            PermissionService.getInstance().createPermission({
+                label: `Permission to execute the workflow ${workflow.name}`,
+                type: "allow",
+                schema,
+                actions: ["execute"],
+            }),
+            roles,
+        );
     }
 }
 
