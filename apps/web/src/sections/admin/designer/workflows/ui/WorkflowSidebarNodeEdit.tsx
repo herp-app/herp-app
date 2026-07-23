@@ -10,7 +10,7 @@ import LayoutFieldset from '../../../../../components/layout/components/LayoutFi
 import T, { useT } from '../../../../../components/translation/Translation';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
-import { IF_NODE_TYPE_ID, SWITCH_NODE_TYPE_ID, WHILE_NODE_TYPE_ID } from '../workflowMapping';
+import { ASK_USER_NODE_TYPE_ID, IF_NODE_TYPE_ID, SWITCH_NODE_TYPE_ID, WHILE_NODE_TYPE_ID } from '../workflowMapping';
 import { workflowNodeEditContracts } from '../workflowContracts';
 import WorkflowConditionsEditor from './WorkflowConditionsEditor';
 import WorkflowSwitchCasesEditor from './WorkflowSwitchCasesEditor';
@@ -138,7 +138,14 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
         return rest;
     }, [configSchema, hasConditionsBuilder, hasCasesBuilder]);
     const hasConfigSchema = !!genericConfigSchema && Object.keys(genericConfigSchema).length > 0;
-    const inputSchema = descriptor.inputSchema;
+    // Ask-user: `initialValues` is edited through the form widget's
+    // "Set initial values" modal — hide the raw input field.
+    const inputSchema = useMemo<ISchema | undefined>(() => {
+        if (!descriptor.inputSchema) return undefined;
+        if (descriptor.id !== ASK_USER_NODE_TYPE_ID) return descriptor.inputSchema;
+        const { initialValues: _hidden, ...rest } = descriptor.inputSchema;
+        return rest as ISchema;
+    }, [descriptor.inputSchema, descriptor.id]);
     const hasInputSchema = !!inputSchema && Object.keys(inputSchema).length > 0;
     // Entity content form for exactly the create/update data nodes, entity
     // filter builder for the fetch node — all referenced values are
@@ -225,45 +232,6 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
             </Button>
         )}
 
-        {hasConditionsBuilder && <LayoutFieldset label="Conditions" _hid={'conditions'}>
-            <WorkflowConditionsEditor key={`conditions-${node.id}`} node={node} />
-        </LayoutFieldset>}
-
-        {hasCasesBuilder && <LayoutFieldset label="Cases" _hid={'cases'}>
-            <WorkflowSwitchCasesEditor key={`cases-${node.id}`} node={node} />
-        </LayoutFieldset>}
-
-        {hasConfigSchema && <LayoutFieldset label="Configuration" _hid={'configuration'}>
-            {/* NodeEditProvider: config-form widgets that need the SIBLING
-                config values (the scheduled-query conditions builder reads
-                the live bundle/entity binding) — same delivery as the inputs
-                form below. */}
-            <NodeEditProvider nodeTypeId={descriptor.id} config={node.data.config}>
-                <Form
-                    showSaveButton={false}
-                    hid={'workflowNodeConfigurationEdit'}
-                    key={`config-${node.id}`}
-                    name="workflowNodeConfigurationEdit"
-                    schema={genericConfigSchema}
-                    values={{ _hid: '', ...node.data.config }}
-                    onChange={handleConfigChange}
-                    overrides={CONFIG_FORM_OVERRIDES}
-                    publishContext={false}
-                    resetSignal={restoreVersion}
-                    configuration={{
-                        showErrors: touched,
-                        validateOnLoad: touched,
-                        // Node config is design-time draft state: keep currently
-                        // invalid values in the onChange payload — the replace
-                        // semantics of setNodeConfig would otherwise silently
-                        // delete the previously valid value (for a switch node
-                        // even config.cases, collapsing its branch handles).
-                        emitInvalidValues: true,
-                    }}
-                />
-            </NodeEditProvider>
-        </LayoutFieldset>}
-
         {descriptor.freeformInputs && <LayoutFieldset label="Inputs" _hid={'inputs'}>
             <Form
                 showSaveButton={false}
@@ -283,7 +251,7 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
         </LayoutFieldset>}
 
         {!descriptor.freeformInputs && hasInputSchema && <LayoutFieldset label="Inputs" _hid={'inputs'}>
-            <NodeEditProvider nodeTypeId={descriptor.id} config={node.data.config}>
+            <NodeEditProvider nodeTypeId={descriptor.id} config={node.data.config} nodeId={node.id} inputs={node.data.inputs}>
                 <Form
                     showSaveButton={false}
                     hid={'workflowNodeInputsEdit'}
@@ -300,6 +268,45 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
                         dataInputScope: NODE_INPUT_SCOPE,
                         showErrors: touched,
                         validateOnLoad: touched,
+                        emitInvalidValues: true,
+                    }}
+                />
+            </NodeEditProvider>
+        </LayoutFieldset>}
+
+        {hasConditionsBuilder && <LayoutFieldset label="Conditions" _hid={'conditions'}>
+            <WorkflowConditionsEditor key={`conditions-${node.id}`} node={node} />
+        </LayoutFieldset>}
+
+        {hasCasesBuilder && <LayoutFieldset label="Cases" _hid={'cases'}>
+            <WorkflowSwitchCasesEditor key={`cases-${node.id}`} node={node} />
+        </LayoutFieldset>}
+
+        {hasConfigSchema && <LayoutFieldset label="Configuration" _hid={'configuration'}>
+            {/* NodeEditProvider: config-form widgets that need the SIBLING
+                config values (the scheduled-query conditions builder reads
+                the live bundle/entity binding) — same delivery as the inputs
+                form above. */}
+            <NodeEditProvider nodeTypeId={descriptor.id} config={node.data.config} nodeId={node.id} inputs={node.data.inputs}>
+                <Form
+                    showSaveButton={false}
+                    hid={'workflowNodeConfigurationEdit'}
+                    key={`config-${node.id}`}
+                    name="workflowNodeConfigurationEdit"
+                    schema={genericConfigSchema}
+                    values={{ _hid: '', ...node.data.config }}
+                    onChange={handleConfigChange}
+                    overrides={CONFIG_FORM_OVERRIDES}
+                    publishContext={false}
+                    resetSignal={restoreVersion}
+                    configuration={{
+                        showErrors: touched,
+                        validateOnLoad: touched,
+                        // Node config is design-time draft state: keep currently
+                        // invalid values in the onChange payload — the replace
+                        // semantics of setNodeConfig would otherwise silently
+                        // delete the previously valid value (for a switch node
+                        // even config.cases, collapsing its branch handles).
                         emitInvalidValues: true,
                     }}
                 />

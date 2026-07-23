@@ -18,6 +18,12 @@ export interface INodeEditContextValue {
     /** The edited node's current config values (live — follows config-form
      *  edits without a save round-trip). */
     config: WorkflowNodeData['config'];
+    /** Canvas id of the edited node — widgets that write OTHER node areas
+     *  (e.g. the form widget's initial-values modal writes the inputs)
+     *  address the store through it. */
+    nodeId?: string;
+    /** The edited node's current runtime inputs (live). */
+    inputs?: WorkflowNodeData['inputs'];
 }
 
 const NodeEditContext = createContext<INodeEditContextValue | undefined>(undefined);
@@ -25,10 +31,15 @@ const NodeEditContext = createContext<INodeEditContextValue | undefined>(undefin
 export function NodeEditProvider(props: {
     nodeTypeId: string;
     config: WorkflowNodeData['config'];
+    nodeId?: string;
+    inputs?: WorkflowNodeData['inputs'];
     children: React.ReactNode;
 }) {
-    const { nodeTypeId, config, children } = props;
-    const value = useMemo<INodeEditContextValue>(() => ({ nodeTypeId, config }), [nodeTypeId, config]);
+    const { nodeTypeId, config, nodeId, inputs, children } = props;
+    const value = useMemo<INodeEditContextValue>(
+        () => ({ nodeTypeId, config, nodeId, inputs }),
+        [nodeTypeId, config, nodeId, inputs],
+    );
     return <NodeEditContext.Provider value={value}>{children}</NodeEditContext.Provider>;
 }
 

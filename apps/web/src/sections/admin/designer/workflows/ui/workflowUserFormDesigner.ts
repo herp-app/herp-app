@@ -246,6 +246,71 @@ export function serializeWorkflowUserForm(args: ISerializeWorkflowUserFormArgs):
     return rotateTempHids(blob);
 }
 
+// ── Blob completion (referenced library fields) ─────────────────────
+
+/** Field hids the blob references but does not CARRY: existing library
+ *  fields placed via the designer's chooser stay references (the session
+ *  store only holds loaded/created field docs). A blob must be
+ *  self-contained — the api validates submissions against it without any
+ *  registry access. */
+export function missingBlobFieldHids(blob: IWorkflowUserForm): string[] {
+    const known = new Set(blob.fields.map((field) => getHid(field)).filter(Boolean));
+    const missing = new Set<string>();
+    const refHid = (ref: unknown) => {
+        const hid = typeof ref === 'string' ? ref : '';
+        if (hid.startsWith('Field') && !known.has(hid)) missing.add(hid);
+    };
+    const walkField = (field: IField) => {
+        const sub = (field as IField & { fields?: Record<string, unknown> }).fields;
+        if (sub && typeof sub === 'object') {
+            for (const ref of Object.values(sub)) {
+                if (ref && typeof ref === 'object') walkField(ref as IField);
+                else refHid(ref);
+            }
+        }
+        const items = (field as IField & { items?: unknown }).items;
+        if (items && typeof items === 'object') walkField(items as IField);
+        else if (items) refHid(items);
+    };
+    const entityFields = (blob.form.entity as { fields?: Record<string, unknown> }).fields ?? {};
+    for (const ref of Object.values(entityFields)) {
+        if (ref && typeof ref === 'object') walkField(ref as IField);
+        else refHid(ref);
+    }
+    for (const field of blob.fields) walkField(field);
+    return Array.from(missing);
+}
+
+/**
+ * Fetch-complete a blob: pull referenced-but-missing field documents into
+ * `fields` (iterating to closure — fetched documents may reference further
+ * fields). Failures are tolerated per hid; the caller's hydration then
+ * reports what is still broken.
+ */
+export async function completeBlobFields(
+    blob: IWorkflowUserForm,
+    fetchField: (hid: string) => Promise<IField | undefined>,
+): Promise<IWorkflowUserForm> {
+    const fields = [...blob.fields];
+    const attempted = new Set<string>();
+    for (let round = 0; round < 3; round++) {
+        const missing = missingBlobFieldHids({ ...blob, fields })
+            .filter((hid) => !attempted.has(hid));
+        if (missing.length === 0) break;
+        const fetched = await Promise.all(missing.map((hid) => fetchField(hid).catch(() => undefined)));
+        let added = false;
+        fetched.forEach((field, index) => {
+            attempted.add(missing[index]);
+            if (field && typeof field.fieldType === 'string') {
+                fields.push(field);
+                added = true;
+            }
+        });
+        if (!added) break;
+    }
+    return fields.length === blob.fields.length ? blob : { ...blob, fields };
+}
+
 // ── Sidebar summary ──────────────────────────────────────────────────
 
 export interface IWorkflowUserFormSummaryEntry {

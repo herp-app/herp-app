@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { IField, IFieldWidget, ILayout, ISchema, IWorkflowUserForm } from "herp-types";
+import type { IField, IFieldWidget, IForm, ILayout, ISchema, IWorkflowUserForm } from "herp-types";
 import { parseWorkflowUserForm, workflowUserFormSchema } from "herp-types";
 import type { DesignerChange } from "../../_shared/save/references";
 import {
@@ -10,6 +10,8 @@ import {
     serializeWorkflowUserForm,
     stableHidFromTempHid,
     workflowUserFormSummary,
+    completeBlobFields,
+    missingBlobFieldHids,
 } from "./workflowUserFormDesigner";
 
 const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
@@ -322,5 +324,43 @@ describe("workflowUserFormSummary", () => {
 
     it("is empty for an unconfigured node", () => {
         expect(workflowUserFormSummary({ kind: "empty" })).toEqual([]);
+    });
+});
+
+describe('blob completion (referenced library fields)', () => {
+    const libraryField = (hid: string, name: string): IField =>
+        ({ _hid: hid, type: 'field', bundle: BUNDLE, fieldType: 'string', name, label: name } as IField);
+
+    function blobWithReferences(): IWorkflowUserForm {
+        return {
+            fields: [],
+            form: {
+                _hid: 'Form.workflowUserForm', type: 'form', bundle: BUNDLE,
+                name: 'workflowUserForm', label: 'User input form',
+                entity: {
+                    _hid: 'Entity.workflowUserForm', type: 'entity', bundle: BUNDLE,
+                    name: 'workflowUserForm', label: 'Form fields',
+                    fields: { street: 'Field__string.613b000000000000000000c1', city: 'Field__string.613b000000000000000000c2' },
+                },
+                layouts: [],
+            } as unknown as IForm,
+            widgets: [],
+        };
+    }
+
+    it('detects entity references the blob does not carry', () => {
+        expect(missingBlobFieldHids(blobWithReferences()).sort()).toEqual([
+            'Field__string.613b000000000000000000c1',
+            'Field__string.613b000000000000000000c2',
+        ]);
+    });
+
+    it('fetch-completes missing fields and tolerates per-hid failures', async () => {
+        const completed = await completeBlobFields(blobWithReferences(), async (hid) =>
+            hid.endsWith('c1') ? libraryField(hid, 'street') : undefined);
+        expect(completed.fields.map((field) => String(field._hid))).toEqual(['Field__string.613b000000000000000000c1']);
+        // Nothing missing → unchanged blob instance.
+        const selfContained = { ...blobWithReferences(), fields: [libraryField('Field__string.613b000000000000000000c1', 'street'), libraryField('Field__string.613b000000000000000000c2', 'city')] };
+        expect(await completeBlobFields(selfContained, async () => { throw new Error('must not fetch'); })).toBe(selfContained);
     });
 });
