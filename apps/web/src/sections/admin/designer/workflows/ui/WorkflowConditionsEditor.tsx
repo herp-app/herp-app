@@ -12,6 +12,7 @@ import FilterWidget from '../../../../../components/filter/FilterWidget';
 import { FILTER_DEFAULT_FIELD_KEY } from '../../../../../components/filter/filterWidget/useFilterSchema';
 import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '../WorkflowDesignerContext';
 import { conditionFieldOptions } from '../workflowMapping';
+import useEntitySchemas from '../useEntitySchemas';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
@@ -287,10 +288,13 @@ export default function WorkflowConditionsEditor({ node }: { node: Node<Workflow
     const { setNodeConfig } = useWorkflowDesignerActions();
     const nodes = useWorkflowNodes();
     const edges = useWorkflowEdges();
+    // Entity schemas of upstream fetch bindings: conditions offer typed
+    // `nodes.<id>.content.<field>` paths instead of one opaque `content`.
+    const entitySchemas = useEntitySchemas(nodes);
 
     const fieldOptions = useMemo<ConditionFieldOption[]>(
-        () => conditionFieldOptions(node.id, nodes, edges),
-        [node.id, nodes, edges],
+        () => conditionFieldOptions(node.id, nodes, edges, entitySchemas),
+        [node.id, nodes, edges, entitySchemas],
     );
 
     const handleChange = useCallback((conditions: unknown) => {

@@ -1,9 +1,7 @@
 import type { IField, IFieldDocument, ISchema, IValues } from 'herp-types';
 import type { Node } from 'reactflow';
 import type { WorkflowNodeData } from './workflowTypes';
-import { useEffect, useMemo, useRef } from 'react';
-import { isEqual } from 'lodash';
-import { useQueries } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
 import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import { usePublishContext } from '../../../../app/dataContext/usePublishContext';
 import {
@@ -25,6 +23,7 @@ import {
     upstreamNodeIdsScoped,
     upstreamVariablesKeys,
 } from './workflowMapping';
+import useEntitySchemas, { entitySchemaKey, type EntitySchemaMap } from './useEntitySchemas';
 import {
     workflowInfoContext,
     workflowLoopContext,
@@ -59,14 +58,6 @@ function loopField(name: string, fieldType: string, label: string): IField {
         label,
         optional: true,
     };
-}
-
-/** Entity field schemas by "bundle/entity" — the pill-picker expansion of
- *  fetch outputs. */
-type EntitySchemaMap = Record<string, ISchema>;
-
-function entitySchemaKey(binding: { bundle: string; entity: string }): string {
-    return `${binding.bundle}/${binding.entity}`;
 }
 
 /** Everything an output-schema resolver may consult at design time. */
@@ -246,51 +237,10 @@ export default function WorkflowContextPublisher() {
         return selected?.parentNode ? nodes.find((node) => node.id === selected.parentNode) : undefined;
     }, [selectedNodeId, nodes]);
 
-    // Entity schemas of the fetch nodes' bundle/entity bindings — fetched
-    // once per distinct binding (react-query cached) so the pill picker can
-    // offer the entity fields under `content` / `items`.
-    const bindings = useMemo(() => {
-        const seen = new Map<string, { bundle: string; entity: string }>();
-        for (const node of nodes) {
-            const id = node.data.descriptor.id;
-            if (id !== FETCH_NODE_TYPE_ID && id !== FETCH_LIST_NODE_TYPE_ID) continue;
-            const binding = entityBindingOf(node);
-            if (binding) seen.set(entitySchemaKey(binding), binding);
-        }
-        return Array.from(seen.values());
-    }, [nodes]);
-    const entityQueries = useQueries({
-        queries: bindings.map((binding) => ({
-            queryKey: [`/entities/${binding.bundle}/${binding.entity}`],
-            staleTime: 1000 * 60 * 5,
-        })),
-    });
-    // Deep-equal stabilized: useQueries returns a fresh array every render —
-    // without the ref the schema objects would be rebuilt (new identities)
-    // each render and the publish effect would loop.
-    const entitySchemasRaw = useMemo<EntitySchemaMap>(() => {
-        const map: EntitySchemaMap = {};
-        bindings.forEach((binding, index) => {
-            const entity = entityQueries[index]?.data as { fields?: Record<string, unknown> } | undefined;
-            if (!entity?.fields) return;
-            const fields: ISchema = {};
-            for (const [name, definition] of Object.entries(entity.fields)) {
-                // Unpopulated references stay hid strings — only embedded
-                // field definitions are usable for the picker.
-                if (definition && typeof definition === 'object' && typeof (definition as IField).fieldType === 'string') {
-                    fields[name] = definition as IField;
-                }
-            }
-            if (Object.keys(fields).length > 0) map[entitySchemaKey(binding)] = fields;
-        });
-        return map;
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [bindings, ...entityQueries.map((query) => query.data)]);
-    const entitySchemasRef = useRef<EntitySchemaMap>(entitySchemasRaw);
-    if (!isEqual(entitySchemasRef.current, entitySchemasRaw)) {
-        entitySchemasRef.current = entitySchemasRaw;
-    }
-    const entitySchemas = entitySchemasRef.current;
+    // Entity schemas of the fetch nodes' bundle/entity bindings (shared
+    // hook, deep-equal stabilized) — the pill picker offers the entity
+    // fields under `content` / `items`.
+    const entitySchemas = useEntitySchemas(nodes);
 
     const nodesSchema = useMemo<ISchema>(() => buildNodesSchema(nodes, upstream, { entitySchemas }), [nodes, upstream, entitySchemas]);
     const varsSchema = useMemo<ISchema>(() => buildVarsSchema(nodes, upstream), [nodes, upstream]);

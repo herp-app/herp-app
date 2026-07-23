@@ -1085,3 +1085,39 @@ describe("nodeSummaryLines", () => {
         expect(nodeSummaryLines(node)).toEqual([]);
     });
 });
+
+describe("nodePublishedOutputFields — fetch entity expansion", () => {
+    const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+    const fetchDescriptor = createDescriptor({
+        id: "workflow/data/fetch",
+        outputSchema: {
+            content: { _hid: "f.content", type: "field", bundle: BUNDLE, fieldType: "unknown", name: "content", label: "Content" },
+        } as unknown as ISchema,
+    });
+    const entitySchemas = {
+        "sales/orders": {
+            customer: { _hid: "f.customer", type: "field", bundle: BUNDLE, fieldType: "string", name: "customer", label: "Customer" },
+            quantity: { _hid: "f.quantity", type: "field", bundle: BUNDLE, fieldType: "number", name: "quantity", label: "Quantity" },
+        } as unknown as ISchema,
+    };
+
+    it("expands the bound entity's fields as typed content.<field> keys", () => {
+        const node = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "orders" } });
+        expect(nodePublishedOutputFields(node, entitySchemas)).toEqual([
+            { key: "content.customer", fieldType: "string" },
+            { key: "content.quantity", fieldType: "number" },
+        ]);
+        // Conditions offer the expanded paths for the downstream node.
+        const trigger = createNode("t", triggerDescriptor);
+        const options = conditionFieldOptions("n2", [trigger, node, createNode("n2", ifDescriptor)],
+            [createEdge("t", "n4"), createEdge("n4", "n2")], entitySchemas);
+        expect(options.map((o) => o.path)).toContain("nodes.n4.content.customer");
+    });
+
+    it("falls back to the declared schema without binding or schemas", () => {
+        const unbound = createNode("n4", fetchDescriptor, {});
+        expect(nodePublishedOutputFields(unbound, entitySchemas)).toEqual([{ key: "content", fieldType: "unknown" }]);
+        const bound = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "orders" } });
+        expect(nodePublishedOutputFields(bound)).toEqual([{ key: "content", fieldType: "unknown" }]);
+    });
+});

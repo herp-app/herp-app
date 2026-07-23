@@ -555,7 +555,25 @@ export interface PublishedOutputField {
  *  (Value/Debug/Variables) republish their resolved inputs 1:1 — mirror the
  *  design-time input keys untyped. Field-level twin of
  *  WorkflowContextPublisher's `nodes` schema publishing. */
-export function nodePublishedOutputFields(node: Pick<Node<WorkflowNodeData>, 'data'>): PublishedOutputField[] {
+export function nodePublishedOutputFields(
+    node: Pick<Node<WorkflowNodeData>, 'data'>,
+    /** Entity field schemas by "bundle/entity" (see useEntitySchemas) —
+     *  expands fetch outputs into typed `content.<field>` keys. */
+    entitySchemas?: Record<string, ISchema>,
+): PublishedOutputField[] {
+    // Fetch nodes: expand the bound entity's fields as typed
+    // `content.<field>` keys — a condition on `nodes.x.content` alone is
+    // useless, the record's fields are what one filters on. Lists keep
+    // their declared shape (`items`/`length`) — per-element paths make no
+    // sense in a condition.
+    if (node.data.descriptor.id === FETCH_NODE_TYPE_ID && entitySchemas) {
+        const binding = entityBindingOf(node);
+        const fields = binding ? entitySchemas[`${binding.bundle}/${binding.entity}`] : undefined;
+        if (fields && Object.keys(fields).length > 0) {
+            return Object.entries(fields)
+                .map(([key, field]): PublishedOutputField => ({ key: `content.${key}`, fieldType: field.fieldType }));
+        }
+    }
     // Ask-user nodes publish the submitted form values — expand the inline
     // form's fields as typed `values.<name>` keys so downstream pills and
     // condition paths see the form structure instead of one opaque blob.
@@ -622,6 +640,8 @@ export function conditionFieldOptions(
     nodeId: string,
     nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>>,
     edges: Array<Pick<Edge, 'source' | 'target'>>,
+    /** Entity field schemas by "bundle/entity" (see useEntitySchemas). */
+    entitySchemas?: Record<string, ISchema>,
 ): ConditionFieldOption[] {
     const option = (group: string, path: string, fieldType?: string): ConditionFieldOption =>
         ({ path, label: path, group, ...(fieldType !== undefined ? { fieldType } : {}) });
@@ -637,7 +657,7 @@ export function conditionFieldOptions(
     const upstream = upstreamNodeIdsScoped(nodeId, nodes, edges);
     for (const node of nodes) {
         if (!upstream.has(node.id)) continue;
-        for (const { key, fieldType } of nodePublishedOutputFields(node)) {
+        for (const { key, fieldType } of nodePublishedOutputFields(node, entitySchemas)) {
             options.push(option('nodes', `nodes.${node.id}.${key}`, fieldType));
         }
     }
