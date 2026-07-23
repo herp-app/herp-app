@@ -7,6 +7,7 @@ import { useQueries } from '@tanstack/react-query';
 import {
     FETCH_LIST_NODE_TYPE_ID,
     FETCH_NODE_TYPE_ID,
+    contentReferenceBinding,
     entityBindingOf,
 } from './workflowMapping';
 
@@ -27,6 +28,12 @@ export function entitySchemaKey(binding: { bundle: string; entity: string }): st
  * churn.
  */
 export default function useEntitySchemas(nodes: Node<WorkflowNodeData>[]): EntitySchemaMap {
+    // Reference targets discovered inside ALREADY LOADED schemas (previous
+    // render's map) — grows the query list until the reachable entity graph
+    // is loaded (converges; react-query dedupes the fetches). Needed so the
+    // expansions can descend into referenced entities when a fetch node
+    // populates.
+    const loadedRef = useRef<EntitySchemaMap>({});
     const bindings = useMemo(() => {
         const seen = new Map<string, { bundle: string; entity: string }>();
         for (const node of nodes) {
@@ -35,8 +42,18 @@ export default function useEntitySchemas(nodes: Node<WorkflowNodeData>[]): Entit
             const binding = entityBindingOf(node);
             if (binding) seen.set(entitySchemaKey(binding), binding);
         }
+        const addReferenceTargets = (schema: ISchema) => {
+            for (const field of Object.values(schema)) {
+                if (!field || typeof field !== 'object') continue;
+                const target = contentReferenceBinding(field as IField);
+                if (target) seen.set(entitySchemaKey(target), target);
+                const sub = (field as IField & { fields?: ISchema }).fields;
+                if (sub && typeof sub === 'object') addReferenceTargets(sub);
+            }
+        };
+        for (const schema of Object.values(loadedRef.current)) addReferenceTargets(schema);
         return Array.from(seen.values());
-    }, [nodes]);
+    }, [nodes, loadedRef.current]); // eslint-disable-line react-hooks/exhaustive-deps
 
     const entityQueries = useQueries({
         queries: bindings.map((binding) => ({
@@ -68,5 +85,6 @@ export default function useEntitySchemas(nodes: Node<WorkflowNodeData>[]): Entit
     if (!isEqual(ref.current, raw)) {
         ref.current = raw;
     }
+    loadedRef.current = ref.current;
     return ref.current;
 }

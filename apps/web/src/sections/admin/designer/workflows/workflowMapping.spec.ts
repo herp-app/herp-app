@@ -1101,6 +1101,61 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
         } as unknown as ISchema,
     };
 
+    it("descends into block variants and — with populateLevel — referenced entities", () => {
+        const schemas = {
+            "sales/inquiries": {
+                customer: {
+                    _hid: "f.block", type: "field", bundle: BUNDLE, fieldType: "block", name: "customer", label: "Customer",
+                    fields: {
+                        customerDetails: {
+                            _hid: "f.det", type: "field", bundle: BUNDLE, fieldType: "document", name: "customerDetails", label: "Details",
+                            fields: {
+                                street: { _hid: "f.street", type: "field", bundle: BUNDLE, fieldType: "string", name: "street", label: "Street" },
+                            },
+                        },
+                        existingCustomer: {
+                            _hid: "f.ref", type: "field", bundle: BUNDLE, fieldType: "reference", name: "existingCustomer", label: "Existing",
+                            reference: { type: "Content__sales__customers" },
+                        },
+                    },
+                },
+            } as unknown as ISchema,
+            "sales/customers": {
+                name: { _hid: "f.name", type: "field", bundle: BUNDLE, fieldType: "string", name: "name", label: "Name" },
+            } as unknown as ISchema,
+        };
+        // Without populate: block variants expand, the reference stays a leaf.
+        const plain = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "inquiries" } });
+        const plainKeys = nodePublishedOutputFields(plain, schemas).map((f) => f.key);
+        expect(plainKeys).toContain("content.customer.customerDetails.street");
+        expect(plainKeys).not.toContain("content.customer.existingCustomer.name");
+        // With populateLevel: the referenced entity's fields are reachable.
+        const populated = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "inquiries", populateLevel: 1 } });
+        expect(nodePublishedOutputFields(populated, schemas).map((f) => f.key))
+            .toContain("content.customer.existingCustomer.name");
+    });
+
+    it("descends into nested document fields (whole schema, not one level)", () => {
+        const nested = {
+            "sales/orders": {
+                address: {
+                    _hid: "f.address", type: "field", bundle: BUNDLE, fieldType: "document", name: "address", label: "Address",
+                    fields: {
+                        city: { _hid: "f.city", type: "field", bundle: BUNDLE, fieldType: "string", name: "city", label: "City" },
+                    },
+                },
+                customer: { _hid: "f.cust", type: "field", bundle: BUNDLE, fieldType: "reference", name: "customer", label: "Customer" },
+            } as unknown as ISchema,
+        };
+        const node = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "orders" } });
+        expect(nodePublishedOutputFields(node, nested)).toEqual([
+            { key: "content.address", fieldType: "document" },
+            { key: "content.address.city", fieldType: "string" },
+            // Reference stays a single hid-typed path (stored value IS a hid).
+            { key: "content.customer", fieldType: "reference" },
+        ]);
+    });
+
     it("expands the bound entity's fields as typed content.<field> keys", () => {
         const node = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "orders" } });
         expect(nodePublishedOutputFields(node, entitySchemas)).toEqual([

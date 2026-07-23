@@ -13,6 +13,8 @@ export interface IFetchListNodeConfig {
     /** Entity field to sort by; resolver default (newest first) when empty. */
     sortBy?: string;
     sortOrder?: "asc" | "desc";
+    /** Resolve references this many levels deep; absent = hids stay plain. */
+    populateLevel?: number;
 }
 
 /**
@@ -36,6 +38,11 @@ export class FetchListNode extends WorkflowNodeType {
         bundle: bundleBindingField(),
         entity: entityBindingField(),
         limit: field("limit", "number", "Limit", { optional: true, options: { min: 1 } }),
+        populateLevel: field("populateLevel", "number", "Populate level", {
+            optional: true,
+            options: { min: 1, max: 3 },
+            description: "Resolve references this many levels deep (1 embeds referenced records); empty = hids stay plain",
+        }),
         sortBy: field("sortBy", "string", "Sort by", {
             optional: true,
             description: "Entity field name to sort by; empty = newest first",
@@ -62,7 +69,7 @@ export class FetchListNode extends WorkflowNodeType {
     };
 
     public async execute({ config, inputs, user }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const { bundle, entity, limit, sortBy, sortOrder } = config as IFetchListNodeConfig;
+        const { bundle, entity, limit, sortBy, sortOrder, populateLevel } = config as IFetchListNodeConfig;
         if (!bundle || !entity) {
             throw new Error("Fetch list node requires bundle and entity in its configuration");
         }
@@ -70,7 +77,7 @@ export class FetchListNode extends WorkflowNodeType {
         const sort = typeof sortBy === "string" && sortBy.trim().length > 0
             ? { [sortBy.trim()]: sortOrder === "desc" ? -1 as const : 1 as const }
             : undefined;
-        const result = await ContentResolver.getInstance().findContent({ user, bundle, entity, filter, limit, sort });
+        const result = await ContentResolver.getInstance().findContent({ user, bundle, entity, filter, limit, sort, populateLevel });
         return { outputs: { items: result.data, length: result.length } };
     }
 }

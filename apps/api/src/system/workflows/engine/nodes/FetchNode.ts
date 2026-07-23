@@ -9,6 +9,9 @@ export interface IFetchNodeConfig {
     bundle?: string;
     /** Entity name (e.g. "orders"). */
     entity?: string;
+    /** Resolve references this many levels deep (1 embeds the referenced
+     *  records); absent = hids stay plain. */
+    populateLevel?: number;
 }
 
 /**
@@ -34,6 +37,11 @@ export class FetchNode extends WorkflowNodeType {
     public override readonly configurationSchema = {
         bundle: bundleBindingField(),
         entity: entityBindingField(),
+        populateLevel: field("populateLevel", "number", "Populate level", {
+            optional: true,
+            options: { min: 1, max: 3 },
+            description: "Resolve references this many levels deep (1 embeds referenced records); empty = hids stay plain",
+        }),
     };
 
     public override readonly inputSchema = {
@@ -53,7 +61,7 @@ export class FetchNode extends WorkflowNodeType {
     };
 
     public async execute({ config, inputs, user, log }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const { bundle, entity } = config as IFetchNodeConfig;
+        const { bundle, entity, populateLevel } = config as IFetchNodeConfig;
         if (!bundle || !entity) {
             throw new Error("Fetch node requires bundle and entity in its configuration");
         }
@@ -63,12 +71,12 @@ export class FetchNode extends WorkflowNodeType {
         }
         const id = typeof inputs.id === "string" && inputs.id.length > 0 ? inputs.id : undefined;
         if (id) {
-            const content = await ContentResolver.getInstance().getContentById({ user, bundle, entity, id });
+            const content = await ContentResolver.getInstance().getContentById({ user, bundle, entity, id, populateLevel });
             return { outputs: { content } };
         }
 
         const filter = (inputs.filter ?? undefined) as IFilter | undefined;
-        const result = await ContentResolver.getInstance().findContent({ user, bundle, entity, filter, limit: 1 });
+        const result = await ContentResolver.getInstance().findContent({ user, bundle, entity, filter, limit: 1, populateLevel });
         const content = result.data[0];
         if (!content) log("warning", `Fetch matched no ${bundle}/${entity} record`);
         return { outputs: { content } };

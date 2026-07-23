@@ -15,6 +15,7 @@ import {
     FETCH_LIST_NODE_TYPE_ID,
     FETCH_NODE_TYPE_ID,
     FOREACH_NODE_TYPE_ID,
+    contentReferenceBinding,
     elementFieldOf,
     entityBindingOf,
     fieldAtContextPath,
@@ -80,12 +81,42 @@ function documentField(nodeId: string, name: string, label: string, fields: ISch
     };
 }
 
-/** The bound entity's field schema of a fetch-style node, undefined until
- *  both the binding and the fetched schema are available. */
+/** Reference fields gain the referenced entity's schema as embedded
+ *  `fields` while the fetch node's populateLevel allows — mirrors the
+ *  runtime populate, so the pill picker can path into referenced records. */
+function expandReferences(fields: ISchema, helpers: IOutputResolverHelpers, referenceDepth: number): ISchema {
+    if (referenceDepth <= 0) return fields;
+    const out: ISchema = {};
+    for (const [key, field] of Object.entries(fields)) {
+        if (!field || typeof field !== 'object') continue;
+        const sub = (field as IField & { fields?: ISchema }).fields;
+        if ((field.fieldType === 'document' || field.fieldType === 'block') && sub && typeof sub === 'object') {
+            out[key] = { ...field, fields: expandReferences(sub, helpers, referenceDepth) } as IField;
+            continue;
+        }
+        if (field.fieldType === 'reference') {
+            const target = contentReferenceBinding(field);
+            const schema = target ? helpers.entitySchemas[entitySchemaKey(target)] : undefined;
+            if (schema) {
+                out[key] = { ...field, fields: expandReferences(schema, helpers, referenceDepth - 1) } as unknown as IField;
+                continue;
+            }
+        }
+        out[key] = field;
+    }
+    return out;
+}
+
+/** The bound entity's field schema of a fetch-style node — with references
+ *  expanded to the node's populateLevel — undefined until both the binding
+ *  and the fetched schema are available. */
 function boundEntityFields(node: Node<WorkflowNodeData>, helpers: IOutputResolverHelpers): ISchema | undefined {
     const binding = entityBindingOf(node);
     const fields = binding ? helpers.entitySchemas[entitySchemaKey(binding)] : undefined;
-    return fields && Object.keys(fields).length > 0 ? fields : undefined;
+    if (!fields || Object.keys(fields).length === 0) return undefined;
+    const populateLevel = (node.data.config as { populateLevel?: unknown }).populateLevel;
+    const referenceDepth = typeof populateLevel === 'number' && populateLevel > 0 ? populateLevel : 0;
+    return referenceDepth > 0 ? expandReferences(fields, helpers, referenceDepth) : fields;
 }
 
 /**

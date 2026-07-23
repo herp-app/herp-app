@@ -550,6 +550,64 @@ export interface PublishedOutputField {
     fieldType?: string;
 }
 
+/** The bundle/entity a `Content__<bundle>__<entity>` reference field points
+ *  at — the key into the entity-schema map. Undefined for non-content
+ *  references (config types etc.). */
+export function contentReferenceBinding(field: IField): { bundle: string; entity: string } | undefined {
+    const type = (field as IField & { reference?: { type?: string } }).reference?.type;
+    if (typeof type !== 'string') return undefined;
+    const parts = type.split('__');
+    if (parts.length !== 3 || parts[0] !== 'Content') return undefined;
+    return { bundle: parts[1], entity: parts[2] };
+}
+
+interface IFlattenOptions {
+    /** Entity field schemas by "bundle/entity" — enables descending into
+     *  reference fields. */
+    entitySchemas?: Record<string, ISchema>;
+    /** How many REFERENCE hops may be descended (the fetch node's
+     *  populateLevel): without runtime populate the stored value is a hid
+     *  and deeper paths would never match. */
+    referenceDepth?: number;
+}
+
+/** Depth-first `prefix.<key>` paths of a schema, descending into DOCUMENT
+ *  fields up to `depth` levels (the whole nested shape, not just level 1)
+ *  and — while `referenceDepth` allows — into the schemas of referenced
+ *  entities (mirrors the runtime populate). */
+function flattenFieldPaths(
+    schema: ISchema,
+    prefix: string,
+    depth: number,
+    out: PublishedOutputField[],
+    options: IFlattenOptions = {},
+): void {
+    for (const [key, field] of Object.entries(schema)) {
+        if (!field || typeof field !== 'object' || typeof field.fieldType !== 'string') continue;
+        const path = `${prefix}.${key}`;
+        out.push({ key: path, fieldType: field.fieldType });
+        if (depth <= 1) continue;
+        const sub = (field as IField & { fields?: ISchema }).fields;
+        // Blocks carry their variants in `fields` like documents — the
+        // runtime value nests the SET variant under its key, so paths into
+        // every variant are offered.
+        if ((field.fieldType === 'document' || field.fieldType === 'block') && sub && typeof sub === 'object') {
+            flattenFieldPaths(sub, path, depth - 1, out, options);
+            continue;
+        }
+        if (field.fieldType === 'reference' && (options.referenceDepth ?? 0) > 0 && options.entitySchemas) {
+            const binding = contentReferenceBinding(field);
+            const target = binding ? options.entitySchemas[`${binding.bundle}/${binding.entity}`] : undefined;
+            if (target) {
+                flattenFieldPaths(target, path, depth - 1, out, {
+                    ...options,
+                    referenceDepth: (options.referenceDepth ?? 0) - 1,
+                });
+            }
+        }
+    }
+}
+
 /** Key + declared-type pairs a node publishes to `nodes.<id>` at runtime:
  *  its declared output schema when present; freeform nodes without one
  *  (Value/Debug/Variables) republish their resolved inputs 1:1 — mirror the
@@ -570,8 +628,11 @@ export function nodePublishedOutputFields(
         const binding = entityBindingOf(node);
         const fields = binding ? entitySchemas[`${binding.bundle}/${binding.entity}`] : undefined;
         if (fields && Object.keys(fields).length > 0) {
-            return Object.entries(fields)
-                .map(([key, field]): PublishedOutputField => ({ key: `content.${key}`, fieldType: field.fieldType }));
+            const populateLevel = (node.data.config as { populateLevel?: unknown }).populateLevel;
+            const referenceDepth = typeof populateLevel === 'number' && populateLevel > 0 ? populateLevel : 0;
+            const expanded: PublishedOutputField[] = [];
+            flattenFieldPaths(fields, 'content', 4 + referenceDepth, expanded, { entitySchemas, referenceDepth });
+            return expanded;
         }
     }
     // Ask-user nodes publish the submitted form values — expand the inline
@@ -580,8 +641,8 @@ export function nodePublishedOutputFields(
     if (node.data.descriptor.id === ASK_USER_NODE_TYPE_ID) {
         const parsed = parseWorkflowUserForm(node.data.config.formSchema);
         const formFields = parsed ? workflowUserFormSchema(parsed) : {};
-        const expanded = Object.entries(formFields)
-            .map(([key, field]): PublishedOutputField => ({ key: `values.${key}`, fieldType: field.fieldType }));
+        const expanded: PublishedOutputField[] = [];
+        flattenFieldPaths(formFields, 'values', 3, expanded);
         if (expanded.length > 0) {
             return [...expanded, { key: 'taskHid', fieldType: 'string' }];
         }
