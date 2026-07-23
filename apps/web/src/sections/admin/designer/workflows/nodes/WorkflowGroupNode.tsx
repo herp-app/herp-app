@@ -1,11 +1,13 @@
 import type { NodeProps } from 'reactflow';
 import type { WorkflowNodeData } from '../workflowTypes';
-import React from 'react';
+import React, { useMemo } from 'react';
 import { Box, Chip, Icon, Tooltip, Typography, alpha, useTheme } from '@mui/material';
+import { grey } from '@mui/material/colors';
 import ErrorIcon from '@mui/icons-material/Error';
-import { Position } from 'reactflow';
+import { NodeResizeControl, Position } from 'reactflow';
 import { NodeDisplayHandle } from '../ui/NodeDisplay';
-import { branchesOf } from '../workflowMapping';
+import { useWorkflowNodes } from '../WorkflowDesignerContext';
+import { branchesOf, containerDimensions } from '../workflowMapping';
 import colorMapping from '../utils/colorMapping';
 import { useWorkflowTrace } from '../trace/WorkflowTraceContext';
 import NodeTraceBadge from '../trace/NodeTraceBadge';
@@ -30,8 +32,42 @@ export default function WorkflowGroupNode({ id, data, selected }: NodeProps<Work
     const dimmed = !!trace && !traceInfo;
     const errorText = data.errors?.join(' · ');
 
+    // Manual resize (selected containers only). The children fix the lower
+    // bound: `extent: 'parent'` clamps them to the box, so shrinking below
+    // their fit would trap them.
+    const nodes = useWorkflowNodes();
+    const minSize = useMemo(
+        () => containerDimensions(nodes.filter((node) => node.parentNode === id)),
+        [nodes, id],
+    );
+
     return (
         <>
+            {/* Single bottom-right resize grip — a group-colored triangle
+                with the resize cursor; no border/corner frame, the selection
+                look stays the normal node shadow. */}
+            {selected && (
+                <NodeResizeControl
+                    position="bottom-right"
+                    minWidth={minSize.width}
+                    minHeight={minSize.height}
+                    style={{ background: 'transparent', border: 'none', width: 22, height: 22, cursor: 'nwse-resize' }}
+                >
+                    <Box
+                        sx={{
+                            position: 'absolute',
+                            right: 3,
+                            bottom: 3,
+                            width: 0,
+                            height: 0,
+                            borderStyle: 'solid',
+                            borderWidth: '0 0 14px 14px',
+                            borderColor: `transparent transparent ${alpha(groupColor, 0.95)} transparent`,
+                            pointerEvents: 'none',
+                        }}
+                    />
+                </NodeResizeControl>
+            )}
             <NodeDisplayHandle type="target" position={Position.Left} group={descriptor.group} />
             <Box
                 sx={{
@@ -39,9 +75,13 @@ export default function WorkflowGroupNode({ id, data, selected }: NodeProps<Work
                     height: '100%',
                     borderRadius: 2,
                     border: '2px dashed',
-                    borderColor: selected ? 'primary.main' : alpha(groupColor, 0.9),
+                    borderColor: alpha(groupColor, 0.9),
                     backgroundColor: alpha(groupColor, theme.palette.mode === 'dark' ? 0.12 : 0.08),
                     opacity: dimmed ? 0.35 : 1,
+                    // Selection look mirrors the regular nodes (NodeDisplay).
+                    ...(selected && {
+                        boxShadow: `5px 5px 15px ${theme.palette.mode === 'dark' ? grey[600] : grey[400]}`,
+                    }),
                 }}
             >
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 1 }}>

@@ -32,6 +32,10 @@ export interface IWorkflowNode {
         x: number;
         y: number;
     };
+    /** Designer canvas size of loop containers (manually resizable); ignored
+     *  by the engine. */
+    width?: number;
+    height?: number;
     /** Design-time settings, validated against the node type's configurationSchema. */
     config?: Record<string, unknown>;
     /** Runtime inputs; values may contain {{...}} expressions resolved against

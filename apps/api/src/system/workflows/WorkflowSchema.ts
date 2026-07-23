@@ -152,6 +152,14 @@ export default class WorkflowSchema extends Schema {
                             y: { type: "field", bundle: BUNDLE, fieldType: "number", name: "y", label: "Y" },
                         },
                     },
+                    // Canvas size of loop containers (manually resizable in
+                    // the designer); ignored by the engine.
+                    width: {
+                        type: "field", bundle: BUNDLE, fieldType: "number", name: "width", label: "Width", optional: true,
+                    },
+                    height: {
+                        type: "field", bundle: BUNDLE, fieldType: "number", name: "height", label: "Height", optional: true,
+                    },
                     // Untyped here (runtime placeholder): the real schemas come
                     // from the referenced node type and are validated by the
                     // engine/designer, not by this config schema.

@@ -34,6 +34,7 @@ import {
     GHOST_EDGE_ID,
     GHOST_NODE_ID,
     GROUP_CHILD_MIN_X,
+    PLACEHOLDER_LOOP_START_PREFIX,
     GROUP_CHILD_MIN_Y,
     NODE_DRAG_MIME,
     WORKFLOW_GHOST_NODE_TYPE,
@@ -146,8 +147,8 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     // the saved workflow. Clicking one opens its in-place picker popover;
     // ReactFlow changes targeting overlay ids never reach the store.
     const placeholders = useMemo(
-        () => (traceMode ? { nodes: [], edges: [] } : derivePlaceholders(nodes)),
-        [nodes, traceMode],
+        () => (traceMode ? { nodes: [], edges: [] } : derivePlaceholders(nodes, edges)),
+        [nodes, edges, traceMode],
     );
 
     const onNodesChange: OnNodesChange = useCallback(
@@ -199,13 +200,21 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     const cancelGhost = useCallback(() => setPendingGhost(undefined), []);
     const materializeGhost = useCallback((descriptor: INodeTypeDescriptor) => {
         if (!pendingGhost) return;
+        // Dragged from a container's loop-start chip: the new node becomes a
+        // ROOT child of that container — the engine's virtual start wires it
+        // implicitly, so no edge is created.
+        const loopContainerId = pendingGhost.fromNodeId.startsWith(PLACEHOLDER_LOOP_START_PREFIX)
+            ? pendingGhost.fromNodeId.slice(PLACEHOLDER_LOOP_START_PREFIX.length)
+            : undefined;
         // A source inside a loop container forces the new node into the same
         // container (a cross-level edge would be rejected) — position becomes
         // container-relative and keeps clear of the label row.
         const fromNode = nodes.find((n) => n.id === pendingGhost.fromNodeId);
-        const container = fromNode?.parentNode
-            ? nodes.find((n) => n.id === fromNode.parentNode)
-            : undefined;
+        const container = loopContainerId
+            ? nodes.find((n) => n.id === loopContainerId)
+            : fromNode?.parentNode
+                ? nodes.find((n) => n.id === fromNode.parentNode)
+                : undefined;
         const position = container
             ? {
                 x: Math.max(GROUP_CHILD_MIN_X, pendingGhost.position.x - container.position.x),
@@ -215,7 +224,7 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         actions.addNodePlaced(
             descriptor,
             position,
-            { nodeId: pendingGhost.fromNodeId, branch: pendingGhost.fromBranch },
+            loopContainerId ? undefined : { nodeId: pendingGhost.fromNodeId, branch: pendingGhost.fromBranch },
             container?.id,
         );
         setPendingGhost(undefined);
@@ -225,6 +234,9 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     // edge); no containers inside a container (no nesting).
     const ghostFilter = useCallback((descriptor: INodeTypeDescriptor) => {
         if (descriptor.trigger) return false;
+        if (pendingGhost?.fromNodeId.startsWith(PLACEHOLDER_LOOP_START_PREFIX)) {
+            return descriptor.container !== true;
+        }
         const fromNode = nodes.find((n) => n.id === pendingGhost?.fromNodeId);
         if (fromNode?.parentNode && descriptor.container === true) return false;
         return true;

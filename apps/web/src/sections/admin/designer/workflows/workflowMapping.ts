@@ -19,9 +19,10 @@ export const WORKFLOW_GROUP_NODE_TYPE = 'workflowGroup';
 /** The ReactFlow edge type (renders via EdgeLine). */
 export const WORKFLOW_EDGE_TYPE = 'edgeLine';
 
-/** Initial canvas size of a freshly placed loop container. Persisted child
- *  positions grow the box on load (see containerDimensions); live resizing
- *  is not supported in v1. */
+/** Initial canvas size of a freshly placed loop container. Containers are
+ *  manually resizable (NodeResizer, size persisted on the workflow node);
+ *  persisted child positions keep growing the box on load
+ *  (see containerDimensions). */
 export const GROUP_DEFAULT_WIDTH = 480;
 export const GROUP_DEFAULT_HEIGHT = 280;
 
@@ -250,11 +251,16 @@ export function toReactFlow(
         }
         return rf;
     });
-    // Size every container to fit its persisted children.
+    // Size every container: the persisted (manually resized) size is the
+    // floor, children outside it still grow the box on load.
     for (const node of nodes) {
         if (node.type !== WORKFLOW_GROUP_NODE_TYPE) continue;
-        const { width, height } = containerDimensions(nodes.filter((n) => n.parentNode === node.id));
-        node.style = { width, height };
+        const source = configNodes.find((n) => n.id === node.id);
+        const fit = containerDimensions(nodes.filter((n) => n.parentNode === node.id));
+        node.style = {
+            width: Math.max(typeof source?.width === 'number' ? source.width : 0, fit.width),
+            height: Math.max(typeof source?.height === 'number' ? source.height : 0, fit.height),
+        };
     }
     const edges = (workflow.edges ?? []).map((edge) => rfEdge(edge.from, edge.fromBranch ?? DEFAULT_BRANCH, edge.to));
     return { nodes, edges };
@@ -295,6 +301,13 @@ export function fromReactFlow(
         if (Object.keys(node.data.config).length > 0) out.config = node.data.config;
         if (Object.keys(node.data.inputs).length > 0) out.inputs = node.data.inputs;
         if (node.parentNode !== undefined) out.parent = node.parentNode;
+        // Containers persist their canvas size (manually resizable).
+        if (node.type === WORKFLOW_GROUP_NODE_TYPE) {
+            const width = numericStyle(node.style?.width, GROUP_DEFAULT_WIDTH);
+            const height = numericStyle(node.style?.height, GROUP_DEFAULT_HEIGHT);
+            out.width = Math.round(width);
+            out.height = Math.round(height);
+        }
         return out;
     });
 
@@ -713,6 +726,8 @@ export const WORKFLOW_PLACEHOLDER_NODE_TYPE = 'workflowPlaceholder';
 
 export const PLACEHOLDER_TRIGGER_ID = 'placeholder:trigger';
 export const PLACEHOLDER_ACTION_ID = 'placeholder:action';
+export const PLACEHOLDER_LOOP_START_PREFIX = 'placeholder:loopstart:';
+export const PLACEHOLDER_LOOP_ADD_PREFIX = 'placeholder:loopadd:';
 
 /** dataTransfer MIME key carrying a node type id during palette drag & drop. */
 export const NODE_DRAG_MIME = 'application/x-herp-workflow-nodetype';
@@ -750,10 +765,10 @@ const PLACEHOLDER_GAP_X = 320;
  */
 export function derivePlaceholders(
     nodes: Node<WorkflowNodeData>[],
+    edges: Edge[] = [],
 ): { nodes: Node<WorkflowPlaceholderData>[]; edges: Edge[] } {
     const trigger = nodes.find((node) => node.data.descriptor.trigger === true);
     const hasAction = nodes.some((node) => node.data.descriptor.trigger !== true);
-    if (trigger && hasAction) return { nodes: [], edges: [] };
 
     const shared = {
         type: WORKFLOW_PLACEHOLDER_NODE_TYPE,
@@ -805,6 +820,70 @@ export function derivePlaceholders(
             // selected or deleted, only looked at.
             style: { opacity: 0.5, pointerEvents: 'none' },
         });
+    }
+
+    // Dashed hint edge between two overlay/real nodes (loop overlays).
+    const dashedEdge = (id: string, source: string, target: string): Edge => ({
+        id,
+        source,
+        target,
+        type: 'simplebezier',
+        animated: true,
+        deletable: false,
+        focusable: false,
+        style: { opacity: 0.5, pointerEvents: 'none' },
+    });
+
+    // Loop-start overlays: every container shows a fixed "per item /
+    // iteration" start chip — the visual counterpart of the engine's seeded
+    // virtual subgraph start — wired to its root children (no incoming
+    // sibling edge) with dashed edges. An empty container additionally gets
+    // a clickable "Add node" hint.
+    for (const group of nodes) {
+        if (group.type !== WORKFLOW_GROUP_NODE_TYPE) continue;
+        const height = numericStyle(group.style?.height, GROUP_DEFAULT_HEIGHT);
+        const startId = `${PLACEHOLDER_LOOP_START_PREFIX}${group.id}`;
+        const startPosition = { x: 12, y: Math.max(GROUP_CHILD_MIN_Y, Math.round(height / 2) - 24) };
+        placeholderNodes.push({
+            ...shared,
+            id: startId,
+            parentNode: group.id,
+            position: startPosition,
+            style: { width: 150 },
+            // Draggable connection source: pulling a connection from the
+            // start chip into empty container space arms the ghost picker
+            // (same flow as the root canvas).
+            connectable: true,
+            data: { kind: 'loopStart', containerId: group.id },
+        });
+        const children = nodes.filter((n) => n.parentNode === group.id && n.type !== WORKFLOW_PLACEHOLDER_NODE_TYPE);
+        const childIds = new Set(children.map((n) => n.id));
+        const roots = children.filter((n) => !edges.some((e) => e.target === n.id && childIds.has(e.source)));
+        for (const root of roots) {
+            // Rendered like a REAL edge (gradient EdgeLine, chip color →
+            // node color) — only non-interactive.
+            placeholderEdges.push({
+                id: `placeholder:loopstart-edge:${group.id}:${root.id}`,
+                source: startId,
+                sourceHandle: DEFAULT_BRANCH,
+                target: root.id,
+                type: WORKFLOW_EDGE_TYPE,
+                deletable: false,
+                focusable: false,
+                style: { pointerEvents: 'none' },
+            });
+        }
+        if (children.length === 0) {
+            const addId = `${PLACEHOLDER_LOOP_ADD_PREFIX}${group.id}`;
+            placeholderNodes.push({
+                ...shared,
+                id: addId,
+                parentNode: group.id,
+                position: { x: startPosition.x + 190, y: startPosition.y },
+                data: { kind: 'loopAdd', containerId: group.id },
+            });
+            placeholderEdges.push(dashedEdge(`placeholder:loopadd-edge:${group.id}`, startId, addId));
+        }
     }
     return { nodes: placeholderNodes, edges: placeholderEdges };
 }

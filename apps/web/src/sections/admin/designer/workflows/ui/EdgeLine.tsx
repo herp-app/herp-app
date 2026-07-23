@@ -29,8 +29,20 @@ export default function EdgeLine({
   const sourceNode = nodes.find(n => n.id === source);
   const targetNode = nodes.find(n => n.id === target);
 
-  const startColor = colorMapping(sourceNode?.data?.descriptor.group, theme);
-  const endColor = colorMapping(targetNode?.data?.descriptor.group, theme);
+  // Overlay nodes (loop-start chip) carry no descriptor — inherit the
+  // enclosing container's group so the gradient starts in its color.
+  type GroupName = Parameters<typeof colorMapping>[0];
+  const groupOf = (node?: typeof sourceNode): GroupName => {
+    const data = node?.data as { descriptor?: { group?: GroupName } } | undefined;
+    if (data?.descriptor?.group) return data.descriptor.group;
+    if (node?.parentNode) {
+      const parent = nodes.find(n => n.id === node.parentNode);
+      return (parent?.data as { descriptor?: { group?: GroupName } } | undefined)?.descriptor?.group;
+    }
+    return undefined;
+  };
+  const startColor = colorMapping(groupOf(sourceNode), theme);
+  const endColor = colorMapping(groupOf(targetNode), theme);
 
   const adjacent = targetX - sourceX;
   const opposite = targetY - sourceY;

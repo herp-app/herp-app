@@ -46,7 +46,9 @@ export interface WorkflowNodeData {
  *  "Add action") — render-time overlay only, never part of the designer
  *  store, history or the saved workflow. */
 export interface WorkflowPlaceholderData {
-    kind: 'trigger' | 'action';
+    kind: 'trigger' | 'action' | 'loopStart' | 'loopAdd';
+    /** Loop overlays: the container the placeholder belongs to. */
+    containerId?: string;
 }
 
 /** The `data` payload of the edge-drop ghost node (dropping a connection

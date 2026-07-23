@@ -27,6 +27,8 @@ import {
     pruneOrphanedNodeEdges,
     PLACEHOLDER_ACTION_ID,
     PLACEHOLDER_TRIGGER_ID,
+    PLACEHOLDER_LOOP_ADD_PREFIX,
+    PLACEHOLDER_LOOP_START_PREFIX,
     WORKFLOW_PLACEHOLDER_NODE_TYPE,
     derivePlaceholders,
     requirementErrors,
@@ -315,7 +317,11 @@ describe("loop containers", () => {
         const { nodes, edges } = toReactFlow(workflow, descriptorMap(ifDescriptor, forEachDescriptor));
         const roundTripped = fromReactFlow(nodes, edges, extractWorkflowMeta(workflow));
 
-        expect(roundTripped).toEqual(workflow);
+        // Containers additionally persist their canvas size (resizable).
+        expect(roundTripped).toEqual({
+            ...workflow,
+            nodes: workflow.nodes?.map((n) => (n.id === "f1" ? { ...n, width: 480, height: 280 } : n)),
+        });
         expect(roundTripped.nodes?.find((n) => n.id === "c1")?.parent).toBe("f1");
         // no ReactFlow internals leak into the config
         expect(roundTripped.nodes?.find((n) => n.id === "f1")).not.toHaveProperty("style");
@@ -690,6 +696,38 @@ describe("derivePlaceholders", () => {
         const { nodes, edges } = derivePlaceholders([action]);
         expect(nodes.map((n) => n.id)).toEqual([PLACEHOLDER_TRIGGER_ID]);
         expect(edges).toHaveLength(0);
+    });
+
+    it("gives every container a loop-start chip wired to its root children", () => {
+        const group = createNode("f1", forEachDescriptor, {}, { x: 100, y: 100 });
+        group.type = WORKFLOW_GROUP_NODE_TYPE;
+        const childA = { ...createNode("a", ifDescriptor, {}, { x: 40, y: 80 }), parentNode: "f1" };
+        const childB = { ...createNode("b", ifDescriptor, {}, { x: 260, y: 80 }), parentNode: "f1" };
+        const trigger = createNode("t", triggerDescriptor);
+        const { nodes, edges } = derivePlaceholders([trigger, group, childA, childB], [createEdge("a", "b")]);
+
+        const startId = `${PLACEHOLDER_LOOP_START_PREFIX}f1`;
+        const start = nodes.find((n) => n.id === startId);
+        expect(start?.parentNode).toBe("f1");
+        expect(start?.data.kind).toBe("loopStart");
+        // Only the root child (a) gets a dashed start edge — b has an
+        // incoming sibling edge. No add hint while children exist.
+        expect(edges.filter((e) => e.source === startId).map((e) => e.target)).toEqual(["a"]);
+        expect(nodes.some((n) => n.id.startsWith(PLACEHOLDER_LOOP_ADD_PREFIX))).toBe(false);
+    });
+
+    it("adds a clickable add-node hint inside an EMPTY container", () => {
+        const group = createNode("f1", forEachDescriptor, {}, { x: 100, y: 100 });
+        group.type = WORKFLOW_GROUP_NODE_TYPE;
+        const trigger = createNode("t", triggerDescriptor);
+        const { nodes, edges } = derivePlaceholders([trigger, group], []);
+
+        const addId = `${PLACEHOLDER_LOOP_ADD_PREFIX}f1`;
+        const add = nodes.find((n) => n.id === addId);
+        expect(add?.parentNode).toBe("f1");
+        expect(add?.data.kind).toBe("loopAdd");
+        expect(add?.data.containerId).toBe("f1");
+        expect(edges.some((e) => e.source === `${PLACEHOLDER_LOOP_START_PREFIX}f1` && e.target === addId)).toBe(true);
     });
 
     it("shows nothing once a trigger and an action exist", () => {
