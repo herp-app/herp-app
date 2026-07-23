@@ -1,6 +1,6 @@
 import type { FilterOperatorKey, IFilter, ISchema, IValues } from 'herp-types';
 import type { Node } from 'reactflow';
-import type { ConditionFieldOption } from '../workflowMapping';
+import type { ConditionFieldOption } from '../nodeOutputSchemas';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
 import { Typography } from '@mui/material';
@@ -11,7 +11,7 @@ import Form from '../../../../../components/forms/Form';
 import FilterWidget from '../../../../../components/filter/FilterWidget';
 import { FILTER_DEFAULT_FIELD_KEY } from '../../../../../components/filter/filterWidget/useFilterSchema';
 import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '../WorkflowDesignerContext';
-import { conditionFieldOptions } from '../workflowMapping';
+import { conditionFieldOptions } from '../nodeOutputSchemas';
 import useEntitySchemas from '../useEntitySchemas';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';

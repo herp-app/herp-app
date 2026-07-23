@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IFilter } from "herp-types";
-import type { ConditionFieldOption } from "../workflowMapping";
+import type { ConditionFieldOption } from "../nodeOutputSchemas";
 import { buildConditionsFilterSchema, conditionsToFilter, isLossyConditions } from "./WorkflowConditionsEditor";
 import { buildIFilterFromState, buildStateFromIFilter } from "../../../../../components/filter/filterWidget/filterWidgetConverter";
 import { FILTER_DEFAULT_FIELD_KEY } from "../../../../../components/filter/filterWidget/useFilterSchema";

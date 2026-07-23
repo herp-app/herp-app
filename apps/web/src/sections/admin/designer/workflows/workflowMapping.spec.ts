@@ -14,15 +14,12 @@ import {
     WORKFLOW_GROUP_NODE_TYPE,
     WORKFLOW_NODE_TYPE,
     branchesOf,
-    conditionFieldOptions,
     extractWorkflowMeta,
     findContainerDrop,
     fromReactFlow,
     isValidConnection,
     nextNodeId,
     nextNodePosition,
-    nodePublishedOutputFields,
-    nodePublishedOutputKeys,
     pruneCrossLevelEdges,
     pruneOrphanedNodeEdges,
     PLACEHOLDER_ACTION_ID,
@@ -42,6 +39,12 @@ import {
     elementFieldOf,
     nodeSummaryLines,
 } from "./workflowMapping";
+import {
+    conditionFieldOptions,
+    nodeOutputFields,
+    nodePublishedOutputFields,
+    nodePublishedOutputKeys,
+} from "./nodeOutputSchemas";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -1149,6 +1152,8 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
         };
         const node = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "orders" } });
         expect(nodePublishedOutputFields(node, nested)).toEqual([
+            // The record's own hid, typed for reference-input compatibility.
+            { key: "content._hid", fieldType: "hid" },
             { key: "content.address", fieldType: "document" },
             { key: "content.address.city", fieldType: "string" },
             // Reference stays a single hid-typed path (stored value IS a hid).
@@ -1159,6 +1164,7 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
     it("expands the bound entity's fields as typed content.<field> keys", () => {
         const node = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "orders" } });
         expect(nodePublishedOutputFields(node, entitySchemas)).toEqual([
+            { key: "content._hid", fieldType: "hid" },
             { key: "content.customer", fieldType: "string" },
             { key: "content.quantity", fieldType: "number" },
         ]);
@@ -1174,5 +1180,26 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
         expect(nodePublishedOutputFields(unbound, entitySchemas)).toEqual([{ key: "content", fieldType: "unknown" }]);
         const bound = createNode("n4", fetchDescriptor, { config: { bundle: "sales", entity: "orders" } });
         expect(nodePublishedOutputFields(bound)).toEqual([{ key: "content", fieldType: "unknown" }]);
+    });
+
+    it("expands create/update outputs the same way, with a typed record hid", () => {
+        for (const id of ["workflow/data/create", "workflow/data/update"]) {
+            const descriptor = createDescriptor({ id, outputSchema: fetchDescriptor.outputSchema });
+            const node = createNode("n5", descriptor, { config: { bundle: "sales", entity: "orders" } });
+            const fields = nodePublishedOutputFields(node, entitySchemas);
+            expect(fields).toEqual([
+                { key: "content._hid", fieldType: "hid" },
+                { key: "content.customer", fieldType: "string" },
+                { key: "content.quantity", fieldType: "number" },
+            ]);
+        }
+        // The synthetic hid carries the entity's content type, so it passes
+        // the picker's reference-compatibility gate for matching inputs.
+        const createNodeInstance = createNode("n5",
+            createDescriptor({ id: "workflow/data/create", outputSchema: fetchDescriptor.outputSchema }),
+            { config: { bundle: "sales", entity: "orders" } });
+        const nested = nodeOutputFields(createNodeInstance, { entitySchemas });
+        const content = nested.content as { fields?: Record<string, { fieldType?: string; idType?: string }> };
+        expect(content.fields?._hid).toMatchObject({ fieldType: "hid", idType: "Content__sales__orders" });
     });
 });

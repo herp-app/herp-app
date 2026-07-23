@@ -1,6 +1,6 @@
 import type { ISchema, IValues } from 'herp-types';
 import type { Node } from 'reactflow';
-import type { ConditionFieldOption } from '../workflowMapping';
+import type { ConditionFieldOption } from '../nodeOutputSchemas';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo } from 'react';
 import { Box, Button, IconButton, Typography } from '@mui/material';
@@ -9,7 +9,7 @@ import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '../WorkflowDesignerContext';
-import { conditionFieldOptions } from '../workflowMapping';
+import { conditionFieldOptions } from '../nodeOutputSchemas';
 import { WorkflowConditionsBuilder } from './WorkflowConditionsEditor';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';

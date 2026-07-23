@@ -2,7 +2,6 @@ import type { IField, IFieldDocument, ISchema, IValues } from 'herp-types';
 import type { Node } from 'reactflow';
 import type { WorkflowNodeData } from './workflowTypes';
 import { useEffect, useMemo } from 'react';
-import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import { usePublishContext } from '../../../../app/dataContext/usePublishContext';
 import {
     useWorkflowEdges,
@@ -11,20 +10,15 @@ import {
     useWorkflowSelectedNodeId,
 } from './WorkflowDesignerContext';
 import {
-    ASK_USER_NODE_TYPE_ID,
-    FETCH_LIST_NODE_TYPE_ID,
-    FETCH_NODE_TYPE_ID,
     FOREACH_NODE_TYPE_ID,
-    contentReferenceBinding,
     elementFieldOf,
-    entityBindingOf,
     fieldAtContextPath,
-    nodePublishedOutputKeys,
     parseSingleContextExpression,
     upstreamNodeIdsScoped,
     upstreamVariablesKeys,
 } from './workflowMapping';
-import useEntitySchemas, { entitySchemaKey, type EntitySchemaMap } from './useEntitySchemas';
+import { nodeOutputFields, type IOutputResolverHelpers } from './nodeOutputSchemas';
+import useEntitySchemas from './useEntitySchemas';
 import {
     workflowInfoContext,
     workflowLoopContext,
@@ -59,130 +53,6 @@ function loopField(name: string, fieldType: string, label: string): IField {
         label,
         optional: true,
     };
-}
-
-/** Everything an output-schema resolver may consult at design time. */
-interface IOutputResolverHelpers {
-    /** Entity field schemas by "bundle/entity" (react-query fed). */
-    entitySchemas: EntitySchemaMap;
-}
-
-/** Document field wrapping a sub-schema under a node's output key. */
-function documentField(nodeId: string, name: string, label: string, fields: ISchema): IFieldDocument {
-    return {
-        _hid: `workflowDesignerContext.nodes.${nodeId}.${name}`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'document',
-        name,
-        label,
-        optional: true,
-        fields,
-    };
-}
-
-/** Reference fields gain the referenced entity's schema as embedded
- *  `fields` while the fetch node's populateLevel allows — mirrors the
- *  runtime populate, so the pill picker can path into referenced records. */
-function expandReferences(fields: ISchema, helpers: IOutputResolverHelpers, referenceDepth: number): ISchema {
-    if (referenceDepth <= 0) return fields;
-    const out: ISchema = {};
-    for (const [key, field] of Object.entries(fields)) {
-        if (!field || typeof field !== 'object') continue;
-        const sub = (field as IField & { fields?: ISchema }).fields;
-        if ((field.fieldType === 'document' || field.fieldType === 'block') && sub && typeof sub === 'object') {
-            out[key] = { ...field, fields: expandReferences(sub, helpers, referenceDepth) } as IField;
-            continue;
-        }
-        if (field.fieldType === 'reference') {
-            const target = contentReferenceBinding(field);
-            const schema = target ? helpers.entitySchemas[entitySchemaKey(target)] : undefined;
-            if (schema) {
-                out[key] = { ...field, fields: expandReferences(schema, helpers, referenceDepth - 1) } as unknown as IField;
-                continue;
-            }
-        }
-        out[key] = field;
-    }
-    return out;
-}
-
-/** The bound entity's field schema of a fetch-style node — with references
- *  expanded to the node's populateLevel — undefined until both the binding
- *  and the fetched schema are available. */
-function boundEntityFields(node: Node<WorkflowNodeData>, helpers: IOutputResolverHelpers): ISchema | undefined {
-    const binding = entityBindingOf(node);
-    const fields = binding ? helpers.entitySchemas[entitySchemaKey(binding)] : undefined;
-    if (!fields || Object.keys(fields).length === 0) return undefined;
-    const populateLevel = (node.data.config as { populateLevel?: unknown }).populateLevel;
-    const referenceDepth = typeof populateLevel === 'number' && populateLevel > 0 ? populateLevel : 0;
-    return referenceDepth > 0 ? expandReferences(fields, helpers, referenceDepth) : fields;
-}
-
-/**
- * Design-time output-schema resolvers by node type: each returns the fields
- * to merge OVER the descriptor's declared output schema (undefined = nothing
- * derivable, declared schema stands). THE extension point for nodes whose
- * real output shape depends on their configuration — new node types register
- * an entry instead of growing an if-cascade.
- */
-const NODE_OUTPUT_RESOLVERS: Record<string, (node: Node<WorkflowNodeData>, helpers: IOutputResolverHelpers) => ISchema | undefined> = {
-    // Fetch: `content` carries the bound entity's fields.
-    [FETCH_NODE_TYPE_ID]: (node, helpers) => {
-        const fields = boundEntityFields(node, helpers);
-        return fields ? { content: documentField(node.id, 'content', 'Content', fields) } : undefined;
-    },
-    // Fetch list: `items` becomes a list of entity documents.
-    [FETCH_LIST_NODE_TYPE_ID]: (node, helpers) => {
-        const fields = boundEntityFields(node, helpers);
-        if (!fields) return undefined;
-        const items: IField = {
-            _hid: `workflowDesignerContext.nodes.${node.id}.items`,
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'multiple',
-            name: 'items',
-            label: 'Items',
-            optional: true,
-            items: documentField(node.id, 'item', 'Item', fields) as IField,
-        } as IField;
-        return { items };
-    },
-    // Ask user: `values` carries the inline form's structure.
-    [ASK_USER_NODE_TYPE_ID]: (node) => {
-        const parsed = parseWorkflowUserForm(node.data.config.formSchema);
-        const formFields = parsed ? workflowUserFormSchema(parsed) : {};
-        if (Object.keys(formFields).length === 0) return undefined;
-        return { values: documentField(node.id, 'values', 'Submitted values', formFields) };
-    },
-};
-
-/** Output fields a node publishes under `nodes.<id>`: the descriptor's
- *  declared output schema, refined by the node type's output resolver
- *  (entity/form-derived shapes); freeform nodes without a declared schema
- *  (Value/Debug/Variables) republish their resolved inputs 1:1 as outputs
- *  at runtime — mirror the design-time input keys as `unknown` fields so
- *  downstream pills can pick them (keys via the shared
- *  nodePublishedOutputKeys, also used by the conditions path options). */
-function nodeOutputFields(node: Node<WorkflowNodeData>, helpers: IOutputResolverHelpers): ISchema {
-    const declared = node.data.descriptor.outputSchema;
-    if (declared && Object.keys(declared).length > 0) {
-        const resolved = NODE_OUTPUT_RESOLVERS[node.data.descriptor.id]?.(node, helpers);
-        return resolved ? { ...declared, ...resolved } : declared;
-    }
-    const fields: ISchema = {};
-    for (const key of nodePublishedOutputKeys(node)) {
-        fields[key] = {
-            _hid: `workflowDesignerContext.nodes.${node.id}.${key}`,
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'unknown',
-            name: key,
-            label: key,
-            optional: true,
-        };
-    }
-    return fields;
 }
 
 /** `nodes` schema: one document field per UPSTREAM node of the selected

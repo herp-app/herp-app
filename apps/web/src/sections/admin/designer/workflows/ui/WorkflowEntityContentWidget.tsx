@@ -10,6 +10,7 @@ import HtmlComment from '../../../../../utils/HtmlComment';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 import { useNodeEdit } from './NodeEditContext';
+import { CREATE_DATA_NODE_TYPE_ID, UPDATE_DATA_NODE_TYPE_ID } from '../workflowMapping';
 
 /**
  * Entity content editor for the `content` input of the Create-Data and
@@ -31,11 +32,10 @@ import { useNodeEdit } from './NodeEditContext';
  * plain object (e.g. one whole-object expression string).
  */
 
-export const CREATE_DATA_NODE_TYPE = 'workflow/data/create';
-export const UPDATE_DATA_NODE_TYPE = 'workflow/data/update';
+
 
 /** Node types whose `content` input renders through this widget. */
-export const ENTITY_CONTENT_NODE_TYPES: readonly string[] = [CREATE_DATA_NODE_TYPE, UPDATE_DATA_NODE_TYPE];
+export const ENTITY_CONTENT_NODE_TYPES: readonly string[] = [CREATE_DATA_NODE_TYPE_ID, UPDATE_DATA_NODE_TYPE_ID];
 
 export type ContentEditMode = 'create' | 'update';
 
@@ -170,9 +170,9 @@ function WorkflowEntityContentWidget(props: IFieldsInputWidgetProps<unknown>) {
     const restoreVersion = useWorkflowRestoreVersion();
     const [addFieldInput, setAddFieldInput] = useState('');
 
-    const mode: ContentEditMode | undefined = nodeEdit?.nodeTypeId === CREATE_DATA_NODE_TYPE
+    const mode: ContentEditMode | undefined = nodeEdit?.nodeTypeId === CREATE_DATA_NODE_TYPE_ID
         ? 'create'
-        : nodeEdit?.nodeTypeId === UPDATE_DATA_NODE_TYPE
+        : nodeEdit?.nodeTypeId === UPDATE_DATA_NODE_TYPE_ID
             ? 'update'
             : undefined;
     const bundleName = staticBindingName(nodeEdit?.config.bundle);

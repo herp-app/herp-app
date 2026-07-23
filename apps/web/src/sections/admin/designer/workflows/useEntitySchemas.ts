@@ -5,11 +5,21 @@ import { useMemo, useRef } from 'react';
 import { isEqual } from 'lodash';
 import { useQueries } from '@tanstack/react-query';
 import {
+    CREATE_DATA_NODE_TYPE_ID,
     FETCH_LIST_NODE_TYPE_ID,
     FETCH_NODE_TYPE_ID,
+    UPDATE_DATA_NODE_TYPE_ID,
     contentReferenceBinding,
     entityBindingOf,
 } from './workflowMapping';
+
+/** Node types whose entity binding drives a schema expansion. */
+const ENTITY_BOUND_NODE_TYPES = new Set([
+    FETCH_NODE_TYPE_ID,
+    FETCH_LIST_NODE_TYPE_ID,
+    CREATE_DATA_NODE_TYPE_ID,
+    UPDATE_DATA_NODE_TYPE_ID,
+]);
 
 /** Entity field schemas by "bundle/entity" — feeds the design-time schema
  *  expansions (pill picker, condition path options). */
@@ -20,7 +30,8 @@ export function entitySchemaKey(binding: { bundle: string; entity: string }): st
 }
 
 /**
- * Entity schemas of the fetch nodes' bundle/entity bindings — fetched once
+ * Entity schemas of the entity-bound nodes' (fetch/create/update)
+ * bundle/entity bindings — fetched once
  * per distinct binding (react-query cached, `/entities/<bundle>/<name>`).
  * Deep-equal stabilized: useQueries returns a fresh array every render;
  * without the ref the derived schema objects would change identity each
@@ -37,8 +48,7 @@ export default function useEntitySchemas(nodes: Node<WorkflowNodeData>[]): Entit
     const bindings = useMemo(() => {
         const seen = new Map<string, { bundle: string; entity: string }>();
         for (const node of nodes) {
-            const id = node.data.descriptor.id;
-            if (id !== FETCH_NODE_TYPE_ID && id !== FETCH_LIST_NODE_TYPE_ID) continue;
+            if (!ENTITY_BOUND_NODE_TYPES.has(node.data.descriptor.id)) continue;
             const binding = entityBindingOf(node);
             if (binding) seen.set(entitySchemaKey(binding), binding);
         }

@@ -56,6 +56,21 @@ export const FETCH_NODE_TYPE_ID = 'workflow/data/fetch';
 
 export const FETCH_LIST_NODE_TYPE_ID = 'workflow/data/fetchList';
 
+export const CREATE_DATA_NODE_TYPE_ID = 'workflow/data/create';
+
+export const UPDATE_DATA_NODE_TYPE_ID = 'workflow/data/update';
+
+/** The bundle/entity a `Content__<bundle>__<entity>` reference field points
+ *  at — the key into the entity-schema map. Undefined for non-content
+ *  references (config types etc.). */
+export function contentReferenceBinding(field: IField): { bundle: string; entity: string } | undefined {
+    const type = (field as IField & { reference?: { type?: string } }).reference?.type;
+    if (typeof type !== 'string') return undefined;
+    const parts = type.split('__');
+    if (parts.length !== 3 || parts[0] !== 'Content') return undefined;
+    return { bundle: parts[1], entity: parts[2] };
+}
+
 /**
  * A stored input value that is EXACTLY one `{{context(...)}}` pill: its
  * context key and path. Mixed templates ("x {{...}} y") or computed
@@ -518,150 +533,6 @@ export function upstreamNodeIdsScoped(
     return result;
 }
 
-// ── Condition field-path options ─────────────────────────────────────
-
-/**
- * One grouped option of the conditions builder's field autocomplete: a
- * context path in dot notation — exactly the mingo field key the engine
- * evaluates against the job context root.
- */
-export interface ConditionFieldOption {
-    /** Context path, e.g. `trigger.content.amount` or `nodes.n2.total`. */
-    path: string;
-    /** Display label — the path itself, so choosing an option shows exactly
-     *  the key that gets saved. */
-    label: string;
-    /** Grouping header: the context root (`trigger`, `nodes`, `vars`,
-     *  `workflow`, `loop`, `currentUser`). */
-    group: string;
-    /** herp fieldType of the value at this path where one is KNOWN — the
-     *  descriptors' declared output schemas, `loop.index` (number) and the
-     *  static `workflow.*` meta (string). Drives the typed operator list and
-     *  value editor of the conditions builder; absent (vars, currentUser,
-     *  freeform-mirrored keys, `loop.item`) = unknown shape → the builder's
-     *  generic treatment. */
-    fieldType?: string;
-}
-
-/** One published output key of a node with its declared fieldType — absent
- *  for freeform-mirrored input keys (their value shape is up to the author). */
-export interface PublishedOutputField {
-    key: string;
-    fieldType?: string;
-}
-
-/** The bundle/entity a `Content__<bundle>__<entity>` reference field points
- *  at — the key into the entity-schema map. Undefined for non-content
- *  references (config types etc.). */
-export function contentReferenceBinding(field: IField): { bundle: string; entity: string } | undefined {
-    const type = (field as IField & { reference?: { type?: string } }).reference?.type;
-    if (typeof type !== 'string') return undefined;
-    const parts = type.split('__');
-    if (parts.length !== 3 || parts[0] !== 'Content') return undefined;
-    return { bundle: parts[1], entity: parts[2] };
-}
-
-interface IFlattenOptions {
-    /** Entity field schemas by "bundle/entity" — enables descending into
-     *  reference fields. */
-    entitySchemas?: Record<string, ISchema>;
-    /** How many REFERENCE hops may be descended (the fetch node's
-     *  populateLevel): without runtime populate the stored value is a hid
-     *  and deeper paths would never match. */
-    referenceDepth?: number;
-}
-
-/** Depth-first `prefix.<key>` paths of a schema, descending into DOCUMENT
- *  fields up to `depth` levels (the whole nested shape, not just level 1)
- *  and — while `referenceDepth` allows — into the schemas of referenced
- *  entities (mirrors the runtime populate). */
-function flattenFieldPaths(
-    schema: ISchema,
-    prefix: string,
-    depth: number,
-    out: PublishedOutputField[],
-    options: IFlattenOptions = {},
-): void {
-    for (const [key, field] of Object.entries(schema)) {
-        if (!field || typeof field !== 'object' || typeof field.fieldType !== 'string') continue;
-        const path = `${prefix}.${key}`;
-        out.push({ key: path, fieldType: field.fieldType });
-        if (depth <= 1) continue;
-        const sub = (field as IField & { fields?: ISchema }).fields;
-        // Blocks carry their variants in `fields` like documents — the
-        // runtime value nests the SET variant under its key, so paths into
-        // every variant are offered.
-        if ((field.fieldType === 'document' || field.fieldType === 'block') && sub && typeof sub === 'object') {
-            flattenFieldPaths(sub, path, depth - 1, out, options);
-            continue;
-        }
-        if (field.fieldType === 'reference' && (options.referenceDepth ?? 0) > 0 && options.entitySchemas) {
-            const binding = contentReferenceBinding(field);
-            const target = binding ? options.entitySchemas[`${binding.bundle}/${binding.entity}`] : undefined;
-            if (target) {
-                flattenFieldPaths(target, path, depth - 1, out, {
-                    ...options,
-                    referenceDepth: (options.referenceDepth ?? 0) - 1,
-                });
-            }
-        }
-    }
-}
-
-/** Key + declared-type pairs a node publishes to `nodes.<id>` at runtime:
- *  its declared output schema when present; freeform nodes without one
- *  (Value/Debug/Variables) republish their resolved inputs 1:1 — mirror the
- *  design-time input keys untyped. Field-level twin of
- *  WorkflowContextPublisher's `nodes` schema publishing. */
-export function nodePublishedOutputFields(
-    node: Pick<Node<WorkflowNodeData>, 'data'>,
-    /** Entity field schemas by "bundle/entity" (see useEntitySchemas) —
-     *  expands fetch outputs into typed `content.<field>` keys. */
-    entitySchemas?: Record<string, ISchema>,
-): PublishedOutputField[] {
-    // Fetch nodes: expand the bound entity's fields as typed
-    // `content.<field>` keys — a condition on `nodes.x.content` alone is
-    // useless, the record's fields are what one filters on. Lists keep
-    // their declared shape (`items`/`length`) — per-element paths make no
-    // sense in a condition.
-    if (node.data.descriptor.id === FETCH_NODE_TYPE_ID && entitySchemas) {
-        const binding = entityBindingOf(node);
-        const fields = binding ? entitySchemas[`${binding.bundle}/${binding.entity}`] : undefined;
-        if (fields && Object.keys(fields).length > 0) {
-            const populateLevel = (node.data.config as { populateLevel?: unknown }).populateLevel;
-            const referenceDepth = typeof populateLevel === 'number' && populateLevel > 0 ? populateLevel : 0;
-            const expanded: PublishedOutputField[] = [];
-            flattenFieldPaths(fields, 'content', 4 + referenceDepth, expanded, { entitySchemas, referenceDepth });
-            return expanded;
-        }
-    }
-    // Ask-user nodes publish the submitted form values — expand the inline
-    // form's fields as typed `values.<name>` keys so downstream pills and
-    // condition paths see the form structure instead of one opaque blob.
-    if (node.data.descriptor.id === ASK_USER_NODE_TYPE_ID) {
-        const parsed = parseWorkflowUserForm(node.data.config.formSchema);
-        const formFields = parsed ? workflowUserFormSchema(parsed) : {};
-        const expanded: PublishedOutputField[] = [];
-        flattenFieldPaths(formFields, 'values', 3, expanded);
-        if (expanded.length > 0) {
-            return [...expanded, { key: 'taskHid', fieldType: 'string' }];
-        }
-        // Empty/unreadable form: fall through to the declared schema.
-    }
-    const declared = node.data.descriptor.outputSchema;
-    if (declared && Object.keys(declared).length > 0) {
-        return Object.entries(declared).map(([key, field]) => ({ key, fieldType: field.fieldType }));
-    }
-    if (!node.data.descriptor.freeformInputs) return [];
-    return Object.keys(node.data.inputs).map((key) => ({ key }));
-}
-
-/** The keys a node publishes to `nodes.<id>` at runtime — key-level view of
- *  nodePublishedOutputFields (shared with the context publisher). */
-export function nodePublishedOutputKeys(node: Pick<Node<WorkflowNodeData>, 'data'>): string[] {
-    return nodePublishedOutputFields(node).map((field) => field.key);
-}
-
 /** Union of the input keys of all UPSTREAM Variables nodes — the `vars.*`
  *  keys readable at a node (first assignment wins; key-level twin of
  *  WorkflowContextPublisher's `vars` schema publishing). */
@@ -678,75 +549,6 @@ export function upstreamVariablesKeys(
         }
     }
     return keys;
-}
-
-/** Static `workflow.*` job-meta paths (what the runtime job context seeds). */
-const WORKFLOW_META_PATHS = ['name', 'label', 'hid', 'startedAt'] as const;
-
-/** Convenience `currentUser.*` subpaths — the group accepts ANY subpath (the
- *  builder's field side is freeSolo), these are just the common offers. */
-const CURRENT_USER_PATHS = ['_hid', 'username', 'email', 'realName'] as const;
-
-/**
- * Grouped context-path options for a node's conditions builder — everything
- * the engine's evaluation snapshot exposes for THIS node at runtime:
- * `trigger.*` from the trigger node's output schema, `nodes.<id>.*` for
- * UPSTREAM nodes only (loop-scope aware via upstreamNodeIdsScoped),
- * `vars.*` from upstream Variables nodes, the static `workflow.*` job meta,
- * `loop.*` while the node lives inside a container, and `currentUser` with
- * free subpaths. The options are offers, not a whitelist — the builder's
- * field side stays freeSolo (arbitrary paths and `{{…}}` computed keys).
- */
-export function conditionFieldOptions(
-    nodeId: string,
-    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>>,
-    edges: Array<Pick<Edge, 'source' | 'target'>>,
-    /** Entity field schemas by "bundle/entity" (see useEntitySchemas). */
-    entitySchemas?: Record<string, ISchema>,
-): ConditionFieldOption[] {
-    const option = (group: string, path: string, fieldType?: string): ConditionFieldOption =>
-        ({ path, label: path, group, ...(fieldType !== undefined ? { fieldType } : {}) });
-    const options: ConditionFieldOption[] = [];
-
-    const trigger = nodes.find((node) => node.data.descriptor.trigger);
-    for (const [key, field] of Object.entries(trigger?.data.descriptor.outputSchema ?? {})) {
-        options.push(option('trigger', `trigger.${key}`, field.fieldType));
-    }
-
-    // Container-aware: a loop child sees its sibling predecessors plus
-    // everything upstream of the container (= its runtime child scope).
-    const upstream = upstreamNodeIdsScoped(nodeId, nodes, edges);
-    for (const node of nodes) {
-        if (!upstream.has(node.id)) continue;
-        for (const { key, fieldType } of nodePublishedOutputFields(node, entitySchemas)) {
-            options.push(option('nodes', `nodes.${node.id}.${key}`, fieldType));
-        }
-    }
-
-    // Variable value shapes are up to the author — untyped on purpose.
-    for (const key of upstreamVariablesKeys(nodes, upstream)) {
-        options.push(option('vars', `vars.${key}`));
-    }
-
-    for (const key of WORKFLOW_META_PATHS) {
-        options.push(option('workflow', `workflow.${key}`, 'string'));
-    }
-
-    // Loop scope: exists at runtime exactly while the node is a container
-    // child; `item` only inside a ForEach (its shape is collection-defined).
-    const self = nodes.find((node) => node.id === nodeId);
-    const parent = self?.parentNode ? nodes.find((node) => node.id === self.parentNode) : undefined;
-    if (parent) {
-        if (parent.data.descriptor.id === FOREACH_NODE_TYPE_ID) options.push(option('loop', 'loop.item'));
-        options.push(option('loop', 'loop.index', 'number'));
-    }
-
-    options.push(option('currentUser', 'currentUser'));
-    for (const key of CURRENT_USER_PATHS) {
-        options.push(option('currentUser', `currentUser.${key}`));
-    }
-
-    return options;
 }
 
 // ── Drop into a container ────────────────────────────────────────────
