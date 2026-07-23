@@ -109,6 +109,32 @@ export function elementFieldOf(source: IField | undefined): IField | undefined {
 }
 
 /**
+ * Resolve a descriptor's canvas summary templates against the LIVE node
+ * values. Tokens: `{config.<key>}` / `{inputs.<key>}`. Rules per line:
+ *   - every token empty/absent → line dropped,
+ *   - expression values (`{{...}}`) render as `…` (dynamic),
+ *   - non-primitive values render as `…` too (objects have no short form).
+ */
+export function nodeSummaryLines(node: Pick<Node<WorkflowNodeData>, 'data'>): string[] {
+    const templates = node.data.descriptor.summary ?? [];
+    const lines: string[] = [];
+    for (const template of templates) {
+        let hasValue = false;
+        const line = template.replace(/\{(config|inputs)\.([^}]+)\}/g, (_all: string, area: string, key: string) => {
+            const source = area === 'config' ? node.data.config : node.data.inputs;
+            const value = (source as Record<string, unknown>)[key];
+            if (value === undefined || value === null || value === '') return '';
+            hasValue = true;
+            if (typeof value === 'string') return value.includes('{{') ? '…' : value;
+            if (typeof value === 'number' || typeof value === 'boolean') return String(value);
+            return '…';
+        });
+        if (hasValue) lines.push(line.trim());
+    }
+    return lines;
+}
+
+/**
  * The plain-name entity binding of a node's config (`bundle` + `entity`),
  * undefined when either is absent or an expression — only design-time
  * checkable bindings can drive schema lookups (pill picker expansion).
@@ -228,6 +254,7 @@ export function toReactFlow(
             inputs: node.inputs ?? {},
         };
         if (node.label !== undefined) data.label = node.label;
+        if (node.comment !== undefined) data.comment = node.comment;
         const errors: string[] = [];
         if (!descriptor) {
             data.touched = true;
@@ -298,6 +325,9 @@ export function fromReactFlow(
             },
         };
         if (node.data.label !== undefined) out.label = node.data.label;
+        if (typeof node.data.comment === 'string' && node.data.comment.trim().length > 0) {
+            out.comment = node.data.comment;
+        }
         if (Object.keys(node.data.config).length > 0) out.config = node.data.config;
         if (Object.keys(node.data.inputs).length > 0) out.inputs = node.data.inputs;
         if (node.parentNode !== undefined) out.parent = node.parentNode;

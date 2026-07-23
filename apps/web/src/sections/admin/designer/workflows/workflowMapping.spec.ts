@@ -40,6 +40,7 @@ import {
     parseSingleContextExpression,
     fieldAtContextPath,
     elementFieldOf,
+    nodeSummaryLines,
 } from "./workflowMapping";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -1052,5 +1053,35 @@ describe("fieldAtContextPath / elementFieldOf", () => {
         expect(Object.keys((element as IField & { fields: ISchema }).fields)).toEqual(["label"]);
         expect(elementFieldOf(label)).toBeUndefined();
         expect(elementFieldOf(undefined)).toBeUndefined();
+    });
+});
+
+describe("nodeSummaryLines", () => {
+    const descriptor = createDescriptor({
+        id: "workflow/data/fetch",
+        summary: ["{config.bundle}/{config.entity}", "key: {config.key}", "{inputs.seconds}s"],
+    });
+
+    it("resolves config and input tokens against the live node values", () => {
+        const node = createNode("n1", descriptor, {
+            config: { bundle: "sales", entity: "orders", key: "" },
+            inputs: { seconds: 10 },
+        });
+        expect(nodeSummaryLines(node)).toEqual(["sales/orders", "10s"]);
+    });
+
+    it("drops lines whose tokens are all empty and shows expressions as …", () => {
+        const node = createNode("n1", descriptor, {
+            config: { bundle: "sales" },
+            inputs: { seconds: "{{context(vars:delay)}}" },
+        });
+        expect(nodeSummaryLines(node)).toEqual(["sales/", "…s"]);
+        const empty = createNode("n2", descriptor, {});
+        expect(nodeSummaryLines(empty)).toEqual([]);
+    });
+
+    it("returns nothing without summary templates", () => {
+        const node = createNode("n1", createDescriptor({}), { config: { bundle: "x" } });
+        expect(nodeSummaryLines(node)).toEqual([]);
     });
 });

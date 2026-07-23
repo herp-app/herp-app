@@ -36,6 +36,8 @@ export interface WorkflowNodeData {
     inputs: Record<string, unknown>;
     /** Node instance label override; falls back to `descriptor.label`. */
     label?: string;
+    /** Author note shown on the canvas node — the "why" of this node. */
+    comment?: string;
     /** Set once the node was deselected — gates validation-error display. */
     touched?: boolean;
     /** Validation problems (schema violations, unknown node type, …). */

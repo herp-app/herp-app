@@ -51,6 +51,8 @@ export class AskUserInputNode extends WorkflowNodeType {
         icon: "assignment_ind",
     };
 
+    public override readonly summary = ["{inputs.title}"];
+
     public override readonly configurationSchema = {
         formSchema: field("formSchema", "schema", "Form schema", {
             description: "Field definitions of the form the assignee fills in",

@@ -25,6 +25,8 @@ export class LogMessageNode extends WorkflowNodeType {
         icon: "article",
     };
 
+    public override readonly summary = ["{inputs.message}"];
+
     public override readonly configurationSchema = {
         level: field("level", "enumeration", "Level", {
             optional: true,

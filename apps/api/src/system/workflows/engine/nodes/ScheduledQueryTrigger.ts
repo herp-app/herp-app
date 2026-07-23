@@ -48,6 +48,8 @@ export class ScheduledQueryTrigger extends WorkflowTriggerNodeType {
      *  itself additionally needs the read identity (Provider layer). */
     public override readonly requires = ["workflow.runAs"];
 
+    public override readonly summary = ["{config.schedule}", "{config.bundle}/{config.entity}"];
+
     public override readonly configurationSchema = {
         schedule: field("schedule", "string", "Schedule", {
             description: "Cron expression, e.g. \"0 7 * * *\"",

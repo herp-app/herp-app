@@ -30,6 +30,8 @@ export class FetchListNode extends WorkflowNodeType {
         icon: "downloading",
     };
 
+    public override readonly summary = ["{config.bundle}/{config.entity}"];
+
     public override readonly configurationSchema = {
         bundle: bundleBindingField(),
         entity: entityBindingField(),

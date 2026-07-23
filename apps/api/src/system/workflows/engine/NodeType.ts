@@ -125,6 +125,12 @@ export abstract class WorkflowNodeType {
      *  the runtime keeps enforcing its own guards. */
     public readonly requires: string[] = [];
 
+    /** Canvas config summary: template lines with `{config.<key>}` /
+     *  `{inputs.<key>}` tokens the designer resolves against the LIVE node
+     *  values (e.g. "{config.bundle}/{config.entity}"). Lines whose tokens
+     *  are all empty are dropped by the designer. */
+    public readonly summary?: string[];
+
     public abstract execute(args: INodeExecuteArgs): Promise<INodeOutcome>;
 
     /** Undo this node's effect. Called by the engine on a failed job for
@@ -146,6 +152,7 @@ export abstract class WorkflowNodeType {
             compensable: this.compensable,
             container: this.container,
             requires: this.requires,
+            summary: this.summary,
             configurationSchema: this.configurationSchema,
             inputSchema: this.inputSchema,
             outputSchema: this.outputSchema,

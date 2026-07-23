@@ -3,11 +3,11 @@ import type { IDataInputScope, IFieldKeyValue, ISchema, IValues } from 'herp-typ
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo } from 'react';
-import { Button, Typography } from '@mui/material';
+import { Button, TextField, Typography } from '@mui/material';
 import LogoutIcon from '@mui/icons-material/Logout';
 import Form from '../../../../../components/forms/Form';
 import LayoutFieldset from '../../../../../components/layout/components/LayoutFieldset';
-import T from '../../../../../components/translation/Translation';
+import T, { useT } from '../../../../../components/translation/Translation';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 import { IF_NODE_TYPE_ID, SWITCH_NODE_TYPE_ID, WHILE_NODE_TYPE_ID } from '../workflowMapping';
@@ -106,7 +106,8 @@ type WorkflowSidebarNodeEditProps = {
 
 export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditProps) {
     const { node } = props;
-    const { setNodeConfig, setNodeInputs, reparentNode } = useWorkflowDesignerActions();
+    const { setNodeConfig, setNodeInputs, setNodeAnnotations, reparentNode } = useWorkflowDesignerActions();
+    const t = useT();
     const nodes = useWorkflowNodes();
     // Undo/redo replaces node.data wholesale — bump the forms' resetSignal
     // so the mounted field atoms re-seed with the restored values instead
@@ -187,6 +188,31 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
     return <ConfigContext provides={workflowNodeEditContracts}>
         <Typography variant="h4"><T>{node.data.label ?? descriptor.label}</T></Typography>
+
+        {/* Instance label (falls back to the node type's) + author note
+            shown on the canvas — the "why" of this node. */}
+        <TextField
+            key={`label-${node.id}`}
+            size="small"
+            fullWidth
+            label={t('Label')}
+            placeholder={descriptor.label}
+            defaultValue={node.data.label ?? ''}
+            onChange={(event) => setNodeAnnotations(node.id, { label: event.target.value })}
+            sx={{ mt: 1 }}
+        />
+        <TextField
+            key={`comment-${node.id}`}
+            size="small"
+            fullWidth
+            multiline
+            maxRows={3}
+            label={t('Comment')}
+            placeholder={t('Why does this node exist?')}
+            defaultValue={node.data.comment ?? ''}
+            onChange={(event) => setNodeAnnotations(node.id, { comment: event.target.value })}
+            sx={{ my: 1 }}
+        />
 
         {node.parentNode && (
             <Button

@@ -87,6 +87,11 @@ export default function WorkflowGroupNode({ id, data, selected }: NodeProps<Work
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 1 }}>
                     <Icon fontSize="small">{descriptor.icon ?? 'repeat'}</Icon>
                     <Typography variant="subtitle2">{data.label ?? descriptor.label}</Typography>
+                    {data.comment && (
+                        <Typography variant="caption" sx={{ fontStyle: 'italic', opacity: 0.85 }} noWrap>
+                            {data.comment}
+                        </Typography>
+                    )}
                     {traceInfo?.iterations !== undefined && (
                         <Chip size="small" variant="outlined" label={`${traceInfo.iterations} iterations`} />
                     )}

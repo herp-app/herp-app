@@ -16,6 +16,8 @@ export class DelayNode extends WorkflowNodeType {
         icon: "hourglass_empty",
     };
 
+    public override readonly summary = ["{inputs.seconds}s"];
+
     public override readonly inputSchema = {
         seconds: field("seconds", "number", "Seconds", {
             description: "How long to pause; expressions allowed",

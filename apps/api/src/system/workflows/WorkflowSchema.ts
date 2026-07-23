@@ -145,6 +145,11 @@ export default class WorkflowSchema extends Schema {
                     id: { type: "field", bundle: BUNDLE, fieldType: "string", name: "id", label: "Id" },
                     nodeType: { type: "field", bundle: BUNDLE, fieldType: "string", name: "nodeType", label: "Node type" },
                     label: { type: "field", bundle: BUNDLE, fieldType: "string", name: "label", label: "Label", optional: true },
+                    comment: {
+                        type: "field", bundle: BUNDLE, fieldType: "string", name: "comment", label: "Comment",
+                        description: "Author note shown on the canvas node — the \"why\" of this node",
+                        optional: true,
+                    },
                     position: {
                         type: "field", bundle: BUNDLE, fieldType: "document", name: "position", label: "Position", optional: true,
                         fields: {

@@ -37,6 +37,8 @@ export class NotifyNode extends WorkflowNodeType {
         icon: "notifications",
     };
 
+    public override readonly summary = ["{inputs.title}"];
+
     public override readonly inputSchema = {
         recipientRole: field("recipientRole", "reference", "Recipient role", { reference: { type: "Content__system__roles" } }),
         message: field("message", "string", "Message"),

@@ -34,6 +34,8 @@ export class CreateContentNode extends WorkflowNodeType {
      *  deleting the record again (best effort, no ACID). */
     public override readonly compensable: boolean = true;
 
+    public override readonly summary = ["{config.bundle}/{config.entity}"];
+
     public override readonly configurationSchema = {
         bundle: bundleBindingField(),
         entity: entityBindingField(),

@@ -18,6 +18,8 @@ export class MenuTrigger extends WorkflowTriggerNodeType {
         icon: "smart_button",
     };
 
+    public override readonly summary = ["key: {config.key}", "{config.bundle}/{config.entity}"];
+
     public override readonly configurationSchema = {
         key: field("key", "string", "Key", {
             optional: true,

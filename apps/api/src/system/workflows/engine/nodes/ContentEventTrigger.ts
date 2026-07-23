@@ -40,6 +40,8 @@ export class ContentEventTrigger extends WorkflowTriggerNodeType {
         icon: "bolt",
     };
 
+    public override readonly summary = ["{config.bundle}/{config.entity}"];
+
     public override readonly configurationSchema = {
         bundle: bundleBindingField({ description: "Bundle name; absent = any bundle", optional: true }),
         entity: entityBindingField({ description: "Entity name the trigger listens to" }),

@@ -311,6 +311,30 @@ const setNodeConfigActionAtom = atom(
     },
 );
 
+/** Set a node's canvas annotations (instance label and/or comment). An
+ *  empty string clears the value (label falls back to the descriptor's). */
+const setNodeAnnotationsActionAtom = atom(
+    null,
+    (get, set, p: { instanceId: string; nodeId: string; label?: string; comment?: string }): ActionResult | null => {
+        const prev = readSnapshot(get, p.instanceId);
+        const nextNodes = prev.nodes.map((node) => {
+            if (node.id !== p.nodeId) return node;
+            const data = { ...node.data };
+            if (p.label !== undefined) {
+                if (p.label.trim().length === 0) delete data.label;
+                else data.label = p.label;
+            }
+            if (p.comment !== undefined) {
+                if (p.comment.trim().length === 0) delete data.comment;
+                else data.comment = p.comment;
+            }
+            return { ...node, data };
+        });
+        set(workflowNodesAtom, { ...get(workflowNodesAtom), [p.instanceId]: nextNodes });
+        return { prev, next: readSnapshot(get, p.instanceId) };
+    },
+);
+
 /** Replace a node's runtime inputs. */
 const setNodeInputsActionAtom = atom(
     null,
@@ -454,6 +478,7 @@ export interface WorkflowDesignerActions {
     ) => void;
     setNodeConfig: (nodeId: string, config: Record<string, unknown>) => void;
     setNodeInputs: (nodeId: string, inputs: Record<string, unknown>) => void;
+    setNodeAnnotations: (nodeId: string, annotations: { label?: string; comment?: string }) => void;
     setMeta: (meta: Partial<IWorkflow>) => void;
     /** Reparent into (parentId set) or out of (undefined) a loop container. */
     reparentNode: (nodeId: string, parentId: string | undefined, position: { x: number; y: number }) => void;
@@ -471,6 +496,7 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
     const doAddNode = useSetAtom(addNodeActionAtom);
     const doSetNodeConfig = useSetAtom(setNodeConfigActionAtom);
     const doSetNodeInputs = useSetAtom(setNodeInputsActionAtom);
+    const doSetNodeAnnotations = useSetAtom(setNodeAnnotationsActionAtom);
     const doSetMeta = useSetAtom(setMetaActionAtom);
     const doReparentNode = useSetAtom(reparentNodeActionAtom);
     const doSetTraceJob = useSetAtom(setTraceJobActionAtom);
@@ -534,6 +560,12 @@ export function useWorkflowDesignerActions(): WorkflowDesignerActions {
             setNodeInputs: (nodeId, inputs) => {
                 if (!instanceId) return;
                 push(doSetNodeInputs({ instanceId, nodeId, inputs }), 'Edit node', `cfg:${nodeId}`);
+            },
+            setNodeAnnotations: (nodeId, annotations) => {
+                if (!instanceId) return;
+                // Same mergeKey as config/input edits: typing coalesces into
+                // one history entry per node.
+                push(doSetNodeAnnotations({ instanceId, nodeId, ...annotations }), 'Edit node', `cfg:${nodeId}`);
             },
             setMeta: (meta) => {
                 if (!instanceId) return;

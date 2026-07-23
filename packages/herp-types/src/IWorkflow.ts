@@ -27,6 +27,9 @@ export interface IWorkflowNode {
     /** Hid of the node type (core-registered or delivered by a service). */
     nodeType: string;
     label?: string;
+    /** Author note shown on the canvas node — the "why" of this node
+     *  (e.g. "Lookup similar customers"). */
+    comment?: string;
     /** Designer canvas position; ignored by the engine. */
     position?: {
         x: number;
@@ -109,6 +112,11 @@ export interface INodeTypeDescriptor {
     icon?: string;
     /** Named output branches (edges attach to a branch). */
     branches: string[];
+    /** Canvas config summary: template lines with `{config.<key>}` /
+     *  `{inputs.<key>}` tokens the designer resolves against the LIVE node
+     *  values (e.g. "{config.bundle}/{config.entity}"). Lines whose tokens
+     *  are all empty are dropped. */
+    summary?: string[];
     /** Triggers have no input handle and accept no incoming edges. */
     trigger: boolean;
     /** True: the node takes arbitrary key/value inputs instead of a fixed

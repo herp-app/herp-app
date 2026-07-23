@@ -15,6 +15,8 @@ export class ManualTrigger extends WorkflowTriggerNodeType {
         icon: "play_arrow",
     };
 
+    public override readonly summary = ["key: {config.key}"];
+
     public override readonly configurationSchema = {
         key: field("key", "string", "Key", {
             optional: true,
