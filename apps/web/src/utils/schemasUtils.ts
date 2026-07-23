@@ -116,6 +116,12 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
             case "enumeration":
                 return isOfType<IFieldEnumeration>(sourceField, "fieldType", "enumeration") && isOfType<IFieldEnumeration>(targetField, "fieldType", "enumeration") && isEqual(sourceField.items, targetField.items);
             case "reference":
+                // Workflow/context sources carry hids as PLAIN STRINGS
+                // (trigger.actor, currentUser paths, vars, untyped node
+                // outputs) — blocking string/unknown would disable every
+                // dynamic hid binding for reference inputs; mis-typed values
+                // still fail loudly in the runtime guards.
+                if (["string", "unknown"].includes(sourceField.fieldType)) return true;
                 return (isOfType<IFieldReference>(sourceField, "fieldType", "reference") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.reference.type, targetField.reference.type))
                             || (isOfType<IFieldHid>(sourceField, "fieldType", "hid") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.idType, targetField.reference.type));
             case "multiple":

@@ -35,7 +35,7 @@ export interface IWorkflowTaskRecord extends OverrideKeys<IWorkflowTaskBase, {
 /** Create command of a task (the Ask-user-input node's call): the record
  *  fields the node provides, plus the execution author. */
 export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
-    "title" | "description" | "formSchema" | "jobId" | "nodeId" | "due"> {
+    "title" | "description" | "formSchema" | "jobId" | "nodeId" | "due" | "allowCancel" | "initialValues"> {
     /** Role hid whose holders receive the task. */
     assigneeRole: string;
     /** User hid recorded as createdBy/updatedBy (the job's execution identity). */

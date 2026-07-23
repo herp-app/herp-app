@@ -4,6 +4,7 @@ import type { ISchema } from "../../../schemas/ISchema.js";
 import { randomUUID } from "crypto";
 import { WorkflowNodeType } from "../NodeType.js";
 import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
+import UserService from "../../../user/UserService.js";
 import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
 import WorkflowUserFormSchema from "../../tasks/WorkflowUserFormSchema.js";
 import { field } from "./nodeFields.js";
@@ -36,6 +37,28 @@ function optionalDate(inputs: Record<string, unknown>, key: string): Date | unde
 }
 
 /**
+ * The role a task gets assigned to. Role hids pass through; a USER hid
+ * (e.g. `{{context(trigger:actor)}}` or a currentUser pill) resolves to that
+ * user's PERSONAL role — the role titled like the username (same convention
+ * as NotificationResolver.notifyUser), so "assign to the triggering user"
+ * works without knowing about roles.
+ */
+async function resolveAssigneeRole(raw: string): Promise<string> {
+    if (!raw.startsWith("Content__system__users.")) return raw;
+    const user = await UserService.getInstance().getUserById(raw);
+    if (!user) {
+        throw new Error(`Ask user input node: assignee user ${raw} not found`);
+    }
+    const username = String((user.values as { username?: unknown }).username ?? "");
+    const roles = await user.getRoles();
+    const personal = roles.find((role) => role.title === username);
+    if (!personal) {
+        throw new Error(`Ask user input node: user ${raw} has no personal role (a role titled "${username}") to assign the task to`);
+    }
+    return personal._hid.toString();
+}
+
+/**
  * Creates a user task and parks the job (suspend-not-block) until an
  * assignee submits the fill-in form. The task carries the node's configured
  * `formSchema`; WorkflowTaskResolver validates the submission against it and
@@ -63,6 +86,10 @@ export class AskUserInputNode extends WorkflowNodeType {
             description: "inbox (default): task appears in the assignees' inbox and the role is notified. "
                 + "direct: the form opens immediately for online assignees (no notification; the task still lists in the inbox)",
         }),
+        allowCancel: field("allowCancel", "boolean", "Allow cancel", {
+            optional: true,
+            description: "Show an abort button in the task dialog — the assignee cancels the waiting workflow",
+        }),
     };
 
     public override readonly inputSchema = {
@@ -70,6 +97,10 @@ export class AskUserInputNode extends WorkflowNodeType {
         description: field("description", "string", "Description", { optional: true }),
         assigneeRole: field("assigneeRole", "reference", "Assignee role", { reference: { type: "Content__system__roles" } }),
         due: field("due", "date", "Due", { optional: true }),
+        initialValues: field("initialValues", "unknown", "Initial values", {
+            optional: true,
+            description: "Prefill of the fill-in form; values may contain {{...}} expressions against the job context",
+        }),
     };
 
     public override readonly outputSchema = {
@@ -100,14 +131,19 @@ export class AskUserInputNode extends WorkflowNodeType {
         // Idempotent: a lost claim re-runs this node — reuse the task the
         // first run already created instead of duplicating it.
         const existing = await WorkflowTaskService.getInstance().findOpenForNode(jobId, node.id);
+        const initialValues = inputs.initialValues && typeof inputs.initialValues === "object" && !Array.isArray(inputs.initialValues)
+            ? inputs.initialValues as Record<string, unknown>
+            : undefined;
         const task = existing ?? await WorkflowTaskService.getInstance().create({
             title: requiredString(inputs, "title"),
             description: optionalString(inputs, "description"),
             formSchema: formSchema as ISchema | IWorkflowUserForm,
-            assigneeRole: requiredString(inputs, "assigneeRole"),
+            assigneeRole: await resolveAssigneeRole(requiredString(inputs, "assigneeRole")),
             jobId,
             nodeId: node.id,
             due: optionalDate(inputs, "due"),
+            allowCancel: config.allowCancel === true,
+            initialValues,
             author: user._hid.toString(),
         });
         log("info", `User task ${String(task._hid)} ${existing ? "reused" : "created"} for role ${String(task.assigneeRole)}`);

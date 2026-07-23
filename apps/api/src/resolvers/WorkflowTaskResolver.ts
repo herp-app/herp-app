@@ -107,6 +107,39 @@ class WorkflowTaskResolver {
         }
         return { resumed: true };
     }
+
+    /**
+     * Abort the waiting workflow from the task dialog. Only offered when the
+     * Ask-user-input node opted in (`allowCancel`); assignee-ship is the
+     * authorization — no workflow config permission involved. The job ends
+     * `cancelled` and the cascade closes every open task of the job (they
+     * leave all inboxes via the task events).
+     */
+    public async abortTask(args: { user: User; id: string }): Promise<{ cancelled: boolean }> {
+        const task = await WorkflowTaskService.getInstance().getById(args.id);
+        if (!task) throw new Error(`Workflow task ${args.id} not found`);
+        if (!this._isAssignee(args.user, task)) {
+            throw new PermissionError(PermissionService.getInstance().createPermission({
+                label: "Not an assignee of this workflow task", type: "allow", schema: "WorkflowTask", actions: ["update"],
+            }));
+        }
+        if (task.status !== "open") {
+            throw new Error(`Workflow task ${args.id} is not open (status: ${task.status})`);
+        }
+        if (task.allowCancel !== true) {
+            throw new Error(`Workflow task ${args.id} does not allow aborting the workflow`);
+        }
+
+        const cancelled = await JobStore.getInstance().requestCancel(task.jobId);
+        // Cascade regardless: even when the job already ended otherwise, the
+        // open task must not linger in the inboxes.
+        await WorkflowTaskService.getInstance().cancelForJob(task.jobId);
+        if (JobDocumentService.getInstance().isObserved(task.jobId)) {
+            const updated = await JobStore.getInstance().getById(task.jobId);
+            if (updated) JobDocumentService.getInstance().publish(updated);
+        }
+        return { cancelled };
+    }
 }
 
 export default WorkflowTaskResolver;

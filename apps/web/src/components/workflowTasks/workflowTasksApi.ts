@@ -14,3 +14,10 @@ export async function fetchMyWorkflowTasks(): Promise<IWorkflowTaskWire[]> {
 export async function submitWorkflowTask(taskHid: string, values: Record<string, unknown>): Promise<void> {
     await Axios.post(`${Config.backend_uri}/workflows/tasks/${taskHid}/submit`, { values });
 }
+
+/** Abort the waiting workflow from a task (assignees only; the task must
+ *  carry `allowCancel`). The job ends cancelled, the cascade closes every
+ *  open task of the job. */
+export async function abortWorkflowTask(taskHid: string): Promise<void> {
+    await Axios.post(`${Config.backend_uri}/workflows/tasks/${taskHid}/abort`, {});
+}

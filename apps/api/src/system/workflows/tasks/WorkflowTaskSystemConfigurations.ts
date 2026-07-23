@@ -138,6 +138,39 @@ export default function workflowTaskSystemConfiguration() {
         protectedFields: [],
     });
 
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__boolean.6a000000000000000000006b",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskAllowCancel",
+            fieldType: "boolean",
+            label: "Allow cancel",
+            description: "Assignees may abort the waiting workflow from the task dialog.",
+            optional: true,
+        },
+        protectedFields: [],
+    });
+
+    // keyValue for the same Mongoose-cast reason as `values` below.
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__keyValue.6a000000000000000000006c",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskInitialValues",
+            fieldType: "keyValue",
+            label: "Initial values",
+            description: "Prefill of the fill-in form (resolved against the job context).",
+            optional: true,
+            items: {
+                type: "field", bundle: SYSTEM_BUNDLE, name: "items", fieldType: "unknown",
+                label: "Value",
+            },
+        },
+        protectedFields: [],
+    });
+
     // keyValue, not `unknown`: FieldUnknown persists with a Boolean storage
     // type, so an object submission would fail the Mongoose cast. keyValue
     // stores an arbitrary object map with per-entry unknown items.
@@ -194,6 +227,8 @@ export default function workflowTaskSystemConfiguration() {
                 jobId: sysConf.getHid("field", "system", "workflowTaskJobId"),
                 nodeId: sysConf.getHid("field", "system", "workflowTaskNodeId"),
                 due: sysConf.getHid("field", "system", "workflowTaskDue"),
+                allowCancel: sysConf.getHid("field", "system", "workflowTaskAllowCancel"),
+                initialValues: sysConf.getHid("field", "system", "workflowTaskInitialValues"),
                 values: sysConf.getHid("field", "system", "workflowTaskValues"),
                 submittedBy: sysConf.getHid("field", "system", "workflowTaskSubmittedBy"),
             },

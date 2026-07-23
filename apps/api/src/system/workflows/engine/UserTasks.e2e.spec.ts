@@ -109,7 +109,11 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         };
     }
 
-    async function createOrderWorkflow(assigneeRoleHid: string, formShape: "blob" | "legacy" = "blob"): Promise<string> {
+    async function createOrderWorkflow(
+        assigneeRoleHid: string,
+        formShape: "blob" | "legacy" = "blob",
+        askExtras: { config?: Record<string, unknown>; inputs?: Record<string, unknown> } = {},
+    ): Promise<string> {
         const workflow = await WorkflowConfigService.getInstance().createWorkflow({
             _hid: undefined,
             type: "workflow",
@@ -127,10 +131,12 @@ describe("User tasks e2e (ask user input via inbox)", () => {
                     id: "ask1", nodeType: "workflow/data/askUser",
                     config: {
                         formSchema: askFormSchema(formShape),
+                        ...(askExtras.config ?? {}),
                     },
                     inputs: {
                         title: "Complete order for {{context(nodes:inquiry/content/customer)}}",
                         assigneeRole: assigneeRoleHid,
+                        ...(askExtras.inputs ?? {}),
                     },
                 },
                 {
@@ -155,12 +161,16 @@ describe("User tasks e2e (ask user input via inbox)", () => {
 
     /** Trigger the workflow for a fresh inquiry and drain until it suspends
      *  on the ask node. Returns the suspended job's id. */
-    async function suspendOnAskNode(user: User, formShape: "blob" | "legacy" = "blob"): Promise<string> {
+    async function suspendOnAskNode(
+        user: User,
+        formShape: "blob" | "legacy" = "blob",
+        askExtras: { config?: Record<string, unknown>; inputs?: Record<string, unknown> } = {},
+    ): Promise<string> {
         const inquiry = await ContentResolver.getInstance().createContent({
             user, bundle: "sales", entity: "inquiries",
             content: { customer: "ACME", quantity: 3 },
         });
-        const workflowHid = await createOrderWorkflow(String(user.roles[0]), formShape);
+        const workflowHid = await createOrderWorkflow(String(user.roles[0]), formShape, askExtras);
         const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
         const job = await WorkflowTriggerService.getInstance().triggerManually({
             workflow, userHid: user._hid.toString(), data: { inquiryHid: String(inquiry._hid) },
@@ -258,6 +268,65 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         // Nothing happened: the task stays open, the job stays suspended.
         expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.status).toBe("open");
         expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
+    });
+
+    it("a USER hid as assigneeRole resolves to that user's personal role", async () => {
+        // Personal role convention: the role titled like the username. The
+        // generator's role is titled "Admin" — align the username.
+        const user = test.createUser({ ...ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+            ContentGenerator.users.permission("Workflow", ["all"]),
+        ]), username: "Admin" });
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        // The trigger's actor IS the user hid — the node maps it to the role.
+        const jobId = await suspendOnAskNode(user, "blob", {
+            inputs: { assigneeRole: "{{context(trigger:actor)}}" },
+        });
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect(String(task.assigneeRole)).toBe(String(user.roles[0]));
+        // …and therefore lands in the user's own inbox.
+        expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(1);
+    });
+
+    it("allowCancel + initialValues: task carries the prefill, assignee abort cancels the job", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user, "blob", {
+            config: { allowCancel: true },
+            inputs: { initialValues: { quantity: "{{context(nodes:inquiry/content/quantity)}}" } },
+        });
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect(task.allowCancel).toBe(true);
+        // The prefill resolved against the job context (inquiry quantity 3).
+        expect(task.initialValues).toEqual({ quantity: 3 });
+
+        const result = await WorkflowTaskResolver.getInstance().abortTask({ user, id: String(task._hid) });
+        expect(result.cancelled).toBe(true);
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("cancelled");
+        expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.status).toBe("cancelled");
+        expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
+    });
+
+    it("abort is refused without allowCancel and for non-assignees", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+
+        await expect(WorkflowTaskResolver.getInstance().abortTask({ user, id: String(task._hid) }))
+            .rejects.toThrow(/does not allow/);
+
+        const cancellableJob = await suspendOnAskNode(user, "blob", { config: { allowCancel: true } });
+        const [cancellable] = await WorkflowTaskService.getInstance().listForJob(cancellableJob);
+        const stranger = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+        ]));
+        await expect(WorkflowTaskResolver.getInstance().abortTask({ user: stranger, id: String(cancellable._hid) }))
+            .rejects.toThrow();
+        // Untouched: job still suspended, task still open.
+        expect((await JobStore.getInstance().getById(cancellableJob))?.status).toBe("suspended");
     });
 
     it("opens the task collaboration room for assignees only (room id = task hid)", async () => {

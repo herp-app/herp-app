@@ -1,11 +1,11 @@
 import React from "react";
 import { useAtom, useAtomValue } from "jotai";
-import { Alert, Box, Dialog, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
+import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, IconButton, Typography } from "@mui/material";
 import CloseIcon from "@mui/icons-material/Close";
 import Form from "../forms/Form";
 import T from "../translation/Translation";
 import { activeWorkflowTaskAtom, workflowTasksAtom } from "./TaskInboxContext";
-import { submitWorkflowTask } from "./workflowTasksApi";
+import { abortWorkflowTask, submitWorkflowTask } from "./workflowTasksApi";
 import { workflowTaskFormConfig } from "./workflowTaskForm";
 
 // Stable component (module scope, see Form's memo note): presence chips of
@@ -83,6 +83,7 @@ export default function TaskFormDialog() {
                         name="workflowTask"
                         schema={config.schema}
                         layouts={config.layouts}
+                        values={task.initialValues ? { _hid: "", ...task.initialValues } : undefined}
                         collaborationId={taskHid}
                         formCollaborationEditorsWrapper={CollaboratorsWrapper}
                         publishContext={false}
@@ -97,6 +98,25 @@ export default function TaskFormDialog() {
                     />
                 )}
             </DialogContent>
+            {stillOpen && task.allowCancel === true && (
+                <DialogActions>
+                    {/* Aborts the WAITING WORKFLOW (job ends cancelled), not
+                        just the dialog — offered only when the node opted in. */}
+                    <Button
+                        color="error"
+                        onClick={async () => {
+                            try {
+                                await abortWorkflowTask(taskHid);
+                                close();
+                            } catch (abortError) {
+                                setError(errorMessage(abortError));
+                            }
+                        }}
+                    >
+                        <T>Abort workflow</T>
+                    </Button>
+                </DialogActions>
+            )}
         </Dialog>
     );
 }

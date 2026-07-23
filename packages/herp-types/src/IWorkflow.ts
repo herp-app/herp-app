@@ -223,6 +223,10 @@ export interface IWorkflowTaskWire {
     jobId: string;
     nodeId: string;
     due?: string;
+    /** Assignees may abort the waiting workflow from the task dialog. */
+    allowCancel?: boolean;
+    /** Prefill of the fill-in form (resolved against the job context). */
+    initialValues?: Record<string, unknown>;
     values?: Record<string, unknown>;
     submittedBy?: string;
     createdAt?: string;
