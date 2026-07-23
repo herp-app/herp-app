@@ -492,45 +492,70 @@ export function isValidConnection(
 
 // ── Graph queries ────────────────────────────────────────────────────
 
-/** All transitive predecessors of `nodeId` (excluding the node itself).
- *  Cycle-safe via a visited set. */
-export function upstreamNodeIds(nodeId: string, edges: Array<Pick<Edge, 'source' | 'target'>>): Set<string> {
+/** All transitive predecessors of `nodeId` (excluding the node itself),
+ *  ORDERED by edge distance ascending — the direct predecessor comes first.
+ *  Cycle-safe via a visited set (backward BFS). */
+export function upstreamNodeIdsOrdered(nodeId: string, edges: Array<Pick<Edge, 'source' | 'target'>>): string[] {
     const incoming = new Map<string, string[]>();
     for (const edge of edges) {
         const list = incoming.get(edge.target) ?? [];
         list.push(edge.source);
         incoming.set(edge.target, list);
     }
-    const result = new Set<string>();
-    const stack: string[] = [...(incoming.get(nodeId) ?? [])];
-    while (stack.length > 0) {
-        const current = stack.pop() as string;
-        if (current === nodeId || result.has(current)) continue;
-        result.add(current);
-        for (const predecessor of incoming.get(current) ?? []) stack.push(predecessor);
+    const result: string[] = [];
+    const seen = new Set<string>([nodeId]);
+    let frontier: string[] = incoming.get(nodeId) ?? [];
+    while (frontier.length > 0) {
+        const next: string[] = [];
+        for (const current of frontier) {
+            if (seen.has(current)) continue;
+            seen.add(current);
+            result.push(current);
+            next.push(...(incoming.get(current) ?? []));
+        }
+        frontier = next;
     }
     return result;
 }
 
+/** All transitive predecessors of `nodeId` (excluding the node itself).
+ *  Cycle-safe via a visited set. */
+export function upstreamNodeIds(nodeId: string, edges: Array<Pick<Edge, 'source' | 'target'>>): Set<string> {
+    return new Set(upstreamNodeIdsOrdered(nodeId, edges));
+}
+
 /**
- * Upstream analysis respecting loop containers: a container CHILD sees its
- * sibling predecessors (sibling edges only) PLUS everything upstream of the
- * container itself — exactly the data its runtime child scope can read. The
- * container is NOT included (its outputs publish only after it completes).
- * Top-level nodes fall back to the plain upstream walk.
+ * Upstream analysis respecting loop containers, ORDERED by distance: a
+ * container CHILD sees its sibling predecessors (sibling edges only, nearest
+ * first) PLUS everything upstream of the container itself — exactly the data
+ * its runtime child scope can read. The container is NOT included (its
+ * outputs publish only after it completes). Top-level nodes fall back to the
+ * plain ordered walk.
  */
+export function upstreamNodesByDistance(
+    nodeId: string,
+    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode'>>,
+    edges: Array<Pick<Edge, 'source' | 'target'>>,
+): string[] {
+    const node = nodes.find((n) => n.id === nodeId);
+    if (!node?.parentNode) return upstreamNodeIdsOrdered(nodeId, edges);
+    const siblings = new Set(nodes.filter((n) => n.parentNode === node.parentNode).map((n) => n.id));
+    const siblingEdges = edges.filter((edge) => siblings.has(edge.source) && siblings.has(edge.target));
+    const result = upstreamNodeIdsOrdered(nodeId, siblingEdges);
+    const included = new Set(result);
+    for (const id of upstreamNodeIdsOrdered(node.parentNode, edges)) {
+        if (!included.has(id)) result.push(id);
+    }
+    return result;
+}
+
+/** Set view of `upstreamNodesByDistance` — for membership checks. */
 export function upstreamNodeIdsScoped(
     nodeId: string,
     nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode'>>,
     edges: Array<Pick<Edge, 'source' | 'target'>>,
 ): Set<string> {
-    const node = nodes.find((n) => n.id === nodeId);
-    if (!node?.parentNode) return upstreamNodeIds(nodeId, edges);
-    const siblings = new Set(nodes.filter((n) => n.parentNode === node.parentNode).map((n) => n.id));
-    const siblingEdges = edges.filter((edge) => siblings.has(edge.source) && siblings.has(edge.target));
-    const result = upstreamNodeIds(nodeId, siblingEdges);
-    for (const id of upstreamNodeIds(node.parentNode, edges)) result.add(id);
-    return result;
+    return new Set(upstreamNodesByDistance(nodeId, nodes, edges));
 }
 
 /** Union of the input keys of all UPSTREAM Variables nodes — the `vars.*`

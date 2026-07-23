@@ -11,7 +11,7 @@ import {
     UPDATE_DATA_NODE_TYPE_ID,
     contentReferenceBinding,
     entityBindingOf,
-    upstreamNodeIdsScoped,
+    upstreamNodesByDistance,
     upstreamVariablesKeys,
 } from './workflowMapping';
 
@@ -260,7 +260,7 @@ const CURRENT_USER_PATHS = ['_hid', 'username', 'email', 'realName'] as const;
  * Grouped context-path options for a node's conditions builder — everything
  * the engine's evaluation snapshot exposes for THIS node at runtime:
  * `trigger.*` from the trigger node's output schema, `nodes.<id>.*` for
- * UPSTREAM nodes only (loop-scope aware via upstreamNodeIdsScoped),
+ * UPSTREAM nodes only (loop-scope aware via upstreamNodesByDistance),
  * `vars.*` from upstream Variables nodes, the static `workflow.*` job meta,
  * `loop.*` while the node lives inside a container, and `currentUser` with
  * free subpaths. The options are offers, not a whitelist — the builder's
@@ -284,16 +284,19 @@ export function conditionFieldOptions(
 
     // Container-aware: a loop child sees its sibling predecessors plus
     // everything upstream of the container (= its runtime child scope).
-    const upstream = upstreamNodeIdsScoped(nodeId, nodes, edges);
-    for (const node of nodes) {
-        if (!upstream.has(node.id)) continue;
+    // Ordered nearest-first — same order the pill picker shows.
+    const upstream = upstreamNodesByDistance(nodeId, nodes, edges);
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    for (const id of upstream) {
+        const node = byId.get(id);
+        if (!node) continue;
         for (const { key, fieldType } of nodePublishedOutputFields(node, entitySchemas)) {
             options.push(option('nodes', `nodes.${node.id}.${key}`, fieldType));
         }
     }
 
     // Variable value shapes are up to the author — untyped on purpose.
-    for (const key of upstreamVariablesKeys(nodes, upstream)) {
+    for (const key of upstreamVariablesKeys(nodes, new Set(upstream))) {
         options.push(option('vars', `vars.${key}`));
     }
 

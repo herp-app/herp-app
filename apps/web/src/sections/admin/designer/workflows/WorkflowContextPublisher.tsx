@@ -14,7 +14,7 @@ import {
     elementFieldOf,
     fieldAtContextPath,
     parseSingleContextExpression,
-    upstreamNodeIdsScoped,
+    upstreamNodesByDistance,
     upstreamVariablesKeys,
 } from './workflowMapping';
 import { nodeOutputFields, type IOutputResolverHelpers } from './nodeOutputSchemas';
@@ -56,11 +56,15 @@ function loopField(name: string, fieldType: string, label: string): IField {
 }
 
 /** `nodes` schema: one document field per UPSTREAM node of the selected
- *  node, carrying that node type's declared output schema. */
-function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>, helpers: IOutputResolverHelpers): ISchema {
+ *  node, carrying that node type's declared output schema. Key order follows
+ *  the ORDERED upstream list (nearest predecessor first) — object key order
+ *  is the picker's display order. */
+function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: string[], helpers: IOutputResolverHelpers): ISchema {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
     const schema: ISchema = {};
-    for (const node of nodes) {
-        if (!upstream.has(node.id)) continue;
+    for (const id of upstream) {
+        const node = byId.get(id);
+        if (!node) continue;
         const field: IField & { fields: ISchema } = {
             _hid: `workflowDesignerContext.nodes.${node.id}`,
             type: 'field',
@@ -80,9 +84,9 @@ function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>
  *  nodes (shared upstreamVariablesKeys, also used by the conditions path
  *  options) — each declared as an `unknown` field (value shape is up to the
  *  author). */
-function buildVarsSchema(nodes: Node<WorkflowNodeData>[], upstream: Set<string>): ISchema {
+function buildVarsSchema(nodes: Node<WorkflowNodeData>[], upstream: string[]): ISchema {
     const schema: ISchema = {};
-    for (const key of upstreamVariablesKeys(nodes, upstream)) {
+    for (const key of upstreamVariablesKeys(nodes, new Set(upstream))) {
         schema[key] = {
             _hid: `workflowDesignerContext.vars.${key}`,
             type: 'field',
@@ -126,8 +130,9 @@ export default function WorkflowContextPublisher() {
 
     // Container-aware: a child of a loop sees its sibling predecessors plus
     // everything upstream of the container (= its runtime child scope).
-    const upstream = useMemo<Set<string>>(
-        () => (selectedNodeId ? upstreamNodeIdsScoped(selectedNodeId, nodes, edges) : new Set<string>()),
+    // Ordered nearest-first — drives the picker's node order.
+    const upstream = useMemo<string[]>(
+        () => (selectedNodeId ? upstreamNodesByDistance(selectedNodeId, nodes, edges) : []),
         [selectedNodeId, nodes, edges],
     );
 
@@ -158,7 +163,7 @@ export default function WorkflowContextPublisher() {
             const binding = parseSingleContextExpression(selectedParent.data.inputs.items);
             if (binding) {
                 // The container's OWN scope decides what its items pill sees.
-                const containerUpstream = upstreamNodeIdsScoped(selectedParent.id, nodes, edges);
+                const containerUpstream = upstreamNodesByDistance(selectedParent.id, nodes, edges);
                 const sourceSchema = binding.contextKey === 'nodes'
                     ? buildNodesSchema(nodes, containerUpstream, { entitySchemas })
                     : binding.contextKey === 'trigger' ? triggerSchema : undefined;

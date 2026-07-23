@@ -32,6 +32,7 @@ import {
     toReactFlow,
     upstreamNodeIds,
     upstreamNodeIdsScoped,
+    upstreamNodesByDistance,
     upstreamVariablesKeys,
     withoutExpressionValues,
     parseSingleContextExpression,
@@ -351,6 +352,30 @@ describe("upstreamNodeIdsScoped", () => {
     it("falls back to the plain walk for top-level nodes", () => {
         expect(upstreamNodeIdsScoped("x", nodes, edges)).toEqual(new Set(["f1", "t"]));
         expect(upstreamNodeIdsScoped("x", nodes, edges)).toEqual(upstreamNodeIds("x", edges));
+    });
+});
+
+describe("upstreamNodesByDistance", () => {
+    it("orders predecessors nearest-first (backward BFS)", () => {
+        //  t → a → b → d, plus t → c → d: direct predecessors of d first.
+        const nodes = ["t", "a", "b", "c", "d"].map((id) => createNode(id, createDescriptor()));
+        const edges = [
+            createEdge("t", "a"), createEdge("a", "b"), createEdge("b", "d"),
+            createEdge("t", "c"), createEdge("c", "d"),
+        ];
+        expect(upstreamNodesByDistance("d", nodes, edges)).toEqual(["b", "c", "a", "t"]);
+        expect(upstreamNodesByDistance("b", nodes, edges)).toEqual(["a", "t"]);
+    });
+
+    it("keeps loop children nearest-first: siblings before the container's upstream", () => {
+        const nodes = [
+            createNode("t", triggerDescriptor),
+            { ...createNode("f1", forEachDescriptor), type: WORKFLOW_GROUP_NODE_TYPE },
+            { ...createNode("a", createDescriptor({ id: "workflow/data/a" })), parentNode: "f1" },
+            { ...createNode("b", createDescriptor({ id: "workflow/data/b" })), parentNode: "f1" },
+        ];
+        const edges = [createEdge("t", "f1"), createEdge("a", "b")];
+        expect(upstreamNodesByDistance("b", nodes, edges)).toEqual(["a", "t"]);
     });
 });
 
