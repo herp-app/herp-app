@@ -305,6 +305,23 @@ export interface IWorkflowNavigateSignal {
     focus: boolean;
 }
 
+/**
+ * Wire payload of a `workflowMessage` event (`payload.data` on the generic
+ * `/events` stream, source `["workflowMessage", <recipientHid>]`): the Show
+ * message node asks the recipient's online clients to toast a message via
+ * the system-log snackbar — no notification, no server log entry, an
+ * offline recipient never sees it.
+ */
+export interface IWorkflowMessageSignal {
+    /** Target hid — a user (exact match) or a role (membership match). */
+    recipient: string;
+    message: string;
+    /** Snackbar severity. */
+    level: 'info' | 'success' | 'warning' | 'error';
+    /** Optional toast headline. */
+    title?: string;
+}
+
 // ── Shared conditions parsing ──────────────────────────────────────────
 
 /**
