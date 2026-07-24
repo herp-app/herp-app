@@ -10,6 +10,7 @@ import SchemaService from "../schemas/SchemaService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
+import MenuService from "../menu/MenuService.js";
 import EntityService from "../entities/EntityService.js";
 // Deferred use only (called inside create/update/delete) — the import cycle
 // WorkflowTriggerService → WorkflowConfigService is safe at evaluation time.
@@ -320,6 +321,16 @@ class WorkflowConfigService {
                 // contentEvent allows an entity without a bundle — it still
                 // has to exist somewhere.
                 throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown entity "${entity}"`);
+            }
+        }
+
+        // Menu binding of the Navigate node — same design-time gate.
+        for (const node of workflow.nodes) {
+            if (node.nodeType !== "workflow/utility/navigate") continue;
+            const menu = (node.config as { menu?: unknown } | undefined)?.menu;
+            if (!checkable(menu)) continue;
+            if (!MenuService.getInstance().getMenuById(menu)) {
+                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown menu "${menu}"`);
             }
         }
     }

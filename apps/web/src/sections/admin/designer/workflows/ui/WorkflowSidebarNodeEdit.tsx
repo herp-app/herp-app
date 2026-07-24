@@ -1,5 +1,6 @@
+import type { ComponentType } from 'react';
 import type { Node } from 'reactflow';
-import type { IDataInputScope, IFieldKeyValue, ISchema, IValues } from 'herp-types';
+import type { IDataInputScope, IFieldKeyValue, IFieldsInputWidgetProps, ISchema, IValues } from 'herp-types';
 import type { IFormOverrides } from '../../../../../components/forms/FormInterfaces';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo } from 'react';
@@ -18,6 +19,7 @@ import WorkflowEntityReferenceWidget from './WorkflowEntityReferenceWidget';
 import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
 import WorkflowEntityFilterWidget, { FETCH_LIST_NODE_TYPE, FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
 import WorkflowFormSchemaWidget from './WorkflowFormSchemaWidget';
+import FieldReferenceMenu from '../../../../../components/fields/inputWidgets/reference/FieldReferenceMenu';
 import { NodeEditProvider } from './NodeEditContext';
 
 const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
@@ -49,6 +51,11 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
         // for any other node type carrying a `formSchema` config key (the
         // widget gates on NodeEditContext's nodeTypeId itself).
         [/^formSchema$/, WorkflowFormSchemaWidget],
+        // Menu references (Navigate node) pick from the shared menu tree
+        // chooser instead of the generic reference autocomplete. Cast: the
+        // widget is typed for a string Menu-reference value, narrower than
+        // the override registry's props (same convention as EntityForm).
+        [/^menu$/, FieldReferenceMenu as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>],
     ],
 };
 

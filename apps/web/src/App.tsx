@@ -17,6 +17,7 @@ import CommandPalette from './components/palette/CommandPalette';
 import PaletteTrigger from './components/palette/PaletteTrigger';
 import ModalRoot from './app/modal/ModalRoot';
 import TaskInboxButton from './components/workflowTasks/TaskInboxButton';
+import WorkflowNavigateSync from './components/workflowNavigation/WorkflowNavigateSync';
 
 const App = () => {
     const persona = useAtomValue(personaAtom);
@@ -66,6 +67,7 @@ const App = () => {
                 : <></>
         }
     />
+    <WorkflowNavigateSync />
     <CommandPalette />
     <ModalRoot />
     <SystemLogMessagesBar />

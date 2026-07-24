@@ -233,6 +233,28 @@ export interface IWorkflowTaskWire {
     updatedAt?: string;
 }
 
+/** Target surface of a workflow-driven navigation. */
+export type WorkflowNavigateTarget = 'sameTab' | 'newTab' | 'newPane';
+
+/**
+ * Wire payload of a `workflowNavigate` event (`payload.data` on the generic
+ * `/events` stream, source `["workflowNavigate", <userHid>]`): the Navigate
+ * node asks the target user's online clients to open a menu (or a content's
+ * canonical view when no menu is configured). Fire-and-forget — an offline
+ * user never sees it.
+ */
+export interface IWorkflowNavigateSignal {
+    /** Target user (hid) — clients of other users ignore the event. */
+    user: string;
+    /** Menu to open (hid); absent = deep-link the content's default route. */
+    menu?: string;
+    /** Record to open at the target (hid). */
+    contentId?: string;
+    target: WorkflowNavigateTarget;
+    /** Bring the opened tab/pane to front (default true). */
+    focus: boolean;
+}
+
 // ── Shared conditions parsing ──────────────────────────────────────────
 
 /**
