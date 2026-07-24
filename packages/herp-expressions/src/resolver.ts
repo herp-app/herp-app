@@ -79,17 +79,22 @@ export function resolveExpressionDetailed(expr: Expression, ctx: ResolverContext
       return { value: expr.text };
 
     case 'context': {
+      // The optional transform applies to whatever the resolution yields —
+      // the real value or a non-error fallback (count of a missing list is
+      // an honest 0, not an error).
+      const transform = (result: ResolveResult): ResolveResult =>
+        (expr.transform ? { ...result, value: applyContextTransform(expr.transform, result.value) } : result);
       if (ctx.resolvePath) {
         const value = ctx.resolvePath(expr.contextKey, expr.path);
-        if (value !== undefined && value !== null) return { value };
+        if (value !== undefined && value !== null) return transform({ value });
       }
       if (expr.fallback.startsWith('error:')) {
         throw new Error(expr.fallback.replace('error:', ''));
       }
       if (expr.fallback.startsWith('defaultValue:')) {
-        return { value: expr.fallback.slice('defaultValue:'.length), usedFallback: true };
+        return transform({ value: expr.fallback.slice('defaultValue:'.length), usedFallback: true });
       }
-      return { value: expr.fallback || undefined, usedFallback: true };
+      return transform({ value: expr.fallback || undefined, usedFallback: true });
     }
 
     case 'config': {
@@ -210,6 +215,21 @@ function resolveDateType(dateType: string, date: Date): string {
       }
       // Otherwise a date-fns format string like "YY", "ww", "MM".
       return formatDate(date, dateType);
+    }
+  }
+}
+
+/** `count` semantics mirror code: array length, string character count,
+ *  object key count; nil counts as 0, other primitives via their string
+ *  form (digits of a number). */
+function applyContextTransform(transform: 'count', value: unknown): unknown {
+  switch (transform) {
+    case 'count': {
+      if (value === undefined || value === null) return 0;
+      if (Array.isArray(value)) return value.length;
+      if (typeof value === 'string') return value.length;
+      if (typeof value === 'object') return Object.keys(value).length;
+      return String(value).length;
     }
   }
 }

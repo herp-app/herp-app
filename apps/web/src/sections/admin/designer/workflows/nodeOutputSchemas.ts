@@ -409,5 +409,23 @@ export function conditionFieldOptions(
         options.push(option('currentUser', `currentUser.${key}`));
     }
 
-    return options;
+    // count() twins: every LIST-typed path additionally offers its item
+    // count as a COMPUTED KEY (the engine resolves `{{context(...;;count)}}`
+    // keys through the expression transform) — number-typed, so the builder
+    // hands out the numeric operators/editor. Inserted right after their
+    // source path to keep the Autocomplete's group contiguity.
+    const withCounts: ConditionFieldOption[] = [];
+    for (const entry of options) {
+        withCounts.push(entry);
+        if (entry.fieldType !== 'multiple') continue;
+        const dot = entry.path.indexOf('.');
+        if (dot <= 0) continue;
+        withCounts.push({
+            path: `{{context(${entry.path.slice(0, dot)}:${entry.path.slice(dot + 1)};;count)}}`,
+            label: `count(${entry.path})`,
+            group: entry.group,
+            fieldType: 'number',
+        });
+    }
+    return withCounts;
 }

@@ -476,6 +476,25 @@ describe("branchesOf", () => {
     it("returns only default for a switch without cases", () => {
         expect(branchesOf(createNode("n1", switchDescriptor))).toEqual([DEFAULT_BRANCH]);
     });
+
+    it("derives ask-user branches from the custom buttons (submit key = default)", () => {
+        const askDescriptor = createDescriptor({ id: "workflow/data/askUser", label: "Ask user" });
+        const node = createNode("n1", askDescriptor, {
+            config: { buttons: [
+                { key: "submit", label: "Save" },
+                { key: "btn1", label: "Decline", submit: false },
+                { key: "btn2", label: "Later" },
+            ] },
+        });
+        expect(branchesOf(node)).toEqual([DEFAULT_BRANCH, "btn1", "btn2"]);
+        // Without custom buttons only the default branch remains.
+        expect(branchesOf(createNode("n2", askDescriptor))).toEqual([DEFAULT_BRANCH]);
+    });
+
+    it("a descriptor explicitly declaring NO branches gets no handles (End node)", () => {
+        const endDescriptor = createDescriptor({ id: "workflow/utility/end", label: "End", branches: [] });
+        expect(branchesOf(createNode("n1", endDescriptor))).toEqual([]);
+    });
 });
 
 // ── pruneOrphanedNodeEdges ─────────────────────────────────────────────────
@@ -1274,6 +1293,20 @@ describe("conditionFieldOptions — loop.item element expansion", () => {
         expect(byPath.get("loop.item.customer")).toBe("string");
         expect(byPath.get("loop.item.quantity")).toBe("number");
         expect(byPath.get("loop.index")).toBe("number");
+    });
+
+    it("every list-typed path gets a number-typed count() twin as computed key", () => {
+        const options = conditionFieldOptions("if1", nodes, edges, entitySchemas);
+        const itemsIndex = options.findIndex((o) => o.path === "nodes.fl.items");
+        expect(options[itemsIndex]?.fieldType).toBe("multiple");
+        const twin = options[itemsIndex + 1];
+        // Adjacent to its source path (keeps the Autocomplete groups intact).
+        expect(twin).toEqual({
+            path: "{{context(nodes:fl.items;;count)}}",
+            label: "count(nodes.fl.items)",
+            group: "nodes",
+            fieldType: "number",
+        });
     });
 
     it("keeps the bare untyped loop.item without a resolvable items binding", () => {

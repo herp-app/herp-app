@@ -121,6 +121,20 @@ describe("evaluateConditions (loose comparison)", () => {
             expect(matches(conditions, { hour: "09" })).toBe(false);
             expect(matches(conditions, { hour: "15" })).toBe(true);
         });
+
+        it("the count transform compares list/string sizes (code semantics)", () => {
+            // Third context param = transform: array length…
+            const listCondition = { "{{context(trigger:data/positions;;count)}}": { $gt: 1 } };
+            expect(matches(listCondition, { positions: [{ a: 1 }, { a: 2 }] })).toBe(true);
+            expect(matches(listCondition, { positions: [{ a: 1 }] })).toBe(false);
+            // …a missing path counts as 0 (empty fallback), not an error…
+            expect(matches(listCondition, {})).toBe(false);
+            expect(matches({ "{{context(trigger:data/positions;;count)}}": { $eq: 0 } }, {})).toBe(true);
+            // …and strings count their characters like in code.
+            const nameCondition = { "{{context(trigger:data/name;;count)}}": { $gte: 3 } };
+            expect(matches(nameCondition, { name: "ACME" })).toBe(true);
+            expect(matches(nameCondition, { name: "AB" })).toBe(false);
+        });
     });
 
     describe("purity", () => {
