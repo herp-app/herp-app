@@ -36,6 +36,15 @@ function optionalDate(inputs: Record<string, unknown>, key: string): Date | unde
     throw new Error(`Ask user input node input \`${key}\` must be a date`);
 }
 
+/** The non-nil entries of a prefill object — undefined when nothing (or no
+ *  object) remains. */
+function pruneNilEntries(raw: unknown): Record<string, unknown> | undefined {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return undefined;
+    const entries = Object.entries(raw as Record<string, unknown>)
+        .filter(([, value]) => value !== undefined && value !== null);
+    return entries.length > 0 ? Object.fromEntries(entries) : undefined;
+}
+
 /**
  * The role a task gets assigned to. Role hids pass through; a USER hid
  * (e.g. `{{context(trigger:actor)}}` or a currentUser pill) resolves to that
@@ -131,9 +140,11 @@ export class AskUserInputNode extends WorkflowNodeType {
         // Idempotent: a lost claim re-runs this node — reuse the task the
         // first run already created instead of duplicating it.
         const existing = await WorkflowTaskService.getInstance().findOpenForNode(jobId, node.id);
-        const initialValues = inputs.initialValues && typeof inputs.initialValues === "object" && !Array.isArray(inputs.initialValues)
-            ? inputs.initialValues as Record<string, unknown>
-            : undefined;
+        // Prefill semantics: an entry whose expression resolved to nothing
+        // (e.g. a pill with empty fallback on an absent context path) means
+        // "no prefill for this field", never an error — the assignee fills
+        // it in; submit validation still enforces required fields.
+        const initialValues = pruneNilEntries(inputs.initialValues);
         const task = existing ?? await WorkflowTaskService.getInstance().create({
             title: requiredString(inputs, "title"),
             description: optionalString(inputs, "description"),

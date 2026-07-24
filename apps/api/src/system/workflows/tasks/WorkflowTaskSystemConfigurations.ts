@@ -164,8 +164,10 @@ export default function workflowTaskSystemConfiguration() {
             description: "Prefill of the fill-in form (resolved against the job context).",
             optional: true,
             items: {
+                // optional: prefills are best-effort — an entry must never
+                // fail the task creation on a required check.
                 type: "field", bundle: SYSTEM_BUNDLE, name: "items", fieldType: "unknown",
-                label: "Value",
+                label: "Value", optional: true,
             },
         },
         protectedFields: [],

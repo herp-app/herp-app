@@ -309,6 +309,27 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
     });
 
+    it("prefill entries that resolve to nothing are pruned, not an error", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        // `street` uses an EMPTY fallback on an absent context path — the
+        // expression resolves to undefined; the task must still be created
+        // with only the resolvable prefill.
+        const jobId = await suspendOnAskNode(user, "blob", {
+            inputs: {
+                initialValues: {
+                    quantity: "{{context(nodes:inquiry/content/quantity)}}",
+                    street: "{{context(nodes:inquiry/content/no/such/path;)}}",
+                    note: null,
+                },
+            },
+        });
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        expect(task.status).toBe("open");
+        expect(task.initialValues).toEqual({ quantity: 3 });
+    });
+
     it("abort is refused without allowCancel and for non-assignees", async () => {
         const user = privilegedUser();
         test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
