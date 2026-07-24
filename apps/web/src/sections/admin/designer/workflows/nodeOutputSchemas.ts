@@ -63,10 +63,33 @@ function hidField(binding: { bundle: string; entity: string }): IField {
     } as IField;
 }
 
-/** Entity fields plus the record's `_hid` — the shape a fetched/created
- *  record actually carries. */
+/** The system fields every content record carries besides its entity fields
+ *  (ContentSchema injects them at runtime). createdBy/updatedBy are typed as
+ *  user hids so they pass the reference gating of user inputs (e.g. the
+ *  Navigate node's `user`). */
+function contentSystemFields(): ISchema {
+    const systemField = (name: string, fieldType: string, label: string, extra: Record<string, unknown> = {}): IField => ({
+        _hid: `workflowDesignerContext.content.system.${name}`,
+        type: 'field',
+        bundle: BUNDLE,
+        fieldType,
+        name,
+        label,
+        optional: true,
+        ...extra,
+    } as IField);
+    return {
+        createdBy: systemField('createdBy', 'hid', 'Created by', { idType: 'Content__system__users' }),
+        createdAt: systemField('createdAt', 'date', 'Created at'),
+        updatedBy: systemField('updatedBy', 'hid', 'Updated by', { idType: 'Content__system__users' }),
+        updatedAt: systemField('updatedAt', 'date', 'Updated at'),
+    };
+}
+
+/** Entity fields plus the record's `_hid` and system fields — the shape a
+ *  fetched/created record actually carries. */
 function contentFields(fields: ISchema, binding: { bundle: string; entity: string }): ISchema {
-    return { _hid: hidField(binding), ...fields };
+    return { _hid: hidField(binding), ...fields, ...contentSystemFields() };
 }
 
 /** Reference fields gain the referenced entity's schema as embedded

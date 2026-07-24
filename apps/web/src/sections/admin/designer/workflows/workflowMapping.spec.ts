@@ -1183,6 +1183,10 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
             { key: "content.address.city", fieldType: "string" },
             // Reference stays a single hid-typed path (stored value IS a hid).
             { key: "content.customer", fieldType: "reference" },
+            { key: "content.createdBy", fieldType: "hid" },
+            { key: "content.createdAt", fieldType: "date" },
+            { key: "content.updatedBy", fieldType: "hid" },
+            { key: "content.updatedAt", fieldType: "date" },
         ]);
     });
 
@@ -1192,6 +1196,10 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
             { key: "content._hid", fieldType: "hid" },
             { key: "content.customer", fieldType: "string" },
             { key: "content.quantity", fieldType: "number" },
+            { key: "content.createdBy", fieldType: "hid" },
+            { key: "content.createdAt", fieldType: "date" },
+            { key: "content.updatedBy", fieldType: "hid" },
+            { key: "content.updatedAt", fieldType: "date" },
         ]);
         // Conditions offer the expanded paths for the downstream node.
         const trigger = createNode("t", triggerDescriptor);
@@ -1216,6 +1224,10 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
                 { key: "content._hid", fieldType: "hid" },
                 { key: "content.customer", fieldType: "string" },
                 { key: "content.quantity", fieldType: "number" },
+                { key: "content.createdBy", fieldType: "hid" },
+                { key: "content.createdAt", fieldType: "date" },
+                { key: "content.updatedBy", fieldType: "hid" },
+                { key: "content.updatedAt", fieldType: "date" },
             ]);
         }
         // The synthetic hid carries the entity's content type, so it passes
