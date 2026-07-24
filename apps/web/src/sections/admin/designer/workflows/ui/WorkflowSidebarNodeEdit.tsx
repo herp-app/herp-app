@@ -185,8 +185,16 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     }, [node.id, node.data.config.conditions, node.data.config.cases, hasConditionsBuilder, hasCasesBuilder, setNodeConfig]);
 
     const handleInputsChange = useCallback((values: IValues) => {
-        setNodeInputs(node.id, stripFormHid(values));
-    }, [node.id, setNodeInputs]);
+        const next = stripFormHid(values);
+        // The inputs form does not carry `initialValues` (edited through the
+        // form widget's modal, hidden from the schema above) — preserve it
+        // across setNodeInputs' replace semantics, otherwise editing e.g.
+        // the title would silently delete the node's prefill.
+        if (descriptor.id === ASK_USER_NODE_TYPE_ID && node.data.inputs.initialValues !== undefined) {
+            next.initialValues = node.data.inputs.initialValues;
+        }
+        setNodeInputs(node.id, next);
+    }, [node.id, node.data.inputs.initialValues, descriptor.id, setNodeInputs]);
 
     const handleFreeformInputsChange = useCallback((values: IValues) => {
         const inputs = values.inputs;
