@@ -1240,3 +1240,49 @@ describe("nodePublishedOutputFields — fetch entity expansion", () => {
         expect(content.fields?._hid).toMatchObject({ fieldType: "hid", idType: "Content__sales__orders" });
     });
 });
+
+describe("conditionFieldOptions — loop.item element expansion", () => {
+    const BUNDLE = "Bundle.60225c7f7b6d3248e45a5f00";
+    const fetchListDescriptor = createDescriptor({
+        id: "workflow/data/fetchList",
+        outputSchema: {
+            items: { _hid: "f.items", type: "field", bundle: BUNDLE, fieldType: "unknown", name: "items", label: "Items" },
+        } as unknown as ISchema,
+    });
+    const entitySchemas = {
+        "sales/orders": {
+            customer: { _hid: "f.customer", type: "field", bundle: BUNDLE, fieldType: "string", name: "customer", label: "Customer" },
+            quantity: { _hid: "f.quantity", type: "field", bundle: BUNDLE, fieldType: "number", name: "quantity", label: "Quantity" },
+        } as unknown as ISchema,
+    };
+    const nodes = [
+        createNode("t", triggerDescriptor),
+        createNode("fl", fetchListDescriptor, { config: { bundle: "sales", entity: "orders" } }),
+        {
+            ...createNode("f1", forEachDescriptor, { inputs: { items: "{{context(nodes:fl/items)}}" } }),
+            type: WORKFLOW_GROUP_NODE_TYPE,
+        },
+        { ...createNode("if1", ifDescriptor), parentNode: "f1" },
+    ];
+    const edges = [createEdge("t", "fl"), createEdge("fl", "f1")];
+
+    it("offers typed loop.item.<field> paths inside a ForEach bound to a typed list", () => {
+        const options = conditionFieldOptions("if1", nodes, edges, entitySchemas);
+        const byPath = new Map(options.map((o) => [o.path, o.fieldType]));
+        expect(byPath.get("loop.item")).toBe("document");
+        expect(byPath.get("loop.item._hid")).toBe("hid");
+        expect(byPath.get("loop.item.customer")).toBe("string");
+        expect(byPath.get("loop.item.quantity")).toBe("number");
+        expect(byPath.get("loop.index")).toBe("number");
+    });
+
+    it("keeps the bare untyped loop.item without a resolvable items binding", () => {
+        const untypedNodes = nodes.map((node) =>
+            (node.id === "f1" ? { ...node, data: { ...node.data, inputs: { items: "{{date(now)}}" } } } : node));
+        const options = conditionFieldOptions("if1", untypedNodes, edges, entitySchemas);
+        const byPath = new Map(options.map((o) => [o.path, o.fieldType]));
+        expect(byPath.has("loop.item")).toBe(true);
+        expect(byPath.get("loop.item")).toBeUndefined();
+        expect(byPath.has("loop.item.customer")).toBe(false);
+    });
+});

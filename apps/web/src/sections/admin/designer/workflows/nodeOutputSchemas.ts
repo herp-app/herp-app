@@ -10,7 +10,10 @@ import {
     FOREACH_NODE_TYPE_ID,
     UPDATE_DATA_NODE_TYPE_ID,
     contentReferenceBinding,
+    elementFieldOf,
     entityBindingOf,
+    fieldAtContextPath,
+    parseSingleContextExpression,
     upstreamNodesByDistance,
     upstreamVariablesKeys,
 } from './workflowMapping';
@@ -214,6 +217,60 @@ export function nodeOutputFields(node: Pick<Node<WorkflowNodeData>, 'id' | 'data
     return fields;
 }
 
+/** The `nodes` context schema for a scope: one document field per UPSTREAM
+ *  node (ordered nearest-first — object key order is the picker's display
+ *  order), carrying that node's resolved output fields. Shared by the
+ *  context publisher and the loop-item derivation below. */
+export function nodesContextSchema(
+    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'data'>>,
+    upstream: string[],
+    helpers: IOutputResolverHelpers,
+): ISchema {
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    const schema: ISchema = {};
+    for (const id of upstream) {
+        const node = byId.get(id);
+        if (!node) continue;
+        schema[id] = {
+            _hid: `workflowDesignerContext.nodes.${node.id}`,
+            type: 'field',
+            bundle: BUNDLE,
+            fieldType: 'document',
+            name: node.id,
+            label: node.data.label ?? node.data.descriptor.label,
+            optional: true,
+            fields: nodeOutputFields(node, helpers),
+        } as IField;
+    }
+    return schema;
+}
+
+/**
+ * The ELEMENT schema of a ForEach container's `items` input — resolved when
+ * the input is exactly one context pill pointing at a typed list (e.g. a
+ * fetch list's `items`), evaluated in the CONTAINER's own scope. Undefined
+ * for While containers, computed/mixed expressions and untyped sources.
+ * Feeds `loop.item` in the pill picker AND the conditions path options.
+ */
+export function loopItemElement(
+    container: Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>,
+    nodes: Array<Pick<Node<WorkflowNodeData>, 'id' | 'parentNode' | 'data'>>,
+    edges: Array<Pick<Edge, 'source' | 'target'>>,
+    helpers: IOutputResolverHelpers,
+): IField | undefined {
+    if (container.data.descriptor.id !== FOREACH_NODE_TYPE_ID) return undefined;
+    const binding = parseSingleContextExpression(container.data.inputs.items);
+    if (!binding) return undefined;
+    let sourceSchema: ISchema | undefined;
+    if (binding.contextKey === 'nodes') {
+        const upstream = upstreamNodesByDistance(container.id, nodes, edges);
+        sourceSchema = nodesContextSchema(nodes, upstream, helpers);
+    } else if (binding.contextKey === 'trigger') {
+        sourceSchema = nodes.find((node) => node.data.descriptor.trigger)?.data.descriptor.outputSchema;
+    }
+    return sourceSchema ? elementFieldOf(fieldAtContextPath(sourceSchema, binding.path)) : undefined;
+}
+
 export interface PublishedOutputField {
     key: string;
     fieldType?: string;
@@ -328,11 +385,22 @@ export function conditionFieldOptions(
     }
 
     // Loop scope: exists at runtime exactly while the node is a container
-    // child; `item` only inside a ForEach (its shape is collection-defined).
+    // child; `item` only inside a ForEach. When the container's items pill
+    // points at a typed list, the ELEMENT schema expands into typed
+    // `loop.item.<field>` paths (same derivation the pill picker uses).
     const self = nodes.find((node) => node.id === nodeId);
     const parent = self?.parentNode ? nodes.find((node) => node.id === self.parentNode) : undefined;
     if (parent) {
-        if (parent.data.descriptor.id === FOREACH_NODE_TYPE_ID) options.push(option('loop', 'loop.item'));
+        if (parent.data.descriptor.id === FOREACH_NODE_TYPE_ID) {
+            const element = loopItemElement(parent, nodes, edges, { entitySchemas: entitySchemas ?? {} });
+            options.push(option('loop', 'loop.item', element?.fieldType));
+            if (element) {
+                for (const { key, fieldType } of flattenOutputSchema({ item: element })) {
+                    if (key === 'item') continue; // the bare path is already offered
+                    options.push(option('loop', `loop.${key}`, fieldType));
+                }
+            }
+        }
         options.push(option('loop', 'loop.index', 'number'));
     }
 

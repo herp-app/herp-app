@@ -11,13 +11,10 @@ import {
 } from './WorkflowDesignerContext';
 import {
     FOREACH_NODE_TYPE_ID,
-    elementFieldOf,
-    fieldAtContextPath,
-    parseSingleContextExpression,
     upstreamNodesByDistance,
     upstreamVariablesKeys,
 } from './workflowMapping';
-import { nodeOutputFields, type IOutputResolverHelpers } from './nodeOutputSchemas';
+import { loopItemElement, nodesContextSchema } from './nodeOutputSchemas';
 import useEntitySchemas from './useEntitySchemas';
 import {
     workflowInfoContext,
@@ -53,31 +50,6 @@ function loopField(name: string, fieldType: string, label: string): IField {
         label,
         optional: true,
     };
-}
-
-/** `nodes` schema: one document field per UPSTREAM node of the selected
- *  node, carrying that node type's declared output schema. Key order follows
- *  the ORDERED upstream list (nearest predecessor first) — object key order
- *  is the picker's display order. */
-function buildNodesSchema(nodes: Node<WorkflowNodeData>[], upstream: string[], helpers: IOutputResolverHelpers): ISchema {
-    const byId = new Map(nodes.map((node) => [node.id, node]));
-    const schema: ISchema = {};
-    for (const id of upstream) {
-        const node = byId.get(id);
-        if (!node) continue;
-        const field: IField & { fields: ISchema } = {
-            _hid: `workflowDesignerContext.nodes.${node.id}`,
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'document',
-            name: node.id,
-            label: node.data.label ?? node.data.descriptor.label,
-            optional: true,
-            fields: nodeOutputFields(node, helpers),
-        };
-        schema[node.id] = field;
-    }
-    return schema;
 }
 
 /** `vars` schema: the union of the input keys of all upstream Variables
@@ -148,7 +120,7 @@ export default function WorkflowContextPublisher() {
     // fields under `content` / `items`.
     const entitySchemas = useEntitySchemas(nodes);
 
-    const nodesSchema = useMemo<ISchema>(() => buildNodesSchema(nodes, upstream, { entitySchemas }), [nodes, upstream, entitySchemas]);
+    const nodesSchema = useMemo<ISchema>(() => nodesContextSchema(nodes, upstream, { entitySchemas }), [nodes, upstream, entitySchemas]);
     const varsSchema = useMemo<ISchema>(() => buildVarsSchema(nodes, upstream), [nodes, upstream]);
 
     // Loop scope pills (published only inside a container): `loop.item` gets
@@ -159,23 +131,14 @@ export default function WorkflowContextPublisher() {
         if (!selectedParent) return {};
         const fields: ISchema = { index: loopField('index', 'number', 'Iteration index') };
         if (selectedParent.data.descriptor.id === FOREACH_NODE_TYPE_ID) {
-            let item: IField | undefined;
-            const binding = parseSingleContextExpression(selectedParent.data.inputs.items);
-            if (binding) {
-                // The container's OWN scope decides what its items pill sees.
-                const containerUpstream = upstreamNodesByDistance(selectedParent.id, nodes, edges);
-                const sourceSchema = binding.contextKey === 'nodes'
-                    ? buildNodesSchema(nodes, containerUpstream, { entitySchemas })
-                    : binding.contextKey === 'trigger' ? triggerSchema : undefined;
-                const element = sourceSchema ? elementFieldOf(fieldAtContextPath(sourceSchema, binding.path)) : undefined;
-                if (element) {
-                    item = { ...element, _hid: 'workflowDesignerContext.loop.item', name: 'item', label: 'Current item', optional: true } as IField;
-                }
-            }
-            fields.item = item ?? loopField('item', 'unknown', 'Current item');
+            // Shared derivation with the conditions path options.
+            const element = loopItemElement(selectedParent, nodes, edges, { entitySchemas });
+            fields.item = element
+                ? { ...element, _hid: 'workflowDesignerContext.loop.item', name: 'item', label: 'Current item', optional: true } as IField
+                : loopField('item', 'unknown', 'Current item');
         }
         return fields;
-    }, [selectedParent, nodes, edges, entitySchemas, triggerSchema]);
+    }, [selectedParent, nodes, edges, entitySchemas]);
 
     const workflowSchema = useMemo<ISchema>(() => ({
         name: stringField('name', 'Workflow name'),
