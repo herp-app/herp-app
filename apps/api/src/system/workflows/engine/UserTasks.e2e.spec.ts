@@ -112,7 +112,12 @@ describe("User tasks e2e (ask user input via inbox)", () => {
     async function createOrderWorkflow(
         assigneeRoleHid: string,
         formShape: "blob" | "legacy" = "blob",
-        askExtras: { config?: Record<string, unknown>; inputs?: Record<string, unknown> } = {},
+        askExtras: {
+            config?: Record<string, unknown>;
+            inputs?: Record<string, unknown>;
+            extraNodes?: Array<Record<string, unknown>>;
+            extraEdges?: Array<Record<string, unknown>>;
+        } = {},
     ): Promise<string> {
         const workflow = await WorkflowConfigService.getInstance().createWorkflow({
             _hid: undefined,
@@ -149,11 +154,13 @@ describe("User tasks e2e (ask user input via inbox)", () => {
                         },
                     },
                 },
+                ...(askExtras.extraNodes ?? []),
             ],
             edges: [
                 { from: "start", to: "inquiry" },
                 { from: "inquiry", to: "ask1" },
                 { from: "ask1", to: "order" },
+                ...(askExtras.extraEdges ?? []),
             ],
         } as unknown as IWorkflow, "test");
         return workflow._hid.toString();
@@ -164,7 +171,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
     async function suspendOnAskNode(
         user: User,
         formShape: "blob" | "legacy" = "blob",
-        askExtras: { config?: Record<string, unknown>; inputs?: Record<string, unknown> } = {},
+        askExtras: Parameters<typeof createOrderWorkflow>[2] = {},
     ): Promise<string> {
         const inquiry = await ContentResolver.getInstance().createContent({
             user, bundle: "sales", entity: "inquiries",
@@ -213,6 +220,7 @@ describe("User tasks e2e (ask user input via inbox)", () => {
             values: { quantity: 5 },
             taskHid: String(task._hid),
             submittedBy: user._hid.toString(),
+            button: "submit",
         });
 
         const orders = await ContentResolver.getInstance().findContent({
@@ -293,24 +301,76 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(1);
     });
 
-    it("allowCancel + initialValues: task carries the prefill, assignee abort cancels the job", async () => {
+    it("initialValues: the task carries the prefill resolved against the job context", async () => {
         const user = privilegedUser();
         test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
         const jobId = await suspendOnAskNode(user, "blob", {
-            config: { allowCancel: true },
             inputs: { initialValues: { quantity: "{{context(nodes:inquiry/content/quantity)}}" } },
         });
 
         const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
-        expect(task.allowCancel).toBe(true);
         // The prefill resolved against the job context (inquiry quantity 3).
         expect(task.initialValues).toEqual({ quantity: 3 });
+    });
 
-        const result = await WorkflowTaskResolver.getInstance().abortTask({ user, id: String(task._hid) });
-        expect(result.cancelled).toBe(true);
-        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("cancelled");
-        expect((await WorkflowTaskService.getInstance().getById(String(task._hid)))?.status).toBe("cancelled");
-        expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(0);
+    it("a dismiss button completes without values, fires its branch and an End node cancels the job", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user, "blob", {
+            config: {
+                buttons: [
+                    { key: "submit", label: "Save", submit: true },
+                    { key: "decline", label: "Abbrechen", submit: false, color: "error", icon: "close" },
+                ],
+            },
+            extraNodes: [
+                { id: "end1", nodeType: "workflow/utility/end", config: { status: "cancelled" } },
+            ],
+            extraEdges: [
+                { from: "ask1", fromBranch: "decline", to: "end1" },
+            ],
+        });
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        // The task carries the effective ordered button list.
+        expect(task.buttons).toEqual([
+            { key: "submit", label: "Save", submit: true },
+            { key: "decline", label: "Abbrechen", submit: false, color: "error", icon: "close" },
+        ]);
+
+        // Dismiss: no values, no validation — the required quantity stays empty.
+        const result = await WorkflowTaskResolver.getInstance().submitTask({
+            user, id: String(task._hid), values: {}, button: "decline",
+        });
+        expect(result).toEqual({ resumed: true });
+        await RunnerHost.getInstance().drainOnce();
+
+        const done = await JobStore.getInstance().getById(jobId);
+        // The decline branch ran into the End node — the job ends cancelled,
+        // the order create on the default branch never ran.
+        expect(done?.status).toBe("cancelled");
+        expect(done?.context.nodes.ask1).toEqual({
+            values: {}, taskHid: String(task._hid), submittedBy: user._hid.toString(), button: "decline",
+        });
+        expect(done?.nodeRuns.find((run) => run.nodeId === "end1")?.status).toBe("done");
+        expect(done?.nodeRuns.some((run) => run.nodeId === "order")).toBe(false);
+
+        const completed = await WorkflowTaskService.getInstance().getById(String(task._hid));
+        expect(completed?.status).toBe("done");
+        expect(completed?.button).toBe("decline");
+    });
+
+    it("an unknown button key falls back to the validating submit button", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user);
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+
+        // Fallback = submit semantics: empty values fail the required check.
+        await expect(WorkflowTaskResolver.getInstance().submitTask({
+            user, id: String(task._hid), values: {}, button: "made-up",
+        })).rejects.toThrow();
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
     });
 
     it("prefill entries that resolve to nothing are pruned, not an error", async () => {
@@ -334,24 +394,21 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect(task.initialValues).toEqual({ quantity: 3 });
     });
 
-    it("abort is refused without allowCancel and for non-assignees", async () => {
+    it("a dismiss submit is refused for non-assignees", async () => {
         const user = privilegedUser();
         test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
-        const jobId = await suspendOnAskNode(user);
+        const jobId = await suspendOnAskNode(user, "blob", {
+            config: { buttons: [{ key: "submit" }, { key: "decline", submit: false }] },
+        });
         const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
-
-        await expect(WorkflowTaskResolver.getInstance().abortTask({ user, id: String(task._hid) }))
-            .rejects.toThrow(/does not allow/);
-
-        const cancellableJob = await suspendOnAskNode(user, "blob", { config: { allowCancel: true } });
-        const [cancellable] = await WorkflowTaskService.getInstance().listForJob(cancellableJob);
         const stranger = test.createUser(ContentGenerator.users.user([
             ContentGenerator.users.permission("Content", ["all"]),
         ]));
-        await expect(WorkflowTaskResolver.getInstance().abortTask({ user: stranger, id: String(cancellable._hid) }))
-            .rejects.toThrow();
+        await expect(WorkflowTaskResolver.getInstance().submitTask({
+            user: stranger, id: String(task._hid), values: {}, button: "decline",
+        })).rejects.toThrow();
         // Untouched: job still suspended, task still open.
-        expect((await JobStore.getInstance().getById(cancellableJob))?.status).toBe("suspended");
+        expect((await JobStore.getInstance().getById(jobId))?.status).toBe("suspended");
     });
 
     it("opens the task collaboration room for assignees only (room id = task hid)", async () => {

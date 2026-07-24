@@ -94,7 +94,7 @@ export function routeWorkflows(fastify: FastifyInstance) {
         },
     });
 
-    fastify.route<{ Params: { taskId: string }, Body: { values: Record<string, unknown> } }>({
+    fastify.route<{ Params: { taskId: string }, Body: { values: Record<string, unknown>, button?: string } }>({
         method: "POST",
         url: "/api/workflows/tasks/:taskId/submit",
         schema: {
@@ -105,7 +105,10 @@ export function routeWorkflows(fastify: FastifyInstance) {
             params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
             body: {
                 type: "object",
-                properties: { values: { type: "object", additionalProperties: true } },
+                properties: {
+                    values: { type: "object", additionalProperties: true },
+                    button: { type: "string" },
+                },
                 required: ["values"],
                 additionalProperties: false,
             },
@@ -115,31 +118,13 @@ export function routeWorkflows(fastify: FastifyInstance) {
                 user: request.User,
                 id: request.params.taskId,
                 values: request.body.values,
+                button: request.body.button,
             });
             reply.status(200).send(result);
         },
     });
 
     // ── Job administration (static routes before /:id) ─────────────────
-
-    fastify.route<{ Params: { taskId: string } }>({
-        method: "POST",
-        url: "/api/workflows/tasks/:taskId/abort",
-        schema: {
-            description: "Abort the waiting workflow from a task (assignees only, task must allow it)",
-            tags: ["workflows"],
-            response: 200,
-            security: [{ "Authorization": [] }],
-            params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
-        },
-        handler: async function (request, reply) {
-            const result = await WorkflowTaskResolver.getInstance().abortTask({
-                user: request.User,
-                id: request.params.taskId,
-            });
-            reply.status(200).send(result);
-        },
-    });
 
     fastify.route<{ Querystring: { workflowHid?: string; status?: string; limit?: number } }>({
         method: "GET",

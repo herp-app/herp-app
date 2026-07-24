@@ -140,13 +140,38 @@ export default function workflowTaskSystemConfiguration() {
 
     sysConf.setConfiguration({
         configuration: {
-            _hid: "Field__boolean.6a000000000000000000006b",
+            _hid: "Field__multiple.6a000000000000000000006b",
             type: "field",
             bundle: SYSTEM_BUNDLE,
-            name: "workflowTaskAllowCancel",
-            fieldType: "boolean",
-            label: "Allow cancel",
-            description: "Assignees may abort the waiting workflow from the task dialog.",
+            name: "workflowTaskButtons",
+            fieldType: "multiple",
+            label: "Buttons",
+            description: "Ordered dialog buttons of the fill-in form (the node's effective list).",
+            optional: true,
+            items: {
+                type: "field", bundle: SYSTEM_BUNDLE, name: "button", fieldType: "document",
+                label: "Button",
+                fields: {
+                    key: { type: "field", bundle: SYSTEM_BUNDLE, name: "key", fieldType: "string", label: "Key" },
+                    label: { type: "field", bundle: SYSTEM_BUNDLE, name: "label", fieldType: "string", label: "Label", optional: true },
+                    submit: { type: "field", bundle: SYSTEM_BUNDLE, name: "submit", fieldType: "boolean", label: "Submits values", optional: true },
+                    color: { type: "field", bundle: SYSTEM_BUNDLE, name: "color", fieldType: "string", label: "Color", optional: true },
+                    icon: { type: "field", bundle: SYSTEM_BUNDLE, name: "icon", fieldType: "string", label: "Icon", optional: true },
+                },
+            },
+        },
+        protectedFields: [],
+    });
+
+    sysConf.setConfiguration({
+        configuration: {
+            _hid: "Field__string.6a000000000000000000006d",
+            type: "field",
+            bundle: SYSTEM_BUNDLE,
+            name: "workflowTaskButton",
+            fieldType: "string",
+            label: "Pressed button",
+            description: "Key of the button that completed the task.",
             optional: true,
         },
         protectedFields: [],
@@ -229,10 +254,11 @@ export default function workflowTaskSystemConfiguration() {
                 jobId: sysConf.getHid("field", "system", "workflowTaskJobId"),
                 nodeId: sysConf.getHid("field", "system", "workflowTaskNodeId"),
                 due: sysConf.getHid("field", "system", "workflowTaskDue"),
-                allowCancel: sysConf.getHid("field", "system", "workflowTaskAllowCancel"),
+                buttons: sysConf.getHid("field", "system", "workflowTaskButtons"),
                 initialValues: sysConf.getHid("field", "system", "workflowTaskInitialValues"),
                 values: sysConf.getHid("field", "system", "workflowTaskValues"),
                 submittedBy: sysConf.getHid("field", "system", "workflowTaskSubmittedBy"),
+                button: sysConf.getHid("field", "system", "workflowTaskButton"),
             },
         },
         protectedFields: [

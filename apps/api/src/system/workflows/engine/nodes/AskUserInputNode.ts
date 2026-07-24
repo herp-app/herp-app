@@ -2,6 +2,7 @@ import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.
 import type { IWorkflowUserForm } from "herp-types";
 import type { ISchema } from "../../../schemas/ISchema.js";
 import { randomUUID } from "crypto";
+import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
 import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
 import UserService from "../../../user/UserService.js";
@@ -95,9 +96,20 @@ export class AskUserInputNode extends WorkflowNodeType {
             description: "inbox (default): task appears in the assignees' inbox and the role is notified. "
                 + "direct: the form opens immediately for online assignees (no notification; the task still lists in the inbox)",
         }),
-        allowCancel: field("allowCancel", "boolean", "Allow cancel", {
+        // The designer derives extra branch handles from the custom keys.
+        buttons: field("buttons", "multiple", "Buttons", {
             optional: true,
-            description: "Show an abort button in the task dialog — the assignee cancels the waiting workflow",
+            description: "Ordered dialog buttons. The standard submit button (key \"submit\") fires the default "
+                + "branch; every other button gets its own branch. submit:false completes the task without form values",
+            items: field("button", "document", "Button", {
+                fields: {
+                    key: field("key", "string", "Key"),
+                    label: field("label", "string", "Label", { optional: true }),
+                    submit: field("submit", "boolean", "Submits values", { optional: true }),
+                    color: field("color", "string", "Color", { optional: true }),
+                    icon: field("icon", "string", "Icon", { optional: true }),
+                },
+            }),
         }),
     };
 
@@ -119,17 +131,25 @@ export class AskUserInputNode extends WorkflowNodeType {
             reference: { type: "Content__system__users" },
             description: "Hid of the user who submitted the form",
         }),
+        button: field("button", "string", "Pressed button", {
+            description: "Key of the button that completed the task",
+        }),
     };
 
     public async execute({ config, inputs, node, jobId, user, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         if (resuming) {
             // The submission woke the job: publish what the assignee entered.
+            // The pressed button picks the branch — the standard submit key
+            // fires "default", every custom button fires its own branch.
+            const button = String(resumePayload?.button ?? WORKFLOW_TASK_SUBMIT_KEY);
             return {
                 outputs: {
                     values: resumePayload?.values ?? {},
                     taskHid: String(resumePayload?.taskHid ?? ""),
                     submittedBy: String(resumePayload?.submittedBy ?? ""),
+                    button,
                 },
+                ...(button !== WORKFLOW_TASK_SUBMIT_KEY ? { branch: button } : {}),
             };
         }
 
@@ -158,7 +178,9 @@ export class AskUserInputNode extends WorkflowNodeType {
             jobId,
             nodeId: node.id,
             due: optionalDate(inputs, "due"),
-            allowCancel: config.allowCancel === true,
+            // The EFFECTIVE ordered list (invalid entries dropped, standard
+            // submit ensured) — dialog and submit validation share it.
+            buttons: workflowTaskButtons(config.buttons),
             initialValues,
             author: user._hid.toString(),
         });

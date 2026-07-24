@@ -223,14 +223,64 @@ export interface IWorkflowTaskWire {
     jobId: string;
     nodeId: string;
     due?: string;
-    /** Assignees may abort the waiting workflow from the task dialog. */
-    allowCancel?: boolean;
+    /** Ordered dialog buttons (the node's effective list — always contains
+     *  at least one submitting button). */
+    buttons?: IWorkflowTaskButton[];
     /** Prefill of the fill-in form (resolved against the job context). */
     initialValues?: Record<string, unknown>;
     values?: Record<string, unknown>;
     submittedBy?: string;
+    /** Key of the button that completed the task. */
+    button?: string;
     createdAt?: string;
     updatedAt?: string;
+}
+
+/**
+ * One dialog button of an Ask-user-input task. The default submit button has
+ * the reserved key `submit` and fires the node's `default` branch; every
+ * other button fires the branch named after its key. `submit: false`
+ * completes the task WITHOUT form values (no validation — e.g. a decline
+ * button); job termination is the End node's business, wired to the
+ * button's branch.
+ */
+export interface IWorkflowTaskButton {
+    key: string;
+    label?: string;
+    /** false = complete without submitting the form values. Default true. */
+    submit?: boolean;
+    /** MUI palette color (primary | secondary | error | warning | success | info). */
+    color?: string;
+    /** Material icon name shown on the button. */
+    icon?: string;
+}
+
+/** Reserved key of the standard submit button (fires the default branch). */
+export const WORKFLOW_TASK_SUBMIT_KEY = 'submit';
+
+/** The effective ordered button list of a task/node config: invalid entries
+ *  drop, an absent/empty list falls back to the standard submit button —
+ *  shared by the engine node, the task dialog and the designer widget. */
+export function workflowTaskButtons(raw: unknown): IWorkflowTaskButton[] {
+    const list = Array.isArray(raw) ? raw : [];
+    const buttons: IWorkflowTaskButton[] = [];
+    for (const entry of list) {
+        if (!entry || typeof entry !== 'object') continue;
+        const button = entry as IWorkflowTaskButton;
+        if (typeof button.key !== 'string' || button.key.length === 0) continue;
+        if (buttons.some((existing) => existing.key === button.key)) continue;
+        buttons.push({
+            key: button.key,
+            ...(typeof button.label === 'string' && button.label.length > 0 ? { label: button.label } : {}),
+            submit: button.submit !== false,
+            ...(typeof button.color === 'string' && button.color.length > 0 ? { color: button.color } : {}),
+            ...(typeof button.icon === 'string' && button.icon.length > 0 ? { icon: button.icon } : {}),
+        });
+    }
+    if (!buttons.some((button) => button.key === WORKFLOW_TASK_SUBMIT_KEY)) {
+        buttons.unshift({ key: WORKFLOW_TASK_SUBMIT_KEY, submit: true });
+    }
+    return buttons;
 }
 
 /** Target surface of a workflow-driven navigation. */

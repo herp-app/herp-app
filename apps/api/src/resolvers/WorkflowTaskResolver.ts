@@ -61,7 +61,7 @@ class WorkflowTaskResolver {
      * longer waiting the resume returns false and the task stays open —
      * completing it without delivering the values would silently lose them.
      */
-    public async submitTask(args: { user: User; id: string; values: Record<string, unknown> }): Promise<{ resumed: boolean }> {
+    public async submitTask(args: { user: User; id: string; values: Record<string, unknown>; button?: string }): Promise<{ resumed: boolean }> {
         const task = await WorkflowTaskService.getInstance().getById(args.id);
         if (!task) throw new Error(`Workflow task ${args.id} not found`);
         if (!this._isAssignee(args.user, task)) {
@@ -75,7 +75,12 @@ class WorkflowTaskResolver {
 
         // Validate BEFORE resuming — waking the job and then failing the
         // submission would leave a woken job without a completed task.
-        const validated = WorkflowTaskService.getInstance().validateSubmission(task.formSchema, args.values);
+        // Dismiss buttons complete WITHOUT form values (no validation);
+        // unknown keys fall back to the standard submit button.
+        const button = WorkflowTaskService.getInstance().buttonDefinition(task, args.button);
+        const validated = button.submit !== false
+            ? WorkflowTaskService.getInstance().validateSubmission(task.formSchema, args.values)
+            : {};
 
         // Correlate task -> job wait: the token lives only in the job's
         // waitState. The assignee check above is the authorization; the
@@ -90,13 +95,13 @@ class WorkflowTaskResolver {
 
         const resumed = await JobStore.getInstance().resume(task.jobId, {
             token: job.waitState.token,
-            payload: { values: validated, taskHid: String(task._hid), submittedBy: args.user._hid.toString() },
+            payload: { values: validated, taskHid: String(task._hid), submittedBy: args.user._hid.toString(), button: button.key },
         });
         if (!resumed) {
             throw new Error(`Workflow job ${task.jobId} is no longer waiting — the task cannot be submitted`);
         }
 
-        await WorkflowTaskService.getInstance().submit(args.id, validated, args.user._hid.toString());
+        await WorkflowTaskService.getInstance().submit(args.id, validated, args.user._hid.toString(), button.key);
         RunnerHost.getInstance().poke();
         // Mirror the suspended → pending transition into the live document
         // right away — the engine only publishes again once a runner claims
@@ -108,38 +113,6 @@ class WorkflowTaskResolver {
         return { resumed: true };
     }
 
-    /**
-     * Abort the waiting workflow from the task dialog. Only offered when the
-     * Ask-user-input node opted in (`allowCancel`); assignee-ship is the
-     * authorization — no workflow config permission involved. The job ends
-     * `cancelled` and the cascade closes every open task of the job (they
-     * leave all inboxes via the task events).
-     */
-    public async abortTask(args: { user: User; id: string }): Promise<{ cancelled: boolean }> {
-        const task = await WorkflowTaskService.getInstance().getById(args.id);
-        if (!task) throw new Error(`Workflow task ${args.id} not found`);
-        if (!this._isAssignee(args.user, task)) {
-            throw new PermissionError(PermissionService.getInstance().createPermission({
-                label: "Not an assignee of this workflow task", type: "allow", schema: "WorkflowTask", actions: ["update"],
-            }));
-        }
-        if (task.status !== "open") {
-            throw new Error(`Workflow task ${args.id} is not open (status: ${task.status})`);
-        }
-        if (task.allowCancel !== true) {
-            throw new Error(`Workflow task ${args.id} does not allow aborting the workflow`);
-        }
-
-        const cancelled = await JobStore.getInstance().requestCancel(task.jobId);
-        // Cascade regardless: even when the job already ended otherwise, the
-        // open task must not linger in the inboxes.
-        await WorkflowTaskService.getInstance().cancelForJob(task.jobId);
-        if (JobDocumentService.getInstance().isObserved(task.jobId)) {
-            const updated = await JobStore.getInstance().getById(task.jobId);
-            if (updated) JobDocumentService.getInstance().publish(updated);
-        }
-        return { cancelled };
-    }
 }
 
 export default WorkflowTaskResolver;

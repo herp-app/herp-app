@@ -19,6 +19,7 @@ import WorkflowEntityReferenceWidget from './WorkflowEntityReferenceWidget';
 import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
 import WorkflowEntityFilterWidget, { FETCH_LIST_NODE_TYPE, FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
 import WorkflowFormSchemaWidget from './WorkflowFormSchemaWidget';
+import WorkflowTaskButtonsWidget from './WorkflowTaskButtonsWidget';
 import FieldReferenceMenu from '../../../../../components/fields/inputWidgets/reference/FieldReferenceMenu';
 import { NodeEditProvider } from './NodeEditContext';
 
@@ -56,6 +57,9 @@ const CONFIG_FORM_OVERRIDES: IFormOverrides = {
         // widget is typed for a string Menu-reference value, narrower than
         // the override registry's props (same convention as EntityForm).
         [/^menu$/, FieldReferenceMenu as unknown as ComponentType<IFieldsInputWidgetProps<unknown>>],
+        // Ask-user dialog buttons (sortable, branch per custom button); the
+        // widget gates on the node type itself.
+        [/^buttons$/, WorkflowTaskButtonsWidget],
     ],
 };
 

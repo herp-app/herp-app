@@ -6,8 +6,9 @@ import WorkflowUserFormSchema from "./WorkflowUserFormSchema.js";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IValues } from "../../fields/BaseCollection.js";
 import type { IFilter } from "../../filters/Filter.js";
-import type { Hid, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskStatus } from "herp-types";
+import type { Hid, IWorkflowTaskButton, IWorkflowTaskWire as IWorkflowTaskBase, IWorkflowUserForm, WorkflowTaskStatus } from "herp-types";
 import type { OverrideKeys } from "../../utils/TypescriptHelpers.js";
+import { WORKFLOW_TASK_SUBMIT_KEY } from "herp-types";
 
 const WORKFLOW_TASK_BUNDLE = "system";
 const WORKFLOW_TASK_ENTITY = "workflowTasks";
@@ -35,9 +36,12 @@ export interface IWorkflowTaskRecord extends OverrideKeys<IWorkflowTaskBase, {
 /** Create command of a task (the Ask-user-input node's call): the record
  *  fields the node provides, plus the execution author. */
 export interface IWorkflowTaskInput extends Pick<IWorkflowTaskRecord,
-    "title" | "description" | "formSchema" | "jobId" | "nodeId" | "due" | "allowCancel" | "initialValues"> {
+    "title" | "description" | "formSchema" | "jobId" | "nodeId" | "due" | "initialValues"> {
     /** Role hid whose holders receive the task. */
     assigneeRole: string;
+    /** Ordered dialog buttons (the node's effective list) — required here,
+     *  the node always passes the normalized list. */
+    buttons: IWorkflowTaskButton[];
     /** User hid recorded as createdBy/updatedBy (the job's execution identity). */
     author: string;
 }
@@ -103,6 +107,9 @@ class WorkflowTaskService {
             nodeId: input.nodeId,
             ...(input.description ? { description: input.description } : {}),
             ...(input.due ? { due: input.due } : {}),
+            buttons: input.buttons,
+            ...(input.initialValues && Object.keys(input.initialValues).length > 0
+                ? { initialValues: input.initialValues } : {}),
             createdBy: input.author,
             updatedBy: input.author,
             createdAt: now,
@@ -166,9 +173,20 @@ class WorkflowTaskService {
         return validated.values as Record<string, unknown>;
     }
 
+    /** The definition of a task's dialog button. Unknown keys fall back to
+     *  the standard submit button — a stale client must never bypass
+     *  validation with a made-up key. */
+    public buttonDefinition(task: Pick<IWorkflowTaskRecord, "buttons">, key: string | undefined): IWorkflowTaskButton {
+        const buttons = task.buttons ?? [];
+        return buttons.find((button) => button.key === key)
+            ?? buttons.find((button) => button.key === WORKFLOW_TASK_SUBMIT_KEY)
+            ?? { key: WORKFLOW_TASK_SUBMIT_KEY, submit: true };
+    }
+
     /** Complete an open task: validates `values` against the stored form
-     *  schema, then persists status done + values + submittedBy. */
-    public async submit(id: string, values: Record<string, unknown>, submittedByHid: string): Promise<IWorkflowTaskRecord> {
+     *  schema (submitting buttons only — a dismiss button completes without
+     *  values), then persists status done + values + submittedBy + button. */
+    public async submit(id: string, values: Record<string, unknown>, submittedByHid: string, buttonKey?: string): Promise<IWorkflowTaskRecord> {
         const existing = await ContentService.getInstance().getByNameAndId({
             bundle: WORKFLOW_TASK_BUNDLE, entity: WORKFLOW_TASK_ENTITY, id,
         });
@@ -176,12 +194,14 @@ class WorkflowTaskService {
         if (task.status !== "open") {
             throw new Error(`Workflow task ${id} is not open (status: ${task.status})`);
         }
-        const validated = this.validateSubmission(task.formSchema, values);
+        const button = this.buttonDefinition(task, buttonKey);
+        const validated = button.submit !== false ? this.validateSubmission(task.formSchema, values) : {};
         const merged: IValues = {
             ...existing.values,
             status: "done",
             values: validated,
             submittedBy: submittedByHid,
+            button: button.key,
             updatedAt: new Date(),
         };
         const updated = await ContentService.getInstance().update(id, this._schema().build(merged, existing.values));

@@ -1,6 +1,6 @@
 import type { Connection, Edge, Node } from 'reactflow';
 import type { IField, ISchema, IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
-import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { WORKFLOW_TASK_SUBMIT_KEY, parseWorkflowUserForm, workflowTaskButtons, workflowUserFormSchema } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } from './workflowTypes';
 
 /**
@@ -383,8 +383,10 @@ export function extractWorkflowMeta(workflow: IWorkflow): Partial<IWorkflow> {
 
 /**
  * The output branch handles a node exposes on the canvas. Switch nodes derive
- * them from their own `config.cases[].branch` + "default"; everything else
- * uses the descriptor's declared branches.
+ * them from their own `config.cases[].branch` + "default"; Ask-user nodes
+ * from their custom buttons (the standard submit key fires "default", every
+ * other button its own branch); a descriptor explicitly declaring NO
+ * branches (End node) gets none — everything else uses the declared list.
  */
 export function branchesOf(node: Pick<Node<WorkflowNodeData>, 'data'>): string[] {
     const { descriptor, config } = node.data;
@@ -401,6 +403,18 @@ export function branchesOf(node: Pick<Node<WorkflowNodeData>, 'data'>): string[]
         if (!branches.includes(DEFAULT_BRANCH)) branches.push(DEFAULT_BRANCH);
         return branches;
     }
+    if (descriptor.id === ASK_USER_NODE_TYPE_ID) {
+        const branches: string[] = [DEFAULT_BRANCH];
+        for (const button of workflowTaskButtons(config.buttons)) {
+            if (button.key !== WORKFLOW_TASK_SUBMIT_KEY && !branches.includes(button.key)) {
+                branches.push(button.key);
+            }
+        }
+        return branches;
+    }
+    // Terminal nodes declare an EMPTY branch list — no source handles. The
+    // fallback below only guards descriptors that never declared any.
+    if (Array.isArray(descriptor.branches) && descriptor.branches.length === 0) return [];
     return descriptor.branches.length > 0 ? descriptor.branches : [DEFAULT_BRANCH];
 }
 
