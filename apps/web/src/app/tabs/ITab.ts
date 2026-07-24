@@ -86,6 +86,9 @@ type TabOpenAction = {
     menuHid: string;
     contentId?: string;
     personaHid?: string;
+    /** false = open in the background (the tab appears in the bar but the
+     *  user's view does not switch). Default true. */
+    focus?: boolean;
 };
 
 type TabOpenInSplitAction = {
@@ -94,6 +97,8 @@ type TabOpenInSplitAction = {
     menuHid: string;
     contentId?: string;
     personaHid?: string;
+    /** false = open without switching the active panel/tab. Default true. */
+    focus?: boolean;
 };
 
 type TabCloseAction = {
