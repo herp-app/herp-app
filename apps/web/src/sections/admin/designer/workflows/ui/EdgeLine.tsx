@@ -14,6 +14,7 @@ export default function EdgeLine({
   targetY,
   sourcePosition,
   targetPosition,
+  selected,
 }: EdgeProps) {
   const [edgePath] = getBezierPath({
     sourceX,
@@ -77,7 +78,9 @@ export default function EdgeLine({
             markerEnd={`url(#head-${id})`}
             style={{
                 stroke: `url(#gradient-${id})`,
-                strokeWidth: "3px",
+                // Selected feedback: slightly thicker line (the arrow head
+                // scales along — marker units default to strokeWidth).
+                strokeWidth: selected ? "6px" : "3px",
             }}
         />
     </>

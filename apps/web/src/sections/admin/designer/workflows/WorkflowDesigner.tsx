@@ -313,9 +313,21 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
         return [...nodes, ...placeholders.nodes, ...ghost.nodes];
     }, [nodes, placeholders, ghost]);
     const displayEdges = useMemo(() => {
-        if (placeholders.edges.length === 0 && ghost.edges.length === 0) return edges;
-        return [...edges, ...placeholders.edges, ...ghost.edges];
-    }, [edges, placeholders, ghost]);
+        const all = placeholders.edges.length === 0 && ghost.edges.length === 0
+            ? edges
+            : [...edges, ...placeholders.edges, ...ghost.edges];
+        // Edges between loop children must render ABOVE the container: the
+        // group node's (transparent) body otherwise sits over the edge layer
+        // and swallows every click — the edge is visible but unselectable,
+        // and Backspace hits the selected loop instead. ReactFlow renders
+        // zIndex-1 edges in a layer above the z-0 nodes (its documented
+        // subflow pattern); only child-level edges are elevated.
+        const parentOf = new Map<string, string | undefined>();
+        for (const node of nodes) parentOf.set(node.id, node.parentNode);
+        for (const node of placeholders.nodes) parentOf.set(node.id, node.parentNode);
+        for (const node of ghost.nodes) parentOf.set(node.id, node.parentNode);
+        return all.map((edge) => (parentOf.get(edge.source) ? { ...edge, zIndex: 1 } : edge));
+    }, [edges, placeholders, ghost, nodes]);
 
     // Drop-into-container (chosen v1 variant): dropping a node with its
     // center inside a loop container's box reparents it (position becomes
