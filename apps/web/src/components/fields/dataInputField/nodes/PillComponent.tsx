@@ -18,6 +18,27 @@ export type PillParamDef = {
     width?: number;
 };
 
+/**
+ * Keep typing INSIDE the pill's inline editors. The pill renders within the
+ * Lexical contentEditable, and Lexical listens NATIVELY on that root —
+ * keydown/beforeinput bubbling out of our inputs get consumed there and the
+ * characters land in the editor text instead of the input (React-level
+ * stopPropagation fires too late: synthetic events dispatch at the app
+ * root, AFTER Lexical's native handlers). So the isolation must be native,
+ * directly on the input element.
+ */
+const ISOLATED_EVENTS = ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste', 'cut', 'copy', 'mousedown', 'click', 'dblclick'] as const;
+
+function isolateFromEditor(element: HTMLElement | null): void {
+    if (!element) return;
+    const marked = element as HTMLElement & { __editorIsolated?: boolean };
+    if (marked.__editorIsolated) return;
+    marked.__editorIsolated = true;
+    for (const type of ISOLATED_EVENTS) {
+        element.addEventListener(type, (event) => event.stopPropagation());
+    }
+}
+
 const InlineInput = styled('input')({
     background: 'rgba(255,255,255,0.2)',
     border: 'none',
@@ -88,6 +109,10 @@ export default function PillComponent({ expressionType, label, paramDefs, params
     return (
         <Box
             component={"span"}
+            // Non-editable island: the browser must not treat the pill's
+            // interior as part of the surrounding contentEditable (caret
+            // placement/selection would fight the inline editors).
+            contentEditable={false}
             sx={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -136,10 +161,9 @@ export default function PillComponent({ expressionType, label, paramDefs, params
                     <Tooltip title={def.tooltip} placement="top" arrow>
                         {def.type === 'select' ? (
                             <InlineSelect
+                                ref={isolateFromEditor}
                                 value={String(params[def.key] ?? '')}
                                 onChange={e => handleChange(def.key, e.target.value, def)}
-                                onClick={e => e.stopPropagation()}
-                                onMouseDown={e => e.stopPropagation()}
                             >
                                 {def.options?.map(opt => (
                                     <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -147,11 +171,10 @@ export default function PillComponent({ expressionType, label, paramDefs, params
                             </InlineSelect>
                         ) : (
                             <InlineInput
+                                ref={isolateFromEditor}
                                 type={def.type}
                                 value={String(params[def.key] ?? '')}
                                 onChange={e => handleChange(def.key, e.target.value, def)}
-                                onClick={e => e.stopPropagation()}
-                                onMouseDown={e => e.stopPropagation()}
                                 placeholder={def.placeholder}
                                 min={def.min}
                                 max={def.max}
