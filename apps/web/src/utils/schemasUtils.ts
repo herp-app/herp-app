@@ -131,6 +131,21 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
                 // a mis-typed value still fails loudly in the runtime guards.
                 if (sourceField.fieldType === "unknown") return true;
                 return isOfType<IFieldMultiple>(sourceField, "fieldType", "multiple") && isOfType<IFieldMultiple>(targetField, "fieldType", "multiple")  && fieldCompare(sourceField.items, targetField.items);
+            case "referenceMultiple": {
+                // Same dynamic-source tolerance as `reference`: plain-string
+                // hids (trigger.actor, currentUser paths, vars) and unknown
+                // shapes pass; typed reference/hid sources must match ANY of
+                // the declared target types.
+                if (["string", "unknown"].includes(sourceField.fieldType)) return true;
+                const targets = (targetField as IField & { references?: Array<{ type: string }> }).references ?? [];
+                if (isOfType<IFieldReference>(sourceField, "fieldType", "reference")) {
+                    return targets.some((target) => referenceTypeMatches(sourceField.reference.type, target.type));
+                }
+                if (isOfType<IFieldHid>(sourceField, "fieldType", "hid")) {
+                    return targets.some((target) => referenceTypeMatches(sourceField.idType, target.type));
+                }
+                return false;
+            }
         }
 
         return false;

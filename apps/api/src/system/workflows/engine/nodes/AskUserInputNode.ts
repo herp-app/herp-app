@@ -5,9 +5,9 @@ import { randomUUID } from "crypto";
 import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
 import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
-import UserService from "../../../user/UserService.js";
 import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
 import WorkflowUserFormSchema from "../../tasks/WorkflowUserFormSchema.js";
+import { resolveRecipientRole } from "./recipientRole.js";
 import { field } from "./nodeFields.js";
 
 /** Required string input: rejects absent values and non-primitives (a
@@ -46,27 +46,6 @@ function pruneNilEntries(raw: unknown): Record<string, unknown> | undefined {
     return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
-/**
- * The role a task gets assigned to. Role hids pass through; a USER hid
- * (e.g. `{{context(trigger:actor)}}` or a currentUser pill) resolves to that
- * user's PERSONAL role — the role titled like the username (same convention
- * as NotificationResolver.notifyUser), so "assign to the triggering user"
- * works without knowing about roles.
- */
-async function resolveAssigneeRole(raw: string): Promise<string> {
-    if (!raw.startsWith("Content__system__users.")) return raw;
-    const user = await UserService.getInstance().getUserById(raw);
-    if (!user) {
-        throw new Error(`Ask user input node: assignee user ${raw} not found`);
-    }
-    const username = String((user.values as { username?: unknown }).username ?? "");
-    const roles = await user.getRoles();
-    const personal = roles.find((role) => role.title === username);
-    if (!personal) {
-        throw new Error(`Ask user input node: user ${raw} has no personal role (a role titled "${username}") to assign the task to`);
-    }
-    return personal._hid.toString();
-}
 
 /**
  * Creates a user task and parks the job (suspend-not-block) until an
@@ -174,7 +153,7 @@ export class AskUserInputNode extends WorkflowNodeType {
             title: requiredString(inputs, "title"),
             description: optionalString(inputs, "description"),
             formSchema: formSchema as ISchema | IWorkflowUserForm,
-            assigneeRole: await resolveAssigneeRole(requiredString(inputs, "assigneeRole")),
+            assigneeRole: await resolveRecipientRole(requiredString(inputs, "assigneeRole"), "Ask user input node"),
             jobId,
             nodeId: node.id,
             due: optionalDate(inputs, "due"),

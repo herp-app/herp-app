@@ -377,7 +377,7 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
                 { id: "start", nodeType: "workflow/trigger/manual" },
                 {
                     id: "notify", nodeType: "workflow/data/notify",
-                    inputs: { recipientRole: "Content__system__roles.ffffffffffffffffffffffff", message: "hi" },
+                    inputs: { recipients: ["Content__system__roles.ffffffffffffffffffffffff"], message: "hi" },
                 },
             ],
             edges: [{ from: "start", to: "notify" }],
@@ -409,7 +409,7 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
                 {
                     id: "notify", nodeType: "workflow/data/notify",
                     inputs: {
-                        recipientRole: roleHid,
+                        recipients: [roleHid],
                         title: "Stock low",
                         message: "Only {{context(trigger:data/left)}} left",
                     },
@@ -425,6 +425,8 @@ describe("Data nodes e2e (stock booking via manual trigger)", () => {
 
         const done = await JobStore.getInstance().getById(job!._id);
         expect(done?.status).toBe("done");
-        expect(String(done?.context.nodes.notify.notification ?? "")).toMatch(/^Content__system__notifications\./);
+        const notifications = done?.context.nodes.notify.notifications as string[];
+        expect(notifications).toHaveLength(1);
+        expect(notifications[0]).toMatch(/^Content__system__notifications\./);
     });
 });
