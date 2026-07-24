@@ -90,7 +90,7 @@ class WorkflowTaskResolver {
 
         const resumed = await JobStore.getInstance().resume(task.jobId, {
             token: job.waitState.token,
-            payload: { values: validated, taskHid: String(task._hid) },
+            payload: { values: validated, taskHid: String(task._hid), submittedBy: args.user._hid.toString() },
         });
         if (!resumed) {
             throw new Error(`Workflow job ${task.jobId} is no longer waiting — the task cannot be submitted`);

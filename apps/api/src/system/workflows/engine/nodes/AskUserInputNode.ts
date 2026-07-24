@@ -115,6 +115,10 @@ export class AskUserInputNode extends WorkflowNodeType {
     public override readonly outputSchema = {
         values: field("values", "unknown", "Submitted values"),
         taskHid: field("taskHid", "string", "Task hid"),
+        submittedBy: field("submittedBy", "reference", "Submitted by", {
+            reference: { type: "Content__system__users" },
+            description: "Hid of the user who submitted the form",
+        }),
     };
 
     public async execute({ config, inputs, node, jobId, user, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
@@ -124,6 +128,7 @@ export class AskUserInputNode extends WorkflowNodeType {
                 outputs: {
                     values: resumePayload?.values ?? {},
                     taskHid: String(resumePayload?.taskHid ?? ""),
+                    submittedBy: String(resumePayload?.submittedBy ?? ""),
                 },
             };
         }

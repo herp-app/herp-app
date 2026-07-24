@@ -209,7 +209,11 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         const done = await JobStore.getInstance().getById(jobId);
         expect(done?.status).toBe("done");
         // The resumed ask node published the submission to the context.
-        expect(done?.context.nodes.ask1).toEqual({ values: { quantity: 5 }, taskHid: String(task._hid) });
+        expect(done?.context.nodes.ask1).toEqual({
+            values: { quantity: 5 },
+            taskHid: String(task._hid),
+            submittedBy: user._hid.toString(),
+        });
 
         const orders = await ContentResolver.getInstance().findContent({
             user, bundle: "sales", entity: "orders",
