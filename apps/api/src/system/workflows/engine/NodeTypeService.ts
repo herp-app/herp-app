@@ -15,6 +15,7 @@ import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
 import { DeleteContentNode } from "./nodes/DeleteContentNode.js";
 import { NotifyNode } from "./nodes/NotifyNode.js";
 import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
+import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
@@ -64,6 +65,7 @@ class NodeTypeService {
             new DeleteContentNode(),
             new NotifyNode(),
             new NavigateUserNode(),
+            new EndWorkflowNode(),
             new AskUserInputNode(),
             new IfNode(),
             new SwitchNode(),

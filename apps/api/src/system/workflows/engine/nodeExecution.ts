@@ -25,6 +25,8 @@ export interface IExecuteNodeOnceArgs {
 export interface IExecuteNodeOnceResult {
     run: INodeRun;
     suspendState?: Omit<IWaitState, "nodeId">;
+    /** The node asked to end the whole job with this status (End node). */
+    terminate?: "done" | "cancelled";
     /** The caught error when the execution failed (run.status === "failed").
      *  Returned instead of thrown so the callers can route special errors
      *  (e.g. SubgraphCancelledError) without losing the recorded run. */
@@ -58,6 +60,7 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
         run.logs.push({ level, message, at: new Date() });
     };
     let suspendState: Omit<IWaitState, "nodeId"> | undefined;
+    let terminate: "done" | "cancelled" | undefined;
     let error: unknown;
 
     try {
@@ -84,6 +87,7 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
         run.branch = outcome.branch ?? DEFAULT_BRANCH;
         run.status = outcome.suspend ? "suspended" : "done";
         suspendState = outcome.suspend;
+        if (!outcome.suspend) terminate = outcome.terminate;
         // Publish only on the FINAL run: a suspended node re-executes after
         // the wake-up and must still be able to publish (outputs under
         // nodes.<id> are immutable once written).
@@ -99,5 +103,5 @@ export async function executeNodeOnce(args: IExecuteNodeOnceArgs): Promise<IExec
         error = e;
     }
     run.endedAt = new Date();
-    return { run, suspendState, error };
+    return { run, suspendState, terminate, error };
 }

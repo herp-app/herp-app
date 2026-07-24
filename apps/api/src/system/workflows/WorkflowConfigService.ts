@@ -202,6 +202,10 @@ class WorkflowConfigService {
                 throw new Error(`Workflow "${workflow.name}": trigger node "${node.id}" cannot be placed inside `
                     + `container "${node.parent}" — triggers only start workflows and never run in a loop body`);
             }
+            if (node.nodeType === "workflow/utility/end") {
+                throw new Error(`Workflow "${workflow.name}": End node "${node.id}" cannot be placed inside `
+                    + `container "${node.parent}" — terminating from a loop body is not supported`);
+            }
         }
         for (const edge of workflow.edges) {
             const fromParent = byId.get(edge.from)?.parent;

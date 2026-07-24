@@ -113,7 +113,7 @@ class Engine {
                 return;
             }
 
-            const { run, childRuns, suspendState, cancelled } = await this._executeNode(job, workflow, nextNode, context, user, deadline);
+            const { run, childRuns, suspendState, terminate, cancelled } = await this._executeNode(job, workflow, nextNode, context, user, deadline);
             nodeRuns.push(...childRuns, run);
 
             if (cancelled) {
@@ -145,6 +145,14 @@ class Engine {
                 }
                 // The projection strips the waitState token before publishing.
                 this._publishLive(job, { status: "suspended", context: context.data, nodeRuns, waitState });
+                return;
+            }
+            if (terminate) {
+                // End node: the job finishes NOW with the configured status —
+                // the shared terminal path also closes open user tasks.
+                // Cancelled terminations never compensate (same rule as
+                // external cancellation).
+                await this._finishTerminal({ job, instanceId, status: terminate, context, nodeRuns });
                 return;
             }
 
@@ -301,7 +309,7 @@ class Engine {
         context: JobContext,
         user: User,
         deadline: number | undefined,
-    ): Promise<{ run: INodeRun; childRuns: INodeRun[]; suspendState?: Omit<IWaitState, "nodeId">; cancelled?: boolean }> {
+    ): Promise<{ run: INodeRun; childRuns: INodeRun[]; suspendState?: Omit<IWaitState, "nodeId">; terminate?: "done" | "cancelled"; cancelled?: boolean }> {
         // Top-level attempts count containerId-free runs only — loop child
         // runs carry the real child id and must never inflate a top-level
         // node's attempt counter.
@@ -319,7 +327,7 @@ class Engine {
             shouldAbort: () => JobStore.getInstance().isCancellationRequested(job._id),
         });
 
-        const { run, suspendState, error } = await executeNodeOnce({
+        const { run, suspendState, terminate, error } = await executeNodeOnce({
             workflow, node, context, user,
             jobId: job._id,
             debug: job.debug,
@@ -340,7 +348,7 @@ class Engine {
         } else if (error !== undefined) {
             consoleError(`Workflow job ${job._id}: node "${node.id}" failed`, error);
         }
-        return { run, childRuns, suspendState, cancelled };
+        return { run, childRuns, suspendState, terminate, cancelled };
     }
 
     /** The job's execution identity: the workflow's runAs user, else the

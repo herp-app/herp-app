@@ -77,6 +77,10 @@ export interface INodeOutcome {
     outputs?: Record<string, unknown>;
     branch?: string;
     suspend?: Omit<IWaitState, "nodeId">;
+    /** Ends the WHOLE job after this run (End node): the engine finishes the
+     *  job with this status instead of scheduling further nodes. Cancelled
+     *  terminations never compensate (same rule as external cancellation). */
+    terminate?: "done" | "cancelled";
     /** Everything a decision node looked at (condition context paths /
      *  computed expression keys → observed values). Stored as the run's
      *  `inputs` snapshot UNCONDITIONALLY — the trace must show WHY a branch
