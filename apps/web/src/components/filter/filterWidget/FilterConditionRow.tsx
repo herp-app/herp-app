@@ -36,11 +36,20 @@ const FilterConditionRow = memo(function FilterConditionRow({condition, dragHand
     }, [condition.fieldPath, schema, freeSoloFields]);
 
     const handleFieldChange = useCallback((_: unknown, option: FieldOption | string | null) => {
-        const fieldPath = typeof option === "string" ? option.trim() : option?.path;
+        let fieldPath = typeof option === "string" ? option.trim() : option?.path;
+        if (typeof option === "string" && fieldPath) {
+            // freeSolo + autoSelect re-commits the visible INPUT TEXT on blur
+            // — that is the option's LABEL, which may differ from its stored
+            // path (e.g. "count(nodes.n4.items)" labels a `{{…}}` computed
+            // key). Map label matches back to the option's real path so the
+            // blur commit never overwrites a picked option with its label.
+            const match = schema.fieldOptions.find(f => f.path === fieldPath || f.label === fieldPath);
+            if (match) fieldPath = match.path;
+        }
         if (fieldPath) {
             dispatch({type: "SET_FIELD", conditionId: condition.id, fieldPath});
         }
-    }, [dispatch, condition.id]);
+    }, [dispatch, condition.id, schema]);
 
     const handleOperatorChange = useCallback((e: { target: { value: string } }) => {
         dispatch({type: "SET_OPERATOR", conditionId: condition.id, operator: e.target.value});
