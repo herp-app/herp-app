@@ -17,6 +17,7 @@ import { NotifyNode } from "./nodes/NotifyNode.js";
 import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
 import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
 import { ShowMessageNode } from "./nodes/ShowMessageNode.js";
+import { SearchContentNode } from "./nodes/SearchContentNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
@@ -61,6 +62,7 @@ class NodeTypeService {
             new LogMessageNode(),
             new FetchNode(),
             new FetchListNode(),
+            new SearchContentNode(),
             new CreateContentNode(),
             new UpdateContentNode(),
             new DeleteContentNode(),

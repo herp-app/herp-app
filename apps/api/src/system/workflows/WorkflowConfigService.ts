@@ -328,6 +328,20 @@ class WorkflowConfigService {
             }
         }
 
+        // Search node: the nested type rows carry bundle/entity names too.
+        for (const node of workflow.nodes) {
+            if (node.nodeType !== "workflow/data/search") continue;
+            const types = (node.config as { types?: unknown } | undefined)?.types;
+            for (const row of Array.isArray(types) ? types : []) {
+                const { bundle, entity } = (row ?? {}) as { bundle?: unknown; entity?: unknown };
+                if (!checkable(bundle) || !checkable(entity)) continue;
+                if (!EntityService.getInstance().getEntityByName(bundle, entity)) {
+                    throw new Error(`Workflow "${workflow.name}": node "${node.id}" searches the unknown entity `
+                        + `"${entity}" in bundle "${bundle}"`);
+                }
+            }
+        }
+
         // Menu binding of the Navigate node — same design-time gate.
         for (const node of workflow.nodes) {
             if (node.nodeType !== "workflow/utility/navigate") continue;
