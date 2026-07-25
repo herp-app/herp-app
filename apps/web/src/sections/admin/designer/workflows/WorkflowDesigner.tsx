@@ -5,7 +5,10 @@ import type { ConnectionDropState } from './ui/ConnectionLine';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Box, Button, Chip, styled } from '@mui/material';
 import SaveIcon from '@mui/icons-material/Save';
-import ReactFlow, { Background, Controls } from 'reactflow';
+import ReactFlow, { Background, ControlButton, Controls, getRectOfNodes, getTransformForBounds } from 'reactflow';
+import { toPng } from 'html-to-image';
+import PhotoCameraOutlinedIcon from '@mui/icons-material/PhotoCameraOutlined';
+import { useTheme } from '@mui/material';
 import 'reactflow/dist/style.css';
 import './reactflow.css';
 import Section from '../../../../ui/section/Section';
@@ -51,6 +54,9 @@ import WorkflowDesignerSidebar from './WorkflowDesignerSidebar';
 import WorkflowContextPublisher from './WorkflowContextPublisher';
 import WorkflowSync from './WorkflowSync';
 import { WorkflowTraceProvider } from './trace/WorkflowTraceContext';
+
+/** Widest zoom-out (ReactFlow default is 0.5) — large graphs need to fit. */
+const MIN_ZOOM = 0.25;
 
 const DesignerBox = styled(Box)(({ theme }) => ({
     background: theme.palette.background.paper,
@@ -276,6 +282,41 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     // type id); dropping places the node at the cursor — onto a loop
     // container box directly as its child. Click-to-add stays untouched.
     const [rfInstance, setRfInstance] = useState<ReactFlowInstance | null>(null);
+    const theme = useTheme();
+
+    // PNG export of the CANVAS CONTENT (nodes + edges, not controls/minimap):
+    // capture the viewport layer re-transformed to fit the node bounds — the
+    // on-screen pan/zoom stays untouched. Resolution scales up to a hard cap
+    // so huge graphs cannot allocate absurd canvases.
+    const handleExportImage = useCallback(async () => {
+        const flowNodes = rfInstance?.getNodes() ?? [];
+        const viewport = document.querySelector<HTMLElement>('.react-flow__viewport');
+        if (!viewport || flowNodes.length === 0) return;
+        const bounds = getRectOfNodes(flowNodes);
+        const padding = 40;
+        const scale = Math.min(1.5, 4096 / Math.max(bounds.width + padding * 2, bounds.height + padding * 2, 1));
+        const width = Math.round((bounds.width + padding * 2) * scale);
+        const height = Math.round((bounds.height + padding * 2) * scale);
+        const [x, y, zoom] = getTransformForBounds(bounds, width, height, MIN_ZOOM, 2);
+        try {
+            const dataUrl = await toPng(viewport, {
+                width,
+                height,
+                backgroundColor: theme.palette.background.paper,
+                style: {
+                    width: `${width}px`,
+                    height: `${height}px`,
+                    transform: `translate(${x}px, ${y}px) scale(${zoom})`,
+                },
+            });
+            const anchor = document.createElement('a');
+            anchor.href = dataUrl;
+            anchor.download = `${typeof meta.name === 'string' && meta.name ? meta.name : 'workflow'}.png`;
+            anchor.click();
+        } catch (error) {
+            console.error('[WorkflowDesigner] canvas image export failed', error);
+        }
+    }, [rfInstance, theme, meta.name]);
     const { data: nodeTypesList } = useConfiguration<IListResponse<INodeTypeDescriptor>>('/workflows/nodeTypes');
     const descriptors = useMemo<Map<string, INodeTypeDescriptor>>(
         () => new Map((nodeTypesList?.data ?? []).map((descriptor) => [descriptor.id, descriptor])),
@@ -375,10 +416,15 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                     nodesConnectable={!traceMode}
                     edgesUpdatable={!traceMode}
                     deleteKeyCode={traceMode ? null : 'Backspace'}
+                    minZoom={MIN_ZOOM}
                     fitView
                 >
                     <Background />
-                    <Controls />
+                    <Controls>
+                        <ControlButton onClick={handleExportImage} title={t('Export as image')}>
+                            <PhotoCameraOutlinedIcon />
+                        </ControlButton>
+                    </Controls>
                 </ReactFlow>
             </DesignerBox>
         </SidebarRight>
