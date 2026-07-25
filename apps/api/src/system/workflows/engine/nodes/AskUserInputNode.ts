@@ -1,6 +1,7 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import type { IWorkflowUserForm } from "herp-types";
 import type { ISchema } from "../../../schemas/ISchema.js";
+import type { JobContext } from "../JobContext.js";
 import { randomUUID } from "crypto";
 import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
@@ -35,6 +36,35 @@ function optionalDate(inputs: Record<string, unknown>, key: string): Date | unde
         if (!Number.isNaN(date.getTime())) return date;
     }
     throw new Error(`Ask user input node input \`${key}\` must be a date`);
+}
+
+/**
+ * Reference-field option filters live as JSON STRINGS on the field
+ * definition (`reference.filter`). A `{{…}}` inside that string is a MIXED
+ * template to the resolver — an array value would concatenate into broken
+ * JSON (`$in: "a,b"`). So these strings materialize structurally: parse,
+ * resolve the parsed tree (raw types preserved — a hid list stays an
+ * array), re-stringify — BEFORE the generic blob resolution walks the
+ * remaining strings. Unreadable filter JSON stays untouched (the widget
+ * surfaces its own error).
+ */
+function resolveReferenceFilters(value: unknown, context: JobContext): unknown {
+    if (Array.isArray(value)) return value.map((entry) => resolveReferenceFilters(entry, context));
+    if (!value || typeof value !== "object") return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
+        out[key] = resolveReferenceFilters(entry, context);
+    }
+    const reference = out.reference as { filter?: unknown } | undefined;
+    if (reference && typeof reference === "object" && typeof reference.filter === "string" && reference.filter.includes("{{")) {
+        try {
+            const parsed = JSON.parse(reference.filter) as unknown;
+            out.reference = { ...reference, filter: JSON.stringify(context.resolveValue(parsed)) };
+        } catch {
+            /* unreadable filter JSON — leave as-is */
+        }
+    }
+    return out;
 }
 
 /** The non-nil entries of a prefill object — undefined when nothing (or no
@@ -115,7 +145,7 @@ export class AskUserInputNode extends WorkflowNodeType {
         }),
     };
 
-    public async execute({ config, inputs, node, jobId, user, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
+    public async execute({ config, inputs, node, jobId, user, context, resuming, resumePayload, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         if (resuming) {
             // The submission woke the job: publish what the assignee entered.
             // The pressed button picks the branch — the standard submit key
@@ -135,8 +165,12 @@ export class AskUserInputNode extends WorkflowNodeType {
         // `formSchema` is either a legacy plain field-definition map or the
         // inline designer's `IWorkflowUserForm` blob. The blob travels WHOLE
         // onto the task record — the inbox needs form/layout/widgets to
-        // render.
-        const formSchema = config.formSchema;
+        // render. `{{…}}` expressions INSIDE the blob (field filters like
+        // `{_hid: {$in: "{{context(nodes:search1/hids)}}"}}`, labels, enum
+        // items) resolve against the JOB CONTEXT here: the task stores the
+        // MATERIALIZED schema, so rendering and submit validation see the
+        // same per-run form.
+        const formSchema = context.resolveValue(resolveReferenceFilters(config.formSchema, context));
         // Fail fast on unreadable/empty/broken forms (missing field
         // references throw here) — better at suspend time than at submit.
         WorkflowUserFormSchema.fromConfig(formSchema);

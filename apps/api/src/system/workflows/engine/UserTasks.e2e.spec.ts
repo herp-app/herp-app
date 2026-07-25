@@ -301,6 +301,74 @@ describe("User tasks e2e (ask user input via inbox)", () => {
         expect((await WorkflowTaskResolver.getInstance().getMyTasks({ user })).length).toBe(1);
     });
 
+    it("resolves {{…}} expressions inside the formSchema at task-create time", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const jobId = await suspendOnAskNode(user, "legacy", {
+            config: {
+                formSchema: {
+                    quantity: {
+                        ...ConfigurationGenerator.fields.fieldNumber(),
+                        _hid: "Field__number.6a00000000000000000000e1",
+                        name: "quantity",
+                        // Mixed template → string; single expression keeps
+                        // the RAW type of the context value (number 3).
+                        label: "Amount for {{context(nodes:inquiry/content/customer)}}",
+                        defaultValue: "{{context(nodes:inquiry/content/quantity)}}",
+                    },
+                },
+            },
+        });
+
+        // The task stores the MATERIALIZED schema — rendering and submit
+        // validation see the resolved form.
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        const stored = (task.formSchema as Record<string, Record<string, unknown>>).quantity;
+        expect(stored.label).toBe("Amount for ACME");
+        expect(stored.defaultValue).toBe(3);
+    });
+
+    it("materializes reference option filters — a $in hid list stays a real array", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const hids = ["Content__masterdata__customers.000000000000000000000001", "Content__masterdata__customers.000000000000000000000002"];
+        const jobId = await suspendOnAskNode(user, "legacy", {
+            config: {
+                formSchema: {
+                    customer: {
+                        _hid: "Field__reference.6a00000000000000000000e2",
+                        type: "field",
+                        bundle: bundle._hid.toString(),
+                        name: "customer",
+                        fieldType: "reference",
+                        label: "Customer",
+                        optional: true,
+                        reference: {
+                            type: "Content__masterdata__customers",
+                            // The expression sits INSIDE the JSON string — a
+                            // naive string resolution would comma-join the
+                            // array and break the JSON.
+                            filter: '{"fields": {"_hid": {"$in": "{{context(vars:hids)}}"}}}',
+                        },
+                    },
+                },
+            },
+            extraNodes: [
+                { id: "list1", nodeType: "workflow/utility/variables", inputs: { hids } },
+            ],
+            extraEdges: [
+                { from: "start", to: "list1" },
+                { from: "list1", to: "ask1" },
+            ],
+        });
+
+        const [task] = await WorkflowTaskService.getInstance().listForJob(jobId);
+        const stored = (task.formSchema as Record<string, { reference?: { filter?: string } }>).customer;
+        expect(JSON.parse(stored.reference?.filter ?? "")).toEqual({
+            fields: { _hid: { $in: hids } },
+        });
+    });
+
     it("initialValues: the task carries the prefill resolved against the job context", async () => {
         const user = privilegedUser();
         test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
