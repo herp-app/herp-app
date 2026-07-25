@@ -28,6 +28,22 @@ describe("Testing FilterSchema", () => {
         }).not.toThrow();
     });
 
+    it("offers the synthetic _hid identity filter ($eq/$in)", async () => {
+        const schema = new Schema("Content__sales__orders").load({
+            title: ConfigurationGenerator.fields.fieldString(),
+        });
+
+        const filterSchema = new FilterSchema(schema);
+        expect(filterSchema.getDefinition()["fields"]["fields"]).toHaveProperty("_hid");
+
+        const built = filterSchema.build({ fields: {
+            _hid: { $in: ["Content__sales__orders.000000000000000000000001"] },
+        } });
+        expect(built.values.fields._hid).toEqual({
+            $in: ["Content__sales__orders.000000000000000000000001"],
+        });
+    });
+
     it("get a filter schema out of a schema with $not", async () => {
 
         const schema = new Schema("Test").load({
