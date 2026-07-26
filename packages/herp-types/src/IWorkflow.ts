@@ -128,6 +128,10 @@ export interface INodeTypeDescriptor {
     /** True for loop containers (forEach/while): rendered as a group node
      *  whose children carry `IWorkflowNode.parent`. */
     container: boolean;
+    /** True for purely structural nodes (comment boxes): the engine never
+     *  schedules them, edges cannot touch them, the designer renders them
+     *  behind the regular nodes. */
+    decorative?: boolean;
     /** Environment requirements in `workflow.<metaKey>` form (e.g.
      *  `workflow.runAs`). The designer shows an error chip while unmet;
      *  the runtime keeps enforcing its own guards. */

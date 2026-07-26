@@ -114,6 +114,26 @@ describe("Engine (headless graph execution)", () => {
         expect(done?.nodeRuns.map(r => r.nodeId)).toEqual(["trigger", "value1", "vars1", "debug1"]);
     });
 
+    it("never schedules decorative comment nodes — the job completes without a run for them", async () => {
+        const job = await createClaimedJob({
+            nodes: [
+                trigger,
+                { id: "value1", nodeType: "workflow/utility/value", inputs: { out: "x" } },
+                // Free-floating annotation — no edges; an unfiltered comment
+                // would count as ready and execute.
+                { id: "note1", nodeType: "workflow/utility/comment", label: "Docs" },
+            ],
+            edges: [{ from: "trigger", to: "value1" }],
+        });
+
+        await Engine.getInstance().executeJob(job, "spec-runner");
+
+        const done = await JobStore.getInstance().getById(job._id);
+        expect(done?.status).toBe("done");
+        expect(done?.nodeRuns.some(r => r.nodeId === "note1")).toBe(false);
+        expect(done?.context.nodes.note1).toBeUndefined();
+    });
+
     it("takes the matching if-branch and joins the diamond afterwards", async () => {
         // Context-first conditions: field keys are context paths evaluated
         // against the job context root — no inputs involved.

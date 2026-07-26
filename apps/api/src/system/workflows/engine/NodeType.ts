@@ -124,6 +124,11 @@ export abstract class WorkflowNodeType {
      *  and the engine runs their child subgraph through the SubgraphRunner. */
     public readonly container: boolean = false;
 
+    /** True for purely structural nodes (comment boxes): the engine never
+     *  schedules them, edges cannot touch them, the designer renders them
+     *  behind the regular nodes. */
+    public readonly decorative: boolean = false;
+
     /** Environment requirements in `workflow.<metaKey>` form (e.g.
      *  `workflow.runAs`). The designer shows an error chip while unmet;
      *  the runtime keeps enforcing its own guards. */
@@ -155,6 +160,7 @@ export abstract class WorkflowNodeType {
             freeformInputs: this.freeformInputs,
             compensable: this.compensable,
             container: this.container,
+            decorative: this.decorative,
             requires: this.requires,
             summary: this.summary,
             configurationSchema: this.configurationSchema,

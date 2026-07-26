@@ -11,6 +11,10 @@ import {
     DEFAULT_BRANCH,
     GROUP_DEFAULT_HEIGHT,
     GROUP_DEFAULT_WIDTH,
+    COMMENT_DEFAULT_WIDTH,
+    COMMENT_DEFAULT_HEIGHT,
+    COMMENT_NODE_Z_INDEX,
+    WORKFLOW_COMMENT_NODE_TYPE,
     WORKFLOW_GROUP_NODE_TYPE,
     isOverlayNodeId,
     isValidConnection,
@@ -214,7 +218,11 @@ const addNodeActionAtom = atom(
         if (node.type === WORKFLOW_GROUP_NODE_TYPE) {
             node.style = { width: GROUP_DEFAULT_WIDTH, height: GROUP_DEFAULT_HEIGHT };
         }
-        if (p.parentId && !p.descriptor.trigger && p.descriptor.container !== true
+        if (node.type === WORKFLOW_COMMENT_NODE_TYPE) {
+            node.style = { width: COMMENT_DEFAULT_WIDTH, height: COMMENT_DEFAULT_HEIGHT };
+            node.zIndex = COMMENT_NODE_Z_INDEX;
+        }
+        if (p.parentId && !p.descriptor.trigger && p.descriptor.container !== true && p.descriptor.decorative !== true
             && prev.nodes.some((n) => n.id === p.parentId && n.type === WORKFLOW_GROUP_NODE_TYPE)) {
             node.parentNode = p.parentId;
             node.extent = 'parent';

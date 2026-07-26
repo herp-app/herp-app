@@ -40,7 +40,9 @@ import {
     PLACEHOLDER_LOOP_START_PREFIX,
     GROUP_CHILD_MIN_Y,
     NODE_DRAG_MIME,
+    WORKFLOW_COMMENT_NODE_TYPE,
     WORKFLOW_GHOST_NODE_TYPE,
+    WORKFLOW_PLACEHOLDER_NODE_TYPE,
     derivePlaceholders,
     extractWorkflowMeta,
     findContainerDrop,
@@ -376,9 +378,60 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
     // impossible with extent:'parent' — the node-edit sidebar offers
     // "Remove from loop" instead.
     const onNodeDragStop: NodeDragHandler = useCallback((_event, node) => {
+        dragCompanions.current = null;
         const drop = findContainerDrop(node as Node<WorkflowNodeData>, nodes);
         if (drop) actions.reparentNode(node.id, drop.parentId, drop.position);
     }, [actions, nodes]);
+
+    // ── Comment drag-along ───────────────────────────────────────────
+    // Dragging a comment box carries every intersecting node along. The
+    // companions are captured ONCE at drag start (whatever lies in the box
+    // when the drag begins — a moving box never "collects" new nodes);
+    // top-level only: loop containers move as a whole (children follow via
+    // relative positions), overlays are skipped.
+    const dragCompanions = useRef<{ ids: string[]; last: { x: number; y: number } } | null>(null);
+    const onNodeDragStart: NodeDragHandler = useCallback((event, node) => {
+        if (node.type !== WORKFLOW_COMMENT_NODE_TYPE || !rfInstance) {
+            dragCompanions.current = null;
+            return;
+        }
+        // Drags starting on the solo-move grip (top-left) move ONLY the box —
+        // precise repositioning without dragging the enclosed nodes along.
+        if ((event.target as HTMLElement | null)?.closest?.('.workflow-comment-solo')) {
+            dragCompanions.current = null;
+            return;
+        }
+        const companions = rfInstance.getIntersectingNodes(node)
+            .filter((other) => other.id !== node.id
+                && !other.parentNode
+                && other.type !== WORKFLOW_PLACEHOLDER_NODE_TYPE
+                && other.type !== WORKFLOW_GHOST_NODE_TYPE);
+        dragCompanions.current = { ids: companions.map((other) => other.id), last: { ...node.position } };
+    }, [rfInstance]);
+    const onNodeDrag: NodeDragHandler = useCallback((_event, node) => {
+        const state = dragCompanions.current;
+        if (!state || node.type !== WORKFLOW_COMMENT_NODE_TYPE) return;
+        const dx = node.position.x - state.last.x;
+        const dy = node.position.y - state.last.y;
+        state.last = { ...node.position };
+        if ((dx === 0 && dy === 0) || state.ids.length === 0) return;
+        const byId = new Map(nodes.map((n) => [n.id, n]));
+        // The comment's own (unchanged) position leads the batch so the
+        // history mergeKey (`move:<commentId>`) matches ReactFlow's own drag
+        // changes — one undo restores the whole group.
+        actions.applyNodeChanges([
+            { id: node.id, type: 'position', position: { ...node.position } },
+            ...state.ids.flatMap((id) => {
+                const other = byId.get(id);
+                if (!other) return [];
+                return [{
+                    id,
+                    type: 'position' as const,
+                    position: { x: other.position.x + dx, y: other.position.y + dy },
+                }];
+            }),
+        ]);
+    }, [nodes, actions]);
 
     // Saving runs through the shared DesignerSaveModal (progress, success
     // and errors live in the modal — the notification bell is reserved for
@@ -406,6 +459,8 @@ function WorkflowDesignerComponent({ contentId }: { contentId?: string }) {
                     onNodesChange={onNodesChange}
                     onEdgesChange={onEdgesChange}
                     onConnect={onConnect}
+                    onNodeDragStart={traceMode ? undefined : onNodeDragStart}
+                    onNodeDrag={traceMode ? undefined : onNodeDrag}
                     onNodeDragStop={traceMode ? undefined : onNodeDragStop}
                     onConnectEnd={onConnectEnd}
                     isValidConnection={checkConnection}

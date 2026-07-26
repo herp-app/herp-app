@@ -10,6 +10,7 @@ import {
     SWITCH_NODE_TYPE_ID,
     VARIABLES_NODE_TYPE_ID,
     WHILE_NODE_TYPE_ID,
+    WORKFLOW_COMMENT_NODE_TYPE,
     WORKFLOW_EDGE_TYPE,
     WORKFLOW_GROUP_NODE_TYPE,
     WORKFLOW_NODE_TYPE,
@@ -330,6 +331,53 @@ describe("loop containers", () => {
         expect(roundTripped.nodes?.find((n) => n.id === "c1")?.parent).toBe("f1");
         // no ReactFlow internals leak into the config
         expect(roundTripped.nodes?.find((n) => n.id === "f1")).not.toHaveProperty("style");
+    });
+});
+
+describe("comment nodes (decorative)", () => {
+    const commentDescriptor = createDescriptor({
+        id: "workflow/utility/comment",
+        group: "utility",
+        label: "Comment",
+        branches: [],
+        decorative: true,
+    });
+
+    it("maps to the comment node type with zIndex -1 and persisted size", () => {
+        const workflow = createWorkflow({
+            nodes: [{ id: "c1", nodeType: commentDescriptor.id, label: "Docs", width: 500, height: 300, position: { x: 5, y: 6 } }],
+        });
+        const { nodes } = toReactFlow(workflow, descriptorMap(commentDescriptor));
+        expect(nodes[0].type).toBe(WORKFLOW_COMMENT_NODE_TYPE);
+        // Below the +1000 selection elevation — even a selected box stays
+        // behind unselected nodes.
+        expect(nodes[0].zIndex).toBe(-1001);
+        expect(nodes[0].style).toEqual({ width: 500, height: 300 });
+
+        // Round trip: the (resized) canvas size persists.
+        nodes[0].style = { width: 640, height: 420 };
+        const saved = fromReactFlow(nodes, [], { _hid: "Workflow.1", bundle: "Bundle.1", name: "t", label: "T" });
+        expect(saved.nodes?.[0]).toMatchObject({ width: 640, height: 420 });
+    });
+
+    it("takes no connections in either direction", () => {
+        const nodes = [
+            createNode("t", triggerDescriptor),
+            { ...createNode("c1", commentDescriptor), type: WORKFLOW_COMMENT_NODE_TYPE },
+            createNode("a", createDescriptor()),
+        ];
+        expect(isValidConnection({ source: "t", target: "c1", sourceHandle: null }, nodes, []).valid).toBe(false);
+        expect(isValidConnection({ source: "c1", target: "a", sourceHandle: null }, nodes, []).valid).toBe(false);
+    });
+
+    it("is never captured by a container drop", () => {
+        const container = { ...createNode("f1", forEachDescriptor), type: WORKFLOW_GROUP_NODE_TYPE };
+        const comment = {
+            ...createNode("c1", commentDescriptor, {}, { x: 10, y: 60 }),
+            type: WORKFLOW_COMMENT_NODE_TYPE,
+            width: 100, height: 60,
+        };
+        expect(findContainerDrop(comment, [container, comment])).toBeUndefined();
     });
 });
 
@@ -1130,6 +1178,16 @@ describe("nodeSummaryLines", () => {
     it("returns nothing without summary templates", () => {
         const node = createNode("n1", createDescriptor({}), { config: { bundle: "x" } });
         expect(nodeSummaryLines(node)).toEqual([]);
+    });
+
+    it("{inputKeys} lists the freeform input keys (Variables/Value nodes)", () => {
+        const descriptor = createDescriptor({ summary: ["{inputKeys}"], freeformInputs: true });
+        const node = createNode("n1", descriptor, {
+            inputs: { customerHid: "{{context(vars:x)}}", addressHid: null },
+        });
+        expect(nodeSummaryLines(node)).toEqual(["customerHid, addressHid"]);
+        // No inputs yet → no chip.
+        expect(nodeSummaryLines(createNode("n2", descriptor))).toEqual([]);
     });
 });
 

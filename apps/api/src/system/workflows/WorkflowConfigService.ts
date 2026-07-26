@@ -206,13 +206,26 @@ class WorkflowConfigService {
                 throw new Error(`Workflow "${workflow.name}": End node "${node.id}" cannot be placed inside `
                     + `container "${node.parent}" — terminating from a loop body is not supported`);
             }
+            if (NodeTypeService.getInstance().isDecorative(node.nodeType)) {
+                throw new Error(`Workflow "${workflow.name}": comment node "${node.id}" cannot be placed inside `
+                    + `container "${node.parent}" — decorative nodes stay top-level`);
+            }
         }
         for (const edge of workflow.edges) {
             const fromParent = byId.get(edge.from)?.parent;
             const toParent = byId.get(edge.to)?.parent;
-            if (fromParent === toParent) continue; // both top level or siblings
-            throw new Error(`Workflow "${workflow.name}": edge "${edge.from}" → "${edge.to}" crosses a container `
-                + `boundary (edges may only connect siblings inside the same container or top-level nodes)`);
+            if (fromParent !== toParent) { // both top level or siblings pass
+                throw new Error(`Workflow "${workflow.name}": edge "${edge.from}" → "${edge.to}" crosses a container `
+                    + `boundary (edges may only connect siblings inside the same container or top-level nodes)`);
+            }
+            // Decorative nodes are canvas annotations, not control flow.
+            for (const end of [edge.from, edge.to]) {
+                const nodeType = byId.get(end)?.nodeType;
+                if (nodeType && NodeTypeService.getInstance().isDecorative(nodeType)) {
+                    throw new Error(`Workflow "${workflow.name}": edge "${edge.from}" → "${edge.to}" touches the `
+                        + `comment node "${end}" — decorative nodes take no connections`);
+                }
+            }
         }
     }
 

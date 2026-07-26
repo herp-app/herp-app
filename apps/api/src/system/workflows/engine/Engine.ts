@@ -74,8 +74,12 @@ class Engine {
         const workflow = new WorkflowSchema().build(job.workflowSnapshot);
         // Container children and every edge touching them are internal to
         // their container's subgraph — the main scheduler never sees them.
+        // Decorative nodes (comment boxes) are pure canvas annotations: an
+        // unfiltered comment would count as "ready" (no incoming edges) and
+        // get executed.
         const childIds = new Set(workflow.nodes.filter(n => !!n.parent).map(n => n.id));
-        const topNodes = workflow.nodes.filter(n => !childIds.has(n.id));
+        const topNodes = workflow.nodes.filter(n => !childIds.has(n.id)
+            && !NodeTypeService.getInstance().isDecorative(n.nodeType));
         const nodes = new Map<string, IWorkflowNode>(topNodes.map(n => [n.id, n]));
         const edges: IWorkflowEdge[] = workflow.edges.filter(e => !childIds.has(e.from) && !childIds.has(e.to));
 

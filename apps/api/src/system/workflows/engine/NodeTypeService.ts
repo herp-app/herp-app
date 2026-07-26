@@ -18,6 +18,7 @@ import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
 import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
 import { ShowMessageNode } from "./nodes/ShowMessageNode.js";
 import { SearchContentNode } from "./nodes/SearchContentNode.js";
+import { CommentNode } from "./nodes/CommentNode.js";
 import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
 import { IfNode } from "./nodes/IfNode.js";
 import { SwitchNode } from "./nodes/SwitchNode.js";
@@ -70,6 +71,7 @@ class NodeTypeService {
             new NavigateUserNode(),
             new EndWorkflowNode(),
             new ShowMessageNode(),
+            new CommentNode(),
             new AskUserInputNode(),
             new IfNode(),
             new SwitchNode(),
@@ -137,6 +139,11 @@ class NodeTypeService {
 
     public isTrigger(id: string): boolean {
         return this._nodeTypes.get(id) instanceof WorkflowTriggerNodeType;
+    }
+
+    /** Purely structural node types (comment boxes) — never scheduled. */
+    public isDecorative(id: string): boolean {
+        return this._nodeTypes.get(id)?.decorative === true;
     }
 
     public getNodeTypeMetaList(): INodeTypeMeta[] {

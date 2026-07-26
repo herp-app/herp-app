@@ -16,6 +16,19 @@ export const WORKFLOW_NODE_TYPE = 'workflowNode';
  *  placed into (`IWorkflowNode.parent`). */
 export const WORKFLOW_GROUP_NODE_TYPE = 'workflowGroup';
 
+/** Decorative comment boxes render behind the regular nodes. */
+export const WORKFLOW_COMMENT_NODE_TYPE = 'workflowComment';
+
+/** Initial canvas size of a freshly placed comment box. */
+export const COMMENT_DEFAULT_WIDTH = 360;
+export const COMMENT_DEFAULT_HEIGHT = 220;
+
+/** Comment boxes stay behind the regular nodes UNCONDITIONALLY: ReactFlow
+ *  adds +1000 to a SELECTED node's zIndex (elevateNodesOnSelect), so a
+ *  plain -1 would jump in front of everything while selected/dragged —
+ *  -1001 keeps even the selected box below unselected nodes (z 0). */
+export const COMMENT_NODE_Z_INDEX = -1001;
+
 /** The ReactFlow edge type (renders via EdgeLine). */
 export const WORKFLOW_EDGE_TYPE = 'edgeLine';
 
@@ -133,8 +146,17 @@ export function elementFieldOf(source: IField | undefined): IField | undefined {
 export function nodeSummaryLines(node: Pick<Node<WorkflowNodeData>, 'data'>): string[] {
     const templates = node.data.descriptor.summary ?? [];
     const lines: string[] = [];
-    for (const template of templates) {
+    for (const rawTemplate of templates) {
         let hasValue = false;
+        // `{inputKeys}`: the freeform input KEY list (e.g. a Variables node
+        // showing which vars it sets) — key names are design-time data, so
+        // they render literally even when the values are expressions.
+        const template = rawTemplate.replace(/\{inputKeys\}/g, () => {
+            const keys = Object.keys(node.data.inputs);
+            if (keys.length === 0) return '';
+            hasValue = true;
+            return keys.join(', ');
+        });
         const line = template.replace(/\{(config|inputs)\.([^}]+)\}/g, (_all: string, area: string, key: string) => {
             const source = area === 'config' ? node.data.config : node.data.inputs;
             const value = (source as Record<string, unknown>)[key];
@@ -238,7 +260,9 @@ export function rfEdge(from: string, branch: string, to: string): Edge {
 
 /** The ReactFlow node type a descriptor renders as. */
 export function rfNodeType(descriptor: INodeTypeDescriptor): string {
-    return descriptor.container === true ? WORKFLOW_GROUP_NODE_TYPE : WORKFLOW_NODE_TYPE;
+    if (descriptor.container === true) return WORKFLOW_GROUP_NODE_TYPE;
+    if (descriptor.decorative === true) return WORKFLOW_COMMENT_NODE_TYPE;
+    return WORKFLOW_NODE_TYPE;
 }
 
 /** Canvas size of a loop container so every child (positions are relative to
@@ -290,6 +314,15 @@ export function toReactFlow(
         if (node.parent) {
             rf.parentNode = node.parent;
             rf.extent = 'parent';
+        }
+        if (rf.type === WORKFLOW_COMMENT_NODE_TYPE) {
+            // Behind every regular node/container; clicking an enclosed node
+            // hits the node, clicking free comment area hits the comment.
+            rf.zIndex = COMMENT_NODE_Z_INDEX;
+            rf.style = {
+                width: typeof node.width === 'number' ? node.width : COMMENT_DEFAULT_WIDTH,
+                height: typeof node.height === 'number' ? node.height : COMMENT_DEFAULT_HEIGHT,
+            };
         }
         return rf;
     });
@@ -346,12 +379,17 @@ export function fromReactFlow(
         if (Object.keys(node.data.config).length > 0) out.config = node.data.config;
         if (Object.keys(node.data.inputs).length > 0) out.inputs = node.data.inputs;
         if (node.parentNode !== undefined) out.parent = node.parentNode;
-        // Containers persist their canvas size (manually resizable).
+        // Containers and comment boxes persist their canvas size (manually
+        // resizable).
         if (node.type === WORKFLOW_GROUP_NODE_TYPE) {
             const width = numericStyle(node.style?.width, GROUP_DEFAULT_WIDTH);
             const height = numericStyle(node.style?.height, GROUP_DEFAULT_HEIGHT);
             out.width = Math.round(width);
             out.height = Math.round(height);
+        }
+        if (node.type === WORKFLOW_COMMENT_NODE_TYPE) {
+            out.width = Math.round(numericStyle(node.style?.width, COMMENT_DEFAULT_WIDTH));
+            out.height = Math.round(numericStyle(node.style?.height, COMMENT_DEFAULT_HEIGHT));
         }
         return out;
     });
@@ -480,6 +518,9 @@ export function isValidConnection(
     }
     if (targetNode.data.descriptor.trigger) {
         return { valid: false, reason: 'Trigger nodes cannot have incoming connections' };
+    }
+    if (sourceNode.data.descriptor.decorative === true || targetNode.data.descriptor.decorative === true) {
+        return { valid: false, reason: 'Comment nodes take no connections' };
     }
     // Container gate (mirrors the backend validation): an edge lives on ONE
     // level — either both ends are top-level or both are children of the
@@ -615,7 +656,7 @@ export function findContainerDrop(
     nodes: Node<WorkflowNodeData>[],
 ): ContainerDrop | undefined {
     if (node.parentNode) return undefined;
-    if (node.data.descriptor.container === true || node.data.descriptor.trigger) return undefined;
+    if (node.data.descriptor.container === true || node.data.descriptor.trigger || node.data.descriptor.decorative === true) return undefined;
     const absolute = node.positionAbsolute ?? node.position;
     const centerX = absolute.x + (node.width ?? 0) / 2;
     const centerY = absolute.y + (node.height ?? 0) / 2;
