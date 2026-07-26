@@ -12,6 +12,9 @@ export class VariablesNode extends WorkflowNodeType {
         icon: "tune",
     };
 
+    /** The keys this node sets — the canvas chip answers "which variables". */
+    public override readonly summary = ["{inputKeys}"];
+
     public override readonly freeformInputs = true;
 
     public async execute({ inputs, context }: INodeExecuteArgs): Promise<INodeOutcome> {

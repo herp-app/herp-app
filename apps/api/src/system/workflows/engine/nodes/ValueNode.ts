@@ -12,6 +12,9 @@ export class ValueNode extends WorkflowNodeType {
         icon: "data_object",
     };
 
+    /** The keys this node sets — the canvas chip answers "which variables". */
+    public override readonly summary = ["{inputKeys}"];
+
     public override readonly freeformInputs = true;
 
     public async execute({ inputs }: INodeExecuteArgs): Promise<INodeOutcome> {
