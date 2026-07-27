@@ -90,6 +90,92 @@ export interface IWorkflow extends IValues {
     edges?: IWorkflowEdge[];
 }
 
+// ── Core node type ids ─────────────────────────────────────────────────
+
+/**
+ * Registry ids of the CORE node types (`IWorkflowNode.nodeType`) — the single
+ * source for the api node classes, the save-time config gates and the
+ * designer's per-type behavior. Service node types are namespaced by their
+ * service name and never appear here. Renaming an id is a BREAKING change for
+ * persisted workflows — never do it casually.
+ */
+export const WORKFLOW_NODE_TYPES = {
+    triggerContentEvent: 'workflow/trigger/contentEvent',
+    triggerManual: 'workflow/trigger/manual',
+    triggerMenu: 'workflow/trigger/menu',
+    triggerCron: 'workflow/trigger/cron',
+    triggerScheduledQuery: 'workflow/trigger/scheduledQuery',
+    fetch: 'workflow/data/fetch',
+    fetchList: 'workflow/data/fetchList',
+    search: 'workflow/data/search',
+    create: 'workflow/data/create',
+    update: 'workflow/data/update',
+    delete: 'workflow/data/delete',
+    notify: 'workflow/data/notify',
+    askUser: 'workflow/data/askUser',
+    if: 'workflow/logic/if',
+    switch: 'workflow/logic/switch',
+    forEach: 'workflow/logic/forEach',
+    while: 'workflow/logic/while',
+    debug: 'workflow/utility/debug',
+    delay: 'workflow/utility/delay',
+    value: 'workflow/utility/value',
+    variables: 'workflow/utility/variables',
+    logMessage: 'workflow/utility/logMessage',
+    navigate: 'workflow/utility/navigate',
+    end: 'workflow/utility/end',
+    message: 'workflow/utility/message',
+    comment: 'workflow/utility/comment',
+} as const;
+
+export type WorkflowNodeTypeId = (typeof WORKFLOW_NODE_TYPES)[keyof typeof WORKFLOW_NODE_TYPES];
+
+/** The branch edges attach to when `IWorkflowEdge.fromBranch` is absent, and
+ *  the single branch of every plain node — part of the wire contract. */
+export const WORKFLOW_DEFAULT_BRANCH = 'default';
+
+/** The static `workflow.*` job-meta paths the engine seeds into every job
+ *  context — shared by the trigger service (writer) and the designer's pill
+ *  picker / condition options (readers). */
+export const WORKFLOW_JOB_META_PATHS = ['name', 'label', 'hid', 'startedAt'] as const;
+
+/** One VALID entry of a Switch node's `config.cases`. */
+export interface IWorkflowSwitchCase {
+    /** Branch name edges attach to. */
+    branch: string;
+    /** Mingo filter (or JSON string / IFilter wrapper — read it with
+     *  `parseWorkflowConditions`). */
+    conditions?: unknown;
+}
+
+/** The valid entries of a Switch node's `config.cases` in declaration order:
+ *  non-object entries and entries without a non-empty string `branch` drop —
+ *  shared by the engine's Switch node, the save-time conditions gate and the
+ *  designer's cases editor. */
+export function workflowSwitchCases(raw: unknown): IWorkflowSwitchCase[] {
+    const list = Array.isArray(raw) ? raw : [];
+    const cases: IWorkflowSwitchCase[] = [];
+    for (const entry of list) {
+        if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+        const { branch, conditions } = entry as { branch?: unknown; conditions?: unknown };
+        if (typeof branch !== 'string' || branch.length === 0) continue;
+        cases.push({ branch, conditions });
+    }
+    return cases;
+}
+
+/** The branch handles a Switch node exposes: every case branch once, in
+ *  declaration order, plus the always-present default branch — shared by the
+ *  designer's handle derivation and anything reasoning about Switch edges. */
+export function workflowSwitchBranches(rawCases: unknown): string[] {
+    const branches: string[] = [];
+    for (const { branch } of workflowSwitchCases(rawCases)) {
+        if (!branches.includes(branch)) branches.push(branch);
+    }
+    if (!branches.includes(WORKFLOW_DEFAULT_BRANCH)) branches.push(WORKFLOW_DEFAULT_BRANCH);
+    return branches;
+}
+
 // ── Node type descriptor (wire format of GET /api/workflows/nodeTypes) ──
 
 export type WorkflowNodeTypeGroup = 'trigger' | 'data' | 'logic' | 'calculation' | 'service' | 'utility';

@@ -112,3 +112,13 @@ export function filterOperatorKeysForFieldType(fieldType: string, mode: FilterMo
     }
     return FILTER_OPERATOR_KEYS_PER_FIELD_TYPE[fieldType] ?? FALLBACK_FILTER_OPERATOR_KEYS;
 }
+
+/** True for a `{ $op: … }` operator map (every key is an operator) — as
+ *  opposed to a short-form literal value or a nested document-equality
+ *  object. Shared by the engine's loose comparison and the web filter/
+ *  condition builders' short-form normalization. */
+export function isOperatorObject(value: unknown): value is Record<string, unknown> {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+    const keys = Object.keys(value);
+    return keys.length > 0 && keys.every(key => key.startsWith("$"));
+}
