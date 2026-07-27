@@ -10,6 +10,15 @@ import { isOfType } from "../utils/helper.js";
 // builders consume too. This file only owns the api Field/ISchema
 // construction around them.
 
+/** See the singleValueField note in {@link getFiltersForField}. */
+function withoutBackwardsMarkerFallback(field: IField): IField {
+    if (field.fieldType !== "referenceBackwards") return field;
+    const source = field as IField & { reference?: { field?: string } };
+    const reference = { ...(source.reference ?? {}) };
+    delete reference.field;
+    return { ...field, reference } as IField;
+}
+
 export function getFiltersForField(fieldToFilter: IField, mode: FilterMode = "filter", options?: {disable$not?: boolean}): ISchema {
     let field = {...fieldToFilter};
 
@@ -34,10 +43,20 @@ export function getFiltersForField(fieldToFilter: IField, mode: FilterMode = "fi
     // matches the stored ObjectId elements (this broke asset "used in" lookups
     // for FieldMultiple(items: asset)). Mongo matches a scalar against array
     // elements, so a single item value is the correct shape.
-    const singleValueField: IField =
+    const resolvedSingleValueField: IField =
         (field.fieldType === "multiple" && isOfType<IFieldMultiple>(field, "items") && typeof (field as IFieldMultiple).items !== "string")
             ? (field as IFieldMultiple).items as IField
             : field;
+    // A referenceBackwards VALUE field in a FILTER document must never keep
+    // the content-build marker fallback: its validate(undefined) returns the
+    // FORWARD-FIELD hid (the $lookup marker persisted on content records),
+    // which injected that hid as a phantom $eq/$ne for every UNUSED operator
+    // slot — `$eq X && $ne X` matches nothing, so filtering a
+    // multiple-of-referenceBackwards field (addresses by customer) always
+    // returned 0 hits. Dropping `reference.field` disables exactly that
+    // fallback; value validation keys off `reference.type` and the adapter's
+    // path/ObjectId rewrite off `fieldType`, both kept.
+    const singleValueField: IField = withoutBackwardsMarkerFallback(resolvedSingleValueField);
 
     if (!options?.disable$not) {
         fieldFilters.$not = {
