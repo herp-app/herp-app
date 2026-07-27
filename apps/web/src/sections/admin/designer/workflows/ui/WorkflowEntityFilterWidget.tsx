@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import type { FieldPath, IDataInputScope, IField, IFieldFilter, IFieldsInputWidgetProps, IFilter } from 'herp-types';
 import { useCallback, useMemo, useState } from 'react';
 import { Typography } from '@mui/material';
-import { parseWorkflowConditions } from 'herp-types';
+import { isOperatorObject, parseWorkflowConditions } from 'herp-types';
 import { stableStringify } from 'herp-types/utils';
 import FieldFilterChips from '../../../../../components/fields/inputWidgets/filter/FieldFilterChips';
 import FieldUnknownDefault from '../../../../../components/fields/inputWidgets/unknown/FieldUnknownDefault';
@@ -11,6 +11,7 @@ import T from '../../../../../components/translation/Translation';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { staticBindingName } from './WorkflowEntityContentWidget';
 import { useNodeEdit } from './NodeEditContext';
+import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 
 /**
  * Entity filter builder for the Fetch node's `filter` INPUT and the
@@ -30,21 +31,16 @@ import { useNodeEdit } from './NodeEditContext';
  * entity builder can be offered — same pattern as WorkflowEntityContentWidget.
  */
 
-export const FETCH_NODE_TYPE = 'workflow/data/fetch';
-export const FETCH_LIST_NODE_TYPE = 'workflow/data/fetchList';
-export const SCHEDULED_QUERY_NODE_TYPE = 'workflow/trigger/scheduledQuery';
-
 /** How the edited node persists its filter value. */
 export type EntityFilterStorage = 'filter' | 'conditions';
 
-/** Storage shape per supported node type: the Fetch `filter` input keeps the
- *  IFilter wrapper the engine consumes (`{ _hid, fields }`), the
- *  scheduled-query `conditions` config keeps the plain mingo condition map
- *  its trigger parses. Foreign node types get no builder. */
+/** Storage shape per supported node type (nodeTypeBehaviors registry): the
+ *  Fetch `filter` input keeps the IFilter wrapper the engine consumes
+ *  (`{ _hid, fields }`), the scheduled-query `conditions` config keeps the
+ *  plain mingo condition map its trigger parses. Foreign node types get no
+ *  builder. */
 export function entityFilterStorage(nodeTypeId: string | undefined): EntityFilterStorage | undefined {
-    if (nodeTypeId === FETCH_NODE_TYPE || nodeTypeId === FETCH_LIST_NODE_TYPE) return 'filter';
-    if (nodeTypeId === SCHEDULED_QUERY_NODE_TYPE) return 'conditions';
-    return undefined;
+    return nodeTypeBehavior(nodeTypeId).entityFilterStorage;
 }
 
 /** Content-type string of an entity — the `filterSchema` format the `filter`
@@ -55,14 +51,6 @@ export function entityContentType(bundle: string, entity: string): string {
 
 /** Logical group operators the FilterWidget represents natively as groups. */
 const GROUP_OPERATORS: readonly string[] = ['$and', '$or'];
-
-/** True for a `{ $op: … }` operator map (as opposed to a short-form literal
- *  value or a nested document match). */
-function isOperatorObject(value: unknown): value is Record<string, unknown> {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-    const keys = Object.keys(value);
-    return keys.length > 0 && keys.every((key) => key.startsWith('$'));
-}
 
 /**
  * Normalize mingo short forms (`{ key: literal }` → `{ key: { $eq: literal } }`)

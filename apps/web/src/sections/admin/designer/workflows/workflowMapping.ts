@@ -1,7 +1,8 @@
 import type { Connection, Edge, Node } from 'reactflow';
 import type { IField, ISchema, IWorkflow, IWorkflowEdge, IWorkflowNode } from 'herp-types';
-import { WORKFLOW_TASK_SUBMIT_KEY, parseWorkflowUserForm, workflowTaskButtons, workflowUserFormSchema } from 'herp-types';
+import { WORKFLOW_DEFAULT_BRANCH } from 'herp-types';
 import type { INodeTypeDescriptor, WorkflowNodeData, WorkflowPlaceholderData } from './workflowTypes';
+import { nodeTypeBehavior } from './nodeTypeBehaviors';
 
 /**
  * Pure mapping + validation helpers between the persisted `IWorkflow`
@@ -47,31 +48,10 @@ const GROUP_CHILD_MARGIN_Y = 140;
 export const GROUP_CHILD_MIN_X = 16;
 export const GROUP_CHILD_MIN_Y = 48;
 
-export const DEFAULT_BRANCH = 'default';
-
-/** Switch derives its branch handles from `config.cases[].branch`. */
-export const SWITCH_NODE_TYPE_ID = 'workflow/logic/switch';
-
-/** If/While get the context-path conditions builder for `config.conditions`. */
-export const IF_NODE_TYPE_ID = 'workflow/logic/if';
-export const WHILE_NODE_TYPE_ID = 'workflow/logic/while';
-
-/** ForEach containers publish `loop.item` + `loop.index`; While only `loop.index`. */
-export const FOREACH_NODE_TYPE_ID = 'workflow/logic/forEach';
-
-/** Variables nodes publish their freeform inputs as `vars.*` context keys. */
-export const VARIABLES_NODE_TYPE_ID = 'workflow/utility/variables';
-
-/** Ask-user nodes expand their inline form as `values.<field>` output keys. */
-export const ASK_USER_NODE_TYPE_ID = 'workflow/data/askUser';
-
-export const FETCH_NODE_TYPE_ID = 'workflow/data/fetch';
-
-export const FETCH_LIST_NODE_TYPE_ID = 'workflow/data/fetchList';
-
-export const CREATE_DATA_NODE_TYPE_ID = 'workflow/data/create';
-
-export const UPDATE_DATA_NODE_TYPE_ID = 'workflow/data/update';
+/** Shared wire constant (herp-types) — re-exported as the designer's import
+ *  site. Per-node-type behavior lives in nodeTypeBehaviors.ts; the id
+ *  constants themselves come from the shared WORKFLOW_NODE_TYPES registry. */
+export const DEFAULT_BRANCH = WORKFLOW_DEFAULT_BRANCH;
 
 /** The bundle/entity a `Content__<bundle>__<entity>` reference field points
  *  at — the key into the entity-schema map. Undefined for non-content
@@ -420,36 +400,16 @@ export function extractWorkflowMeta(workflow: IWorkflow): Partial<IWorkflow> {
 // ── Branch handles ───────────────────────────────────────────────────
 
 /**
- * The output branch handles a node exposes on the canvas. Switch nodes derive
- * them from their own `config.cases[].branch` + "default"; Ask-user nodes
- * from their custom buttons (the standard submit key fires "default", every
- * other button its own branch); a descriptor explicitly declaring NO
- * branches (End node) gets none — everything else uses the declared list.
+ * The output branch handles a node exposes on the canvas. Node types with a
+ * `configBranches` behavior derive them from their LIVE config (Switch cases,
+ * Ask-user buttons — shared herp-types derivations); a descriptor explicitly
+ * declaring NO branches (End node) gets none — everything else uses the
+ * declared list.
  */
 export function branchesOf(node: Pick<Node<WorkflowNodeData>, 'data'>): string[] {
     const { descriptor, config } = node.data;
-    if (descriptor.id === SWITCH_NODE_TYPE_ID) {
-        const cases = Array.isArray(config.cases) ? config.cases : [];
-        const branches: string[] = [];
-        for (const item of cases) {
-            if (!item || typeof item !== 'object') continue;
-            const branch = (item as { branch?: unknown }).branch;
-            if (typeof branch === 'string' && branch.length > 0 && !branches.includes(branch)) {
-                branches.push(branch);
-            }
-        }
-        if (!branches.includes(DEFAULT_BRANCH)) branches.push(DEFAULT_BRANCH);
-        return branches;
-    }
-    if (descriptor.id === ASK_USER_NODE_TYPE_ID) {
-        const branches: string[] = [DEFAULT_BRANCH];
-        for (const button of workflowTaskButtons(config.buttons)) {
-            if (button.key !== WORKFLOW_TASK_SUBMIT_KEY && !branches.includes(button.key)) {
-                branches.push(button.key);
-            }
-        }
-        return branches;
-    }
+    const derived = nodeTypeBehavior(descriptor.id).configBranches?.(config);
+    if (derived) return derived;
     // Terminal nodes declare an EMPTY branch list — no source handles. The
     // fallback below only guards descriptors that never declared any.
     if (Array.isArray(descriptor.branches) && descriptor.branches.length === 0) return [];
@@ -623,7 +583,7 @@ export function upstreamVariablesKeys(
     const keys: string[] = [];
     for (const node of nodes) {
         if (!upstream.has(node.id)) continue;
-        if (node.data.descriptor.id !== VARIABLES_NODE_TYPE_ID) continue;
+        if (!nodeTypeBehavior(node.data.descriptor.id).publishesVars) continue;
         for (const key of Object.keys(node.data.inputs)) {
             if (!keys.includes(key)) keys.push(key);
         }

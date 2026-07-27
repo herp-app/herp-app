@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IFilter } from "herp-types";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 import {
-    FETCH_NODE_TYPE,
-    SCHEDULED_QUERY_NODE_TYPE,
     entityContentType,
     entityFilterStorage,
     hasFilterableFields,
@@ -23,8 +22,8 @@ function parsed(widgetValue: string | null | undefined): IFilter | undefined {
 
 describe("entityFilterStorage", () => {
     it("maps the fetch node to the IFilter wrapper and the scheduled query to the plain conditions map", () => {
-        expect(entityFilterStorage(FETCH_NODE_TYPE)).toBe("filter");
-        expect(entityFilterStorage(SCHEDULED_QUERY_NODE_TYPE)).toBe("conditions");
+        expect(entityFilterStorage(WORKFLOW_NODE_TYPES.fetch)).toBe("filter");
+        expect(entityFilterStorage(WORKFLOW_NODE_TYPES.triggerScheduledQuery)).toBe("conditions");
     });
 
     it("offers no builder for foreign node types", () => {

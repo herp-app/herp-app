@@ -1,15 +1,12 @@
 import { describe, it, expect } from "vitest";
 import type { Edge, Node } from "reactflow";
 import type { IField, ISchema, IWorkflow } from "herp-types";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 import type { INodeTypeDescriptor, WorkflowNodeData } from "./workflowTypes";
 import {
     DEFAULT_BRANCH,
-    FOREACH_NODE_TYPE_ID,
     GROUP_DEFAULT_HEIGHT,
     GROUP_DEFAULT_WIDTH,
-    SWITCH_NODE_TYPE_ID,
-    VARIABLES_NODE_TYPE_ID,
-    WHILE_NODE_TYPE_ID,
     WORKFLOW_COMMENT_NODE_TYPE,
     WORKFLOW_EDGE_TYPE,
     WORKFLOW_GROUP_NODE_TYPE,
@@ -79,7 +76,7 @@ const ifDescriptor = createDescriptor({
 });
 
 const switchDescriptor = createDescriptor({
-    id: SWITCH_NODE_TYPE_ID,
+    id: WORKFLOW_NODE_TYPES.switch,
     group: "logic",
     label: "Switch",
 });
@@ -900,13 +897,13 @@ describe("conditionFieldOptions", () => {
         freeformInputs: true,
     });
     const variablesDescriptor = createDescriptor({
-        id: VARIABLES_NODE_TYPE_ID,
+        id: WORKFLOW_NODE_TYPES.variables,
         group: "utility",
         label: "Variables",
         freeformInputs: true,
     });
     const whileDescriptor = createDescriptor({
-        id: WHILE_NODE_TYPE_ID,
+        id: WORKFLOW_NODE_TYPES.while,
         group: "logic",
         label: "While",
         container: true,
@@ -999,7 +996,7 @@ describe("conditionFieldOptions", () => {
         ];
         const edges: Edge[] = [createEdge("t1", "each1"), createEdge("t1", "w1")];
 
-        expect(forEachDescriptor.id).toBe(FOREACH_NODE_TYPE_ID);
+        expect(forEachDescriptor.id).toBe(WORKFLOW_NODE_TYPES.forEach);
         const inForEach = conditionFieldOptions("cEach", nodes, edges).filter((o) => o.group === "loop");
         expect(inForEach.map((o) => o.path)).toEqual(["loop.item", "loop.index"]);
         // The runtime index is a number; the item's shape is collection-defined.
@@ -1026,8 +1023,8 @@ describe("conditionFieldOptions", () => {
 describe("upstreamVariablesKeys", () => {
     it("unions input keys of upstream Variables nodes, first assignment wins", () => {
         const nodes = [
-            createNode("v1", createDescriptor({ id: VARIABLES_NODE_TYPE_ID, freeformInputs: true }), { inputs: { a: 1, b: 2 } }),
-            createNode("v2", createDescriptor({ id: VARIABLES_NODE_TYPE_ID, freeformInputs: true }), { inputs: { b: 3, c: 4 } }),
+            createNode("v1", createDescriptor({ id: WORKFLOW_NODE_TYPES.variables, freeformInputs: true }), { inputs: { a: 1, b: 2 } }),
+            createNode("v2", createDescriptor({ id: WORKFLOW_NODE_TYPES.variables, freeformInputs: true }), { inputs: { b: 3, c: 4 } }),
             createNode("other", createDescriptor({ freeformInputs: true }), { inputs: { d: 5 } }),
         ];
         expect(upstreamVariablesKeys(nodes, new Set(["v1", "v2", "other"]))).toEqual(["a", "b", "c"]);

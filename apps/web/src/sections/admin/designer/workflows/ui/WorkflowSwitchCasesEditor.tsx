@@ -10,9 +10,8 @@ import Form from '../../../../../components/forms/Form';
 import T from '../../../../../components/translation/Translation';
 import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '../WorkflowDesignerContext';
 import { conditionFieldOptions } from '../nodeOutputSchemas';
+import { syntheticField } from '../utils/syntheticFields';
 import { WorkflowConditionsBuilder } from './WorkflowConditionsEditor';
-
-const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /** One entry of `config.cases` as the designer edits it (tolerant shape —
  *  the yml may carry anything). */
@@ -23,15 +22,7 @@ interface ISwitchCaseConfig {
 
 /** Hard-coded schema for the per-case branch name (a plain text field). */
 const branchSchema: ISchema = {
-    branch: {
-        _hid: 'workflowSwitchCaseBranch',
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'string',
-        name: 'branch',
-        label: 'Branch',
-        optional: true,
-    },
+    branch: syntheticField('workflowSwitchCaseBranch', 'branch', 'string', 'Branch'),
 };
 
 function readCases(config: Record<string, unknown>): ISwitchCaseConfig[] {

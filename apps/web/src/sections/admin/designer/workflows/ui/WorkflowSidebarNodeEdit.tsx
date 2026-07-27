@@ -11,19 +11,19 @@ import LayoutFieldset from '../../../../../components/layout/components/LayoutFi
 import T, { useT } from '../../../../../components/translation/Translation';
 import { ConfigContext } from '../../../../../app/dataContext/ConfigContext';
 import { useWorkflowDesignerActions, useWorkflowNodes, useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
-import { ASK_USER_NODE_TYPE_ID, IF_NODE_TYPE_ID, SWITCH_NODE_TYPE_ID, WHILE_NODE_TYPE_ID } from '../workflowMapping';
+import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 import { workflowNodeEditContracts } from '../workflowContracts';
+import { syntheticField } from '../utils/syntheticFields';
+import { stripFormHid } from '../utils/formValues';
 import WorkflowConditionsEditor from './WorkflowConditionsEditor';
 import WorkflowSwitchCasesEditor from './WorkflowSwitchCasesEditor';
 import WorkflowEntityReferenceWidget from './WorkflowEntityReferenceWidget';
-import WorkflowEntityContentWidget, { ENTITY_CONTENT_NODE_TYPES } from './WorkflowEntityContentWidget';
-import WorkflowEntityFilterWidget, { FETCH_LIST_NODE_TYPE, FETCH_NODE_TYPE } from './WorkflowEntityFilterWidget';
+import WorkflowEntityContentWidget from './WorkflowEntityContentWidget';
+import WorkflowEntityFilterWidget from './WorkflowEntityFilterWidget';
 import WorkflowFormSchemaWidget from './WorkflowFormSchemaWidget';
 import WorkflowTaskButtonsWidget from './WorkflowTaskButtonsWidget';
 import FieldReferenceMenu from '../../../../../components/fields/inputWidgets/reference/FieldReferenceMenu';
 import { NodeEditProvider } from './NodeEditContext';
-
-const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /** Pill picker scope for node inputs: workflow context, dates, current user. */
 const NODE_INPUT_SCOPE: IDataInputScope = {
@@ -85,31 +85,10 @@ const FETCH_INPUTS_FORM_OVERRIDES: IFormOverrides = {
 
 /** Hard-coded schema for the freeform key/value inputs editor. */
 const freeformInputsSchema: ISchema = {
-    inputs: {
-        _hid: 'workflowNodeFreeformInputs',
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'keyValue',
-        name: 'inputs',
-        label: 'Inputs',
-        optional: true,
-        items: {
-            _hid: 'workflowNodeFreeformInputsItem',
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'unknown',
-            name: 'value',
-            label: 'Value',
-            optional: true,
-        },
-    } satisfies IFieldKeyValue,
+    inputs: syntheticField('workflowNodeFreeformInputs', 'inputs', 'keyValue', 'Inputs', {
+        items: syntheticField('workflowNodeFreeformInputsItem', 'value', 'unknown', 'Value'),
+    }) as IFieldKeyValue,
 };
-
-/** Strip the form's `_hid` carrier before handing values to the store. */
-function stripFormHid(values: IValues): Record<string, unknown> {
-    const { _hid: _drop, ...rest } = values;
-    return rest;
-}
 
 type WorkflowSidebarNodeEditProps = {
     node: Node<WorkflowNodeData>;
@@ -125,18 +104,18 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
     // of re-applying the stale pre-undo state on the next keystroke.
     const restoreVersion = useWorkflowRestoreVersion();
     const { descriptor, touched } = node.data;
+    const behavior = nodeTypeBehavior(descriptor.id);
 
     const configSchema = descriptor.configurationSchema;
     // Conditions builder: nodes whose conditions evaluate against the JOB
     // CONTEXT ROOT (If/While — context paths / computed keys). The
     // scheduled-query trigger also has a `conditions` config key, but it
     // matches CONTENT records — its conditions stay in the generic config
-    // form.
-    const hasConditionsBuilder = !!configSchema && 'conditions' in configSchema
-        && (descriptor.id === IF_NODE_TYPE_ID || descriptor.id === WHILE_NODE_TYPE_ID);
+    // form (no conditionsBuilder behavior).
+    const hasConditionsBuilder = !!configSchema && 'conditions' in configSchema && behavior.conditionsBuilder === true;
     // Switch: per-case conditions builder + branch name instead of the
     // generic (JSON-ish) cases editing.
-    const hasCasesBuilder = !!configSchema && 'cases' in configSchema && descriptor.id === SWITCH_NODE_TYPE_ID;
+    const hasCasesBuilder = !!configSchema && 'cases' in configSchema && behavior.casesBuilder === true;
     // The builders own their keys — the generic config form renders the
     // REMAINING keys (e.g. While's maxIterations), not a duplicate raw
     // conditions/cases field next to a builder.
@@ -149,22 +128,23 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
         return rest;
     }, [configSchema, hasConditionsBuilder, hasCasesBuilder]);
     const hasConfigSchema = !!genericConfigSchema && Object.keys(genericConfigSchema).length > 0;
-    // Ask-user: `initialValues` is edited through the form widget's
-    // "Set initial values" modal — hide the raw input field.
+    // Keys a widget's own modal edits (behavior.hiddenInputKeys, e.g. the
+    // Ask-user "Set initial values" modal) hide from the generic inputs form.
     const inputSchema = useMemo<ISchema | undefined>(() => {
         if (!descriptor.inputSchema) return undefined;
-        if (descriptor.id !== ASK_USER_NODE_TYPE_ID) return descriptor.inputSchema;
-        const { initialValues: _hidden, ...rest } = descriptor.inputSchema;
-        return rest as ISchema;
-    }, [descriptor.inputSchema, descriptor.id]);
+        const hidden = behavior.hiddenInputKeys ?? [];
+        if (hidden.length === 0) return descriptor.inputSchema;
+        const rest: ISchema = { ...descriptor.inputSchema };
+        for (const key of hidden) delete rest[key];
+        return rest;
+    }, [descriptor.inputSchema, behavior]);
     const hasInputSchema = !!inputSchema && Object.keys(inputSchema).length > 0;
-    // Entity content form for exactly the create/update data nodes, entity
-    // filter builder for the fetch node — all referenced values are
-    // module-stable, so the chosen overrides identity never changes for a
-    // given node type.
-    const inputsFormOverrides = ENTITY_CONTENT_NODE_TYPES.includes(descriptor.id)
+    // Entity content form for the create/update data nodes, entity filter
+    // builder for the fetch nodes — all referenced values are module-stable,
+    // so the chosen overrides identity never changes for a given node type.
+    const inputsFormOverrides = behavior.contentEditMode !== undefined
         ? ENTITY_CONTENT_FORM_OVERRIDES
-        : descriptor.id === FETCH_NODE_TYPE || descriptor.id === FETCH_LIST_NODE_TYPE
+        : behavior.entityFilterStorage === 'filter'
             ? FETCH_INPUTS_FORM_OVERRIDES
             : undefined;
 
@@ -197,15 +177,15 @@ export default function WorkflowSidebarNodeEdit(props: WorkflowSidebarNodeEditPr
 
     const handleInputsChange = useCallback((values: IValues) => {
         const next = stripFormHid(values);
-        // The inputs form does not carry `initialValues` (edited through the
-        // form widget's modal, hidden from the schema above) — preserve it
-        // across setNodeInputs' replace semantics, otherwise editing e.g.
-        // the title would silently delete the node's prefill.
-        if (descriptor.id === ASK_USER_NODE_TYPE_ID && node.data.inputs.initialValues !== undefined) {
-            next.initialValues = node.data.inputs.initialValues;
+        // The inputs form does not carry the keys a widget modal owns
+        // (hidden from the schema above) — preserve them across
+        // setNodeInputs' replace semantics, otherwise editing e.g. the title
+        // would silently delete the node's prefill.
+        for (const key of behavior.hiddenInputKeys ?? []) {
+            if (node.data.inputs[key] !== undefined) next[key] = node.data.inputs[key];
         }
         setNodeInputs(node.id, next);
-    }, [node.id, node.data.inputs.initialValues, descriptor.id, setNodeInputs]);
+    }, [node.id, node.data.inputs, behavior, setNodeInputs]);
 
     const handleFreeformInputsChange = useCallback((values: IValues) => {
         const inputs = values.inputs;

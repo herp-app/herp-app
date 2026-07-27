@@ -1,8 +1,6 @@
 import type { FieldPath, IEntity, IFieldsInputWidgetProps, ISchema, IValues } from 'herp-types';
-import React, { useCallback, useMemo, useState } from 'react';
-import { Autocomplete, Box, FormControl, FormHelperText, FormLabel, IconButton, TextField, Typography } from '@mui/material';
-import red from '@mui/material/colors/red';
-import RemoveIcon from '@mui/icons-material/Remove';
+import React, { useCallback, useMemo } from 'react';
+import { FormControl, FormHelperText, FormLabel, Typography } from '@mui/material';
 import Form from '../../../../../components/forms/Form';
 import FieldUnknownDefault from '../../../../../components/fields/inputWidgets/unknown/FieldUnknownDefault';
 import T, { useT } from '../../../../../components/translation/Translation';
@@ -10,7 +8,10 @@ import HtmlComment from '../../../../../utils/HtmlComment';
 import useConfiguration from '../../../../../utils/useConfiguration';
 import { useWorkflowRestoreVersion } from '../WorkflowDesignerContext';
 import { useNodeEdit } from './NodeEditContext';
-import { CREATE_DATA_NODE_TYPE_ID, UPDATE_DATA_NODE_TYPE_ID } from '../workflowMapping';
+import { nodeTypeBehavior } from '../nodeTypeBehaviors';
+import { stripFormHid } from '../utils/formValues';
+import RemovableFieldRow from './RemovableFieldRow';
+import AddFieldAutocomplete from './AddFieldAutocomplete';
 
 /**
  * Entity content editor for the `content` input of the Create-Data and
@@ -33,9 +34,6 @@ import { CREATE_DATA_NODE_TYPE_ID, UPDATE_DATA_NODE_TYPE_ID } from '../workflowM
  */
 
 
-
-/** Node types whose `content` input renders through this widget. */
-export const ENTITY_CONTENT_NODE_TYPES: readonly string[] = [CREATE_DATA_NODE_TYPE_ID, UPDATE_DATA_NODE_TYPE_ID];
 
 export type ContentEditMode = 'create' | 'update';
 
@@ -154,12 +152,6 @@ export function composeContent(args: {
     return out;
 }
 
-/** Strip the nested form's `_hid` carrier. */
-function stripFormHid(values: IValues): Record<string, unknown> {
-    const { _hid: _drop, ...rest } = values;
-    return rest;
-}
-
 function WorkflowEntityContentWidget(props: IFieldsInputWidgetProps<unknown>) {
     const t = useT();
     const { field, value, onChange, errorShow, error } = props;
@@ -168,13 +160,8 @@ function WorkflowEntityContentWidget(props: IFieldsInputWidgetProps<unknown>) {
     // Undo/redo replaces the node data wholesale — re-seed the nested form
     // (same reasoning as the sidebar's outer forms).
     const restoreVersion = useWorkflowRestoreVersion();
-    const [addFieldInput, setAddFieldInput] = useState('');
 
-    const mode: ContentEditMode | undefined = nodeEdit?.nodeTypeId === CREATE_DATA_NODE_TYPE_ID
-        ? 'create'
-        : nodeEdit?.nodeTypeId === UPDATE_DATA_NODE_TYPE_ID
-            ? 'update'
-            : undefined;
+    const mode: ContentEditMode | undefined = nodeTypeBehavior(nodeEdit?.nodeTypeId).contentEditMode;
     const bundleName = staticBindingName(nodeEdit?.config.bundle);
     const entityName = staticBindingName(nodeEdit?.config.entity);
     const content = useMemo(() => contentAsRecord(value), [value]);
@@ -222,28 +209,9 @@ function WorkflowEntityContentWidget(props: IFieldsInputWidgetProps<unknown>) {
     // row (removing deletes the key). Top-level rows carry a single-segment
     // path — nested layers are not wrapped (see Form.fieldWrapper).
     const removableRow = useCallback((row: { children: React.ReactElement, path: FieldPath }) => (
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, '&:hover .entity-content-row-remove': { opacity: 1 } }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>{row.children}</Box>
-            <IconButton
-                className="entity-content-row-remove"
-                aria-label="Remove field"
-                data-testid="button-remove-content-field"
-                onClick={() => removeKey(String(row.path[0]))}
-                sx={{
-                    mt: 3.5,
-                    width: '25px',
-                    height: '25px',
-                    minWidth: '25px',
-                    minHeight: '25px',
-                    backgroundColor: red[700],
-                    color: '#fff',
-                    opacity: 0,
-                    transition: 'opacity 300ms ease-out',
-                }}
-            >
-                <RemoveIcon fontSize="small" />
-            </IconButton>
-        </Box>
+        <RemovableFieldRow onRemove={() => removeKey(String(row.path[0]))} testId="button-remove-content-field">
+            {row.children}
+        </RemovableFieldRow>
     ), [removeKey]);
 
     // ── Fallback: no entity form derivable → the plain JSON/expression editor
@@ -310,21 +278,7 @@ function WorkflowEntityContentWidget(props: IFieldsInputWidgetProps<unknown>) {
             />
 
             {mode === 'update' && remainingFields.length > 0 && (
-                <Autocomplete<IAddFieldOption>
-                    options={remainingFields}
-                    value={null}
-                    inputValue={addFieldInput}
-                    onInputChange={(_, next, reason) => setAddFieldInput(reason === 'reset' ? '' : next)}
-                    onChange={(_, picked) => { if (picked) addKey(picked.name); }}
-                    getOptionLabel={(option) => option.label !== option.name ? `${option.label} (${option.name})` : option.name}
-                    isOptionEqualToValue={(a, b) => a.name === b.name}
-                    size="small"
-                    blurOnSelect
-                    fullWidth
-                    renderInput={(params) => (
-                        <TextField {...params} label={t('Add field')} margin="normal" />
-                    )}
-                />
+                <AddFieldAutocomplete options={remainingFields} onAdd={addKey} label={t('Add field')} fullWidth />
             )}
 
             {unmappedKeys.length > 0 && (

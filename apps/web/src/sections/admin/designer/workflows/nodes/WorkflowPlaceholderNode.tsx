@@ -10,13 +10,13 @@ import NodeSelector from '../ui/NodeSelector';
 import colorMapping from '../utils/colorMapping';
 import {
     DEFAULT_BRANCH,
-    FOREACH_NODE_TYPE_ID,
     PLACEHOLDER_ACTION_ID,
     PLACEHOLDER_LOOP_ADD_PREFIX,
     PLACEHOLDER_TRIGGER_ID,
     branchesOf,
     derivePlaceholders,
 } from '../workflowMapping';
+import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 
 const DashedBox = styled(Box, {
     shouldForwardProp: (prop) => prop !== 'active',
@@ -110,7 +110,7 @@ export default function WorkflowPlaceholderNode({ data }: NodeProps<WorkflowPlac
     }, [addNodePlaced, data.kind, data.containerId, isTrigger, nodes, placeholder]);
 
     if (data.kind === 'loopStart') {
-        const isForEach = container?.data.descriptor.id === FOREACH_NODE_TYPE_ID;
+        const isForEach = nodeTypeBehavior(container?.data.descriptor.id).loopItemSource === true;
         const chipColor = colorMapping(container?.data.descriptor.group ?? 'logic', theme);
         return (
             <>

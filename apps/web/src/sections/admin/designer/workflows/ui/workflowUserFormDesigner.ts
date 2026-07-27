@@ -5,6 +5,7 @@ import type {
 import { workflowUserFormSchema } from 'herp-types';
 import type { DesignerChange } from '../../_shared/save/references';
 import { getHid } from '../../../../../utils/helper';
+import { WORKFLOW_DESIGNER_BUNDLE as BUNDLE } from '../utils/syntheticFields';
 
 /**
  * Pure helpers around the Ask-user-input node's inline Form Designer session
@@ -26,10 +27,6 @@ import { getHid } from '../../../../../utils/helper';
  * Everything here is pure — no network, no persistence. The blob is the
  * ONLY output of an inline designer session.
  */
-
-export const ASK_USER_NODE_TYPE = 'workflow/data/askUser';
-
-const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
 
 /** Stable hids of the synthetic form / entity documents a fresh inline
  *  session starts from. They never exist as REST resources. */

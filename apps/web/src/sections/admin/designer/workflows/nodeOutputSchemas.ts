@@ -1,14 +1,8 @@
 import type { Edge, Node } from 'reactflow';
 import type { IField, IFieldDocument, ISchema } from 'herp-types';
 import type { WorkflowNodeData } from './workflowTypes';
-import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
+import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES, parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import {
-    ASK_USER_NODE_TYPE_ID,
-    CREATE_DATA_NODE_TYPE_ID,
-    FETCH_LIST_NODE_TYPE_ID,
-    FETCH_NODE_TYPE_ID,
-    FOREACH_NODE_TYPE_ID,
-    UPDATE_DATA_NODE_TYPE_ID,
     contentReferenceBinding,
     elementFieldOf,
     entityBindingOf,
@@ -17,6 +11,8 @@ import {
     upstreamNodesByDistance,
     upstreamVariablesKeys,
 } from './workflowMapping';
+import { nodeTypeBehavior } from './nodeTypeBehaviors';
+import { syntheticField } from './utils/syntheticFields';
 
 /**
  * THE single source of a node's design-time output shape. Every consumer
@@ -28,8 +24,6 @@ import {
  * special cases per consumer.
  */
 
-const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
-
 /** Everything an output-schema resolver may consult at design time. */
 export interface IOutputResolverHelpers {
     /** Entity field schemas by "bundle/entity" (see useEntitySchemas). */
@@ -38,32 +32,16 @@ export interface IOutputResolverHelpers {
 
 /** Document field wrapping a sub-schema under a node's output key. */
 function documentField(nodeId: string, name: string, label: string, fields: ISchema): IFieldDocument {
-    return {
-        _hid: `workflowDesignerContext.nodes.${nodeId}.${name}`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'document',
-        name,
-        label,
-        optional: true,
-        fields,
-    };
+    return syntheticField(`workflowDesignerContext.nodes.${nodeId}.${name}`, name, 'document', label, { fields }) as IFieldDocument;
 }
 
 /** Synthetic `_hid` field of a content record — hid-typed with the entity's
  *  content type, so reference inputs (e.g. a customer's address field)
  *  accept it through the picker's compatibility gate. */
 function hidField(binding: { bundle: string; entity: string }): IField {
-    return {
-        _hid: `workflowDesignerContext.content.${binding.bundle}.${binding.entity}._hid`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'hid',
+    return syntheticField(`workflowDesignerContext.content.${binding.bundle}.${binding.entity}._hid`, '_hid', 'hid', 'Hid', {
         idType: `Content__${binding.bundle}__${binding.entity}`,
-        name: '_hid',
-        label: 'Hid',
-        optional: true,
-    } as IField;
+    });
 }
 
 /** The system fields every content record carries besides its entity fields
@@ -71,16 +49,8 @@ function hidField(binding: { bundle: string; entity: string }): IField {
  *  user hids so they pass the reference gating of user inputs (e.g. the
  *  Navigate node's `user`). */
 function contentSystemFields(): ISchema {
-    const systemField = (name: string, fieldType: string, label: string, extra: Record<string, unknown> = {}): IField => ({
-        _hid: `workflowDesignerContext.content.system.${name}`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType,
-        name,
-        label,
-        optional: true,
-        ...extra,
-    } as IField);
+    const systemField = (name: string, fieldType: string, label: string, extra: Record<string, unknown> = {}): IField =>
+        syntheticField(`workflowDesignerContext.content.system.${name}`, name, fieldType, label, extra);
     return {
         createdBy: systemField('createdBy', 'hid', 'Created by', { idType: 'Content__system__users' }),
         createdAt: systemField('createdAt', 'date', 'Created at'),
@@ -150,27 +120,20 @@ function contentOutputResolver(node: Pick<Node<WorkflowNodeData>, 'id' | 'data'>
  */
 const NODE_OUTPUT_RESOLVERS: Record<string, (node: Pick<Node<WorkflowNodeData>, 'id' | 'data'>, helpers: IOutputResolverHelpers) => ISchema | undefined> = {
     // Fetch / Create / Update: `content` carries the record's shape.
-    [FETCH_NODE_TYPE_ID]: contentOutputResolver,
-    [CREATE_DATA_NODE_TYPE_ID]: contentOutputResolver,
-    [UPDATE_DATA_NODE_TYPE_ID]: contentOutputResolver,
+    [WORKFLOW_NODE_TYPES.fetch]: contentOutputResolver,
+    [WORKFLOW_NODE_TYPES.create]: contentOutputResolver,
+    [WORKFLOW_NODE_TYPES.update]: contentOutputResolver,
     // Fetch list: `items` becomes a list of entity documents.
-    [FETCH_LIST_NODE_TYPE_ID]: (node, helpers) => {
+    [WORKFLOW_NODE_TYPES.fetchList]: (node, helpers) => {
         const fields = boundEntityFields(node, helpers);
         if (!fields) return undefined;
-        const items: IField = {
-            _hid: `workflowDesignerContext.nodes.${node.id}.items`,
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'multiple',
-            name: 'items',
-            label: 'Items',
-            optional: true,
+        const items = syntheticField(`workflowDesignerContext.nodes.${node.id}.items`, 'items', 'multiple', 'Items', {
             items: documentField(node.id, 'item', 'Item', fields) as IField,
-        } as IField;
+        });
         return { items };
     },
     // Ask user: `values` carries the inline form's structure.
-    [ASK_USER_NODE_TYPE_ID]: (node) => {
+    [WORKFLOW_NODE_TYPES.askUser]: (node) => {
         const parsed = parseWorkflowUserForm(node.data.config.formSchema);
         let formFields: ISchema = {};
         try {
@@ -204,15 +167,7 @@ export function nodeOutputFields(node: Pick<Node<WorkflowNodeData>, 'id' | 'data
     }
     const fields: ISchema = {};
     for (const key of nodePublishedOutputKeys(node)) {
-        fields[key] = {
-            _hid: `workflowDesignerContext.nodes.${node.id}.${key}`,
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'unknown',
-            name: key,
-            label: key,
-            optional: true,
-        };
+        fields[key] = syntheticField(`workflowDesignerContext.nodes.${node.id}.${key}`, key, 'unknown', key);
     }
     return fields;
 }
@@ -231,16 +186,9 @@ export function nodesContextSchema(
     for (const id of upstream) {
         const node = byId.get(id);
         if (!node) continue;
-        schema[id] = {
-            _hid: `workflowDesignerContext.nodes.${node.id}`,
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'document',
-            name: node.id,
-            label: node.data.label ?? node.data.descriptor.label,
-            optional: true,
+        schema[id] = syntheticField(`workflowDesignerContext.nodes.${node.id}`, node.id, 'document', node.data.label ?? node.data.descriptor.label, {
             fields: nodeOutputFields(node, helpers),
-        } as IField;
+        });
     }
     return schema;
 }
@@ -258,7 +206,7 @@ export function loopItemElement(
     edges: Array<Pick<Edge, 'source' | 'target'>>,
     helpers: IOutputResolverHelpers,
 ): IField | undefined {
-    if (container.data.descriptor.id !== FOREACH_NODE_TYPE_ID) return undefined;
+    if (!nodeTypeBehavior(container.data.descriptor.id).loopItemSource) return undefined;
     const binding = parseSingleContextExpression(container.data.inputs.items);
     if (!binding) return undefined;
     let sourceSchema: ISchema | undefined;
@@ -329,9 +277,6 @@ export interface ConditionFieldOption {
     fieldType?: string;
 }
 
-/** Static `workflow.*` job-meta paths (what the runtime job context seeds). */
-const WORKFLOW_META_PATHS = ['name', 'label', 'hid', 'startedAt'] as const;
-
 /** Convenience `currentUser.*` subpaths — the group accepts ANY subpath (the
  *  builder's field side is freeSolo), these are just the common offers. */
 const CURRENT_USER_PATHS = ['_hid', 'username', 'email', 'realName'] as const;
@@ -380,7 +325,8 @@ export function conditionFieldOptions(
         options.push(option('vars', `vars.${key}`));
     }
 
-    for (const key of WORKFLOW_META_PATHS) {
+    // Shared with the engine's job seeding (herp-types) — one meta-path list.
+    for (const key of WORKFLOW_JOB_META_PATHS) {
         options.push(option('workflow', `workflow.${key}`, 'string'));
     }
 
@@ -391,7 +337,7 @@ export function conditionFieldOptions(
     const self = nodes.find((node) => node.id === nodeId);
     const parent = self?.parentNode ? nodes.find((node) => node.id === self.parentNode) : undefined;
     if (parent) {
-        if (parent.data.descriptor.id === FOREACH_NODE_TYPE_ID) {
+        if (nodeTypeBehavior(parent.data.descriptor.id).loopItemSource) {
             const element = loopItemElement(parent, nodes, edges, { entitySchemas: entitySchemas ?? {} });
             options.push(option('loop', 'loop.item', element?.fieldType));
             if (element) {

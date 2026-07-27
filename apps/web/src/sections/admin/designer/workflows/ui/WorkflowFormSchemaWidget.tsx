@@ -1,11 +1,9 @@
 import type { IDataInputScope, IField, IFieldsInputWidgetProps, IForm, ILayout, ISchema, IValues } from 'herp-types';
 import { parseWorkflowUserForm, workflowUserFormSchema } from 'herp-types';
 import { useCallback, useMemo, useRef, useState } from 'react';
-import { Autocomplete, Box, Button, Chip, IconButton, Stack, TextField, Typography } from '@mui/material';
+import { Box, Button, Chip, Stack, Typography } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 import TuneIcon from '@mui/icons-material/Tune';
-import RemoveIcon from '@mui/icons-material/Remove';
-import red from '@mui/material/colors/red';
 import Axios from 'axios';
 import Config from '../../../../../Config';
 import FieldUnknownDefault from '../../../../../components/fields/inputWidgets/unknown/FieldUnknownDefault';
@@ -22,15 +20,16 @@ import {
     addFieldOptions,
     schemaSubsetForKeys,
     toOptionalFields,
-    type IAddFieldOption,
 } from './WorkflowEntityContentWidget';
 import {
-    ASK_USER_NODE_TYPE,
     buildDesignerSeedForm,
     completeBlobFields,
     serializeWorkflowUserForm,
     workflowUserFormSummary,
 } from './workflowUserFormDesigner';
+import { nodeTypeBehavior } from '../nodeTypeBehaviors';
+import RemovableFieldRow from './RemovableFieldRow';
+import AddFieldAutocomplete from './AddFieldAutocomplete';
 
 /** Pill picker scope of the prefill values (mirrors the node inputs form). */
 const PREFILL_INPUT_SCOPE: IDataInputScope = {
@@ -56,7 +55,6 @@ function InitialValuesEditor(props: {
     onDraftChange: (next: Record<string, unknown>) => void;
 }) {
     const { schema, draft, onDraftChange } = props;
-    const [addFieldInput, setAddFieldInput] = useState('');
     const keys = Object.keys(draft);
     const keysSignature = keys.join('|');
     const formSchema = useMemo(
@@ -78,24 +76,14 @@ function InitialValuesEditor(props: {
     }, [draft, onDraftChange]);
 
     const removableRow = useCallback((row: { children: React.ReactElement, path: (string | number)[] }) => (
-        <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1, '&:hover .prefill-row-remove': { opacity: 1 } }}>
-            <Box sx={{ flex: 1, minWidth: 0 }}>{row.children}</Box>
-            <IconButton
-                className="prefill-row-remove"
-                aria-label="Remove field"
-                onClick={() => {
-                    const { [String(row.path[0])]: _removed, ...rest } = draft;
-                    onDraftChange(rest);
-                }}
-                sx={{
-                    mt: 3.5, width: '25px', height: '25px', minWidth: '25px', minHeight: '25px',
-                    backgroundColor: red[700], color: '#fff', opacity: 0,
-                    transition: 'opacity 300ms ease-out',
-                }}
-            >
-                <RemoveIcon fontSize="small" />
-            </IconButton>
-        </Box>
+        <RemovableFieldRow
+            onRemove={() => {
+                const { [String(row.path[0])]: _removed, ...rest } = draft;
+                onDraftChange(rest);
+            }}
+        >
+            {row.children}
+        </RemovableFieldRow>
     ), [draft, onDraftChange]);
 
     return <Box sx={{ p: 2 }}>
@@ -119,15 +107,10 @@ function InitialValuesEditor(props: {
             configuration={{ emitInvalidValues: true }}
         />
         {remaining.length > 0 && (
-            <Autocomplete<IAddFieldOption>
+            <AddFieldAutocomplete
                 options={remaining}
-                value={null}
-                inputValue={addFieldInput}
-                onInputChange={(_, next, reason) => setAddFieldInput(reason === 'reset' ? '' : next)}
-                onChange={(_, picked) => { if (picked) onDraftChange({ ...draft, [picked.name]: null }); }}
-                getOptionLabel={(option) => option.label !== option.name ? `${option.label} (${option.name})` : option.name}
-                isOptionEqualToValue={(a, b) => a.name === b.name}
-                renderInput={(params) => <TextField {...params} size="small" placeholder="Add field…" />}
+                onAdd={(name) => onDraftChange({ ...draft, [name]: null })}
+                placeholder="Add field…"
                 sx={{ mt: 1, maxWidth: 320 }}
             />
         )}
@@ -157,7 +140,7 @@ function WorkflowFormSchemaWidget(props: IFieldsInputWidgetProps<unknown>) {
     const { value, onChange, path } = props;
     const nodeEdit = useNodeEdit();
     const { setNodeInputs } = useWorkflowDesignerActions();
-    const isAskNode = nodeEdit?.nodeTypeId === ASK_USER_NODE_TYPE;
+    const isAskNode = nodeTypeBehavior(nodeEdit?.nodeTypeId).userForm === true;
 
     const parsed = useMemo(() => parseWorkflowUserForm(value), [value]);
 

@@ -4,7 +4,7 @@ import type { ConditionFieldOption } from '../nodeOutputSchemas';
 import type { WorkflowNodeData } from '../workflowTypes';
 import { useCallback, useMemo, useState } from 'react';
 import { Typography } from '@mui/material';
-import { FILTER_OPERATORS, filterOperatorKeysForFieldType, parseWorkflowConditions } from 'herp-types';
+import { FILTER_OPERATORS, filterOperatorKeysForFieldType, isOperatorObject, parseWorkflowConditions } from 'herp-types';
 import { stableStringify } from 'herp-types/utils';
 import T from '../../../../../components/translation/Translation';
 import Form from '../../../../../components/forms/Form';
@@ -13,8 +13,7 @@ import { FILTER_DEFAULT_FIELD_KEY } from '../../../../../components/filter/filte
 import { useWorkflowDesignerActions, useWorkflowEdges, useWorkflowNodes } from '../WorkflowDesignerContext';
 import { conditionFieldOptions } from '../nodeOutputSchemas';
 import useEntitySchemas from '../useEntitySchemas';
-
-const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
+import { syntheticField } from '../utils/syntheticFields';
 
 /** Generic operator set for paths whose value shape is unknown at design
  *  time (untyped options, freeSolo custom paths, computed `{{…}}` keys):
@@ -50,15 +49,7 @@ type AnyField = Record<string, unknown>;
  *  `$regex`, offered for string paths only) take one value of the type. */
 function valueField(key: string, op: FilterOperatorKey, valueType: string): AnyField {
     const descriptor = FILTER_OPERATORS[op];
-    const base: AnyField = {
-        _hid: `workflowConditions.${key}.${op}`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: valueType,
-        name: op.slice(1),
-        label: descriptor.label,
-        optional: true,
-    };
+    const base = syntheticField(`workflowConditions.${key}.${op}`, op.slice(1), valueType, descriptor.label) as unknown as AnyField;
     if (descriptor.valueShape === 'multiple-of-type') {
         return {
             ...base,
@@ -84,17 +75,10 @@ function operatorBlock(key: string, label: string, group?: string, fieldType?: s
     for (const op of typedOperators ?? GENERIC_OPERATOR_KEYS) {
         operatorFields[op] = valueField(key, op, valueType);
     }
-    return {
-        _hid: `workflowConditions.${key}`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'block',
-        name: key,
-        label,
-        optional: true,
+    return syntheticField(`workflowConditions.${key}`, key, 'block', label, {
         ...(group !== undefined ? { group } : {}),
         fields: operatorFields,
-    };
+    }) as unknown as AnyField;
 }
 
 /**
@@ -112,14 +96,6 @@ export function buildConditionsFilterSchema(options: ConditionFieldOption[]): IF
     }
     fields[FILTER_DEFAULT_FIELD_KEY] = operatorBlock(FILTER_DEFAULT_FIELD_KEY, 'Custom path');
     return { filters: { items: { fields } } } as unknown as IFilter;
-}
-
-/** True for a `{ $op: … }` operator map (as opposed to a short-form literal
- *  value or a nested document match). */
-function isOperatorObject(value: unknown): value is Record<string, unknown> {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
-    const keys = Object.keys(value);
-    return keys.length > 0 && keys.every((key) => key.startsWith('$'));
 }
 
 /** Normalize the mingo short form `{ key: literal }` to `{ key: { $eq:
@@ -185,15 +161,7 @@ export function conditionsToFilter(conditions: unknown): IFilter | undefined {
 
 /** Fallback editor schema: one raw `unknown` (JSON) field. */
 const rawConditionsSchema: ISchema = {
-    conditions: {
-        _hid: 'workflowNodeConditionsRaw',
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'unknown',
-        name: 'conditions',
-        label: 'Conditions',
-        optional: true,
-    },
+    conditions: syntheticField('workflowNodeConditionsRaw', 'conditions', 'unknown', 'Conditions'),
 };
 
 type WorkflowConditionsBuilderProps = {

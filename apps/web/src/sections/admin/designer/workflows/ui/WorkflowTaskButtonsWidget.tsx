@@ -10,7 +10,7 @@ import FieldUnknownDefault from '../../../../../components/fields/inputWidgets/u
 import T, { useT } from '../../../../../components/translation/Translation';
 import { SortableList } from '../../_shared/SortableList';
 import { useNodeEdit } from './NodeEditContext';
-import { ASK_USER_NODE_TYPE } from './workflowUserFormDesigner';
+import { nodeTypeBehavior } from '../nodeTypeBehaviors';
 
 /** MUI palette colors a task button may use. */
 const BUTTON_COLORS = ['primary', 'secondary', 'error', 'warning', 'success', 'info'] as const;
@@ -37,7 +37,7 @@ function WorkflowTaskButtonsWidget(props: IFieldsInputWidgetProps<unknown>) {
     const t = useT();
     const { value, onChange, path } = props;
     const nodeEdit = useNodeEdit();
-    const isAskNode = nodeEdit?.nodeTypeId === ASK_USER_NODE_TYPE;
+    const isAskNode = nodeTypeBehavior(nodeEdit?.nodeTypeId).userForm === true;
 
     // Effective list: shared normalization (invalid entries dropped, the
     // standard submit button ensured) — what the runtime will use.

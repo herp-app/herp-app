@@ -9,13 +9,11 @@ import {
     useWorkflowNodes,
     useWorkflowSelectedNodeId,
 } from './WorkflowDesignerContext';
-import {
-    FOREACH_NODE_TYPE_ID,
-    upstreamNodesByDistance,
-    upstreamVariablesKeys,
-} from './workflowMapping';
+import { upstreamNodesByDistance, upstreamVariablesKeys } from './workflowMapping';
+import { nodeTypeBehavior } from './nodeTypeBehaviors';
 import { loopItemElement, nodesContextSchema } from './nodeOutputSchemas';
 import useEntitySchemas from './useEntitySchemas';
+import { syntheticField } from './utils/syntheticFields';
 import {
     workflowInfoContext,
     workflowLoopContext,
@@ -23,33 +21,16 @@ import {
     workflowTriggerContext,
     workflowVarsContext,
 } from './workflowContracts';
-
-const BUNDLE = 'Bundle.60225c7f7b6d3248e45a5f00';
+import { WORKFLOW_JOB_META_PATHS } from 'herp-types';
 
 const EMPTY_VALUES: IValues = { _hid: '' };
 
 function stringField(name: string, label: string): IField {
-    return {
-        _hid: `workflowDesignerContext.${name}`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType: 'string',
-        name,
-        label,
-        optional: true,
-    };
+    return syntheticField(`workflowDesignerContext.${name}`, name, 'string', label);
 }
 
 function loopField(name: string, fieldType: string, label: string): IField {
-    return {
-        _hid: `workflowDesignerContext.loop.${name}`,
-        type: 'field',
-        bundle: BUNDLE,
-        fieldType,
-        name,
-        label,
-        optional: true,
-    };
+    return syntheticField(`workflowDesignerContext.loop.${name}`, name, fieldType, label);
 }
 
 /** `vars` schema: the union of the input keys of all upstream Variables
@@ -59,15 +40,7 @@ function loopField(name: string, fieldType: string, label: string): IField {
 function buildVarsSchema(nodes: Node<WorkflowNodeData>[], upstream: string[]): ISchema {
     const schema: ISchema = {};
     for (const key of upstreamVariablesKeys(nodes, new Set(upstream))) {
-        schema[key] = {
-            _hid: `workflowDesignerContext.vars.${key}`,
-            type: 'field',
-            bundle: BUNDLE,
-            fieldType: 'unknown',
-            name: key,
-            label: key,
-            optional: true,
-        };
+        schema[key] = syntheticField(`workflowDesignerContext.vars.${key}`, key, 'unknown', key);
     }
     return schema;
 }
@@ -130,7 +103,7 @@ export default function WorkflowContextPublisher() {
     const loopSchema = useMemo<ISchema>(() => {
         if (!selectedParent) return {};
         const fields: ISchema = { index: loopField('index', 'number', 'Iteration index') };
-        if (selectedParent.data.descriptor.id === FOREACH_NODE_TYPE_ID) {
+        if (nodeTypeBehavior(selectedParent.data.descriptor.id).loopItemSource) {
             // Shared derivation with the conditions path options.
             const element = loopItemElement(selectedParent, nodes, edges, { entitySchemas });
             fields.item = element
@@ -140,12 +113,15 @@ export default function WorkflowContextPublisher() {
         return fields;
     }, [selectedParent, nodes, edges, entitySchemas]);
 
+    // `satisfies` pins the published keys to the SHARED meta-path list — the
+    // engine seeds the same keys (WorkflowTriggerService), so adding one
+    // there breaks the build here until the picker follows.
     const workflowSchema = useMemo<ISchema>(() => ({
         name: stringField('name', 'Workflow name'),
         label: stringField('label', 'Workflow label'),
         hid: stringField('hid', 'Workflow hid'),
         startedAt: stringField('startedAt', 'Job started at'),
-    }), []);
+    } satisfies Record<(typeof WORKFLOW_JOB_META_PATHS)[number], IField>), []);
 
     // Design-time values for the workflow key — known meta makes the pill
     // preview meaningful; startedAt only exists at runtime.
