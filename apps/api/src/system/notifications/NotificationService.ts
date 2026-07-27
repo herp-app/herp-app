@@ -75,7 +75,6 @@ class NotificationService {
             ...(input.author ? { createdBy: input.author, updatedBy: input.author } : {}),
             createdAt: now,
             updatedAt: now,
-            ...(input.tenant ? { tenant: input.tenant } : {}),
         };
         const created = await ContentService.getInstance().create(this._schema().build(values));
         this._emitCreated(input.recipientRole, String(created.values._hid ?? ""));

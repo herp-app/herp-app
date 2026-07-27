@@ -26,7 +26,12 @@ export type ResourceType =
     // homogeneous registry. `validateSaveOrder` treats them as leaves.
     | 'layoutEmbedded'
     | 'view'
-    | 'menu';
+    | 'menu'
+    // Whole-doc workflow configs saved by the workflow designer. Node
+    // configs/inputs reference other resources only through {{...}}
+    // expressions (plain strings) — no tempHid rewrite paths needed, so
+    // REFERENCES has no `workflow` entry.
+    | 'workflow';
 
 /**
  * Branded `TempHid` — structurally a `string` at runtime, but tagged so
@@ -291,6 +296,9 @@ export const SAVE_ORDER: ResourceType[] = [
     // Placed after `display` so the topo-sort sees its dependencies
     // (layouts, displays, views) saved first.
     'dashboard',
+    // Workflows are leaves — nothing references them and their own
+    // cross-resource references are expression strings (never tempHids).
+    'workflow',
 ];
 
 /**
@@ -315,6 +323,7 @@ export const ENDPOINTS: Record<ResourceType, string> = {
     // dryRun log can label them if one ever shows up as a `kind: 'create'`.
     layoutEmbedded: '/layoutEmbeddeds',
     view: '/views',
+    workflow: '/workflows',
 };
 
 /**

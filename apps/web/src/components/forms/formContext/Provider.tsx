@@ -1,4 +1,5 @@
 import type { ISchema, IUser, IValues, IFormState } from 'herp-types';
+import type { IFormConfiguration } from '../FormInterfaces';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useSetAtom } from 'jotai';
 import { FormValidationModes } from 'herp-types';
@@ -18,7 +19,7 @@ interface FormProviderProps {
     schema: ISchema;
     user: IUser;
     collaborationId?: string;
-    formConfiguration?: Partial<IFormState["formConfiguration"]>;
+    formConfiguration?: Partial<IFormConfiguration>;
     /** Increment to re-seed all field atoms with current `values` — discards local edits. */
     resetSignal?: number;
     children: React.ReactNode;
@@ -81,7 +82,7 @@ function buildFormState(props: FormProviderProps) {
         formSchema = props.schema;
     }
 
-    const formConfiguration: IFormState["formConfiguration"] = {
+    const formConfiguration: IFormConfiguration = {
         mode: FormValidationModes.create,
         ...(props.formConfiguration ?? {}),
     };

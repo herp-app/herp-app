@@ -1,42 +1,45 @@
-import type { Dictionary } from "lodash";
-import type { INodeTypeMeta } from "../workflowInterfaces";
-import React, { useMemo, useState } from "react";
-import { Box, Card, InputAdornment, List, ListItemButton, ListSubheader, TextField, Tooltip, Typography } from "@mui/material";
-import useContent from "../../../../../utils/useContent";
-import { groupBy } from "lodash";
-import { NodeType, availableNodesPreview } from "../nodes/NodeRegistry";
-import { useWorkflowDesignerActions } from "../WorkflowDesignerContext";
-import generateTemporaryHid from "../../../../../utils/generateTemporaryHid";
-import { capitalizeFirstLetter } from "../../../../../utils/helper";
+import type { IListResponse } from 'herp-types';
+import type { INodeTypeDescriptor, NodeTypeGroup } from '../workflowTypes';
+import React, { useMemo, useState } from 'react';
+import { Box, Card, InputAdornment, List, ListItemButton, ListSubheader, TextField, Tooltip, Typography } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
+import useConfiguration from '../../../../../utils/useConfiguration';
+import { capitalizeFirstLetter } from '../../../../../utils/helper';
+import { useWorkflowDesignerActions } from '../WorkflowDesignerContext';
+import { WorkflowNodePreview } from '../nodes/WorkflowNode';
+import { NODE_DRAG_MIME } from '../workflowMapping';
 
-type NodeSelectorProps = {
-    replaceId?: string;
-    includeNodeTypes?: NodeType[];
-    excludeNodeTypes?: NodeType[];
+/** Palette group order (mirrors the execution mental model). */
+const GROUP_ORDER: NodeTypeGroup[] = ['trigger', 'data', 'logic', 'calculation', 'service', 'utility'];
+
+export interface NodeSelectorProps {
+    /** Restricts the offered node types (e.g. the placeholder pickers only
+     *  offer triggers / non-triggers). Default: all types. */
+    filter?: (descriptor: INodeTypeDescriptor) => boolean;
+    /** Selection handler; default adds the node at a free canvas position
+     *  (palette behavior). */
+    onSelect?: (descriptor: INodeTypeDescriptor) => void;
 }
 
-export default function NodeSelector({replaceId, includeNodeTypes, excludeNodeTypes}: NodeSelectorProps) {
-    const {data: loadedNodes} = useContent<INodeTypeMeta>("/nodes");
+export default function NodeSelector({ filter, onSelect }: NodeSelectorProps) {
+    const { data: loaded } = useConfiguration<IListResponse<INodeTypeDescriptor>>('/workflows/nodeTypes');
     const { addNode } = useWorkflowDesignerActions();
-    const [search, setSearch] = useState<string>("");
+    const [search, setSearch] = useState<string>('');
+    const select = onSelect ?? addNode;
 
-    let grouped = useMemo<Dictionary<INodeTypeMeta[]>>(() => {
-        if (loadedNodes) {
-            let nodesToUse = loadedNodes.data;
-            if (includeNodeTypes) {
-                nodesToUse = nodesToUse.filter(node => includeNodeTypes.includes(node.nodeType) ? true : false);
-            }
-            if (excludeNodeTypes) {
-                nodesToUse = nodesToUse.filter(node => excludeNodeTypes?.includes(node.nodeType) ? false : true);
-            }
-            return groupBy(nodesToUse.filter(node => search === "" ? true : node.label.match(new RegExp(search, "i"))), "nodeType");
-        }
-        return {};
-    }, [search, loadedNodes, includeNodeTypes, excludeNodeTypes]);
+    const grouped = useMemo<Array<[NodeTypeGroup, INodeTypeDescriptor[]]>>(() => {
+        const query = search.trim().toLowerCase();
+        const matching = (loaded?.data ?? []).filter((descriptor) =>
+            (filter === undefined || filter(descriptor))
+            && (query === '' || descriptor.label.toLowerCase().includes(query)));
+        return GROUP_ORDER
+            .map((group): [NodeTypeGroup, INodeTypeDescriptor[]] =>
+                [group, matching.filter((descriptor) => descriptor.group === group)])
+            .filter(([, descriptors]) => descriptors.length > 0);
+    }, [search, loaded, filter]);
 
     return <Card>
-        <TextField 
+        <TextField
             placeholder="Search"
             fullWidth
             InputProps={{
@@ -57,51 +60,42 @@ export default function NodeSelector({replaceId, includeNodeTypes, excludeNodeTy
                 bgcolor: 'background.paper',
                 position: 'relative',
                 overflow: 'auto',
-                maxHeight: "60vh",
+                maxHeight: '60vh',
                 padding: 0,
                 '& ul': { padding: 0 },
             }}
         >
-
-            {Object.entries(grouped).map(([nodeTypeName, nodeTypes]) => (<React.Fragment key={nodeTypeName}>                
-                <ListSubheader>{capitalizeFirstLetter(nodeTypeName)}</ListSubheader>
-                {nodeTypes.map(nodeType => {
-                    const type: NodeType = nodeType.nodeType in NodeType ? nodeType.nodeType as NodeType : NodeType.default;
-                    const Preview = availableNodesPreview[type];
-                    const handleAdd = () => {
-                        addNode({
-                            data: {
-                                nodeReference: nodeType,
-                                configurationData: { _hid: "" },
-                            },
-                            replaceId,
-                        });
-                    }
-
-                    return <ListItemButton key={nodeType._hid} onClick={handleAdd}>
+            {grouped.map(([group, descriptors]) => (<React.Fragment key={group}>
+                <ListSubheader>{capitalizeFirstLetter(group)}</ListSubheader>
+                {descriptors.map((descriptor) => (
+                    <ListItemButton
+                        key={descriptor.id}
+                        onClick={() => select(descriptor)}
+                        // Palette entries (default select mode) can also be
+                        // dragged onto the canvas; picker popovers stay
+                        // click-only.
+                        draggable={onSelect === undefined}
+                        onDragStart={(event) => {
+                            event.dataTransfer.setData(NODE_DRAG_MIME, descriptor.id);
+                            event.dataTransfer.effectAllowed = 'move';
+                        }}
+                    >
                         <Tooltip
                             placement="right"
                             title={
                                 <React.Fragment>
-                                    <Typography color="inherit">{nodeType.label}</Typography>
-                                    {nodeType.description}
+                                    <Typography color="inherit">{descriptor.label}</Typography>
+                                    {descriptor.description}
                                 </React.Fragment>
                             }
                         >
-                            <Box sx={{width: "100%"}}>
-                                <Preview data={{
-                                        nodeReference: nodeType, 
-                                        configurationData: {
-                                            _hid: generateTemporaryHid("NodeConfigurationData"), 
-                                        },
-                                    }} 
-                                    small 
-                                />
+                            <Box sx={{ width: '100%' }}>
+                                <WorkflowNodePreview descriptor={descriptor} small />
                             </Box>
                         </Tooltip>
                     </ListItemButton>
-                })}
-            </React.Fragment>))} 
+                ))}
+            </React.Fragment>))}
         </List>
-    </Card>
+    </Card>;
 }

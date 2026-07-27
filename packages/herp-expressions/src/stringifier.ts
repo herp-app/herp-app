@@ -20,7 +20,10 @@ function stringifyExpression(expr: Expression): string {
     case 'text':
       return expr.text;
     case 'context':
-      return `{{context(${expr.contextKey}:${expr.path};${expr.fallback})}}`;
+      // Two-param form stays canonical — the transform only serializes when set.
+      return expr.transform
+        ? `{{context(${expr.contextKey}:${expr.path};${expr.fallback};${expr.transform})}}`
+        : `{{context(${expr.contextKey}:${expr.path};${expr.fallback})}}`;
     case 'config':
       return `{{config(${expr.path})}}`;
     case 'date':

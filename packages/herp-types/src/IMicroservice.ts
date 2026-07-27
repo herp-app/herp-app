@@ -1,6 +1,64 @@
 import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 
+/** The `node` declaration of a microservice endpoint (MicroserviceSchema):
+ *  the contract a service ships at registration time for the workflow node
+ *  it provides. `configuration`/`inputs`/`outputs` are field-definition maps
+ *  and feed the node type schemas directly. */
+export interface IServiceNodeEndpoint {
+    _hid?: HerpId;
+    path: string;
+    /** Palette label of the node; falls back to "<service>: <path>". */
+    label?: string;
+    description?: string;
+    /** Material icon name; falls back to "cloud". */
+    icon?: string;
+    /** Request timeout in ms; non-positive values fall back to the engine's
+     *  default (30000 ms). */
+    timeout?: number;
+    configuration?: ISchema;
+    inputs?: ISchema;
+    outputs?: ISchema;
+}
 
+/**
+ * Authoring shape of `service.node(...)` (herp-service SDK) — the ergonomic
+ * twin of {@link IServiceTask}: the SDK derives the route (`/nodes/<name>`
+ * unless `path` overrides it), registers the fastify handler, answers the
+ * engine protocol and collects the endpoint into the registration payload.
+ */
+export interface IServiceNodeConfiguration extends Omit<IServiceNodeEndpoint, '_hid' | 'path'> {
+    /** Node name — route defaults to `/nodes/<name>`, so the node type id
+     *  reads `workflow/service/<serviceName>/nodes/<name>`. */
+    name: string;
+    /** Explicit route path override (must start with "/"). */
+    path?: string;
+}
+
+/** The request body a service node endpoint receives from the workflow
+ *  engine when its node executes. */
+export interface IServiceNodeRequest {
+    jobId: string;
+    nodeId: string;
+    /** Stable across re-runs of the same node in the same job (reclaim after
+     *  a runner crash) — services deduplicate side effects with it. */
+    idempotencyKey: string;
+    config: Record<string, unknown>;
+    inputs: Record<string, unknown>;
+    /** Where the service completes an async execution:
+     *  POST /api/workflows/jobs/:jobId/resume { token, payload: outputs }.
+     *  The token is stable across re-runs of the same node in the same job,
+     *  and a callback that arrives before the job is parked is buffered
+     *  server-side — services never need to retry a resume call. */
+    callback: { jobId: string; token: string };
+}
+
+/** What a service node endpoint answers. `{ async: true }` (or HTTP 202)
+ *  parks the job; the service later completes it through the resume
+ *  callback. Otherwise `outputs` are published to the job context. */
+export interface IServiceNodeResponse {
+    async?: boolean;
+    outputs?: Record<string, unknown>;
+}
 
 export interface IMicroservice extends IValues {
     type: "microservice";
@@ -16,14 +74,7 @@ export interface IMicroservice extends IValues {
     version: string;
     endpoints?: {
         task?: IServiceTask;
-        nodes?: {
-            _hid?: HerpId;
-            path: string;
-            timeout?: number;
-            configuration?: ISchema;
-            inputs?: any;
-            outputs?: any;
-        }
+        node?: IServiceNodeEndpoint;
     }[];
 }
 

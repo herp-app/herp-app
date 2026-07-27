@@ -1,0 +1,203 @@
+import type { INodeTypeDescriptor as INodeTypeDescriptorShared, IWorkflowNode, WorkflowNodeTypeGroup } from "herp-types";
+import { WORKFLOW_DEFAULT_BRANCH } from "herp-types";
+import type { ISchema } from "../../schemas/ISchema.js";
+import type { IWaitState, JobLogLevel } from "./types.js";
+import type { JobContext } from "./JobContext.js";
+import type Workflow from "../Workflow.js";
+import type User from "../../user/User.js";
+
+/** Shared with the wire descriptor (herp-types) — one source of truth. */
+export type NodeTypeGroup = WorkflowNodeTypeGroup;
+
+export interface INodeTypeMeta {
+    /** Stable registry id referenced by IWorkflowNode.nodeType,
+     *  e.g. "workflow/logic/if". Service node types are namespaced by their
+     *  service name. */
+    id: string;
+    group: NodeTypeGroup;
+    label: string;
+    description?: string;
+    icon?: string;
+}
+
+/**
+ * Engine-provided runner for a container node's child subgraph (the nodes
+ * with `parent === containerId`). Loop containers (forEach/while) call
+ * runIteration once per pass; each run executes the children with the same
+ * ready/dead-edge scheduling the main graph uses, against the given child
+ * context scope. Suspending nodes inside a subgraph are not supported —
+ * the iteration fails with a clear message.
+ */
+export interface ISubgraphRunner {
+    runIteration(args: { containerId: string; iteration: number; context: JobContext }): Promise<void>;
+}
+
+export interface INodeExecuteArgs {
+    workflow: Workflow;
+    node: IWorkflowNode;
+    /** Design-time settings (raw, from the workflow snapshot). */
+    config: Record<string, unknown>;
+    /** Runtime inputs with all {{...}} expressions already resolved. */
+    inputs: Record<string, unknown>;
+    context: JobContext;
+    /** Id of the executing job — user-task nodes persist it so an external
+     *  submission can wake exactly this job. */
+    jobId: string;
+    /** The job's execution identity (runAs or the triggering user). */
+    user: User;
+    /** True when this execution re-runs a node whose previous run suspended
+     *  (the job was woken) — the node must complete instead of parking again. */
+    resuming: boolean;
+    /** The wake-up payload (user task values, callback body) when this node
+     *  is the one the resume targets. */
+    resumePayload?: Record<string, unknown>;
+    /** Runner for this node's child subgraph (container nodes only). */
+    subgraph: ISubgraphRunner;
+    log: (level: JobLogLevel, message: string) => void;
+}
+
+/** What a compensation call receives: the node's design-time shape plus its
+ *  published outputs (`context.nodes[nodeId]`) — everything needed to undo
+ *  the effect (e.g. delete the record the run created). */
+export interface ICompensateArgs {
+    workflow: Workflow;
+    node: IWorkflowNode;
+    config: Record<string, unknown>;
+    /** The outputs this node published (`context.nodes[nodeId]`). */
+    outputs: Record<string, unknown>;
+    context: JobContext;
+    user: User;
+    jobId: string;
+    log: (level: JobLogLevel, message: string) => void;
+}
+
+/** What a node execution yields: outputs are published immutably under
+ *  `nodes.<id>`; `branch` picks which outgoing edges become satisfied
+ *  (default "default"); `suspend` parks the job (Phase 4 wakes it). */
+export interface INodeOutcome {
+    outputs?: Record<string, unknown>;
+    branch?: string;
+    suspend?: Omit<IWaitState, "nodeId">;
+    /** Ends the WHOLE job after this run (End node): the engine finishes the
+     *  job with this status instead of scheduling further nodes. Cancelled
+     *  terminations never compensate (same rule as external cancellation). */
+    terminate?: "done" | "cancelled";
+    /** Everything a decision node looked at (condition context paths /
+     *  computed expression keys → observed values). Stored as the run's
+     *  `inputs` snapshot UNCONDITIONALLY — the trace must show WHY a branch
+     *  was taken, debug flag or not (mirrors the always-on compensable
+     *  output snapshots). */
+    traceInputs?: Record<string, unknown>;
+}
+
+/** Shared wire constant (herp-types) — re-exported as the engine's import site. */
+export const DEFAULT_BRANCH = WORKFLOW_DEFAULT_BRANCH;
+
+/**
+ * A node type: the executable unit a workflow node references by id.
+ * Core node types are registered in code (NodeTypeService.init); services
+ * deliver descriptors at install time (Phase 5).
+ */
+export abstract class WorkflowNodeType {
+    public abstract readonly meta: INodeTypeMeta;
+
+    /** Named output branches. Edges attach to a branch (plan decision #1). */
+    public readonly branches: string[] = [DEFAULT_BRANCH];
+
+    /** Design-time settings schema (drives the designer's config form). */
+    public readonly configurationSchema?: ISchema;
+    /** Runtime input schema (expression-enabled fields in the designer). */
+    public readonly inputSchema?: ISchema;
+    /** What the node publishes to `nodes.<id>` (drives downstream pills). */
+    public readonly outputSchema?: ISchema;
+    /** True when the node accepts arbitrary key/value inputs instead of a
+     *  fixed input schema (debug, value, variables, if, switch). The
+     *  designer renders a free key/value editor then. */
+    public readonly freeformInputs: boolean = false;
+
+    /** True when the node type can undo its effect after a job failure
+     *  (best-effort compensation, no ACID: a failed job whose done nodes
+     *  compensated successfully finishes as `compensated`). v1: only the
+     *  Create-content node is compensable. */
+    public readonly compensable: boolean = false;
+
+    /** True for loop containers (forEach/while): the designer renders them
+     *  as a group node child nodes can be placed into (`IWorkflowNode.parent`)
+     *  and the engine runs their child subgraph through the SubgraphRunner. */
+    public readonly container: boolean = false;
+
+    /** True for purely structural nodes (comment boxes): the engine never
+     *  schedules them, edges cannot touch them, the designer renders them
+     *  behind the regular nodes. */
+    public readonly decorative: boolean = false;
+
+    /** Environment requirements in `workflow.<metaKey>` form (e.g.
+     *  `workflow.runAs`). The designer shows an error chip while unmet;
+     *  the runtime keeps enforcing its own guards. */
+    public readonly requires: string[] = [];
+
+    /** Canvas config summary: template lines with `{config.<key>}` /
+     *  `{inputs.<key>}` tokens the designer resolves against the LIVE node
+     *  values (e.g. "{config.bundle}/{config.entity}"). Lines whose tokens
+     *  are all empty are dropped by the designer. */
+    public readonly summary?: string[];
+
+    public abstract execute(args: INodeExecuteArgs): Promise<INodeOutcome>;
+
+    /**
+     * Save-time validation of ONE configured node of this type. Called by
+     * WorkflowConfigService for every node before persisting (create AND
+     * update) — throw with an actionable message to reject the save.
+     * `workflow` carries the full candidate document for cross-node checks
+     * (e.g. keyed triggers). Authoring feedback only: the runtime keeps
+     * enforcing its own guards. Base implementation accepts everything.
+     */
+    public validateConfig(_node: IWorkflowNode, _workflow: Workflow): void {}
+
+    /** Undo this node's effect. Called by the engine on a failed job for
+     *  every DONE main-graph run whose node type is compensable (reverse
+     *  execution order). Override together with `compensable = true`; the
+     *  base implementation refuses. */
+    public async compensate(_args: ICompensateArgs): Promise<void> {
+        throw new Error(`Node type ${this.meta.id} is not compensable`);
+    }
+
+    /** Serializable descriptor for the designer (node palette, config and
+     *  input forms, branch handles, pill discovery). */
+    public describe(): INodeTypeDescriptor {
+        return {
+            ...this.meta,
+            branches: this.branches,
+            trigger: this instanceof WorkflowTriggerNodeType,
+            freeformInputs: this.freeformInputs,
+            compensable: this.compensable,
+            container: this.container,
+            decorative: this.decorative,
+            requires: this.requires,
+            summary: this.summary,
+            configurationSchema: this.configurationSchema,
+            inputSchema: this.inputSchema,
+            outputSchema: this.outputSchema,
+        };
+    }
+}
+
+/** The shared wire descriptor (herp-types) with the schema fields narrowed
+ *  to the API's richer runtime ISchema (override-keys pattern — the shape on
+ *  the wire stays identical). */
+export interface INodeTypeDescriptor extends Omit<INodeTypeDescriptorShared, "configurationSchema" | "inputSchema" | "outputSchema"> {
+    configurationSchema?: ISchema;
+    inputSchema?: ISchema;
+    outputSchema?: ISchema;
+}
+
+/**
+ * Trigger node types never execute() — the trigger service evaluates
+ * `matches()` against an occurrence and materializes the trigger node as an
+ * already-completed node run whose outputs seed `context.trigger`.
+ */
+export abstract class WorkflowTriggerNodeType extends WorkflowNodeType {
+    public async execute(): Promise<INodeOutcome> {
+        throw new Error(`Trigger node type ${this.meta.id} is not executable`);
+    }
+}

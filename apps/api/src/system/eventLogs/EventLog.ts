@@ -6,6 +6,7 @@ import EventLogSchema from "./EventLogSchema.js";
 export interface IEventLog extends OverrideKeys<IEventLogBase, {
     payload: {
         content: string  | Hid<"Bundle">;
+        data?: unknown;
     }
 }> {}
 /**

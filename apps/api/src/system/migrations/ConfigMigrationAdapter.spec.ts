@@ -841,4 +841,136 @@ describe('ConfigMigrationAdapter', () => {
             ).rejects.toThrow(/not found/);
         });
     });
+
+    describe('workflow operations', () => {
+
+        async function createWorkflow(dir: string, bundleName: string, name: string, extra: Record<string, unknown> = {}) {
+            await writeYaml(Path.join(dir, bundleName, 'workflows', `${name}.workflow.yml`), {
+                _hid: 'Workflow.dddddddddddddddddddddddd',
+                type: 'workflow',
+                bundle: TEST_BUNDLE_HID,
+                name,
+                label: name,
+                ...extra,
+            });
+        }
+
+        const NODES = [
+            { id: 'n1', nodeType: 'NodeTypeMeta.trigger', position: { x: 0, y: 0 }, config: { entity: 'Entity.x' } },
+            { id: 'n2', nodeType: 'NodeTypeMeta.debug', inputs: { message: '{{context(nodes.n1.content)}}' } },
+        ];
+        const EDGES = [{ from: 'n1', to: 'n2' }];
+
+        it('supports ensureWorkflow and removeWorkflow', () => {
+            expect(adapter.supports('ensureWorkflow')).toBe(true);
+            expect(adapter.supports('removeWorkflow')).toBe(true);
+        });
+
+        it('ensureWorkflow creates the yml with only populated keys', async () => {
+            await createBundle(tmpDir, 'masterdata');
+
+            await adapter.ensureWorkflow({
+                name: 'stockbooking',
+                bundle: 'masterdata',
+                bundleHid: TEST_BUNDLE_HID,
+                label: 'Stock booking',
+                nodes: NODES,
+                edges: EDGES,
+                concurrency: { policy: 'queue', key: '{{context(trigger.content._hid)}}' },
+                description: '',
+                debug: false,
+            });
+
+            const wf = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'workflows', 'stockbooking.workflow.yml'));
+            expect(wf.type).toBe('workflow');
+            expect(wf.bundle).toBe(TEST_BUNDLE_HID);
+            expect(wf.label).toBe('Stock booking');
+            expect(wf.nodes).toEqual(NODES);
+            expect(wf.edges).toEqual(EDGES);
+            expect(wf.concurrency).toEqual({ policy: 'queue', key: '{{context(trigger.content._hid)}}' });
+            // cleared/empty values never reach the yml
+            expect(wf).not.toHaveProperty('description');
+            expect(wf).not.toHaveProperty('debug');
+            expect(wf).not.toHaveProperty('timeout');
+            expect(wf).not.toHaveProperty('runAs');
+        });
+
+        it('ensureWorkflow updates whitelisted keys and deletes cleared ones', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createWorkflow(tmpDir, 'masterdata', 'stockbooking', {
+                description: 'old text',
+                debug: true,
+                nodes: NODES,
+            });
+
+            await adapter.ensureWorkflow({
+                name: 'stockbooking',
+                bundle: 'masterdata',
+                bundleHid: TEST_BUNDLE_HID,
+                label: 'Renamed',
+                description: '',
+                debug: false,
+                edges: EDGES,
+            });
+
+            const wf = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'workflows', 'stockbooking.workflow.yml'));
+            expect(wf.label).toBe('Renamed');
+            expect(wf.edges).toEqual(EDGES);
+            // untouched params stay
+            expect(wf.nodes).toEqual(NODES);
+            // cleared params delete their yml keys
+            expect(wf).not.toHaveProperty('description');
+            expect(wf).not.toHaveProperty('debug');
+        });
+
+        it('hasChanges detects create, node changes and no-ops', async () => {
+            await createBundle(tmpDir, 'masterdata');
+
+            // missing file -> would create
+            expect(await adapter.hasChanges('ensureWorkflow', {
+                name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
+            })).toBe(true);
+
+            await createWorkflow(tmpDir, 'masterdata', 'stockbooking', { nodes: NODES });
+
+            // identical -> no changes; cleared params (debug:false, empty
+            // description/edges) must compare equal to their absent yml keys,
+            // otherwise every save re-creates a no-op migration
+            expect(await adapter.hasChanges('ensureWorkflow', {
+                name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
+                label: 'stockbooking', nodes: NODES,
+                description: '', debug: false, edges: [], runAs: '',
+            })).toBe(false);
+
+            // clearing a value that exists in the yml IS a change
+            await createWorkflow(tmpDir, 'masterdata', 'debugflow', { debug: true });
+            expect(await adapter.hasChanges('ensureWorkflow', {
+                name: 'debugflow', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
+                debug: false,
+            })).toBe(true);
+
+            // different nodes -> changes
+            expect(await adapter.hasChanges('ensureWorkflow', {
+                name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID,
+                nodes: [NODES[0]],
+            })).toBe(true);
+        });
+
+        it('removeWorkflow soft-deletes the config', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await createWorkflow(tmpDir, 'masterdata', 'stockbooking');
+
+            await adapter.removeWorkflow({ name: 'stockbooking', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID });
+
+            const wf = readYaml<Record<string, unknown>>(Path.join(tmpDir, 'masterdata', 'workflows', 'stockbooking.workflow.yml'));
+            expect(wf.deleted).toBe(true);
+        });
+
+        it('removeWorkflow throws when the config does not exist', async () => {
+            await createBundle(tmpDir, 'masterdata');
+            await expect(
+                adapter.removeWorkflow({ name: 'ghost', bundle: 'masterdata', bundleHid: TEST_BUNDLE_HID }),
+            ).rejects.toThrow(/not found/);
+        });
+    });
 });

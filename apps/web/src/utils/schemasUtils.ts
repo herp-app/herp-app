@@ -102,7 +102,11 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
                 // inside a free-text template body (`"Customer #
                 // {{context(formValues:./customerId;)}}"`). Strict matching
                 // would block these despite the runtime value being a string.
-                return ["string", "boolean", "date", "enumeration", "number", "password", "serial", "reference", "hid"].includes(sourceField.fieldType);
+                // `unknown` sources (workflow vars, dynamic node outputs like
+                // trigger.content) are stringified at runtime too — blocking
+                // them would neuter string interpolation for those pills;
+                // mis-typed values still fail loudly in the runtime guards.
+                return ["string", "boolean", "date", "enumeration", "number", "password", "serial", "reference", "hid", "unknown"].includes(sourceField.fieldType);
             case "unknown":
                 return true;
             case "number":
@@ -112,10 +116,36 @@ export function isDataCompatible(source: ISchema | IField, target: ISchema | IFi
             case "enumeration":
                 return isOfType<IFieldEnumeration>(sourceField, "fieldType", "enumeration") && isOfType<IFieldEnumeration>(targetField, "fieldType", "enumeration") && isEqual(sourceField.items, targetField.items);
             case "reference":
+                // Workflow/context sources carry hids as PLAIN STRINGS
+                // (trigger.actor, currentUser paths, vars, untyped node
+                // outputs) — blocking string/unknown would disable every
+                // dynamic hid binding for reference inputs; mis-typed values
+                // still fail loudly in the runtime guards.
+                if (["string", "unknown"].includes(sourceField.fieldType)) return true;
                 return (isOfType<IFieldReference>(sourceField, "fieldType", "reference") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.reference.type, targetField.reference.type))
                             || (isOfType<IFieldHid>(sourceField, "fieldType", "hid") && isOfType<IFieldReference>(targetField, "fieldType", "reference") && referenceTypeMatches(sourceField.idType, targetField.reference.type));
             case "multiple":
+                // `unknown` sources (workflow vars, untyped node outputs) may
+                // carry arrays at runtime — blocking them would make list
+                // inputs (e.g. ForEach items) unusable with dynamic values;
+                // a mis-typed value still fails loudly in the runtime guards.
+                if (sourceField.fieldType === "unknown") return true;
                 return isOfType<IFieldMultiple>(sourceField, "fieldType", "multiple") && isOfType<IFieldMultiple>(targetField, "fieldType", "multiple")  && fieldCompare(sourceField.items, targetField.items);
+            case "referenceMultiple": {
+                // Same dynamic-source tolerance as `reference`: plain-string
+                // hids (trigger.actor, currentUser paths, vars) and unknown
+                // shapes pass; typed reference/hid sources must match ANY of
+                // the declared target types.
+                if (["string", "unknown"].includes(sourceField.fieldType)) return true;
+                const targets = (targetField as IField & { references?: Array<{ type: string }> }).references ?? [];
+                if (isOfType<IFieldReference>(sourceField, "fieldType", "reference")) {
+                    return targets.some((target) => referenceTypeMatches(sourceField.reference.type, target.type));
+                }
+                if (isOfType<IFieldHid>(sourceField, "fieldType", "hid")) {
+                    return targets.some((target) => referenceTypeMatches(sourceField.idType, target.type));
+                }
+                return false;
+            }
         }
 
         return false;

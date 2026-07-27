@@ -1,0 +1,832 @@
+import type { IWorkflow } from "../Workflow.js";
+import type { IServiceNodeRequest } from "herp-types";
+import type User from "../../user/User.js";
+import type { IWorkflowJobRecord } from "./types.js";
+import Axios from "axios";
+import ConfigurationGenerator from "../../../../test/ConfigurationGenerator.js";
+import ContentGenerator from "../../../../test/ContentGenerator.js";
+import TestSetup from "../../../../test/TestSetup.js";
+import SocketService from "../../../api/websocket/SocketService.js";
+import MongoAdapter from "../../../adapters/MongoAdapter.js";
+import ContentResolver from "../../../resolvers/ContentResolver.js";
+import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
+import MicroserviceService from "../../microservices/MicroserviceService.js";
+import CronService from "../../cron/CronService.js";
+import EventLogService from "../../eventLogs/EventLogService.js";
+import UserService from "../../user/UserService.js";
+import WorkflowConfigService from "../WorkflowConfigService.js";
+import WorkflowTriggerService from "./WorkflowTriggerService.js";
+import NodeTypeService from "./NodeTypeService.js";
+import JobStore from "./JobStore.js";
+import TriggerStateStore from "./TriggerStateStore.js";
+import RunnerHost from "./RunnerHost.js";
+
+// Content events go out via the events socket namespace — irrelevant here.
+const socketStub = { getNamespace: () => ({ emit: () => {}, sendEvent: () => {} }) };
+SocketService.getInstance = (() => socketStub) as unknown as typeof SocketService.getInstance;
+
+const SERVICE_NODE_ID = "workflow/service/pdf/render";
+
+/**
+ * Phase-5 milestone: service-provided node types (sync + async execution via
+ * the callback resume channel) and scheduling (cron trigger, scheduled query
+ * trigger with the per-record refire guard).
+ */
+describe("Service nodes + scheduling e2e", () => {
+
+    const test = new TestSetup();
+    const bundle = ConfigurationGenerator.bundles.bundle({ name: "sched" });
+    let counter = 0;
+
+    const pdfService = {
+        ...ConfigurationGenerator.microservices.microservice(),
+        name: "pdf",
+        label: "PDF service",
+        host: "127.0.0.1",
+        port: 9911,
+        installed: true,
+        endpoints: [
+            {
+                node: {
+                    path: "/render",
+                    timeout: 5000,
+                    configuration: {
+                        template: { ...ConfigurationGenerator.fields.fieldString(), name: "template", label: "Template" },
+                    },
+                    inputs: {
+                        orderHid: { ...ConfigurationGenerator.fields.fieldString(), name: "orderHid", label: "Order hid" },
+                    },
+                    outputs: {
+                        pdf: { ...ConfigurationGenerator.fields.fieldString(), name: "pdf", label: "PDF" },
+                    },
+                },
+            },
+        ],
+    };
+
+    // Registered but NOT installed — must never get an executable node type
+    // (the engine would POST job data to an unvetted service otherwise).
+    const ghostService = {
+        ...ConfigurationGenerator.microservices.microservice(),
+        name: "ghost",
+        label: "Ghost service",
+        host: "127.0.0.1",
+        port: 9912,
+        endpoints: [
+            { node: { path: "/spook" } },
+        ],
+    };
+
+    beforeAll(async () => {
+        test.addConfiguration(bundle);
+        test.addConfiguration({
+            ...ConfigurationGenerator.entities.entity(),
+            bundle: bundle._hid.toString(),
+            name: "offers",
+            fields: {
+                label: { ...ConfigurationGenerator.fields.fieldString(), name: "label", label: "Label" },
+            },
+        });
+        test.addConfiguration(pdfService);
+        test.addConfiguration(ghostService);
+        await test.enableMongoAdapter();
+        await test.beforeAll();
+        NodeTypeService.getInstance().clear();
+        NodeTypeService.getInstance().init();
+        await MicroserviceService.getInstance().init();
+        NodeTypeService.getInstance().registerServiceNodeTypes();
+        await JobStore.getInstance().init();
+        await TriggerStateStore.getInstance().init();
+    });
+    afterAll(async () => { await test.afterAll(); });
+    beforeEach(async () => {
+        await test.beforeEach();
+        await JobStore.getInstance().init();
+        await TriggerStateStore.getInstance().init();
+    });
+    afterEach(async () => { await test.afterEach(); });
+
+    function privilegedUser(): User {
+        return test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Content", ["all"]),
+        ]));
+    }
+
+    async function createServiceWorkflow(): Promise<string> {
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `render${counter++}`,
+            label: "Render PDF",
+            nodes: [
+                { id: "start", nodeType: "workflow/trigger/manual" },
+                {
+                    id: "render", nodeType: SERVICE_NODE_ID,
+                    config: { template: "invoice" },
+                    inputs: { orderHid: "{{context(trigger:data/orderHid)}}" },
+                },
+            ],
+            edges: [{ from: "start", to: "render" }],
+        } as unknown as IWorkflow, "test");
+        return workflow._hid.toString();
+    }
+
+    // ── Service node types ──────────────────────────────────────────────
+
+    it("registers a node type per microservice node endpoint (idempotent)", () => {
+        const descriptor = NodeTypeService.getInstance().getNodeTypeDescriptors()
+            .find(d => d.id === SERVICE_NODE_ID);
+        expect(descriptor).toBeDefined();
+        expect(descriptor).toMatchObject({
+            id: SERVICE_NODE_ID,
+            group: "service",
+            label: "pdf: /render",
+            trigger: false,
+        });
+        expect(descriptor?.description).toContain("127.0.0.1:9911");
+        expect(Object.keys(descriptor?.configurationSchema ?? {})).toEqual(["template"]);
+        expect(Object.keys(descriptor?.inputSchema ?? {})).toEqual(["orderHid"]);
+        expect(Object.keys(descriptor?.outputSchema ?? {})).toEqual(["pdf"]);
+
+        // Registered-but-uninstalled services get NO executable node type.
+        expect(NodeTypeService.getInstance().has("workflow/service/ghost/spook")).toBe(false);
+
+        // Re-running (e.g. after an installation) must not throw; known
+        // service node ids are refreshed with the current endpoint contract.
+        expect(() => NodeTypeService.getInstance().registerServiceNodeTypes()).not.toThrow();
+        expect(NodeTypeService.getInstance().has(SERVICE_NODE_ID)).toBe(true);
+    });
+
+    it("executes a service node synchronously and publishes its outputs", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: { pdf: "ok" } } });
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-42" },
+        });
+
+        await RunnerHost.getInstance().drainOnce();
+
+        const done = await JobStore.getInstance().getById(job!._id);
+        expect(done?.status).toBe("done");
+        expect(done?.context.nodes.render).toEqual({ pdf: "ok" });
+
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+        const [url, body, options] = axiosPost.mock.calls[0] as unknown as
+            [string, IServiceNodeRequest, { timeout: number }];
+        expect(url).toBe("http://127.0.0.1:9911/render");
+        // Stable idempotency key: services deduplicate re-runs after reclaim.
+        expect(body.idempotencyKey).toBe(`${job!._id}:render`);
+        expect(body.jobId).toBe(job!._id);
+        expect(body.nodeId).toBe("render");
+        expect(body.config).toEqual({ template: "invoice" });
+        expect(body.inputs).toEqual({ orderHid: "order-42" });
+        expect(body.callback.jobId).toBe(job!._id);
+        expect(typeof body.callback.token).toBe("string");
+        expect(options.timeout).toBe(5000);
+    });
+
+    it("suspends on an async response and completes via the callback resume", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { async: true } });
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-7" },
+        });
+        await RunnerHost.getInstance().drainOnce();
+
+        const suspended = await JobStore.getInstance().getById(job!._id);
+        expect(suspended?.status).toBe("suspended");
+        expect(suspended?.waitState?.reason).toBe("callback");
+        const token = suspended?.waitState?.token;
+        expect(token).toBeTruthy();
+        // The wait-state token equals the callback token sent to the service.
+        const [, sentBody] = axiosPost.mock.calls[0] as unknown as [string, IServiceNodeRequest];
+        expect(sentBody.callback.token).toBe(token);
+
+        // The service reports completion through the generic resume channel.
+        const resumed = await WorkflowResolver.getInstance().resumeJob(user, job!._id, {
+            token, payload: { printed: true },
+        });
+        expect(resumed.resumed).toBe(true);
+        await RunnerHost.getInstance().drainOnce();
+
+        const done = await JobStore.getInstance().getById(job!._id);
+        expect(done?.status).toBe("done");
+        expect(done?.context.nodes.render).toEqual({ printed: true });
+        // The resumed run completes without a second service call.
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+    });
+
+    it("fails the node on connection errors", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockRejectedValue(new Error("connect ECONNREFUSED"));
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-1" },
+        });
+        await RunnerHost.getInstance().drainOnce();
+
+        const failed = await JobStore.getInstance().getById(job!._id);
+        expect(failed?.status).toBe("failed");
+        expect(failed?.error).toContain("render");
+        expect(failed?.error).toContain("ECONNREFUSED");
+    });
+
+    it("fails the node when the service answers with a non-object outputs shape", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { outputs: "done" } });
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-2" },
+        });
+        await RunnerHost.getInstance().drainOnce();
+
+        // A non-object `outputs` would corrupt the persisted job context —
+        // the node must fail loudly instead of publishing garbage.
+        const failed = await JobStore.getInstance().getById(job!._id);
+        expect(failed?.status).toBe("failed");
+        expect(failed?.error).toContain("non-object");
+    });
+
+    it("re-issues the SAME callback token after a reclaim, so the originally delivered token still resumes", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { async: true } });
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-9" },
+        });
+        await RunnerHost.getInstance().drainOnce();
+
+        const [, firstBody] = axiosPost.mock.calls[0] as unknown as [string, IServiceNodeRequest];
+        const firstToken = firstBody.callback.token;
+
+        // Simulate a runner crash BEFORE the suspend was persisted: the job
+        // is still "running" under a dead runner, without the suspended run
+        // and without a wait state — exactly the reclaimStale scenario. The
+        // service already RECEIVED firstToken though.
+        const jobsCollection = MongoAdapter.getInstance().getNativeDb()
+            .collection<IWorkflowJobRecord>("workflow__jobs");
+        await jobsCollection.updateOne(
+            { _id: job!._id },
+            {
+                $set: {
+                    status: "running",
+                    claimedBy: "dead-runner",
+                    claimHeartbeat: new Date(Date.now() - 120_000),
+                },
+                $unset: { waitState: "" },
+                $pop: { nodeRuns: 1 },
+            },
+        );
+        expect(await JobStore.getInstance().reclaimStale(60_000)).toBe(1);
+        await RunnerHost.getInstance().drainOnce();
+
+        // The re-execution issued a second request with the SAME token and
+        // idempotency key (a deduplicating service ignores the duplicate) …
+        expect(axiosPost).toHaveBeenCalledTimes(2);
+        const [, secondBody] = axiosPost.mock.calls[1] as unknown as [string, IServiceNodeRequest];
+        expect(secondBody.callback.token).toBe(firstToken);
+        expect(secondBody.idempotencyKey).toBe(firstBody.idempotencyKey);
+
+        // … so the callback with the ORIGINALLY delivered token still works.
+        expect(await JobStore.getInstance().resume(job!._id, {
+            token: firstToken, payload: { pdf: "done" },
+        })).toBe(true);
+        await RunnerHost.getInstance().drainOnce();
+        const done = await JobStore.getInstance().getById(job!._id);
+        expect(done?.status).toBe("done");
+        expect(done?.context.nodes.render).toEqual({ pdf: "done" });
+    });
+
+    it("a payload-less wake re-issues the service call instead of silently completing with {}", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockResolvedValue({ status: 200, data: { async: true } });
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-3" },
+        });
+        await RunnerHost.getInstance().drainOnce();
+        expect((await JobStore.getInstance().getById(job!._id))?.status).toBe("suspended");
+
+        // Admin escape hatch: wake without a payload — the service call must
+        // be re-issued (stable idempotencyKey deduplicates side effects), the
+        // node must NOT succeed with silently empty outputs.
+        expect(await JobStore.getInstance().wake(job!._id)).toBe(true);
+        await RunnerHost.getInstance().drainOnce();
+
+        expect(axiosPost).toHaveBeenCalledTimes(2);
+        const suspendedAgain = await JobStore.getInstance().getById(job!._id);
+        expect(suspendedAgain?.status).toBe("suspended");
+        // Deterministic token: the service's original callback still matches.
+        const [, firstBody] = axiosPost.mock.calls[0] as unknown as [string, IServiceNodeRequest];
+        expect(suspendedAgain?.waitState?.token).toBe(firstBody.callback.token);
+    });
+
+    it("buffers a resume callback that races the suspend write and completes the job", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const axiosPost = test.spy(Axios, "post");
+        axiosPost.mockImplementation(async (...args: unknown[]) => {
+            const request = args[1] as IServiceNodeRequest;
+            // The service completes INSIDE the request — before the engine
+            // could persist the suspend. Must be accepted (buffered), not
+            // refused with resumed:false.
+            const accepted = await JobStore.getInstance().resume(request.callback.jobId, {
+                token: request.callback.token,
+                payload: { pdf: "early" },
+            });
+            expect(accepted).toBe(true);
+            return { status: 202, data: {} };
+        });
+
+        const workflowHid = await createServiceWorkflow();
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const job = await WorkflowTriggerService.getInstance().triggerManually({
+            workflow, userHid: user._hid.toString(), data: { orderHid: "order-4" },
+        });
+        await RunnerHost.getInstance().drainOnce();
+
+        const done = await JobStore.getInstance().getById(job!._id);
+        expect(done?.status).toBe("done");
+        expect(done?.context.nodes.render).toEqual({ pdf: "early" });
+        expect(axiosPost).toHaveBeenCalledTimes(1);
+    });
+
+    // ── Cron trigger ────────────────────────────────────────────────────
+
+    it("cron trigger: sync registers the cron job, a tick creates a job", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+        const registerSpy = test.spy(CronService.getInstance(), "register");
+
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `nightly${counter++}`,
+            label: "Nightly",
+            runAs: user._hid.toString(),
+            nodes: [
+                { id: "tick", nodeType: "workflow/trigger/cron", config: { schedule: "*/5 * * * *" } },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { at: "{{context(trigger:scheduledAt)}}" } },
+            ],
+            edges: [{ from: "tick", to: "v1" }],
+        } as unknown as IWorkflow, "test");
+        const workflowHid = workflow._hid.toString();
+
+        registerSpy.mockClear();
+        WorkflowTriggerService.getInstance().syncScheduledTriggers();
+        expect(registerSpy).toHaveBeenCalledWith(expect.objectContaining({
+            name: `workflow:${workflowHid}:tick`,
+            schedule: "*/5 * * * *",
+        }));
+
+        await WorkflowTriggerService.getInstance().fireScheduledTrigger(workflowHid, "tick");
+        const jobs = await JobStore.getInstance().list({ workflowHid });
+        expect(jobs).toHaveLength(1);
+        expect(jobs[0].status).toBe("pending");
+        expect(typeof jobs[0].context.trigger.scheduledAt).toBe("string");
+        expect(jobs[0].context.trigger.schedule).toBe("*/5 * * * *");
+        expect(jobs[0].runAsHid).toBe(user._hid.toString());
+
+        await RunnerHost.getInstance().drainOnce();
+        const done = await JobStore.getInstance().getById(jobs[0]._id);
+        expect(done?.status).toBe("done");
+        expect(done?.context.nodes.v1.at).toBe(jobs[0].context.trigger.scheduledAt);
+    });
+
+    it("cron trigger without runAs creates no job (no execution identity)", async () => {
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `orphan${counter++}`,
+            label: "Orphan",
+            nodes: [
+                { id: "tick", nodeType: "workflow/trigger/cron", config: { schedule: "0 3 * * *" } },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { x: "1" } },
+            ],
+            edges: [{ from: "tick", to: "v1" }],
+        } as unknown as IWorkflow, "test");
+        const workflowHid = workflow._hid.toString();
+
+        await WorkflowTriggerService.getInstance().fireScheduledTrigger(workflowHid, "tick");
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(0);
+    });
+
+    // ── Cron robustness (invalid schedules must never kill the boot) ────
+
+    it("CronService.register rejects an invalid cron expression eagerly (before start)", () => {
+        expect(() => CronService.getInstance().register({
+            name: "spec:invalid-schedule",
+            schedule: "not a cron",
+            handler: () => undefined,
+        })).toThrow();
+    });
+
+    it("createWorkflow rejects an invalid cron schedule before persisting", async () => {
+        await expect(WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `badcron${counter++}`,
+            label: "Bad cron",
+            nodes: [
+                { id: "tick", nodeType: "workflow/trigger/cron", config: { schedule: "not a cron" } },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { x: "1" } },
+            ],
+            edges: [{ from: "tick", to: "v1" }],
+        } as unknown as IWorkflow, "test")).rejects.toThrow(/invalid cron schedule/);
+    });
+
+    it("an invalid schedule that reached the yml (hand-edited) cannot kill the boot", async () => {
+        // Bypass the create-time validation to simulate a hand-edited yml:
+        // the boot path (init → syncScheduledTriggers) runs the same sync
+        // that createWorkflow triggers here.
+        const validateSpy = test.spy(WorkflowTriggerService.getInstance(), "validateScheduledTriggers");
+        validateSpy.mockImplementation(() => undefined);
+        const registerSpy = test.spy(CronService.getInstance(), "register");
+        try {
+            // register() throws eagerly, the per-node catch logs and skips —
+            // the sync (and thus the boot) survives, and the bad job never
+            // enters the CronService map, so start() cannot die either.
+            await expect(WorkflowConfigService.getInstance().createWorkflow({
+                _hid: undefined,
+                type: "workflow",
+                bundle: bundle._hid.toString(),
+                name: `editedcron${counter++}`,
+                label: "Edited cron",
+                nodes: [
+                    { id: "tick", nodeType: "workflow/trigger/cron", config: { schedule: "not a cron" } },
+                    { id: "v1", nodeType: "workflow/utility/value", inputs: { x: "1" } },
+                ],
+                edges: [{ from: "tick", to: "v1" }],
+            } as unknown as IWorkflow, "test")).resolves.toBeDefined();
+            expect(registerSpy.mock.results.some(result => result.type === "throw")).toBe(true);
+        } finally {
+            validateSpy.mockRestore();
+        }
+    });
+
+    // ── Scheduled query trigger ─────────────────────────────────────────
+
+    async function createScheduledQueryWorkflow(runAsHid: string): Promise<string> {
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `remind${counter++}`,
+            label: "Remind",
+            runAs: runAsHid,
+            nodes: [
+                {
+                    id: "sq", nodeType: "workflow/trigger/scheduledQuery",
+                    config: { schedule: "0 7 * * *", bundle: "sched", entity: "offers", conditions: {}, limit: 100 },
+                },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+            ],
+            edges: [{ from: "sq", to: "v1" }],
+        } as unknown as IWorkflow, "test");
+        return workflow._hid.toString();
+    }
+
+    it("scheduled query fires per match, guarded against refiring unchanged records", async () => {
+        const user = privilegedUser();
+        const getUserById = test.spy(UserService.getInstance(), "getUserById");
+        getUserById.mockResolvedValue(user);
+
+        const offerA = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer A" },
+        });
+        const offerB = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer B" },
+        });
+
+        const workflowHid = await createScheduledQueryWorkflow(user._hid.toString());
+        const triggerService = WorkflowTriggerService.getInstance();
+
+        // First tick: one job per matching record, occurrence carries the record.
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        let jobs = await JobStore.getInstance().list({ workflowHid });
+        expect(jobs).toHaveLength(2);
+        expect(jobs.map(j => String(j.context.trigger.contentHid)).sort())
+            .toEqual([String(offerA._hid), String(offerB._hid)].sort());
+        expect(jobs[0].context.trigger).toMatchObject({ bundle: "sched", entity: "offers" });
+        expect((jobs[0].context.trigger.content as Record<string, unknown>).label).toMatch(/^Offer/);
+
+        await RunnerHost.getInstance().drainOnce();
+        for (const job of await JobStore.getInstance().list({ workflowHid })) {
+            expect(job.status).toBe("done");
+        }
+
+        // Second tick right away: the guard fires nothing (unchanged records).
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(2);
+
+        // A changed record (updatedAt moved) re-arms exactly that record.
+        await new Promise(resolve => setTimeout(resolve, 10));
+        await ContentResolver.getInstance().updateContent({
+            user, bundle: "sched", entity: "offers",
+            id: String(offerA._hid), content: { label: "Offer A changed" },
+        });
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        jobs = await JobStore.getInstance().list({ workflowHid });
+        expect(jobs).toHaveLength(3);
+        // list() sorts newest first — the refire targets the changed record.
+        expect(String(jobs[0].context.trigger.contentHid)).toBe(String(offerA._hid));
+    });
+
+    it("scheduled query fires nothing for a runAs identity without read permission", async () => {
+        const privileged = privilegedUser();
+        const getUserById = test.spy(UserService.getInstance(), "getUserById");
+        getUserById.mockResolvedValue(privileged);
+
+        await ContentResolver.getInstance().createContent({
+            user: privileged, bundle: "sched", entity: "offers", content: { label: "Offer X" },
+        });
+
+        // No Content read permission at all — the resolver gate refuses the query.
+        const reader = test.createUser(ContentGenerator.users.user([
+            ContentGenerator.users.permission("Workflow", ["read"]),
+        ]));
+        const workflowHid = await createScheduledQueryWorkflow(reader._hid.toString());
+        const triggerService = WorkflowTriggerService.getInstance();
+
+        getUserById.mockResolvedValue(reader);
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(0);
+
+        // The same trigger with a privileged identity fires.
+        getUserById.mockResolvedValue(privileged);
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(1);
+    });
+
+    it("scheduled query pages through all matches: limit caps jobs per tick, the cap is logged, nothing starves", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const hids: string[] = [];
+        for (let index = 0; index < 4; index++) {
+            const offer = await ContentResolver.getInstance().createContent({
+                user, bundle: "sched", entity: "offers", content: { label: `Offer ${index}` },
+            });
+            hids.push(String(offer._hid));
+            // Distinct updatedAt per record → deterministic ascending scan.
+            await new Promise(resolve => setTimeout(resolve, 5));
+        }
+
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `capped${counter++}`,
+            label: "Capped",
+            runAs: user._hid.toString(),
+            nodes: [
+                {
+                    id: "sq", nodeType: "workflow/trigger/scheduledQuery",
+                    config: { schedule: "0 7 * * *", bundle: "sched", entity: "offers", conditions: {}, limit: 2 },
+                },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+            ],
+            edges: [{ from: "sq", to: "v1" }],
+        } as unknown as IWorkflow, "test");
+        const workflowHid = workflow._hid.toString();
+        const triggerService = WorkflowTriggerService.getInstance();
+        const emitSpy = test.spy(EventLogService.getInstance(), "emit");
+        const capEvents = () => emitSpy.mock.calls.filter(call =>
+            (call[0] as { name?: string }).name === "workflow:scheduledQuery:fireLimit").length;
+
+        // Tick 1: fires the two oldest matches, then stops at the cap — and
+        // says so instead of silently dropping the backlog.
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(2);
+        expect(capEvents()).toBe(1);
+
+        // Tick 2: the guard skips already-fired records FOR FREE — the two
+        // matches beyond the first page fire now (no permanent starvation).
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        const jobs = await JobStore.getInstance().list({ workflowHid });
+        expect(jobs).toHaveLength(4);
+        expect(jobs.map(j => String(j.context.trigger.contentHid)).sort()).toEqual([...hids].sort());
+        expect(capEvents()).toBe(1); // everything scanned — no new cap event
+
+        // Tick 3: every record fired exactly once — nothing new.
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(4);
+    });
+
+    it("scheduled query resolves {{date(...)}} expressions in conditions against the system context", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const offerOld = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer old" },
+        });
+        const offerNew = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer new" },
+        });
+        // Backdate the old record 8 days (pluralization is disabled — the
+        // physical collection is exactly "sched__offers").
+        const backdated = await MongoAdapter.getInstance().getNativeDb()
+            .collection("sched__offers")
+            .updateOne(
+                { _hid: String(offerOld._hid) },
+                { $set: { updatedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) } },
+            );
+        expect(backdated.matchedCount).toBe(1);
+
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `overdue${counter++}`,
+            label: "Overdue",
+            runAs: user._hid.toString(),
+            nodes: [
+                {
+                    id: "sq", nodeType: "workflow/trigger/scheduledQuery",
+                    config: {
+                        schedule: "0 7 * * *", bundle: "sched", entity: "offers",
+                        // The advertised use case: "older than a week".
+                        conditions: { updatedAt: { $lt: "{{date(now-7d)}}" } },
+                    },
+                },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+            ],
+            edges: [{ from: "sq", to: "v1" }],
+        } as unknown as IWorkflow, "test");
+        const workflowHid = workflow._hid.toString();
+
+        await WorkflowTriggerService.getInstance().fireScheduledQueryTrigger(workflowHid, "sq");
+        const jobs = await JobStore.getInstance().list({ workflowHid });
+        expect(jobs).toHaveLength(1);
+        expect(String(jobs[0].context.trigger.contentHid)).toBe(String(offerOld._hid));
+        expect(String(jobs[0].context.trigger.contentHid)).not.toBe(String(offerNew._hid));
+    });
+
+    it("scheduled query fires NOTHING on unreadable conditions (hand-edited yml) instead of match-all", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer" },
+        });
+
+        // Created with VALID conditions (the write gate rejects broken ones),
+        // then corrupted in memory — simulating a hand-edited yml loaded at
+        // boot, which never passes the create/update gates.
+        const workflowHid = await createScheduledQueryWorkflow(user._hid.toString());
+        const workflow = WorkflowConfigService.getInstance().getWorkflowById(workflowHid)!;
+        const sqNode = workflow.nodes.find(n => n.id === "sq")!;
+        (sqNode.config as Record<string, unknown>).conditions = "{not json";
+
+        const findContent = test.spy(ContentResolver.getInstance(), "findContent");
+        await WorkflowTriggerService.getInstance().fireScheduledQueryTrigger(workflowHid, "sq");
+
+        // Zero jobs, and the trigger bailed out BEFORE querying (that early
+        // return is where the error is logged): a match-all degradation
+        // would have fanned out one job per readable record.
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(0);
+        expect(findContent).not.toHaveBeenCalled();
+    });
+
+    it("tryMarkFired claims atomically — the second claim for the same record state loses", async () => {
+        const stateStore = TriggerStateStore.getInstance();
+        const key = {
+            workflowHid: "Workflow.aaaaaaaaaaaaaaaaaaaaaaaa",
+            nodeId: "sq",
+            contentHid: "Content__sched__offers.111111111111111111111111",
+        };
+        const updatedAt = new Date("2026-01-01T00:00:00.000Z");
+
+        // First claim wins; the second (same record state) loses.
+        expect(await stateStore.tryMarkFired({ ...key, contentUpdatedAt: updatedAt })).toBe(true);
+        expect(await stateStore.tryMarkFired({ ...key, contentUpdatedAt: updatedAt })).toBe(false);
+
+        // A strictly newer record state re-arms exactly once.
+        const newer = new Date("2026-01-02T00:00:00.000Z");
+        expect(await stateStore.tryMarkFired({ ...key, contentUpdatedAt: newer })).toBe(true);
+        expect(await stateStore.tryMarkFired({ ...key, contentUpdatedAt: newer })).toBe(false);
+        // Older/equal revisions never fire again.
+        expect(await stateStore.tryMarkFired({ ...key, contentUpdatedAt: updatedAt })).toBe(false);
+
+        // Concurrent claims (divergent schedules across instances) serialize
+        // on the unique index — exactly one wins.
+        const raceKey = { ...key, contentHid: "Content__sched__offers.222222222222222222222222" };
+        const results = await Promise.all([
+            stateStore.tryMarkFired({ ...raceKey, contentUpdatedAt: updatedAt }),
+            stateStore.tryMarkFired({ ...raceKey, contentUpdatedAt: updatedAt }),
+        ]);
+        expect(results.filter(Boolean)).toHaveLength(1);
+
+        // Records without a usable updatedAt fire once ever — and once more
+        // when they first GAIN an updatedAt the stored state never saw.
+        const bareKey = { ...key, contentHid: "Content__sched__offers.333333333333333333333333" };
+        expect(await stateStore.tryMarkFired(bareKey)).toBe(true);
+        expect(await stateStore.tryMarkFired(bareKey)).toBe(false);
+        expect(await stateStore.tryMarkFired({ ...bareKey, contentUpdatedAt: newer })).toBe(true);
+        expect(await stateStore.tryMarkFired({ ...bareKey, contentUpdatedAt: newer })).toBe(false);
+    });
+
+    it("drop policy does not consume the record's fire state — dropped matches fire on a later tick", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const offerA = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer A" },
+        });
+        await new Promise(resolve => setTimeout(resolve, 5));
+        const offerB = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer B" },
+        });
+
+        const workflow = await WorkflowConfigService.getInstance().createWorkflow({
+            _hid: undefined,
+            type: "workflow",
+            bundle: bundle._hid.toString(),
+            name: `dropwf${counter++}`,
+            label: "Drop",
+            runAs: user._hid.toString(),
+            concurrency: { policy: "drop" },
+            nodes: [
+                {
+                    id: "sq", nodeType: "workflow/trigger/scheduledQuery",
+                    config: { schedule: "0 7 * * *", bundle: "sched", entity: "offers", conditions: {}, limit: 100 },
+                },
+                { id: "v1", nodeType: "workflow/utility/value", inputs: { hid: "{{context(trigger:contentHid)}}" } },
+            ],
+            edges: [{ from: "sq", to: "v1" }],
+        } as unknown as IWorkflow, "test");
+        const workflowHid = workflow._hid.toString();
+        const triggerService = WorkflowTriggerService.getInstance();
+
+        // Tick 1: the oldest record creates a job; while it is active the
+        // second record's trigger is DROPPED — without consuming its state.
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        let jobs = await JobStore.getInstance().list({ workflowHid });
+        expect(jobs).toHaveLength(1);
+        expect(String(jobs[0].context.trigger.contentHid)).toBe(String(offerA._hid));
+
+        // The active job finishes → the policy admits again.
+        await RunnerHost.getInstance().drainOnce();
+
+        // Tick 2: A is guarded (already fired), B fires now — not never.
+        await triggerService.fireScheduledQueryTrigger(workflowHid, "sq");
+        jobs = await JobStore.getInstance().list({ workflowHid });
+        expect(jobs).toHaveLength(2);
+        expect(jobs.map(j => String(j.context.trigger.contentHid)).sort())
+            .toEqual([String(offerA._hid), String(offerB._hid)].sort());
+    });
+
+    it("deleteWorkflow disarms its cron triggers and purges its refire-guard rows", async () => {
+        const user = privilegedUser();
+        test.spy(UserService.getInstance(), "getUserById").mockResolvedValue(user);
+
+        const offer = await ContentResolver.getInstance().createContent({
+            user, bundle: "sched", entity: "offers", content: { label: "Offer del" },
+        });
+        const workflowHid = await createScheduledQueryWorkflow(user._hid.toString());
+        await WorkflowTriggerService.getInstance().fireScheduledQueryTrigger(workflowHid, "sq");
+        expect(await JobStore.getInstance().list({ workflowHid })).toHaveLength(1);
+
+        const unregisterSpy = test.spy(CronService.getInstance(), "unregister");
+        await WorkflowConfigService.getInstance().deleteWorkflow(workflowHid, "test");
+
+        // The armed cron of the deleted workflow is disarmed (no dead-cron
+        // error logging every tick until restart) …
+        expect(unregisterSpy).toHaveBeenCalledWith(`workflow:${workflowHid}:sq`);
+        // … and the guard rows are gone: the same record state is claimable
+        // again (an existing row would refuse the revision-less claim).
+        expect(await TriggerStateStore.getInstance().tryMarkFired({
+            workflowHid, nodeId: "sq", contentHid: String(offer._hid),
+        })).toBe(true);
+    });
+});

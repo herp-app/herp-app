@@ -59,6 +59,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         options: Field.schemaOptions.keys({
             min: Joi.number().optional(),
             max: Joi.number().optional(),
+            updateItems: Joi.string().valid("merge", "replace").optional(),
         }),
         unique: Joi.forbidden(),
     }).id('FieldMultiple');
@@ -209,8 +210,14 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
         }
         let validValues = joiValidation.value;
 
+        // "replace" update semantics: the sent array is authoritative, items
+        // are validated without a previous value. The default index-pairing
+        // below grafts old item keys onto whatever item now sits at the same
+        // position — wrong for reorderable lists (workflow nodes/edges).
+        const replaceItems = this.options?.updateItems === "replace";
+
         // validate items on creation
-        if (validationMode !== ValidationMode.update && Array.isArray(validValues)) {
+        if ((validationMode !== ValidationMode.update || replaceItems) && Array.isArray(validValues)) {
             validValues.forEach((entry, index) => {
                 // we are using a schema with a single field to validate each entry.
                 const tmpSchema = this._itemsSchema;
@@ -221,7 +228,7 @@ export default class FieldMultiple extends Field implements IFieldWithSubFields 
 
         
         // validate items on update
-        if (validationMode === ValidationMode.update && Array.isArray(validValues) && Array.isArray(valueBeforeUpdate)) {
+        if (validationMode === ValidationMode.update && !replaceItems && Array.isArray(validValues) && Array.isArray(valueBeforeUpdate)) {
             for (let index = 0; index < validValues.length; index++) {
                 let valueToUpdate = validValues[index];
 

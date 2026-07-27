@@ -39,7 +39,10 @@ export interface IField<Options = IFieldOptions> extends IValues {
     expressions?: IFieldExpressions;
 }
 
-export interface IFieldOptions extends IValues {
+// Plain value map, NOT IValues: field options are inline literals and must
+// not require a _hid.
+export interface IFieldOptions {
+    [key: string]: unknown;
     prefix?: string;
     suffix?: string;
     disabled?: boolean;

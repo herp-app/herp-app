@@ -1,0 +1,129 @@
+import { describe, it, expect } from "vitest";
+import type { IFilter, IValues } from "herp-types";
+import { Query } from "mingo";
+import {
+    buildReferenceSearchFilter,
+    escapeRegexTerm,
+    referenceOptionValue,
+    searchableLabelFields,
+    withRawValueOption,
+    type ReferenceOption,
+} from "./referenceWidgetHelpers";
+
+// ── Fixtures ───────────────────────────────────────────────────────────────
+
+const bundleItem: IValues = {
+    _hid: "Bundle.000000000000000000000001",
+    type: "bundle",
+    name: "his",
+    label: "HIS",
+};
+
+const options: ReferenceOption[] = [
+    { name: "HIS", value: "his", key: "Bundle.000000000000000000000001", visible: true },
+    { name: "Stock", value: "stock", key: "Bundle.000000000000000000000002", visible: true },
+];
+
+// ── referenceOptionValue (valueKey storage) ────────────────────────────────
+
+describe("referenceOptionValue", () => {
+    it("stores the hid without a valueKey (default mode unchanged)", () => {
+        expect(referenceOptionValue(bundleItem)).toBe("Bundle.000000000000000000000001");
+    });
+
+    it("stores values[valueKey] when a valueKey is configured", () => {
+        expect(referenceOptionValue(bundleItem, "name")).toBe("his");
+    });
+
+    it("stringifies non-string valueKey values", () => {
+        expect(referenceOptionValue({ ...bundleItem, position: 7 }, "position")).toBe("7");
+    });
+
+    it("falls back to the hid when the valueKey is missing or empty", () => {
+        expect(referenceOptionValue(bundleItem, "missingKey")).toBe("Bundle.000000000000000000000001");
+        expect(referenceOptionValue({ ...bundleItem, name: "" }, "name")).toBe("Bundle.000000000000000000000001");
+    });
+});
+
+// ── withRawValueOption (valueKey display / legacy values) ──────────────────
+
+describe("withRawValueOption", () => {
+    it("returns the options unchanged in hid mode (no valueKey)", () => {
+        expect(withRawValueOption(options, "legacyname")).toBe(options);
+    });
+
+    it("returns the options unchanged when the stored value is present", () => {
+        expect(withRawValueOption(options, "his", "name")).toBe(options);
+    });
+
+    it("returns the options unchanged without a stored value", () => {
+        expect(withRawValueOption(options, null, "name")).toBe(options);
+        expect(withRawValueOption(options, undefined, "name")).toBe(options);
+    });
+
+    it("appends an unknown stored value as a raw synthetic option (legacy values stay displayable, never wiped)", () => {
+        expect(withRawValueOption(options, "legacyname", "name")).toEqual([
+            ...options,
+            { name: "legacyname", value: "legacyname", key: "legacyname", visible: true },
+        ]);
+    });
+});
+
+// ── server-side search filter (portable $regex/$options) ──────────────────
+
+describe("buildReferenceSearchFilter", () => {
+    it("returns the base filter unchanged without a term", () => {
+        const base: IFilter = { _hid: "", fields: { bundle: { $eq: "Bundle.000000000000000000000001" } } };
+        expect(buildReferenceSearchFilter({ base, term: "" })).toBe(base);
+        expect(buildReferenceSearchFilter({ term: "" })).toBeUndefined();
+    });
+
+    it("returns the base filter unchanged without searchable label fields", () => {
+        expect(buildReferenceSearchFilter({ term: "ord" })).toBeUndefined();
+        // nested/populated label paths cannot be matched server-side
+        expect(buildReferenceSearchFilter({ term: "ord", labelField: "bundle.name" })).toBeUndefined();
+    });
+
+    it("builds the PORTABLE { $regex, $options } form — no inline (?i) flag", () => {
+        const filter = buildReferenceSearchFilter({ term: "ord", labelField: "name" });
+        expect(filter).toEqual({
+            _hid: "",
+            fields: { $or: [{ name: { $regex: "ord", $options: "i" } }] },
+        });
+        expect(JSON.stringify(filter)).not.toContain("(?i)");
+    });
+
+    it("escapes regex metacharacters so raw input matches literally", () => {
+        expect(escapeRegexTerm("a.b(c)")).toBe("a\\.b\\(c\\)");
+        const filter = buildReferenceSearchFilter({ term: "a.b", labelField: "name" });
+        expect(filter?.fields).toEqual({ $or: [{ name: { $regex: "a\\.b", $options: "i" } }] });
+    });
+
+    it("splits comma-separated label fields into $or branches", () => {
+        expect(searchableLabelFields("name, label , bundle.name, ")).toEqual(["name", "label"]);
+        const filter = buildReferenceSearchFilter({ term: "his", labelField: "name,label" });
+        expect(filter?.fields).toEqual({ $or: [
+            { name: { $regex: "his", $options: "i" } },
+            { label: { $regex: "his", $options: "i" } },
+        ] });
+    });
+
+    it("merges an existing base filter via $and", () => {
+        const base: IFilter = { _hid: "", fields: { deleted: { $ne: true } } };
+        const filter = buildReferenceSearchFilter({ base, term: "ord", labelField: "name" });
+        expect(filter?.fields).toEqual({ $and: [
+            { deleted: { $ne: true } },
+            { $or: [{ name: { $regex: "ord", $options: "i" } }] },
+        ] });
+    });
+
+    it("matches case-insensitively on mingo (the engine behind the /bundles and /entities lists)", () => {
+        const filter = buildReferenceSearchFilter({ term: "ord", labelField: "name" });
+        const docs = [{ name: "Orders" }, { name: "articles" }];
+        expect(new Query(filter?.fields ?? {}).find(docs).count()).toBe(1);
+
+        // The previous inline-(?i) form is PCRE-only: JS RegExp construction
+        // rejects it, which is exactly why the portable form exists.
+        expect(() => new Query({ name: { $regex: "(?i)ord" } }).find(docs).count()).toThrow();
+    });
+});

@@ -50,7 +50,7 @@ import { useDesignerKeyboardShortcuts } from '../_shared/useDesignerKeyboardShor
 export function FormDesignerEditor({
     entityFields, bundle, formLabel, embeddedItems,
     templates, currentTemplateHid, onSelectTemplate, onSelectCustom,
-    saveActions, formMetadata, onMetadataChange, onTempHidsResolved,
+    saveActions, hideSave, formMetadata, onMetadataChange, onTempHidsResolved,
     formHid, entityHid, headerTitle, onHeaderTitleChange,
     actions, actionLayout, onActionsChange, onActionLayoutChange,
 }: {
@@ -63,6 +63,9 @@ export function FormDesignerEditor({
     onSelectTemplate: (template: ILayout) => void;
     onSelectCustom: () => void;
     saveActions?: SaveAction[];
+    /** Suppress the Save button, SaveModal and the Cmd+S shortcut — for
+     *  embedded sessions whose host owns the apply/cancel lifecycle. */
+    hideSave?: boolean;
     formMetadata: { label?: string; name?: string; bundle?: string; description?: string };
     onMetadataChange: (next: IValues) => void;
     /** Resolved temp→real hids after a save — lets the host reconcile the
@@ -145,8 +148,8 @@ export function FormDesignerEditor({
     const { setSelection } = useSelection();
     useDesignerKeyboardShortcuts({
         onSave: useCallback(() => {
-            if (hasChanges) setSaveModalOpen(true);
-        }, [hasChanges]),
+            if (hasChanges && !hideSave) setSaveModalOpen(true);
+        }, [hasChanges, hideSave]),
         onDeleteSelected: useCallback(() => {
             // Layout element selection takes precedence (it's the more
             // "visual" selection; clicking a layout element on the canvas
@@ -190,21 +193,23 @@ export function FormDesignerEditor({
                             </IconButton>
                         </Tooltip>
                         <DesignerHistoryButtons />
-                        <Button
-                            size="small"
-                            variant="contained"
-                            startIcon={<SaveIcon />}
-                            disabled={!hasChanges}
-                            onClick={() => setSaveModalOpen(true)}
-                            sx={{ ml: 1 }}
-                        >
-                            Save
-                            {hasChanges && (
-                                <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
-                                    ({pendingChanges.length})
-                                </Typography>
-                            )}
-                        </Button>
+                        {!hideSave && (
+                            <Button
+                                size="small"
+                                variant="contained"
+                                startIcon={<SaveIcon />}
+                                disabled={!hasChanges}
+                                onClick={() => setSaveModalOpen(true)}
+                                sx={{ ml: 1 }}
+                            >
+                                Save
+                                {hasChanges && (
+                                    <Typography component="span" variant="caption" sx={{ ml: 0.5, opacity: 0.85 }}>
+                                        ({pendingChanges.length})
+                                    </Typography>
+                                )}
+                            </Button>
+                        )}
                     </Box>
                 }
             />
@@ -218,12 +223,14 @@ export function FormDesignerEditor({
                     onSelectCustom={onSelectCustom}
                 />
 
-                <DesignerSaveModal
-                    open={saveModalOpen}
-                    onClose={() => setSaveModalOpen(false)}
-                    actions={saveActions}
-                    onSuccess={handleSaveSuccess}
-                />
+                {!hideSave && (
+                    <DesignerSaveModal
+                        open={saveModalOpen}
+                        onClose={() => setSaveModalOpen(false)}
+                        actions={saveActions}
+                        onSuccess={handleSaveSuccess}
+                    />
+                )}
 
                 <Box sx={{ display: 'flex', height: '100%', m: -2 }}>
                     <Box

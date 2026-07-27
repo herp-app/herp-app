@@ -1,0 +1,119 @@
+import type { WorkflowJobLogLevel, WorkflowJobStatus, WorkflowNodeRunStatus } from "herp-types";
+import type { IWorkflow } from "../Workflow.js";
+
+/** Single source of truth is herp-types (shared with the REST enum and the
+ *  web app). `compensating` = fenced transition while the engine undoes done
+ *  nodes of a failed job; `compensated` = the job failed AND at least one
+ *  done node's effect was successfully undone (best-effort compensation;
+ *  `error` stays set). */
+export type JobStatus = WorkflowJobStatus;
+
+/** `cancelled` marks a loop container aborted because the job's cancellation
+ *  was requested mid-loop (not a node failure). */
+export type NodeRunStatus = WorkflowNodeRunStatus;
+
+export type JobLogLevel = WorkflowJobLogLevel;
+
+export interface IJobLogEntry {
+    level: JobLogLevel;
+    message: string;
+    at: Date;
+}
+
+/** One execution record per executed node — the trace and (via the job
+ *  context) the resume source. Data snapshots only with the workflow's debug
+ *  flag (plan decision #8); milestone fields are always recorded. */
+export interface INodeRun {
+    nodeId: string;
+    nodeType: string;
+    attempt: number;
+    status: NodeRunStatus;
+    /** Branch the node released (edges with this fromBranch become satisfied). */
+    branch?: string;
+    /** Loop child runs only: the container this run executed under. The main
+     *  scheduler ignores runs carrying a containerId — child runs never
+     *  satisfy top-level edges. */
+    containerId?: string;
+    /** Loop child runs only: the 0-based iteration of the container pass. */
+    iteration?: number;
+    startedAt: Date;
+    endedAt?: Date;
+    error?: string;
+    logs: IJobLogEntry[];
+    /** Resolved inputs snapshot — debug flag only. */
+    inputs?: Record<string, unknown>;
+    /** Outputs snapshot — debug flag, and ALWAYS for compensable node types
+     *  (needed for compensation: loop child publications live in the
+     *  discarded child scope, so the run snapshot is the only undo source). */
+    outputs?: Record<string, unknown>;
+}
+
+/** The layered job context. Node outputs under `nodes.<id>` are immutable
+ *  once written; `vars` is the only mutable area (written via the Variables
+ *  node). Resume rebuilds everything from this persisted structure. */
+export interface IJobContext {
+    trigger: Record<string, unknown>;
+    nodes: Record<string, Record<string, unknown>>;
+    vars: Record<string, unknown>;
+    workflow: Record<string, unknown>;
+    currentUser?: { id: string; name: string };
+}
+
+/** Why a suspended job sleeps and what wakes it up (user task, delay,
+ *  external callback…). Fully used from Phase 4; the engine persists it now
+ *  so the job model never needs remodeling. */
+export interface IWaitState {
+    nodeId: string;
+    reason: "userTask" | "delay" | "callback" | "correlation";
+    /** Correlation token an external resume call must present. */
+    token?: string;
+    /** For delays: when the job becomes claimable again. */
+    wakeAt?: Date;
+    payload?: Record<string, unknown>;
+}
+
+export interface IWorkflowJobRecord {
+    _id: string;
+    /** Full copy of the workflow definition at job creation — the yml may
+     *  change while the job sleeps; jobs never re-read the config. */
+    workflowSnapshot: IWorkflow;
+    workflowHid: string;
+    workflowName: string;
+    bundle: string;
+    status: JobStatus;
+    /** Resolved concurrency key (policy applies per key), if configured. */
+    concurrencyKey?: string;
+    context: IJobContext;
+    nodeRuns: INodeRun[];
+    waitState?: IWaitState;
+    /** Hid of the user whose permissions the job runs with. */
+    runAsHid?: string;
+    /** Hid of the user that caused the trigger (audit; equals runAsHid when
+     *  the workflow has no fixed runAs). */
+    triggeredByHid?: string;
+    debug: boolean;
+    timeoutSeconds?: number;
+    cancellationRequested?: boolean;
+    /** One-shot resume delivery: set when a suspended job is woken, consumed
+     *  by the re-execution of the waiting node and cleared with the next
+     *  persisted progress. */
+    resume?: {
+        nodeId: string;
+        payload: Record<string, unknown>;
+    };
+    /** A resume callback that arrived while the job was still `running`
+     *  (the service answered faster than the suspend was persisted). Buffered
+     *  with its token; suspend() applies it atomically when the token matches
+     *  the persisted wait state. */
+    earlyResume?: {
+        token: string;
+        payload: Record<string, unknown>;
+    };
+    claimedBy?: string;
+    claimHeartbeat?: Date;
+    error?: string;
+    createdAt: Date;
+    updatedAt: Date;
+    startedAt?: Date;
+    endedAt?: Date;
+}

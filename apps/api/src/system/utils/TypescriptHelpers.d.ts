@@ -12,7 +12,11 @@ export type OverrideKeys<T extends IValues, Overrides extends Partial<Record<key
     [K in keyof T]: K extends keyof Overrides ? Overrides[K] : T[K];
 }>;
 
-// Transformer utility type
-export type MakeHidOptional<T extends IValues> = Omit<T, '_hid'> & {
+// Transformer utility type. Key-remapped instead of Omit: Omit over a type
+// with the IValues string index signature collapses every named property to
+// the index signature type (unknown), silently destroying the override.
+export type MakeHidOptional<T extends IValues> = {
+    [K in keyof T as K extends '_hid' ? never : K]: T[K];
+  } & {
     _hid?: T['_hid']; // Explicitly add _hid as optional
   };

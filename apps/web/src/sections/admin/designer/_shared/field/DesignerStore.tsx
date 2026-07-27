@@ -117,6 +117,11 @@ export interface DesignerStoreApi {
     commitBaseline(tempToReal?: Map<string, string>): void;
     /** Compute the save-plan from baseline vs current. */
     getDiff(): DesignerChange[];
+    /** Synchronous snapshot of the CURRENT flat maps (not the baseline).
+     *  Serialization seam for embedded designer sessions (e.g. the workflow
+     *  Ask-user-input inline form) that persist the whole session state into
+     *  a config blob instead of REST resources. */
+    getState(): { fields: Record<string, IField>; widgets: Record<string, IFieldWidget> };
 }
 
 const StateContext = createContext<DesignerStoreState>(emptyState);
@@ -154,6 +159,12 @@ export function DesignerStoreProvider({ children }: { children: ReactNode }) {
         },
         getDiff() {
             return computeDiff(stateRef.current);
+        },
+        getState() {
+            return {
+                fields: stateRef.current.fields,
+                widgets: stateRef.current.widgets,
+            };
         },
     }), []);
 

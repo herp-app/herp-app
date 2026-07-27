@@ -18,10 +18,15 @@ type FilterWidgetProps = {
     allowDataInput?: boolean;
     /** Scopes the data-input pill picker for condition values. */
     dataInputScope?: IDataInputScope;
+    /** Field side accepts arbitrary typed paths besides the schema's options
+     *  (workflow conditions: context paths / `{{…}}` computed keys). Pair it
+     *  with a `__default__` wildcard block in the schema so free paths get
+     *  operators and a value editor (see FILTER_DEFAULT_FIELD_KEY). */
+    freeSoloFields?: boolean;
     debounceMs?: number;
 };
 
-export default function FilterWidget({filterSchema, value, onChange, allowDataInput = false, dataInputScope, debounceMs = 800}: FilterWidgetProps) {
+export default function FilterWidget({filterSchema, value, onChange, allowDataInput = false, dataInputScope, freeSoloFields = false, debounceMs = 800}: FilterWidgetProps) {
     const schema = useFilterSchema(filterSchema);
 
     const initialState = useMemo(
@@ -69,7 +74,7 @@ export default function FilterWidget({filterSchema, value, onChange, allowDataIn
     const {sensors, activeNode, handleDragStart, handleDragOver, handleDragEnd} = useFilterWidgetDnd(state, dispatch);
 
     return (
-        <FilterWidgetProvider state={state} dispatch={dispatch} schema={schema} allowDataInput={allowDataInput} dataInputScope={dataInputScope}>
+        <FilterWidgetProvider state={state} dispatch={dispatch} schema={schema} allowDataInput={allowDataInput} dataInputScope={dataInputScope} freeSoloFields={freeSoloFields}>
             <DndContext sensors={sensors} onDragStart={handleDragStart} onDragOver={handleDragOver} onDragEnd={handleDragEnd}>
                 <FilterGroup group={state} isRoot />
                 <DragOverlay>

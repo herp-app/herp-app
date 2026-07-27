@@ -147,6 +147,33 @@ export default class MenuSchema extends Schema {
                         { type: "Entity", },
                     ]
                 },
+                workflow: {
+                    type: "field",
+                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                    fieldType: "document",
+                    name: "workflow",
+                    label: "Workflow trigger",
+                    description: "Renders a button that starts the workflow through one of its menu triggers",
+                    fields: {
+                        workflow: {
+                            type: "field",
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            fieldType: "reference",
+                            name: "workflow",
+                            label: "Workflow",
+                            reference: { type: "Workflow" },
+                        },
+                        trigger: {
+                            type: "field",
+                            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                            fieldType: "string",
+                            name: "trigger",
+                            label: "Trigger key",
+                            optional: true,
+                            description: "Key of the menu trigger node; empty while the workflow has exactly one",
+                        },
+                    },
+                },
             }
         }, { generateHid: true }));
 

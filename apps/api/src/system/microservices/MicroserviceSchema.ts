@@ -198,6 +198,32 @@ export default class MicroserviceSchema extends Schema {
                                     label: 'Path',
                                     description: 'The path on the host to reach this endpoint',
                                 },
+                                label: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'label',
+                                    label: 'Label',
+                                    description: 'Palette label of the workflow node',
+                                    optional: true,
+                                },
+                                description: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'description',
+                                    label: 'Description',
+                                    optional: true,
+                                },
+                                icon: {
+                                    type: 'field',
+                                    fieldType: 'string',
+                                    bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                                    name: 'icon',
+                                    label: 'Icon',
+                                    description: 'Material icon name',
+                                    optional: true,
+                                },
                                 timeout: {
                                     type: 'field',
                                     fieldType: 'number',
@@ -217,23 +243,30 @@ export default class MicroserviceSchema extends Schema {
                                     fieldType: 'schema',
                                     optional: true,
                                 },
+                                // Flat field-definition maps (input/output
+                                // name → field definition), same shape as
+                                // `configuration` — the workflow engine feeds
+                                // them directly into the service node type's
+                                // input/output schemas. The former keyValue-
+                                // of-schema shape (per-port schemas) belonged
+                                // to the removed legacy engine.
                                 inputs: {
                                     type: "field",
                                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                                     name: 'inputs',
                                     label: 'Inputs',
-                                    fieldType: 'keyValue',
+                                    description: 'Runtime input fields of the workflow node this endpoint provides',
+                                    fieldType: 'schema',
                                     optional: true,
-                                    items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
                                 },
                                 outputs: {
                                     type: "field",
                                     bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                                     name: 'outputs',
                                     label: 'Outputs',
-                                    fieldType: 'keyValue',
+                                    description: 'Output fields the workflow node publishes to the job context',
+                                    fieldType: 'schema',
                                     optional: true,
-                                    items: SystemConfigurationService.getInstance().getHid("field", "system", "inputOutputSchema"),
                                 },
                             }
                         },

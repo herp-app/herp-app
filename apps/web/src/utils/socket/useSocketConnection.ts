@@ -22,16 +22,26 @@ export const manager: Manager = new Manager(Config.wss_uri, {
 let defaultSocket: Socket = manager.socket("/");
 let socketStates: Map<string, Socket> = new Map();
 
-export default function useSocketConnection(namespace: string = "/", options?: SocketConnectionOptions): [Socket, (ev: string, ...args: any[]) => void] {
+// Overloads: a `null` namespace means "no connection" (hooks must run
+// unconditionally, so conditional consumers pass null instead of skipping
+// the hook) — only then may the returned socket be null.
+export default function useSocketConnection(namespace?: string, options?: SocketConnectionOptions): [Socket, (ev: string, ...args: unknown[]) => void];
+export default function useSocketConnection(namespace: string | null, options?: SocketConnectionOptions): [Socket | null, (ev: string, ...args: unknown[]) => void];
+export default function useSocketConnection(namespace: string | null = "/", options?: SocketConnectionOptions): [Socket | null, (ev: string, ...args: unknown[]) => void] {
     const messagesToResend = useRef<EmitArgs[]>([]);
     const performUpdateToken = useRef(true);
 
     const socket = useMemo(() => {
+        if (namespace === null) {
+            // Disabled consumer: no socket is created OR connected — the
+            // default "/" socket must not silently open as a side effect.
+            return null;
+        }
         if (namespace && namespace !== "/") {
             if (!socketStates.has(namespace)) {
-                const connection = manager.socket(namespace, { 
+                const connection = manager.socket(namespace, {
                     auth: {
-                        token: getAccessToken(),   
+                        token: getAccessToken(),
                     }
                 });
                 socketStates.set(namespace, connection);
@@ -45,7 +55,7 @@ export default function useSocketConnection(namespace: string = "/", options?: S
     }, [namespace]);
 
     const resendQueue = useCallback(() => {
-        if (!socket.connected) {
+        if (!socket || !socket.connected) {
             return;
         }
         for (const message of messagesToResend.current) {
@@ -56,6 +66,9 @@ export default function useSocketConnection(namespace: string = "/", options?: S
 
 
     useEffect(() => {
+        if (!socket || namespace === null) {
+            return;
+        }
         const handleConnection = () => {
             performUpdateToken.current = false;
             resendQueue();
@@ -90,7 +103,10 @@ export default function useSocketConnection(namespace: string = "/", options?: S
     }, [socket, resendQueue, namespace, options?.disconnectOnUnmount]);
     
 
-    const emit = useCallback((ev: string, ...args: any[]) => {
+    const emit = useCallback((ev: string, ...args: unknown[]) => {
+        if (!socket) {
+            return;
+        }
         if (!socket.connected) {
             socket.connect();
         }

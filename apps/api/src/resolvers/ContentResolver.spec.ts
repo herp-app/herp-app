@@ -6,7 +6,6 @@ import ContentResolver from "./ContentResolver.js";
 import _ from 'lodash';
 import MongoAdapter from "../adapters/MongoAdapter.js";
 import ContentGenerator from "../../test/ContentGenerator.js";
-import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
 import SocketService from "../api/websocket/SocketService.js";
 import PermissionError from "../system/permissions/PermissionError.js";
 import ContentService from "../system/content/ContentService.js";
@@ -64,7 +63,6 @@ describe("Test ContentResolver", () => {
         });
 
         await test.beforeAll();
-        test.spy(WorkflowTriggerService .getInstance(), "trigger").mockImplementation(jest.fn());
 
         const socketServiceGetNamespaceMock = jest.spyOn(SocketService.getInstance(), "getNamespace");
         socketServiceGetNamespaceMock.mockImplementation(() => ({
@@ -154,7 +152,11 @@ describe("Test ContentResolver", () => {
             const user = test.createUser(ContentGenerator.users.user());
             const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
             expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP", on: true, age: 2});
-            expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith("foo__foo", "Content.5e46457051e6aab371ec6667");
+            expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith(
+                "foo__foo", "Content.5e46457051e6aab371ec6667",
+                // fieldsToReturn/populate unused; the SCHEMA rides along so
+                // virtual (backwards) fields resolve like list reads.
+                undefined, undefined, "main", expect.anything());
         });
 
 
@@ -166,7 +168,11 @@ describe("Test ContentResolver", () => {
             ]));
             const result = await ContentResolver.getInstance().getContentById({user, entity: "foo", bundle: "foo", id: "Content.5e46457051e6aab371ec6667"});
             expect(_.omit(result, ["createdBy", "updatedBy", "createdAt", "updatedAt", "deleted"])).toEqual({_hid: "Content.5e46457051e6aab371ec6667", text: "hERP"});
-            expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith("foo__foo", "Content.5e46457051e6aab371ec6667");
+            expect(test.mocks.MongoAdapter.findDocumentById).toHaveBeenCalledWith(
+                "foo__foo", "Content.5e46457051e6aab371ec6667",
+                // fieldsToReturn/populate unused; the SCHEMA rides along so
+                // virtual (backwards) fields resolve like list reads.
+                undefined, undefined, "main", expect.anything());
         });
 
 

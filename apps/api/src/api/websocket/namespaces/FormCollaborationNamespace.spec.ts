@@ -348,7 +348,8 @@ describe("FormCollaborationNamespace", () => {
 
             const collaboration = FormCollaborationService.getInstance().getCollaboration(collaborationId);
             expect(collaboration.document.renderedFields).toHaveProperty("title");
-            expect(collaboration.document.renderedFields.title.value).toBe("Hello World");
+            const renderedFields = collaboration.document.renderedFields as Record<string, { value?: unknown }>;
+            expect(renderedFields.title.value).toBe("Hello World");
         });
 
 
@@ -444,7 +445,8 @@ describe("FormCollaborationNamespace", () => {
 
             // setValues generates a patch internally, which triggers onChange
             expect(socket.getEmitted("document-patch")).toHaveLength(1);
-            expect(collaboration.document.renderedFields.title.value).toBe("Set via setValues");
+            const renderedFields = collaboration.document.renderedFields as Record<string, { value?: unknown }>;
+            expect(renderedFields.title.value).toBe("Set via setValues");
         });
 
 

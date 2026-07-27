@@ -1,25 +1,15 @@
 import type { PillSelectorProps } from "./PillSelector";
-import type { IField } from "herp-types";
+import type { ContextTreeEntry } from "./contextTreeItems";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import { INSERT_DATA_COMMAND } from "../plugins/DataPlugin";
 import { Box, Tooltip, Typography } from "@mui/material";
 import { useMergedDataContext } from "../../../../app/dataContext/DataContext";
 import { useAvailableContracts } from "../../../../app/dataContext/ConfigContext";
-import { eachFieldDeep, isDataCompatible } from "../../../../utils/schemasUtils";
+import { contextSchemaTree, flattenContextTree, matchesQuery } from "./contextTreeItems";
 import { TreeItem, TreeView } from "@mui/x-tree-view";
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import LabelIcon from '@mui/icons-material/Label';
-
-
-function describeIncompatibility(source: IField | undefined, target: PillSelectorProps['acceptData']): string {
-    const targetType = (target as IField | undefined)?.fieldType;
-    const sourceType = source?.fieldType;
-    if (!sourceType || !targetType) {
-        return 'Source or target field type missing';
-    }
-    return `Source ${sourceType} not assignable to target ${targetType}`;
-}
 
 
 export default function PillContextDataSelect(props: PillSelectorProps) {
@@ -64,6 +54,69 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
         }
     };
 
+    const rowLabel = (contextKey: string, entry: ContextTreeEntry, text: string) => {
+        const labelNode = (
+            <Box
+                sx={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    p: 0.5,
+                    pr: 0,
+                    ...(entry.disabled ? { color: 'text.disabled' } : {}),
+                }}
+                onClick={(event) => {
+                    if (entry.disabled) {
+                        // No stopPropagation: an incompatible PARENT still
+                        // expands through the TreeItem's own content handler.
+                        handleDisabledClick(contextKey, entry.path, entry.reason ?? '');
+                        return;
+                    }
+                    event.stopPropagation(); // insert only — expansion stays on the chevron
+                    onClickAddData(contextKey, "/" + entry.path);
+                }}
+            >
+                <Box component={LabelIcon} color="inherit" sx={{ mr: 1 }} />
+                <Typography variant="body2" sx={{ fontWeight: 'inherit' }}>
+                    {text}
+                </Typography>
+                {entry.caption && (
+                    <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
+                        {entry.caption}
+                    </Typography>
+                )}
+            </Box>
+        );
+        return entry.disabled
+            ? <Tooltip title={entry.reason ?? ''} placement="right" arrow>{labelNode}</Tooltip>
+            : labelNode;
+    };
+
+    // Nested browse mode: one TreeItem per field, human label + technical
+    // caption. Incompatible fields stay visible (their children may match)
+    // but are not insertable.
+    const renderEntry = (contextKey: string, entry: ContextTreeEntry): JSX.Element => (
+        <TreeItem
+            nodeId={contextKey + "." + entry.path}
+            key={entry.path}
+            label={rowLabel(contextKey, entry, entry.label)}
+        >
+            {entry.children.map((child) => renderEntry(contextKey, child))}
+        </TreeItem>
+    );
+
+    // Query mode: flat hit list with the technical full path as row text —
+    // the tree collapses into results, like the picker always behaved.
+    const renderFlatMatches = (contextKey: string, tree: ContextTreeEntry[]): JSX.Element[] =>
+        flattenContextTree(tree)
+            .filter((entry) => matchesQuery(entry, contextKey, queryLower))
+            .map((entry) => (
+                <TreeItem
+                    nodeId={contextKey + "." + entry.path}
+                    key={entry.path}
+                    label={rowLabel(contextKey, { ...entry, caption: undefined }, contextKey + ":" + entry.path)}
+                />
+            ));
+
     return <>
     <TreeView
         aria-label="context data navigation"
@@ -71,59 +124,16 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
         defaultExpandIcon={<ChevronRightIcon />}
       >
             {data && Object.keys(data).filter(k => !k.startsWith('_') && contextKeyAllowed(k)).map((contextKey) => {
-                let output: JSX.Element[] = [];
                 const schema = data[contextKey].schema;
-                let hasFields = false;
-                if (schema) {
-                    eachFieldDeep(schema, (path, fieldName, field) => {
-                        hasFields = true;
-                        const fullPath = contextKey + ":" + path.join(".");
-                        // Filter by query if present
-                        if (queryLower && !fullPath.toLowerCase().includes(queryLower) && !fieldName.toLowerCase().includes(queryLower)) {
-                            return;
-                        }
-                        const disabled = !isDataCompatible(field, acceptData);
-                        const reason = disabled ? describeIncompatibility(field, acceptData) : '';
-                        const labelNode = (<Box
-                                sx={{
-                                  display: 'flex',
-                                  alignItems: 'center',
-                                  p: 0.5,
-                                  pr: 0,
-                                }}
-                              >
-                                <Box component={LabelIcon} color="inherit" sx={{ mr: 1 }} />
-                                <Typography variant="body2" sx={{ fontWeight: 'inherit', flexGrow: 1 }}>
-                                    {fullPath}
-                                </Typography>
-                              </Box>);
-                        output.push(<TreeItem
-                            nodeId={contextKey + "." + path.join(".")}
-                            key={path.join(".")}
-                            onClick={() => {
-                                if (disabled) {
-                                    handleDisabledClick(contextKey, path.join("."), reason);
-                                    return;
-                                }
-                                onClickAddData(contextKey, "/" + path.join("."));
-                            }}
-                            disabled={disabled}
-                            label={disabled
-                                ? <Tooltip title={reason} placement="right" arrow>{labelNode}</Tooltip>
-                                : labelNode}
-                        >
-
-                        </TreeItem>);
-                    });
-                }
+                const tree = schema ? contextSchemaTree(schema, acceptData) : [];
 
                 // No schema fields but the context still has values — expose the
                 // context root itself as a clickable leaf so users can insert
                 // the whole value. Without this, the parent TreeItem would be a
                 // folder with no children and clicks would silently no-op.
-                if (!hasFields && data[contextKey].values && Object.keys(data[contextKey].values).filter(k => k !== '_hid').length > 0) {
-                    const matchesQuery = !queryLower || contextKey.toLowerCase().includes(queryLower);
-                    if (matchesQuery) {
+                if (tree.length === 0 && data[contextKey].values && Object.keys(data[contextKey].values).filter(k => k !== '_hid').length > 0) {
+                    const matchesRootQuery = !queryLower || contextKey.toLowerCase().includes(queryLower);
+                    if (matchesRootQuery) {
                         return <TreeItem
                             nodeId={contextKey}
                             key={contextKey}
@@ -139,9 +149,12 @@ export default function PillContextDataSelect(props: PillSelectorProps) {
                     return null;
                 }
 
-                if (queryLower && output.length === 0) return null;
+                const children = queryLower
+                    ? renderFlatMatches(contextKey, tree)
+                    : tree.map((entry) => renderEntry(contextKey, entry));
+                if (queryLower && children.length === 0) return null;
                 return <TreeItem nodeId={contextKey} key={contextKey} label={contextKey}>
-                    {output}
+                    {children}
                 </TreeItem>
             })}
       </TreeView>

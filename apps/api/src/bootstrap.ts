@@ -12,9 +12,6 @@ import TranslationService from "./system/translations/TranslationService.js";
 import ContentResolver from "./resolvers/ContentResolver.js";
 import MenuService from "./system/menu/MenuService.js";
 import FieldService from "./system/fields/FieldService.js";
-import WorkflowService from "./system/workflows/WorkflowService.js";
-import NodeTypeService from "./system/workflows/nodes/nodeTypes/NodeTypeService.js";
-import JobService from "./system/workflowsExecution/job/JobService.js";
 import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
 import ViewService from "./system/views/ViewService.js";
@@ -26,7 +23,6 @@ import userSystemConfiguration from "./system/user/UserSystemConfigurations.js";
 import tenantSystemConfiguration from "./system/configurations/TenantSystemConfigurations.js";
 import roleSystemConfiguration from "./system/user/RoleSystemConfigurations.js";
 import userDevicesLoggedInSystemConfiguration from "./system/user/UserDevicesLoggedInSystemConfigurations.js";
-import { nodeTypeMetaSystemConfiguration } from "./system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations.js";
 import FieldWidgetTypeService from "./system/fieldWidgets/FieldWidgetTypeService.js";
 import DisplayService from "./system/displays/DisplayService.js";
 import DashboardService from "./system/dashboards/DashboardService.js";
@@ -44,6 +40,7 @@ import userApiKeysSystemConfiguration from "./system/user/UserApiKeysSystemConfi
 import versionSystemConfiguration from "./system/versions/VersionSystemConfigurations.js";
 import commentSystemConfiguration from "./system/comments/CommentSystemConfigurations.js";
 import notificationSystemConfiguration from "./system/notifications/NotificationSystemConfigurations.js";
+import workflowTaskSystemConfiguration from "./system/workflows/tasks/WorkflowTaskSystemConfigurations.js";
 import VersionService from "./system/versions/VersionService.js";
 import VersionSnapshotService from "./system/versions/VersionSnapshotService.js";
 import VersionResolver from "./resolvers/VersionResolver.js";
@@ -54,6 +51,14 @@ import CronService from "./system/cron/CronService.js";
 import IndexService from "./system/utils/indexProvider/IndexService.js";
 import TimelineConfigService from "./system/timelines/TimelineConfigService.js";
 import TimelineResolver from "./resolvers/TimelineResolver.js";
+import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
+import WorkflowResolver from "./resolvers/WorkflowResolver.js";
+import NodeTypeService from "./system/workflows/engine/NodeTypeService.js";
+import { registerWorkflowTaskCollaborationHost } from "./system/workflows/tasks/WorkflowTaskCollaborationHost.js";
+import JobStore from "./system/workflows/engine/JobStore.js";
+import TriggerStateStore from "./system/workflows/engine/TriggerStateStore.js";
+import WorkflowTriggerService from "./system/workflows/engine/WorkflowTriggerService.js";
+import WorkflowRetentionService from "./system/workflows/engine/WorkflowRetentionService.js";
 import SystemLogMessageService from "./system/systemLogMessages/SystemLogMessageService.js";
 import Schema from "./system/schemas/Schema.js";
 import ContextService from "./system/contexts/ContextService.js";
@@ -85,12 +90,12 @@ export const bootstrapSystem = async (): Promise<void> => {
     roleSystemConfiguration();
     userDevicesLoggedInSystemConfiguration();
     userApiKeysSystemConfiguration();
-    nodeTypeMetaSystemConfiguration();
     filterSystemConfiguration();
     personaSystemConfiguration();
     versionSystemConfiguration();
     commentSystemConfiguration();
     notificationSystemConfiguration();
+    workflowTaskSystemConfiguration();
     assetSystemConfiguration();
     assetTypeSystemConfiguration();
 
@@ -131,15 +136,32 @@ export const bootstrapSystem = async (): Promise<void> => {
     // Timeline host — load configs (read), register permissions.
     await TimelineConfigService.getInstance().init();
     TimelineResolver.getInstance();
+    // Workflow configs — load (read), register permissions.
+    await WorkflowConfigService.getInstance().init();
+    WorkflowResolver.getInstance();
+    // Workflow engine: node registry, job collection (indexes), trigger
+    // subscription on the content-change bus. The RunnerHost itself is armed
+    // in index.ts next to CronService — non-server entry points must not
+    // execute jobs.
+    NodeTypeService.getInstance().init();
+    // Task fill-in forms collaborate through a HOSTED room (no registered
+    // Form behind the id) — the workflow registers its host here, the
+    // collaboration resolver stays feature-agnostic.
+    registerWorkflowTaskCollaborationHost();
+    await JobStore.getInstance().init();
+    await TriggerStateStore.getInstance().init();
+    WorkflowTriggerService.getInstance().init();
+    // Daily retention sweep: finished jobs + orphaned trigger states.
+    WorkflowRetentionService.getInstance().init();
 
     // Register system resolver context for expression resolution in Schema.build()
     Schema.setSystemResolverContext(() => ContextService.getInstance().getSystemResolverContext());
 
-    // workflow init
-    NodeTypeService.getInstance().init();
-    await WorkflowService.getInstance().init();
-    await JobService.getInstance().init();
     await MicroserviceService.getInstance().init();
+    // Service-provided workflow node types: one node type per microservice
+    // `node` endpoint. After the registry is loaded; installMicroservice
+    // re-runs this so new services need no restart.
+    NodeTypeService.getInstance().registerServiceNodeTypes();
 
     await TranslationService.getInstance().init();
     await FormService.getInstance().init();

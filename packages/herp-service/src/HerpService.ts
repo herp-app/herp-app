@@ -1,4 +1,4 @@
-import type { IMicroservice, IServiceInstallationData, IServiceTask } from "herp-types";
+import type { IMicroservice, IServiceInstallationData, IServiceNodeConfiguration, IServiceTask } from "herp-types";
 import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
@@ -7,10 +7,11 @@ import HerpServiceInstance from "./HerpServiceInstance.js";
 import * as Path from 'path';
 import { IncomingMessage, ServerResponse } from "http";
 import HerpServiceTask from "./HerpServiceTask.js";
+import HerpServiceNode from "./HerpServiceNode.js";
 import HerpServiceAddon from "./HerpServiceAddon.js";
 import HerpServiceUiAddon from "./HerpServiceUiAddon.js";
 
-export { HerpServiceConfiguration, HerpServiceInstance, HerpServiceUiAddon, HerpServiceAddon };
+export { HerpServiceConfiguration, HerpServiceInstance, HerpServiceUiAddon, HerpServiceAddon, HerpServiceNode };
 
 export interface IServiceConfiguration<C = {}> {
     connection: ConnectionDetails;
@@ -142,6 +143,15 @@ export default class HerpService<ServiceConfiguration = {}> {
 
     public task<Start, Status = Start, Done = Start, Abort = Start> (taskConfiguration: IServiceTask): HerpServiceTask<Start, Status, Done, Abort> {
         return this._service.task<Start, Status, Done, Abort>(taskConfiguration);
+    }
+
+    /** Declare a workflow node this service provides (see HerpServiceNode). */
+    public node<
+        TInputs = Record<string, unknown>,
+        TOutputs extends Record<string, unknown> = Record<string, unknown>,
+        TConfig = Record<string, unknown>,
+    >(nodeConfiguration: IServiceNodeConfiguration): HerpServiceNode<TInputs, TOutputs, TConfig> {
+        return this._service.node<TInputs, TOutputs, TConfig>(nodeConfiguration);
     }
 
     public async addon(addon: HerpServiceAddon, options?: any) {

@@ -941,8 +941,8 @@ describe("SharedDocument Battle Proof Tests", () => {
             sharedDocument.leave(user1);
 
             // Letzter Aufruf sollte eine Presence-Liste OHNE user1 haben
-            const lastCall = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0];
-            const user1InPresence = lastCall.find((p: any) => p.user._hid === user1.cloneValues()._hid);
+            const lastCall = presenceCb2.mock.calls[presenceCb2.mock.calls.length - 1][0] as Array<{ user: { _hid: unknown } }>;
+            const user1InPresence = lastCall.find((p) => p.user._hid === user1.cloneValues()._hid);
             expect(user1InPresence).toBeUndefined();
         });
 
@@ -1274,7 +1274,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             // REGRESSION: User 3 (Vollzugriff) muss die name-Operation sehen,
             // auch wenn User 2 (kein name-Leserecht) vorher verarbeitet wurde
             expect(onChange3).toHaveBeenCalledTimes(1);
-            const user3Patch = onChange3.mock.calls[0][0];
+            const user3Patch = onChange3.mock.calls[0][0] as { operations: unknown[] };
             expect(user3Patch.operations).toContainEqual(
                 { op: "replace", path: "/name", value: "Alice" }
             );
@@ -1685,7 +1685,7 @@ describe("SharedDocument Battle Proof Tests", () => {
             // User 1 (Vollzugriff) muss BEIDE Operations sehen
             expect(onChange1).toHaveBeenCalledTimes(1);
             if (onChange1.mock.calls.length > 0) {
-                const user1Patch = onChange1.mock.calls[0][0];
+                const user1Patch = onChange1.mock.calls[0][0] as { operations: unknown[] };
                 expect(user1Patch.operations).toEqual(
                     expect.arrayContaining([
                         expect.objectContaining({ path: "/name", value: "Alice" }),
@@ -1697,8 +1697,8 @@ describe("SharedDocument Battle Proof Tests", () => {
             // User 2 (kein name) sollte nur /quantity sehen
             expect(onChange2).toHaveBeenCalledTimes(1);
             if (onChange2.mock.calls.length > 0) {
-                const user2Patch = onChange2.mock.calls[0][0];
-                const nameOp = user2Patch.operations.find((op: any) => op.path === "/name");
+                const user2Patch = onChange2.mock.calls[0][0] as { operations: Array<{ path?: string }> };
+                const nameOp = user2Patch.operations.find((op) => op.path === "/name");
                 expect(nameOp).toBeUndefined();
             }
         });

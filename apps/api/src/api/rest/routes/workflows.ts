@@ -1,95 +1,384 @@
-import type { FastifyInstance } from 'fastify';
-import WorkflowResolver from '../../../resolvers/WorkflowResolver.js';
-import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';
+import type { FastifyInstance } from "fastify";
+import type { IWorkflow } from "../../../system/workflows/Workflow.js";
+import type { JobStatus } from "../../../system/workflows/engine/types.js";
+import type { WorkflowTaskStatus } from "../../../system/workflows/tasks/WorkflowTaskService.js";
+import WorkflowResolver from "../../../resolvers/WorkflowResolver.js";
+import WorkflowTaskResolver from "../../../resolvers/WorkflowTaskResolver.js";
 
+/**
+ * Workflow configuration CRUD on /api/workflows (gated by Workflow
+ * permissions, persisted via migration). Job/trigger endpoints belong to the
+ * workflow engine and are not part of this route.
+ */
 export function routeWorkflows(fastify: FastifyInstance) {
-    fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
-        method: 'GET',
-        url: '/api/workflows',
+
+    fastify.route<{ Querystring: { filter?: string } }>({
+        method: "GET",
+        url: "/api/workflows",
         schema: {
-            description: 'Get a list of all workflows',
-            tags: ['workflows'],
+            description: "List workflow configurations, filterable via the generic herp filter",
+            tags: ["workflows"],
             response: 200,
-            security: [
-                {
-                    Authorization: [],
-                },
-            ],
+            security: [{ "Authorization": [] }],
             querystring: {
-                type: 'object',
-                properties: {
-                    limit: { type: "number" },
-                    skip: { type: "number" },
-                    sort: { type: "string" },
-                    filter: { type: "string" },
-                },
-                additionalProperties: false
+                type: "object",
+                properties: { filter: { type: "string" } },
+                additionalProperties: false,
             },
         },
         handler: async function (request, reply) {
-            const queryParams = buildQueryParameters({
-                limit: request.query.limit,
-                skip: request.query.skip,
-                sort: request.query.sort,
-                filter: request.query.filter,
-            });
-            const workflows = await WorkflowResolver.getInstance().getWorkflows({
-                user: request.User,
-                ...queryParams,   
-            });
-            reply.status(200).send({
-                data: workflows.data,
-                length: workflows.length,
-                limit: queryParams.limit,
-                skip: queryParams.skip,
-            });
+            const filter = request.query.filter ? JSON.parse(request.query.filter) : undefined;
+            const data = await WorkflowResolver.getInstance().getWorkflows(request.User, filter);
+            reply.status(200).send(data);
         },
     });
 
-    fastify.route<{Params: { id: string; }}>({
-        method: 'GET',
-        url: '/api/workflows/:id',
-        schema: {
-            description: 'Get a workflow by id',
-            tags: ['workflows'],
-            response: 200,
-            security: [
-                {
-                  "Authorization": []
-                }
-            ],
-            params: {
-                type: 'object',
-                properties: {
-                    id: { type: "string"}
-                },
-                additionalProperties: false
-            },
-        },
-        handler: async function (request, reply) {
-            const workflow = await WorkflowResolver.getInstance().getWorkflowById(request.params.id, request.User);
-            reply.status(200).send(workflow);
-        }
-    });
-
+    // ── Designer support (static routes before /:id) ───────────────────
 
     fastify.route({
-        method: 'GET',
-        url: '/api/workflows/schema',
+        method: "GET",
+        url: "/api/workflows/nodeTypes",
         schema: {
-            tags: ['workflows'],
-            description: 'Get workflow schema',
+            description: "List the registered workflow node types (designer palette)",
+            tags: ["workflows"],
             response: 200,
-            security: [
-                {
-                  "Authorization": []
-                }
-              ]
+            security: [{ "Authorization": [] }],
         },
         handler: async function (request, reply) {
-            const workflowSchema = await WorkflowResolver.getInstance().getWorkflowSchema(request.User);
-            reply.status(200).send(workflowSchema);
-        }
+            const data = await WorkflowResolver.getInstance().getNodeTypes(request.User);
+            reply.status(200).send(data);
+        },
     });
-    
+
+    // ── User task inbox (static routes before /:id) ────────────────────
+    // Self-scoped in WorkflowTaskResolver (assigneeRole ∈ caller's roles);
+    // no global permission gates the inbox.
+
+    fastify.route<{ Querystring: { status?: WorkflowTaskStatus } }>({
+        method: "GET",
+        url: "/api/workflows/tasks",
+        schema: {
+            description: "List the caller's workflow task inbox (assigned via roles, default open)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            querystring: {
+                type: "object",
+                properties: { status: { type: "string", enum: ["open", "done", "cancelled"] } },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowTaskResolver.getInstance().getMyTasks({
+                user: request.User,
+                status: request.query.status,
+            });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { taskId: string } }>({
+        method: "GET",
+        url: "/api/workflows/tasks/:taskId",
+        schema: {
+            description: "Get a workflow task by id (assignees only)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowTaskResolver.getInstance().getTaskById({ user: request.User, id: request.params.taskId });
+            if (!data) return reply.status(404).send({ error: `Task ${request.params.taskId} not found` });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { taskId: string }, Body: { values: Record<string, unknown>, button?: string } }>({
+        method: "POST",
+        url: "/api/workflows/tasks/:taskId/submit",
+        schema: {
+            description: "Submit a workflow task's form values and wake the waiting job",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { taskId: { type: "string" } }, additionalProperties: false },
+            body: {
+                type: "object",
+                properties: {
+                    values: { type: "object", additionalProperties: true },
+                    button: { type: "string" },
+                },
+                required: ["values"],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await WorkflowTaskResolver.getInstance().submitTask({
+                user: request.User,
+                id: request.params.taskId,
+                values: request.body.values,
+                button: request.body.button,
+            });
+            reply.status(200).send(result);
+        },
+    });
+
+    // ── Job administration (static routes before /:id) ─────────────────
+
+    fastify.route<{ Querystring: { workflowHid?: string; status?: string; limit?: number } }>({
+        method: "GET",
+        url: "/api/workflows/jobs",
+        schema: {
+            description: "List workflow jobs (newest first)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            querystring: {
+                type: "object",
+                properties: {
+                    workflowHid: { type: "string" },
+                    status: { type: "string", enum: ["pending", "running", "suspended", "compensating", "done", "failed", "cancelled", "compensated"] },
+                    limit: { type: "integer", minimum: 1, maximum: 200 },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const { workflowHid, status, limit } = request.query;
+            const data = await WorkflowResolver.getInstance().getJobs(
+                request.User,
+                { workflowHid, status: status as JobStatus | undefined },
+                limit,
+            );
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { jobId: string } }>({
+        method: "GET",
+        url: "/api/workflows/jobs/:jobId",
+        schema: {
+            description: "Get a workflow job by id (full trace)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { jobId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getJobById(request.User, request.params.jobId);
+            if (!data) return reply.status(404).send({ error: `Job ${request.params.jobId} not found` });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { jobId: string } }>({
+        method: "POST",
+        url: "/api/workflows/jobs/:jobId/cancel",
+        schema: {
+            description: "Cancel a workflow job (running jobs stop between nodes)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { jobId: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().cancelJob(request.User, request.params.jobId);
+            reply.status(200).send(data);
+        },
+    });
+
+    // Generic resume channel (external callbacks, Phase 5). Authenticated
+    // route; the correlation token is the actual gate — `resumed: false`
+    // covers both "unknown/not suspended" and "wrong token" without leaking
+    // which one it was.
+    fastify.route<{ Params: { jobId: string }, Body: { token: string; payload?: Record<string, unknown> } }>({
+        method: "POST",
+        url: "/api/workflows/jobs/:jobId/resume",
+        schema: {
+            description: "Resume a suspended workflow job with its correlation token",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { jobId: { type: "string" } }, additionalProperties: false },
+            body: {
+                type: "object",
+                properties: {
+                    token: { type: "string" },
+                    payload: { type: "object", additionalProperties: true },
+                },
+                required: ["token"],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await WorkflowResolver.getInstance().resumeJob(request.User, request.params.jobId, {
+                token: request.body.token,
+                payload: request.body.payload,
+            });
+            reply.status(200).send(result);
+        },
+    });
+
+    // Config schema for the create/edit form (static route before :id).
+    fastify.route({
+        method: "GET",
+        url: "/api/workflows/schema",
+        schema: {
+            description: "Get the workflow configuration schema",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getWorkflowSchema(request.User);
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: "GET",
+        url: "/api/workflows/:id",
+        schema: {
+            description: "Get a workflow configuration by id",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getWorkflowById(request.User, request.params.id);
+            if (!data) return reply.status(404).send({ error: `Workflow ${request.params.id} not found` });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route({
+        method: "POST",
+        url: "/api/workflows",
+        schema: {
+            description: "Create a workflow configuration",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().createWorkflow(
+                { ...(request.body as IWorkflow), type: "workflow" },
+                request.User,
+                "rest-api",
+            );
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: "PUT",
+        url: "/api/workflows/:id",
+        schema: {
+            description: "Update a workflow configuration",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().updateWorkflow(
+                request.params.id,
+                request.body as Partial<IWorkflow>,
+                request.User,
+                "rest-api",
+            );
+            reply.status(200).send(data);
+        },
+    });
+
+    // Manual trigger: start a job through the workflow's manual trigger
+    // node. Gated by the per-workflow execute permission, not the config
+    // permissions.
+    fastify.route<{ Params: { id: string }, Body: { data?: Record<string, unknown>; trigger?: string; source?: "manual" | "menu"; contentId?: string } | null }>({
+        method: "POST",
+        url: "/api/workflows/:id/trigger",
+        schema: {
+            description: "Start a workflow via an external trigger (manual REST call or menu action button)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
+            body: {
+                type: ["object", "null"],
+                properties: {
+                    data: { type: "object", additionalProperties: true },
+                    // Selects one of several trigger nodes of the source's
+                    // type by its configured key; omissible with exactly one.
+                    trigger: { type: "string" },
+                    // Trigger source; default "manual". "menu" additionally
+                    // accepts the open record and enforces the entity gate.
+                    source: { type: "string", enum: ["manual", "menu"] },
+                    contentId: { type: "string" },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const result = await WorkflowResolver.getInstance().triggerWorkflow(
+                request.params.id,
+                request.body?.data,
+                request.User,
+                request.tenant,
+                request.body?.trigger,
+                { source: request.body?.source, contentId: request.body?.contentId },
+            );
+            reply.status(200).send(result);
+        },
+    });
+
+    // Trigger metadata a button needs BEFORE firing (existence, entity
+    // gate, disabled flag). Same execute-permission gate as the trigger.
+    fastify.route<{ Params: { id: string }, Querystring: { source?: "manual" | "menu"; trigger?: string; contentId?: string } }>({
+        method: "GET",
+        url: "/api/workflows/:id/trigger-info",
+        schema: {
+            description: "Metadata of an external trigger (entity gate, disabled flag, once-per-record state)",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
+            querystring: {
+                type: "object",
+                properties: {
+                    source: { type: "string", enum: ["manual", "menu"] },
+                    trigger: { type: "string" },
+                    // Record of the button's context — answers `alreadyRan`
+                    // for once-per-record triggers.
+                    contentId: { type: "string" },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const data = await WorkflowResolver.getInstance().getTriggerInfo(request.params.id, request.User, {
+                source: request.query.source ?? "menu",
+                trigger: request.query.trigger,
+                contentId: request.query.contentId,
+            });
+            reply.status(200).send(data);
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: "DELETE",
+        url: "/api/workflows/:id",
+        schema: {
+            description: "Delete a workflow configuration",
+            tags: ["workflows"],
+            response: 200,
+            security: [{ "Authorization": [] }],
+            params: { type: "object", properties: { id: { type: "string" } }, additionalProperties: false },
+        },
+        handler: async function (request, reply) {
+            await WorkflowResolver.getInstance().deleteWorkflow(request.params.id, request.User, "rest-api");
+            reply.status(200).send({ deleted: true });
+        },
+    });
 }

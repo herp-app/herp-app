@@ -29,11 +29,11 @@
         "path": "configurations"
     },
     "app": {
-        "workflow": {
-            "defaultUser": ""
-        },
         "notifications": {
             "retentionDays": 7
+        },
+        "workflows": {
+            "jobRetentionDays": 30
         }
     },
     "blobs": {

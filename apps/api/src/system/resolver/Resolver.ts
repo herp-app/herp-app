@@ -14,21 +14,18 @@ import type { IBundle } from "../bundles/Bundle.js";
 import type Field from "../fields/Field.js";
 import type { IField } from "../fields/Field.js";
 import type FieldSchema from "../fields/fields/FieldSchema.js";
-import type NodeTypeMeta from "../workflows/nodes/nodeTypes/NodeTypeMeta.js";
-import type { INodeTypeMeta } from "../workflows/nodes/nodeTypes/NodeTypeMeta.js";
-import type NodeTypeMetaSchema from "../workflows/nodes/nodeTypes/NodeTypeMetaSchema.js";
 import type Layout from "../layout/Layout.js";
 import type { ILayout } from "../layout/Layout.js";
 import type LayoutSchema from "../layout/LayoutSchema.js";
 import type LayoutEmbedded from "../layout/embedded/LayoutEmbedded.js";
 import type LayoutEmbeddedSchema from "../layout/embedded/LayoutEmbeddedSchema.js";
 import type { ILayoutEmbedded } from "../layout/embedded/LayoutEmbedded.js";
-import type Workflow from "../workflows/Workflow.js";
-import type WorkflowSchema from "../workflows/WorkflowSchemas.js";
-import type { IWorkflow } from "../workflows/Workflow.js";
 import type View from "../views/View.js";
 import type ViewSchema from "../views/ViewSchema.js";
 import type { IView } from "../views/View.js";
+import type Workflow from "../workflows/Workflow.js";
+import type WorkflowSchema from "../workflows/WorkflowSchema.js";
+import type { IWorkflow } from "../workflows/Workflow.js";
 import type Menu from "../menu/Menu.js";
 import type MenuSchema from "../menu/MenuSchema.js";
 import type { IMenu } from "../menu/Menu.js";
@@ -66,7 +63,6 @@ export interface ResolverOutputs {
     "Field": { value: Field; schema: FieldSchema; obj: IField; };
     "FieldWidgetType": { value: FieldWidgetType; schema: FieldWidgetTypeSchema; obj: IFieldWidgetType; };
     "FieldWidget": { value: FieldWidget; schema: FieldWidgetSchema; obj: IFieldWidget; };
-    "NodeTypeMeta": { value: NodeTypeMeta; schema: NodeTypeMetaSchema; obj: INodeTypeMeta; };
     "Layout": { value: Layout; schema: LayoutSchema; obj: ILayout; };
     "LayoutEmbedded": { value: LayoutEmbedded; schema: LayoutEmbeddedSchema; obj: ILayoutEmbedded; };
     "Form": { value: Form; schema: FormSchema; obj: IForm; };
@@ -331,12 +327,6 @@ class ResolverImpl {
                 if (!b) throw new Error(`Resolver: bundle ${id} could not be resolved`);
                 return b;
             }
-            case "nodetypemeta": {
-                const NodeTypeMetaService = await import("../workflows/nodes/nodeTypes/NodeTypeService.js");
-                const n = NodeTypeMetaService.default.getInstance().getNodeTypeMetaById(id);
-                if (!n) throw new Error(`Resolver: nodeTypeMeta ${id} could not be resolved`);
-                return n;
-            }
             case "layout": {
                 const LayoutService = await import("../layout/LayoutService.js");
                 const l = LayoutService.default.getInstance().getLayoutById(id);
@@ -368,8 +358,8 @@ class ResolverImpl {
                 return v;
             }
             case "workflow": {
-                const WorkflowService = await import("../workflows/WorkflowService.js");
-                const w = WorkflowService.default.getInstance().getWorkflow(id);
+                const WorkflowConfigService = await import("../workflows/WorkflowConfigService.js");
+                const w = WorkflowConfigService.default.getInstance().getWorkflowById(id);
                 if (!w) throw new Error(`Resolver: workflow ${id} could not be resolved`);
                 return w;
             }

@@ -14,7 +14,7 @@ type Props = {
 };
 
 const FilterConditionRow = memo(function FilterConditionRow({condition, dragHandleProps}: Props) {
-    const {dispatch, schema, allowDataInput, dataInputScope} = useFilterWidgetContext();
+    const {dispatch, schema, allowDataInput, dataInputScope, freeSoloFields} = useFilterWidgetContext();
 
     const operators = useMemo(
         () => condition.fieldPath ? schema.getOperatorsForField(condition.fieldPath) : [],
@@ -26,16 +26,30 @@ const FilterConditionRow = memo(function FilterConditionRow({condition, dragHand
         [condition.fieldPath, condition.operator, schema]
     );
 
-    const selectedFieldOption = useMemo(
-        () => condition.fieldPath ? schema.fieldOptions.find(f => f.path === condition.fieldPath) ?? null : null,
-        [condition.fieldPath, schema]
-    );
+    // freeSolo: paths outside the schema's options stay visible as their raw
+    // string value instead of collapsing to an empty input.
+    const selectedFieldOption = useMemo<FieldOption | string | null>(() => {
+        if (!condition.fieldPath) return null;
+        const option = schema.fieldOptions.find(f => f.path === condition.fieldPath);
+        if (option) return option;
+        return freeSoloFields ? condition.fieldPath : null;
+    }, [condition.fieldPath, schema, freeSoloFields]);
 
-    const handleFieldChange = useCallback((_: unknown, option: FieldOption | null) => {
-        if (option) {
-            dispatch({type: "SET_FIELD", conditionId: condition.id, fieldPath: option.path});
+    const handleFieldChange = useCallback((_: unknown, option: FieldOption | string | null) => {
+        let fieldPath = typeof option === "string" ? option.trim() : option?.path;
+        if (typeof option === "string" && fieldPath) {
+            // freeSolo + autoSelect re-commits the visible INPUT TEXT on blur
+            // — that is the option's LABEL, which may differ from its stored
+            // path (e.g. "count(nodes.n4.items)" labels a `{{…}}` computed
+            // key). Map label matches back to the option's real path so the
+            // blur commit never overwrites a picked option with its label.
+            const match = schema.fieldOptions.find(f => f.path === fieldPath || f.label === fieldPath);
+            if (match) fieldPath = match.path;
         }
-    }, [dispatch, condition.id]);
+        if (fieldPath) {
+            dispatch({type: "SET_FIELD", conditionId: condition.id, fieldPath});
+        }
+    }, [dispatch, condition.id, schema]);
 
     const handleOperatorChange = useCallback((e: { target: { value: string } }) => {
         dispatch({type: "SET_OPERATOR", conditionId: condition.id, operator: e.target.value});
@@ -60,10 +74,15 @@ const FilterConditionRow = memo(function FilterConditionRow({condition, dragHand
                 sx={{minWidth: 200, flex: 1}}
                 options={schema.fieldOptions}
                 groupBy={(option) => option.group}
-                getOptionLabel={(option) => option.label}
+                getOptionLabel={(option) => typeof option === "string" ? option : option.label}
                 value={selectedFieldOption}
                 onChange={handleFieldChange}
-                isOptionEqualToValue={(option, value) => option.path === value.path}
+                // freeSolo: arbitrary typed paths are committed on blur/Enter
+                // (autoSelect), not only picked options.
+                freeSolo={freeSoloFields}
+                autoSelect={freeSoloFields}
+                isOptionEqualToValue={(option, value) =>
+                    option.path === (typeof value === "string" ? value : value.path)}
                 renderInput={(params) => (
                     <TextField
                         {...params}

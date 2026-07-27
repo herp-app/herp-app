@@ -54,6 +54,15 @@ const FALLBACK_VALUE_DEF: PillParamDef = {
     placeholder: 'value',
     width: 12,
 };
+const TRANSFORM_DEF: PillParamDef = {
+    key: 'transform',
+    type: 'select',
+    tooltip: 'Transform applied to the resolved value',
+    options: [
+        { label: 'Value', value: '' },
+        { label: 'Count', value: 'count' },
+    ],
+};
 
 function convertDataElement(
     domNode: HTMLSpanElement,
@@ -61,8 +70,9 @@ function convertDataElement(
     const contextKey = domNode.getAttribute('data-lexical-data-contextKey');
     const path = domNode.getAttribute('data-lexical-data-path');
     const fallback = domNode.getAttribute('data-lexical-data-fallback');
+    const transform = domNode.getAttribute('data-lexical-data-transform') ?? '';
     if (contextKey && path && fallback) {
-        const node = $createDataNode(contextKey, path, fallback);
+        const node = $createDataNode(contextKey, path, fallback, transform);
         return {node};
     }
     return null;
@@ -73,6 +83,8 @@ export type SerializedDataNode = Spread<
     contextKey: string;
     path: string;
     fallback: string;
+    /** Value transform ('' = none, 'count' — see herp-expressions). */
+    transform?: string;
     type: 'data';
   },
   SerializedLexicalNode
@@ -82,13 +94,14 @@ export class DataNode extends DecoratorNode<JSX.Element> {
     __contextKey: string;
     __path: string;
     __fallback: string;
+    __transform: string;
 
     static getType(): string {
         return 'data';
     }
 
     static clone(node: DataNode): DataNode {
-        return new DataNode(node.__contextKey, node.__path, node.__fallback, node.__key);
+        return new DataNode(node.__contextKey, node.__path, node.__fallback, node.__transform, node.__key);
     }
 
     afterCloneFrom(prevNode: this): void {
@@ -96,10 +109,11 @@ export class DataNode extends DecoratorNode<JSX.Element> {
         this.__contextKey = prevNode.__contextKey;
         this.__path = prevNode.__path;
         this.__fallback = prevNode.__fallback;
+        this.__transform = prevNode.__transform;
     }
 
     static importJSON(serializedNode: SerializedDataNode): DataNode {
-        return $createDataNode(serializedNode.contextKey, serializedNode.path, serializedNode.fallback);
+        return $createDataNode(serializedNode.contextKey, serializedNode.path, serializedNode.fallback, serializedNode.transform ?? '');
     }
 
     updateFromJSON(serializedNode: SerializedDataNode): this {
@@ -112,6 +126,7 @@ export class DataNode extends DecoratorNode<JSX.Element> {
             contextKey: this.getContextKey(),
             path: this.getPath(),
             fallback: this.getError(),
+            ...(this.__transform ? { transform: this.__transform } : {}),
             type: 'data',
         };
     }
@@ -135,14 +150,16 @@ export class DataNode extends DecoratorNode<JSX.Element> {
     element.setAttribute('data-lexical-data-contextKey', this.__contextKey);
     element.setAttribute('data-lexical-data-path', this.__path);
     element.setAttribute('data-lexical-data-fallback', this.__fallback);
+    if (this.__transform) element.setAttribute('data-lexical-data-transform', this.__transform);
     return {element};
   }
 
-  constructor(contextKey: string, path: string, fallback: string , key?: NodeKey) {
+  constructor(contextKey: string, path: string, fallback: string, transform: string = '', key?: NodeKey) {
     super(key);
     this.__contextKey = contextKey;
     this.__path = path;
     this.__fallback = fallback;
+    this.__transform = transform;
   }
 
   getContextKey(): string {
@@ -159,17 +176,18 @@ export class DataNode extends DecoratorNode<JSX.Element> {
     const nodeKey = this.getKey();
     const contextKey = this.getContextKey();
     const path = this.getPath();
+    const transform = this.__transform;
     const { mode, value } = parseFallback(this.__fallback);
     // For modes without a value the inline text input is irrelevant; drop it
     // from the param defs so the pill renders compactly.
     const paramDefs: PillParamDef[] = (mode === 'debug' || mode === 'empty')
-        ? [FALLBACK_MODE_DEF]
-        : [FALLBACK_MODE_DEF, FALLBACK_VALUE_DEF];
-    const params: PillParams = { mode, value };
+        ? [FALLBACK_MODE_DEF, TRANSFORM_DEF]
+        : [FALLBACK_MODE_DEF, FALLBACK_VALUE_DEF, TRANSFORM_DEF];
+    const params: PillParams = { mode, value, transform };
     return (
       <PillComponent
         expressionType="context"
-        label={`${contextKey}:${path}`}
+        label={transform === 'count' ? `count(${contextKey}:${path})` : `${contextKey}:${path}`}
         paramDefs={paramDefs}
         params={params}
         collapsible
@@ -181,6 +199,7 @@ export class DataNode extends DecoratorNode<JSX.Element> {
             const nextValue = String(next.value ?? '');
             const writable = node.getWritable();
             writable.__fallback = buildFallback(nextMode, nextValue, contextKey, path);
+            writable.__transform = String(next.transform ?? '');
           });
         }}
       />
@@ -197,8 +216,8 @@ export class DataNode extends DecoratorNode<JSX.Element> {
 
 }
 
-export function $createDataNode(contextKey: string, path: string, fallback: string): DataNode {
-  return $applyNodeReplacement(new DataNode(contextKey, path, fallback));
+export function $createDataNode(contextKey: string, path: string, fallback: string, transform: string = ''): DataNode {
+  return $applyNodeReplacement(new DataNode(contextKey, path, fallback, transform));
 }
 
 export function $isDataNode(

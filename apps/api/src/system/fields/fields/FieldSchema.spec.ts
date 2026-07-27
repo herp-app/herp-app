@@ -250,4 +250,19 @@ describe("FieldSchema Tests", () => {
         expect(valid).toBe("oldSchema");
     });
 
+    it("stays a strict field-definition map — resource-set shapes (form blobs) are rejected", async () => {
+        // Blob-shaped values (e.g. the workflow user-form { fields, form,
+        // widgets }) are NOT this field's business: features storing blobs
+        // own their validation (WorkflowUserFormSchema) and store them in
+        // dumb-object fields, never through the generic schema field.
+        const field = new FieldSchema(fieldConfiguration);
+        expect(() => {
+            field.validate({ validationMode: ValidationMode.create }, {
+                fields: [{ _hid: "Field.x", type: "field", fieldType: "number", name: "quantity", label: "Q" }],
+                form: { _hid: "Form.x", type: "form", name: "f", label: "F" },
+                widgets: [],
+            });
+        }).toThrow();
+    });
+
 });

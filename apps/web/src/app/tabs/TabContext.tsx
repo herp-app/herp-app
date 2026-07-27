@@ -116,7 +116,8 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
 
                 const newTab = createTab(action, panel.id, getActiveTab(draft));
                 draft.tabs.push(newTab);
-                panel.activeTabId = newTab.id;
+                // focus:false = background tab — it appears in the bar only.
+                if (action.focus !== false) panel.activeTabId = newTab.id;
                 break;
             }
 
@@ -127,8 +128,10 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                     if (!otherPanel) break;
                     const newTab = createTab(action, otherPanel.id, sourceTab);
                     draft.tabs.push(newTab);
-                    otherPanel.activeTabId = newTab.id;
-                    draft.activePanelId = otherPanel.id;
+                    if (action.focus !== false) {
+                        otherPanel.activeTabId = newTab.id;
+                        draft.activePanelId = otherPanel.id;
+                    }
                 } else {
                     const newPanelId = crypto.randomUUID();
                     const newTab = createTab(action, newPanelId, sourceTab);
@@ -138,12 +141,14 @@ const reducer = (state: ITabState, action: TabAction): ITabState => {
                         panel.size = 50;
                     }
 
+                    // A fresh panel always shows its only tab; focus governs
+                    // whether the user's active panel switches over to it.
                     draft.panels.push({
                         id: newPanelId,
                         activeTabId: newTab.id,
                         size: 50,
                     });
-                    draft.activePanelId = newPanelId;
+                    if (action.focus !== false) draft.activePanelId = newPanelId;
                 }
                 break;
             }
