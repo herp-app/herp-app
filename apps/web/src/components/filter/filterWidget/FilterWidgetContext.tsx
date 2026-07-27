@@ -11,6 +11,8 @@ interface FilterWidgetContextValue {
     /** Scopes the data-input pill picker for condition values (e.g. limit to
      *  contentId / contentValues / formValues context keys). */
     dataInputScope?: IDataInputScope;
+    /** Field side accepts arbitrary typed paths (freeSolo autocomplete). */
+    freeSoloFields: boolean;
 }
 
 const FilterWidgetContext = createContext<FilterWidgetContextValue | null>(null);

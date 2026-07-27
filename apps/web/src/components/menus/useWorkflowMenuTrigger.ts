@@ -1,0 +1,166 @@
+import type { IMenu, IValues, IWorkflowJobWire } from "herp-types";
+import React from "react";
+import Axios from "axios";
+import { useQueryClient } from "@tanstack/react-query";
+import Config from "../../Config";
+import useConfiguration from "../../utils/useConfiguration";
+import useDataContextResolver from "../../app/dataContext/useDataContextResolver";
+import { useSharedDocument } from "../../utils/useSharedDocument";
+import { getHid } from "../../utils/helper";
+import { useT } from "../translation/Translation";
+import { gateLabel, gateSatisfied, type IWorkflowTriggerGate } from "./workflowActionGate";
+
+interface ITriggerInfo {
+    disabled: boolean;
+    gate?: IWorkflowTriggerGate;
+    /** Once-per-record trigger: it already ran for the passed record. */
+    alreadyRan?: boolean;
+}
+
+const ACTIVE_STATUSES = ["pending", "running", "suspended", "compensating"];
+
+type RunState =
+    | { kind: "idle" }
+    | { kind: "starting" }
+    | { kind: "watching"; jobId: string }
+    | { kind: "finished"; status: string; error?: string };
+
+export type WorkflowMenuTriggerStatus = "idle" | "starting" | "running" | "suspended" | "done" | "failed" | "dropped";
+
+export interface WorkflowMenuTriggerState {
+    /** The menu carries a workflow arm at all. */
+    isWorkflowAction: boolean;
+    /** false = the caller lacks the execute permission — hide the entry. */
+    visible: boolean;
+    /** Locked: no info yet, gate unmet, workflow disabled, or a run active. */
+    disabled: boolean;
+    /** A run is active (starting/running/suspended) — keep the entry locked. */
+    running: boolean;
+    status: WorkflowMenuTriggerStatus;
+    error?: string;
+    /** One-line explanation of the disabled state / current run ("" = none). */
+    tooltip: string;
+    start: () => void;
+}
+
+/**
+ * Shared logic of every menu placement that can fire a workflow trigger
+ * (toolbar button, kanban card menu, table row action, markdown link):
+ * resolves the record from the surrounding data context (or the explicitly
+ * passed row/card record), loads the trigger metadata (execute-gated),
+ * checks the entity gate, starts the job and mirrors its live status from
+ * `/workflowJob/<id>`. Inert for menus without a workflow arm.
+ */
+export default function useWorkflowMenuTrigger(menu: IMenu | undefined, recordHid?: string): WorkflowMenuTriggerState {
+    const t = useT();
+    const workflowAction = menu?.action?.workflow;
+    // The reference may arrive populated (object) or raw (hid string).
+    const workflowHid = getHid(workflowAction?.workflow);
+    const triggerKey = typeof workflowAction?.trigger === "string" && workflowAction.trigger.trim().length > 0
+        ? workflowAction.trigger.trim()
+        : undefined;
+
+    // The acting record: an explicitly passed row/card record wins, else the
+    // record published into the surrounding data context (the navigation
+    // bridges the active tab's contentId to the root context, so forms,
+    // displays and markdown layout elements all resolve the same key).
+    const { resolved } = useDataContextResolver(
+        workflowHid ? ({ contentId: "{{context(contentId:contentId)}}" } as unknown as IValues) : undefined,
+    );
+    const rawContextId = typeof resolved?.contentId === "string" ? resolved.contentId : "";
+    const contextContentId = rawContextId && !rawContextId.includes("{{") ? rawContextId : undefined;
+    const contentId = recordHid ?? contextContentId;
+
+    // Trigger metadata (entity gate, disabled flag, once-per-record state),
+    // gated by the execute permission: 403 hides the entry — the user could
+    // never fire it. react-query caches per workflow+key+record, so a list
+    // rendering the same action on every row/card fires ONE request per
+    // record, not one per render.
+    const infoPath = workflowHid
+        ? `/workflows/${workflowHid}/trigger-info?source=menu`
+            + (triggerKey ? `&trigger=${encodeURIComponent(triggerKey)}` : "")
+            + (contentId ? `&contentId=${encodeURIComponent(contentId)}` : "")
+        : undefined;
+    const { data: info, error: infoError } = useConfiguration<ITriggerInfo>(infoPath, { retry: false });
+    const forbidden = (infoError as unknown as { response?: { status?: number } } | null)?.response?.status === 403;
+    const queryClient = useQueryClient();
+
+    const [run, setRun] = React.useState<RunState>({ kind: "idle" });
+
+    // Live status while a job is active; the terminal patch flips the state
+    // to `finished` and closes the socket again. The terminal status also
+    // refreshes the trigger metadata — a once-per-record trigger flips to
+    // "already ran" right after its first successful run.
+    const jobId = run.kind === "watching" ? run.jobId : undefined;
+    const { document: jobDoc } = useSharedDocument<IWorkflowJobWire>({
+        namespace: `/workflowJob/${jobId}`,
+        enabled: Boolean(jobId),
+    });
+    React.useEffect(() => {
+        if (!jobId || !jobDoc) return;
+        if (jobDoc._id !== jobId && jobDoc._hid !== jobId) return; // stale doc from a previous namespace
+        if (!ACTIVE_STATUSES.includes(jobDoc.status)) {
+            setRun({ kind: "finished", status: jobDoc.status, error: jobDoc.error });
+            if (infoPath) queryClient.invalidateQueries({ queryKey: [infoPath] });
+        }
+    }, [jobId, jobDoc, infoPath, queryClient]);
+
+    const start = React.useCallback(async () => {
+        if (!workflowHid) return;
+        setRun({ kind: "starting" });
+        try {
+            const response = await Axios.post<{ jobId?: string; dropped: boolean }>(
+                `${Config.backend_uri}/workflows/${workflowHid}/trigger`,
+                {
+                    source: "menu",
+                    ...(triggerKey ? { trigger: triggerKey } : {}),
+                    ...(contentId ? { contentId } : {}),
+                },
+            );
+            if (response.data.jobId) setRun({ kind: "watching", jobId: response.data.jobId });
+            else setRun({ kind: "finished", status: "dropped" });
+        } catch (error) {
+            const data = (error as { response?: { data?: { message?: string; error?: string } } }).response?.data;
+            setRun({ kind: "finished", status: "failed", error: data?.error ?? data?.message ?? String(error) });
+        }
+    }, [workflowHid, triggerKey, contentId]);
+
+    const gateOk = gateSatisfied(info?.gate, contentId);
+    const liveStatus = run.kind === "watching" && (jobDoc?._id === run.jobId || jobDoc?._hid === run.jobId)
+        ? jobDoc?.status
+        : undefined;
+    const running = run.kind === "starting" || run.kind === "watching";
+
+    let status: WorkflowMenuTriggerStatus = "idle";
+    let error: string | undefined;
+    if (run.kind === "starting") status = "starting";
+    else if (run.kind === "watching") status = liveStatus === "suspended" ? "suspended" : "running";
+    else if (run.kind === "finished") {
+        error = run.error;
+        status = run.status === "done" ? "done" : run.status === "dropped" ? "dropped" : "failed";
+    }
+
+    // Applies while idle AND after an own finished run (the invalidation
+    // refetched the info) — only an active run keeps its own status text.
+    const alreadyRan = info?.alreadyRan === true && !running;
+
+    let tooltip = "";
+    if (!gateOk && info) tooltip = `${t("Requires a record of")} ${gateLabel(info.gate)}`;
+    else if (alreadyRan) tooltip = t("Already executed for this record");
+    else if (status === "suspended") tooltip = t("Waiting for user input");
+    else if (status === "starting" || status === "running") tooltip = t("Running");
+    else if (status === "done") tooltip = t("Completed");
+    else if (status === "dropped") tooltip = t("Not started (concurrency policy)");
+    else if (status === "failed") tooltip = error ? `${t("Failed")}: ${error}` : t("Failed");
+
+    return {
+        isWorkflowAction: Boolean(workflowHid),
+        visible: Boolean(workflowHid) && !forbidden,
+        disabled: !info || info.disabled || !gateOk || running || alreadyRan,
+        running,
+        status,
+        error,
+        tooltip,
+        start,
+    };
+}

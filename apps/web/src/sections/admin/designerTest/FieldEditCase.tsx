@@ -75,7 +75,7 @@ function Inner({ selectedHid, onReset }: { selectedHid: string; onReset: () => v
     const api = useDesignerSave();
     const changes = useChanges();
     const saveRef = useRef<DesignerSaveRef | null>(null);
-    saveRef.current = { save: api.save, getChanges: api.getChanges };
+    saveRef.current = { save: api.save, getChanges: api.getChanges, getStoreState: api.getStoreState };
 
     return (
         <Box display="flex" flexDirection="column" gap={2} sx={{ mt: 2 }}>

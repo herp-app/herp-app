@@ -40,6 +40,8 @@ export interface StorageAdapter {
         fieldsToReturn?: any,
         populate?: Populate,
         store?: StorageTarget,
+        /** With a schema, virtual (backwards) fields resolve like list reads. */
+        schema?: SchemaBase,
     ): Promise<IValues>;
     findDocuments(collectionName: string, schema: SchemaBase, args?: FindDocumentsArgs): Promise<IValues[]>;
     countDocuments(collectionName: string, schema: SchemaBase, filterQuery?: Filter, store?: StorageTarget): Promise<number>;

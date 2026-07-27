@@ -7,9 +7,9 @@ import DefaultNamespace from "./namespaces/DefaultNamespace.js";
 import EventsNamespace from "./namespaces/EventsNamespace.js";
 import FormCollaborationNamespace from "./namespaces/FormCollaborationNamespace.js";
 import ContextsNamespace from "./namespaces/ContextNamespace.js";
-import WorkflowDesignerNamespace from "./namespaces/WorkflowDesignerNamespace.js";
 import SystemLogMessagesNamespace from "./namespaces/SystemLogMessagesNamespace.js";
 import NotificationsNamespace from "./namespaces/NotificationsNamespace.js";
+import WorkflowJobsNamespace from "./namespaces/WorkflowJobsNamespace.js";
 
 declare module 'socket.io' {
     interface Socket {
@@ -27,9 +27,9 @@ interface INamespaces {
     // context: ContextsNamespace;
     formCollaboration: FormCollaborationNamespace;
     contexts: ContextsNamespace;
-    workflowDesigner: WorkflowDesignerNamespace;
     systemLogMessages: SystemLogMessagesNamespace;
     notifications: NotificationsNamespace;
+    workflowJobs: WorkflowJobsNamespace;
 }
 
 /**
@@ -78,9 +78,9 @@ class SocketService {
             // context: new ContextsNamespace(this._io),
             formCollaboration: new FormCollaborationNamespace(this._io),
             contexts: new ContextsNamespace(this._io),
-            workflowDesigner: new WorkflowDesignerNamespace(this._io),
             systemLogMessages: new SystemLogMessagesNamespace(this._io),
             notifications: new NotificationsNamespace(this._io),
+            workflowJobs: new WorkflowJobsNamespace(this._io),
         };
     }
 

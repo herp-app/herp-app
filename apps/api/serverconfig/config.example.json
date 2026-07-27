@@ -16,9 +16,5 @@
     "configurationManagement": {
         "path": "configurations"
     },
-    "app": {
-        "workflow": {
-            "defaultUser": "add-userid-after-installation-here"
-        }
-    }
+    "app": {}
 }

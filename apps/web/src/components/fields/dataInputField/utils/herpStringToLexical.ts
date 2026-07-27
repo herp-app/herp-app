@@ -11,6 +11,7 @@ function expressionToLexicalNode(expr: Expression) {
                 contextKey: expr.contextKey,
                 path: expr.path,
                 fallback: expr.fallback,
+                ...(expr.transform ? { transform: expr.transform } : {}),
                 type: "data" as const,
                 version: 1,
             };

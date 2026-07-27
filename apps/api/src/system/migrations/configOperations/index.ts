@@ -11,4 +11,5 @@ export { ensureAssetType, removeAssetType, hasAssetTypeChanges } from './assetTy
 export { ensureView, removeView, hasViewChanges } from './viewOperations.js';
 export { ensureForm, removeForm, hasFormChanges } from './formOperations.js';
 export { ensureTimeline, removeTimeline, hasTimelineChanges } from './timelineOperations.js';
+export { ensureWorkflow, removeWorkflow, hasWorkflowChanges } from './workflowOperations.js';
 export type { ConfigOperationContext } from './types.js';

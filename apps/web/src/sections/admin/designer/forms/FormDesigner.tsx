@@ -1,9 +1,9 @@
 import type { IForm } from 'herp-types';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, type Ref } from 'react';
 import LoadingConfiguration from '../../../../ui/loadingIndicators/LoadingConfiguration';
 import useConfiguration from '../../../../utils/useConfiguration';
 import { useDataContextById } from '../../../../app/dataContext/DataContext';
-import { DesignerSave } from '../_shared/save/DesignerSave';
+import { DesignerSave, type DesignerSaveRef } from '../_shared/save/DesignerSave';
 import DesignerDebugPanel from '../_shared/save/DesignerDebugPanel';
 import type { SaveAction } from '../_shared/save/DesignerSaveModal';
 import { HistoryProvider } from '../_shared/history/HistoryProvider';
@@ -48,13 +48,21 @@ export interface FormDesignerProps {
     dryRun?: boolean;
     /** Subscribe to all DesignerSave change-set updates. */
     onChange?: (changes: DesignerChange[]) => void;
+    /** Imperative access to the session's DesignerSave (save / getChanges /
+     *  getStoreState). Embedded hosts (workflow inline form) use it to
+     *  serialize the session instead of persisting via REST. */
+    saveRef?: Ref<DesignerSaveRef>;
+    /** Hide the toolbar Save button + SaveModal (and the Cmd+S shortcut).
+     *  For embedded sessions whose host owns the apply/cancel lifecycle —
+     *  nothing may be persisted through the designer's own save UI. */
+    hideSave?: boolean;
     /** Post-save actions offered in the success step of the SaveModal.
      *  Filtered by each action's own `isAvailable(results)` before display. */
     saveActions?: SaveAction[];
 }
 
 export default function FormDesigner({
-    hid: hidProp, form: formProp, dryRun, onChange, saveActions,
+    hid: hidProp, form: formProp, dryRun, onChange, saveRef, hideSave, saveActions,
 }: FormDesignerProps) {
     const ctxId = useDataContextById<{ _hid: string; contentId: string }>('contentId')?.contentId;
     const hid = hidProp ?? ctxId;
@@ -64,10 +72,10 @@ export default function FormDesigner({
         // so the latter can forward field/widget writes into the store.
         // See DesignerSave.pushChange / .save() for the bridge logic.
         <FieldResolverProvider>
-            <DesignerSave dryRun={dryRun} onChange={onChange}>
+            <DesignerSave dryRun={dryRun} onChange={onChange} saveRef={saveRef}>
                 <HistoryProvider>
                     <SelectionProvider>
-                        <FormDesignerLoader hid={hid} formProp={formProp} saveActions={saveActions} />
+                        <FormDesignerLoader hid={hid} formProp={formProp} saveActions={saveActions} hideSave={hideSave} />
                     </SelectionProvider>
                 </HistoryProvider>
                 {import.meta.env.DEV && <DesignerDebugPanel />}
@@ -79,11 +87,12 @@ export default function FormDesigner({
 // ── Data loader ────────────────────────────────────────────────────
 
 function FormDesignerLoader({
-    hid, formProp, saveActions,
+    hid, formProp, saveActions, hideSave,
 }: {
     hid: string;
     formProp?: IForm;
     saveActions?: SaveAction[];
+    hideSave?: boolean;
 }) {
     const formQuery = useConfiguration<IForm>(formProp ? undefined : `/forms/${hid}`);
     const rawForm = formProp ?? formQuery.data;
@@ -122,7 +131,7 @@ function FormDesignerLoader({
 
     if (!normalized) return <LoadingConfiguration />;
     return <>
-        <FormDesignerInner form={normalized.value} saveActions={mergedActions} />
+        <FormDesignerInner form={normalized.value} saveActions={mergedActions} hideSave={hideSave} />
         {menuQuickCreateModal}
     </>;
 }

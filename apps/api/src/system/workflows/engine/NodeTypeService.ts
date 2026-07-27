@@ -1,0 +1,165 @@
+import type { INodeTypeDescriptor, INodeTypeMeta } from "./NodeType.js";
+import { WorkflowNodeType, WorkflowTriggerNodeType } from "./NodeType.js";
+import { ServiceNode } from "./nodes/ServiceNode.js";
+import MicroserviceService from "../../microservices/MicroserviceService.js";
+import { consoleError } from "../../utils/helper.js";
+import { DebugNode } from "./nodes/DebugNode.js";
+import { DelayNode } from "./nodes/DelayNode.js";
+import { ValueNode } from "./nodes/ValueNode.js";
+import { VariablesNode } from "./nodes/VariablesNode.js";
+import { LogMessageNode } from "./nodes/LogMessageNode.js";
+import { FetchNode } from "./nodes/FetchNode.js";
+import { FetchListNode } from "./nodes/FetchListNode.js";
+import { CreateContentNode } from "./nodes/CreateContentNode.js";
+import { UpdateContentNode } from "./nodes/UpdateContentNode.js";
+import { DeleteContentNode } from "./nodes/DeleteContentNode.js";
+import { NotifyNode } from "./nodes/NotifyNode.js";
+import { NavigateUserNode } from "./nodes/NavigateUserNode.js";
+import { EndWorkflowNode } from "./nodes/EndWorkflowNode.js";
+import { ShowMessageNode } from "./nodes/ShowMessageNode.js";
+import { SearchContentNode } from "./nodes/SearchContentNode.js";
+import { CommentNode } from "./nodes/CommentNode.js";
+import { AskUserInputNode } from "./nodes/AskUserInputNode.js";
+import { IfNode } from "./nodes/IfNode.js";
+import { SwitchNode } from "./nodes/SwitchNode.js";
+import { ForEachNode } from "./nodes/ForEachNode.js";
+import { WhileNode } from "./nodes/WhileNode.js";
+import { ContentEventTrigger } from "./nodes/ContentEventTrigger.js";
+import { ManualTrigger } from "./nodes/ManualTrigger.js";
+import { MenuTrigger } from "./nodes/MenuTrigger.js";
+import { CronTrigger } from "./nodes/CronTrigger.js";
+import { ScheduledQueryTrigger } from "./nodes/ScheduledQueryTrigger.js";
+
+/**
+ * Registry of executable node types. Core types register here at init;
+ * services deliver additional descriptors at install time (Phase 5) through
+ * the same register() call.
+ */
+class NodeTypeService {
+    private static instance: NodeTypeService;
+
+    private _nodeTypes: Map<string, WorkflowNodeType> = new Map();
+
+    public static getInstance(): NodeTypeService {
+        if (!NodeTypeService.instance) {
+            NodeTypeService.instance = new NodeTypeService();
+        }
+        return NodeTypeService.instance;
+    }
+
+    private constructor() {}
+
+    public init(): void {
+        for (const nodeType of [
+            new ContentEventTrigger(),
+            new ManualTrigger(),
+            new MenuTrigger(),
+            new CronTrigger(),
+            new ScheduledQueryTrigger(),
+            new DebugNode(),
+            new DelayNode(),
+            new ValueNode(),
+            new VariablesNode(),
+            new LogMessageNode(),
+            new FetchNode(),
+            new FetchListNode(),
+            new SearchContentNode(),
+            new CreateContentNode(),
+            new UpdateContentNode(),
+            new DeleteContentNode(),
+            new NotifyNode(),
+            new NavigateUserNode(),
+            new EndWorkflowNode(),
+            new ShowMessageNode(),
+            new CommentNode(),
+            new AskUserInputNode(),
+            new IfNode(),
+            new SwitchNode(),
+            new ForEachNode(),
+            new WhileNode(),
+        ]) {
+            this.register(nodeType);
+        }
+    }
+
+    public register(nodeType: WorkflowNodeType): void {
+        if (this._nodeTypes.has(nodeType.meta.id)) {
+            throw new Error(`Node type "${nodeType.meta.id}" is already registered`);
+        }
+        this._nodeTypes.set(nodeType.meta.id, nodeType);
+    }
+
+    public has(id: string): boolean {
+        return this._nodeTypes.has(id);
+    }
+
+    /** Register one ServiceNode per microservice `node` endpoint from the
+     *  service registry. Only INSTALLED services get executable node types —
+     *  a merely-registered service must never receive job data. Idempotent
+     *  and refreshing: re-running (after every service installation) makes
+     *  new nodes available and updates existing ServiceNode instances
+     *  (host/port/schemas) without a restart. Same-id endpoints of DIFFERENT
+     *  services (service uniqueness is name+bundle, node ids are name-only)
+     *  are logged loudly and keep the earlier registration. */
+    public registerServiceNodeTypes(): void {
+        for (const microservice of MicroserviceService.getInstance().getMicroservices().data) {
+            if (!microservice.installed) continue;
+            const endpoints = microservice.endpoints ?? [];
+            for (const endpoint of endpoints) {
+                if (!endpoint.node?.path) continue;
+                const serviceNode = new ServiceNode({
+                    microserviceHid: microservice._hid.toString(),
+                    serviceName: microservice.name,
+                    host: microservice.host,
+                    port: microservice.port,
+                    endpoint: endpoint.node,
+                });
+                const existing = this._nodeTypes.get(serviceNode.meta.id);
+                if (existing && !(existing instanceof ServiceNode)) continue; // never shadow core node types
+                if (existing instanceof ServiceNode && existing.microserviceHid !== serviceNode.microserviceHid) {
+                    consoleError(`Workflow node type collision: "${serviceNode.meta.id}" is provided by multiple microservices `
+                        + `(${existing.microserviceHid} and ${serviceNode.microserviceHid}; service uniqueness is name+bundle `
+                        + `but node ids are name-only); keeping the earlier registration`);
+                    continue;
+                }
+                this._nodeTypes.set(serviceNode.meta.id, serviceNode);
+            }
+        }
+    }
+
+    public getNodeType(id: string): WorkflowNodeType | undefined {
+        return this._nodeTypes.get(id);
+    }
+
+    public getNodeTypeStrict(id: string): WorkflowNodeType {
+        const nodeType = this._nodeTypes.get(id);
+        if (!nodeType) throw new Error(`Node type "${id}" is not registered`);
+        return nodeType;
+    }
+
+    public isTrigger(id: string): boolean {
+        return this._nodeTypes.get(id) instanceof WorkflowTriggerNodeType;
+    }
+
+    /** Purely structural node types (comment boxes) — never scheduled. */
+    public isDecorative(id: string): boolean {
+        return this._nodeTypes.get(id)?.decorative === true;
+    }
+
+    public getNodeTypeMetaList(): INodeTypeMeta[] {
+        return [...this._nodeTypes.values()].map(n => n.meta);
+    }
+
+    /** Full serializable descriptors for the designer (palette, forms,
+     *  branch handles, pill discovery). */
+    public getNodeTypeDescriptors(): INodeTypeDescriptor[] {
+        return [...this._nodeTypes.values()].map(n => n.describe());
+    }
+
+    /** Test-only: reset the registry so init() can run per suite. */
+    public clear(): void {
+        this._nodeTypes.clear();
+    }
+}
+
+export default NodeTypeService;

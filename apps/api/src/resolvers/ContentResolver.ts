@@ -11,9 +11,6 @@ import User from "../system/user/User.js";
 import _ from 'lodash';
 import ContentSchema from "../system/content/ContentSchema.js";
 import { eachFieldDeep, populateByLevel, populateByPath, populateSchemaWidgets } from "../system/schemas/SchemaUtils.js";
-import ContentDidUpdateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidUpdateNode.js";
-import WorkflowTriggerService from "../system/workflowsExecution/WorkflowTriggerService.js";
-import ContentDidCreateNode from "../system/workflows/nodes/nodeTypes/types/trigger/ContentDidCreateNode.js";
 import { ValidationMode } from "../system/schemas/ISchema.js";
 import UserService from "../system/user/UserService.js";
 import SocketService from "../api/websocket/SocketService.js";
@@ -513,11 +510,8 @@ class ContentResolver {
         }
 
         
-        // run content again through permission filter. It can be that some workflows created properties not allowed to read!
+        // run content again through the permission filter before returning
         const contentToReturn = schema.build(permissionChecker.applyPermissionOnContent(contentCreated.values), {ValidationMode: ValidationMode.saveLoad});
-
-        // trigger workflows
-        WorkflowTriggerService.getInstance().trigger(ContentDidCreateNode, {content: contentToReturn, user}, user);
 
         // Trigger events. `payload.data` carries the generic content-change
         // meta (before/after/actor/tenant) so EventLog doubles as the
@@ -606,9 +600,6 @@ class ContentResolver {
         // perform the update and getting the complete data without handling permission back
         const updatedContent = await ContentService.getInstance().update(id, contentUpdateData);
         const contentToReturnWithPermission = PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(updatedContent);
-
-        // trigger workflows
-        WorkflowTriggerService.getInstance().trigger(ContentDidUpdateNode, {content: updatedContent, user}, user);
 
         // Trigger events over Socket. `payload.data` carries before/after so
         // the Versions module can compute the field-level diff.

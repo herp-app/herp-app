@@ -228,8 +228,20 @@ export default class FormCollaborationDataSchema extends Schema {
             fieldsValues.renderedFields = {};
             for (const [path, value] of Object.entries(data.renderedFields)) {
                 try {
-                    const fieldState = this._renderedFieldsSchema.build(value, undefined, {keepEmptyValues: true, validationMode: options?.validationMode});
-                    fieldsValues.renderedFields[path] = fieldState.cloneValues() as unknown as IFormFieldState;
+                    // A state's `_hid` is the FIELD's hid — pass-through client
+                    // data. It must not run through the schema: designer-minted
+                    // hids (`Field.workflow_<x>`, workflow task forms) are not
+                    // ObjectId-based and would throw, silently dropping the
+                    // whole entry (edits then never reach the other clients).
+                    // Re-attached unchanged — a schema-minted fresh hid would
+                    // put permanent noise into every patch diff.
+                    const { _hid, ...state } = (value && typeof value === "object" ? value : {}) as Record<string, unknown>;
+                    const fieldState = this._renderedFieldsSchema.build(state, undefined, {keepEmptyValues: true, validationMode: options?.validationMode});
+                    const cloned = fieldState.cloneValues() as unknown as IFormFieldState;
+                    if (_hid !== undefined) {
+                        (cloned as unknown as { _hid: unknown })._hid = _hid;
+                    }
+                    fieldsValues.renderedFields[path] = cloned;
                 } catch (e) {
                     console.log("Validation error", e);
                 }

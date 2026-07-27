@@ -16,6 +16,9 @@ import { Stack } from '@mui/material';
 import CommandPalette from './components/palette/CommandPalette';
 import PaletteTrigger from './components/palette/PaletteTrigger';
 import ModalRoot from './app/modal/ModalRoot';
+import TaskInboxButton from './components/workflowTasks/TaskInboxButton';
+import WorkflowNavigateSync from './components/workflowNavigation/WorkflowNavigateSync';
+import WorkflowMessageSync from './components/workflowNavigation/WorkflowMessageSync';
 
 const App = () => {
     const persona = useAtomValue(personaAtom);
@@ -52,6 +55,7 @@ const App = () => {
         barRight={
             <Stack direction="row" spacing={1} alignItems="center">
                 <TenantSwitcher />
+                <TaskInboxButton />
                 <UserMenu />
             </Stack>
         }
@@ -64,6 +68,8 @@ const App = () => {
                 : <></>
         }
     />
+    <WorkflowNavigateSync />
+    <WorkflowMessageSync />
     <CommandPalette />
     <ModalRoot />
     <SystemLogMessagesBar />

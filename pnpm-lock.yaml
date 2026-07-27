@@ -181,6 +181,9 @@ importers:
       '@faker-js/faker':
         specifier: ^10.1.0
         version: 10.2.0
+      '@jest/globals':
+        specifier: 30.2.0
+        version: 30.2.0
       '@types/bcryptjs':
         specifier: 2.4.6
         version: 2.4.6
@@ -781,6 +784,9 @@ importers:
       herp-types:
         specifier: workspace:*
         version: link:../../packages/herp-types
+      html-to-image:
+        specifier: ^1.11.13
+        version: 1.11.13
       immer:
         specifier: ^9.0.15
         version: 9.0.21
@@ -6235,6 +6241,9 @@ packages:
 
   html-rewriter-wasm@0.4.1:
     resolution: {integrity: sha512-lNovG8CMCCmcVB1Q7xggMSf7tqPCijZXaH4gL6iE8BFghdQCbaY5Met9i1x2Ex8m/cZHDUtXK9H6/znKamRP8Q==}
+
+  html-to-image@1.11.13:
+    resolution: {integrity: sha512-cuOPoI7WApyhBElTTb9oqsawRvZ0rHhaHwghRLlTuffoD1B2aDemlCruLeZrUIIdvG7gs9xeELEPm6PhuASqrg==}
 
   http-cache-semantics@4.2.0:
     resolution: {integrity: sha512-dTxcvPXqPvXBQpq5dUr6mEMJX4oIEFv6bwom3FDwKRDsuIjjJGANqhBuoAn9c1RQJIdAKav33ED65E2ys+87QQ==}
@@ -16058,6 +16067,8 @@ snapshots:
   html-escaper@2.0.2: {}
 
   html-rewriter-wasm@0.4.1: {}
+
+  html-to-image@1.11.13: {}
 
   http-cache-semantics@4.2.0:
     optional: true

@@ -5,7 +5,6 @@ import EntityService from "./system/entities/EntityService.js";
 import RestService from "./api/rest/RestService.js";
 import MenuService from "./system/menu/MenuService.js";
 import FieldService from "./system/fields/FieldService.js";
-import WorkflowService from "./system/workflows/WorkflowService.js";
 import FormService from "./system/forms/FormService.js";
 import LayoutService from "./system/layout/LayoutService.js";
 import SocketService from "./api/websocket/SocketService.js";
@@ -17,6 +16,8 @@ import DisplayService from "./system/displays/DisplayService.js";
 import DashboardService from "./system/dashboards/DashboardService.js";
 import PersonaService from "./system/personas/PersonaService.js";
 import CronService from "./system/cron/CronService.js";
+import WorkflowConfigService from "./system/workflows/WorkflowConfigService.js";
+import RunnerHost from "./system/workflows/engine/RunnerHost.js";
 
 consoleLog(`Running environment ${process.env.NODE_ENV || "dev"}`);
 
@@ -41,12 +42,15 @@ const start = async () => {
 
     // Arm scheduled jobs now that all services have registered.
     CronService.getInstance().start();
+    // Arm the embedded workflow runner (claim loop on workflow__jobs).
+    RunnerHost.getInstance().start();
     // Registering a signal handler DISABLES Node's default exit-on-signal —
     // without an explicit exit the process keeps serving forever and the dev
     // watcher (tsx) can never restart it (it lingers as an unkillable
-    // zombie holding the port). Stop cron, then really leave.
+    // zombie holding the port). Stop the schedulers, then really leave.
     const shutdown = () => {
         CronService.getInstance().stop();
+        RunnerHost.getInstance().stop();
         process.exit(0);
     };
     process.on("SIGTERM", shutdown);
@@ -54,7 +58,6 @@ const start = async () => {
 
     const bundles = BundleService.getInstance().getBundles();
     const entities = EntityService.getInstance().getEntities();
-    const workflows = WorkflowService.getInstance().getWorkflows();
     const forms = FormService.getInstance().getForms();
     const displays = DisplayService.getInstance().getDisplays();
     const dashboards = DashboardService.getInstance().getDashboards();
@@ -67,6 +70,7 @@ const start = async () => {
     const personas = PersonaService.getInstance().getPersonas();
     const views = ViewService.getInstance().getViews();
     const microservices = MicroserviceService.getInstance().getMicroservices();
+    const workflows = WorkflowConfigService.getInstance().getWorkflows();
 
 
 

@@ -215,6 +215,55 @@ export default class SharedDocumentInstance<D extends IValues = IValues, U exten
     }
 
 
+    /**
+     * Server-authoritative document update (no client patch, no acting user):
+     * live projections (e.g. workflow job traces) replace the whole document
+     * here. Runs through the same schema-build + patch-history pipeline as
+     * patch(), so every joined user receives a regular document-patch (or a
+     * full sync when their history ran over). Returns false when nothing
+     * changed or the values do not build against the schema.
+     */
+    public applyServerUpdate(values: IValues): boolean {
+        try {
+            // No defensive input clone: build() reads the values and the
+            // built document is only consumed through cloneValues() below —
+            // nothing retains references into the caller's object.
+            const doc = this._schema.build(values, undefined, {validationMode: ValidationMode.update, strict: true});
+            // One clone for compare AND assign — cloneValues() is the
+            // expensive part of every publish.
+            const built = doc.cloneValues();
+            const diff = jsonPatch.compare(this._document, built);
+            if (diff.length === 0) {
+                return false;
+            }
+
+            this._document = built;
+            this._patchHistory.push({
+                operations: diff,
+                fromVersion: this._version,
+                toVersion: this._version + 1,
+                integrityCheck: this._getStateHash(),
+            });
+            this._version++;
+
+            if (this._patchHistory.length > this._maxHistory) {
+                this._patchHistory.shift();
+            }
+
+            for (const [, userDoc] of this._users.entries()) {
+                userDoc.applyLatestPatches();
+            }
+
+            return true;
+        } catch (e) {
+            // A server update that does not build against the schema is a
+            // BUG in the publishing code path (clients never reach this) —
+            // it must never be swallowed into a silent "nothing changed".
+            console.error(`SharedDocumentInstance "${this._name}": applyServerUpdate failed`, e);
+            return false;
+        }
+    }
+
     private _getStateHash(): string {
         return createHash("sha256").update(stableStringify(this._document)).digest("hex").toString();
     }

@@ -71,19 +71,42 @@ class CronService {
         }
     }
 
-    /** Register a job. Safe before or after start(); re-registering replaces. */
+    /** Register a job. Safe before or after start(); re-registering replaces.
+     *  Throws on an invalid cron expression (validated eagerly, even before
+     *  start) — a bad schedule must fail HERE, where callers like
+     *  WorkflowTriggerService.syncScheduledTriggers catch per job, and never
+     *  later in start() where it would take the whole boot down. */
     public register(job: ICronJob): void {
+        // Pattern-only construction probe: validates the expression,
+        // schedules nothing (paused, no callback, stopped right away).
+        new Cron(job.schedule, { paused: true }).stop();
         this._jobs.get(job.name)?.cron?.stop();
         const registered: IRegisteredJob = { ...job, running: false };
         this._jobs.set(job.name, registered);
         if (this._started) this._arm(registered);
     }
 
-    /** Arm all registered jobs. */
+    /** Remove a job and disarm its cron (e.g. its owning config was
+     *  deleted). Unknown names are a no-op. */
+    public unregister(name: string): void {
+        this._jobs.get(name)?.cron?.stop();
+        this._jobs.delete(name);
+    }
+
+    /** Arm all registered jobs. Defense in depth: one job that fails to arm
+     *  is logged and disabled — it must not prevent the remaining jobs from
+     *  arming or crash the boot. */
     public start(): void {
         if (this._started) return;
         this._started = true;
-        for (const job of this._jobs.values()) this._arm(job);
+        for (const job of this._jobs.values()) {
+            try {
+                this._arm(job);
+            } catch (e) {
+                job.lastError = e instanceof Error ? e.message : String(e);
+                this._logError(`cron:${job.name}:arm`, e);
+            }
+        }
     }
 
     /** Stop all jobs (graceful shutdown). */

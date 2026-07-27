@@ -11,6 +11,10 @@ export type UseSharedDocumentOptions<T> = {
   defaultDocument?: T;
   onPatch?: (patch: jsonPatch.Operation[]) => void;
   presence?: boolean,
+  /** false: no socket is connected at all (hooks-conformant alternative to
+   *  conditionally calling the hook) — the document stays at its last/default
+   *  value. Default true. */
+  enabled?: boolean,
 };
 
 const hashState = (document: any): string => (SHA256(stableStringify(document)).toString(encHex));
@@ -18,8 +22,10 @@ const hashState = (document: any): string => (SHA256(stableStringify(document)).
 export function useSharedDocument<T extends object>(
   options: UseSharedDocumentOptions<T> = {}
 ) {
-  const { namespace = "/", defaultDocument, onPatch } = options;
-  const [socket, emit] = useSocketConnection(namespace, {disconnectOnUnmount: true});
+  const { namespace = "/", defaultDocument, onPatch, enabled = true } = options;
+  // A disabled hook passes null — useSocketConnection then neither creates
+  // nor connects any socket (especially not the root "/" one).
+  const [socket, emit] = useSocketConnection(enabled ? namespace : null, {disconnectOnUnmount: true});
 
   // Refs to store and manage document state outside React
   const documentRef = useRef<T>(defaultDocument as T);
@@ -70,6 +76,9 @@ export function useSharedDocument<T extends object>(
 
   // Socket logic
   useLayoutEffect(() => {
+    if (!socket) {
+      return;
+    }
     const handleInit = ({version, document}: {version: number, document: T}) => {
       documentRef.current = structuredClone(document);
       observerRef.current = jsonPatch.observe(documentRef.current);

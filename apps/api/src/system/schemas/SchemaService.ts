@@ -16,8 +16,7 @@ import MicroserviceSchema from "../microservices/MicroserviceSchema.js";
 import PermissionSchema from "../permissions/PermissionSchema.js";
 import PersonaSchema from "../personas/PersonaSchema.js";
 import ViewSchema from "../views/ViewSchema.js";
-import NodeTypeMetaSchema from "../workflows/nodes/nodeTypes/NodeTypeMetaSchema.js";
-import WorkflowSchema from "../workflows/WorkflowSchemas.js";
+import WorkflowSchema from "../workflows/WorkflowSchema.js";
 import SchemaBase from "./SchemaBase.js";
 
 type SchemaRegistry = {
@@ -27,12 +26,11 @@ type SchemaRegistry = {
     entity?: EntitySchema;
     form?: FormSchema;
     view?: ViewSchema;
-    nodeTypeMeta?: NodeTypeMetaSchema;
+    workflow?: WorkflowSchema;
     layout?: LayoutSchema;
     layoutEmbedded?: LayoutEmbeddedSchema;
     menu?: MenuSchema;
     persona?: PersonaSchema;
-    workflow?: WorkflowSchema;
     microservice?: MicroserviceSchema;
     display?: DisplaySchema;
     dashboard?: DashboardSchema;
@@ -113,11 +111,11 @@ class SchemaService {
                 case "view":
                     this._registry.view = new ViewSchema();
                     break;
+                case "workflow":
+                    this._registry.workflow = new WorkflowSchema();
+                    break;
                 case "form":
                     this._registry.form = new FormSchema();
-                    break;
-                case "nodeTypeMeta":
-                    this._registry.nodeTypeMeta = new NodeTypeMetaSchema();
                     break;
                 case "layout":
                     this._registry.layout = new LayoutSchema();
@@ -130,9 +128,6 @@ class SchemaService {
                     break;
                 case "persona":
                     this._registry.persona = new PersonaSchema();
-                    break;
-                case "workflow":
-                    this._registry.workflow = new WorkflowSchema();
                     break;
                 case "microservice":
                     this._registry.microservice = new MicroserviceSchema();

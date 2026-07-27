@@ -8,7 +8,7 @@ import FieldService from "../src/system/fields/FieldService";
 import type { IValues } from "../src/system/fields/BaseCollection";
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import MongoAdapter from "../src/adapters/MongoAdapter";
-import * as Mongoose from 'mongoose';
+import Mongoose from 'mongoose';
 import ContentService from "../src/system/content/ContentService";
 import User from "../src/system/user/User";
 import type { IUser } from "../src/system/user/User";
@@ -23,17 +23,20 @@ import tenantSystemConfiguration from "../src/system/configurations/TenantSystem
 import versionSystemConfiguration from "../src/system/versions/VersionSystemConfigurations";
 import commentSystemConfiguration from "../src/system/comments/CommentSystemConfigurations";
 import notificationSystemConfiguration from "../src/system/notifications/NotificationSystemConfigurations";
+import workflowTaskSystemConfiguration from "../src/system/workflows/tasks/WorkflowTaskSystemConfigurations.js";
 import filterSystemConfiguration from "../src/system/filters/FilterSystemConfigurations";
-import { nodeTypeMetaSystemConfiguration } from "../src/system/workflows/nodes/nodeTypes/NodeTypeSystemConfigurations";
 import userApiKeysSystemConfiguration from "../src/system/user/UserApiKeysSystemConfigurations.js";
 import FieldWidgetService from "../src/system/fieldWidgets/FieldWidgetService";
 import FieldWidgetTypeService from "../src/system/fieldWidgets/FieldWidgetTypeService";
 import MigrationService from "../src/system/migrations/MigrationService";
 import * as chalk from 'chalk';
+// Legacy @types/jest helper types — the @jest/globals import above shadows
+// the global `jest` types namespace in this module.
+import type { FunctionPropertyNames, SpyInstance } from "./jestTypes.js";
 
 export default class TestSetup {
 
-    mocks: {[key: string]: {[key: string]: jest.SpyInstance}} = {};
+    mocks: {[key: string]: {[key: string]: SpyInstance}} = {};
     configurations: Array<IValues> = [];
 
     // Setting variables
@@ -63,7 +66,7 @@ export default class TestSetup {
      * @return {*}  {jest.SpyInstance}
      * @memberof TestSetup
      */
-    spy<T extends {}, M extends jest.FunctionPropertyNames<Required<T>>>(instance: T, method: M): jest.SpyInstance {
+    spy<T extends {}, M extends FunctionPropertyNames<Required<T>>>(instance: T, method: M): SpyInstance {
         const module = instance.constructor.name;
         if (!this.mocks.hasOwnProperty(module)) {
             this.mocks[module] = {};
@@ -167,7 +170,7 @@ export default class TestSetup {
             versionSystemConfiguration();
             commentSystemConfiguration();
             notificationSystemConfiguration();
-            nodeTypeMetaSystemConfiguration();
+            workflowTaskSystemConfiguration();
             filterSystemConfiguration();
             userApiKeysSystemConfiguration();
         }

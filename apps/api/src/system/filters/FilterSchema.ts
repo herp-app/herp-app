@@ -1,4 +1,5 @@
 import type { ISchema } from "../schemas/ISchema.js";
+import type { IField } from "../fields/Field.js";
 import type { IFilter } from "./Filter.js";
 import Schema from "../schemas/Schema.js";
 import { eachFieldDeep } from "../schemas/SchemaUtils.js";
@@ -58,6 +59,29 @@ class FilterSchema extends Schema {
 
     constructor(contentSchema: Schema) {
         super("Filter" + contentSchema.name);
+
+        // The record IDENTITY is filterable even though `_hid` is no schema
+        // field (like the synthetic `$text`): `_hid: {$in: [...]}` drives
+        // e.g. reference-option scoping from a prepared hid list. The
+        // adapter renames `_hid` → `_id` including inside operators.
+        this._fieldFilters["_hid"] = {
+            type: "field",
+            fieldType: "document",
+            name: "_hid",
+            label: "Hid",
+            bundle: BUNDLE,
+            optional: true,
+            fields: getFiltersForField({
+                _hid: `FilterField.${contentSchema.name}._hid`,
+                type: "field",
+                bundle: BUNDLE,
+                fieldType: "hid",
+                idType: contentSchema.name,
+                name: "_hid",
+                label: "Hid",
+                optional: true,
+            } as unknown as IField),
+        };
 
         // go through every field of the given schema to generate per-field filters
         eachFieldDeep(contentSchema, (path, fieldName, field) => {

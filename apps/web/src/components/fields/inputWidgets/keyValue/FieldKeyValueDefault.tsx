@@ -39,7 +39,7 @@ function entriesToObject(entries: KVEntry[]): KeyValueMap {
     return result;
 }
 
-export default function FieldKeyValueDefault(
+function FieldKeyValueDefault(
     props: IFieldsInputWidgetProps<KeyValueMap, IFieldKeyValue, IFieldWidget<IFieldKeyValueDefaultConfiguration>>,
 ) {
     const t = useT();
@@ -240,3 +240,12 @@ export default function FieldKeyValueDefault(
         </>
     );
 }
+
+// Per-entry value widgets (FieldUnknownDefault/FieldStringDefault for
+// `unknown` items) render their own DataInput. A map-level DataInput would
+// feed the whole object into the string editor, and fieldCompare has no
+// `keyValue` case, so every context pill would be rejected — skip
+// Field.tsx's DataInputWrapper.
+FieldKeyValueDefault.hasDataInput = true;
+
+export default FieldKeyValueDefault;

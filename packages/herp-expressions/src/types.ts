@@ -42,7 +42,13 @@ export interface ContextExpression {
   contextKey: string;
   path: string;
   fallback: string;
+  /** Optional value transform applied AFTER resolution (incl. non-error
+   *  fallbacks): currently `count` — array length, string length (code
+   *  semantics), object key count; nil counts as 0. */
+  transform?: ContextTransform;
 }
+
+export type ContextTransform = 'count';
 
 export interface ConfigExpression {
   type: 'config';

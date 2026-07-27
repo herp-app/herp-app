@@ -1,0 +1,425 @@
+import type { IWorkflow } from "../Workflow.js";
+import type { IJobContext, INodeRun, IWaitState, IWorkflowJobRecord, JobStatus } from "./types.js";
+import MongoAdapter from "../../../adapters/MongoAdapter.js";
+import { generateNewId } from "../../utils/idProvider/IdProvider.js";
+// Deferred use only (poke after an applied early resume) — the import cycle
+// RunnerHost → JobStore is safe at evaluation time.
+import RunnerHost from "./RunnerHost.js";
+
+const COLLECTION = "workflow__jobs";
+
+/** Statuses that occupy a concurrency slot for queue/drop/cancelRunning.
+ *  Compensating jobs still hold their claim and finish momentarily — they
+ *  count as active so a sibling cannot slip past drop/queue meanwhile. */
+const ACTIVE_STATUSES: JobStatus[] = ["pending", "running", "suspended", "compensating"];
+
+/**
+ * Owns the `workflow__jobs` MongoDB collection. Raw collection (no content
+ * schema): jobs are engine-internal runtime state needing atomic
+ * multi-runner claiming, not user content.
+ *
+ * Claiming contract: triggers only create() jobs; any runner claims the next
+ * claimable one atomically via findOneAndUpdate (pending → running). A
+ * heartbeat keeps the claim alive; reclaimStale() returns jobs whose runner
+ * died back to pending. This is what makes the runner extractable — an
+ * external runner competes on the same collection with the same calls.
+ */
+class JobStore {
+    private static instance: JobStore;
+
+    public static getInstance(): JobStore {
+        if (!JobStore.instance) {
+            JobStore.instance = new JobStore();
+        }
+        return JobStore.instance;
+    }
+
+    private constructor() {}
+
+    private _collection() {
+        return MongoAdapter.getInstance().getNativeDb().collection<IWorkflowJobRecord>(COLLECTION);
+    }
+
+    public async init(): Promise<void> {
+        const collection = this._collection();
+        await collection.createIndex({ status: 1, createdAt: 1 });
+        await collection.createIndex({ workflowHid: 1, concurrencyKey: 1, status: 1 });
+        await collection.createIndex({ status: 1, claimHeartbeat: 1 });
+    }
+
+    public async create(args: {
+        workflow: IWorkflow;
+        context: IJobContext;
+        triggerNodeRun: INodeRun;
+        concurrencyKey?: string;
+        runAsHid?: string;
+        triggeredByHid?: string;
+    }): Promise<IWorkflowJobRecord> {
+        const now = new Date();
+        const record: IWorkflowJobRecord = {
+            _id: generateNewId("WorkflowJob").toString(),
+            workflowSnapshot: args.workflow,
+            workflowHid: String(args.workflow._hid),
+            workflowName: args.workflow.name,
+            bundle: String(args.workflow.bundle),
+            status: "pending",
+            concurrencyKey: args.concurrencyKey,
+            context: args.context,
+            nodeRuns: [args.triggerNodeRun],
+            runAsHid: args.runAsHid,
+            triggeredByHid: args.triggeredByHid,
+            debug: args.workflow.debug === true,
+            timeoutSeconds: args.workflow.timeout,
+            createdAt: now,
+            updatedAt: now,
+        };
+        await this._collection().insertOne(record);
+        return record;
+    }
+
+    /** Atomically claim the next claimable job: pending, not waiting for a
+     *  wake-up in the future, and — for queue policy — without an older
+     *  active sibling on the same concurrency key (checked by the caller
+     *  before execution; the claim itself stays a single atomic op). */
+    public async claimNext(instanceId: string, excludeIds?: string[]): Promise<IWorkflowJobRecord | undefined> {
+        const now = new Date();
+        const result = await this._collection().findOneAndUpdate(
+            {
+                status: "pending",
+                ...(excludeIds && excludeIds.length > 0 ? { _id: { $nin: excludeIds } } : {}),
+                $or: [
+                    { "waitState.wakeAt": { $exists: false } },
+                    { "waitState.wakeAt": { $lte: now } },
+                ],
+            },
+            {
+                $set: {
+                    status: "running",
+                    claimedBy: instanceId,
+                    claimHeartbeat: now,
+                    updatedAt: now,
+                },
+                // First claim wins: a re-claim after reclaimStale must not
+                // reset the job's timeout window.
+                $min: { startedAt: now },
+            },
+            { sort: { createdAt: 1 }, returnDocument: "after" },
+        );
+        return result ?? undefined;
+    }
+
+    /** Release a claimed job back to pending (e.g. queue policy: an older
+     *  sibling is still active). */
+    public async release(id: string): Promise<void> {
+        await this._collection().updateOne(
+            { _id: id },
+            {
+                $set: { status: "pending", updatedAt: new Date() },
+                $unset: { claimedBy: "", claimHeartbeat: "", startedAt: "" },
+            },
+        );
+    }
+
+    public async heartbeat(id: string, instanceId: string): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, claimedBy: instanceId, status: "running" },
+            { $set: { claimHeartbeat: new Date(), updatedAt: new Date() } },
+        );
+        // matchedCount, not modifiedCount: a same-millisecond heartbeat writes
+        // an identical date and would otherwise read as a lost claim.
+        return result.matchedCount === 1;
+    }
+
+    /** Persist execution progress (context + trace) after each node. Fenced
+     *  by the claim: returns false when this runner no longer owns the job
+     *  (reclaimed as stale) — the caller must abort execution. */
+    public async saveProgress(id: string, instanceId: string, args: { context: IJobContext; nodeRuns: INodeRun[] }): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, claimedBy: instanceId, status: "running" },
+            {
+                $set: { context: args.context, nodeRuns: args.nodeRuns, updatedAt: new Date() },
+                // The resume delivery is one-shot: consumed by the first
+                // persisted progress after the wake-up.
+                $unset: { resume: "" },
+            },
+        );
+        return result.matchedCount === 1;
+    }
+
+    /** Refuses (returns false) when the claim is lost OR cancellation was
+     *  requested meanwhile — a cancelled job must never park as suspended
+     *  (nothing would ever look at its flag again). */
+    public async suspend(id: string, instanceId: string, args: { context: IJobContext; nodeRuns: INodeRun[]; waitState: IWaitState }): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, claimedBy: instanceId, status: "running", cancellationRequested: { $ne: true } },
+            {
+                $set: {
+                    status: "suspended",
+                    context: args.context,
+                    nodeRuns: args.nodeRuns,
+                    waitState: args.waitState,
+                    updatedAt: new Date(),
+                },
+                // startedAt is cleared like in release(): suspended/waiting
+                // time is excluded from the timeout window (plan decision) —
+                // the next claim's $min starts a fresh active segment.
+                $unset: { claimedBy: "", claimHeartbeat: "", startedAt: "" },
+            },
+        );
+        if (result.matchedCount !== 1) return false;
+
+        // Apply a buffered early callback (resume() raced the suspend while
+        // the job was still running): when its token matches the freshly
+        // persisted wait state, wake the job right away — atomically, so a
+        // concurrent regular resume cannot double-deliver.
+        const applied = await this._collection().updateOne(
+            {
+                _id: id,
+                status: "suspended",
+                earlyResume: { $exists: true },
+                "waitState.token": { $exists: true },
+                $expr: { $eq: ["$earlyResume.token", "$waitState.token"] },
+            },
+            [
+                {
+                    $set: {
+                        status: "pending",
+                        resume: { nodeId: "$waitState.nodeId", payload: "$earlyResume.payload" },
+                        updatedAt: "$$NOW",
+                    },
+                },
+                { $unset: ["waitState", "earlyResume"] },
+            ],
+        );
+        if (applied.modifiedCount === 1) RunnerHost.getInstance().poke();
+        return true;
+    }
+
+    /** Wake a suspended job without a payload (tests/admin). */
+    public async wake(id: string): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, status: "suspended" },
+            { $set: { status: "pending", updatedAt: new Date() }, $unset: { waitState: "" } },
+        );
+        return result.modifiedCount === 1;
+    }
+
+    /** Resume a suspended job with a payload for the waiting node. When the
+     *  wait state carries a correlation token, the caller MUST present it —
+     *  external callbacks can never wake foreign jobs by id alone.
+     *
+     *  Early callbacks: a service can call back while the node's HTTP call is
+     *  still in flight (the job is `running`, the suspend not yet persisted).
+     *  Such a resume is BUFFERED and reports true (accepted for delivery);
+     *  the token is verified against the wait state when the suspend lands
+     *  (see suspend()), preserving the non-leaking refusal semantics. */
+    public async resume(id: string, args: { token?: string; payload: Record<string, unknown> }): Promise<boolean> {
+        const job = await this.getById(id);
+        if (!job) return false;
+        if (job.status === "running" && args.token) {
+            const buffered = await this._collection().updateOne(
+                { _id: id, status: "running" },
+                { $set: { earlyResume: { token: args.token, payload: args.payload }, updatedAt: new Date() } },
+            );
+            if (buffered.matchedCount === 1) return true;
+            // The job left "running" between the read and the buffer write
+            // (the suspend just landed) — retry on the fresh state. Bounded:
+            // every retry requires another concurrent status transition.
+            return this.resume(id, args);
+        }
+        if (job.status !== "suspended" || !job.waitState) return false;
+        // Token-less waits (delays) are woken exclusively by wakeDueDelays —
+        // without this, any caller knowing a job id could wake them early
+        // with an arbitrary payload.
+        if (!job.waitState.token || job.waitState.token !== args.token) return false;
+
+        const result = await this._collection().updateOne(
+            {
+                _id: id, status: "suspended",
+                "waitState.token": args.token,
+            },
+            {
+                $set: {
+                    status: "pending",
+                    resume: { nodeId: job.waitState.nodeId, payload: args.payload },
+                    updatedAt: new Date(),
+                },
+                $unset: { waitState: "" },
+            },
+        );
+        return result.modifiedCount === 1;
+    }
+
+    /** Wake all delay-suspended jobs whose wakeAt has passed. Called by the
+     *  runner's poll loop; the pipeline update copies the waiting nodeId into
+     *  the resume channel atomically. */
+    public async wakeDueDelays(now: Date = new Date()): Promise<number> {
+        const result = await this._collection().updateMany(
+            { status: "suspended", "waitState.reason": "delay", "waitState.wakeAt": { $lte: now } },
+            [
+                {
+                    $set: {
+                        status: "pending",
+                        resume: { nodeId: "$waitState.nodeId", payload: {} },
+                        updatedAt: "$$NOW",
+                    },
+                },
+                { $unset: "waitState" },
+            ],
+        );
+        return result.modifiedCount;
+    }
+
+    /**
+     * Fenced transition running → compensating BEFORE the compensation sweep
+     * deletes anything: a stale runner whose job was reclaimed meanwhile gets
+     * `false` here and must not compensate records of a job another runner is
+     * legitimately re-executing. finish() completes the compensating job.
+     */
+    public async beginCompensation(id: string, instanceId: string): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, claimedBy: instanceId, status: "running" },
+            { $set: { status: "compensating", updatedAt: new Date() } },
+        );
+        return result.matchedCount === 1;
+    }
+
+    public async finish(id: string, instanceId: string, status: Extract<JobStatus, "done" | "failed" | "cancelled" | "compensated">, args: {
+        context: IJobContext;
+        nodeRuns: INodeRun[];
+        error?: string;
+    }): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            // "compensating": the failure path transitions there (fenced)
+            // before its sweep and finishes as failed/compensated afterwards.
+            { _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } },
+            {
+                $set: {
+                    status,
+                    context: args.context,
+                    nodeRuns: args.nodeRuns,
+                    error: args.error,
+                    endedAt: new Date(),
+                    updatedAt: new Date(),
+                },
+                $unset: { claimedBy: "", claimHeartbeat: "", resume: "", earlyResume: "" },
+            },
+        );
+        return result.matchedCount === 1;
+    }
+
+    /** Crash-path terminal write: marks the job failed WITHOUT touching the
+     *  persisted context/nodeRuns — the engine already saved progress after
+     *  every node, and the crash handler only holds the stale claim-time
+     *  snapshot. Fenced like every post-claim write. */
+    public async failPreservingProgress(id: string, instanceId: string, error: string): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            // "compensating" too: a crash inside the compensation sweep must
+            // not strand the job in a non-terminal status forever.
+            { _id: id, claimedBy: instanceId, status: { $in: ["running", "compensating"] } },
+            {
+                $set: { status: "failed", error, endedAt: new Date(), updatedAt: new Date() },
+                $unset: { claimedBy: "", claimHeartbeat: "" },
+            },
+        );
+        return result.matchedCount === 1;
+    }
+
+    public async requestCancel(id: string): Promise<boolean> {
+        const result = await this._collection().updateOne(
+            { _id: id, status: { $in: ["pending", "running", "suspended"] } },
+            { $set: { cancellationRequested: true, updatedAt: new Date() } },
+        );
+        if (result.matchedCount !== 1) return false;
+        // Pending/suspended jobs have no runner polling the flag — transition
+        // them terminally right away (running jobs cancel between nodes).
+        await this._collection().updateOne(
+            { _id: id, status: { $in: ["pending", "suspended"] } },
+            {
+                $set: { status: "cancelled", endedAt: new Date(), updatedAt: new Date() },
+                $unset: { waitState: "" },
+            },
+        );
+        return true;
+    }
+
+    public async getById(id: string): Promise<IWorkflowJobRecord | undefined> {
+        return await this._collection().findOne({ _id: id }) ?? undefined;
+    }
+
+    /** Is cancellation requested? Cheap poll the engine does between nodes. */
+    public async isCancellationRequested(id: string): Promise<boolean> {
+        const doc = await this._collection().findOne({ _id: id }, { projection: { cancellationRequested: 1 } });
+        return doc?.cancellationRequested === true;
+    }
+
+    /** Active jobs (pending/running/suspended) of a workflow, optionally per
+     *  concurrency key — the concurrency policies decide on this. */
+    public async findActive(workflowHid: string, concurrencyKey?: string): Promise<IWorkflowJobRecord[]> {
+        return this._collection()
+            .find({
+                workflowHid,
+                status: { $in: ACTIVE_STATUSES },
+                ...(concurrencyKey !== undefined ? { concurrencyKey } : {}),
+            })
+            .sort({ createdAt: 1 })
+            .toArray();
+    }
+
+    /** Return running jobs with a stale heartbeat to pending so another
+     *  runner picks them up (crashed/partitioned runner). Progress persisted
+     *  after each node makes the re-run resume, not restart. */
+    public async reclaimStale(staleMs: number): Promise<number> {
+        const cutoff = new Date(Date.now() - staleMs);
+        const result = await this._collection().updateMany(
+            { status: "running", claimHeartbeat: { $lt: cutoff } },
+            {
+                $set: { status: "pending", updatedAt: new Date() },
+                $unset: { claimedBy: "", claimHeartbeat: "" },
+            },
+        );
+        return result.modifiedCount;
+    }
+
+    /** Retention: hard-delete terminally finished jobs (done/failed/
+     *  cancelled/compensated) that ended before the cutoff. Active jobs
+     *  (pending/running/suspended) are never touched — a long-suspended job
+     *  outliving the retention window is by design. */
+    public async purgeFinished(cutoff: Date): Promise<number> {
+        const result = await this._collection().deleteMany({
+            status: { $in: ["done", "failed", "cancelled", "compensated"] },
+            endedAt: { $lt: cutoff },
+        });
+        return result.deletedCount;
+    }
+
+    public async list(filter: Partial<Pick<IWorkflowJobRecord, "workflowHid" | "status">>, limit = 50): Promise<IWorkflowJobRecord[]> {
+        return this._collection()
+            .find(filter)
+            .sort({ createdAt: -1 })
+            .limit(limit)
+            .toArray();
+    }
+
+    /**
+     * Once-guard of external triggers: does a job exist that THIS trigger
+     * node already created for THIS record and that still counts as "ran"
+     * (active or done)? Failed/cancelled runs do not block a retry. The
+     * trigger's done-run is seeded at job creation, so a just-created job is
+     * immediately visible to the query.
+     */
+    public async hasBlockingJobForTrigger(workflowHid: string, triggerNodeId: string, contentId: string): Promise<boolean> {
+        const found = await this._collection().findOne(
+            {
+                workflowHid,
+                "context.trigger.contentId": contentId,
+                nodeRuns: { $elemMatch: { nodeId: triggerNodeId } },
+                status: { $in: [...ACTIVE_STATUSES, "done"] },
+            },
+            { projection: { _id: 1 } },
+        );
+        return found !== null;
+    }
+}
+
+export default JobStore;

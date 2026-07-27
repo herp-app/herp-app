@@ -22,6 +22,9 @@ import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations } from './applyServiceMigrations.js';
+// Deferred use only (called inside methods) — the import cycle
+// NodeTypeService → MicroserviceService is safe at module evaluation time.
+import NodeTypeService from '../workflows/engine/NodeTypeService.js';
 
 export interface IMicroserviceInstallation {
     configurations: Array<{
@@ -307,6 +310,11 @@ class MicroserviceService {
         } catch (e) {
             // do nothing here. if microservice has this endpoint not registered than it is also fine.
         }
+
+        // Make the service's workflow node types available immediately —
+        // registration is idempotent and refreshes already known service
+        // node ids (host/port/schemas) with the current endpoint contract.
+        NodeTypeService.getInstance().registerServiceNodeTypes();
 
         return responseToService;
     }

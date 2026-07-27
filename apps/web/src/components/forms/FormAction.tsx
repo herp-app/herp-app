@@ -38,6 +38,9 @@ type Props = {
     onChange?: FormActionChange;
     onErrors?: (errors: FormError[]) => void;
     contextKey?: string;
+    /** false hides the built-in Save button — for hosts that persist through
+     *  onChange (an onChange alone does NOT imply that; opt out explicitly). */
+    showSaveButton?: boolean;
 }
 
 export type FormActionRef = {
@@ -47,7 +50,7 @@ export type FormActionRef = {
 }
 
 const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
-    const { onSubmit, onChange, onErrors, contextKey } = props;
+    const { onSubmit, onChange, onErrors, contextKey, showSaveButton } = props;
     const renderedFields = useFormAllFields();
     const schema = useFormSchema();
     const formConfiguration = useFormConfiguration();
@@ -95,8 +98,11 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
                 formTouched.current = true;
             }
 
-            // skip undefined, excluded and fields with errors
-            if (field.value === null || field.value === undefined || field.error || field.excluded) {
+            // skip undefined, excluded and fields with errors (unless the
+            // form opted in to emitting invalid values — replace-semantics
+            // consumers would otherwise lose the stored value while a field
+            // is transiently invalid)
+            if (field.value === null || field.value === undefined || (field.error && !formConfiguration?.emitInvalidValues) || field.excluded) {
                 continue;
             }
 
@@ -203,6 +209,12 @@ const FormAction = forwardRef((props: Props, ref: React.Ref<FormActionRef>) => {
     }));
 
     if (ref) {
+        return null;
+    }
+
+    // Explicit opt-out for hosts that persist through onChange (e.g. the
+    // designer sidebars) — the Save button would be dead UI there.
+    if (showSaveButton === false) {
         return null;
     }
 

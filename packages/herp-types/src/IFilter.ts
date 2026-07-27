@@ -5,6 +5,10 @@ export type FilterType<T> = {
     $eq?: T,
     $ne?: T,
     $regex?: T,
+    /** Regex flags for `$regex` (e.g. `"i"`). The portable companion form
+     *  `{ $regex, $options }` works in MongoDB AND in mingo-backed in-memory
+     *  lists, unlike inline `(?i)` flags which JS RegExp rejects. */
+    $options?: string,
     $gt?: T,
     $lt?: T,
     $gte?: T,

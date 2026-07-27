@@ -102,7 +102,12 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
     }
 
     if (field.fieldType === "date") {
-        schema = Yup.date().typeError('This value should be a valid date!');
+        // An empty string is "not set", not an invalid date — optional date
+        // fields must pass, required ones fail via required() instead of a
+        // misleading cast error.
+        schema = Yup.date()
+            .transform((value, original) => (original === "" || original === null ? undefined : value))
+            .typeError('This value should be a valid date!');
     }
 
     if (field.fieldType === "reference") {
@@ -117,7 +122,28 @@ export function getFieldValidation(field: IField, options?: FieldValidationOptio
             schema = Yup.string().max(Number(field.defaultInputWidget.configuration.maxLength), "This field can not have more than $max characters");
         }
     }
-    
+
+    // `unknown` fields carry arbitrary values (objects, arrays, primitives) —
+    // e.g. the If/Switch mingo condition filters. The Yup.string() fallback
+    // would reject every non-string value ("must be a string type").
+    if (field.fieldType === "unknown") {
+        schema = Yup.mixed();
+    }
+
+    // `filter` fields hold a serialized filter: classic config forms store the
+    // chips widget's JSON STRING, the workflow node forms store the parsed
+    // filter OBJECT (Fetch `filter` input / scheduled-query `conditions`).
+    // The Yup.string() fallback would reject the object shape.
+    if (field.fieldType === "filter") {
+        schema = Yup.mixed();
+    }
+
+    // `schema` fields carry field-definition maps or the workflow user-form
+    // blob ({ fields, form, layout, widgets }) — objects, never strings.
+    if (field.fieldType === "schema") {
+        schema = Yup.mixed();
+    }
+
 
     if (!field.optional && options?.forceOptional !== true && field.fieldType !== "block" && !field.protected && !field.options?.disabled) {
         schema = schema.required("This field is required");

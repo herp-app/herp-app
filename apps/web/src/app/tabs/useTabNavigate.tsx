@@ -168,8 +168,12 @@ export default function useTabNavigate() {
      *      registered for the entity) → rendered in a synthetic display tab
      * Used by deep-links that don't (and shouldn't) carry a menu, e.g. opening
      * a notification's source content. Resolves config at click time (cached).
+     *
+     * `opts.target` overrides the default new-tab placement (sameTab / newPane
+     * — e.g. the workflow Navigate node); `opts.focus` false opens in the
+     * background.
      */
-    const goToContent = async (contentId: string) => {
+    const goToContent = async (contentId: string, opts?: { target?: "sameTab" | "newTab" | "newPane"; focus?: boolean }) => {
         const contentType = String(contentId).split(".")[0];
         const parts = contentType.split("__");
         if (parts[0] !== "Content" || parts.length < 3) return;
@@ -193,11 +197,9 @@ export default function useTabNavigate() {
         if (defaultMenuHid) {
             const menu = allMenus.find((m) => String(m._hid) === defaultMenuHid);
             if (menu) {
-                dispatch({
-                    type: "TAB_OPEN",
-                    action: cloneAction(menu),
-                    menuHid: menu._hid,
-                    contentId,
+                goTarget(menu, { _hid: contentId }, {
+                    target: opts?.target ?? "newTab",
+                    focus: opts?.focus,
                     personaHid,
                 });
                 return;
@@ -220,12 +222,27 @@ export default function useTabNavigate() {
         if (!displayHid) return;
 
         const action = { _hid: "", display: { _hid: displayHid, type: "display", bundle, name: entityName } } as IMenu["action"];
+        const target = opts?.target ?? "newTab";
+        if (target === "sameTab") {
+            setContentId({ contentId });
+            runHooks(() => {
+                dispatch({
+                    type: "TAB_NAVIGATE",
+                    action,
+                    menuHid: `__content__${contentId}`,
+                    contentId,
+                    personaHid,
+                });
+            });
+            return;
+        }
         dispatch({
-            type: "TAB_OPEN",
+            type: target === "newPane" ? "TAB_OPEN_IN_SPLIT" : "TAB_OPEN",
             action,
             menuHid: `__content__${contentId}`,
             contentId,
             personaHid,
+            focus: opts?.focus,
         });
     };
 
@@ -257,26 +274,48 @@ export default function useTabNavigate() {
     /**
      * Open a menu in a new tab in the active panel.
      */
-    const openInNewTab = (menu: IMenu, opts?: { personaHid?: string }) => {
+    const openInNewTab = (menu: IMenu, opts?: { personaHid?: string; item?: { _hid: string }; focus?: boolean }) => {
         dispatch({
             type: "TAB_OPEN",
             action: cloneAction(menu),
             menuHid: menu._hid,
+            contentId: opts?.item?._hid?.toString(),
             personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
+            focus: opts?.focus,
         });
     };
 
     /**
      * Open a menu in a new split panel.
      */
-    const openInSplit = (menu: IMenu, opts?: { personaHid?: string }) => {
+    const openInSplit = (menu: IMenu, opts?: { personaHid?: string; item?: { _hid: string }; focus?: boolean }) => {
         dispatch({
             type: "TAB_OPEN_IN_SPLIT",
             action: cloneAction(menu),
             menuHid: menu._hid,
+            contentId: opts?.item?._hid?.toString(),
             personaHid: opts?.personaHid ?? activePersona?._hid?.toString(),
+            focus: opts?.focus,
         });
     };
 
-    return { go, goToContent, goCustom, back, openInNewTab, openInSplit };
+    /**
+     * Open a menu at one of the three target surfaces — the shared dispatch
+     * of every programmatic navigation (e.g. the workflow Navigate node).
+     */
+    const goTarget = (
+        menu: IMenu,
+        item: { _hid: string } | undefined,
+        opts: { target: "sameTab" | "newTab" | "newPane"; focus?: boolean; personaHid?: string },
+    ) => {
+        if (opts.target === "newTab") {
+            openInNewTab(menu, { personaHid: opts.personaHid, item, focus: opts.focus });
+        } else if (opts.target === "newPane") {
+            openInSplit(menu, { personaHid: opts.personaHid, item, focus: opts.focus });
+        } else {
+            go(menu, item, { personaHid: opts.personaHid });
+        }
+    };
+
+    return { go, goTarget, goToContent, goCustom, back, openInNewTab, openInSplit };
 }

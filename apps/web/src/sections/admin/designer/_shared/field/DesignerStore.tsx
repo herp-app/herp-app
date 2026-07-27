@@ -122,6 +122,11 @@ export interface DesignerStoreApi {
     /** Detect the field data-migrations (rename/type/default/remove) implied by baseline-vs-current,
      *  with their strategy unset — driven at save time. Creates (no baseline) produce none. */
     getMigrationDrafts(ctx: { entity: string }): DraftFieldMigration[];
+    /** Synchronous snapshot of the CURRENT flat maps (not the baseline).
+     *  Serialization seam for embedded designer sessions (e.g. the workflow
+     *  Ask-user-input inline form) that persist the whole session state into
+     *  a config blob instead of REST resources. */
+    getState(): { fields: Record<string, IField>; widgets: Record<string, IFieldWidget> };
 }
 
 const StateContext = createContext<DesignerStoreState>(emptyState);
@@ -175,6 +180,12 @@ export function DesignerStoreProvider({ children }: { children: ReactNode }) {
                 }
             }
             return drafts;
+        },
+        getState() {
+            return {
+                fields: stateRef.current.fields,
+                widgets: stateRef.current.widgets,
+            };
         },
     }), []);
 

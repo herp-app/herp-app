@@ -1,7 +1,8 @@
-import type { IMicroservice, IServiceInstallationData, IServiceInstallationResponse, IServiceTask } from "herp-types";
+import type { IMicroservice, IServiceInstallationData, IServiceInstallationResponse, IServiceNodeConfiguration, IServiceNodeRequest, IServiceTask } from "herp-types";
 import HerpConnect from "herp-connect";
 import HerpServiceConfiguration from "./HerpServiceConfiguration.js";
 import HerpServiceTask from "./HerpServiceTask.js";
+import HerpServiceNode from "./HerpServiceNode.js";
 import Fastify, { type FastifyBaseLogger, type FastifyInstance, type FastifyTypeProviderDefault } from "fastify";
 import type { IncomingMessage, Server, ServerResponse } from "http";
 
@@ -26,6 +27,8 @@ export default class HerpServiceInstance {
     }
 
     private _tasks: HerpServiceTask<unknown>[] = [];
+
+    private _nodes: HerpServiceNode[] = [];
 
     get config() {
         return this._config;
@@ -77,6 +80,9 @@ export default class HerpServiceInstance {
         const taskEndpoints = this._tasks.map((t) => ({
                     task: t.configuration,
                 }));
+        const nodeEndpoints = this._nodes.map((n) => ({
+                    node: n.endpoint,
+                }));
         const registration: IMicroservice = {
             ...this._config,
             _hid: this._config._hid,
@@ -84,6 +90,7 @@ export default class HerpServiceInstance {
             endpoints: [
                 ...this._config.endpoints ?? [],
                 ...taskEndpoints,
+                ...nodeEndpoints,
             ]
         };
 
@@ -137,5 +144,28 @@ export default class HerpServiceInstance {
         const task = new HerpServiceTask<Start, Status, Done, Abort>(taskConfiguration, this);
         this._tasks.push(task);
         return task;
+    }
+
+    /** Declare a workflow node this service provides — route, engine
+     *  protocol and registration are wired by {@link HerpServiceNode};
+     *  authors only implement `onExecute`. */
+    public node<
+        TInputs = Record<string, unknown>,
+        TOutputs extends Record<string, unknown> = Record<string, unknown>,
+        TConfig = Record<string, unknown>,
+    >(nodeConfiguration: IServiceNodeConfiguration): HerpServiceNode<TInputs, TOutputs, TConfig> {
+        const node = new HerpServiceNode<TInputs, TOutputs, TConfig>(nodeConfiguration, this);
+        this._nodes.push(node as unknown as HerpServiceNode);
+        return node;
+    }
+
+    /** Signed resume POST completing an async node execution (see
+     *  HerpServiceNode.complete). Kept on the instance so the connector
+     *  stays private. */
+    public async resumeWorkflowJob(callback: IServiceNodeRequest["callback"], outputs: Record<string, unknown>): Promise<void> {
+        await this._connector.rest.post(`/workflows/jobs/${callback.jobId}/resume`, {
+            token: callback.token,
+            payload: outputs,
+        });
     }
 }

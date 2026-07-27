@@ -3,6 +3,7 @@ import { Button} from "@mui/material";
 import Icon from "../../ui/Icon";
 import SectionHeaderActions from "../../ui/section/SectionHeaderActions";
 import useMenuItem from "../menus/useMenuItem";
+import WorkflowActionButton from "../menus/WorkflowActionButton";
 import { useT } from "../translation/Translation";
 
 type Props = {
@@ -40,6 +41,12 @@ const ViewActionButton = (props: ViewActionButtonProps) => {
     const t = useT();
     const {action} = props;
     const {go} = useMenuItem(action);
+
+    // Workflow trigger arm: self-contained button (pulls its record from the
+    // data context, shows the live run status).
+    if (action.action?.workflow) {
+        return <WorkflowActionButton action={action} />;
+    }
 
     return <Button
             startIcon={action.icon ? <Icon>{action.icon}</Icon> : null}

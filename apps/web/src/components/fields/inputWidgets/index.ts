@@ -32,6 +32,7 @@ import FieldStringMachineName from "./string/FieldStringMachineName";
 import FieldStringFieldSelector from "./string/FieldStringFieldSelector";
 import FieldKeyValueDefault from "./keyValue/FieldKeyValueDefault";
 import FieldFilterChips from "./filter/FieldFilterChips";
+import FieldUnknownDefault from "./unknown/FieldUnknownDefault";
 import FieldAssetDefault from "./asset/FieldAssetDefault";
 import FieldMultipleAssetDefault from "./asset/FieldMultipleAssetDefault";
 
@@ -56,6 +57,7 @@ const Widgets: {[key: string]: any} = {
     FieldReferenceMultipleDefault: FieldReferenceMultipleDefault,
     FieldKeyValueDefault,
     FieldFilterDefault: FieldFilterChips,
+    FieldUnknownDefault,
     FieldAssetDefault,
     FieldMultipleAssetDefault,
 }

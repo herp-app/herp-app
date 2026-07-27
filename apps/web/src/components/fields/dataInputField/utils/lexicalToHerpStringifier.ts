@@ -16,7 +16,10 @@ export type SerializedNodes = SerializedLexicalNode | SerializedElementNode<Seri
 
 function lexicalNodeToExpression(node: SerializedNodes): Expression | null {
     if (isOfType<SerializedDataNode>(node, "type", "data")) {
-        return { type: 'context', contextKey: node.contextKey, path: node.path, fallback: node.fallback };
+        return {
+            type: 'context', contextKey: node.contextKey, path: node.path, fallback: node.fallback,
+            ...(node.transform === 'count' ? { transform: node.transform } : {}),
+        };
     }
     if (isOfType<SerializedDateNode>(node, "type", "date")) {
         return { type: 'date', dateType: node.dateType };

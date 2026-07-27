@@ -13,6 +13,7 @@ import type { IFieldWithSubFields } from '../system/schemas/ISchema.js';
 import FieldReference from '../system/fields/fields/FieldReference.js';
 import FieldAsset from '../system/fields/fields/FieldAsset.js';
 import FieldReferenceMultiple from '../system/fields/fields/FieldReferenceMultiple.js';
+import FieldKeyValue from '../system/fields/fields/FieldKeyValue.js';
 import FieldMultiple from '../system/fields/fields/FieldMultiple.js';
 import type { IFieldMultiple } from '../system/fields/fields/FieldMultiple.js';
 import Filter from '../system/filters/Filter.js';
@@ -174,6 +175,13 @@ class MongoAdapter implements StorageAdapter {
                     break;
 
                 case StorageTypes.Object:
+                    // keyValue maps have DYNAMIC keys — a nested schema built
+                    // from the fixed `items` sub-schema would silently strip
+                    // every real key on save. Store them as Mixed.
+                    if (field instanceof FieldKeyValue) {
+                        fieldDefinition.type = Mongoose.Schema.Types.Mixed;
+                        break;
+                    }
                     if (isOfType<IFieldWithSubFields>(field, "getSubSchema")) {
                         schemaDraft[key] = this._convertToSchema(field.getSubSchema(), [...path, ...skipPath ? [] : [key]]);
                         continue;
@@ -407,8 +415,14 @@ class MongoAdapter implements StorageAdapter {
 
         for (const [fieldName, field] of Object.entries(schema.fields)) {
 
-            // stop procedure when query isDocumentCount and resolve only path needed by the filter query itself
-            if (options?.isDocumentCount && !fQuery.hasOwnProperty(fieldName)) {
+            // stop procedure when query isDocumentCount and resolve only path needed by the filter query itself.
+            // The filter transform rewrites backwards paths to `<field>._id`
+            // (for the $lookup) — a plain hasOwnProperty(fieldName) check
+            // missed those, skipped the lookup and counted 0 while the find
+            // returned hits.
+            const filterTouchesField = Object.keys(fQuery)
+                .some((key) => key === fieldName || key.startsWith(fieldName + "."));
+            if (options?.isDocumentCount && !filterTouchesField) {
                 continue;
             }
             
@@ -538,8 +552,31 @@ class MongoAdapter implements StorageAdapter {
         fieldsToReturn?: any,
         populate?: Populate,
         store: StorageTarget = "main",
+        schema?: SchemaBase,
     ) {
         const dbId = this._convertToMongoId(id);
+
+        // Virtual (referenceBackwards) fields only materialize through the
+        // list aggregation's $lookups — a plain findById returns the record
+        // WITHOUT them, diverging from list reads (this broke e.g. the
+        // reference widget's client-side re-check of a selected value whose
+        // filter matches on a backwards field). When the caller provides the
+        // schema and it carries virtual fields, read through the same
+        // aggregation. fieldsToReturn keeps the lean fast path (projection
+        // semantics stay untouched there).
+        if (schema && !fieldsToReturn && this._hasVirtualFields(schema)) {
+            const aggregation = this._createAggregation(collectionName, schema, { _id: dbId }, { store });
+            const results: IValues[] = await aggregation.exec();
+            let result: IValues | undefined = results[0];
+            if (populate && result) {
+                result = (await this._populate([result], collectionName, populate))[0];
+            }
+            if (result === undefined || result === null) {
+                throw new NotFoundError({ message: `No content found for this request: ${collectionName} and id: ${id}` });
+            }
+            return this._removeMongoId(result);
+        }
+
         const selectedModel = this._modelsFor(store).get(collectionName);
         let query = selectedModel.findById(dbId, fieldsToReturn ? { fieldsToReturn } : null).lean();
         let mongooseResults: IValues = await query.exec();
@@ -554,6 +591,16 @@ class MongoAdapter implements StorageAdapter {
         }
 
         return this._removeMongoId(result);
+    }
+
+    /** True when the schema carries virtual (referenceBackwards) fields —
+     *  directly or as a multiple's items (same detection the aggregation
+     *  lookup builder uses). */
+    private _hasVirtualFields(schema: SchemaBase): boolean {
+        return Object.values(schema.fields).some((field) =>
+            field.storageType === StorageTypes.Virtual
+            || (field.storageType === StorageTypes.Array && isOfType<FieldMultiple>(field, "getSubSchema")
+                && field.getSubSchema()?.fields?.items.storageType === StorageTypes.Virtual));
     }
 
     /**

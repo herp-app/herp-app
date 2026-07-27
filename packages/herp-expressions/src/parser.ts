@@ -27,9 +27,12 @@ import { decodeBase64 } from './base64.js';
 const expressionParsers: Record<string, (paramString: string) => Expression> = {
 
   context(paramString: string): ContextExpression {
-    const [context, fallback = ''] = paramString.split(';');
+    const [context, fallback = '', transform = ''] = paramString.split(';');
     const [contextKey, path = ''] = context.split(':');
-    return { type: 'context', contextKey, path, fallback };
+    return {
+      type: 'context', contextKey, path, fallback,
+      ...(transform === 'count' ? { transform } : {}),
+    };
   },
 
   config(paramString: string): ConfigExpression {
