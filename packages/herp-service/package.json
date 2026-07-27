@@ -28,7 +28,7 @@
   "scripts": {
     "build": "tsc",
     "build:vite": "vite build",
-    "test": "jest",
+    "test": "NODE_OPTIONS='--experimental-vm-modules' jest",
     "example:simple": "tsx ./examples/simple_service/server.ts",
     "example:ui": "tsx ./examples/ui_service/server.ts"
   },

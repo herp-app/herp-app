@@ -7,12 +7,31 @@ import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 export interface IServiceNodeEndpoint {
     _hid?: HerpId;
     path: string;
+    /** Palette label of the node; falls back to "<service>: <path>". */
+    label?: string;
+    description?: string;
+    /** Material icon name; falls back to "cloud". */
+    icon?: string;
     /** Request timeout in ms; non-positive values fall back to the engine's
      *  default (30000 ms). */
     timeout?: number;
     configuration?: ISchema;
     inputs?: ISchema;
     outputs?: ISchema;
+}
+
+/**
+ * Authoring shape of `service.node(...)` (herp-service SDK) — the ergonomic
+ * twin of {@link IServiceTask}: the SDK derives the route (`/nodes/<name>`
+ * unless `path` overrides it), registers the fastify handler, answers the
+ * engine protocol and collects the endpoint into the registration payload.
+ */
+export interface IServiceNodeConfiguration extends Omit<IServiceNodeEndpoint, '_hid' | 'path'> {
+    /** Node name — route defaults to `/nodes/<name>`, so the node type id
+     *  reads `workflow/service/<serviceName>/nodes/<name>`. */
+    name: string;
+    /** Explicit route path override (must start with "/"). */
+    path?: string;
 }
 
 /** The request body a service node endpoint receives from the workflow

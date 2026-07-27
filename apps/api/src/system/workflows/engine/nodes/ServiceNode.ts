@@ -56,9 +56,13 @@ export class ServiceNode extends WorkflowNodeType {
             // "workflow/service/<serviceName></path>".
             id: `workflow/service/${args.serviceName}${args.endpoint.path}`,
             group: "service",
-            label: `${args.serviceName}: ${args.endpoint.path}`,
-            description: `Service node provided by "${args.serviceName}" at ${args.host}:${args.port}`,
-            icon: "cloud",
+            // The endpoint's own presentation wins (services declare
+            // label/description/icon via the SDK's node API); the derived
+            // strings stay the fallback for raw hand-written endpoints.
+            label: args.endpoint.label ?? `${args.serviceName}: ${args.endpoint.path}`,
+            description: args.endpoint.description
+                ?? `Service node provided by "${args.serviceName}" at ${args.host}:${args.port}`,
+            icon: args.endpoint.icon ?? "cloud",
         };
         this.configurationSchema = args.endpoint.configuration;
         this.inputSchema = args.endpoint.inputs;
