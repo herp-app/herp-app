@@ -1,8 +1,13 @@
 import type { IFilter } from "../../../filters/Filter.js";
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
+import { requiredEntityBinding } from "./nodeInputs.js";
+import { validateEntityBinding } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 export interface IFetchListNodeConfig {
     /** Bundle name (e.g. "his"). */
@@ -25,7 +30,7 @@ export interface IFetchListNodeConfig {
  */
 export class FetchListNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/data/fetchList",
+        id: WORKFLOW_NODE_TYPES.fetchList,
         group: "data",
         label: "Fetch list",
         description: "Load a filtered list of content records into the context",
@@ -68,11 +73,13 @@ export class FetchListNode extends WorkflowNodeType {
         length: field("length", "number", "Length", { optional: true }),
     };
 
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        validateEntityBinding(workflow, node);
+    }
+
     public async execute({ config, inputs, user }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const { bundle, entity, limit, sortBy, sortOrder, populateLevel } = config as IFetchListNodeConfig;
-        if (!bundle || !entity) {
-            throw new Error("Fetch list node requires bundle and entity in its configuration");
-        }
+        const { bundle, entity } = requiredEntityBinding("Fetch list node", config);
+        const { limit, sortBy, sortOrder, populateLevel } = config as IFetchListNodeConfig;
         const filter = (inputs.filter ?? undefined) as IFilter | undefined;
         const sort = typeof sortBy === "string" && sortBy.trim().length > 0
             ? { [sortBy.trim()]: sortOrder === "desc" ? -1 as const : 1 as const }

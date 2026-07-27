@@ -1,6 +1,10 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
+import { validateKeyedTrigger } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Fired explicitly via POST /api/workflows/:id/trigger (buttons, scans, the
@@ -8,7 +12,7 @@ import { field } from "./nodeFields.js";
  */
 export class ManualTrigger extends WorkflowTriggerNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/trigger/manual",
+        id: WORKFLOW_NODE_TYPES.triggerManual,
         group: "trigger",
         label: "Manual trigger",
         description: "Fires when the workflow is started explicitly (button, scan, API call)",
@@ -29,4 +33,8 @@ export class ManualTrigger extends WorkflowTriggerNodeType {
         actor: field("actor", "string", "Actor"),
         tenant: field("tenant", "string", "Tenant", { optional: true }),
     };
+
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        validateKeyedTrigger(workflow, node, "manual trigger");
+    }
 }

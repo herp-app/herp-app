@@ -1,26 +1,15 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
-import type { IWorkflowNavigateSignal, WorkflowNavigateTarget } from "herp-types";
+import type { IWorkflowNavigateSignal, IWorkflowNode, WorkflowNavigateTarget } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import EventLogService from "../../../eventLogs/EventLogService.js";
+import MenuService from "../../../menu/MenuService.js";
 import { field } from "./nodeFields.js";
+import { optionalString, requiredString } from "./nodeInputs.js";
+import { checkableName } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 const TARGETS: readonly WorkflowNavigateTarget[] = ["sameTab", "newTab", "newPane"];
-
-/** Required string input: rejects absent values and non-primitives (a
- *  mis-typed expression must fail loudly, not leak "[object Object]"). */
-function requiredString(inputs: Record<string, unknown>, key: string): string {
-    const value = inputs[key];
-    if (typeof value === "string" && value.length > 0) return value;
-    if (typeof value === "number") return String(value);
-    throw new Error(`Navigate node requires a string \`${key}\` input`);
-}
-
-function optionalString(inputs: Record<string, unknown>, key: string): string | undefined {
-    const value = inputs[key];
-    if (value === undefined || value === null || value === "") return undefined;
-    if (typeof value === "string" || typeof value === "number") return String(value);
-    throw new Error(`Navigate node input \`${key}\` must be a string`);
-}
 
 /**
  * Asks a user's online clients to navigate — to a configured menu, or (when
@@ -32,7 +21,7 @@ function optionalString(inputs: Record<string, unknown>, key: string): string | 
  */
 export class NavigateUserNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/utility/navigate",
+        id: WORKFLOW_NODE_TYPES.navigate,
         group: "utility",
         label: "Navigate user",
         description: "Send the user's open clients to a menu or a content's default route",
@@ -68,9 +57,18 @@ export class NavigateUserNode extends WorkflowNodeType {
         }),
     };
 
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        // Statically bound menu references must exist.
+        const menu = (node.config as { menu?: unknown } | undefined)?.menu;
+        if (!checkableName(menu)) return;
+        if (!MenuService.getInstance().getMenuById(menu)) {
+            throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown menu "${menu}"`);
+        }
+    }
+
     public async execute({ config, inputs, log }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const user = requiredString(inputs, "user");
-        const contentId = optionalString(inputs, "contentId");
+        const user = requiredString("Navigate node", inputs, "user");
+        const contentId = optionalString("Navigate node", inputs, "contentId");
         const menu = typeof config.menu === "string" && config.menu.length > 0 ? config.menu : undefined;
         if (!menu && !contentId) {
             throw new Error("Navigate node needs a menu or a contentId — with neither there is no destination");

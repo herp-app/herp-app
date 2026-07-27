@@ -1,6 +1,10 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
+import { validateEntityBinding } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 export interface IContentEventTriggerConfig {
     /** Entity name the trigger listens to (e.g. "orders"). */
@@ -33,7 +37,7 @@ export interface IContentEventOccurrence extends Record<string, unknown> {
  */
 export class ContentEventTrigger extends WorkflowTriggerNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/trigger/contentEvent",
+        id: WORKFLOW_NODE_TYPES.triggerContentEvent,
         group: "trigger",
         label: "Content changed",
         description: "Fires when content of an entity is created, updated or deleted",
@@ -67,6 +71,10 @@ export class ContentEventTrigger extends WorkflowTriggerNodeType {
         actor: field("actor", "string", "Actor", { optional: true }),
         tenant: field("tenant", "string", "Tenant", { optional: true }),
     };
+
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        validateEntityBinding(workflow, node);
+    }
 
     public matches(config: IContentEventTriggerConfig, occurrence: IContentEventOccurrence): boolean {
         if (config.entity && config.entity !== occurrence.entity) return false;

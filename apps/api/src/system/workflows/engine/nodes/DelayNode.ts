@@ -1,6 +1,7 @@
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Parks the job for a duration. Suspend-not-block: the runner slot is
@@ -9,7 +10,7 @@ import { field } from "./nodeFields.js";
  */
 export class DelayNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/utility/delay",
+        id: WORKFLOW_NODE_TYPES.delay,
         group: "utility",
         label: "Delay",
         description: "Pause the workflow for a duration (does not block a runner)",

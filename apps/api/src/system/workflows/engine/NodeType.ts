@@ -1,4 +1,5 @@
 import type { INodeTypeDescriptor as INodeTypeDescriptorShared, IWorkflowNode, WorkflowNodeTypeGroup } from "herp-types";
+import { WORKFLOW_DEFAULT_BRANCH } from "herp-types";
 import type { ISchema } from "../../schemas/ISchema.js";
 import type { IWaitState, JobLogLevel } from "./types.js";
 import type { JobContext } from "./JobContext.js";
@@ -89,7 +90,8 @@ export interface INodeOutcome {
     traceInputs?: Record<string, unknown>;
 }
 
-export const DEFAULT_BRANCH = "default";
+/** Shared wire constant (herp-types) — re-exported as the engine's import site. */
+export const DEFAULT_BRANCH = WORKFLOW_DEFAULT_BRANCH;
 
 /**
  * A node type: the executable unit a workflow node references by id.
@@ -141,6 +143,16 @@ export abstract class WorkflowNodeType {
     public readonly summary?: string[];
 
     public abstract execute(args: INodeExecuteArgs): Promise<INodeOutcome>;
+
+    /**
+     * Save-time validation of ONE configured node of this type. Called by
+     * WorkflowConfigService for every node before persisting (create AND
+     * update) — throw with an actionable message to reject the save.
+     * `workflow` carries the full candidate document for cross-node checks
+     * (e.g. keyed triggers). Authoring feedback only: the runtime keeps
+     * enforcing its own guards. Base implementation accepts everything.
+     */
+    public validateConfig(_node: IWorkflowNode, _workflow: Workflow): void {}
 
     /** Undo this node's effect. Called by the engine on a failed job for
      *  every DONE main-graph run whose node type is compensable (reverse

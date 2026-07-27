@@ -1,7 +1,11 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
 import { evaluateConditions, parseConditions } from "./conditions.js";
+import { rejectInvalidConditions } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Branches on filter conditions. `config.conditions` is a mingo/Mongo-style
@@ -14,7 +18,7 @@ import { evaluateConditions, parseConditions } from "./conditions.js";
  */
 export class IfNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/logic/if",
+        id: WORKFLOW_NODE_TYPES.if,
         group: "logic",
         label: "If",
         description: "Continue on the true or false branch depending on filter conditions",
@@ -32,6 +36,10 @@ export class IfNode extends WorkflowNodeType {
     public override readonly outputSchema = {
         result: field("result", "boolean", "Result"),
     };
+
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        rejectInvalidConditions(workflow, node, node.config?.conditions);
+    }
 
     public async execute({ config, context }: INodeExecuteArgs): Promise<INodeOutcome> {
         // Tolerant read: plain object, JSON string, or IFilter wrapper.

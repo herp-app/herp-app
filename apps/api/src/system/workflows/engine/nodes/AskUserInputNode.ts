@@ -3,40 +3,14 @@ import type { IWorkflowUserForm } from "herp-types";
 import type { ISchema } from "../../../schemas/ISchema.js";
 import type { JobContext } from "../JobContext.js";
 import { randomUUID } from "crypto";
-import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons } from "herp-types";
+import { WORKFLOW_TASK_SUBMIT_KEY, workflowTaskButtons, WORKFLOW_NODE_TYPES } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
 import NotificationResolver from "../../../../resolvers/NotificationResolver.js";
 import WorkflowTaskService from "../../tasks/WorkflowTaskService.js";
 import WorkflowUserFormSchema from "../../tasks/WorkflowUserFormSchema.js";
 import { resolveRecipientRole } from "./recipientRole.js";
 import { field } from "./nodeFields.js";
-
-/** Required string input: rejects absent values and non-primitives (a
- *  mis-typed expression must fail loudly, not leak "[object Object]"). */
-function requiredString(inputs: Record<string, unknown>, key: string): string {
-    const value = inputs[key];
-    if (typeof value === "string" && value.length > 0) return value;
-    if (typeof value === "number") return String(value);
-    throw new Error(`Ask user input node requires a string \`${key}\` input`);
-}
-
-function optionalString(inputs: Record<string, unknown>, key: string): string | undefined {
-    const value = inputs[key];
-    if (value === undefined || value === null) return undefined;
-    if (typeof value === "string" || typeof value === "number") return String(value);
-    throw new Error(`Ask user input node input \`${key}\` must be a string`);
-}
-
-function optionalDate(inputs: Record<string, unknown>, key: string): Date | undefined {
-    const value = inputs[key];
-    if (value === undefined || value === null || value === "") return undefined;
-    if (value instanceof Date) return value;
-    if (typeof value === "string" || typeof value === "number") {
-        const date = new Date(value);
-        if (!Number.isNaN(date.getTime())) return date;
-    }
-    throw new Error(`Ask user input node input \`${key}\` must be a date`);
-}
+import { optionalDate, optionalString, requiredString } from "./nodeInputs.js";
 
 /**
  * Reference-field option filters live as JSON STRINGS on the field
@@ -86,7 +60,7 @@ function pruneNilEntries(raw: unknown): Record<string, unknown> | undefined {
  */
 export class AskUserInputNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/data/askUser",
+        id: WORKFLOW_NODE_TYPES.askUser,
         group: "data",
         label: "Ask user input",
         description: "Create a user task and wait for its form submission",
@@ -184,13 +158,13 @@ export class AskUserInputNode extends WorkflowNodeType {
         // it in; submit validation still enforces required fields.
         const initialValues = pruneNilEntries(inputs.initialValues);
         const task = existing ?? await WorkflowTaskService.getInstance().create({
-            title: requiredString(inputs, "title"),
-            description: optionalString(inputs, "description"),
+            title: requiredString("Ask user input node", inputs, "title"),
+            description: optionalString("Ask user input node", inputs, "description"),
             formSchema: formSchema as ISchema | IWorkflowUserForm,
-            assigneeRole: await resolveRecipientRole(requiredString(inputs, "assigneeRole"), "Ask user input node"),
+            assigneeRole: await resolveRecipientRole(requiredString("Ask user input node", inputs, "assigneeRole"), "Ask user input node"),
             jobId,
             nodeId: node.id,
-            due: optionalDate(inputs, "due"),
+            due: optionalDate("Ask user input node", inputs, "due"),
             // The EFFECTIVE ordered list (invalid entries dropped, standard
             // submit ensured) — dialog and submit validation share it.
             buttons: workflowTaskButtons(config.buttons),

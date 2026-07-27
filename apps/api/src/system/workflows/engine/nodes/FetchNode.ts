@@ -1,8 +1,13 @@
 import type { IFilter } from "../../../filters/Filter.js";
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
+import { optionalString, requiredEntityBinding } from "./nodeInputs.js";
+import { validateEntityBinding } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 export interface IFetchNodeConfig {
     /** Bundle name (e.g. "his"). */
@@ -25,7 +30,7 @@ export interface IFetchNodeConfig {
  */
 export class FetchNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/data/fetch",
+        id: WORKFLOW_NODE_TYPES.fetch,
         group: "data",
         label: "Fetch data",
         description: "Load one content record into the context (by id or first filter match)",
@@ -60,16 +65,14 @@ export class FetchNode extends WorkflowNodeType {
         content: field("content", "unknown", "Content", { description: "The fetched record", optional: true }),
     };
 
-    public async execute({ config, inputs, user, log }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const { bundle, entity, populateLevel } = config as IFetchNodeConfig;
-        if (!bundle || !entity) {
-            throw new Error("Fetch node requires bundle and entity in its configuration");
-        }
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        validateEntityBinding(workflow, node);
+    }
 
-        if (inputs.id !== undefined && inputs.id !== null && typeof inputs.id !== "string") {
-            throw new Error("Fetch node input `id` must be a string");
-        }
-        const id = typeof inputs.id === "string" && inputs.id.length > 0 ? inputs.id : undefined;
+    public async execute({ config, inputs, user, log }: INodeExecuteArgs): Promise<INodeOutcome> {
+        const { bundle, entity } = requiredEntityBinding("Fetch node", config);
+        const { populateLevel } = config as IFetchNodeConfig;
+        const id = optionalString("Fetch node", inputs, "id");
         if (id) {
             const content = await ContentResolver.getInstance().getContentById({ user, bundle, entity, id, populateLevel });
             return { outputs: { content } };

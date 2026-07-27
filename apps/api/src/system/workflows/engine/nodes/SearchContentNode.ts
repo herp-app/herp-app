@@ -1,19 +1,16 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
+import EntityService from "../../../entities/EntityService.js";
 import { field } from "./nodeFields.js";
+import { requiredString } from "./nodeInputs.js";
+import { checkableName } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 const DEFAULT_LIMIT = 5;
 const MAX_LIMIT = 50;
-
-/** Required string input: rejects absent values and non-primitives (a
- *  mis-typed expression must fail loudly, not leak "[object Object]"). */
-function requiredString(inputs: Record<string, unknown>, key: string): string {
-    const value = inputs[key];
-    if (typeof value === "string" && value.length > 0) return value;
-    if (typeof value === "number") return String(value);
-    throw new Error(`Search node requires a string \`${key}\` input`);
-}
 
 /** The configured `bundle/entity` type keys — invalid/expression rows drop. */
 function typeKeys(raw: unknown): string[] {
@@ -42,7 +39,7 @@ function typeKeys(raw: unknown): string[] {
  */
 export class SearchContentNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/data/search",
+        id: WORKFLOW_NODE_TYPES.search,
         group: "data",
         label: "Search content",
         description: "Free-text search across selected content types (global-search engine)",
@@ -85,8 +82,22 @@ export class SearchContentNode extends WorkflowNodeType {
         total: field("total", "number", "Total", { description: "Total matches (beyond the limit)" }),
     };
 
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        // The nested type rows carry bundle/entity names — statically bound
+        // rows must point at existing entities.
+        const types = (node.config as { types?: unknown } | undefined)?.types;
+        for (const row of Array.isArray(types) ? types : []) {
+            const { bundle, entity } = (row ?? {}) as { bundle?: unknown; entity?: unknown };
+            if (!checkableName(bundle) || !checkableName(entity)) continue;
+            if (!EntityService.getInstance().getEntityByName(bundle, entity)) {
+                throw new Error(`Workflow "${workflow.name}": node "${node.id}" searches the unknown entity `
+                    + `"${entity}" in bundle "${bundle}"`);
+            }
+        }
+    }
+
     public async execute({ config, inputs, user, log }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const query = requiredString(inputs, "query");
+        const query = requiredString("Search node", inputs, "query");
         const types = typeKeys(config.types);
         const rawLimit = typeof config.limit === "number" && config.limit > 0 ? Math.floor(config.limit) : DEFAULT_LIMIT;
         const limit = Math.min(rawLimit, MAX_LIMIT);

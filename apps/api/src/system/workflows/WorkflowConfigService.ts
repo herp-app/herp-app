@@ -10,14 +10,11 @@ import SchemaService from "../schemas/SchemaService.js";
 import { setConfiguration } from "../configurations/ConfigurationUtils.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
-import MenuService from "../menu/MenuService.js";
-import EntityService from "../entities/EntityService.js";
 // Deferred use only (called inside create/update/delete) — the import cycle
 // WorkflowTriggerService → WorkflowConfigService is safe at evaluation time.
 import WorkflowTriggerService from "./engine/WorkflowTriggerService.js";
 import TriggerStateStore from "./engine/TriggerStateStore.js";
 import NodeTypeService from "./engine/NodeTypeService.js";
-import { parseConditions } from "./engine/nodes/conditions.js";
 import { consoleError } from "../utils/helper.js";
 
 /**
@@ -99,9 +96,7 @@ class WorkflowConfigService {
         // the broken schedule would only surface as a boot-time log.
         WorkflowTriggerService.getInstance().validateScheduledTriggers(newWorkflow);
         this._validateContainerGraph(newWorkflow);
-        this._validateManualTriggers(newWorkflow);
-        this._validateNodeConditions(newWorkflow);
-        this._validateEntityBindings(newWorkflow);
+        this._validateNodeConfigs(newWorkflow);
 
         this._workflows.push(newWorkflow);
         const values = newWorkflow.values;
@@ -132,9 +127,7 @@ class WorkflowConfigService {
         // Reject invalid cron schedules BEFORE persisting (see createWorkflow).
         WorkflowTriggerService.getInstance().validateScheduledTriggers(updated);
         this._validateContainerGraph(updated);
-        this._validateManualTriggers(updated);
-        this._validateNodeConditions(updated);
-        this._validateEntityBindings(updated);
+        this._validateNodeConfigs(updated);
         this._workflows[index] = updated;
         const values = this._workflows[index].values;
         const bundleName = this._getBundleName(values.bundle.toString());
@@ -202,10 +195,6 @@ class WorkflowConfigService {
                 throw new Error(`Workflow "${workflow.name}": trigger node "${node.id}" cannot be placed inside `
                     + `container "${node.parent}" — triggers only start workflows and never run in a loop body`);
             }
-            if (node.nodeType === "workflow/utility/end") {
-                throw new Error(`Workflow "${workflow.name}": End node "${node.id}" cannot be placed inside `
-                    + `container "${node.parent}" — terminating from a loop body is not supported`);
-            }
             if (NodeTypeService.getInstance().isDecorative(node.nodeType)) {
                 throw new Error(`Workflow "${workflow.name}": comment node "${node.id}" cannot be placed inside `
                     + `container "${node.parent}" — decorative nodes stay top-level`);
@@ -230,139 +219,16 @@ class WorkflowConfigService {
     }
 
     /**
-     * Keyed-trigger gate (manual + menu): several triggers of one type are
-     * only addressable via distinct `config.key` values (REST passes the key
-     * as `trigger`, menu actions store it on the action). Rejects BEFORE
-     * persisting: duplicate non-empty keys, and any keyless trigger as soon
-     * as more than one of its type exists — otherwise the selection could
-     * never be deterministic.
+     * Per-node save gates: every node type validates its own configured
+     * nodes through the `validateConfig` hook (conditions readability,
+     * entity/menu bindings, keyed triggers, End-node placement, …) — the
+     * config service stays free of per-type knowledge. Unknown node types
+     * skip: the designer renders them as unknown and the runtime fails
+     * loudly when they are reached.
      */
-    private _validateManualTriggers(workflow: Workflow): void {
-        for (const [nodeTypeId, label] of [
-            ["workflow/trigger/manual", "manual trigger"],
-            ["workflow/trigger/menu", "menu trigger"],
-        ] as const) {
-            const triggers = workflow.nodes.filter(n => n.nodeType === nodeTypeId);
-            const seen = new Map<string, string>(); // key → node id
-            const keyless: string[] = [];
-            for (const node of triggers) {
-                const raw = ((node.config ?? {}) as { key?: unknown }).key;
-                const key = typeof raw === "string" ? raw.trim() : "";
-                if (key.length === 0) {
-                    keyless.push(node.id);
-                    continue;
-                }
-                const duplicate = seen.get(key);
-                if (duplicate) {
-                    throw new Error(`Workflow "${workflow.name}": ${label} nodes "${duplicate}" and "${node.id}" `
-                        + `share the key "${key}" — keys must be distinct`);
-                }
-                seen.set(key, node.id);
-            }
-            if (triggers.length > 1 && keyless.length > 0) {
-                throw new Error(`Workflow "${workflow.name}": several ${label}s require distinct keys — `
-                    + `node(s) ${keyless.map(id => `"${id}"`).join(", ")} have none`);
-            }
-        }
-    }
-
-    /**
-     * Conditions write gate: reject BEFORE persisting when a known
-     * conditions-bearing node (If/While/scheduled-query trigger, Switch
-     * cases) carries an unreadable conditions value. At runtime unreadable
-     * conditions fail the node / fire nothing — this gate gives the author
-     * the feedback at save time instead.
-     */
-    private _validateNodeConditions(workflow: Workflow): void {
-        const reject = (nodeId: string, what: string): never => {
-            throw new Error(`Workflow "${workflow.name}": node "${nodeId}" has invalid ${what} — `
-                + "expected a Mongo-style filter object (or a JSON string of one)");
-        };
+    private _validateNodeConfigs(workflow: Workflow): void {
         for (const node of workflow.nodes) {
-            const config = (node.config ?? {}) as Record<string, unknown>;
-            if (node.nodeType === "workflow/logic/if"
-                || node.nodeType === "workflow/logic/while"
-                || node.nodeType === "workflow/trigger/scheduledQuery") {
-                if (parseConditions(config.conditions) === undefined) reject(node.id, "conditions");
-            }
-            if (node.nodeType === "workflow/logic/switch" && Array.isArray(config.cases)) {
-                for (const item of config.cases as Array<Record<string, unknown> | undefined>) {
-                    if (!item?.branch) continue;
-                    if (parseConditions(item.conditions) === undefined) {
-                        reject(node.id, `conditions in case "${String(item.branch)}"`);
-                    }
-                }
-            }
-        }
-    }
-
-    /**
-     * Entity-binding gate: nodes referencing content by bundle/entity NAME
-     * (data nodes, contentEvent/scheduledQuery triggers) must point at
-     * bundles/entities that actually exist — reject BEFORE persisting so a
-     * typo surfaces at save time instead of as a runtime node failure.
-     * Values containing `{{` are expressions resolved at runtime and are
-     * skipped; empty/missing values are allowed (other gates own those).
-     */
-    private _validateEntityBindings(workflow: Workflow): void {
-        const boundNodeTypes = new Set([
-            "workflow/data/create",
-            "workflow/data/update",
-            "workflow/data/delete",
-            "workflow/data/fetch",
-            "workflow/data/fetchList",
-            "workflow/trigger/contentEvent",
-            "workflow/trigger/scheduledQuery",
-        ]);
-        // Only non-empty plain strings WITHOUT an expression are checkable
-        // at design time.
-        const checkable = (value: unknown): value is string =>
-            typeof value === "string" && value.length > 0 && !value.includes("{{");
-
-        for (const node of workflow.nodes) {
-            if (!boundNodeTypes.has(node.nodeType)) continue;
-            const config = (node.config ?? {}) as { bundle?: unknown; entity?: unknown };
-            const bundle = checkable(config.bundle) ? config.bundle : undefined;
-            const entity = checkable(config.entity) ? config.entity : undefined;
-
-            if (bundle !== undefined && !BundleService.getInstance().getBundleByName(bundle)) {
-                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown bundle "${bundle}"`);
-            }
-            if (entity === undefined) continue;
-            if (bundle !== undefined) {
-                if (!EntityService.getInstance().getEntityByName(bundle, entity)) {
-                    throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown entity `
-                        + `"${entity}" in bundle "${bundle}"`);
-                }
-            } else if (!EntityService.getInstance().getEntities().data.some(e => e.name === entity)) {
-                // contentEvent allows an entity without a bundle — it still
-                // has to exist somewhere.
-                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown entity "${entity}"`);
-            }
-        }
-
-        // Search node: the nested type rows carry bundle/entity names too.
-        for (const node of workflow.nodes) {
-            if (node.nodeType !== "workflow/data/search") continue;
-            const types = (node.config as { types?: unknown } | undefined)?.types;
-            for (const row of Array.isArray(types) ? types : []) {
-                const { bundle, entity } = (row ?? {}) as { bundle?: unknown; entity?: unknown };
-                if (!checkable(bundle) || !checkable(entity)) continue;
-                if (!EntityService.getInstance().getEntityByName(bundle, entity)) {
-                    throw new Error(`Workflow "${workflow.name}": node "${node.id}" searches the unknown entity `
-                        + `"${entity}" in bundle "${bundle}"`);
-                }
-            }
-        }
-
-        // Menu binding of the Navigate node — same design-time gate.
-        for (const node of workflow.nodes) {
-            if (node.nodeType !== "workflow/utility/navigate") continue;
-            const menu = (node.config as { menu?: unknown } | undefined)?.menu;
-            if (!checkable(menu)) continue;
-            if (!MenuService.getInstance().getMenuById(menu)) {
-                throw new Error(`Workflow "${workflow.name}": node "${node.id}" references the unknown menu "${menu}"`);
-            }
+            NodeTypeService.getInstance().getNodeType(node.nodeType)?.validateConfig(node, workflow);
         }
     }
 

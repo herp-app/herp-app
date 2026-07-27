@@ -1,6 +1,10 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
+import { validateKeyedTrigger } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Fired from a menu action button (views, displays, forms, markdown links).
@@ -11,7 +15,7 @@ import { field } from "./nodeFields.js";
  */
 export class MenuTrigger extends WorkflowTriggerNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/trigger/menu",
+        id: WORKFLOW_NODE_TYPES.triggerMenu,
         group: "trigger",
         label: "Menu trigger",
         description: "Fires from a menu action button; carries the acting user and the open record",
@@ -53,4 +57,8 @@ export class MenuTrigger extends WorkflowTriggerNodeType {
         data: field("data", "unknown", "Payload", { optional: true }),
         tenant: field("tenant", "string", "Tenant", { optional: true }),
     };
+
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        validateKeyedTrigger(workflow, node, "menu trigger");
+    }
 }

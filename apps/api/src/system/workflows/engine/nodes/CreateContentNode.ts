@@ -1,8 +1,13 @@
 import type { IValues } from "../../../fields/BaseCollection.js";
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { ICompensateArgs, INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
+import { ambientTenant, requiredEntityBinding } from "./nodeInputs.js";
+import { validateEntityBinding } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 interface IContentNodeConfig {
     /** Bundle name (e.g. "his"). */
@@ -22,7 +27,7 @@ interface IContentNodeConfig {
  */
 export class CreateContentNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/data/create",
+        id: WORKFLOW_NODE_TYPES.create,
         group: "data",
         label: "Create data",
         description: "Create a content record",
@@ -49,11 +54,12 @@ export class CreateContentNode extends WorkflowNodeType {
         content: field("content", "unknown", "Created content"),
     };
 
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        validateEntityBinding(workflow, node);
+    }
+
     public async execute({ config, inputs, context, user }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const { bundle, entity } = config as IContentNodeConfig;
-        if (!bundle || !entity) {
-            throw new Error("Create node requires bundle and entity in its configuration");
-        }
+        const { bundle, entity } = requiredEntityBinding("Create node", config);
         const values = inputs.content;
         if (!values || typeof values !== "object" || Array.isArray(values)) {
             throw new Error("Create node requires a `content` object input");
@@ -62,10 +68,9 @@ export class CreateContentNode extends WorkflowNodeType {
         // Tenant scope: an explicit tenant in the content input wins, else the
         // trigger's ambient tenant — mirroring what every REST mutation passes.
         const explicitTenant = (values as IValues).tenant;
-        const triggerTenant = context.data.trigger.tenant;
         const tenant = explicitTenant !== undefined && explicitTenant !== null
             ? String(explicitTenant)
-            : (typeof triggerTenant === "string" ? triggerTenant : undefined);
+            : ambientTenant(context);
 
         const content = await ContentResolver.getInstance().createContent({
             user, bundle, entity,

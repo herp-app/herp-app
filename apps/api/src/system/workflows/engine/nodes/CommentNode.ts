@@ -1,5 +1,6 @@
 import type { INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Structural annotation box for the canvas — no logic, no branches, no
@@ -10,7 +11,7 @@ import { WorkflowNodeType } from "../NodeType.js";
  */
 export class CommentNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/utility/comment",
+        id: WORKFLOW_NODE_TYPES.comment,
         group: "utility",
         label: "Comment",
         description: "Structural annotation box — never executes",

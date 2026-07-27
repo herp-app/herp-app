@@ -1,6 +1,10 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
+import { rejectInvalidConditions, validateEntityBinding } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 export const SCHEDULED_QUERY_DEFAULT_LIMIT = 100;
 
@@ -37,7 +41,7 @@ export interface IScheduledQueryOccurrence extends Record<string, unknown> {
  */
 export class ScheduledQueryTrigger extends WorkflowTriggerNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/trigger/scheduledQuery",
+        id: WORKFLOW_NODE_TYPES.triggerScheduledQuery,
         group: "trigger",
         label: "Scheduled query",
         description: "Fires per content record matching a query on a cron schedule (requires runAs)",
@@ -72,6 +76,11 @@ export class ScheduledQueryTrigger extends WorkflowTriggerNodeType {
             options: { min: 1 },
         }),
     };
+
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        rejectInvalidConditions(workflow, node, node.config?.conditions);
+        validateEntityBinding(workflow, node);
+    }
 
     public override readonly outputSchema = {
         content: field("content", "unknown", "Content", { description: "The matching record" }),

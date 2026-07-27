@@ -1,8 +1,12 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
 import { effectiveMaxIterations } from "./loopSupport.js";
 import { evaluateConditions, parseConditions } from "./conditions.js";
+import { rejectInvalidConditions } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Loop container: repeats its child subgraph while `config.conditions` (a
@@ -26,7 +30,7 @@ import { evaluateConditions, parseConditions } from "./conditions.js";
  */
 export class WhileNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/logic/while",
+        id: WORKFLOW_NODE_TYPES.while,
         group: "logic",
         label: "While",
         description: "Repeat the contained nodes while filter conditions match",
@@ -49,6 +53,10 @@ export class WhileNode extends WorkflowNodeType {
     public override readonly outputSchema = {
         iterations: field("iterations", "number", "Iterations"),
     };
+
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        rejectInvalidConditions(workflow, node, node.config?.conditions);
+    }
 
     public async execute({ node, config, context, subgraph }: INodeExecuteArgs): Promise<INodeOutcome> {
         // UNREADABLE conditions fail the node loudly — a silent match-all

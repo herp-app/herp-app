@@ -1,6 +1,9 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Terminal node: ends the WHOLE job right here with an author-chosen status —
@@ -14,7 +17,7 @@ import { field } from "./nodeFields.js";
  */
 export class EndWorkflowNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/utility/end",
+        id: WORKFLOW_NODE_TYPES.end,
         group: "utility",
         label: "End workflow",
         description: "End the job here with a chosen status (success or cancelled)",
@@ -32,6 +35,14 @@ export class EndWorkflowNode extends WorkflowNodeType {
             description: "How the job ends when this node runs",
         }),
     };
+
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        // Top-level only: terminating from inside a loop container would need
+        // terminate propagation through the subgraph runner.
+        if (!node.parent) return;
+        throw new Error(`Workflow "${workflow.name}": End node "${node.id}" cannot be placed inside `
+            + `container "${node.parent}" — terminating from a loop body is not supported`);
+    }
 
     public async execute({ config, log }: INodeExecuteArgs): Promise<INodeOutcome> {
         const terminate = config.status === "cancelled" ? "cancelled" : "done";

@@ -1,4 +1,5 @@
 import type { IWorkflowNode } from "herp-types";
+import { WORKFLOW_JOB_META_PATHS, WORKFLOW_NODE_TYPES } from "herp-types";
 import type EventLog from "../../eventLogs/EventLog.js";
 import type User from "../../user/User.js";
 import type Workflow from "../Workflow.js";
@@ -30,11 +31,11 @@ import UserService from "../../user/UserService.js";
 import ContentResolver from "../../../resolvers/ContentResolver.js";
 import { consoleError } from "../../utils/helper.js";
 
-const CONTENT_TRIGGER_ID = "workflow/trigger/contentEvent";
-const MANUAL_TRIGGER_ID = "workflow/trigger/manual";
-const MENU_TRIGGER_ID = "workflow/trigger/menu";
-const CRON_TRIGGER_ID = "workflow/trigger/cron";
-const SCHEDULED_QUERY_TRIGGER_ID = "workflow/trigger/scheduledQuery";
+const CONTENT_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerContentEvent;
+const MANUAL_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerManual;
+const MENU_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerMenu;
+const CRON_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerCron;
+const SCHEDULED_QUERY_TRIGGER_ID = WORKFLOW_NODE_TYPES.triggerScheduledQuery;
 
 /** Explicitly fired trigger sources sharing the selection/payload contract
  *  of `triggerExternal`. Later members: bulk, webhook, mobile. */
@@ -597,12 +598,16 @@ class WorkflowTriggerService {
             // Cloned: trigger and node outputs must never share one object.
             nodes: { [triggerNode.id]: structuredClone(occurrence) },
             vars: {},
+            // `satisfies` pins the seeded keys to the SHARED meta-path list —
+            // the designer's pill picker and condition options read the same
+            // constant, so adding/renaming a key here breaks the build until
+            // herp-types (and with it both designer surfaces) follows.
             workflow: {
                 name: workflow.name,
                 label: workflow.label,
                 hid: String(workflow._hid),
                 startedAt: now.toISOString(),
-            },
+            } satisfies Record<(typeof WORKFLOW_JOB_META_PATHS)[number], unknown>,
         };
         const triggerNodeRun: INodeRun = {
             nodeId: triggerNode.id,

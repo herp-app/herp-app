@@ -3,6 +3,7 @@ import type { SystemLogVariant } from "../../../systemLogMessages/SystemLogMessa
 import { WorkflowNodeType } from "../NodeType.js";
 import SystemLogMessageService from "../../../systemLogMessages/SystemLogMessageService.js";
 import { field } from "./nodeFields.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /** Narrow the configured level to the variants this node supports;
  *  anything else (absent, mistyped) falls back to "info". */
@@ -18,7 +19,7 @@ function asLogVariant(value: unknown): SystemLogVariant {
  */
 export class LogMessageNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/utility/logMessage",
+        id: WORKFLOW_NODE_TYPES.logMessage,
         group: "utility",
         label: "Log message",
         description: "Writes a message to the system log stream",

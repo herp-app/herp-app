@@ -1,6 +1,6 @@
 import _ from "lodash";
 import { Query } from "mingo";
-import { parseWorkflowConditions } from "herp-types";
+import { isOperatorObject, parseWorkflowConditions } from "herp-types";
 import type { JobContext } from "../JobContext.js";
 
 /**
@@ -100,14 +100,6 @@ function booleanValue(value: unknown): boolean | undefined {
     if (value === "true") return true;
     if (value === "false") return false;
     return undefined;
-}
-
-/** True for a `{ $op: … }` operator map (all keys are operators) — as
- *  opposed to a short-form literal or a nested document-equality object. */
-function isOperatorObject(value: unknown): value is Record<string, unknown> {
-    if (!value || typeof value !== "object" || Array.isArray(value)) return false;
-    const keys = Object.keys(value);
-    return keys.length > 0 && keys.every(key => key.startsWith("$"));
 }
 
 interface IKeyComparisons {

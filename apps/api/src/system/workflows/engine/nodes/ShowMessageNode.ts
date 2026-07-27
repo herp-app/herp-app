@@ -3,39 +3,10 @@ import type { IWorkflowMessageSignal } from "herp-types";
 import { WorkflowNodeType } from "../NodeType.js";
 import EventLogService from "../../../eventLogs/EventLogService.js";
 import { field } from "./nodeFields.js";
+import { optionalString, recipientHids, requiredString } from "./nodeInputs.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 const LEVELS: ReadonlyArray<IWorkflowMessageSignal["level"]> = ["info", "success", "warning", "error"];
-
-/** Required string input: rejects absent values and non-primitives (a
- *  mis-typed expression must fail loudly, not leak "[object Object]"). */
-function requiredString(inputs: Record<string, unknown>, key: string): string {
-    const value = inputs[key];
-    if (typeof value === "string" && value.length > 0) return value;
-    if (typeof value === "number") return String(value);
-    throw new Error(`Show message node requires a string \`${key}\` input`);
-}
-
-/** The recipient hids of a `referenceMultiple` input value: an array of hid
- *  strings (tolerating populated `{_hid}` objects and a bare single hid). */
-function recipientHids(raw: unknown): string[] {
-    const entries = Array.isArray(raw) ? raw : (raw !== undefined && raw !== null && raw !== "" ? [raw] : []);
-    const hids: string[] = [];
-    for (const entry of entries) {
-        if (typeof entry === "string" && entry.length > 0) {
-            hids.push(entry);
-        } else if (entry && typeof entry === "object" && typeof (entry as { _hid?: unknown })._hid === "string") {
-            hids.push(String((entry as { _hid: string })._hid));
-        }
-    }
-    return hids;
-}
-
-function optionalString(inputs: Record<string, unknown>, key: string): string | undefined {
-    const value = inputs[key];
-    if (value === undefined || value === null || value === "") return undefined;
-    if (typeof value === "string" || typeof value === "number") return String(value);
-    throw new Error(`Show message node input \`${key}\` must be a string`);
-}
 
 /**
  * Toasts a message to a user or a role through the EXISTING system-log
@@ -48,7 +19,7 @@ function optionalString(inputs: Record<string, unknown>, key: string): string | 
  */
 export class ShowMessageNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/utility/message",
+        id: WORKFLOW_NODE_TYPES.message,
         group: "utility",
         label: "Show message",
         description: "Toast a message to a user or role via the snackbar (no notification)",
@@ -82,8 +53,8 @@ export class ShowMessageNode extends WorkflowNodeType {
         if (recipients.length === 0) {
             throw new Error("Show message node requires at least one entry in its `recipients` input");
         }
-        const message = requiredString(inputs, "message");
-        const title = optionalString(inputs, "title");
+        const message = requiredString("Show message node", inputs, "message");
+        const title = optionalString("Show message node", inputs, "title");
         const level = LEVELS.includes(config.level as IWorkflowMessageSignal["level"])
             ? config.level as IWorkflowMessageSignal["level"]
             : "info";

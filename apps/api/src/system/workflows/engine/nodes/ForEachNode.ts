@@ -2,6 +2,7 @@ import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.
 import { WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
 import { effectiveMaxIterations } from "./loopSupport.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Loop container: runs its child subgraph (the nodes with `parent === <id>`)
@@ -20,7 +21,7 @@ import { effectiveMaxIterations } from "./loopSupport.js";
  */
 export class ForEachNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/logic/forEach",
+        id: WORKFLOW_NODE_TYPES.forEach,
         group: "logic",
         label: "For each",
         description: "Run the contained nodes once per item of an array",

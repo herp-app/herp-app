@@ -1,12 +1,12 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
 import { WorkflowNodeType } from "../NodeType.js";
 import ContentResolver from "../../../../resolvers/ContentResolver.js";
 import { bundleBindingField, entityBindingField, field } from "./nodeFields.js";
-
-interface IContentNodeConfig {
-    bundle?: string;
-    entity?: string;
-}
+import { ambientTenant, requiredEntityBinding, requiredString } from "./nodeInputs.js";
+import { validateEntityBinding } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 /**
  * Soft-deletes a content record through the ContentResolver with the job's
@@ -14,7 +14,7 @@ interface IContentNodeConfig {
  */
 export class DeleteContentNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/data/delete",
+        id: WORKFLOW_NODE_TYPES.delete,
         group: "data",
         label: "Delete data",
         description: "Delete a content record",
@@ -37,22 +37,18 @@ export class DeleteContentNode extends WorkflowNodeType {
         deleted: field("deleted", "boolean", "Deleted"),
     };
 
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        validateEntityBinding(workflow, node);
+    }
+
     public async execute({ config, inputs, context, user }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const { bundle, entity } = config as IContentNodeConfig;
-        if (!bundle || !entity) {
-            throw new Error("Delete node requires bundle and entity in its configuration");
-        }
-        const rawId = inputs.id;
-        if (typeof rawId !== "string" || rawId.length === 0) {
-            throw new Error("Delete node requires a string `id` input");
-        }
-        const id = rawId;
+        const { bundle, entity } = requiredEntityBinding("Delete node", config);
+        const id = requiredString("Delete node", inputs, "id");
 
         // Forward the trigger's ambient tenant (cross-tenant guard parity).
-        const triggerTenant = context.data.trigger.tenant;
         const content = await ContentResolver.getInstance().deleteContent({
             user, bundle, entity, id,
-            tenant: typeof triggerTenant === "string" ? triggerTenant : undefined,
+            tenant: ambientTenant(context),
         });
         // The resolver's tenant guard refuses silently (returns undefined).
         if (!content) {

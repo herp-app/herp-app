@@ -1,6 +1,7 @@
 import type { INodeTypeMeta } from "../NodeType.js";
 import { WorkflowTriggerNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
+import { WORKFLOW_NODE_TYPES } from "herp-types";
 
 export interface ICronTriggerConfig {
     /** Cron expression, e.g. "0 3 * * *" (daily at 03:00). */
@@ -20,7 +21,7 @@ export interface ICronTriggerOccurrence extends Record<string, unknown> {
  */
 export class CronTrigger extends WorkflowTriggerNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/trigger/cron",
+        id: WORKFLOW_NODE_TYPES.triggerCron,
         group: "trigger",
         label: "Schedule",
         description: "Fires on a cron schedule (requires the workflow to run as a fixed user)",

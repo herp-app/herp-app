@@ -1,16 +1,11 @@
+import type { IWorkflowNode } from "herp-types";
+import type Workflow from "../../Workflow.js";
 import type { INodeExecuteArgs, INodeOutcome, INodeTypeMeta } from "../NodeType.js";
-import { WorkflowNodeType } from "../NodeType.js";
+import { DEFAULT_BRANCH, WorkflowNodeType } from "../NodeType.js";
 import { field } from "./nodeFields.js";
 import { evaluateConditions, parseConditions } from "./conditions.js";
-
-interface ISwitchCase {
-    /** Branch name edges attach to. */
-    branch: string;
-    /** Mingo filter over context paths / `{{…}}` computed keys, evaluated
-     *  against the job context root (tolerantly read via parseConditions:
-     *  object, JSON string or IFilter wrapper). */
-    conditions: Record<string, unknown>;
-}
+import { rejectInvalidConditions } from "./configValidation.js";
+import { WORKFLOW_NODE_TYPES, workflowSwitchCases } from "herp-types";
 
 /**
  * Multi-way branch: cases are evaluated in order against the JOB CONTEXT
@@ -21,7 +16,7 @@ interface ISwitchCase {
  */
 export class SwitchNode extends WorkflowNodeType {
     public readonly meta: INodeTypeMeta = {
-        id: "workflow/logic/switch",
+        id: WORKFLOW_NODE_TYPES.switch,
         group: "logic",
         label: "Switch",
         description: "Continue on the first matching case branch",
@@ -44,13 +39,20 @@ export class SwitchNode extends WorkflowNodeType {
         branch: field("branch", "string", "Taken branch"),
     };
 
+    public override validateConfig(node: IWorkflowNode, workflow: Workflow): void {
+        for (const switchCase of workflowSwitchCases(node.config?.cases)) {
+            rejectInvalidConditions(workflow, node, switchCase.conditions, `conditions in case "${switchCase.branch}"`);
+        }
+    }
+
     public async execute({ config, context }: INodeExecuteArgs): Promise<INodeOutcome> {
-        const cases = (config.cases ?? []) as ISwitchCase[];
+        // Shared case reading (herp-types): entries without a branch drop —
+        // identical to the designer's handle derivation and the save gate.
+        const cases = workflowSwitchCases(config.cases);
         // Union of everything every EVALUATED case looked at — identical keys
         // observe the same context, so a plain merge is lossless.
         const inspected: Record<string, unknown> = {};
         for (const switchCase of cases) {
-            if (!switchCase?.branch) continue;
             // UNREADABLE case conditions fail the node loudly — a silent
             // match-all would hijack every job onto this case's branch.
             const conditions = parseConditions(switchCase.conditions);
@@ -64,6 +66,6 @@ export class SwitchNode extends WorkflowNodeType {
                 return { outputs: { branch: switchCase.branch }, branch: switchCase.branch, traceInputs: inspected };
             }
         }
-        return { outputs: { branch: "default" }, branch: "default", traceInputs: inspected };
+        return { outputs: { branch: DEFAULT_BRANCH }, branch: DEFAULT_BRANCH, traceInputs: inspected };
     }
 }
