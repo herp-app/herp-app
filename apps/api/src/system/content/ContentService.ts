@@ -209,7 +209,9 @@ class ContentService {
         const entity = types[2];
         const validation = validationOptions ? validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
         const contentSchema = this._getSchema(bundle, entity);
-        const content = await MongoAdapter.getInstance().findDocumentById(this._getCollectionName(bundle, entity), id.toString());
+        // Schema handed down so virtual (backwards) fields resolve like list reads.
+        const content = await MongoAdapter.getInstance().findDocumentById(
+            this._getCollectionName(bundle, entity), id.toString(), undefined, undefined, "main", contentSchema);
         return contentSchema.build(content, undefined, validation);
     }
 
@@ -225,7 +227,9 @@ class ContentService {
     async getByNameAndId(args: {bundle: string, entity: string, id: string,  validationOptions?: {validationMode: ValidationMode} }): Promise<Content> {
         const {bundle, entity, id} = args;
         const schema = this._getSchema(bundle, entity);
-        const content = await MongoAdapter.getInstance().findDocumentById(this._getCollectionName(bundle, entity), id);
+        // Schema handed down so virtual (backwards) fields resolve like list reads.
+        const content = await MongoAdapter.getInstance().findDocumentById(
+            this._getCollectionName(bundle, entity), id, undefined, undefined, "main", schema);
         const validationOptions = args?.validationOptions ? args.validationOptions : { validationMode: ValidationMode.saveRead}; // SaveLoad means to validate required fields that are not in the database as valid. This case is when a admin adds a required field to existing content.
         const output = schema.build(content, undefined, validationOptions);
         return output;
