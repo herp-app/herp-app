@@ -313,6 +313,86 @@ export function routeMicroservices(fastify: FastifyInstance) {
     });
 
 
+    fastify.route<{ Body: { image: string; name: string; pullSource?: string } }>({
+        method: 'POST',
+        url: '/api/services/managed',
+        schema: {
+            description: 'Add a core-managed service: pull its image and run the container',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            body: {
+                type: 'object',
+                properties: {
+                    image: { type: 'string' },
+                    name: { type: 'string' },
+                    pullSource: { type: 'string' },
+                },
+                required: ['image', 'name'],
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().addManagedService(request.body, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    e.statusCode = e.status === 'badData' ? 400 : 503;
+                    throw e;
+                }
+                throw e;
+            }
+        },
+    });
+
+    // Container lifecycle for core-managed services — same shape, one handler per action.
+    const lifecycleActions = ['start', 'stop', 'restart'] as const;
+    for (const action of lifecycleActions) {
+        fastify.route<{ Params: { id: string } }>({
+            method: 'POST',
+            url: `/api/services/:id/${action}`,
+            schema: {
+                description: `${action[0].toUpperCase()}${action.slice(1)} a managed service container`,
+                tags: ['microservices'],
+                response: 200,
+                security: [
+                    {
+                        Authorization: [],
+                    },
+                ],
+                params: {
+                    type: 'object',
+                    properties: {
+                        id: { type: 'string' },
+                    },
+                    additionalProperties: false,
+                },
+            },
+            handler: async function (request, reply) {
+                try {
+                    const resolver = MicroserviceResolver.getInstance();
+                    const id = request.params.id;
+                    const service =
+                        action === 'start' ? await resolver.startService(id, request.User)
+                        : action === 'stop' ? await resolver.stopService(id, request.User)
+                        : await resolver.restartService(id, request.User);
+                    reply.status(200).send(service);
+                } catch (e) {
+                    if (e instanceof ServiceError) {
+                        e.statusCode = e.status === 'badData' ? 400 : 503;
+                        throw e;
+                    }
+                    throw e;
+                }
+            },
+        });
+    }
+
     fastify.route({
         method: 'GET',
         url: '/api/services/schema',

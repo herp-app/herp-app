@@ -162,4 +162,71 @@ describe('Test MicroserviceResolver', () => {
             }
         });
     });
+
+    describe('managed containers', () => {
+        it('adds a managed service with install permission and delegates', async () => {
+            // Arrange
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Microservice", ["install"]),
+            ]));
+            const addMock = jest.spyOn(MicroserviceService.getInstance(), 'addManagedService');
+            addMock.mockReturnValue(Promise.resolve({ containerId: 'c1', alias: 'svc', status: 'running' }));
+
+            // Act
+            const result = await MicroserviceResolver.getInstance().addManagedService({ image: 'img', name: 'svc' }, user);
+
+            // Assert
+            expect(addMock).toHaveBeenCalledTimes(1);
+            expect(result).toMatchObject({ alias: 'svc', containerId: 'c1' });
+        });
+
+        it('refuses to add a managed service without install permission', async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Microservice", ["install"], {type: "disallow"}),
+            ]));
+
+            expect.assertions(1);
+            try {
+                await MicroserviceResolver.getInstance().addManagedService({ image: 'img', name: 'svc' }, user);
+            } catch (e) {
+                expect(e).toBeInstanceOf(PermissionError);
+            }
+        });
+
+        it('drives start/stop/restart with task permission and delegates', async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Microservice", ["task"]),
+            ]));
+            const startMock = jest.spyOn(MicroserviceService.getInstance(), 'startService');
+            const stopMock = jest.spyOn(MicroserviceService.getInstance(), 'stopService');
+            const restartMock = jest.spyOn(MicroserviceService.getInstance(), 'restartService');
+            //@ts-ignore
+            startMock.mockReturnValue(Promise.resolve({ cloneValues: jest.fn() }));
+            //@ts-ignore
+            stopMock.mockReturnValue(Promise.resolve({ cloneValues: jest.fn() }));
+            //@ts-ignore
+            restartMock.mockReturnValue(Promise.resolve({ cloneValues: jest.fn() }));
+
+            await MicroserviceResolver.getInstance().startService('id.1', user);
+            await MicroserviceResolver.getInstance().stopService('id.1', user);
+            await MicroserviceResolver.getInstance().restartService('id.1', user);
+
+            expect(startMock).toHaveBeenCalledTimes(1);
+            expect(stopMock).toHaveBeenCalledTimes(1);
+            expect(restartMock).toHaveBeenCalledTimes(1);
+        });
+
+        it('refuses lifecycle control without task permission', async () => {
+            const user = test.createUser(ContentGenerator.users.user([
+                ContentGenerator.users.permission("Microservice", ["task"], {type: "disallow"}),
+            ]));
+
+            expect.assertions(1);
+            try {
+                await MicroserviceResolver.getInstance().startService('id.1', user);
+            } catch (e) {
+                expect(e).toBeInstanceOf(PermissionError);
+            }
+        });
+    });
 });

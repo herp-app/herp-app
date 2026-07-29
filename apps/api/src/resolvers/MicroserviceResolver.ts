@@ -159,11 +159,68 @@ class MicroserviceResolver {
 
 
     /**
+     * Add a core-managed service (pull image + run container). Provisioning is an install-tier
+     * operation, so it is gated by the install permission.
+     *
+     * @param input image reference, unique network name, optional pull source
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async addManagedService(input: { image: string; name: string; pullSource?: string }, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().addManagedService(input);
+    }
+
+    /**
+     * Start a managed service's container — operational control, gated like running a task.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async startService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return (await MicroserviceService.getInstance().startService(id)).cloneValues();
+    }
+
+    /**
+     * Stop a managed service's container.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async stopService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return (await MicroserviceService.getInstance().stopService(id)).cloneValues();
+    }
+
+    /**
+     * Restart a managed service's container.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async restartService(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionTasks, roles);
+
+        return (await MicroserviceService.getInstance().restartService(id)).cloneValues();
+    }
+
+    /**
      * Checks the status of a specific task of a service
      *
      * @param {string} id
      * @param {User} user
-     * @return {*} 
+     * @return {*}
      * @memberof MicroserviceResolver
      */
     public async getTaskStatus(id: string, taskName: string, user: User) {
