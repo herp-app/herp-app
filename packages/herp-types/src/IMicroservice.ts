@@ -73,6 +73,18 @@ export interface IMicroservice extends IValues {
     installationChecksum?: string;
     installed?: boolean;
     version: string;
+    /** True when the core runs this service's container itself (Docker-managed),
+     *  as opposed to a self-registered external/dev service. Undefined/false ⇒
+     *  external: no container lifecycle, works purely via self-registration. */
+    managed?: boolean;
+    /** Image reference incl. tag/digest the managed container runs (managed only). */
+    image?: string;
+    /** Optional registry / pull server the image is fetched from (managed only). */
+    pullSource?: string;
+    /** Runtime-assigned container id the core steers for start/stop/restart (managed only). */
+    containerId?: string;
+    /** Last observed container lifecycle state (managed only). */
+    containerStatus?: string;
     endpoints?: {
         task?: IServiceTask;
         node?: IServiceNodeEndpoint;

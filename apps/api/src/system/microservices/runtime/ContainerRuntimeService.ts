@@ -1,0 +1,43 @@
+import type { IContainerRuntime } from "./ContainerRuntime.js";
+import type { IContainerRuntimeConfiguration } from "../../../serverconfig/index.js";
+import { getContainerRuntimeConfig } from "../../../serverconfig/index.js";
+import DockerContainerRuntime from "./DockerContainerRuntime.js";
+import NoneContainerRuntime from "./NoneContainerRuntime.js";
+
+/** Build the runtime an operator configured. `none` (default) yields the off-switch. */
+export function createContainerRuntime(config: IContainerRuntimeConfiguration): IContainerRuntime {
+    if (config.provider === "docker") {
+        return new DockerContainerRuntime({ socketPath: config.socketPath, network: config.network });
+    }
+    return new NoneContainerRuntime();
+}
+
+/**
+ * Singleton access to the configured container runtime. Built lazily from server config on first
+ * use; the api never blocks boot on Docker. Tests inject a {@link FakeContainerRuntime} via
+ * {@link setRuntime}.
+ */
+export default class ContainerRuntimeService {
+    private static instance: ContainerRuntimeService;
+
+    private _runtime?: IContainerRuntime;
+
+    public static getInstance(): ContainerRuntimeService {
+        if (!ContainerRuntimeService.instance) {
+            ContainerRuntimeService.instance = new ContainerRuntimeService();
+        }
+        return ContainerRuntimeService.instance;
+    }
+
+    public get runtime(): IContainerRuntime {
+        if (!this._runtime) {
+            this._runtime = createContainerRuntime(getContainerRuntimeConfig());
+        }
+        return this._runtime;
+    }
+
+    /** Test/override seam — inject a runtime (e.g. FakeContainerRuntime) or reset the cache. */
+    public setRuntime(runtime: IContainerRuntime | undefined): void {
+        this._runtime = runtime;
+    }
+}

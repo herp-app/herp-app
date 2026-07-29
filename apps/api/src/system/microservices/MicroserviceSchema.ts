@@ -104,6 +104,71 @@ export default class MicroserviceSchema extends Schema {
 
 
         this.setField(
+            'managed',
+            new FieldBoolean({
+                type: 'field',
+                fieldType: 'boolean',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'managed',
+                label: 'Managed',
+                description: 'Whether the core runs and manages this service\'s container itself (Docker-managed) rather than it being an external/dev self-registered service',
+                optional: true,
+            }),
+        );
+
+        this.setField(
+            'image',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'image',
+                label: 'Container Image',
+                description: 'Image reference incl. tag or digest the managed container runs',
+                optional: true,
+            }),
+        );
+
+        this.setField(
+            'pullSource',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'pullSource',
+                label: 'Pull Source',
+                description: 'Optional registry or pull server the image is fetched from',
+                optional: true,
+            }),
+        );
+
+        this.setField(
+            'containerId',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'containerId',
+                label: 'Container ID',
+                description: 'Runtime-assigned container id the core steers for start/stop/restart',
+                optional: true,
+            }),
+        );
+
+        this.setField(
+            'containerStatus',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'containerStatus',
+                label: 'Container Status',
+                description: 'Last observed container lifecycle state',
+                optional: true,
+            }),
+        );
+
+        this.setField(
             'endpoints',
             new FieldMultiple({
                 type: 'field',

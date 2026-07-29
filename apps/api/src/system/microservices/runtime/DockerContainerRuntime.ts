@@ -1,0 +1,132 @@
+import Docker from "dockerode";
+import type { ContainerInfo, ContainerSpec, IContainerRuntime } from "./ContainerRuntime.js";
+import { ContainerState } from "./ContainerRuntime.js";
+import ServiceError from "../ServiceError.js";
+
+/** Docker `State.Status` strings that do NOT map 1:1 onto our vocabulary. Any status that already
+ *  matches a {@link ContainerState} value is used verbatim; anything unrecognized falls back to Unknown. */
+const DOCKER_STATE_OVERRIDES: Record<string, ContainerState> = {
+    removing: ContainerState.Unknown,
+};
+
+function toContainerState(dockerStatus: string): ContainerState {
+    const override = DOCKER_STATE_OVERRIDES[dockerStatus];
+    if (override) {
+        return override;
+    }
+    return (Object.values(ContainerState) as Array<string>).includes(dockerStatus)
+        ? (dockerStatus as ContainerState)
+        : ContainerState.Unknown;
+}
+
+/** A dockerode error carries the daemon's HTTP status code; 304 means "already in target state". */
+function statusCode(error: unknown): number | undefined {
+    if (error && typeof error === "object" && "statusCode" in error) {
+        const code = (error as { statusCode?: unknown }).statusCode;
+        return typeof code === "number" ? code : undefined;
+    }
+    return undefined;
+}
+
+/**
+ * Container runtime backed by a real Docker daemon over the mounted socket (Docker-out-of-Docker).
+ * The api container mounts `/var/run/docker.sock` and steers sibling service containers on a shared
+ * user-defined network, so it reaches them by name and they self-register a reachable host.
+ */
+export default class DockerContainerRuntime implements IContainerRuntime {
+    public readonly available: boolean;
+
+    private readonly _docker: Docker;
+    private readonly _network?: string;
+
+    constructor(options: { socketPath?: string; network?: string }) {
+        this._docker = new Docker(options.socketPath ? { socketPath: options.socketPath } : undefined);
+        this._network = options.network;
+        // Optimistic: the socket is validated lazily on first use. Construction never blocks boot.
+        this.available = true;
+    }
+
+    public async pull(image: string): Promise<void> {
+        const stream = await this._docker.pull(image);
+        await new Promise<void>((resolve, reject) => {
+            this._docker.modem.followProgress(stream, (error: Error | null) => {
+                if (error) {
+                    reject(new ServiceError("runtimeError", `Pull of ${image} failed: ${error.message}`));
+                    return;
+                }
+                resolve();
+            });
+        });
+    }
+
+    public async run(spec: ContainerSpec): Promise<ContainerInfo> {
+        const network = spec.network ?? this._network;
+        const env = spec.env ? Object.entries(spec.env).map(([key, value]) => `${key}=${value}`) : undefined;
+
+        const createOptions: Docker.ContainerCreateOptions = {
+            Image: spec.image,
+            name: spec.name,
+            Env: env,
+            HostConfig: {
+                NetworkMode: network,
+                PortBindings: spec.ports?.length
+                    ? Object.fromEntries(
+                          spec.ports.map((p) => [`${p.container}/tcp`, [{ HostPort: String(p.host) }]]),
+                      )
+                    : undefined,
+            },
+            NetworkingConfig: network
+                ? { EndpointsConfig: { [network]: { Aliases: [spec.name] } } }
+                : undefined,
+        };
+
+        try {
+            const container = await this._docker.createContainer(createOptions);
+            await container.start();
+            return { containerId: container.id, state: ContainerState.Running, address: spec.name };
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ServiceError("runtimeError", `Could not run ${spec.image}: ${message}`);
+        }
+    }
+
+    public async start(containerId: string): Promise<void> {
+        await this._lifecycle(containerId, (container) => container.start());
+    }
+
+    public async stop(containerId: string): Promise<void> {
+        await this._lifecycle(containerId, (container) => container.stop());
+    }
+
+    public async restart(containerId: string): Promise<void> {
+        await this._lifecycle(containerId, (container) => container.restart());
+    }
+
+    public async remove(containerId: string): Promise<void> {
+        await this._lifecycle(containerId, (container) => container.remove({ force: true }));
+    }
+
+    public async inspect(containerId: string): Promise<ContainerInfo> {
+        try {
+            const info = await this._docker.getContainer(containerId).inspect();
+            const address = info.Name ? info.Name.replace(/^\//, "") : undefined;
+            return { containerId, state: toContainerState(info.State?.Status ?? ""), address };
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ServiceError("runtimeError", `Could not inspect ${containerId}: ${message}`);
+        }
+    }
+
+    /** Run a lifecycle op, tolerating 304 (already in the target state) as a no-op. */
+    private async _lifecycle(containerId: string, op: (container: Docker.Container) => Promise<unknown>): Promise<void> {
+        try {
+            await op(this._docker.getContainer(containerId));
+        } catch (error) {
+            if (statusCode(error) === 304) {
+                return;
+            }
+            const message = error instanceof Error ? error.message : String(error);
+            throw new ServiceError("runtimeError", `Container operation on ${containerId} failed: ${message}`);
+        }
+    }
+}

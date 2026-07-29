@@ -28,6 +28,11 @@
     "configurationManagement": {
         "path": "configurations"
     },
+    "containerRuntime": {
+        "provider": "none",
+        "socketPath": "/var/run/docker.sock",
+        "network": "herp"
+    },
     "app": {
         "notifications": {
             "retentionDays": 7

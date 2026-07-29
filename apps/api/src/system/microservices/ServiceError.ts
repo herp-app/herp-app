@@ -1,4 +1,4 @@
-type ErrorStatus = "noConnection" | "badData" | "noPreinstallCheck" | "invalidChecksum" | "alreadyInstalled" | "noTask";
+type ErrorStatus = "noConnection" | "badData" | "noPreinstallCheck" | "invalidChecksum" | "alreadyInstalled" | "noTask" | "runtimeUnavailable" | "runtimeError";
 
 export default class ServiceError extends Error {
 

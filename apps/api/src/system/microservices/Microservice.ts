@@ -48,6 +48,11 @@ export default class Microservice extends BaseCollection {
     public readonly installationChecksum: string;
     public readonly installed: boolean;
     public readonly version: string;
+    public readonly managed: boolean;
+    public readonly image?: string;
+    public readonly pullSource?: string;
+    public readonly containerId?: string;
+    public readonly containerStatus?: string;
     public readonly endpoints: IMicroservice["endpoints"];
 
 
@@ -63,6 +68,11 @@ export default class Microservice extends BaseCollection {
         this.installationChecksum = this.values.installationChecksum;
         this.installed = this.values.installed;
         this.version = this.values.version;
+        this.managed = this.values.managed ?? false;
+        this.image = this.values.image;
+        this.pullSource = this.values.pullSource;
+        this.containerId = this.values.containerId;
+        this.containerStatus = this.values.containerStatus;
         this.endpoints = this.values.endpoints;
     }
 

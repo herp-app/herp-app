@@ -48,6 +48,47 @@ describe("MicroserviceSchema Tests", () => {
     });
 
 
+    it("should round-trip the core-managed container ledger fields", async () => {
+        const values: IMicroservice = {
+            _hid: "Microservice.5e464570b8bb5fe826741c98",
+            label: "Managed",
+            name: "managed",
+            type: "microservice",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "managed-herp-app",
+            port: 6100,
+            version: "1.0",
+            managed: true,
+            image: "ghcr.io/acme/managed:1.0.0",
+            pullSource: "ghcr.io",
+            containerId: "abc123",
+            containerStatus: "running",
+        };
+
+        const data = schema.build(values);
+        expect(data).toBeInstanceOf(Microservice);
+        expect(data.cloneValues()).toMatchObject(values);
+        expect(data.managed).toBe(true);
+        expect(data.containerId).toBe("abc123");
+    });
+
+    it("defaults managed to false for a self-registered service", async () => {
+        const values: IMicroservice = {
+            _hid: "Microservice.5e464570b8bb5fe826741c99",
+            label: "External",
+            name: "external",
+            type: "microservice",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            host: "http://127.0.0.1:9000/",
+            port: 3000,
+            version: "1.0",
+        };
+
+        const data = schema.build(values);
+        expect(data.managed).toBe(false);
+        expect(data.containerId).toBeUndefined();
+    });
+
     it("should not build invalid data", async () => {
         // @ts-expect-error
         const values: IMicroservice = {text2: "Test Text"};

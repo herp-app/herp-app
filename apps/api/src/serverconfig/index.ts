@@ -82,6 +82,20 @@ export interface IConfigurationManagement {
   path: string;
 }
 
+export type ContainerRuntimeProvider = "docker" | "none";
+
+export interface IContainerRuntimeConfiguration {
+  /** Which runtime drives managed service containers. `none` (default) disables
+   *  container management entirely — services then only work via self-registration,
+   *  exactly as before this feature existed. */
+  provider: ContainerRuntimeProvider;
+  /** Docker daemon socket path (provider `docker`). */
+  socketPath?: string;
+  /** User-defined docker network the api shares with the service containers, so
+   *  the api reaches them by container name and they self-register a reachable host. */
+  network?: string;
+}
+
 export interface IBlobConfiguration {
   /** Root directory of the content-addressed blob store. */
   path: string;
@@ -104,6 +118,11 @@ export function getSearchConfig(): ISearchConfiguration {
 
 export function getConfigurationManagement(): IConfigurationManagement {
   return nconf.get("configurationManagement");
+}
+
+export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
+  const config = nconf.get("containerRuntime") ?? {};
+  return { provider: "none", socketPath: "/var/run/docker.sock", ...config };
 }
 
 export function getBlobConfig(): IBlobConfiguration {
