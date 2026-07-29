@@ -85,13 +85,17 @@ export default class HerpService<ServiceConfiguration = {}> {
             cache: options?.cache,
         });
 
-        this._service = new HerpServiceInstance(this._connector, 
+        this._service = new HerpServiceInstance(this._connector,
             //@ts-ignore
             {
-                host: this._configuration.get().server.host,
+                // A core-managed container gets its docker-reachable host injected as
+                // HERP_SERVICE_HOST, so it self-registers a reachable address automatically (no
+                // manual host entry). A dev service started via `pnpm` has no such env and falls
+                // back to its configured host (localhost) — working exactly as before this feature.
+                host: process.env.HERP_SERVICE_HOST ?? this._configuration.get().server.host,
                 port: this._configuration.get().server.port,
                 ...serviceInformation,
-            }, 
+            },
         installationData);
 
         // Handle after installation logic like saving api key and secret to config
