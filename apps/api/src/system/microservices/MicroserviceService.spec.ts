@@ -137,6 +137,7 @@ describe('Microservice Service Tests', () => {
 
         afterEach(() => {
             ContainerRuntimeService.getInstance().setRuntime(undefined);
+            ContainerRuntimeService.getInstance().setHostReachable(undefined);
         });
 
         const registration = (host: string): IMicroservice => ({
@@ -158,8 +159,27 @@ describe('Microservice Service Tests', () => {
             expect(runtime.pulled).toEqual(['ghcr.io/acme/shipping:1.0.0']);
             expect(runtime.calls.map((call) => call.op)).toContain('run');
             expect(result).toMatchObject({ alias: 'shipping-svc', status: 'running', containerId: 'fake-container-1' });
+            // Production topology: reachable by alias, no host port published.
+            expect(runtime.getContainer('fake-container-1')?.spec.env).toEqual({ HERP_SERVICE_HOST: 'shipping-svc' });
+            expect(runtime.getContainer('fake-container-1')?.spec.ports).toBeUndefined();
             // No Microservice record yet — that materializes on self-registration.
             expect(service.getMicroservices().data.find((microservice) => microservice.host === 'shipping-svc')).toBeUndefined();
+        });
+
+        it('publishes the port and self-registers localhost in host-reachable (dev) mode', async () => {
+            ContainerRuntimeService.getInstance().setHostReachable(true);
+            const service = MicroserviceService.getInstance();
+
+            const { containerId } = await service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+
+            // Dev topology: publish the container port to the host and report localhost.
+            expect(runtime.getContainer(containerId)?.spec.env).toEqual({ HERP_SERVICE_HOST: 'localhost' });
+            expect(runtime.getContainer(containerId)?.spec.ports).toEqual([{ host: 6100, container: 6100 }]);
+
+            // The service self-registers localhost:6100 — correlate by host:port and attach the ledger.
+            const registered = await service.registerMicroservice({ ...registration('localhost'), port: 6100 });
+            expect(registered.managed).toBe(true);
+            expect(registered.containerId).toBe(containerId);
         });
 
         it('attaches the container ledger when the managed container self-registers', async () => {

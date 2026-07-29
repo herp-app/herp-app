@@ -31,7 +31,8 @@
     "containerRuntime": {
         "provider": "none",
         "socketPath": "/var/run/docker.sock",
-        "network": "herp"
+        "network": "herp",
+        "hostReachable": false
     },
     "app": {
         "notifications": {

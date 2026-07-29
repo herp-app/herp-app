@@ -167,10 +167,13 @@ class MicroserviceService {
         schema.forbidField("installed");
         schema.forbidField("installationChecksum");
 
-        // If the core ran this container itself, the service self-registers a host that matches the
-        // alias we assigned — enrich the record with its managed ledger (container id, image) so the
-        // core keeps ownership of the lifecycle from the first registration.
-        const pending = this._pendingManaged.get(microserviceConfiguration.host);
+        // If the core ran this container itself, the service self-registers the address the core made
+        // it reachable at — the alias (production) or localhost:<port> (dev). Match on host:port first,
+        // falling back to host, and enrich the record with its managed ledger so the core keeps
+        // ownership of the lifecycle from the first registration.
+        const hostPortKey = `${microserviceConfiguration.host}:${microserviceConfiguration.port}`;
+        const pendingKey = this._pendingManaged.has(hostPortKey) ? hostPortKey : microserviceConfiguration.host;
+        const pending = this._pendingManaged.get(pendingKey);
         const configuration: IMicroservice = pending
             ? {
                   ...microserviceConfiguration,
@@ -193,7 +196,7 @@ class MicroserviceService {
             this._microservices.push(newMicroservice);
             await ConfigurationDAO.getInstance().set(newMicroservice.values);
             if (pending) {
-                this._pendingManaged.delete(microserviceConfiguration.host);
+                this._pendingManaged.delete(pendingKey);
             }
             return newMicroservice;
         } else {
@@ -365,8 +368,19 @@ class MicroserviceService {
         }
 
         const alias = input.name;
-        if (this._pendingManaged.has(alias) || this._microservices.some((microservice) => microservice.host === alias)) {
-            throw new ServiceError('badData', `A managed service with the network name "${alias}" already exists.`);
+
+        // Reachability differs by topology. Production: the api shares the docker network and reaches
+        // the container by its alias, so the service self-registers `alias`. Dev (hostReachable): the
+        // api runs off the network, so we publish the container's port to the host and the service
+        // self-registers `localhost:<port>` — the address a host process can actually reach.
+        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
+        const reportedHost = hostReachable ? 'localhost' : alias;
+        // The port the SDK listens on by default; dev publishes it 1:1 to the host.
+        const devPort = 6100;
+        const pendingKey = hostReachable ? `localhost:${devPort}` : alias;
+
+        if (this._pendingManaged.has(pendingKey) || (!hostReachable && this._microservices.some((microservice) => microservice.host === alias))) {
+            throw new ServiceError('badData', `A managed service "${alias}" already exists or its address is in use.`);
         }
 
         await runtime.pull(input.image);
@@ -374,11 +388,12 @@ class MicroserviceService {
             image: input.image,
             name: alias,
             network: getContainerRuntimeConfig().network,
-            // The service reads this to self-register a docker-reachable host (see SDK register()).
-            env: { HERP_SERVICE_HOST: alias },
+            // The service reads this to self-register a reachable host (see SDK register()).
+            env: { HERP_SERVICE_HOST: reportedHost },
+            ports: hostReachable ? [{ host: devPort, container: devPort }] : undefined,
         });
 
-        this._pendingManaged.set(alias, { containerId: info.containerId, image: input.image, pullSource: input.pullSource });
+        this._pendingManaged.set(pendingKey, { containerId: info.containerId, image: input.image, pullSource: input.pullSource });
         return { containerId: info.containerId, alias, status: info.state };
     }
 

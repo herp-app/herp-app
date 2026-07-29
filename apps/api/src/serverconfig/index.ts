@@ -94,6 +94,11 @@ export interface IContainerRuntimeConfiguration {
   /** User-defined docker network the api shares with the service containers, so
    *  the api reaches them by container name and they self-register a reachable host. */
   network?: string;
+  /** Dev mode for a host-run (non-containerized) api: a host process cannot reach a container by
+   *  its docker-network alias, so managed containers publish their port to the host and self-register
+   *  `localhost`. Leave false/undefined in production, where the api shares the docker network and
+   *  reaches containers by name. */
+  hostReachable?: boolean;
 }
 
 export interface IBlobConfiguration {

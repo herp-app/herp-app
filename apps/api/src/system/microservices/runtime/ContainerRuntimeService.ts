@@ -21,6 +21,7 @@ export default class ContainerRuntimeService {
     private static instance: ContainerRuntimeService;
 
     private _runtime?: IContainerRuntime;
+    private _hostReachable?: boolean;
 
     public static getInstance(): ContainerRuntimeService {
         if (!ContainerRuntimeService.instance) {
@@ -36,8 +37,22 @@ export default class ContainerRuntimeService {
         return this._runtime;
     }
 
+    /** Whether the api runs off the docker network and needs managed containers published to the
+     *  host (dev). Reads config unless overridden for tests. */
+    public get hostReachable(): boolean {
+        if (this._hostReachable !== undefined) {
+            return this._hostReachable;
+        }
+        return getContainerRuntimeConfig().hostReachable === true;
+    }
+
     /** Test/override seam — inject a runtime (e.g. FakeContainerRuntime) or reset the cache. */
     public setRuntime(runtime: IContainerRuntime | undefined): void {
         this._runtime = runtime;
+    }
+
+    /** Test/override seam — force the host-reachable (dev) mode, or reset to config. */
+    public setHostReachable(value: boolean | undefined): void {
+        this._hostReachable = value;
     }
 }
