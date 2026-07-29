@@ -8,6 +8,9 @@ import UserService from '../user/UserService.js';
 import Microservice, { type IMicroservice } from './Microservice.js';
 import MicroserviceService, { type IMicroserviceInstallation } from './MicroserviceService.js';
 import ContentGenerator from '../../../test/ContentGenerator.js';
+import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
+import FakeContainerRuntime from './runtime/FakeContainerRuntime.js';
+import NoneContainerRuntime from './runtime/NoneContainerRuntime.js';
 
 // @ts-ignore
 MicroserviceService.getInstance = jest.fn().mockImplementation(() => {
@@ -122,6 +125,91 @@ describe('Microservice Service Tests', () => {
         await expect(microserviceService.registerMicroservice(mockMicroservice)).rejects.toThrow(
             `The microservice ${microservice1.name} can not be created. The microservice already exists.`,
         );
+    });
+
+    describe('managed containers', () => {
+        let runtime: FakeContainerRuntime;
+
+        beforeEach(() => {
+            runtime = new FakeContainerRuntime();
+            ContainerRuntimeService.getInstance().setRuntime(runtime);
+        });
+
+        afterEach(() => {
+            ContainerRuntimeService.getInstance().setRuntime(undefined);
+        });
+
+        const registration = (host: string): IMicroservice => ({
+            _hid: 'Microservice.5e464570b8bb5fe826742222',
+            label: 'Shipping',
+            name: 'shipping-svc',
+            type: 'microservice',
+            bundle: 'Bundle.60225c7f7b6d3248e45a5f00',
+            host,
+            port: 6100,
+            version: 'v1',
+            endpoints: [],
+        });
+
+        it('pulls the image and runs the container, tracked as pending until registration', async () => {
+            const service = MicroserviceService.getInstance();
+            const result = await service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+
+            expect(runtime.pulled).toEqual(['ghcr.io/acme/shipping:1.0.0']);
+            expect(runtime.calls.map((call) => call.op)).toContain('run');
+            expect(result).toMatchObject({ alias: 'shipping-svc', status: 'running', containerId: 'fake-container-1' });
+            // No Microservice record yet — that materializes on self-registration.
+            expect(service.getMicroservices().data.find((microservice) => microservice.host === 'shipping-svc')).toBeUndefined();
+        });
+
+        it('attaches the container ledger when the managed container self-registers', async () => {
+            const service = MicroserviceService.getInstance();
+            const { containerId } = await service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc', pullSource: 'ghcr.io' });
+
+            const registered = await service.registerMicroservice(registration('shipping-svc'));
+
+            expect(registered.managed).toBe(true);
+            expect(registered.containerId).toBe(containerId);
+            expect(registered.image).toBe('ghcr.io/acme/shipping:1.0.0');
+            expect(registered.pullSource).toBe('ghcr.io');
+        });
+
+        it('leaves an external self-registered service unmanaged', async () => {
+            const service = MicroserviceService.getInstance();
+            const registered = await service.registerMicroservice(registration('127.0.0.1:6100'));
+
+            expect(registered.managed).toBe(false);
+            expect(registered.containerId).toBeUndefined();
+        });
+
+        it('starts, stops and restarts a managed container and persists the status', async () => {
+            const service = MicroserviceService.getInstance();
+            await service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+            const registered = await service.registerMicroservice(registration('shipping-svc'));
+            const id = registered._hid.toString();
+
+            const stopped = await service.stopService(id);
+            expect(runtime.calls.map((call) => call.op)).toContain('stop');
+            expect(stopped.containerStatus).toBe('exited');
+
+            const started = await service.startService(id);
+            expect(started.containerStatus).toBe('running');
+
+            const restarted = await service.restartService(id);
+            expect(restarted.containerStatus).toBe('running');
+        });
+
+        it('refuses lifecycle control on a non-managed service', async () => {
+            const service = MicroserviceService.getInstance();
+            const registered = await service.registerMicroservice(registration('127.0.0.1:6100'));
+            await expect(service.startService(registered._hid.toString())).rejects.toBeInstanceOf(ServiceError);
+        });
+
+        it('refuses to add a managed service when the runtime is unavailable', async () => {
+            ContainerRuntimeService.getInstance().setRuntime(new NoneContainerRuntime());
+            const service = MicroserviceService.getInstance();
+            await expect(service.addManagedService({ image: 'x', name: 'y' })).rejects.toMatchObject({ status: 'runtimeUnavailable' });
+        });
     });
 
     describe('install microservice', () => {

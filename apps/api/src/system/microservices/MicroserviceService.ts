@@ -22,6 +22,9 @@ import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations } from './applyServiceMigrations.js';
+import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
+import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
+import { getContainerRuntimeConfig } from '../../serverconfig/index.js';
 // Deferred use only (called inside methods) — the import cycle
 // NodeTypeService → MicroserviceService is safe at module evaluation time.
 import NodeTypeService from '../workflows/engine/NodeTypeService.js';
@@ -44,6 +47,15 @@ class MicroserviceService {
     private static instance: MicroserviceService;
 
     private _microservices: Array<Microservice> = [];
+
+    /** Containers the core has run but whose service has not self-registered yet, keyed by the
+     *  network alias the container was assigned (== the host the service reports on registration).
+     *  On registration the pending entry enriches the new Microservice with its managed ledger. */
+    private _pendingManaged: Map<string, { containerId: string; image: string; pullSource?: string }> = new Map();
+
+    private get _runtime(): IContainerRuntime {
+        return ContainerRuntimeService.getInstance().runtime;
+    }
 
     public static getInstance(): MicroserviceService {
         if (!MicroserviceService.instance) {
@@ -154,7 +166,23 @@ class MicroserviceService {
         const schema = new MicroserviceSchema();
         schema.forbidField("installed");
         schema.forbidField("installationChecksum");
-        const newMicroservice = schema.build(microserviceConfiguration);
+
+        // If the core ran this container itself, the service self-registers a host that matches the
+        // alias we assigned — enrich the record with its managed ledger (container id, image) so the
+        // core keeps ownership of the lifecycle from the first registration.
+        const pending = this._pendingManaged.get(microserviceConfiguration.host);
+        const configuration: IMicroservice = pending
+            ? {
+                  ...microserviceConfiguration,
+                  managed: true,
+                  containerId: pending.containerId,
+                  image: pending.image,
+                  pullSource: pending.pullSource,
+                  containerStatus: "running",
+              }
+            : microserviceConfiguration;
+
+        const newMicroservice = schema.build(configuration);
 
         const existingMicroserviceArrayIndex = this._microservices.findIndex(
             (microservice) =>
@@ -164,6 +192,9 @@ class MicroserviceService {
         if (existingMicroserviceArrayIndex < 0) {
             this._microservices.push(newMicroservice);
             await ConfigurationDAO.getInstance().set(newMicroservice.values);
+            if (pending) {
+                this._pendingManaged.delete(microserviceConfiguration.host);
+            }
             return newMicroservice;
         } else {
             throw new DataError({
@@ -317,6 +348,80 @@ class MicroserviceService {
         NodeTypeService.getInstance().registerServiceNodeTypes();
 
         return responseToService;
+    }
+
+    /**
+     * Add a core-managed service: pull the image and run its container on the shared docker network,
+     * injecting the reachable host as identity. The container then self-registers (see
+     * registerMicroservice), which materializes the full Microservice record. Until then the pending
+     * container is tracked by its network alias. No compose file is ever touched.
+     *
+     * @param input image reference, a unique network name (alias), and an optional pull source
+     */
+    public async addManagedService(input: { image: string; name: string; pullSource?: string }): Promise<{ containerId: string; alias: string; status: string }> {
+        const runtime = this._runtime;
+        if (!runtime.available) {
+            throw new ServiceError('runtimeUnavailable', 'Container management is disabled. Set containerRuntime.provider to "docker" to add managed services.');
+        }
+
+        const alias = input.name;
+        if (this._pendingManaged.has(alias) || this._microservices.some((microservice) => microservice.host === alias)) {
+            throw new ServiceError('badData', `A managed service with the network name "${alias}" already exists.`);
+        }
+
+        await runtime.pull(input.image);
+        const info = await runtime.run({
+            image: input.image,
+            name: alias,
+            network: getContainerRuntimeConfig().network,
+            // The service reads this to self-register a docker-reachable host (see SDK register()).
+            env: { HERP_SERVICE_HOST: alias },
+        });
+
+        this._pendingManaged.set(alias, { containerId: info.containerId, image: input.image, pullSource: input.pullSource });
+        return { containerId: info.containerId, alias, status: info.state };
+    }
+
+    /** Resolve a service that the core actually manages a container for, or throw. */
+    private _requireManagedContainer(id: string): { microservice: Microservice; containerId: string } {
+        const microservice = this._getMicroserviceById(id);
+        if (!microservice.managed || !microservice.containerId) {
+            throw new ServiceError('badData', `Service ${microservice.name} is not core-managed; its container cannot be controlled.`);
+        }
+        return { microservice, containerId: microservice.containerId };
+    }
+
+    /** Run a container lifecycle op, then persist the freshly inspected status onto the ledger. */
+    private async _controlContainer(id: string, op: (runtime: IContainerRuntime, containerId: string) => Promise<void>): Promise<Microservice> {
+        const { microservice, containerId } = this._requireManagedContainer(id);
+        await op(this._runtime, containerId);
+        const info = await this._runtime.inspect(containerId);
+
+        const values = microservice.values;
+        values.containerStatus = info.state;
+        const updated = microservice.schema.build(values, microservice.values);
+
+        const index = this._microservices.findIndex((entry) => entry._hid.toString() === microservice._hid.toString());
+        if (index >= 0) {
+            this._microservices[index] = updated;
+        }
+        await ConfigurationDAO.getInstance().set(updated.values);
+        return updated;
+    }
+
+    /** Start a managed service's container. */
+    public startService(id: string): Promise<Microservice> {
+        return this._controlContainer(id, (runtime, containerId) => runtime.start(containerId));
+    }
+
+    /** Stop a managed service's container. */
+    public stopService(id: string): Promise<Microservice> {
+        return this._controlContainer(id, (runtime, containerId) => runtime.stop(containerId));
+    }
+
+    /** Restart a managed service's container (replaces the SDK process-exit self-restart). */
+    public restartService(id: string): Promise<Microservice> {
+        return this._controlContainer(id, (runtime, containerId) => runtime.restart(containerId));
     }
 
     /**
