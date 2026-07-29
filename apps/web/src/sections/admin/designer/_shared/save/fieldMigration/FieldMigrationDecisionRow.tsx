@@ -75,7 +75,7 @@ function buildForm(draft: DraftFieldMigration): { schema: ISchema; values: IValu
         case "rename":
             return {
                 header: `Rename ${label}: "${draft.from}" → "${draft.to}"`,
-                values: { strategy: draft.strategy ?? "move" },
+                values: { _hid: "", strategy: draft.strategy ?? "move" },
                 schema: { strategy: enumField("strategy", "Existing records", { move: "Rename the stored key (keep values)", drop: "Discard the old values" }, "move") } as unknown as ISchema,
             };
         case "changeType": {
@@ -84,14 +84,14 @@ function buildForm(draft: DraftFieldMigration): { schema: ISchema; values: IValu
             if (cast) items[cast.key] = cast.label;
             return {
                 header: `Change type ${label}: ${draft.fromType} → ${draft.toType}`,
-                values: { convert: draft.convert ?? "keep" },
+                values: { _hid: "", convert: draft.convert ?? "keep" },
                 schema: { convert: enumField("convert", "Existing values", items, "keep") } as unknown as ISchema,
             };
         }
         case "remove":
             return {
                 header: `Remove ${label}`,
-                values: { strategy: draft.strategy ?? "drop" },
+                values: { _hid: "", strategy: draft.strategy ?? "drop" },
                 schema: { strategy: enumField("strategy", "Existing records", { drop: "Delete the values from records", keep: "Leave the values orphaned" }, "drop") } as unknown as ISchema,
             };
         case "setDefault": {
@@ -99,6 +99,7 @@ function buildForm(draft: DraftFieldMigration): { schema: ISchema; values: IValu
             return {
                 header: `Default value ${label}`,
                 values: {
+                    _hid: "",
                     backfill: draft.backfill ?? false,
                     value: draft.value,
                     branches: draft.branches ?? [],
