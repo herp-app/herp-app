@@ -11,10 +11,11 @@ import { getCardListViewConfigFromSchema, getTableViewConfigFromSchema } from '.
 import useConfiguration from "../../../utils/useConfiguration";
 import { getAdminMenu } from "../adminMenuItems";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
-import { ToggleButton, ToggleButtonGroup } from "@mui/material";
+import { Box, ToggleButton, ToggleButtonGroup } from "@mui/material";
 import TableRowsIcon from "@mui/icons-material/TableRows";
 import GridViewIcon from "@mui/icons-material/GridView";
 import { useT } from "../../../components/translation/Translation";
+import ServiceAddManaged from "./ServiceAddManaged";
 
 
 type Props = {
@@ -175,7 +176,10 @@ const ServicesTableView = (props: Props) => {
         <SectionHeader
             title="Microservices"
             subtitle="All registered microservices connected to the system"
-            actions={modeToggle}
+            actions={<Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
+                <ServiceAddManaged />
+                {modeToggle}
+            </Box>}
         />
         <SectionContent>
                 {configuration && <ViewProvider

@@ -11,6 +11,7 @@ import ServiceManagerInstall from "./ServiceManagerInstall";
 import CodeView from "./ServiceCodeView";
 import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
+import ServiceManageContainer from "./ServiceManageContainer";
 
 
 
@@ -84,6 +85,11 @@ const ServiceManage = () => {
                     <ServiceManagerInstall id={service._hid.toString()} onInstalled={() => { refetch(); }} />
                 </Grid>}
                
+                { /* Container lifecycle — core-managed services only */}
+                {service.managed && <Grid item xs={12} sm={6} md={4}>
+                    <ServiceManageContainer service={service} onChanged={() => { refetch(); }} />
+                </Grid>}
+
                 { /* Tasks UI */}
                 {service.installed && <Grid item xs={12} sm={6} md={4}>
                     <ServiceManageTaskRunner service={service} />
