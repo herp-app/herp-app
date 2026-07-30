@@ -36,6 +36,9 @@ export interface ContainerSpec {
     /** Optional published host→container port mappings (dev/inspection); managed reachability is
      *  network-internal and does not require publishing. */
     ports?: Array<{ host: number; container: number }>;
+    /** Bind-mount a host directory holding the service's persistent config (credentials) into the
+     *  container, so it survives container recreation and stays editable / backup-able as files. */
+    configMount?: { hostPath: string; containerPath: string };
 }
 
 /** Observed runtime facts about a container. */

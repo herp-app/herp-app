@@ -74,6 +74,8 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                           spec.ports.map((p) => [`${p.container}/tcp`, [{ HostPort: String(p.host) }]]),
                       )
                     : undefined,
+                // Bind-mount the service's persistent config folder (credentials survive recreation).
+                Binds: spec.configMount ? [`${spec.configMount.hostPath}:${spec.configMount.containerPath}`] : undefined,
             },
             NetworkingConfig: network
                 ? { EndpointsConfig: { [network]: { Aliases: [spec.name] } } }

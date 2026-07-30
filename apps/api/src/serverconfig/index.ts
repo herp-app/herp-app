@@ -99,6 +99,13 @@ export interface IContainerRuntimeConfiguration {
    *  `localhost`. Leave false/undefined in production, where the api shares the docker network and
    *  reaches containers by name. */
   hostReachable?: boolean;
+  /** Host root under which each managed service's persistent config folder lives, bind-mounted into
+   *  the container so credentials survive container recreation and stay editable / backup-able as
+   *  plain files (like the blob store). Default `data/services` (relative to the api cwd). */
+  serviceDataPath?: string;
+  /** Path inside the container where the service keeps its config folder — the developer's
+   *  convention, bind-mounted from the host. Default `/app/configuration`. */
+  configMountPath?: string;
 }
 
 export interface IBlobConfiguration {
@@ -127,7 +134,7 @@ export function getConfigurationManagement(): IConfigurationManagement {
 
 export function getContainerRuntimeConfig(): IContainerRuntimeConfiguration {
   const config = nconf.get("containerRuntime") ?? {};
-  return { provider: "none", socketPath: "/var/run/docker.sock", ...config };
+  return { provider: "none", socketPath: "/var/run/docker.sock", serviceDataPath: "data/services", configMountPath: "/app/configuration", ...config };
 }
 
 export function getBlobConfig(): IBlobConfiguration {

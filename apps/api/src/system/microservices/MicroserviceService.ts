@@ -25,6 +25,8 @@ import { applyServiceMigrations } from './applyServiceMigrations.js';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
+import * as Path from 'path';
+import { mkdir } from 'fs/promises';
 // Deferred use only (called inside methods) — the import cycle
 // NodeTypeService → MicroserviceService is safe at module evaluation time.
 import NodeTypeService from '../workflows/engine/NodeTypeService.js';
@@ -464,12 +466,20 @@ class MicroserviceService {
 
             record.run = 'running';
             record.logs.push('Creating and starting the container…');
+
+            // Persist the service's config folder on the host (bind-mount) so credentials survive
+            // container recreation and stay editable / backup-able as plain files.
+            const runtimeConfig = getContainerRuntimeConfig();
+            const hostConfigDir = Path.resolve(runtimeConfig.serviceDataPath ?? 'data/services', record.alias, 'configuration');
+            await mkdir(hostConfigDir, { recursive: true });
+
             const info = await this._runtime.run({
                 image: record.image,
                 name: record.alias,
-                network: getContainerRuntimeConfig().network,
+                network: runtimeConfig.network,
                 env,
                 ports: hostReachable ? [{ host: devPort, container: devPort }] : undefined,
+                configMount: { hostPath: hostConfigDir, containerPath: runtimeConfig.configMountPath ?? '/app/configuration' },
             });
             record.containerId = info.containerId;
             record.run = 'done';

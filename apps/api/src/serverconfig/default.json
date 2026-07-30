@@ -32,7 +32,9 @@
         "provider": "none",
         "socketPath": "/var/run/docker.sock",
         "network": "herp",
-        "hostReachable": false
+        "hostReachable": false,
+        "serviceDataPath": "data/services",
+        "configMountPath": "/app/configuration"
     },
     "app": {
         "notifications": {

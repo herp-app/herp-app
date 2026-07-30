@@ -175,6 +175,17 @@ describe('Microservice Service Tests', () => {
             expect(service.getMicroservices().data.find((microservice) => microservice.host === 'shipping-svc')).toBeUndefined();
         });
 
+        it('bind-mounts a persistent host config folder into the container', async () => {
+            const service = MicroserviceService.getInstance();
+            const { provisioningId } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0', name: 'shipping-svc' });
+            await service.awaitProvisioning(provisioningId);
+
+            const provisioning = await service.getProvisioning(provisioningId);
+            const mount = runtime.getContainer(provisioning!.containerId!)?.spec.configMount;
+            expect(mount?.containerPath).toBe('/app/configuration');
+            expect(mount?.hostPath.endsWith('/shipping-svc/configuration')).toBe(true);
+        });
+
         it('derives the container alias from the image when no name is given', async () => {
             const service = MicroserviceService.getInstance();
             const { provisioningId, alias } = service.addManagedService({ image: 'ghcr.io/acme/shipping:1.0.0' });
