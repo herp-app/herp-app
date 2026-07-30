@@ -85,6 +85,15 @@ describe('Tests for ConfigurationDAO', () => {
         expect(writeFilesInDirectoryMock.mock.calls[0][5]).toBe(true);
     });
 
+    it('files a microservice under system/microservices, not its (possibly missing) bundle', async () => {
+        const newService = { type: 'microservice', name: 'shipping.herp.app', bundle: 'Bundle.doesnotexist000000000000' };
+        await configurationDAO.set(newService);
+
+        expect(writeFilesInDirectoryMock).toHaveBeenCalledTimes(1);
+        expect(String(writeFilesInDirectoryMock.mock.calls[0][1]).endsWith('/system/microservices')).toBe(true);
+        expect(writeFilesInDirectoryMock.mock.calls[0][2]).toBe('shipping.herp.app.microservice');
+    });
+
     it('should override a existing configuration', async () => {
         const newConfigMock = { type: 'entity', bundle: 'customers', name: 'customer', label: 'Our Customers' };
         await configurationDAO.set(newConfigMock);

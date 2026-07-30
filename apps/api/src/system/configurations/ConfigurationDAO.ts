@@ -108,11 +108,22 @@ class ConfigurationDAO {
             }
         });
 
+        // Microservices are a global registry, not bundle content — always stored under the fixed
+        // system/microservices folder, independent of the service's declared bundle (which often does
+        // not exist yet at registration and would otherwise misfile the entry under `unknown/`).
+        if (data.type === 'microservice') {
+            const targetDir = path.join(this._configurationDir, 'system', 'microservices');
+            const filename = `${data[identifiers[1]]}.${data[identifiers[2]]}`;
+            await this._fileAdapter.writeFile(data, targetDir, filename, 'yml', identifiers, true);
+            return;
+        }
+
         const fileToUpdate = this._configurationFiles.find((file) => {
             return identifiers.every((identifier) => {
                 return file.data[identifier]?.toString() === data[identifier]?.toString();
             });
         });
+
         if (fileToUpdate !== undefined) {
             await this._fileAdapter.writeFile(
                 data,
