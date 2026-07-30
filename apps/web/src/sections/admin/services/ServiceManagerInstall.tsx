@@ -13,7 +13,7 @@ import { Check, Error } from "@mui/icons-material";
 const ServiceManagerInstall = (props: {id: string, onInstalled?: () => void}) => {
     const { id, onInstalled } = props;
 
-    const {data: installationData, isFetching} = useConfiguration<IServiceInstallationData>(`/services/install/${id}`);
+    const {data: installationData, isFetching, isError} = useConfiguration<IServiceInstallationData>(`/services/install/${id}`);
 
     const [installing, setInstalling] = useState(false);
     const [installedData, setInstalledData] = useState<IServiceInstallationResponse>();
@@ -53,6 +53,12 @@ const ServiceManagerInstall = (props: {id: string, onInstalled?: () => void}) =>
         <CardContent>
 
             {isFetching && <> Loading Installation data from Service</>}
+
+            {!isFetching && isError && !installedData && <>
+                <Alert icon={<Error fontSize="inherit" />} severity="warning">
+                    <T>Installation not possible due to server is not reachable.</T>
+                </Alert>
+            </>}
 
 
             {!isFetching && installationData && !installedData && <>

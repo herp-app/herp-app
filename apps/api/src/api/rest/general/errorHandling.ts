@@ -88,10 +88,12 @@ export function errorHandling(fastify: FastifyInstance) {
             return;
         }
 
-        // Unknown errors - don't expose details to client
+        // Unknown errors - don't expose details, but DO surface a sanitized message: the client
+        // interceptor now respects readableOnUi across all statuses, so a genuine crash must be
+        // marked readable here or the user would be left staring at a silently-broken UI.
         reply.status(500).send({
             message: "An internal server error occurred",
-            readableOnUi: false,
+            readableOnUi: true,
             category: "administration",
             variant: "error",
         });

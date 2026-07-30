@@ -116,8 +116,9 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 reply.status(200).send(microservices);
             } catch (e) {
                 if (e instanceof ServiceError) {
-                    // The service is unreachable — the UI already shows that via the health indicator,
-                    // so answer 503 inline instead of throwing (which would log a redundant error toast).
+                    // The service is unreachable — an expected condition the install card handles
+                    // inline. 503 (service unavailable) with readableOnUi:false: the client
+                    // interceptor now honours that on 5xx too, so no toast; the card renders the reason.
                     reply.status(503).send({ message: e.message, readableOnUi: false });
                     return;
                 }

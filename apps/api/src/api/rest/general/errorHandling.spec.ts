@@ -158,7 +158,7 @@ describe("errorHandling", () => {
             expect(mockReply.status).toHaveBeenCalledWith(500);
             expect(mockReply.send).toHaveBeenCalledWith({
                 message: "An internal server error occurred",
-                readableOnUi: false,
+                readableOnUi: true,
                 category: "administration",
                 variant: "error",
             });
