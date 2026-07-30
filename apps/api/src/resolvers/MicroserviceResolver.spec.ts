@@ -170,14 +170,14 @@ describe('Test MicroserviceResolver', () => {
                 ContentGenerator.users.permission("Microservice", ["install"]),
             ]));
             const addMock = jest.spyOn(MicroserviceService.getInstance(), 'addManagedService');
-            addMock.mockReturnValue(Promise.resolve({ containerId: 'c1', alias: 'svc', status: 'running' }));
+            addMock.mockReturnValue({ provisioningId: 'shipping', alias: 'shipping' });
 
             // Act
             const result = await MicroserviceResolver.getInstance().addManagedService({ image: 'img', name: 'svc' }, user);
 
             // Assert
             expect(addMock).toHaveBeenCalledTimes(1);
-            expect(result).toMatchObject({ alias: 'svc', containerId: 'c1' });
+            expect(result).toMatchObject({ provisioningId: 'shipping', alias: 'shipping' });
         });
 
         it('refuses to add a managed service without install permission', async () => {

@@ -116,8 +116,10 @@ export function routeMicroservices(fastify: FastifyInstance) {
                 reply.status(200).send(microservices);
             } catch (e) {
                 if (e instanceof ServiceError) {
-                    e.statusCode = 503;
-                    throw e;
+                    // The service is unreachable — the UI already shows that via the health indicator,
+                    // so answer 503 inline instead of throwing (which would log a redundant error toast).
+                    reply.status(503).send({ message: e.message, readableOnUi: false });
+                    return;
                 }
                 throw e;
             }
@@ -285,6 +287,32 @@ export function routeMicroservices(fastify: FastifyInstance) {
 
     fastify.route<{ Params: { id: string } }>({
         method: 'GET',
+        url: '/api/services/:id/container',
+        schema: {
+            description: 'Live docker container state of a managed service (for periodic polling)',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const state = await MicroserviceResolver.getInstance().getContainerState(request.params.id, request.User);
+            reply.status(200).send(state);
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
         url: '/api/services/:id/health',
         schema: {
             description: 'On-demand liveness probe of a registered microservice',
@@ -313,11 +341,11 @@ export function routeMicroservices(fastify: FastifyInstance) {
     });
 
 
-    fastify.route<{ Body: { image: string; name: string; pullSource?: string } }>({
+    fastify.route<{ Body: { image: string; name?: string; pullSource?: string } }>({
         method: 'POST',
         url: '/api/services/managed',
         schema: {
-            description: 'Add a core-managed service: pull its image and run the container',
+            description: 'Add a core-managed service: pull its image and run the container. Only the image reference is required — the service reports its own name/version via self-registration, and the container alias is derived from the image.',
             tags: ['microservices'],
             response: 200,
             security: [
@@ -332,7 +360,7 @@ export function routeMicroservices(fastify: FastifyInstance) {
                     name: { type: 'string' },
                     pullSource: { type: 'string' },
                 },
-                required: ['image', 'name'],
+                required: ['image'],
                 additionalProperties: false,
             },
         },
@@ -343,6 +371,70 @@ export function routeMicroservices(fastify: FastifyInstance) {
             } catch (e) {
                 if (e instanceof ServiceError) {
                     e.statusCode = e.status === 'badData' ? 400 : 503;
+                    throw e;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { provisioningId: string } }>({
+        method: 'GET',
+        url: '/api/services/managed/:provisioningId/status',
+        schema: {
+            description: 'Provisioning progress of a managed-service add: ordered steps (pull/run/register) + logs',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    provisioningId: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            const provisioning = await MicroserviceResolver.getInstance().getProvisioning(request.params.provisioningId, request.User);
+            if (!provisioning) {
+                reply.status(404).send({ message: 'Unknown provisioning' });
+                return;
+            }
+            reply.status(200).send(provisioning);
+        },
+    });
+
+    fastify.route<{ Params: { provisioningId: string } }>({
+        method: 'DELETE',
+        url: '/api/services/managed/:provisioningId',
+        schema: {
+            description: 'Remove a managed provisioning\'s container (cleanup after a failed or timed-out add)',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    provisioningId: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().removeProvisioning(request.params.provisioningId, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    e.statusCode = 503;
                     throw e;
                 }
                 throw e;

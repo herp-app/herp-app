@@ -24,7 +24,7 @@ import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations } from './applyServiceMigrations.js';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
-import { getContainerRuntimeConfig } from '../../serverconfig/index.js';
+import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
 // Deferred use only (called inside methods) — the import cycle
 // NodeTypeService → MicroserviceService is safe at module evaluation time.
 import NodeTypeService from '../workflows/engine/NodeTypeService.js';
@@ -37,6 +37,45 @@ export interface IMicroserviceInstallation {
     permissions: Array<IPermission>;
     migrations?: Array<IServiceMigration>;
 }
+
+/** Status of a single provisioning step, rendered as a coloured icon in the add dialog. */
+export type ProvisionStepStatus = 'pending' | 'running' | 'done' | 'error';
+
+/** One step of adding a managed service (pull → run → register). */
+export interface IProvisionStep {
+    key: 'pull' | 'run' | 'register';
+    label: string;
+    status: ProvisionStepStatus;
+}
+
+/** The polled view of an in-progress managed-service add: an ordered, persistent step list plus a
+ *  human-readable log, so the UI can show what happened in which order and surface error texts. */
+export interface IProvisionView {
+    id: string;
+    alias: string;
+    containerId?: string;
+    steps: Array<IProvisionStep>;
+    logs: Array<string>;
+    overall: 'running' | 'registered' | 'failed';
+    serviceId?: string;
+}
+
+/** Internal provisioning record. `pull`/`run` are advanced by the background job; the `register`
+ *  step is derived at read-time from registration + container state. */
+interface IProvisionRecord {
+    id: string;
+    alias: string;
+    image: string;
+    containerId?: string;
+    pull: ProvisionStepStatus;
+    run: ProvisionStepStatus;
+    logs: Array<string>;
+    registerStartedAt?: number;
+    hostReachable: boolean;
+}
+
+/** How long to wait for the service to self-register before the register step turns to error. */
+const REGISTER_TIMEOUT_MS = 60000;
 
 /**
  * microservice singleton to work with microservices
@@ -51,7 +90,12 @@ class MicroserviceService {
     /** Containers the core has run but whose service has not self-registered yet, keyed by the
      *  network alias the container was assigned (== the host the service reports on registration).
      *  On registration the pending entry enriches the new Microservice with its managed ledger. */
-    private _pendingManaged: Map<string, { containerId: string; image: string; pullSource?: string }> = new Map();
+    private _pendingManaged: Map<string, { containerId: string; image: string; pullSource?: string; alias: string }> = new Map();
+
+    /** In-progress / recently-finished managed-service adds, keyed by provisioning id (the alias). */
+    private _provisionings: Map<string, IProvisionRecord> = new Map();
+    /** Background provisioning promises, kept so tests can await a job deterministically. */
+    private _provisioningJobs: Map<string, Promise<void>> = new Map();
 
     private get _runtime(): IContainerRuntime {
         return ContainerRuntimeService.getInstance().runtime;
@@ -361,40 +405,120 @@ class MicroserviceService {
      *
      * @param input image reference, a unique network name (alias), and an optional pull source
      */
-    public async addManagedService(input: { image: string; name: string; pullSource?: string }): Promise<{ containerId: string; alias: string; status: string }> {
+    public addManagedService(input: { image: string; name?: string; pullSource?: string }): { provisioningId: string; alias: string } {
         const runtime = this._runtime;
         if (!runtime.available) {
             throw new ServiceError('runtimeUnavailable', 'Container management is disabled. Set containerRuntime.provider to "docker" to add managed services.');
         }
 
-        const alias = input.name;
+        // The service's real identity (name, hid, version) arrives via self-registration; the only
+        // thing the core needs up front is what to pull. The container alias is an internal handle,
+        // so derive it from the image unless the caller overrides it.
+        const alias = input.name ?? this._deriveAlias(input.image);
 
+        // Provisioning (pull → run → register) runs in the background so the add dialog can poll and
+        // render each step's status in order; the POST just returns the id to poll.
+        const record: IProvisionRecord = {
+            id: alias,
+            alias,
+            image: input.image,
+            pull: 'pending',
+            run: 'pending',
+            logs: [],
+            hostReachable: ContainerRuntimeService.getInstance().hostReachable,
+        };
+        this._provisionings.set(alias, record);
+        this._provisioningJobs.set(alias, this._provision(record, { pullSource: input.pullSource }));
+
+        return { provisioningId: alias, alias };
+    }
+
+    /** Background provisioning: pull the image, then create + start the container, advancing the
+     *  step statuses and log as it goes. The register step is derived at read-time in
+     *  {@link getProvisioning}. Never throws — failures land on the record as an error step + log. */
+    private async _provision(record: IProvisionRecord, opts: { pullSource?: string }): Promise<void> {
         // Reachability differs by topology. Production: the api shares the docker network and reaches
         // the container by its alias, so the service self-registers `alias`. Dev (hostReachable): the
         // api runs off the network, so we publish the container's port to the host and the service
         // self-registers `localhost:<port>` — the address a host process can actually reach.
-        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
-        const reportedHost = hostReachable ? 'localhost' : alias;
-        // The port the SDK listens on by default; dev publishes it 1:1 to the host.
+        const hostReachable = record.hostReachable;
+        const reportedHost = hostReachable ? 'localhost' : record.alias;
         const devPort = 6100;
-        const pendingKey = hostReachable ? `localhost:${devPort}` : alias;
+        const pendingKey = hostReachable ? `localhost:${devPort}` : record.alias;
 
-        if (this._pendingManaged.has(pendingKey) || (!hostReachable && this._microservices.some((microservice) => microservice.host === alias))) {
-            throw new ServiceError('badData', `A managed service "${alias}" already exists or its address is in use.`);
+        // Env the container boots with: the host it self-registers as, plus — in dev — the api
+        // address reachable from inside the container (host.docker.internal on Docker Desktop) so the
+        // service's connector can call back to a host-run api.
+        const env: Record<string, string> = { HERP_SERVICE_HOST: reportedHost };
+        if (hostReachable) {
+            env.HERP_API_HOST = 'http://host.docker.internal';
+            env.HERP_API_PORT = String(getServerConfigs()?.port ?? 5050);
         }
 
-        await runtime.pull(input.image);
-        const info = await runtime.run({
-            image: input.image,
-            name: alias,
-            network: getContainerRuntimeConfig().network,
-            // The service reads this to self-register a reachable host (see SDK register()).
-            env: { HERP_SERVICE_HOST: reportedHost },
-            ports: hostReachable ? [{ host: devPort, container: devPort }] : undefined,
-        });
+        try {
+            record.pull = 'running';
+            record.logs.push(`Pulling ${record.image}…`);
+            await this._runtime.pull(record.image);
+            record.pull = 'done';
+            record.logs.push('Image pulled.');
 
-        this._pendingManaged.set(pendingKey, { containerId: info.containerId, image: input.image, pullSource: input.pullSource });
-        return { containerId: info.containerId, alias, status: info.state };
+            record.run = 'running';
+            record.logs.push('Creating and starting the container…');
+            const info = await this._runtime.run({
+                image: record.image,
+                name: record.alias,
+                network: getContainerRuntimeConfig().network,
+                env,
+                ports: hostReachable ? [{ host: devPort, container: devPort }] : undefined,
+            });
+            record.containerId = info.containerId;
+            record.run = 'done';
+            record.registerStartedAt = Date.now();
+            record.logs.push(`Container started (${info.containerId}).`);
+
+            this._pendingManaged.set(pendingKey, { containerId: info.containerId, image: record.image, pullSource: opts.pullSource, alias: record.alias });
+            record.logs.push('Waiting for the service to self-register…');
+        } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            if (record.pull === 'running') {
+                record.pull = 'error';
+            } else if (record.run === 'running') {
+                record.run = 'error';
+            }
+            record.logs.push(`Error: ${message}`);
+        }
+    }
+
+    /**
+     * Derive a docker-safe container alias from an image reference (last path segment, tag/digest and
+     * registry stripped), made unique against the services the core already knows.
+     * e.g. `ghcr.io/acme/shipping:1.0.0` → `shipping`.
+     */
+    private _deriveAlias(image: string): string {
+        const withoutDigest = image.split('@')[0];
+        const lastSegment = withoutDigest.substring(withoutDigest.lastIndexOf('/') + 1);
+        const nameOnly = lastSegment.split(':')[0];
+        const base = nameOnly.toLowerCase().replace(/[^a-z0-9_.-]/g, '-').replace(/^[-.]+|[-.]+$/g, '') || 'service';
+
+        const used = new Set<string>();
+        for (const value of this._pendingManaged.values()) {
+            used.add(value.alias);
+        }
+        for (const microservice of this._microservices) {
+            used.add(microservice.host);
+        }
+        for (const record of this._provisionings.values()) {
+            used.add(record.alias);
+        }
+
+        if (!used.has(base)) {
+            return base;
+        }
+        let suffix = 2;
+        while (used.has(`${base}-${suffix}`)) {
+            suffix += 1;
+        }
+        return `${base}-${suffix}`;
     }
 
     /** Resolve a service that the core actually manages a container for, or throw. */
@@ -437,6 +561,105 @@ class MicroserviceService {
     /** Restart a managed service's container (replaces the SDK process-exit self-restart). */
     public restartService(id: string): Promise<Microservice> {
         return this._controlContainer(id, (runtime, containerId) => runtime.restart(containerId));
+    }
+
+    /**
+     * Live docker state of a managed service's container, for the manage page to poll — so a crashed
+     * container is reflected instead of the last persisted status. Non-managed / unknown ⇒ 'unknown'.
+     */
+    public async getContainerState(id: string): Promise<{ state: string }> {
+        const microservice = this._getMicroserviceById(id);
+        if (!microservice.managed || !microservice.containerId) {
+            return { state: 'unknown' };
+        }
+        try {
+            const info = await this._runtime.inspect(microservice.containerId);
+            return { state: info.state };
+        } catch {
+            return { state: 'unknown' };
+        }
+    }
+
+    /**
+     * The polled provisioning view of a managed-service add: the ordered step list (pull → run →
+     * register) with per-step status, plus the log. The register step is derived here from live
+     * registration + container state (running / crashed / timed out).
+     */
+    public async getProvisioning(id: string): Promise<IProvisionView | undefined> {
+        const record = this._provisionings.get(id);
+        if (!record) {
+            return undefined;
+        }
+
+        const registeredService = record.containerId
+            ? this._microservices.find((microservice) => microservice.containerId === record.containerId)
+            : undefined;
+
+        let register: ProvisionStepStatus = 'pending';
+        let overall: IProvisionView['overall'] = 'running';
+
+        if (record.pull === 'error' || record.run === 'error') {
+            overall = 'failed';
+        } else if (registeredService) {
+            register = 'done';
+            overall = 'registered';
+        } else if (record.run === 'done') {
+            // Container is up — watch for registration, a crash, or a timeout.
+            let containerState = 'unknown';
+            if (record.containerId) {
+                try {
+                    containerState = (await this._runtime.inspect(record.containerId)).state;
+                } catch {
+                    containerState = 'unknown';
+                }
+            }
+            if (containerState === 'exited' || containerState === 'dead') {
+                register = 'error';
+                overall = 'failed';
+            } else if (record.registerStartedAt !== undefined && Date.now() - record.registerStartedAt > REGISTER_TIMEOUT_MS) {
+                register = 'error';
+                overall = 'failed';
+            } else {
+                register = 'running';
+            }
+        }
+
+        return {
+            id: record.id,
+            alias: record.alias,
+            containerId: record.containerId,
+            steps: [
+                { key: 'pull', label: 'Pull image', status: record.pull },
+                { key: 'run', label: 'Create & start container', status: record.run },
+                { key: 'register', label: 'Wait for self-registration', status: register },
+            ],
+            logs: record.logs,
+            overall,
+            serviceId: registeredService?._hid.toString(),
+        };
+    }
+
+    /**
+     * Remove a provisioning's container (cleanup after a failed/timed-out add) and drop its pending
+     * entry and record. A service that already self-registered keeps its record — that is uninstall.
+     */
+    public async removeProvisioning(id: string): Promise<void> {
+        const record = this._provisionings.get(id);
+        if (record?.containerId) {
+            await this._runtime.remove(record.containerId).catch(() => undefined);
+            for (const [key, value] of this._pendingManaged.entries()) {
+                if (value.containerId === record.containerId) {
+                    this._pendingManaged.delete(key);
+                }
+            }
+        }
+        this._provisionings.delete(id);
+        this._provisioningJobs.delete(id);
+    }
+
+    /** Test seam — await a provisioning's background job (pull + run) to completion. */
+    public async awaitProvisioning(id: string): Promise<void> {
+        await this._provisioningJobs.get(id);
     }
 
     /**

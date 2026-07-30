@@ -80,11 +80,16 @@ export default class DockerContainerRuntime implements IContainerRuntime {
                 : undefined,
         };
 
+        let container: Docker.Container | undefined;
         try {
-            const container = await this._docker.createContainer(createOptions);
+            container = await this._docker.createContainer(createOptions);
             await container.start();
             return { containerId: container.id, state: ContainerState.Running, address: spec.name };
         } catch (error) {
+            if (container) {
+                // Don't leave a created-but-unstarted container behind on a start failure.
+                await container.remove({ force: true }).catch(() => undefined);
+            }
             const message = error instanceof Error ? error.message : String(error);
             throw new ServiceError("runtimeError", `Could not run ${spec.image}: ${message}`);
         }

@@ -166,11 +166,41 @@ class MicroserviceResolver {
      * @param {User} user
      * @memberof MicroserviceResolver
      */
-    public async addManagedService(input: { image: string; name: string; pullSource?: string }, user: User) {
+    public async addManagedService(input: { image: string; name?: string; pullSource?: string }, user: User) {
         const roles = await user.getRoles();
         PermissionService.getInstance().checkPermission(permissionInstall, roles);
 
         return await MicroserviceService.getInstance().addManagedService(input);
+    }
+
+    /**
+     * The polled provisioning view of a managed-service add (ordered steps + logs). The add dialog
+     * polls this; gated like provisioning.
+     *
+     * @param {string} provisioningId
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async getProvisioning(provisioningId: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().getProvisioning(provisioningId);
+    }
+
+    /**
+     * Remove a provisioning's container (cleanup after a failed/timed-out add).
+     *
+     * @param {string} provisioningId
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async removeProvisioning(provisioningId: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        await MicroserviceService.getInstance().removeProvisioning(provisioningId);
+        return { removed: true };
     }
 
     /**
@@ -213,6 +243,20 @@ class MicroserviceResolver {
         PermissionService.getInstance().checkPermission(permissionTasks, roles);
 
         return (await MicroserviceService.getInstance().restartService(id)).cloneValues();
+    }
+
+    /**
+     * Live docker state of a managed service's container — a read-level poll for the manage page.
+     *
+     * @param {string} id
+     * @param {User} user
+     * @memberof MicroserviceResolver
+     */
+    public async getContainerState(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        return await MicroserviceService.getInstance().getContainerState(id);
     }
 
     /**
