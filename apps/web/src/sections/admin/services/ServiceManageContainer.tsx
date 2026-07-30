@@ -1,6 +1,7 @@
 import type { IMicroservice } from "herp-types";
 import { useState } from "react";
 import Axios from "axios";
+import { useQuery } from "@tanstack/react-query";
 import { Alert, Box, Card, CardContent, CardHeader, Chip, Divider, List, ListItem, Typography } from "@mui/material";
 import { LoadingButton } from "@mui/lab";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
@@ -31,12 +32,20 @@ export default function ServiceManageContainer({ service, onChanged }: { service
     const [pending, setPending] = useState<LifecycleAction>();
     const [error, setError] = useState<string>();
 
+    // Poll the live docker state so a crashed container is reflected, not the last persisted status.
+    const { data: live, refetch } = useQuery<{ state: string }>(
+        [`/services/${service._hid.toString()}/container`],
+        { refetchInterval: 5000, refetchOnWindowFocus: false, retry: false },
+    );
+    const containerState = live?.state ?? service.containerStatus;
+
     const run = async (action: LifecycleAction) => {
         setPending(action);
         setError(undefined);
         try {
             await Axios.post(`${Config.backend_uri}/services/${service._hid.toString()}/${action}`);
             onChanged();
+            refetch();
         } catch (e) {
             const message = Axios.isAxiosError(e)
                 ? (e.response?.data as { message?: string })?.message ?? e.message
@@ -47,7 +56,7 @@ export default function ServiceManageContainer({ service, onChanged }: { service
         }
     };
 
-    const running = service.containerStatus === "running";
+    const running = containerState === "running";
     const busy = pending !== undefined;
 
     return (
@@ -61,7 +70,7 @@ export default function ServiceManageContainer({ service, onChanged }: { service
                 <List>
                     <ListItem sx={{ display: "flex", justifyContent: "space-between", py: 0.5 }}>
                         <Typography variant="body2" color="text.secondary"><T>Status</T></Typography>
-                        <Chip size="small" color={statusColor(service.containerStatus)} label={service.containerStatus ?? t("unknown")} />
+                        <Chip size="small" color={statusColor(containerState)} label={containerState ?? t("unknown")} />
                     </ListItem>
                     <Divider />
                     {service.image && (

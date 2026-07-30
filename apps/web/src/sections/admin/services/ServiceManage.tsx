@@ -94,14 +94,6 @@ const ServiceManage = () => {
                 {service.installed && <Grid item xs={12} sm={6} md={4}>
                     <ServiceManageTaskRunner service={service} />
                 </Grid>}
-
-
-                <Grid item xs={12} sm={6} md={4}>
-                    <CodeView>
-                        {JSON.stringify(service, undefined, 4)}
-                    </CodeView>
-                    
-                </Grid>
             </Grid>
 
             

@@ -122,6 +122,7 @@ const serviceSlotComponents: CardSlotComponents = {
 const ServicesTableView = (props: Props) => {
     const t = useT();
     const [viewMode, setViewMode] = useState<ServicesViewMode>("table");
+    const [refreshKey, setRefreshKey] = useState(0);
     const [configuration, setConfiguration] = useState<IView>();
     const {data: schema} = useConfiguration<{schema: ISchema, filterSchema: IFilter}>("/services/schema");
 
@@ -177,13 +178,13 @@ const ServicesTableView = (props: Props) => {
             title="Microservices"
             subtitle="All registered microservices connected to the system"
             actions={<Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                <ServiceAddManaged />
+                <ServiceAddManaged onAdded={() => setRefreshKey((key) => key + 1)} />
                 {modeToggle}
             </Box>}
         />
         <SectionContent>
                 {configuration && <ViewProvider
-                    key={viewMode}
+                    key={`${viewMode}-${refreshKey}`}
                     configuration={configuration}
                     requestPath={`services`}
                 >
