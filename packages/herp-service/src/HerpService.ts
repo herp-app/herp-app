@@ -81,7 +81,16 @@ export default class HerpService<ServiceConfiguration = {}> {
             }
         });
 
-        this._connector = new HerpConnect(this._configuration.get().connection, {
+        // A core-managed container reaches the herp api at a different address than a locally-run
+        // service does: the core injects HERP_API_HOST/HERP_API_PORT (e.g. host.docker.internal for
+        // an api running on the host) so the connector points back at the api from inside the
+        // container. Without an env, the configured connection is used unchanged (local dev).
+        const connection = {
+            ...this._configuration.get().connection,
+            ...(process.env.HERP_API_HOST ? { host: process.env.HERP_API_HOST } : {}),
+            ...(process.env.HERP_API_PORT ? { port: Number(process.env.HERP_API_PORT) } : {}),
+        };
+        this._connector = new HerpConnect(connection, {
             cache: options?.cache,
         });
 
@@ -134,6 +143,38 @@ export default class HerpService<ServiceConfiguration = {}> {
                 return { data: null, done: true };
             });
         }
+    }
+
+    /**
+     * Run work that needs an authenticated connector.
+     *
+     * A service only receives its apiKey/apiSecret with the install callback, so anything
+     * calling the api before that is answered with 401. Left unhandled inside a floating
+     * promise that ends the process — which means a freshly added managed container dies
+     * before it can ever be installed.
+     *
+     * The callback therefore fires immediately when credentials are already known (restart
+     * of an installed service, read from the persisted configuration) and otherwise once
+     * the install callback has delivered them. Rejections are logged, never fatal.
+     */
+    public onReady(callback: () => void | Promise<void>): void {
+        const run = () => {
+            try {
+                const result = callback();
+                if (result instanceof Promise) {
+                    result.catch((error) => console.error("onReady callback failed:", error));
+                }
+            } catch (error) {
+                console.error("onReady callback failed:", error);
+            }
+        };
+
+        if (this._connector.config.apiKey) {
+            run();
+            return;
+        }
+
+        this._service.on("installed", () => run());
     }
 
     public routes(register: (instance: FastifyInstance<RawServerDefault, IncomingMessage, ServerResponse<IncomingMessage>, FastifyBaseLogger, FastifyTypeProvider>) => void) {
