@@ -1,8 +1,11 @@
 import { defineService } from "herp-service";
 import * as Path from 'path';
 import { fileURLToPath } from "node:url";
-import { FormCollaboration } from "herp-connect/sdk";
-import pkg from "../package.json";
+import { createRequire } from "node:module";
+import type { FormCollaboration } from "herp-connect/sdk";
+
+// package.json sits outside rootDir, so it cannot be imported as a module.
+const pkg = createRequire(import.meta.url)("../package.json") as { version: string };
 
 interface IServiceInquiryConfiguration {
 
@@ -88,13 +91,16 @@ const initFormCollaboration = (formCollaboration: FormCollaboration<IShippingFor
     });
 }
 
-service.connector.formCollaboration.joinExisting<IShippingForm>((formCollaboration) => {
-  initFormCollaboration(formCollaboration);
-}, "/shipping/parcel");
+// Collaboration is authenticated, so it can only start once the service is installed.
+service.onReady(async () => {
+  await service.connector.formCollaboration.joinExisting<IShippingForm>((formCollaboration) => {
+    initFormCollaboration(formCollaboration);
+  }, "/shipping/parcel");
 
-service.connector.formCollaboration.joinOnOpen<IShippingForm>((formCollaboration)=> {
-  initFormCollaboration(formCollaboration);
-}, "/shipping/parcel");
+  service.connector.formCollaboration.joinOnOpen<IShippingForm>((formCollaboration) => {
+    initFormCollaboration(formCollaboration);
+  }, "/shipping/parcel");
+});
 
 
 
