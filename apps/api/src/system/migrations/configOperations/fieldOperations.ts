@@ -5,6 +5,7 @@ import { consoleLog } from '../../utils/helper.js';
 import _ from 'lodash';
 import type { ConfigOperationContext, EntityConfig, FieldConfig } from './types.js';
 import { findBundleHid, findEntity, writeEntityBack, ensureStandaloneField, addFieldToEntity } from './helpers.js';
+import SystemConfigurationService from '../../configurations/SystemConfigurationService.js';
 
 
 const FIELD_EXCLUDE_KEYS = new Set([
@@ -128,7 +129,12 @@ export async function ensureFieldInEntity(ctx: ConfigOperationContext, params: I
         ctx.configurationsPath,
         { type: 'field', _hid: fieldHid },
     );
-    if (!fieldFile) {
+
+    // System fields (deleted, createdBy, createdAt, …) are seeded in code, not in the configurations
+    // folder, so findFile never sees them although they are docked into virtually every entity.
+    // Refusing them here breaks any migration that rebuilds an entity's fields map from scratch —
+    // which is exactly what a captured bundle does, since ensureEntity omits the map on purpose.
+    if (!fieldFile && !SystemConfigurationService.getInstance().hasConfiguration('field', fieldHid)) {
         throw new Error(`Field "${fieldHid}" not found in bundle "${bundle}" — create it with ensureField first`);
     }
 

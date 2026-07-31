@@ -493,6 +493,24 @@ class SystemConfigurationService {
 
 
     /**
+     * Whether a configuration of this type and hid is provided by the system itself.
+     *
+     * System configurations live in code rather than in the configurations folder, so a lookup over
+     * the configuration tree never finds them — yet they are perfectly valid references. Anything
+     * that validates a reference before writing it has to ask here as well; the `deleted` field
+     * docked into virtually every entity is the case that comes up constantly.
+     */
+    public hasConfiguration(type: string, hid: string): boolean {
+        const matches = (entry: SystemConfiguration) =>
+            entry.configuration.type === type && String(entry.configuration._hid) === hid;
+
+        // init() folds the externals into the system list, so checking both keeps this correct
+        // before and after boot.
+        return this._systemConfigurations.some(matches) || this._externalConfigurations.some(matches);
+    }
+
+
+    /**
      * Sets an important configuration directly into the system. An important
      * configuration is a system relevant configuration.
      *
