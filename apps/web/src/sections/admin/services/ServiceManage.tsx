@@ -7,8 +7,7 @@ import useConfiguration from "../../../utils/useConfiguration";
 import { Card, CardContent, CardHeader, Divider, Grid, List, ListItem, Typography } from "@mui/material";
 import T from "../../../components/translation/Translation";
 import React from "react";
-import ServiceManagerInstall from "./ServiceManagerInstall";
-import CodeView from "./ServiceCodeView";
+import ServiceInstallWizard from "./ServiceInstallWizard";
 import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
 import ServiceManageContainer from "./ServiceManageContainer";
@@ -39,6 +38,9 @@ const ServiceManage = () => {
         <SectionHeader
             title={`Manage Service ${service?.label}`}
             subtitle={service.description}
+            actions={!service.installed
+                ? <ServiceInstallWizard serviceId={service._hid.toString()} service={service} onInstalled={() => { refetch(); }} />
+                : undefined}
         />
         <SectionContent>
 
@@ -80,11 +82,6 @@ const ServiceManage = () => {
                     </Card>
                 </Grid>
 
-                { /* Install UI */}
-                {!service.installed && <Grid item xs={12} sm={6} md={4}>
-                    <ServiceManagerInstall id={service._hid.toString()} onInstalled={() => { refetch(); }} />
-                </Grid>}
-               
                 { /* Container lifecycle — core-managed services only */}
                 {service.managed && <Grid item xs={12} sm={6} md={4}>
                     <ServiceManageContainer service={service} onChanged={() => { refetch(); }} />
