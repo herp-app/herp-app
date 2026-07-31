@@ -10,23 +10,31 @@ FROM node:22-alpine AS build
 RUN corepack enable
 WORKDIR /repo
 
-COPY . .
+# Manifests first, so the install layer survives every change that does not touch a
+# dependency — without this the 500 MB of node_modules are rebuilt, and therefore
+# re-pushed, whenever a single source file changes.
+COPY --parents pnpm-lock.yaml pnpm-workspace.yaml package.json packages/*/package.json apps/services/shipping/package.json ./
 
-# Only install what this service and its workspace dependencies need.
 # TODO: back to --frozen-lockfile once pnpm-lock.yaml carries the dockerode
 # entries from apps/api; it currently predates them and CI would fail too.
 RUN pnpm install --no-frozen-lockfile --filter herp-service-shipping...
+
+COPY . .
 RUN pnpm --filter herp-service-shipping... build
 
-# The workspace tree travels as a whole: pnpm links workspace packages by relative
-# symlink inside /repo, so the runtime stage cannot cherry-pick the service alone.
-# That also means devDependencies stay in the image — slimming this down belongs to
-# the service packaging rework, not here.
 FROM node:22-alpine AS runtime
 
 ENV NODE_ENV=production
+WORKDIR /repo
 
-COPY --from=build /repo /repo
+# Three layers by rate of change, largest and most stable first. pnpm links workspace
+# packages by relative symlink within /repo, so node_modules and packages have to travel
+# together — but they can travel in separate layers, and only the small ones are pushed
+# again after a code or configuration change.
+COPY --from=build /repo/node_modules ./node_modules
+COPY --from=build /repo/packages ./packages
+COPY --from=build /repo/apps/services/shipping ./apps/services/shipping
+
 WORKDIR /repo/apps/services/shipping
 
 # defineService() writes its instance configuration here.
