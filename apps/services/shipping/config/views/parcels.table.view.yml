@@ -24,7 +24,7 @@ actions:
 ---
 _hid: Menu.691334e29cceb06d9202e873
 type: menu
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.691304f599c1f62ba23b1d61
 name: add_shipping_parcel
 label: Add
 icon: add
@@ -37,7 +37,7 @@ action:
 ---
 _hid: Menu.691334d1bb10614685ec795c
 type: menu
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.691304f599c1f62ba23b1d61
 name: edit_shipping_parcel
 label: Edit
 icon: edit
@@ -50,7 +50,7 @@ action:
 ---
 _hid: Menu.691334d84422a578a76caca5
 type: menu
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.691304f599c1f62ba23b1d61
 name: delete_shipping_parcel
 label: Delete
 icon: delete

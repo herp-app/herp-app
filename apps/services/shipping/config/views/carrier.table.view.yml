@@ -20,7 +20,7 @@ actions:
 ---
 _hid: Menu.691333f37b2aee9fc60f7511
 type: menu
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.691304f599c1f62ba23b1d61
 name: add_shipping_carrier
 label: Add
 icon: add
@@ -33,7 +33,7 @@ action:
 ---
 _hid: Menu.691333e0c37e0bde42beb5fe
 type: menu
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.691304f599c1f62ba23b1d61
 name: edit_shipping_carrier
 label: Edit
 icon: edit
@@ -46,7 +46,7 @@ action:
 ---
 _hid: Menu.691333e7da6f295801c59d30
 type: menu
-bundle: Bundle.6124a4aa8788c5b5028d333b
+bundle: Bundle.691304f599c1f62ba23b1d61
 name: delete_shipping_carrier
 label: Delete
 icon: delete
