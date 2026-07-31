@@ -2,6 +2,7 @@ import type { IServiceInstallationData } from 'herp-types';
 import MigrationService from '../migrations/MigrationService.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { captureBundle } from '../migrations/captureBundle.js';
+import AdministrationError from '../systemLogMessages/AdministrationError.js';
 import { consoleError } from '../utils/helper.js';
 
 type ServiceConfiguration = NonNullable<IServiceInstallationData['configurations']>[number];
@@ -58,13 +59,14 @@ export async function applyServiceConfigurations(
     }
 
     const knownBundles = await ConfigurationService.getInstance().getConfigurationsByType('bundle');
+    const failures: Array<string> = [];
 
     for (const [bundleHid, group] of groups) {
-        try {
-            const shippedBundle = group.find((configuration) => configuration.type === 'bundle');
-            const knownBundle = knownBundles.find((bundle) => String(bundle._hid) === bundleHid);
-            const bundleName = String(shippedBundle?.name ?? knownBundle?.name ?? '');
+        const shippedBundle = group.find((configuration) => configuration.type === 'bundle');
+        const knownBundle = knownBundles.find((bundle) => String(bundle._hid) === bundleHid);
+        const bundleName = String(shippedBundle?.name ?? knownBundle?.name ?? '');
 
+        try {
             if (!bundleName) {
                 throw new Error(`bundle "${bundleHid}" is neither shipped by the service nor known to this instance`);
             }
@@ -77,7 +79,24 @@ export async function applyServiceConfigurations(
                 operations,
             );
         } catch (e) {
-            consoleError('Service configuration failed', e instanceof Error ? e.message : String(e));
+            const message = e instanceof Error ? e.message : String(e);
+            consoleError('Service configuration failed', message);
+            failures.push(`${bundleName || bundleHid}: ${message}`);
         }
+    }
+
+    // A migration aborts at its first failing operation, so a partially applied bundle is the norm
+    // rather than the exception here — the remaining objects simply never get written. Reporting
+    // that is not optional: the operator would otherwise see a successful installation and find out
+    // through a half-configured UI. Every bundle is attempted first so one call names every problem.
+    if (failures.length) {
+        throw new AdministrationError({
+            message: `The configuration of "${serviceName}" was only applied in part. `
+                + `A migration stops at its first failing operation, so everything after it is missing. `
+                + `Affected: ${failures.join(' | ')}`,
+            readableOnUi: true,
+            variant: 'error',
+            source: 'applyServiceConfigurations',
+        });
     }
 }
