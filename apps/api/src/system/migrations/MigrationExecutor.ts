@@ -1,7 +1,19 @@
-import type { IMigration } from 'herp-types';
+import type { IMigration, IMigrationOperation, IMigrationOperationEvent } from 'herp-types';
 import type MigrationAdapter from './MigrationAdapter.js';
 import MigrationTracker from './MigrationTracker.js';
 import { consoleLog, consoleError } from '../utils/helper.js';
+
+/** Reports each operation of a running migration. Optional — nothing depends on being observed. */
+export type MigrationProgress = (event: IMigrationOperationEvent) => void;
+
+/** What an operation touches, condensed into one readable fragment. */
+function describeTarget(operation: IMigrationOperation): string {
+    const params = operation.params as Record<string, unknown>;
+    return [params.entity, params.name ?? params.field, params.key, params.language]
+        .filter(Boolean)
+        .map(String)
+        .join(' · ');
+}
 
 /**
  * Executes migrations by running each operation through all registered adapters.
@@ -41,12 +53,12 @@ class MigrationExecutor {
      *
      * @returns The number of migrations successfully applied
      */
-    public async execute(migrations: IMigration[]): Promise<number> {
+    public async execute(migrations: IMigration[], onOperation?: MigrationProgress): Promise<number> {
         let appliedCount = 0;
 
         for (const migration of migrations) {
             try {
-                await this._executeMigration(migration);
+                await this._executeMigration(migration, onOperation);
                 await this._tracker.markApplied(migration);
                 appliedCount++;
             } catch (error) {
@@ -84,34 +96,50 @@ class MigrationExecutor {
     /**
      * Executes a single migration through all adapters.
      */
-    private async _executeMigration(migration: IMigration): Promise<void> {
+    private async _executeMigration(migration: IMigration, onOperation?: MigrationProgress): Promise<void> {
         consoleLog(`Executing migration: ${migration._mid} (${migration.label})`);
 
-        for (const operation of migration.operations) {
+        const total = migration.operations.length;
+
+        for (const [position, operation] of migration.operations.entries()) {
             const { action } = operation;
             // Forward the migration source path so adapters can resolve
             // relative file references (e.g. databaseScript.scriptPath).
             const params = { ...operation.params, _sourcePath: migration._sourcePath };
+            const progress = { index: position + 1, total, action, target: describeTarget(operation) };
 
-            for (const adapter of this._adapters) {
-                if (!adapter.supports(action)) continue;
+            try {
+                for (const adapter of this._adapters) {
+                    if (!adapter.supports(action)) continue;
 
-                const handler = adapter[action];
-                if (typeof handler !== 'function') {
-                    throw new Error(
-                        `Adapter "${adapter.name}" claims to support "${action}" but has no implementation`,
-                    );
+                    const handler = adapter[action];
+                    if (typeof handler !== 'function') {
+                        throw new Error(
+                            `Adapter "${adapter.name}" claims to support "${action}" but has no implementation`,
+                        );
+                    }
+
+                    try {
+                        await handler.call(adapter, params);
+                    } catch (error) {
+                        const msg = error instanceof Error ? error.message : String(error);
+                        throw new Error(
+                            `Adapter "${adapter.name}" failed on action "${action}": ${msg}`,
+                        );
+                    }
                 }
-
-                try {
-                    await handler.call(adapter, params);
-                } catch (error) {
-                    const msg = error instanceof Error ? error.message : String(error);
-                    throw new Error(
-                        `Adapter "${adapter.name}" failed on action "${action}": ${msg}`,
-                    );
-                }
+            } catch (error) {
+                // Report before rethrowing: the migration stops here, and an observer that only
+                // learns about successes would show the run as silently stalling.
+                onOperation?.({
+                    ...progress,
+                    status: 'failed',
+                    error: error instanceof Error ? error.message : String(error),
+                });
+                throw error;
             }
+
+            onOperation?.({ ...progress, status: 'done' });
         }
     }
 }

@@ -4,7 +4,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import MigrationExecutor from './MigrationExecutor.js';
 import MigrationTracker from './MigrationTracker.js';
 import type MigrationAdapter from './MigrationAdapter.js';
-import type { IMigration, MigrationAction } from 'herp-types';
+import type { IMigration, IMigrationOperationEvent, MigrationAction } from 'herp-types';
 
 
 function createMigration(overrides: Partial<IMigration> = {}): IMigration {
@@ -242,6 +242,71 @@ describe('MigrationExecutor', () => {
         it('should return 0 for empty migration list', async () => {
             const count = await executor.execute([]);
             expect(count).toBe(0);
+        });
+    });
+
+
+    describe('progress reporting', () => {
+
+        it('should report every applied operation with its position', async () => {
+            executor.registerAdapter(createMockAdapter('config', ['ensureEntity', 'ensureField']));
+            const events: Array<IMigrationOperationEvent> = [];
+
+            await executor.execute([createMigration({
+                operations: [
+                    { action: 'ensureEntity', params: { name: 'parcel', bundle: 'testbundle' } },
+                    { action: 'ensureField', params: { name: 'parcelWidth', bundle: 'testbundle' } },
+                ],
+            })], (event) => events.push(event));
+
+            expect(events).toEqual([
+                { index: 1, total: 2, action: 'ensureEntity', target: 'parcel', status: 'done' },
+                { index: 2, total: 2, action: 'ensureField', target: 'parcelWidth', status: 'done' },
+            ]);
+        });
+
+
+        it('should describe what an operation touches', async () => {
+            executor.registerAdapter(createMockAdapter('config', ['ensureFieldInEntity']));
+            const events: Array<IMigrationOperationEvent> = [];
+
+            await executor.execute([createMigration({
+                operations: [
+                    { action: 'ensureFieldInEntity', params: { entity: 'parcel', field: 'Field__number.1', key: 'weight' } },
+                ],
+            })], (event) => events.push(event));
+
+            expect(events[0].target).toBe('parcel · Field__number.1 · weight');
+        });
+
+
+        // Without this an observer would see the run stall rather than fail: the operation that
+        // stopped the migration is exactly the one worth reporting.
+        it('should report the failing operation before rethrowing', async () => {
+            const adapter = createMockAdapter('config', ['ensureEntity', 'ensureFieldInEntity']);
+            (adapter.ensureFieldInEntity as jest.Mock<() => Promise<void>>)
+                .mockRejectedValue(new Error('Field not found'));
+            executor.registerAdapter(adapter);
+
+            const events: Array<IMigrationOperationEvent> = [];
+
+            await expect(executor.execute([createMigration({
+                operations: [
+                    { action: 'ensureEntity', params: { name: 'parcel', bundle: 'testbundle' } },
+                    { action: 'ensureFieldInEntity', params: { entity: 'parcel', key: 'deleted' } },
+                    { action: 'ensureEntity', params: { name: 'never-reached', bundle: 'testbundle' } },
+                ],
+            })], (event) => events.push(event))).rejects.toThrow();
+
+            expect(events).toHaveLength(2);
+            expect(events[1]).toMatchObject({ index: 2, total: 3, status: 'failed' });
+            expect(events[1].error).toContain('Field not found');
+        });
+
+
+        it('should run without an observer', async () => {
+            executor.registerAdapter(createMockAdapter('config', ['ensureEntity']));
+            await expect(executor.execute([createMigration()])).resolves.toBe(1);
         });
     });
 });

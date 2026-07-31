@@ -6,6 +6,7 @@ import type { IMigration, IVersionManifest } from 'herp-types';
 import MigrationLoader from './MigrationLoader.js';
 import MigrationTracker from './MigrationTracker.js';
 import MigrationExecutor from './MigrationExecutor.js';
+import type { MigrationProgress } from './MigrationExecutor.js';
 import type MigrationAdapter from './MigrationAdapter.js';
 import { consoleLog, consoleWarn } from '../utils/helper.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
@@ -111,6 +112,7 @@ class MigrationService {
         source: string,
         label: string,
         operations: IMigration['operations'],
+        onOperation?: MigrationProgress,
     ): Promise<IMigration | null> {
         // Check if operations would actually change anything
         const wouldChange = await this._executor.wouldOperationsChange(operations);
@@ -134,7 +136,7 @@ class MigrationService {
         await this._saveMigrationToDisk(migration);
 
         // Execute
-        await this._executor.execute([migration]);
+        await this._executor.execute([migration], onOperation);
 
         // Emit an EventLog change per touched config so the Resolver's per-hid
         // `_cache` (and any other listener, incl. the frontend) is invalidated

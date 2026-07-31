@@ -126,6 +126,27 @@ export interface IMigrationOperationParams {
 
 
 /**
+ * One operation of a running migration, reported as it is applied.
+ *
+ * A migration stops at its first failing operation, so knowing which one that was — and how many
+ * never ran — is the difference between a diagnosis and a guess. Reported through a callback handed
+ * to the executor with the migration rather than a shared emitter, so an event can always be
+ * attributed to the run that caused it.
+ */
+export interface IMigrationOperationEvent {
+    /** Position within the migration, 1-based. */
+    index: number;
+    /** Number of operations the migration carries. */
+    total: number;
+    action: MigrationAction;
+    /** What the operation touches, e.g. "parcel · carrier" — for a readable log line. */
+    target: string;
+    status: "done" | "failed";
+    error?: string;
+}
+
+
+/**
  * A complete migration file definition.
  */
 export interface IMigration {
