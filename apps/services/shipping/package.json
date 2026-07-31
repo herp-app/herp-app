@@ -2,7 +2,8 @@
     "name": "herp-service-shipping",
     "version": "1.0.0",
     "description": "Calculates shipping costs and manages parcels.",
-    "main": "index.js",
+    "main": "build/index.js",
+    "type": "module",
     "private": true,
     "scripts": {
         "dev": "tsx watch src/index.ts",
