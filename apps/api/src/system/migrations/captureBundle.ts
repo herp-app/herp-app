@@ -9,6 +9,7 @@ type ConfigObject = Record<string, unknown>;
  */
 const DOC_TYPE_ORDER: Array<string> = [
     'layout', 'view', 'form', 'display', 'dashboard', 'menu', 'persona', 'fieldWidget', 'assetType', 'timeline',
+    'workflow', 'translation',
 ];
 
 const DOC_ACTION: Record<string, MigrationAction> = {
@@ -22,6 +23,8 @@ const DOC_ACTION: Record<string, MigrationAction> = {
     fieldWidget: 'ensureFieldWidget',
     assetType: 'ensureAssetType',
     timeline: 'ensureTimeline',
+    workflow: 'ensureWorkflow',
+    translation: 'ensureTranslation',
 };
 
 /**

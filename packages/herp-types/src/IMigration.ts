@@ -55,6 +55,9 @@ export type MigrationAction =
     // Workflow operations
     | 'ensureWorkflow'
     | 'removeWorkflow'
+    // Translation operations
+    | 'ensureTranslation'
+    | 'removeTranslation'
     // Free-form
     | 'script'
     // Custom database script (file-based) — runs an external .ts/.js module
@@ -102,6 +105,10 @@ export interface IMigrationOperationParams {
     strategy?: 'move' | 'drop' | 'keep';
     /** Ordered (filter → value) switch-cascade for setDefault backfill; the fallback value is `default`. */
     branches?: Array<{ filter: unknown; value: unknown }>;
+    /** Translation language code (ensureTranslation/removeTranslation) */
+    language?: string;
+    /** Translation strings keyed by source string (ensureTranslation/removeTranslation) */
+    strings?: Record<string, string>;
     /** Adapter-specific script (e.g. MongoDB aggregation pipeline) */
     pipeline?: unknown[];
     /** Target collection name (for script operations) */

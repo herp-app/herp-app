@@ -28,6 +28,7 @@ const HAS_CHANGES_MAP: Record<string, (ctx: ConfigOperationContext, params: IMig
     ensureFieldWidget: ops.hasFieldWidgetChanges,
     ensureTimeline: ops.hasTimelineChanges,
     ensureWorkflow: ops.hasWorkflowChanges,
+    ensureTranslation: ops.hasTranslationChanges,
 };
 
 
@@ -57,6 +58,7 @@ class ConfigMigrationAdapter implements MigrationAdapter {
         'ensureFieldWidget', 'removeFieldWidget',
         'ensureTimeline', 'removeTimeline',
         'ensureWorkflow', 'removeWorkflow',
+        'ensureTranslation', 'removeTranslation',
     ]);
 
     constructor(configurationsPath?: string) {
@@ -269,6 +271,18 @@ class ConfigMigrationAdapter implements MigrationAdapter {
 
     public async removeWorkflow(params: IMigrationOperationParams): Promise<void> {
         return ops.removeWorkflow(this._ctx, params);
+    }
+
+
+    // ── Translation Operations ─────────────────────────────────────────
+
+    public async ensureTranslation(params: IMigrationOperationParams): Promise<void> {
+        return ops.ensureTranslation(this._ctx, params);
+    }
+
+
+    public async removeTranslation(params: IMigrationOperationParams): Promise<void> {
+        return ops.removeTranslation(this._ctx, params);
     }
 }
 

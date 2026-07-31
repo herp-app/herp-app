@@ -30,6 +30,16 @@ export default class Translation extends BaseCollection {
             name: "language",
             label: "Language",
         },
+        // Optional: system-level translation files live outside any bundle. A bundled translation
+        // needs it so bundle capture picks it up and ensureTranslation can find the right file.
+        bundle: {
+            type: "field",
+            bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+            fieldType: "string",
+            name: "bundle",
+            label: "Bundle",
+            optional: true,
+        },
     };
 
 
