@@ -5,7 +5,10 @@ export const MicroserviceInstallSchema = Joi.object().keys({
     configurations: Joi.array().items(
         Joi.object().keys({
             type: Joi.string().required(),
-            name: Joi.string().required(),
+            // Every config carries a hid, but not every type has a name — a translation is
+            // identified by bundle and language.
+            _hid: Joi.string().required(),
+            name: Joi.string().optional(),
         }).unknown()
     ).optional(),
     permissions: Joi.array().items(
