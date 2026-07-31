@@ -31,6 +31,16 @@ export interface IServiceConfiguration<C = {}> {
 export interface IHerpServiceOptions {
     configurationPath?: string;
     /**
+     * Directory holding the bundle configuration this service ships, read once at startup.
+     *
+     * Contains plain config ymls — the same files the configurations tree holds — and the folder
+     * layout is free: a file may carry several documents, and subfolders are only there for the
+     * developer's benefit. The core derives the ensure operations from them at install, so nothing
+     * here is sequenced or generated; it is the current state of the bundle, readable and diffable
+     * per object in the service's own git history.
+     */
+    configPath?: string;
+    /**
      * Directory holding the migration yml files this service ships, read once at startup.
      *
      * Each file is one migration in the shape `capture-bundle` emits (`bundle`, `label`,
@@ -217,6 +227,61 @@ export default class HerpService<ServiceConfiguration = {}> {
 
 }
 
+/** Files that live in a configuration tree without being a configuration themselves. */
+const NON_CONFIG_PATTERNS: Array<RegExp> = [
+    /\.migration\.ya?ml$/,
+    /(^|\/)indexes\.ya?ml$/,
+];
+
+
+/**
+ * Read the bundle configuration a service ships, walking the directory recursively.
+ *
+ * Every yml is parsed with `loadAll`, so one file may hold several documents — the layout is the
+ * developer's to choose, and the core only ever sees a flat list of config objects. Files the
+ * configuration tree also treats as non-configuration (migrations, index definitions) are skipped
+ * silently; anything else without a `type` is a mistake and says so.
+ */
+function loadConfigurations(directory: string): NonNullable<IServiceInstallationData["configurations"]> {
+    if (!Fs.existsSync(directory)) {
+        throw new Error(`Configuration directory "${directory}" does not exist`);
+    }
+
+    const configurations: NonNullable<IServiceInstallationData["configurations"]> = [];
+
+    const walk = (current: string): void => {
+        for (const entry of Fs.readdirSync(current, { withFileTypes: true })) {
+            const fullPath = Path.join(current, entry.name);
+
+            if (entry.isDirectory()) {
+                walk(fullPath);
+                continue;
+            }
+            if (!entry.name.endsWith('.yml') && !entry.name.endsWith('.yaml')) {
+                continue;
+            }
+            if (NON_CONFIG_PATTERNS.some((pattern) => pattern.test(fullPath))) {
+                continue;
+            }
+
+            const documents = yaml.loadAll(Fs.readFileSync(fullPath, 'utf8')) as Array<Record<string, unknown>>;
+            for (const document of documents) {
+                if (!document || typeof document !== 'object') {
+                    continue; // empty document, e.g. a trailing --- separator
+                }
+                if (typeof document.type !== 'string' || typeof document._hid !== 'string') {
+                    throw new Error(`"${Path.relative(directory, fullPath)}" holds a document without type or _hid`);
+                }
+                configurations.push(document as NonNullable<IServiceInstallationData["configurations"]>[number]);
+            }
+        }
+    };
+
+    walk(directory);
+    return configurations;
+}
+
+
 /**
  * Read every migration yml in a directory, in filename order.
  *
@@ -280,7 +345,10 @@ export function defineService<ServiceConfiguration = {}>(
             ...(permission.fields ? { fields: permission.fields } : {}),
             ...(permission.filter !== undefined ? { filter: permission.filter } : {}),
         })),
-        configurations: manifest.configurations ?? [],
+        configurations: [
+            ...(manifest.configurations ?? []),
+            ...(options?.configPath ? loadConfigurations(options.configPath) : []),
+        ],
         migrations: [
             ...(manifest.migrations ?? []),
             ...(options?.migrationsPath ? loadMigrations(options.migrationsPath) : []),

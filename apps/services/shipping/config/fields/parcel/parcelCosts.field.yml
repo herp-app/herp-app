@@ -1,0 +1,9 @@
+fieldType: number
+bundle: Bundle.691304f599c1f62ba23b1d61
+label: Parcel Costs
+name: parcelCosts
+type: field
+optional: false
+options:
+  suffix: €
+_hid: Field__number.691346589e08425474a175cc

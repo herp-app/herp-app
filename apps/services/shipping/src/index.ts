@@ -58,6 +58,9 @@ const service = defineService<IConfiguration>({
   ],
 }, {
   configurationPath: Path.join(__dirname, '../configuration/config.json'),
+  // The bundle this service owns, as plain config ymls. The core derives the ensure
+  // operations from them at install.
+  configPath: Path.join(__dirname, '../config'),
 });
 
 

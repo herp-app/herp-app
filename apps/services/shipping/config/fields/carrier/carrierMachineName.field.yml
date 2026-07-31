@@ -1,0 +1,10 @@
+fieldType: string
+bundle: Bundle.691304f599c1f62ba23b1d61
+label: Carrier Machine Name
+name: carrierMachineName
+type: field
+optional: false
+options: {}
+description: Machine name for carrier to match name of service
+_hid: Field__string.691325e32bef4d7749dd46ce
+defaultInputWidget: FieldWidget.69c14d10b5f169f3f8a91412

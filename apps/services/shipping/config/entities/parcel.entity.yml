@@ -1,0 +1,20 @@
+_hid: Entity.69131d39b1a75016b8d8aadf
+type: entity
+bundle: Bundle.691304f599c1f62ba23b1d61
+name: parcel
+label: Parcel
+description: A Parcel package for shipping
+fields:
+  createdBy: Field__reference.6075957b7867c07d94d7c841
+  createdAt: Field__date.6075958f7f15687dd627c75e
+  updatedBy: Field__reference.607599f7fab2fd835017bd59
+  updatedAt: Field__date.60759a42b274fe83b67b6671
+  deleted: Field__boolean.60758af6c22ee9738dd0898f
+  sender: Field__document.691336926c022cd8a14cff39
+  receiver: Field__document.691324203641b19fa39e8df3
+  parcelWeight: Field__number.69132063b1a75016b8d8c0c3
+  parcelHeight: Field__number.69132063b1a75016b8d8c17b
+  parcelWidth: Field__number.69132063b1a75016b8d8c233
+  parcelLength: Field__number.69132063b1a75016b8d8c2eb
+  parcelCosts: Field__number.691346589e08425474a175cc
+  carrier: Field__reference.691345e9b97b5e9d2a8e10ac

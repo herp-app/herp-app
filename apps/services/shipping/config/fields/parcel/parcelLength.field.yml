@@ -1,0 +1,11 @@
+fieldType: number
+bundle: Bundle.691304f599c1f62ba23b1d61
+label: Parcel Length
+name: parcelLength
+type: field
+optional: false
+defaultInputWidget: FieldWidget.621cf90d04fe3f2f4a9f1d3b
+defaultDisplayWidget: FieldWidget.630c8480a96db4c7650bcce6
+options:
+  suffix: mm
+_hid: Field__number.69132063b1a75016b8d8c2eb

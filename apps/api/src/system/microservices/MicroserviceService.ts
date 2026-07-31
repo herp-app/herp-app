@@ -22,6 +22,7 @@ import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations } from './applyServiceMigrations.js';
+import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
@@ -362,19 +363,12 @@ class MicroserviceService {
         // save to configuration
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
 
-        // go through configurations and apply them to the system
-        if (response.configurations) {
-            for (const configuration of response.configurations) {
-                try {
-                    await ConfigurationService.getInstance().saveConfiguration(configuration);
-                } catch (e) {
-                    consoleError('Configuration not writable', e.message);
-                }
-            }
-        }
+        // the service's bundle configuration: raw config objects the core turns into ensure
+        // operations itself, grouped per bundle (a service may deliver into shared bundles too)
+        await applyServiceConfigurations(microservice.name, response.configurations);
 
         // apply the service's shipped ensure migrations (merge into the versioned config folder,
-        // tracked and idempotent) — the sanctioned config-delivery path
+        // tracked and idempotent) — for the structural changes state cannot express
         await applyServiceMigrations(microservice.name, response.migrations);
 
         // send connection credentials to microservice if implemented

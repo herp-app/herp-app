@@ -92,11 +92,19 @@ export interface IMicroservice extends IValues {
 }
 
 export interface IServiceInstallationData {
+    /**
+     * Raw bundle configuration the service ships — one entry per config object, the same shape the
+     * yml files in the configurations tree have. The core turns these into ensure operations at
+     * install; the service does not pre-compute them.
+     *
+     * `name` is optional because not every config type has one (a translation is identified by
+     * bundle + language).
+     */
     configurations?: Array<
         {
             [key: string]: any;
             type: string;
-            name: string;
+            name?: string;
         }
     >,
     permissions?: Array<Omit<IPermission, "_hid">>;
