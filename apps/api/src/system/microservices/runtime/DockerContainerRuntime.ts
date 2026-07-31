@@ -48,15 +48,46 @@ export default class DockerContainerRuntime implements IContainerRuntime {
 
     public async pull(image: string): Promise<void> {
         const stream = await this._docker.pull(image);
+
+        // The daemon reports pull failures inside the progress stream rather than as a transport
+        // error, and not every shape reaches followProgress's error callback — a manifest without
+        // a matching platform ends the stream quietly. Collect the last message so the reason is
+        // available even when the callback claims success.
+        let lastMessage = "";
+
         await new Promise<void>((resolve, reject) => {
-            this._docker.modem.followProgress(stream, (error: Error | null) => {
-                if (error) {
-                    reject(new ServiceError("runtimeError", `Pull of ${image} failed: ${error.message}`));
-                    return;
-                }
-                resolve();
-            });
+            this._docker.modem.followProgress(
+                stream,
+                (error: Error | null) => {
+                    if (error) {
+                        reject(new ServiceError("runtimeError", `Pull of ${image} failed: ${error.message}`));
+                        return;
+                    }
+                    resolve();
+                },
+                (event: { status?: string; error?: string }) => {
+                    if (event?.error) {
+                        lastMessage = event.error;
+                    } else if (event?.status) {
+                        lastMessage = event.status;
+                    }
+                },
+            );
         });
+
+        // A pull that reported success but left no image behind is the failure mode this guards
+        // against: without it the missing image only surfaces one step later, as a 404 from
+        // container creation that names no cause.
+        try {
+            await this._docker.getImage(image).inspect();
+        } catch {
+            throw new ServiceError(
+                "runtimeError",
+                `Pull of ${image} reported success but the image is not available locally.`
+                + (lastMessage ? ` Last message from the daemon: ${lastMessage}.` : "")
+                + " A common cause is an image built for another architecture than this host.",
+            );
+        }
     }
 
     public async run(spec: ContainerSpec): Promise<ContainerInfo> {
