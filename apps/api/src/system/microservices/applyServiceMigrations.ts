@@ -1,5 +1,6 @@
 import type { IServiceMigration } from 'herp-types';
 import MigrationService from '../migrations/MigrationService.js';
+import type { MigrationProgress } from '../migrations/MigrationExecutor.js';
 import { consoleError } from '../utils/helper.js';
 
 /**
@@ -19,7 +20,11 @@ import { consoleError } from '../utils/helper.js';
  * Sequential (not parallel) is mandatory: `_getNextSequence` reads disk + tracker between
  * iterations, so concurrent applies would compute duplicate sequence numbers.
  */
-export async function applyServiceMigrations(serviceName: string, migrations?: Array<IServiceMigration>): Promise<void> {
+export async function applyServiceMigrations(
+    serviceName: string,
+    migrations?: Array<IServiceMigration>,
+    onOperation?: MigrationProgress,
+): Promise<void> {
     if (!migrations) {
         return;
     }
@@ -31,6 +36,7 @@ export async function applyServiceMigrations(serviceName: string, migrations?: A
                 serviceName,
                 migration.label,
                 migration.operations,
+                onOperation,
             );
         } catch (e) {
             consoleError('Service migration failed', e instanceof Error ? e.message : String(e));

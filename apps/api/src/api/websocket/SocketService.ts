@@ -10,6 +10,7 @@ import ContextsNamespace from "./namespaces/ContextNamespace.js";
 import SystemLogMessagesNamespace from "./namespaces/SystemLogMessagesNamespace.js";
 import NotificationsNamespace from "./namespaces/NotificationsNamespace.js";
 import WorkflowJobsNamespace from "./namespaces/WorkflowJobsNamespace.js";
+import ServiceInstallNamespace from "./namespaces/ServiceInstallNamespace.js";
 
 declare module 'socket.io' {
     interface Socket {
@@ -30,6 +31,7 @@ interface INamespaces {
     systemLogMessages: SystemLogMessagesNamespace;
     notifications: NotificationsNamespace;
     workflowJobs: WorkflowJobsNamespace;
+    serviceInstall: ServiceInstallNamespace;
 }
 
 /**
@@ -81,6 +83,7 @@ class SocketService {
             systemLogMessages: new SystemLogMessagesNamespace(this._io),
             notifications: new NotificationsNamespace(this._io),
             workflowJobs: new WorkflowJobsNamespace(this._io),
+            serviceInstall: new ServiceInstallNamespace(this._io),
         };
     }
 

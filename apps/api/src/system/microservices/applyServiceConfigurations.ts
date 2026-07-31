@@ -2,6 +2,7 @@ import type { IServiceInstallationData } from 'herp-types';
 import MigrationService from '../migrations/MigrationService.js';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { captureBundle } from '../migrations/captureBundle.js';
+import type { MigrationProgress } from '../migrations/MigrationExecutor.js';
 import AdministrationError from '../systemLogMessages/AdministrationError.js';
 import { consoleError } from '../utils/helper.js';
 
@@ -33,6 +34,7 @@ type ServiceConfiguration = NonNullable<IServiceInstallationData['configurations
 export async function applyServiceConfigurations(
     serviceName: string,
     configurations?: Array<ServiceConfiguration>,
+    onOperation?: MigrationProgress,
 ): Promise<void> {
     if (!configurations?.length) {
         return;
@@ -77,6 +79,7 @@ export async function applyServiceConfigurations(
                 serviceName,
                 `Configuration of ${serviceName}`,
                 operations,
+                onOperation,
             );
         } catch (e) {
             const message = e instanceof Error ? e.message : String(e);

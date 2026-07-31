@@ -10,6 +10,9 @@ import MicroserviceService from '../system/microservices/MicroserviceService.js'
 import FilterService from '../system/filters/FilterService.js';
 import { populateSchemaWidgets } from '../system/schemas/SchemaUtils.js';
 import SchemaService from '../system/schemas/SchemaService.js';
+import type SharedDocumentUser from '../system/sharedDocument/SharedDocumentUser.js';
+import type { ServiceInstallDocument } from '../system/microservices/ServiceInstallDocument.js';
+import ServiceInstallDocumentService from '../system/microservices/ServiceInstallDocument.js';
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: 'List microservices',
@@ -128,11 +131,41 @@ class MicroserviceResolver {
     }
 
     /**
+     * Join the live document of a service's installation.
+     *
+     * Gated by the install permission — whoever may start one may watch it, including one started
+     * by someone else, which is the point: a second administrator opening the page sees that an
+     * installation is already under way instead of triggering a second.
+     *
+     * Creating the instance before seeding it is deliberate. The reverse order has a gap in which
+     * the installation's publish is still a no-op while the read already returned the older state,
+     * and a run finishing in that gap would leave the document stale forever.
+     */
+    public async joinInstallDocument(user: User, serviceHid: string): Promise<{ room: ServiceInstallDocument; userDoc: SharedDocumentUser }> {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        const service = ServiceInstallDocumentService.getInstance();
+        const room = service.getOrCreate(serviceHid);
+
+        // Seeds an observer joining while a run is going on, and one joining long after it ended —
+        // the last run is kept precisely so a failure stays readable.
+        const run = service.getRun(serviceHid);
+        if (run) {
+            room.setInitialDocument(JSON.parse(JSON.stringify(run)));
+        }
+
+        const userDoc = await room.join(user);
+        return { room, userDoc };
+    }
+
+
+    /**
      * returns all information's of an installation process with permission check
      *
      * @param {string} id
      * @param {User} user
-     * @return {*} 
+     * @return {*}
      * @memberof MicroserviceResolver
      */
     public async getInstallInfos(id: string, user: User) {
