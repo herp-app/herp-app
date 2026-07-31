@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@types/jest": "^30.0.0",
+    "@types/js-yaml": "^4.0.9",
     "@types/nconf": "0.10.7",
     "@types/node": "^24.3.0",
     "@types/react": "^18.3.15",
@@ -57,6 +58,7 @@
     "fastify": "^5.5.0",
     "herp-connect": "workspace:*",
     "herp-types": "workspace:*",
+    "js-yaml": "^4.1.0",
     "nconf": "0.13.0",
     "react-router": "^7.9.5",
     "serialize-javascript": "^7.0.0"

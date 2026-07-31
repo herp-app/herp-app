@@ -1,10 +1,12 @@
-import type { IMicroservice, IServiceInstallationData, IServiceManifest, IServiceNodeConfiguration, IServiceTask } from "herp-types";
+import type { IMicroservice, IServiceInstallationData, IServiceManifest, IServiceMigration, IServiceNodeConfiguration, IServiceTask } from "herp-types";
 import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
 import HerpServiceConfiguration from "./HerpServiceConfiguration.js";
 import HerpServiceInstance from "./HerpServiceInstance.js";
 import * as Path from 'path';
+import * as Fs from 'fs';
+import * as yaml from 'js-yaml';
 import { IncomingMessage, ServerResponse } from "http";
 import HerpServiceTask from "./HerpServiceTask.js";
 import HerpServiceNode from "./HerpServiceNode.js";
@@ -28,6 +30,15 @@ export interface IServiceConfiguration<C = {}> {
 
 export interface IHerpServiceOptions {
     configurationPath?: string;
+    /**
+     * Directory holding the migration yml files this service ships, read once at startup.
+     *
+     * Each file is one migration in the shape `capture-bundle` emits (`bundle`, `label`,
+     * `operations`) — so a captured export can be dropped in, copied or moved as a plain file.
+     * Files are applied in filename order, which makes a numeric prefix (0001__…) the way to
+     * pin sequence. Everything found here is appended to the manifest's own `migrations`.
+     */
+    migrationsPath?: string;
     cache?: {
         /** Enable or disable the GET request cache. Default: true */
         enabled?: boolean;
@@ -207,6 +218,35 @@ export default class HerpService<ServiceConfiguration = {}> {
 }
 
 /**
+ * Read every migration yml in a directory, in filename order.
+ *
+ * Keeping these as plain yml files — the exact output of `capture-bundle` — means a service author
+ * can copy, move and diff them like any other configuration file instead of maintaining a generated
+ * blob inside the source. Order is the sorted filename, so a numeric prefix pins the sequence.
+ */
+function loadMigrations(directory: string): Array<IServiceMigration> {
+    if (!Fs.existsSync(directory)) {
+        throw new Error(`Migration directory "${directory}" does not exist`);
+    }
+
+    return Fs.readdirSync(directory)
+        .filter((file) => file.endsWith('.yml') || file.endsWith('.yaml'))
+        .sort()
+        .map((file) => {
+            const parsed = yaml.load(Fs.readFileSync(Path.join(directory, file), 'utf8')) as IServiceMigration;
+
+            // A malformed migration must fail loudly here: silently shipping nothing would look
+            // like a successful install that configured half a bundle.
+            if (!parsed || typeof parsed !== 'object' || !parsed.bundle || !Array.isArray(parsed.operations)) {
+                throw new Error(`"${file}" is not a service migration (expected bundle, label, operations)`);
+            }
+
+            return { ...parsed, label: parsed.label ?? file.replace(/\.ya?ml$/, '') };
+        });
+}
+
+
+/**
  * Build a service from a single declarative manifest.
  *
  * This is the thin-SDK authoring entry: instead of hand-writing the `serviceInformation` +
@@ -241,7 +281,10 @@ export function defineService<ServiceConfiguration = {}>(
             ...(permission.filter !== undefined ? { filter: permission.filter } : {}),
         })),
         configurations: manifest.configurations ?? [],
-        migrations: manifest.migrations ?? [],
+        migrations: [
+            ...(manifest.migrations ?? []),
+            ...(options?.migrationsPath ? loadMigrations(options.migrationsPath) : []),
+        ],
     };
 
     return new HerpService<ServiceConfiguration>(serviceInformation, installationData, options);
