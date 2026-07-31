@@ -9,15 +9,19 @@ import useConfiguration from "../../../utils/useConfiguration";
 import { Modal } from "../../../app/modal/Modal";
 import { useT } from "../../../components/translation/Translation";
 import ServiceInstallReview from "./ServiceInstallReview";
+import ServiceInstallProgress from "./ServiceInstallProgress";
 import CodeView from "./ServiceCodeView";
 
 const STEPS = ["Service", "Review", "Install"];
 
 /**
  * Multi-step install flow for a service, launched from a header action: intro (name + description) →
- * review (permissions + migrations as a tree) → execute (spinner → result). The review + execute
- * steps are deliberately generic (they only need the install data + a POST endpoint) so an update
- * flow can reuse them; {@link ServiceInstallReview} is already standalone.
+ * review (what the service delivers) → execute. The execute step watches the installation happen
+ * through its live document rather than showing a spinner, so a long run is legible and a failure
+ * names the operation that stopped it.
+ *
+ * The review + execute steps are deliberately generic (they only need the install data, a POST
+ * endpoint and the service id) so an update flow can reuse them.
  */
 export default function ServiceInstallWizard({ serviceId, service, onInstalled }: { serviceId: string; service: IMicroservice; onInstalled?: () => void }) {
     const t = useT();
@@ -109,12 +113,9 @@ export default function ServiceInstallWizard({ serviceId, service, onInstalled }
 
                     {step === 2 && (
                         <Stack spacing={2}>
-                            {installing && (
-                                <Stack alignItems="center" spacing={2} sx={{ py: 3 }}>
-                                    <CircularProgress />
-                                    <Typography>{t("Installing…")}</Typography>
-                                </Stack>
-                            )}
+                            {/* Stays mounted after the run: the document keeps the finished run, so
+                                the log explaining a failure remains readable next to the error. */}
+                            <ServiceInstallProgress serviceId={serviceId} />
 
                             {!installing && error && (
                                 <>
