@@ -138,16 +138,51 @@ class MigrationService {
         // Execute
         await this._executor.execute([migration], onOperation);
 
-        // Emit an EventLog change per touched config so the Resolver's per-hid
-        // `_cache` (and any other listener, incl. the frontend) is invalidated
-        // without a restart. Every config write — designer save or migration —
-        // funnels through here, so this is the one place that keeps the
-        // resolved-config cache coherent for ALL config types (display, form,
-        // fieldWidget, layout, menu, dashboard, …). Without it, services update
-        // their own cache but the Resolver keeps serving the stale embedded
-        // config (e.g. a display populates a just-edited widget from the stale
-        // cache, so the change only shows after a restart). Best-effort: a
-        // failed/early-boot EventLog just falls back to restart-time coherence.
+        await this._emitConfigChanges(operations);
+
+        return migration;
+    }
+
+
+    /**
+     * Apply operations without writing a migration for them.
+     *
+     * For state the caller already holds in another form: a service delivers its bundle as config
+     * files, and the operations derived from them describe exactly what those files already say.
+     * Persisting them would put the same information in the configuration tree twice, in a file
+     * that then competes with the configs for being the truth — and the change history a migration
+     * exists for is already covered by the service's version and its own repository.
+     *
+     * Nothing is tracked either: without a file on disk there is nothing a later boot could
+     * re-apply, and no sequence number is consumed for a migration that does not exist.
+     *
+     * @returns whether anything was applied
+     */
+    public async applyConfigurationOperations(
+        operations: IMigration['operations'],
+        onOperation?: MigrationProgress,
+    ): Promise<boolean> {
+        if (!await this._executor.wouldOperationsChange(operations)) {
+            return false;
+        }
+
+        await this._executor.applyOperations(operations, onOperation);
+        await this._emitConfigChanges(operations);
+        return true;
+    }
+
+
+    /**
+     * Emit an EventLog change per touched config so the Resolver's per-hid `_cache` (and any other
+     * listener, incl. the frontend) is invalidated without a restart. Every config write — designer
+     * save, migration or service delivery — funnels through here, so this is the one place that
+     * keeps the resolved-config cache coherent for ALL config types (display, form, fieldWidget,
+     * layout, menu, dashboard, …). Without it, services update their own cache but the Resolver
+     * keeps serving the stale embedded config (e.g. a display populates a just-edited widget from
+     * the stale cache, so the change only shows after a restart). Best-effort: a failed/early-boot
+     * EventLog just falls back to restart-time coherence.
+     */
+    private async _emitConfigChanges(operations: IMigration['operations']): Promise<void> {
         try {
             const { default: EventLogService } = await import('../eventLogs/EventLogService.js');
             for (const op of operations) {
@@ -170,8 +205,6 @@ class MigrationService {
             // EventLog unavailable — resolution still works; cache stays
             // restart-coherent only.
         }
-
-        return migration;
     }
 
 

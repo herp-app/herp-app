@@ -74,13 +74,10 @@ export async function applyServiceConfigurations(
             }
 
             const operations = captureBundle(group, bundleName, bundleHid);
-            await MigrationService.getInstance().createAndApplyMigration(
-                bundleName,
-                serviceName,
-                `Configuration of ${serviceName}`,
-                operations,
-                onOperation,
-            );
+            // Applied without persisting a migration: the operations describe exactly what the
+            // service's config files already say, and a second copy in the configuration tree would
+            // only compete with them for being the truth.
+            await MigrationService.getInstance().applyConfigurationOperations(operations, onOperation);
         } catch (e) {
             const message = e instanceof Error ? e.message : String(e);
             consoleError('Service configuration failed', message);

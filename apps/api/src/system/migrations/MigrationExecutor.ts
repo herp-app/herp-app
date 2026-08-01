@@ -96,16 +96,37 @@ class MigrationExecutor {
     /**
      * Executes a single migration through all adapters.
      */
+    /**
+     * Run operations without wrapping them in a migration.
+     *
+     * For state a caller already holds in another form — a service delivers its bundle as config
+     * files, and writing a migration for the operations derived from them would persist the same
+     * information twice, in a file that then competes with the config tree for being the truth.
+     * Nothing to track either: without a file on disk there is nothing a later boot could re-apply.
+     */
+    public async applyOperations(operations: IMigration['operations'], onOperation?: MigrationProgress): Promise<void> {
+        await this._runOperations(operations, undefined, onOperation);
+    }
+
+
     private async _executeMigration(migration: IMigration, onOperation?: MigrationProgress): Promise<void> {
         consoleLog(`Executing migration: ${migration._mid} (${migration.label})`);
+        await this._runOperations(migration.operations, migration._sourcePath, onOperation);
+    }
 
-        const total = migration.operations.length;
 
-        for (const [position, operation] of migration.operations.entries()) {
+    private async _runOperations(
+        operations: IMigration['operations'],
+        sourcePath: string | undefined,
+        onOperation?: MigrationProgress,
+    ): Promise<void> {
+        const total = operations.length;
+
+        for (const [position, operation] of operations.entries()) {
             const { action } = operation;
             // Forward the migration source path so adapters can resolve
             // relative file references (e.g. databaseScript.scriptPath).
-            const params = { ...operation.params, _sourcePath: migration._sourcePath };
+            const params = { ...operation.params, _sourcePath: sourcePath };
             const progress = { index: position + 1, total, action, target: describeTarget(operation) };
 
             try {
