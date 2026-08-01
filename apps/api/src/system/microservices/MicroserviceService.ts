@@ -373,21 +373,6 @@ class MicroserviceService {
         });
         const apiKey = await ContentService.getInstance().create(contentToCreate);
 
-        // set installed flag to prevent reinstalling
-        const newMicroservice = microservice.values;
-        newMicroservice.installed = true;
-
-        const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
-        
-        // save in memory
-        const microserviceIndex = this._microservices.findIndex((microserviceOfList) => microserviceOfList._hid.toString() === id.toString());
-        if (microserviceIndex >= 0) {
-            this._microservices[microserviceIndex] = changedMicroservice;
-        }
-
-        // save to configuration
-        await ConfigurationDAO.getInstance().set(changedMicroservice.values);
-
         installRun.setStep(serviceHid, 'user', 'done');
 
         try {
@@ -433,6 +418,26 @@ class MicroserviceService {
             installRun.setStep(serviceHid, 'credentials', 'done');
             installRun.log(serviceHid, 'The service does not accept credentials — it has no /install endpoint.');
         }
+
+        // Only now is the service installed. Everything that can fail has run, so a failed
+        // installation leaves it unmarked and can simply be retried — marking it up front made a
+        // service that configured nothing look installed and required editing the yml by hand.
+        //
+        // Still ahead of the node types on purpose: registerServiceNodeTypes skips services that
+        // are not marked installed, so the flag has to be set before it, not after.
+        const newMicroservice = microservice.values;
+        newMicroservice.installed = true;
+
+        const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
+
+        // save in memory
+        const microserviceIndex = this._microservices.findIndex((microserviceOfList) => microserviceOfList._hid.toString() === id.toString());
+        if (microserviceIndex >= 0) {
+            this._microservices[microserviceIndex] = changedMicroservice;
+        }
+
+        // save to configuration
+        await ConfigurationDAO.getInstance().set(changedMicroservice.values);
 
         // Make the service's workflow node types available immediately —
         // registration is idempotent and refreshes already known service
