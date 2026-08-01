@@ -12,6 +12,7 @@ export const SERVICE_INSTALL_DOCUMENT_PREFIX = "serviceInstall/";
 
 /** The steps every installation walks, in order. */
 export const INSTALL_STEPS: ReadonlyArray<{ key: string; label: string }> = [
+    { key: "validation", label: "Checking the delivered configuration" },
     { key: "user", label: "Service user and permissions" },
     { key: "configuration", label: "Bundle configuration" },
     { key: "migrations", label: "Shipped migrations" },

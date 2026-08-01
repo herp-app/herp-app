@@ -24,6 +24,7 @@ import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations } from './applyServiceMigrations.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ServiceInstallDocumentService from './ServiceInstallDocument.js';
+import { validateServiceConfigurations } from './validateServiceConfigurations.js';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
 import { getContainerRuntimeConfig, getServerConfigs } from '../../serverconfig/index.js';
@@ -311,8 +312,24 @@ class MicroserviceService {
         // request is answered directly rather than being worth watching. The live document starts
         // where changes start.
         const serviceHid = microservice._hid.toString();
-        ServiceInstallDocumentService.getInstance().start(serviceHid, microservice.name);
-        ServiceInstallDocumentService.getInstance().setStep(serviceHid, 'user', 'running');
+        const installRun = ServiceInstallDocumentService.getInstance();
+        installRun.start(serviceHid, microservice.name);
+
+        // Hold the delivery to the same standard as a configuration created through the designer,
+        // and check that everything it points at exists — both before the first write, so a service
+        // that would only configure half a bundle never gets to start.
+        installRun.setStep(serviceHid, 'validation', 'running');
+        try {
+            await validateServiceConfigurations(response.configurations);
+            installRun.setStep(serviceHid, 'validation', 'done');
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            installRun.setStep(serviceHid, 'validation', 'failed', message);
+            installRun.finish(serviceHid, 'failed', message);
+            throw error;
+        }
+
+        installRun.setStep(serviceHid, 'user', 'running');
 
         // Create a user with permissions, for the microservice
         const microServiceUserEmail: string = microservice.name + '@herp.app';
@@ -371,37 +388,36 @@ class MicroserviceService {
         // save to configuration
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
 
-        const run = ServiceInstallDocumentService.getInstance();
-        run.setStep(serviceHid, 'user', 'done');
+        installRun.setStep(serviceHid, 'user', 'done');
 
         try {
             // the service's bundle configuration: raw config objects the core turns into ensure
             // operations itself, grouped per bundle (a service may deliver into shared bundles too)
-            run.setStep(serviceHid, 'configuration', 'running');
+            installRun.setStep(serviceHid, 'configuration', 'running');
             await applyServiceConfigurations(
                 microservice.name,
                 response.configurations,
-                (event) => run.operation(serviceHid, event),
+                (event) => installRun.operation(serviceHid, event),
             );
-            run.setStep(serviceHid, 'configuration', 'done');
+            installRun.setStep(serviceHid, 'configuration', 'done');
 
             // apply the service's shipped ensure migrations (merge into the versioned config folder,
             // tracked and idempotent) — for the structural changes state cannot express
-            run.setStep(serviceHid, 'migrations', 'running');
+            installRun.setStep(serviceHid, 'migrations', 'running');
             await applyServiceMigrations(
                 microservice.name,
                 response.migrations,
-                (event) => run.operation(serviceHid, event),
+                (event) => installRun.operation(serviceHid, event),
             );
-            run.setStep(serviceHid, 'migrations', 'done');
+            installRun.setStep(serviceHid, 'migrations', 'done');
         } catch (error) {
             const message = error instanceof Error ? error.message : String(error);
-            run.finish(serviceHid, 'failed', message);
+            installRun.finish(serviceHid, 'failed', message);
             throw error;
         }
 
         // send connection credentials to microservice if implemented
-        run.setStep(serviceHid, 'credentials', 'running');
+        installRun.setStep(serviceHid, 'credentials', 'running');
         const responseToService = {
             installed: true,
             user: microServiceUserEmail,
@@ -411,21 +427,21 @@ class MicroserviceService {
         };
         try {
             await Axios.post(`http://${microservice.host}:${microservice.port}/install`, responseToService);
-            run.setStep(serviceHid, 'credentials', 'done');
+            installRun.setStep(serviceHid, 'credentials', 'done');
         } catch (e) {
             // do nothing here. if microservice has this endpoint not registered than it is also fine.
-            run.setStep(serviceHid, 'credentials', 'done');
-            run.log(serviceHid, 'The service does not accept credentials — it has no /install endpoint.');
+            installRun.setStep(serviceHid, 'credentials', 'done');
+            installRun.log(serviceHid, 'The service does not accept credentials — it has no /install endpoint.');
         }
 
         // Make the service's workflow node types available immediately —
         // registration is idempotent and refreshes already known service
         // node ids (host/port/schemas) with the current endpoint contract.
-        run.setStep(serviceHid, 'nodeTypes', 'running');
+        installRun.setStep(serviceHid, 'nodeTypes', 'running');
         NodeTypeService.getInstance().registerServiceNodeTypes();
-        run.setStep(serviceHid, 'nodeTypes', 'done');
+        installRun.setStep(serviceHid, 'nodeTypes', 'done');
 
-        run.finish(serviceHid, 'done');
+        installRun.finish(serviceHid, 'done');
 
         return responseToService;
     }
