@@ -287,7 +287,8 @@ function loadConfigurations(directory: string): NonNullable<IServiceInstallation
  *
  * Keeping these as plain yml files — the exact output of `capture-bundle` — means a service author
  * can copy, move and diff them like any other configuration file instead of maintaining a generated
- * blob inside the source. Order is the sorted filename, so a numeric prefix pins the sequence.
+ * blob inside the source. Filename order is preserved so several migrations of one version keep
+ * their sequence; ordering *between* versions is the core's job, which compares them as semver.
  */
 function loadMigrations(directory: string): Array<IServiceMigration> {
     if (!Fs.existsSync(directory)) {
@@ -303,7 +304,13 @@ function loadMigrations(directory: string): Array<IServiceMigration> {
             // A malformed migration must fail loudly here: silently shipping nothing would look
             // like a successful install that configured half a bundle.
             if (!parsed || typeof parsed !== 'object' || !parsed.bundle || !Array.isArray(parsed.operations)) {
-                throw new Error(`"${file}" is not a service migration (expected bundle, label, operations)`);
+                throw new Error(`"${file}" is not a service migration (expected bundle, version, label, operations)`);
+            }
+
+            // Without a version the core cannot tell whether this migration is already applied, and
+            // a mutative operation that runs a second time does not fail silently — it corrupts.
+            if (typeof parsed.version !== 'string' || !parsed.version.trim()) {
+                throw new Error(`"${file}" has no version — a migration must state which service version it belongs to`);
             }
 
             return { ...parsed, label: parsed.label ?? file.replace(/\.ya?ml$/, '') };

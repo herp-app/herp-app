@@ -389,9 +389,12 @@ class MicroserviceService {
             // apply the service's shipped ensure migrations (merge into the versioned config folder,
             // tracked and idempotent) — for the structural changes state cannot express
             installRun.setStep(serviceHid, 'migrations', 'running');
+            // A fresh installation applies no migration: the shipped configuration already is the
+            // target state, and replaying the history that produced it would at best be redundant.
             await applyServiceMigrations(
                 microservice.name,
                 response.migrations,
+                { to: String(microservice.version) },
                 (event) => installRun.operation(serviceHid, event),
             );
             installRun.setStep(serviceHid, 'migrations', 'done');

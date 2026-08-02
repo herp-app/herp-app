@@ -205,6 +205,17 @@ export interface IVersionManifest {
 export interface IServiceMigration {
     /** Target bundle NAME (the directory under configurations/), e.g. "shipping" — not the bundle hid. */
     bundle: string;
+    /**
+     * The service version this migration belongs to (semver).
+     *
+     * A service ships its whole update path, and the core applies what lies between the installed
+     * and the target version. That makes the version the migration's identity: everything up to the
+     * installed version is done by definition, so nothing has to be tracked and a migration cannot
+     * run twice — which matters because the mutative operations a migration exists for are not
+     * idempotent. A fresh installation applies none of them: the shipped configuration already is
+     * the target state.
+     */
+    version: string;
     /** Human-readable label; becomes the migration label and filename slug. */
     label: string;
     /** Ordered ensure* operations. Idempotent and merge-into-existing (config layer only). */
