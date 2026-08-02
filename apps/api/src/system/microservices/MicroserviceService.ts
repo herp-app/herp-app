@@ -458,19 +458,33 @@ class MicroserviceService {
 
         const existing = this._microservices[existingMicroserviceArrayIndex];
 
-        // A candidate is a second container of a service that is already installed. It must not
-        // touch the record: the running service keeps its address, its version and its consent.
+        // A candidate is a container of a service that is already installed, reporting a version the
+        // configuration is not at. It must not touch the record: the running service keeps its
+        // address, its version and its consent.
+        //
+        // Derived rather than remembered. The core does note the address it started a candidate on,
+        // but that note lives in memory and the container outlives it — an api restart, and a
+        // candidate would register as an ordinary refresh and drag the record onto its address. The
+        // version difference is in the record itself and needs nothing to survive, which also
+        // catches a container the core never started: an image replaced outside herp entirely.
         const candidateOrigin = this._pendingCandidates.get(hostPortKey)
             ?? this._pendingCandidates.get(microserviceConfiguration.host);
-        if (candidateOrigin) {
-            this._candidates.set(candidateOrigin.serviceHid, {
-                serviceHid: candidateOrigin.serviceHid,
-                version: String(microserviceConfiguration.version ?? ''),
+        const installedVersion = String(existing.values.installedVersion ?? '');
+        const reportedVersion = String(microserviceConfiguration.version ?? '');
+        const aheadOfConfiguration = Boolean(installedVersion) && Boolean(reportedVersion)
+            && reportedVersion !== installedVersion;
+
+        if (candidateOrigin || aheadOfConfiguration) {
+            this._candidates.set(String(existing._hid), {
+                serviceHid: String(existing._hid),
+                version: reportedVersion,
                 host: microserviceConfiguration.host,
                 port: microserviceConfiguration.port,
-                image: candidateOrigin.image,
-                containerId: candidateOrigin.containerId,
-                alias: candidateOrigin.alias,
+                // Without the note there is no container id to stop later — the update itself
+                // replaces the container anyway, and stopping is best-effort by design.
+                image: candidateOrigin?.image ?? String(existing.values.image ?? ''),
+                containerId: candidateOrigin?.containerId ?? '',
+                alias: candidateOrigin?.alias ?? String(existing.name),
                 registeredAt: Date.now(),
             });
             return existing;

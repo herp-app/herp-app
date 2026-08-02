@@ -185,6 +185,35 @@ describe('Microservice Service Tests', () => {
     });
 
 
+    // The bookkeeping of which address a candidate was started on lives in memory, the container
+    // does not. After an api restart the registration must still not be mistaken for a refresh.
+    it('recognises a candidate from the version alone, without prior bookkeeping', async () => {
+        // Arrange
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const serviceHid = String(microservice1._hid);
+        const read = () => microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!.values;
+        read().installedVersion = '1.0.0';
+        read().version = '1.0.0';
+        const before = { ...read() };
+
+        // Act — no expectCandidateRegistration call: the core has forgotten it started this.
+        await microserviceService.registerMicroservice({
+            ...microservice1,
+            host: 'somewhere-else',
+            port: 6101,
+            version: '1.1.0',
+        } as IMicroservice);
+
+        // Assert
+        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.1.0' });
+        expect(read().host).toBe(before.host);
+        expect(read().version).toBe('1.0.0');
+    });
+
+
     // A candidate is a second container of an installed service, started to inspect its update. The
     // running service must keep its address — routing to the candidate would take it offline.
     it('records a candidate without touching the installed record', async () => {
