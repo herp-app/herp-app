@@ -117,6 +117,13 @@ function MenuLinkAnchor({ href, children }: { href: string; children?: React.Rea
 }
 
 const options = {
+    // Markdown here is content someone else wrote — a comment, a text field, a timeline entry, a
+    // release note shipped inside a service image — and it is rendered in the browser of whoever
+    // opens it, often an administrator. markdown-to-jsx parses embedded HTML into elements by
+    // default; React happens to drop the obvious vectors (a string `onerror` is not attached as a
+    // handler), but that is a side effect of React internals rather than a boundary anyone
+    // designed, and it holds per attribute, per override and per React version. Off entirely.
+    disableParsingRawHTML: true,
     overrides: {
         h1: { component: Typography, props: { gutterBottom: true, variant: 'h4', component: 'h1' } },
         h2: { component: Typography, props: { gutterBottom: true, variant: 'h6', component: 'h2' } },
