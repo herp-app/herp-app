@@ -197,6 +197,13 @@ describe('selectMigrations', () => {
     });
 
 
+    // A service is free to carry any version string — an externally hosted one might report "v1".
+    it('applies nothing when a version is not comparable', () => {
+        expect(selectMigrations(ALL, { from: 'v1', to: '2.0.0' })).toEqual([]);
+        expect(selectMigrations(ALL, { from: '1.0.0', to: 'latest' })).toEqual([]);
+    });
+
+
     // Migrations only run forwards; selecting nothing is the honest answer.
     it('applies nothing on a downgrade', () => {
         expect(selectMigrations(ALL, { from: '2.0.0', to: '1.1.0' })).toEqual([]);

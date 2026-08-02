@@ -46,6 +46,13 @@ export function selectMigrations(
         return [];
     }
 
+    // A service is free to carry any version string — an externally hosted one might report "v1".
+    // Without two comparable versions there is no range, and guessing one would risk running a
+    // mutative migration that was never meant for this instance.
+    if (!Semver.valid(range.from) || !Semver.valid(range.to)) {
+        return [];
+    }
+
     // A downgrade cannot be expressed by migrations — they only ever run forwards. Selecting
     // nothing is the honest answer; the caller decides whether to refuse the whole operation.
     if (Semver.lt(range.to, range.from)) {
