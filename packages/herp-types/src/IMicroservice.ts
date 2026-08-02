@@ -72,7 +72,18 @@ export interface IMicroservice extends IValues {
     frontendURI?: string;
     installationChecksum?: string;
     installed?: boolean;
+    /** The version the running container reports — refreshed on every registration. */
     version: string;
+    /**
+     * The version the *configuration* is at, written only by a successful install or update.
+     *
+     * Separate from `version` because the two drift apart on purpose: swap the image and the
+     * container registers its new version long before anything has been migrated. That difference
+     * is what makes an update visible, and it also keeps the migration range honest — reading the
+     * lower bound from `version` would make it equal to the upper one, and every migration of the
+     * new version would be skipped without a trace. Undefined until the first installation.
+     */
+    installedVersion?: string;
     /** True when the core runs this service's container itself (Docker-managed),
      *  as opposed to a self-registered external/dev service. Undefined/false ⇒
      *  external: no container lifecycle, works purely via self-registration. */

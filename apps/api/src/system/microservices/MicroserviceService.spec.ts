@@ -162,6 +162,29 @@ describe('Microservice Service Tests', () => {
     });
 
 
+    // Three routes lead to a pending update and the caller should not have to care which.
+    it('reports a pending update when the running version is ahead of the configuration', async () => {
+        // Arrange
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const serviceHid = String(microservice1._hid);
+        const installed = microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!;
+        installed.values.installedVersion = '1.0.0';
+
+        // Nothing pending while the two agree.
+        installed.values.version = '1.0.0';
+        expect(microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
+
+        // Act — the container was swapped and registered a newer version.
+        installed.values.version = '1.1.0';
+
+        // Assert
+        expect(microserviceService.getPendingUpdate(serviceHid)).toMatchObject({ version: '1.1.0' });
+    });
+
+
     // A candidate is a second container of an installed service, started to inspect its update. The
     // running service must keep its address — routing to the candidate would take it offline.
     it('records a candidate without touching the installed record', async () => {

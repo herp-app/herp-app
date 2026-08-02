@@ -98,7 +98,21 @@ export default class MicroserviceSchema extends Schema {
                 bundle: "Bundle.60225c7f7b6d3248e45a5f00",
                 name: 'version',
                 label: 'Version',
-                description: 'Installed version of the service',
+                description: 'Version the running container reports',
+            }),
+        );
+
+
+        this.setField(
+            'installedVersion',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'installedVersion',
+                label: 'Installed version',
+                description: 'Version the configuration is at — differs from the reported version while an update is pending',
+                optional: true,
             }),
         );
 

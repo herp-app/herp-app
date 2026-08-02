@@ -82,6 +82,9 @@ interface IProvisionRecord {
 /** How long to wait for the service to self-register before the register step turns to error. */
 const REGISTER_TIMEOUT_MS = 60000;
 
+/** How long a candidate container nobody came back for is kept before it is swept. */
+const CANDIDATE_TTL_MS = 30 * 60 * 1000;
+
 /** What a service is allowed to change about itself by registering again. Everything outside this
  *  list belongs to the operator or to the core's own bookkeeping. */
 const REGISTRATION_OWNED_FIELDS = ['label', 'description', 'version', 'host', 'port', 'endpoints'] as const;
@@ -245,6 +248,142 @@ class MicroserviceService {
     }
 
 
+    /**
+     * A newer version waiting to be installed, however it got there.
+     *
+     * Three ways lead here and the caller should not have to care which: a candidate container the
+     * core started next to the running service (production), a container that was swapped in place
+     * and reports a newer version than the configuration is at (dev), or an image someone replaced
+     * outside herp entirely. All three show up as "the running code is ahead of the configuration",
+     * which is exactly what `installedVersion` exists to make visible.
+     */
+    public getPendingUpdate(serviceHid: string): { version: string; host: string; port: number } | undefined {
+        this._sweepExpiredCandidates();
+
+        const candidate = this._candidates.get(serviceHid);
+        if (candidate) {
+            return { version: candidate.version, host: candidate.host, port: candidate.port };
+        }
+
+        const service = this._getMicroserviceById(serviceHid);
+        const installed = String(service.values.installedVersion ?? '');
+        const running = String(service.values.version ?? '');
+        if (installed && running && running !== installed) {
+            return { version: running, host: service.host, port: service.port };
+        }
+
+        return undefined;
+    }
+
+
+    /**
+     * Bring up the version an update would install, so it can be inspected before committing.
+     *
+     * The topology decides how. On the shared docker network the candidate runs *next to* the
+     * service under its own alias, and the service stays online throughout — that is the whole point
+     * of inspecting before swapping. In host-reachable (dev) mode there is only one published port
+     * to be had, so the container is replaced in place: the service is briefly the new code on the
+     * old configuration, which is a trade the operator makes knowingly on a development machine.
+     *
+     * The candidate gets its **own** configuration folder in the parallel case. An empty one means
+     * no credentials, which is what keeps it inert — it answers `/install` and nothing else. The
+     * in-place case keeps the folder, because that container is the service and stays it.
+     */
+    public async startUpdateCandidate(serviceHid: string, image?: string): Promise<ICandidate | undefined> {
+        const service = this._getMicroserviceById(serviceHid);
+        if (!service.values.managed) {
+            throw new ServiceError('badData', 'Only a service whose container the core runs can be updated this way.');
+        }
+
+        const reference = image ?? String(service.values.image ?? '');
+        if (!reference) {
+            throw new ServiceError('badData', 'The service has no image reference to update from.');
+        }
+
+        const runtimeConfig = getContainerRuntimeConfig();
+        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
+        const alias = hostReachable ? String(service.name) : `${String(service.name)}-candidate`;
+        const port = Number(service.values.port ?? 6100);
+
+        await this._runtime.pull(reference);
+
+        // In-place: the old container has to go first, it holds the port.
+        if (hostReachable && service.values.containerId) {
+            await this._runtime.remove(String(service.values.containerId)).catch(() => undefined);
+        }
+
+        const configDir = Path.resolve(
+            runtimeConfig.serviceDataPath ?? 'data/services',
+            hostReachable ? String(service.name) : alias,
+            'configuration',
+        );
+        await mkdir(configDir, { recursive: true });
+
+        const env: Record<string, string> = { HERP_SERVICE_HOST: hostReachable ? 'localhost' : alias };
+        if (hostReachable) {
+            env.HERP_API_HOST = 'http://host.docker.internal';
+            env.HERP_API_PORT = String(getServerConfigs()?.port ?? 5050);
+        }
+
+        const info = await this._runtime.run({
+            image: reference,
+            name: alias,
+            network: runtimeConfig.network,
+            env,
+            ports: hostReachable ? [{ host: port, container: port }] : undefined,
+            configMount: { hostPath: configDir, containerPath: runtimeConfig.configMountPath ?? '/app/configuration' },
+        });
+
+        // Only the parallel case needs the registration diverted. In place, the container *is* the
+        // service: letting it refresh the record is how the newer version becomes visible at all.
+        if (!hostReachable) {
+            this.expectCandidateRegistration(
+                serviceHid,
+                { host: alias, port },
+                { image: reference, containerId: info.containerId, alias },
+            );
+        }
+
+        return this._candidates.get(serviceHid);
+    }
+
+
+    /**
+     * Take the candidate down again — the operator looked and did not update.
+     *
+     * Only meaningful for the parallel case. In host-reachable mode the container replaced the
+     * service, so there is nothing to remove without taking the service with it; it keeps running
+     * the newer code until the update is actually performed, and `getPendingUpdate` keeps saying so.
+     */
+    public async stopUpdateCandidate(serviceHid: string): Promise<void> {
+        const candidate = this._candidates.get(serviceHid);
+        if (!candidate) {
+            return;
+        }
+
+        await this._runtime.remove(candidate.containerId).catch(() => undefined);
+        this.forgetCandidate(serviceHid);
+    }
+
+
+    /**
+     * Drop candidates nobody came back for.
+     *
+     * Swept lazily rather than on a timer: a forgotten container costs idle memory, not
+     * correctness, and any read of the update state cleans up. A timer would have to be owned,
+     * stopped and mocked in every test that touches this service.
+     */
+    private _sweepExpiredCandidates(): void {
+        const deadline = Date.now() - CANDIDATE_TTL_MS;
+        for (const [serviceHid, candidate] of this._candidates) {
+            if (candidate.registeredAt < deadline) {
+                void this._runtime.remove(candidate.containerId).catch(() => undefined);
+                this.forgetCandidate(serviceHid);
+            }
+        }
+    }
+
+
     /** Forget a candidate — its container is being removed. */
     public forgetCandidate(serviceHid: string): void {
         const candidate = this._candidates.get(serviceHid);
@@ -277,6 +416,8 @@ class MicroserviceService {
         const schema = new MicroserviceSchema();
         schema.forbidField("installed");
         schema.forbidField("installationChecksum");
+        // What the configuration is at is the core's bookkeeping, never the service's claim.
+        schema.forbidField("installedVersion");
 
         // If the core ran this container itself, the service self-registers the address the core made
         // it reachable at — the alias (production) or localhost:<port> (dev). Match on host:port first,
@@ -531,6 +672,9 @@ class MicroserviceService {
         // are not marked installed, so the flag has to be set before it, not after.
         const newMicroservice = microservice.values;
         newMicroservice.installed = true;
+        // The configuration now matches what this container reports. From here the two only drift
+        // apart again when a newer image registers, and that difference is the pending update.
+        newMicroservice.installedVersion = microservice.values.version;
 
         const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
 
