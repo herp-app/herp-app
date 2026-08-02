@@ -109,7 +109,10 @@ describe('Microservice Service Tests', () => {
         expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalledTimes(1);
     });
 
-    it('should fail on register a existing microservice', async () => {
+    // A service registers on every start. Answering that with "already exists" — as this did until
+    // the update path was built — meant a restarted or updated container could never write its new
+    // version, endpoints or address anywhere.
+    it('refreshes an existing microservice instead of refusing the registration', async () => {
         // Arrange
         const microserviceService = MicroserviceService.getInstance();
         await microserviceService.init();
@@ -118,13 +121,81 @@ describe('Microservice Service Tests', () => {
             ...microservice1,
             label: 'Microservice Foo',
             host: '127.0.0.1:9001',
-            version: 'v1',
+            port: 9001,
+            version: '1.1.0',
         };
 
-        // Act + Assert
-        await expect(microserviceService.registerMicroservice(mockMicroservice)).rejects.toThrow(
-            `The microservice ${microservice1.name} can not be created. The microservice already exists.`,
+        // Act
+        const refreshed = await microserviceService.registerMicroservice(mockMicroservice);
+
+        // Assert
+        expect(refreshed.values.version).toBe('1.1.0');
+        expect(refreshed.values.label).toBe('Microservice Foo');
+        expect(refreshed.values.host).toBe('127.0.0.1:9001');
+        expect(test.mocks.ConfigurationDAO.set).toHaveBeenCalled();
+    });
+
+
+    it('keeps what the operator decided when refreshing', async () => {
+        // Arrange
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const installed = microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!;
+        // Simulate a service that has been through an installation.
+        installed.values.installed = true;
+        installed.values.installationChecksum = 'checksum-of-the-approved-manifest';
+
+        // Act — the service registers again and, being a service, may not claim either field.
+        const refreshed = await microserviceService.registerMicroservice({
+            ...microservice1,
+            version: '1.1.0',
+            installed: false,
+            installationChecksum: 'forged',
+        } as IMicroservice);
+
+        // Assert
+        expect(refreshed.values.installed).toBe(true);
+        expect(refreshed.values.installationChecksum).toBe('checksum-of-the-approved-manifest');
+        expect(refreshed.values.version).toBe('1.1.0');
+    });
+
+
+    // A candidate is a second container of an installed service, started to inspect its update. The
+    // running service must keep its address — routing to the candidate would take it offline.
+    it('records a candidate without touching the installed record', async () => {
+        // Arrange
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const serviceHid = String(microservice1._hid);
+        const read = () => microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!.values;
+        const before = { ...read() };
+
+        microserviceService.expectCandidateRegistration(
+            serviceHid,
+            { host: 'shipping-candidate', port: 6101 },
+            { image: 'registry.his/herp/shipping:dev', containerId: 'container-2', alias: 'shipping-candidate' },
         );
+
+        // Act
+        await microserviceService.registerMicroservice({
+            ...microservice1,
+            host: 'shipping-candidate',
+            port: 6101,
+            version: '1.1.0',
+        } as IMicroservice);
+
+        // Assert
+        const candidate = microserviceService.getCandidate(serviceHid);
+        expect(candidate).toMatchObject({ version: '1.1.0', host: 'shipping-candidate', port: 6101 });
+
+        const after = read();
+        expect(after.host).toBe(before.host);
+        expect(after.port).toBe(before.port);
+        expect(after.version).toBe(before.version);
     });
 
     describe('managed containers', () => {

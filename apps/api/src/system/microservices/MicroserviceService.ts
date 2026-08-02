@@ -82,6 +82,22 @@ interface IProvisionRecord {
 /** How long to wait for the service to self-register before the register step turns to error. */
 const REGISTER_TIMEOUT_MS = 60000;
 
+/** What a service is allowed to change about itself by registering again. Everything outside this
+ *  list belongs to the operator or to the core's own bookkeeping. */
+const REGISTRATION_OWNED_FIELDS = ['label', 'description', 'version', 'host', 'port', 'endpoints'] as const;
+
+/** A second container of an installed service, started to inspect the update it would bring. */
+export interface ICandidate {
+    serviceHid: string;
+    version: string;
+    host: string;
+    port: number;
+    image: string;
+    containerId: string;
+    alias: string;
+    registeredAt: number;
+}
+
 /**
  * microservice singleton to work with microservices
  *
@@ -96,6 +112,12 @@ class MicroserviceService {
      *  network alias the container was assigned (== the host the service reports on registration).
      *  On registration the pending entry enriches the new Microservice with its managed ledger. */
     private _pendingManaged: Map<string, { containerId: string; image: string; pullSource?: string; alias: string }> = new Map();
+
+    /** Addresses the core expects a candidate registration from, keyed by `host:port`. */
+    private _pendingCandidates: Map<string, { serviceHid: string; image: string; containerId: string; alias: string }> = new Map();
+
+    /** Candidates that have registered, keyed by the hid of the service they are a newer version of. */
+    private _candidates: Map<string, ICandidate> = new Map();
 
     /** In-progress / recently-finished managed-service adds, keyed by provisioning id (the alias). */
     private _provisionings: Map<string, IProvisionRecord> = new Map();
@@ -205,7 +227,47 @@ class MicroserviceService {
     }
 
     /**
+     * Expect a candidate to register from this address.
+     *
+     * Called after the core started a second container of an already installed service to inspect
+     * its update. The registration that follows is recognised by address, so the candidate is
+     * recorded as a candidate instead of colliding with the service it is a newer version of — and
+     * no marker has to be injected into the container for it.
+     */
+    public expectCandidateRegistration(serviceHid: string, address: { host: string; port: number }, meta: { image: string; containerId: string; alias: string }): void {
+        this._pendingCandidates.set(`${address.host}:${address.port}`, { serviceHid, ...meta });
+    }
+
+
+    /** The candidate currently observed for a service, if one is running. */
+    public getCandidate(serviceHid: string): ICandidate | undefined {
+        return this._candidates.get(serviceHid);
+    }
+
+
+    /** Forget a candidate — its container is being removed. */
+    public forgetCandidate(serviceHid: string): void {
+        const candidate = this._candidates.get(serviceHid);
+        if (candidate) {
+            this._pendingCandidates.delete(`${candidate.host}:${candidate.port}`);
+            this._candidates.delete(serviceHid);
+        }
+    }
+
+
+    /**
      * register a new microservice in the system
+     *
+     * A service registers on every start, so this is not only a creation path:
+     *
+     *   - unknown name+bundle → the service is created, as before;
+     *   - the address is one the core is expecting a candidate from → recorded as a candidate,
+     *     leaving the installed record untouched (its host and port must keep pointing at the
+     *     running service, not at the container being inspected);
+     *   - otherwise → the record is refreshed. A restart used to be answered with "already exists",
+     *     which meant an updated container could never write its new version, endpoints or address
+     *     anywhere. Only what the service legitimately owns is taken over; what the operator decided
+     *     — `installed`, `installationChecksum` — is preserved.
      *
      * @param {IMicroservice} microserviceConfiguration
      * @return {*}
@@ -248,13 +310,52 @@ class MicroserviceService {
                 this._pendingManaged.delete(pendingKey);
             }
             return newMicroservice;
-        } else {
-            throw new DataError({
-                message: `The microservice ${newMicroservice.name} can not be created. The microservice already exists.`,
-                readableOnUi: true,
-                variant: "warning",
-            });
         }
+
+        const existing = this._microservices[existingMicroserviceArrayIndex];
+
+        // A candidate is a second container of a service that is already installed. It must not
+        // touch the record: the running service keeps its address, its version and its consent.
+        const candidateOrigin = this._pendingCandidates.get(hostPortKey)
+            ?? this._pendingCandidates.get(microserviceConfiguration.host);
+        if (candidateOrigin) {
+            this._candidates.set(candidateOrigin.serviceHid, {
+                serviceHid: candidateOrigin.serviceHid,
+                version: String(microserviceConfiguration.version ?? ''),
+                host: microserviceConfiguration.host,
+                port: microserviceConfiguration.port,
+                image: candidateOrigin.image,
+                containerId: candidateOrigin.containerId,
+                alias: candidateOrigin.alias,
+                registeredAt: Date.now(),
+            });
+            return existing;
+        }
+
+        // Otherwise the service registered again — a restart, or the new container after a swap.
+        // Only the fields a service owns are taken over; everything the operator decided stays.
+        const refreshed: IMicroservice = { ...existing.values };
+        for (const field of REGISTRATION_OWNED_FIELDS) {
+            const value = microserviceConfiguration[field];
+            if (value !== undefined) {
+                // The field union has differing value types, which narrows the assignment target to
+                // `never`; the key is from a literal list, so writing through an index is safe.
+                (refreshed as Record<string, unknown>)[field] = value;
+            }
+        }
+        if (pending) {
+            refreshed.managed = true;
+            refreshed.containerId = pending.containerId;
+            refreshed.image = pending.image;
+            refreshed.pullSource = pending.pullSource;
+            refreshed.containerStatus = "running";
+            this._pendingManaged.delete(pendingKey);
+        }
+
+        const updatedMicroservice = new MicroserviceSchema().build(refreshed, existing.values);
+        this._microservices[existingMicroserviceArrayIndex] = updatedMicroservice;
+        await ConfigurationDAO.getInstance().set(updatedMicroservice.values);
+        return updatedMicroservice;
     }
 
     /**
