@@ -249,13 +249,16 @@ class MicroserviceService {
 
 
     /**
-     * A newer version waiting to be installed, however it got there.
+     * A newer version waiting to be installed.
      *
-     * Three ways lead here and the caller should not have to care which: a candidate container the
-     * core started next to the running service (production), a container that was swapped in place
-     * and reports a newer version than the configuration is at (dev), or an image someone replaced
-     * outside herp entirely. All three show up as "the running code is ahead of the configuration",
-     * which is exactly what `installedVersion` exists to make visible.
+     * Normally that is a candidate the core started and is holding — next to the service or, in
+     * host-reachable mode, in its place. Either way the installed record was left alone, so the
+     * comparison is candidate against record.
+     *
+     * The fallback covers what the core did not start: an image replaced outside herp, or a
+     * candidate whose bookkeeping did not survive an api restart — the map is in memory, the
+     * container is not. Both surface as the running code reporting a version the configuration is
+     * not at, which is what `installedVersion` is for.
      */
     public getPendingUpdate(serviceHid: string): { version: string; host: string; port: number } | undefined {
         this._sweepExpiredCandidates();
@@ -334,15 +337,15 @@ class MicroserviceService {
             configMount: { hostPath: configDir, containerPath: runtimeConfig.configMountPath ?? '/app/configuration' },
         });
 
-        // Only the parallel case needs the registration diverted. In place, the container *is* the
-        // service: letting it refresh the record is how the newer version becomes visible at all.
-        if (!hostReachable) {
-            this.expectCandidateRegistration(
-                serviceHid,
-                { host: alias, port },
-                { image: reference, containerId: info.containerId, alias },
-            );
-        }
+        // The core started this container, so it expects its registration and books it as a
+        // candidate — in both topologies. The installed record is never overwritten by a container
+        // that is only being inspected, whichever address it answers on. The topologies differ in
+        // one thing only: in place, the service it is a candidate for is not running meanwhile.
+        this.expectCandidateRegistration(
+            serviceHid,
+            { host: hostReachable ? 'localhost' : alias, port },
+            { image: reference, containerId: info.containerId, alias },
+        );
 
         return this._candidates.get(serviceHid);
     }
