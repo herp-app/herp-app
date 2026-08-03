@@ -202,11 +202,18 @@ class MicroserviceResolver {
 
         const service = MicroserviceService.getInstance();
         const pending = service.getPendingUpdate(id);
+        const candidate = service.getCandidate(id);
 
         // Only the version travels: the candidate's address is the core's business, and the caller
         // asking this question wants to know whether to offer an update and what it would cost.
+        //
+        // `candidateVersion` without a `version` is the answer to "is there anything new?" being
+        // no — a container was started and it turned out to be the version already installed. That
+        // is worth saying out loud rather than showing an empty dialog that looks like nothing
+        // happened.
         return {
             ...pending ? { version: pending.version } : { pending: false },
+            ...candidate ? { candidateVersion: candidate.version } : {},
             replacesRunning: service.candidateReplacesRunning,
         };
     }

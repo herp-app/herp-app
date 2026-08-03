@@ -250,6 +250,74 @@ describe('Microservice Service Tests', () => {
         expect(after.version).toBe(before.version);
     });
 
+    // Pulling a moving tag is how an operator asks whether there is an update, and the common answer
+    // is "you already have this". Reporting that as pending would walk the whole update flow and,
+    // worse, write a version the migrations never ran for.
+    it('does not report a candidate that turned out to be the installed version', async () => {
+        // Arrange
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const serviceHid = String(microservice1._hid);
+        const read = () => microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!.values;
+        read().installedVersion = '1.0.0';
+        read().version = '1.0.0';
+
+        microserviceService.expectCandidateRegistration(
+            serviceHid,
+            { host: 'shipping-candidate', port: 6101 },
+            { image: 'registry.his/herp/shipping:dev', containerId: 'container-2', alias: 'shipping-candidate' },
+        );
+
+        // Act — the pulled image is the same build that is already running.
+        await microserviceService.registerMicroservice({
+            ...microservice1,
+            host: 'shipping-candidate',
+            port: 6101,
+            version: '1.0.0',
+        } as IMicroservice);
+
+        // Assert — booked, so it can be cleaned up, but not offered as an update.
+        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.0.0' });
+        expect(microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
+    });
+
+
+    // A service installed before `installedVersion` existed carries none. Treating that as "nothing
+    // installed" would make the migration range start nowhere, and every migration up to the new
+    // version would be skipped while the record claims to be at it.
+    it('falls back to the reported version when the configuration never recorded one', async () => {
+        // Arrange
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const serviceHid = String(microservice1._hid);
+        const read = () => microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!.values;
+        delete read().installedVersion;
+        read().installed = true;
+        read().version = '1.0.0';
+
+        microserviceService.expectCandidateRegistration(
+            serviceHid,
+            { host: 'shipping-candidate', port: 6101 },
+            { image: 'registry.his/herp/shipping:dev', containerId: 'container-2', alias: 'shipping-candidate' },
+        );
+
+        // Act — same version as the record: without the fallback this would look like an update.
+        await microserviceService.registerMicroservice({
+            ...microservice1,
+            host: 'shipping-candidate',
+            port: 6101,
+            version: '1.0.0',
+        } as IMicroservice);
+
+        // Assert
+        expect(microserviceService.getPendingUpdate(serviceHid)).toBeUndefined();
+    });
+
+
     // A candidate booked from the version alone is a record, not a container: the new code is already
     // what is running. Mistaking it for one sends the update into a container swap it cannot perform
     // — and the swap is the last step, so the migrations have already run by the time it fails.

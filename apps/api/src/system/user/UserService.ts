@@ -77,6 +77,21 @@ class UserService {
         return new User(userData, this._userSchema);
     }
 
+    /**
+     * Whether a user with this email exists.
+     *
+     * {@link getUserByEmail} throws when there is none, which makes it unusable as a question — and
+     * the service subsystem has one worth asking before it starts writing: an installed service
+     * whose own user has gone missing cannot have its permissions refreshed, and finding that out
+     * halfway through an update means the update stops with the configuration already applied.
+     */
+    async hasUserWithEmail(email: string): Promise<boolean> {
+        const filter = FilterService.getInstance().getFilterSchema(this._userSchema).build({fields: {email: {$eq: email}}});
+        const mongoDbResults: Array<IValues> = await MongoAdapter.getInstance().findDocuments(userCollectionName, this._userSchema, { filter });
+
+        return mongoDbResults.length === 1;
+    }
+
     async getRoleById(id: string): Promise<Role> {
         const mongoDbResult: IValues = await MongoAdapter.getInstance().findDocumentById(rolesCollectionName, id);
 

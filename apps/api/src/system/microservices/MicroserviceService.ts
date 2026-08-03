@@ -289,12 +289,18 @@ class MicroserviceService {
     public getPendingUpdate(serviceHid: string): { version: string; host: string; port: number } | undefined {
         this._sweepExpiredCandidates();
 
+        const service = this._getMicroserviceById(serviceHid);
         const candidate = this._candidates.get(serviceHid);
         if (candidate) {
-            return { version: candidate.version, host: candidate.host, port: candidate.port };
+            // A candidate is not automatically an update. Pulling a moving tag is how an operator
+            // *asks* whether there is one, and the common answer is "you already have this" — the
+            // image had not moved. Offering that as an update would walk the whole flow, re-apply
+            // the configuration and, worse, write a version the migrations never ran for.
+            return this._installedVersionOf(service) === candidate.version
+                ? undefined
+                : { version: candidate.version, host: candidate.host, port: candidate.port };
         }
 
-        const service = this._getMicroserviceById(serviceHid);
         const installed = String(service.values.installedVersion ?? '');
         const running = String(service.values.version ?? '');
         if (installed && running && running !== installed) {
@@ -302,6 +308,20 @@ class MicroserviceService {
         }
 
         return undefined;
+    }
+
+
+    /**
+     * The version this service's configuration is at.
+     *
+     * `installedVersion` records it, but it is only written by an install or update that ran since
+     * the field existed — a service installed before then has none. The version the record carries
+     * is then the best evidence there is: it is what registered, and its configuration is what was
+     * applied. Guessing wrong here is not cosmetic; it is the lower bound of the migration range,
+     * and an empty one means every migration up to the new version is skipped without a trace.
+     */
+    private _installedVersionOf(service: Microservice): string {
+        return String(service.values.installedVersion ?? service.values.version ?? '');
     }
 
 
@@ -672,7 +692,7 @@ class MicroserviceService {
         }
 
         const serviceHid = microservice._hid.toString();
-        const installedVersion = String(microservice.values.installedVersion ?? '');
+        const installedVersion = this._installedVersionOf(microservice);
         const updateRun = ServiceInstallDocumentService.getInstance();
         updateRun.start(serviceHid, microservice.name, UPDATE_STEPS);
 
@@ -683,9 +703,24 @@ class MicroserviceService {
             throw error;
         };
 
+        const serviceUserEmail = `${String(microservice.name)}@herp.app`;
+
         updateRun.setStep(serviceHid, 'validation', 'running');
         try {
             await validateServiceConfigurations(response.configurations);
+
+            // Everything that has to be true before the first write belongs here. The service's own
+            // user is one of those things: the permissions step cannot refresh a role that has no
+            // user, and it runs after the configuration and the migrations — so a service whose user
+            // was lost would otherwise fail an update it had already half applied.
+            if (!await UserService.getInstance().hasUserWithEmail(serviceUserEmail)) {
+                throw new ServiceError(
+                    'badData',
+                    `The service user ${serviceUserEmail} does not exist. The service is recorded as installed, `
+                    + `but the user its permissions hang on is gone — it has to be reinstalled before it can be updated.`,
+                );
+            }
+
             updateRun.setStep(serviceHid, 'validation', 'done');
         } catch (error) {
             fail('validation', error);
@@ -719,7 +754,7 @@ class MicroserviceService {
         updateRun.setStep(serviceHid, 'permissions', 'running');
         try {
             const changed = await UserService.getInstance().setServiceRolePermissions(
-                `${String(microservice.name)}@herp.app`,
+                serviceUserEmail,
                 response.permissions ?? [],
             );
             updateRun.log(serviceHid, changed ? 'Service permissions updated.' : 'Service permissions unchanged.');

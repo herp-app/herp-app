@@ -24,7 +24,13 @@ const CANDIDATE_POLL_MS = 3000;
  * starting one would take the running service's place, which the topology decides and the operator
  * has to know before pressing the button.
  */
-type PendingUpdate = { version?: string; pending?: false; replacesRunning?: boolean };
+type PendingUpdate = {
+    version?: string;
+    pending?: false;
+    /** What a started candidate reports, update or not — equal to the installed version means no. */
+    candidateVersion?: string;
+    replacesRunning?: boolean;
+};
 
 const messageOf = (e: unknown, fallback: string): string => {
     if (Axios.isAxiosError(e)) {
@@ -81,7 +87,7 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
         if (!looking) {
             return;
         }
-        if (pendingVersion) {
+        if (pendingVersion || pending?.candidateVersion) {
             setLooking(false);
             return;
         }
@@ -90,7 +96,7 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
             setError(t("The new version did not report in. Check the service's container logs."));
         }, CANDIDATE_TIMEOUT_MS);
         return () => clearTimeout(timer);
-    }, [looking, pendingVersion, t]);
+    }, [looking, pendingVersion, pending?.candidateVersion, t]);
 
     const close = () => {
         const wasUpdated = updated !== undefined;
@@ -186,7 +192,13 @@ export default function ServiceUpdateWizard({ serviceId, service, onUpdated }: {
                                 )}
                             </Box>
 
-                            {!pendingVersion && !looking && (
+                            {!pendingVersion && !looking && pending?.candidateVersion && (
+                                <Alert severity="success">
+                                    {t("The image is the version you already have — there is nothing to update.")}
+                                </Alert>
+                            )}
+
+                            {!pendingVersion && !looking && !pending?.candidateVersion && (
                                 <Typography variant="body2" color="text.secondary">
                                     {service.managed
                                         ? t("No newer version is waiting. Pulling the service's image starts the version it currently points at, so it can be inspected before anything is applied.")
