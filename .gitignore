@@ -7,6 +7,9 @@
 **/configuration/*.yml
 **/configuration/*
 **/configurations/*
+# …but the source folder of the same name is code, not app data. Without this every new file in it
+# is silently ignored — `git add -A` skips it and only a force-add gets it in.
+!/apps/api/src/system/configurations/*
 
 # Logs
 **/logs

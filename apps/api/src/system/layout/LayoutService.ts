@@ -8,7 +8,7 @@ import SystemConfigurationService from "../configurations/SystemConfigurationSer
 import LayoutEmbedded from "./embedded/LayoutEmbedded.js";
 import MigrationService from "../migrations/MigrationService.js";
 import BundleService from "../bundles/BundleService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import LayoutEmbeddedSchema from "./embedded/LayoutEmbeddedSchema.js";
 import Filter from "../filters/Filter.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -34,6 +34,16 @@ class LayoutService {
     }
 
     private constructor() {}
+
+    /**
+     * Rebuild the layouts and embedded layouts from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this._layouts, this._embedded], () => this.init());
+    }
 
     public async init() {
         // Load system layouts

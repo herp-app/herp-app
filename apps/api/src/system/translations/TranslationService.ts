@@ -31,6 +31,30 @@ class TranslationService {
         return TranslationService.instance;
     }
 
+    /**
+     * Rebuild the translations from the configuration files, without a restart.
+     *
+     * Not {@link rebuildRegistry}: these are not arrays but maps keyed by language, and init() merges
+     * into them with `setStrings` rather than pushing. Merging is exactly wrong for a reload — a key
+     * a service stopped shipping would survive forever — so the maps are replaced outright, and the
+     * previous ones are put back if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        const previousTranslations = this._translations;
+        const previousUntranslated = this._untranslated;
+
+        this._translations = {};
+        this._untranslated = {};
+
+        try {
+            await this.init();
+        } catch (e) {
+            this._translations = previousTranslations;
+            this._untranslated = previousUntranslated;
+            throw e;
+        }
+    }
+
     public async init() {
         // load available translations
         const configurationService = ConfigurationService.getInstance();

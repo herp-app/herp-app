@@ -2,7 +2,7 @@ import type { IFieldWidget } from "./FieldWidget.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import FieldWidget from "./FieldWidget.js";
 import FieldWidgetSchema from "./FieldWidgetSchema.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
@@ -31,6 +31,16 @@ class FieldWidgetService {
     }
 
     private constructor() {}
+
+    /**
+     * Rebuild the field widgets from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this._widgets], () => this.init());
+    }
 
     public async init() {
 

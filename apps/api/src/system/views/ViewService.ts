@@ -2,7 +2,7 @@ import type { IView } from "./View.js";
 import type { IListResponse, IListSort } from "../utils/query/IQuery.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import View from "./View.js";
 import ViewSchema from "./ViewSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
@@ -23,6 +23,16 @@ class ViewService {
         }
 
         return ViewService.instance;
+    }
+
+    /**
+     * Rebuild the views from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this._views], () => this.init());
     }
 
     public async init() {

@@ -110,4 +110,56 @@ describe('Tests for ConfigurationDAO', () => {
             /^Data which should be saved as a configuration does not have the required identifier/,
         );
     });
+
+
+    // The snapshot used to be filled once at boot and never again, so anything reading through this
+    // DAO judged against boot state — a service install deciding whether a delivered configuration
+    // references a bundle that exists, for one.
+    describe('keeping the snapshot in step with what it writes', () => {
+
+        beforeEach(async () => {
+            await configurationDAO.loadConfigurations();
+        });
+
+        it('makes a newly written configuration readable without reloading from disk', async () => {
+            const created = { type: 'entity', bundle: 'customers', name: 'invoice', label: 'Invoice' };
+
+            await configurationDAO.set(created);
+
+            const entities = await configurationDAO.getAll('entity');
+            expect(entities).toContainEqual(created);
+        });
+
+
+        it('replaces the previous version rather than adding a second one', async () => {
+            const changed = { type: 'entity', bundle: 'customers', name: 'customer', label: 'Our Customers' };
+
+            await configurationDAO.set(changed);
+
+            const customers = (await configurationDAO.getAll('entity'))
+                .filter((entry) => entry.bundle === 'customers' && entry.name === 'customer');
+            expect(customers).toHaveLength(1);
+            expect(customers[0]).toStrictEqual(changed);
+        });
+
+
+        // loadConfigurations skips a soft-deleted config on disk; the snapshot must not keep one
+        // alive just because the delete happened to go through here.
+        it('drops a configuration that was soft-deleted', async () => {
+            await configurationDAO.set({ type: 'entity', bundle: 'customers', name: 'customer', deleted: true });
+
+            const customers = (await configurationDAO.getAll('entity'))
+                .filter((entry) => entry.bundle === 'customers' && entry.name === 'customer');
+            expect(customers).toHaveLength(0);
+        });
+
+
+        it('matches a bundle on its own name, which has no bundle above it', async () => {
+            await configurationDAO.set({ type: 'bundle', name: 'customers', label: 'Customers' });
+
+            const bundles = (await configurationDAO.getAll('bundle')).filter((entry) => entry.name === 'customers');
+            expect(bundles).toHaveLength(1);
+            expect(bundles[0].label).toBe('Customers');
+        });
+    });
 });

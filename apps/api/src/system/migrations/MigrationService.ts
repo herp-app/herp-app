@@ -8,7 +8,8 @@ import MigrationTracker from './MigrationTracker.js';
 import MigrationExecutor from './MigrationExecutor.js';
 import type { MigrationProgress } from './MigrationExecutor.js';
 import type MigrationAdapter from './MigrationAdapter.js';
-import { consoleLog, consoleWarn } from '../utils/helper.js';
+import { consoleError, consoleLog, consoleWarn } from '../utils/helper.js';
+import { configEventSource } from './configEventSource.js';
 import FileAdapter from '../../adapters/FileAdapter.js';
 import * as configs from '../../serverconfig/index.js';
 import { isConfigOnlyMigration } from './migrationClassification.js';
@@ -113,6 +114,7 @@ class MigrationService {
         label: string,
         operations: IMigration['operations'],
         onOperation?: MigrationProgress,
+        options?: { reloadConfiguration?: boolean },
     ): Promise<IMigration | null> {
         // Check if operations would actually change anything
         const wouldChange = await this._executor.wouldOperationsChange(operations);
@@ -137,6 +139,13 @@ class MigrationService {
 
         // Execute
         await this._executor.execute([migration], onOperation);
+
+        // Off by default: a designer save already updated its own registry before calling this, and
+        // rebuilding all of them on every keystroke-save would be an absurd price for nothing. A
+        // caller that has no registry of its own — a service shipping migrations — asks for it.
+        if (options?.reloadConfiguration) {
+            await this._reloadConfiguration();
+        }
 
         await this._emitConfigChanges(operations);
 
@@ -167,38 +176,83 @@ class MigrationService {
         }
 
         await this._executor.applyOperations(operations, onOperation);
+
+        // Unconditional here, unlike above: this method exists for callers that produce config files
+        // and nothing else — a service delivering its bundle — so there is no registry that already
+        // knows. Before the emit, never after: an observer that refetched on the event while the
+        // registries were still the old ones would cache that answer, and the web client holds
+        // configuration queries with staleTime Infinity.
+        await this._reloadConfiguration();
         await this._emitConfigChanges(operations);
         return true;
     }
 
 
     /**
-     * Emit an EventLog change per touched config so the Resolver's per-hid `_cache` (and any other
-     * listener, incl. the frontend) is invalidated without a restart. Every config write — designer
-     * save, migration or service delivery — funnels through here, so this is the one place that
-     * keeps the resolved-config cache coherent for ALL config types (display, form, fieldWidget,
-     * layout, menu, dashboard, …). Without it, services update their own cache but the Resolver
-     * keeps serving the stale embedded config (e.g. a display populates a just-edited widget from
-     * the stale cache, so the change only shows after a restart). Best-effort: a failed/early-boot
-     * EventLog just falls back to restart-time coherence.
+     * Bring the registries in line with the files these operations just wrote.
+     *
+     * Never fatal: the operations succeeded, the configuration on disk is correct, and a failure
+     * here costs a restart rather than the change itself.
+     */
+    private async _reloadConfiguration(): Promise<void> {
+        try {
+            const { default: ConfigurationDAO } = await import('../configurations/ConfigurationDAO.js');
+
+            // Only when this migration wrote into the tree the registries are actually built from.
+            // The two are the same directory in a running instance, but the path is injectable —
+            // a capture tool or a test points the executor at a directory of its own, and rebuilding
+            // the live registries because something happened somewhere else would be wrong twice
+            // over: pointless, and a rebuild writes back (a config missing an `_hid` gets one), so it
+            // would edit files the caller never asked about.
+            if (Path.resolve(this._configurationsPath) !== Path.resolve(ConfigurationDAO.getInstance().configurationDir)) {
+                return;
+            }
+
+            const { default: ConfigurationReloadService } = await import('../configurations/ConfigurationReloadService.js');
+            await ConfigurationReloadService.getInstance().reload();
+        } catch (e) {
+            consoleError('Reloading the configuration after a migration failed', e);
+        }
+    }
+
+
+    /**
+     * Announce every configuration this run touched.
+     *
+     * One source pattern for the whole system: `[type, bundleName, name]`, the same whether the
+     * change came from a designer, from a service delivering its bundle, or from an operator editing
+     * a yml and asking for a reload. Where the change came from is not something a listener should
+     * have to care about, and `useSystemEvents` matches on a prefix — so `["menu"]` follows every
+     * menu, `["menu","his"]` one bundle's, `["menu","his","shipping"]` a single one.
+     *
+     * Every config write funnels through this class, which is why this is the only emitter that has
+     * to exist. It runs *after* the registries have been brought in line, so the event means "come
+     * and get it" rather than "something is about to change".
+     *
+     * Best-effort: a failed or too-early EventLog costs a restart, not the change.
      */
     private async _emitConfigChanges(operations: IMigration['operations']): Promise<void> {
         try {
             const { default: EventLogService } = await import('../eventLogs/EventLogService.js');
             for (const op of operations) {
-                const hid = (op.params as { _hid?: unknown } | undefined)?._hid;
-                if (typeof hid !== 'string') continue;
-                const action = op.action.startsWith('remove') ? 'delete' : 'update';
-                // Derive the config type from the operation verb
-                // (ensureDisplay → display) so frontend listeners can subscribe
-                // per type, e.g. useSystemEvents(['config','display'], …).
-                const rawType = op.action.replace(/^(ensure|remove|create|add|rename)/, '');
-                const type = rawType ? rawType.charAt(0).toLowerCase() + rawType.slice(1) : '';
+                const source = configEventSource(op);
+                if (!source) {
+                    continue;
+                }
+
+                // `ensure` is create-or-update and cannot tell which it was; the verbs that do
+                // know say so, and a listener that only wants one of the three gets it right.
+                const action = op.action.startsWith('remove') ? 'delete'
+                    : op.action.startsWith('create') || op.action.startsWith('add') ? 'create'
+                    : 'update';
+                const params = op.params as { _hid?: unknown; name?: unknown } | undefined;
                 EventLogService.getInstance().emit({
-                    source: type ? ['config', type] : ['config'],
+                    source,
                     action,
-                    name: `config:${action}`,
-                    payload: { data: hid },
+                    name: `${source[0]}:${action}`,
+                    // The hid where there is one — a delete is identified by name and bundle, and a
+                    // listener that dedupes on the payload needs *something* stable either way.
+                    payload: { data: typeof params?._hid === 'string' ? params._hid : source.join('/') },
                 });
             }
         } catch {

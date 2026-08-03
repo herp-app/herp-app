@@ -2,7 +2,7 @@ import type { IForm } from "./Form.js";
 import type { IListResponse } from "../utils/query/IQuery.js";
 import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import Form from "./Form.js";
 import FormSchema from "./FormSchema.js";
 import SchemaService from "../schemas/SchemaService.js";
@@ -26,6 +26,16 @@ class FormService {
     }
 
     private constructor() {}
+
+    /**
+     * Rebuild the forms from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this.forms], () => this.init());
+    }
 
     public async init() {
         // Load system forms

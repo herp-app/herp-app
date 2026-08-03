@@ -7,7 +7,7 @@ import ConfigurationService from "../configurations/ConfigurationService.js";
 import SystemConfigurationService from "../configurations/SystemConfigurationService.js";
 import _ from 'lodash';
 import ConfigurationDAO from "../configurations/ConfigurationDAO.js";
-import { setConfiguration } from "../configurations/ConfigurationUtils.js";
+import { rebuildRegistry, setConfiguration } from "../configurations/ConfigurationUtils.js";
 import ValidationError from "../schemas/ValidationError.js";
 import { buildQueryParameters } from "../utils/query/QueryUtils.js";
 import { Query } from "mingo";
@@ -52,6 +52,16 @@ class EntityService {
             e.name === name
             && (e.bundle.toString() === bundle || (bundleHid && e.bundle.toString() === bundleHid)),
         );
+    }
+
+    /**
+     * Rebuild the entities from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this.entities], () => this.init());
     }
 
     public async init() {

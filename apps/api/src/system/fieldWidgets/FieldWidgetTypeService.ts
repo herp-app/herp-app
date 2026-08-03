@@ -33,6 +33,22 @@ class FieldWidgetTypeService {
         }
     }
 
+    /**
+     * Nothing to reload — and emphatically not {@link rebuildRegistry}.
+     *
+     * The widget types are code, not configuration: the constructor builds them from the static
+     * `widgetList` and `init()` does nothing. Emptying the registry and re-running init() would
+     * therefore empty it for good, and the field widgets that resolve their type through it would
+     * fail to build from then on — for the life of the process, since nothing here reads a file that
+     * could put them back.
+     *
+     * Kept as a method rather than left out so the reload sequence stays a complete mirror of the
+     * boot sequence, and so the next person to add one here reads this first.
+     */
+    public async reload(): Promise<void> {
+        // Intentionally empty.
+    }
+
     public async init() {
         
     }

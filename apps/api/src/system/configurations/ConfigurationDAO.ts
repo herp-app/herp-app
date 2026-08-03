@@ -48,6 +48,11 @@ class ConfigurationDAO {
         return ConfigurationDAO._instance;
     }
 
+    /** The directory the registries are built from. */
+    public get configurationDir(): string {
+        return this._configurationDir;
+    }
+
     /**
      * (Re-)Loads the configurations in the /configurations directory
      *
@@ -71,6 +76,38 @@ class ConfigurationDAO {
             consoleWarn('Invalid configuration: ' + file.fullPath);
             return false;
         });
+    }
+
+    /**
+     * Keep the snapshot in step with a configuration this DAO just wrote.
+     *
+     * The snapshot used to be filled once, at boot, and never again — so every write widened the gap
+     * between it and the disk. The config services hide that for their own data because they keep
+     * their own registries, but everything that reads *here* was judging against boot state: the
+     * service installation, for one, decides whether a delivered configuration references a bundle
+     * it knows, and a bundle created since the process started did not exist as far as it could see.
+     *
+     * A soft-deleted config is dropped rather than stored, matching what loadConfigurations does
+     * with one on disk.
+     */
+    private _remember(data: IValues, path: string, filename: string, fileFormat: FileData<IValues>['fileFormat']): void {
+        const identifiers = data.type === 'bundle' ? ['name', 'type'] : ['bundle', 'name', 'type'];
+        const index = this._configurationFiles.findIndex((file) =>
+            identifiers.every((identifier) => file.data[identifier]?.toString() === data[identifier]?.toString()));
+
+        if (data.deleted === true) {
+            if (index >= 0) {
+                this._configurationFiles.splice(index, 1);
+            }
+            return;
+        }
+
+        const entry = { data, path, filename, fileFormat, fullPath: `${path}/${filename}.${fileFormat}` } as FileData<IValues>;
+        if (index >= 0) {
+            this._configurationFiles[index] = entry;
+        } else {
+            this._configurationFiles.push(entry);
+        }
     }
 
     /**
@@ -133,31 +170,24 @@ class ConfigurationDAO {
                 identifiers,
                 false,
             );
+            this._remember(data, fileToUpdate.path, fileToUpdate.filename, fileToUpdate.fileFormat);
         } else {
             if (data?.bundle === undefined) {
                 // data is a bundle
-                await this._fileAdapter.writeFile(
-                    data,
-                    this._configurationDir + '/' + data.name,
-                    data[identifiers[0]] as string + '.' + data[identifiers[1]] as string,
-                    'yml',
-                    identifiers,
-                    true,
-                );
+                const path = this._configurationDir + '/' + data.name;
+                const filename = data[identifiers[0]] as string + '.' + data[identifiers[1]] as string;
+                await this._fileAdapter.writeFile(data, path, filename, 'yml', identifiers, true);
+                this._remember(data, path, filename, 'yml');
             } else {
                 const BundleService = await import( '../bundles/BundleService.js');
                 const resolvedBundle = BundleService.default.getInstance().getBundleById(data.bundle.toString());
                 const bundleName = resolvedBundle ? resolvedBundle.name : "unknown";
                 const configType = data[identifiers[2]] as string;
                 const typeDir = pluralizeType(configType);
-                await this._fileAdapter.writeFile(
-                    data,
-                    this._configurationDir + '/' + bundleName + '/' + typeDir,
-                    data[identifiers[1]] as string + '.' + configType,
-                    'yml',
-                    identifiers,
-                    true,
-                );
+                const path = this._configurationDir + '/' + bundleName + '/' + typeDir;
+                const filename = data[identifiers[1]] as string + '.' + configType;
+                await this._fileAdapter.writeFile(data, path, filename, 'yml', identifiers, true);
+                this._remember(data, path, filename, 'yml');
             }
         }
     }

@@ -20,6 +20,7 @@ import BundleService from "../bundles/BundleService.js";
 import MigrationService from "../migrations/MigrationService.js";
 import { buildFieldMigrationOps } from "../migrations/buildFieldMigrationOps.js";
 import { registerFieldService } from "./fieldServiceAccessor.js";
+import { rebuildRegistry } from "../configurations/ConfigurationUtils.js";
 
 /**
  * Service singleton to work with content
@@ -42,6 +43,16 @@ class FieldService {
 
     private constructor() {
         
+    }
+
+    /**
+     * Rebuild the fields from the configuration files, without a restart.
+     *
+     * See {@link rebuildRegistry}: the registry is emptied first, because init() pushes the
+     * system-seeded configurations unconditionally, and is restored if the rebuild fails.
+     */
+    public async reload(): Promise<void> {
+        await rebuildRegistry([this.fields], () => this.init());
     }
 
     public async init() {

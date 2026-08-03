@@ -12,7 +12,6 @@ import { populateByLevel, populateSchemaWidgets } from "../system/schemas/Schema
 import { SystemMenusHid } from "../system/personas/PersonaSystemConfigurations.js";
 import SchemaService from "../system/schemas/SchemaService.js";
 import FilterService from "../system/filters/FilterService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
 import Resolver from "../system/resolver/Resolver.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -175,13 +174,6 @@ class PersonaResolver {
 
         const output = await this._populatePrimaryMenu({data: personaCreated});
 
-        // Trigger events
-        EventLogService.getInstance().emit({
-            source: ["persona", (await Resolver.resolve("Bundle", personaCreated.bundle)).name, personaCreated.name], 
-            action: "create", 
-            name: "persona:create", 
-            payload: {data: personaCreated._hid.toString()},
-        });
 
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -208,12 +200,6 @@ class PersonaResolver {
 
         const output = await this._populatePrimaryMenu({data: personaUpdated});
 
-        EventLogService.getInstance().emit({
-            source: ["persona", (await Resolver.resolve("Bundle", personaUpdated.bundle)).name, personaUpdated.name], 
-            action: "update", 
-            name: "persona:update", 
-            payload: {data: personaUpdated._hid.toString()},
-        });
         
         return  PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(output);
     }
@@ -230,12 +216,6 @@ class PersonaResolver {
 
         await PersonaService.getInstance().deletePersona(id);
 
-        EventLogService.getInstance().emit({
-            source: ["persona", persona.name],
-            action: "delete",
-            name: "persona:delete",
-            payload: {data: id},
-        });
     }
 
 

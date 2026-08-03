@@ -15,7 +15,6 @@ import FilterService from "../system/filters/FilterService.js";
 import Schema from "../system/schemas/Schema.js";
 import FieldService from "../system/fields/FieldService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
 
 
 const permissionRead = PermissionService.getInstance().createPermission({
@@ -180,12 +179,6 @@ class FormResolver {
         });
         const formCreated = await FormService.getInstance().createForm(formToCreate.values as IForm, source);
 
-        EventLogService.getInstance().emit({
-            source: ["form", formCreated.name],
-            action: "create",
-            name: "form:create",
-            payload: {data: formCreated._hid.toString()},
-        });
 
         const populated =  await this._populate({data: formCreated});
 
@@ -215,12 +208,6 @@ class FormResolver {
         // // perform the update and getting the complete data without handling permission back
         const formCreated = await FormService.getInstance().updateForm(id, formUpdateData.values, source);
 
-        EventLogService.getInstance().emit({
-            source: ["form", formCreated.name],
-            action: "update",
-            name: "form:update",
-            payload: {data: id},
-        });
 
         const populated = await this._populate({data: formCreated});
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(populated);

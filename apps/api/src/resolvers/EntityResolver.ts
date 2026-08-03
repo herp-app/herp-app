@@ -13,7 +13,6 @@ import Resolver from "../system/resolver/Resolver.js";
 import FilterService from "../system/filters/FilterService.js";
 import BundleService from "../system/bundles/BundleService.js";
 import SchemaService from "../system/schemas/SchemaService.js";
-import EventLogService from "../system/eventLogs/EventLogService.js";
 
 const permissionRead = PermissionService.getInstance().createPermission({
     label: "Read a Entity",
@@ -175,13 +174,6 @@ class EntityResolver {
         });
         const entityToReturn = await EntityService.getInstance().createEntity(entityToCreate.values as IEntity);
 
-        // Trigger events
-        EventLogService.getInstance().emit({
-            source: ["entity", (await Resolver.resolve("Bundle", entityToReturn.bundle)).name, entityToReturn.name], 
-            action: "create", 
-            name: "entity:create", 
-            payload: {data: entityToReturn._hid.toString()},
-        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
     }
@@ -208,13 +200,6 @@ class EntityResolver {
         // `decisions` is side-band data-migration context, not entity schema data.
         const entityToReturn = await EntityService.getInstance().updateEntity(id, entityUpdateData.values, 'form-designer', decisions);
         
-        // Trigger events
-        EventLogService.getInstance().emit({
-            source: ["entity", (await Resolver.resolve("Bundle", entityToReturn.bundle)).name, entityToReturn.name], 
-            action: "update",
-            name: "entity:update",
-            payload: {data: id},
-        });
 
         return PermissionService.getInstance().permission(permissionRead, roles).applyPermissionOnContent(entityToReturn);
     }

@@ -109,6 +109,11 @@ export async function applyServiceMigrations(
                 migration.label,
                 migration.operations,
                 onOperation,
+                // Unlike a designer, a service has no registry of its own to update — it writes
+                // files and nothing else. Per migration rather than once at the end, because the
+                // next migration may build on what this one created, and some operations resolve
+                // what they need through the registries.
+                { reloadConfiguration: true },
             );
         } catch (e) {
             consoleError('Service migration failed', e instanceof Error ? e.message : String(e));

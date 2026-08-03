@@ -39,14 +39,36 @@ const App = () => {
         queryClient.refetchQueries({ queryKey, exact: false });
     });
 
-    // When a Display config updates on the backend (designer save → MigrationService
-    // emits a `config:display` event), refetch every `/displays/<id>` query bound
-    // to that id so rendered displays reflect the change without a reload.
-    useSystemEvents(["config", "display"], ["update", "delete"], (event) => {
-        const hid = (event.payload as { data?: unknown } | undefined)?.data;
-        if (typeof hid !== "string") return;
-        queryClient.refetchQueries({ queryKey: [`/displays/${hid}`], exact: false });
-    });
+    // Configuration changes arrive under one source pattern — [type, bundle, name] — whatever wrote
+    // them: a designer, a service delivering its bundle, or an operator editing a yml and asking for
+    // a reload. The api rebuilds its registries before announcing, so an event means the new state
+    // is there to be fetched. Necessary because useConfiguration holds every config query with
+    // staleTime Infinity: without this nothing would ever refetch on its own.
+    // Matched on the key's string prefix, not with queryKey: react-query compares key *elements*, so
+    // ["/displays"] would never match a query keyed ["/displays/Display.123"] — and the per-object
+    // queries are exactly the ones a rendered display or form is built from. Refetching a type's
+    // whole family on one change of that type is deliberately blunt: config collections are small,
+    // and under-refetching is unrecoverable here because useConfiguration never goes stale on its own.
+    const refetchConfig = (collection: string) => () => {
+        queryClient.refetchQueries({
+            predicate: (query) => {
+                const key = query.queryKey[0];
+                return typeof key === "string" && (key === collection || key.startsWith(`${collection}/`));
+            },
+        });
+    };
+
+    const CHANGED = ["create", "update", "delete"];
+    useSystemEvents(["display"], CHANGED, refetchConfig("/displays"));
+    useSystemEvents(["view"], CHANGED, refetchConfig("/views"));
+    useSystemEvents(["form"], CHANGED, refetchConfig("/forms"));
+    useSystemEvents(["layout"], CHANGED, refetchConfig("/layouts"));
+    useSystemEvents(["dashboard"], CHANGED, refetchConfig("/dashboards"));
+    useSystemEvents(["persona"], CHANGED, refetchConfig("/personas"));
+
+    // An entity change moves the schema every form and view is built from — those all read through
+    // /entities/…, so the prefix covers them.
+    useSystemEvents(["entity"], CHANGED, refetchConfig("/entities"));
 
   return (<>
     <SystemLogMessagesInterceptor />
