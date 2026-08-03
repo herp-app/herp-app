@@ -1,10 +1,22 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply } from 'fastify';
 import type { IMicroservice } from '../../../system/microservices/Microservice.js';
 import MicroserviceResolver from '../../../resolvers/MicroserviceResolver.js';
 import { buildQueryParameters } from '../../../system/utils/query/QueryUtils.js';
 import ServiceError from '../../../system/microservices/ServiceError.js';
 import MicroserviceService from '../../../system/microservices/MicroserviceService.js';
 import UserService from '../../../system/user/UserService.js';
+
+/**
+ * Answer a ServiceError with the status its cause deserves.
+ *
+ * A reachability problem is the server's (503); everything else is a condition of the request — no
+ * newer version, not reviewed, review gone stale. Both go out with `readableOnUi: false` because the
+ * update card renders the reason in place, the way the installation card does.
+ */
+function replyServiceError(reply: FastifyReply, error: ServiceError): void {
+    const unreachable = ['noConnection', 'runtimeUnavailable', 'runtimeError'].includes(error.status);
+    reply.status(unreachable ? 503 : 400).send({ message: error.message, readableOnUi: false });
+}
 
 export function routeMicroservices(fastify: FastifyInstance) {
     fastify.route<{Querystring: {limit: number, skip: number, sort: string, filter: string }}>({
@@ -210,6 +222,143 @@ export function routeMicroservices(fastify: FastifyInstance) {
         handler: async function (request, reply) {
             const microservices = await MicroserviceResolver.getInstance().installMicroservice(request.params.id, request.User);
             reply.status(200).send(microservices);
+        },
+    });
+
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/services/:id/update',
+        schema: {
+            description: 'What a pending update would apply — asks the candidate, not the running service, and arms the consent for installing it',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const update = await MicroserviceResolver.getInstance().getUpdateInfos(request.params.id, request.User);
+                reply.status(200).send(update);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'POST',
+        url: '/api/services/:id/update',
+        schema: {
+            description: 'Apply the reviewed update: configuration, the migrations between the installed and the new version, permissions, and the container swap',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const result = await MicroserviceResolver.getInstance().updateMicroservice(request.params.id, request.User);
+                reply.status(200).send(result);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'POST',
+        url: '/api/services/:id/update/candidate',
+        schema: {
+            description: 'Bring up the version an update would install, so it can be inspected before committing to it',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const candidate = await MicroserviceResolver.getInstance().startUpdateCandidate(request.params.id, request.User);
+                reply.status(200).send(candidate ?? { started: false });
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
+        method: 'DELETE',
+        url: '/api/services/:id/update/candidate',
+        schema: {
+            description: 'Take the candidate down again — the operator looked and did not update',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                await MicroserviceResolver.getInstance().stopUpdateCandidate(request.params.id, request.User);
+                reply.status(200).send({ stopped: true });
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
         },
     });
 

@@ -104,6 +104,20 @@ export default class MicroserviceSchema extends Schema {
 
 
         this.setField(
+            'updateChecksum',
+            new FieldString({
+                type: 'field',
+                fieldType: 'string',
+                bundle: "Bundle.60225c7f7b6d3248e45a5f00",
+                name: 'updateChecksum',
+                label: 'Update checksum',
+                description: 'Manifest of a pending update, armed when it was reviewed',
+                optional: true,
+            }),
+        );
+
+
+        this.setField(
             'installedVersion',
             new FieldString({
                 type: 'field',

@@ -23,7 +23,7 @@ import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations } from './applyServiceMigrations.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
-import ServiceInstallDocumentService from './ServiceInstallDocument.js';
+import ServiceInstallDocumentService, { UPDATE_STEPS } from './ServiceInstallDocument.js';
 import { validateServiceConfigurations } from './validateServiceConfigurations.js';
 import ContainerRuntimeService from './runtime/ContainerRuntimeService.js';
 import type { IContainerRuntime } from './runtime/ContainerRuntime.js';
@@ -165,9 +165,18 @@ class MicroserviceService {
          return result;
     }
 
-    private async _requestInstallation(microservice: Microservice) {
+    /**
+     * Ask a service what it would install.
+     *
+     * The address is overridable because an update asks the *candidate*, which answers somewhere
+     * else than the service it is a newer version of — and must, or the review would describe what
+     * is already installed.
+     */
+    private async _requestInstallation(microservice: Microservice, address?: { host: string; port: number }) {
+        const host = address?.host ?? microservice.host;
+        const port = address?.port ?? microservice.port;
         // make request to microservice about installation
-        const response = await Axios.get<IMicroserviceInstallation>(`http://${microservice.host}:${microservice.port}/install`).catch((e) => {
+        const response = await Axios.get<IMicroserviceInstallation>(`http://${host}:${port}/install`).catch((e) => {
             throw new ServiceError('noConnection', "no connection to service");
         });
 
@@ -542,6 +551,206 @@ class MicroserviceService {
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
         return result;
     }
+
+    /**
+     * What a pending update would apply, and arming the consent for it.
+     *
+     * Asks the candidate rather than the running service — describing what is already installed
+     * would defeat the purpose. The checksum lands in `updateChecksum`, kept apart from the
+     * installation's: that one records consent already given, and looking at an update and walking
+     * away must not overwrite it.
+     */
+    public async getUpdateInfo(id: string) {
+        const microservice = this._getMicroserviceById(id);
+        const pending = this.getPendingUpdate(id);
+        if (!pending) {
+            throw new ServiceError('badData', 'There is no newer version of this service to install.');
+        }
+
+        const result = await this._requestInstallation(microservice, pending);
+
+        const newMicroservice = microservice.values;
+        newMicroservice.updateChecksum = this._installationChecksum(result);
+
+        await setConfiguration<IMicroservice, MicroserviceSchema, Microservice>(
+            newMicroservice,
+            new MicroserviceSchema(),
+            this._microservices,
+            ms => ms.name === newMicroservice.name && ms.bundle.toString() === newMicroservice.bundle.toString(),
+        );
+
+        const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
+        await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+
+        return { ...result, version: pending.version, installedVersion: microservice.values.installedVersion };
+    }
+
+
+    /**
+     * Apply a pending update.
+     *
+     * The same ground an installation covers, with two differences. The migrations of every version
+     * between what is installed and what is being installed run, in order — a service ships its
+     * whole update path, and a jump across three versions applies all three. And it ends by
+     * replacing the running container, which an installation has no equivalent for.
+     *
+     * Deliberately no rollback. Migrations only run forwards, and putting the old container back on
+     * a migrated configuration can be worse than being down — the old image is not kept. What that
+     * makes the only way back is the backup, which is why the review says so before this is called.
+     */
+    public async updateMicroservice(id: string) {
+        const microservice = this._getMicroserviceById(id);
+
+        if (!microservice.values.installed) {
+            throw new ServiceError('badData', 'The service is not installed — install it instead of updating it.');
+        }
+        if (!microservice.values.updateChecksum) {
+            throw new ServiceError('noPreinstallCheck', 'The update was not reviewed. Please fetch the update information first.');
+        }
+
+        const pending = this.getPendingUpdate(id);
+        if (!pending) {
+            throw new ServiceError('badData', 'There is no newer version of this service to install.');
+        }
+
+        const response = await this._requestInstallation(microservice, pending);
+        if (!Bcrypt.compareSync(JSON.stringify(response), String(microservice.values.updateChecksum))) {
+            throw new ServiceError('invalidChecksum', 'The update changed since it was reviewed. Please review it again.');
+        }
+
+        const serviceHid = microservice._hid.toString();
+        const installedVersion = String(microservice.values.installedVersion ?? '');
+        const updateRun = ServiceInstallDocumentService.getInstance();
+        updateRun.start(serviceHid, microservice.name, UPDATE_STEPS);
+
+        const fail = (step: string, error: unknown): never => {
+            const message = error instanceof Error ? error.message : String(error);
+            updateRun.setStep(serviceHid, step, 'failed', message);
+            updateRun.finish(serviceHid, 'failed', message);
+            throw error;
+        };
+
+        updateRun.setStep(serviceHid, 'validation', 'running');
+        try {
+            await validateServiceConfigurations(response.configurations);
+            updateRun.setStep(serviceHid, 'validation', 'done');
+        } catch (error) {
+            fail('validation', error);
+        }
+
+        updateRun.setStep(serviceHid, 'configuration', 'running');
+        try {
+            await applyServiceConfigurations(
+                microservice.name,
+                response.configurations,
+                (event) => updateRun.operation(serviceHid, event),
+            );
+            updateRun.setStep(serviceHid, 'configuration', 'done');
+        } catch (error) {
+            fail('configuration', error);
+        }
+
+        updateRun.setStep(serviceHid, 'migrations', 'running');
+        try {
+            await applyServiceMigrations(
+                microservice.name,
+                response.migrations,
+                { from: installedVersion, to: pending.version },
+                (event) => updateRun.operation(serviceHid, event),
+            );
+            updateRun.setStep(serviceHid, 'migrations', 'done');
+        } catch (error) {
+            fail('migrations', error);
+        }
+
+        updateRun.setStep(serviceHid, 'permissions', 'running');
+        try {
+            const changed = await UserService.getInstance().setServiceRolePermissions(
+                `${String(microservice.name)}@herp.app`,
+                response.permissions ?? [],
+            );
+            updateRun.log(serviceHid, changed ? 'Service permissions updated.' : 'Service permissions unchanged.');
+            updateRun.setStep(serviceHid, 'permissions', 'done');
+        } catch (error) {
+            fail('permissions', error);
+        }
+
+        updateRun.setStep(serviceHid, 'swap', 'running');
+        let containerId = String(microservice.values.containerId ?? '');
+        try {
+            containerId = await this._swapToCandidate(microservice, pending);
+            updateRun.setStep(serviceHid, 'swap', 'done');
+        } catch (error) {
+            fail('swap', error);
+        }
+
+        // Only now is the new version installed: everything that can fail has run.
+        const updated = microservice.values;
+        updated.version = pending.version;
+        updated.installedVersion = pending.version;
+        updated.installationChecksum = String(updated.updateChecksum ?? '');
+        updated.updateChecksum = undefined;
+        updated.containerId = containerId;
+
+        const changedMicroservice = microservice.schema.build(updated, microservice.values);
+        const index = this._microservices.findIndex((entry) => entry._hid.toString() === serviceHid);
+        if (index >= 0) {
+            this._microservices[index] = changedMicroservice;
+        }
+        await ConfigurationDAO.getInstance().set(changedMicroservice.values);
+        this.forgetCandidate(serviceHid);
+
+        updateRun.setStep(serviceHid, 'nodeTypes', 'running');
+        NodeTypeService.getInstance().registerServiceNodeTypes();
+        updateRun.setStep(serviceHid, 'nodeTypes', 'done');
+
+        updateRun.finish(serviceHid, 'done');
+
+        return { updated: true, version: pending.version };
+    }
+
+
+    /**
+     * Put the new container where the service was.
+     *
+     * On the shared network the candidate ran beside the service, so both go and one fresh container
+     * takes the service's alias. In host-reachable mode the candidate already occupies that place —
+     * it replaced the service when it started — and there is nothing to swap.
+     *
+     * @returns the container id the service runs under afterwards
+     */
+    private async _swapToCandidate(microservice: Microservice, pending: { version: string; host: string; port: number }): Promise<string> {
+        const candidate = this._candidates.get(microservice._hid.toString());
+        const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
+
+        if (hostReachable || !candidate) {
+            return candidate?.containerId || String(microservice.values.containerId ?? '');
+        }
+
+        const runtimeConfig = getContainerRuntimeConfig();
+        const alias = String(microservice.name);
+        const port = Number(microservice.values.port ?? 6100);
+
+        // The alias has to be free before the replacement can claim it.
+        if (microservice.values.containerId) {
+            await this._runtime.remove(String(microservice.values.containerId)).catch(() => undefined);
+        }
+        await this._runtime.remove(candidate.containerId).catch(() => undefined);
+
+        const configDir = Path.resolve(runtimeConfig.serviceDataPath ?? 'data/services', alias, 'configuration');
+        await mkdir(configDir, { recursive: true });
+
+        const info = await this._runtime.run({
+            image: candidate.image,
+            name: alias,
+            network: runtimeConfig.network,
+            env: { HERP_SERVICE_HOST: alias },
+            configMount: { hostPath: configDir, containerPath: runtimeConfig.configMountPath ?? '/app/configuration' },
+        });
+
+        return info.containerId;
+    }
+
 
     /**
      * installs a registered microservice

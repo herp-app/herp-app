@@ -20,6 +20,21 @@ export const INSTALL_STEPS: ReadonlyArray<{ key: string; label: string }> = [
     { key: "nodeTypes", label: "Workflow node types" },
 ];
 
+/**
+ * The steps an update walks.
+ *
+ * Same shape as an installation, minus the service user — that exists already — and plus the swap:
+ * an update ends by replacing the running container, which an installation has no equivalent for.
+ */
+export const UPDATE_STEPS: ReadonlyArray<{ key: string; label: string }> = [
+    { key: "validation", label: "Checking the delivered configuration" },
+    { key: "configuration", label: "Bundle configuration" },
+    { key: "migrations", label: "Shipped migrations" },
+    { key: "permissions", label: "Service permissions" },
+    { key: "swap", label: "Replacing the container" },
+    { key: "nodeTypes", label: "Workflow node types" },
+];
+
 /** Keys the document publishes. A key missing here would silently never reach an observer. */
 const PUBLISHED_KEYS = [
     "serviceHid",
@@ -120,13 +135,13 @@ class ServiceInstallDocumentService {
     }
 
     /** Begin a run, replacing whatever the previous one left behind. */
-    public start(serviceHid: string, serviceName: string): void {
+    public start(serviceHid: string, serviceName: string, steps: ReadonlyArray<{ key: string; label: string }> = INSTALL_STEPS): void {
         this._runs.set(serviceHid, {
             serviceHid,
             serviceName,
             status: "running",
             startedAt: Date.now(),
-            steps: INSTALL_STEPS.map((step) => ({ ...step, status: "pending" as ServiceInstallStepStatus })),
+            steps: steps.map((step) => ({ ...step, status: "pending" as ServiceInstallStepStatus })),
             operations: { total: 0, done: 0, failed: 0 },
             log: [],
         });

@@ -147,6 +147,45 @@ class UserService {
      * @return {*}
      * @memberof UserService
      */
+    /**
+     * Replace the permissions of a service's own role.
+     *
+     * An update may ask for more than the installation did, and the operator approves that in the
+     * review — but createUser was the only place that ever set permissions, so an installed service
+     * was stuck with what it asked for on the day it was installed.
+     *
+     * Only the service's *own* role is touched: createUser puts it at the head of the user's role
+     * list, and anything an operator granted on top lives in other roles that stay untouched. The
+     * Menu read grant createUser adds is re-applied, so replacing the set does not silently take it
+     * away.
+     *
+     * @returns whether anything changed
+     */
+    public async setServiceRolePermissions(email: string, permissions: IRole["permissions"]): Promise<boolean> {
+        const user = await this.getUserByEmail(email);
+        const roleId = String(user.roles[0] ?? '');
+        if (!roleId) {
+            throw new Error(`The service user ${email} has no own role to grant permissions on`);
+        }
+
+        const role = await ContentService.getInstance().getByNameAndId({ bundle: 'system', entity: 'roles', id: roleId });
+        const wanted = [
+            { label: "Menu", schema: "Menu", actions: ["read"], type: "allow" },
+            ...permissions ?? [],
+        ];
+
+        // Rewriting an unchanged set would churn the record and its updatedAt for nothing — and the
+        // common update asks for exactly what it asked for last time.
+        if (JSON.stringify(role.values.permissions) === JSON.stringify(wanted)) {
+            return false;
+        }
+
+        const updated = this._roleSchema.build({ ...role.values, permissions: wanted, updatedAt: new Date() });
+        await ContentService.getInstance().update(roleId, updated);
+        return true;
+    }
+
+
     public async createRole(data: IRole, creatorUserId: string) {
         const date = new Date();
         const newRole = this._roleSchema.build({

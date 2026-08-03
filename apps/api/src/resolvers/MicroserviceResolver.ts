@@ -176,6 +176,53 @@ class MicroserviceResolver {
     }
 
     /**
+     * What a pending update would apply, with permission check.
+     *
+     * Same gate as installing: whoever may install may update, and both are the moment the operator
+     * sees what a service brings before agreeing to it.
+     */
+    public async getUpdateInfos(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().getUpdateInfo(id);
+    }
+
+
+    /**
+     * Bring up the version an update would install, so it can be inspected first.
+     */
+    public async startUpdateCandidate(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().startUpdateCandidate(id);
+    }
+
+
+    /**
+     * Take the candidate down — the operator looked and did not update.
+     */
+    public async stopUpdateCandidate(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().stopUpdateCandidate(id);
+    }
+
+
+    /**
+     * applies a pending update with permission check
+     */
+    public async updateMicroservice(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionInstall, roles);
+
+        return await MicroserviceService.getInstance().updateMicroservice(id);
+    }
+
+
+    /**
      * installs a registered microservice with permission check
      *
      * @param {string} id

@@ -70,7 +70,16 @@ export interface IMicroservice extends IValues {
     host: string;
     port: number;
     frontendURI?: string;
+    /** The manifest the operator approved at installation. */
     installationChecksum?: string;
+    /**
+     * The manifest of a pending update, armed when the operator asked to see it.
+     *
+     * Kept apart from `installationChecksum` on purpose: that one records consent already given,
+     * and an update that is looked at and abandoned must not overwrite it. On a successful update
+     * this becomes the new installationChecksum.
+     */
+    updateChecksum?: string;
     installed?: boolean;
     /** The version the running container reports — refreshed on every registration. */
     version: string;
