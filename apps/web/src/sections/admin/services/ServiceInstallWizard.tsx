@@ -1,4 +1,4 @@
-import type { IMicroservice, IServiceInstallationData, IServiceInstallationResponse, IServiceNodeEndpoint } from "herp-types";
+import type { IMicroservice, IServiceInstallationResponse, IServiceNodeEndpoint, IServiceReviewData } from "herp-types";
 import { useState } from "react";
 import Axios from "axios";
 import { Alert, Box, Button, CircularProgress, Collapse, Stack, Step, StepLabel, Stepper, Typography } from "@mui/material";
@@ -34,7 +34,7 @@ export default function ServiceInstallWizard({ serviceId, service, onInstalled }
 
     // GET the install info once the user reaches the review step — this also arms the server-side
     // checksum that the subsequent POST verifies.
-    const { data: installData, isFetching, isError } = useConfiguration<IServiceInstallationData>(
+    const { data: installData, isFetching, isError } = useConfiguration<IServiceReviewData>(
         open && step >= 1 ? `/services/install/${serviceId}` : undefined,
     );
 

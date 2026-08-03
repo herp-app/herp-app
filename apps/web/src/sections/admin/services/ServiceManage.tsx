@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, Divider, Grid, List, ListItem, Typograph
 import T from "../../../components/translation/Translation";
 import React from "react";
 import ServiceInstallWizard from "./ServiceInstallWizard";
+import ServiceUpdateWizard from "./ServiceUpdateWizard";
 import ServiceManageTaskRunner from "./ServiceManageTaskRunner";
 import ServiceHealthIndicator from "./ServiceHealthIndicator";
 import ServiceManageContainer from "./ServiceManageContainer";
@@ -28,6 +29,7 @@ const ServiceManage = () => {
     const infoList: {key: keyof IMicroservice, label: string, value: string | number}[] = [
         {key: "name", label: "Name", value: service.name},
         {key: "version", label: "Version", value: service.version},
+        {key: "installedVersion", label: "Installed Version", value: service.installedVersion ?? "not installed yet"},
         {key: "installed", label: "Installed", value: service.installed ? "Yes" : "No"},
         {key: "installChecksum", label: "Installation Checksum", value: service.installationChecksum ?? "not requested yet"},
         {key: "host", label: "Host", value: service.host},
@@ -40,7 +42,7 @@ const ServiceManage = () => {
             subtitle={service.description}
             actions={!service.installed
                 ? <ServiceInstallWizard serviceId={service._hid.toString()} service={service} onInstalled={() => { refetch(); }} />
-                : undefined}
+                : <ServiceUpdateWizard serviceId={service._hid.toString()} service={service} onUpdated={() => { refetch(); }} />}
         />
         <SectionContent>
 

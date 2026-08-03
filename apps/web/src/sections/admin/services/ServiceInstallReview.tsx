@@ -1,10 +1,11 @@
-import type { IServiceInstallationData, IServiceMigration, IMigrationOperation, IServiceNodeEndpoint, IValues, IBundle } from "herp-types";
+import type { IServiceInstallationData, IServiceReviewData, IServiceMigration, IMigrationOperation, IServiceNodeEndpoint, IValues, IBundle } from "herp-types";
 import { useState } from "react";
 import { Box, Chip, Collapse, List, ListItem, ListItemButton, ListItemText, Stack, Table, TableBody, TableCell, TableContainer, TableHead, TableRow, Typography } from "@mui/material";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useT } from "../../../components/translation/Translation";
 import { getLabel, isValidHid } from "../../../utils/helper";
 import useConfiguration from "../../../utils/useConfiguration";
+import ServiceReleaseNotes from "./ServiceReleaseNotes";
 
 /** Compact identifier for a migration operation — the entity/field/key it touches. */
 const operationSummary = (operation: IMigrationOperation): string => {
@@ -178,23 +179,27 @@ function SchemaChips({ schema }: { schema?: string }) {
 }
 
 /**
- * Reusable review of what installing (or updating) a service will apply: the permissions it requests,
- * the workflow nodes it offers, the configuration it delivers and the migrations it ships, as
- * readable tables + a tree. Driven by {@link IServiceInstallationData} + the service's node
- * endpoints, so an update flow can reuse it; the only lookup of its own is the name of a bundle the
- * service extends without shipping.
+ * Reusable review of what installing (or updating) a service will apply: what the service says about
+ * the versions involved, the permissions it requests, the workflow nodes it offers, the configuration
+ * it delivers and the migrations it ships, as readable prose, tables and a tree. Driven by
+ * {@link IServiceReviewData} + the service's node endpoints, so the install and the update flow show
+ * the same thing; the only lookup of its own is the name of a bundle the service extends without
+ * shipping.
  *
  * A section the service delivers nothing for is omitted rather than shown as empty.
  */
-export default function ServiceInstallReview({ data, nodes = [] }: { data: IServiceInstallationData; nodes?: Array<IServiceNodeEndpoint> }) {
+export default function ServiceInstallReview({ data, nodes = [] }: { data: IServiceReviewData; nodes?: Array<IServiceNodeEndpoint> }) {
     const t = useT();
+    const releases = data.releaseNotes ?? [];
     const permissions = data.permissions ?? [];
     const migrations = data.migrations ?? [];
     const configurationBundles = groupByBundle(data.configurations ?? []);
 
     // A section the service delivers nothing for is left out entirely — a list of "None" headings
-    // buries what the service actually does.
-    const deliversNothing = permissions.length === 0
+    // buries what the service actually does. Notes count as something delivered: a version whose
+    // only content is "nothing changed for you" is a legitimate release.
+    const deliversNothing = releases.length === 0
+        && permissions.length === 0
         && nodes.length === 0
         && configurationBundles.length === 0
         && migrations.length === 0;
@@ -205,6 +210,13 @@ export default function ServiceInstallReview({ data, nodes = [] }: { data: IServ
 
     return (
         <Stack spacing={3}>
+            {releases.length > 0 && (
+                <Box>
+                    <Typography variant="subtitle2" gutterBottom>{t("What the service says about this")}</Typography>
+                    <ServiceReleaseNotes releases={releases} />
+                </Box>
+            )}
+
             {permissions.length > 0 && (
                 <Box>
                     <Typography variant="subtitle2" gutterBottom>{t("Following permissions")}</Typography>

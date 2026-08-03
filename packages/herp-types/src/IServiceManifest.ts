@@ -44,6 +44,14 @@ export interface IServiceManifest {
      * config by the capture tool in a later step. Applied via MigrationService at install.
      */
     migrations?: IServiceInstallationData["migrations"];
+    /**
+     * Release notes declared inline, merged with whatever `releasesPath` finds.
+     *
+     * The folder is the normal way — a version's notes belong in a file the author can edit like any
+     * other document. This exists for the same reason the two fields above do: a service that
+     * assembles its manifest programmatically should not have to write files to say something.
+     */
+    releases?: IServiceInstallationData["releases"];
     /** Declared outbound destinations. Declaration only — not enforced until H2. */
     egress?: Array<string>;
 }

@@ -190,6 +190,29 @@ class MicroserviceResolver {
 
 
     /**
+     * Whether a newer version is waiting, without arming anything.
+     *
+     * Deliberately separate from {@link getUpdateInfos}: that one asks the candidate for its whole
+     * manifest and records the operator's consent to it, which is far too much for a page that only
+     * wants to know whether to offer an update at all.
+     */
+    public async getUpdateCandidate(id: string, user: User) {
+        const roles = await user.getRoles();
+        PermissionService.getInstance().checkPermission(permissionRead, roles);
+
+        const service = MicroserviceService.getInstance();
+        const pending = service.getPendingUpdate(id);
+
+        // Only the version travels: the candidate's address is the core's business, and the caller
+        // asking this question wants to know whether to offer an update and what it would cost.
+        return {
+            ...pending ? { version: pending.version } : { pending: false },
+            replacesRunning: service.candidateReplacesRunning,
+        };
+    }
+
+
+    /**
      * Bring up the version an update would install, so it can be inspected first.
      */
     public async startUpdateCandidate(id: string, user: User) {

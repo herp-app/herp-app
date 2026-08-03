@@ -116,6 +116,17 @@ function MenuLinkAnchor({ href, children }: { href: string; children?: React.Rea
     return anchor;
 }
 
+/**
+ * A fenced code block's info string is not just a language name: markdown-to-jsx runs it through its
+ * HTML attribute parser and puts the result on the `<code>` element. `disableParsingRawHTML` does
+ * not cover that path — no raw HTML is involved — so ```` ```txt style="background-image:url(…)" ````
+ * would put an attacker-chosen inline style, and with it a remote fetch and a full-viewport overlay,
+ * into the browser of whoever opens the text. Only the code itself survives.
+ */
+function MarkdownCode({ children }: { children?: React.ReactNode }) {
+    return <code>{children}</code>;
+}
+
 const options = {
     // Markdown here is content someone else wrote — a comment, a text field, a timeline entry, a
     // release note shipped inside a service image — and it is rendered in the browser of whoever
@@ -132,6 +143,7 @@ const options = {
         p: { component: Typography, props: { paragraph: true } },
         a: { component: MarkdownAnchor },
         li: { component: MarkdownListItem },
+        code: { component: MarkdownCode },
     },
 };
 

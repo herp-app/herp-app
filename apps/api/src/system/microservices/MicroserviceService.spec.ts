@@ -250,6 +250,34 @@ describe('Microservice Service Tests', () => {
         expect(after.version).toBe(before.version);
     });
 
+    // A candidate booked from the version alone is a record, not a container: the new code is already
+    // what is running. Mistaking it for one sends the update into a container swap it cannot perform
+    // — and the swap is the last step, so the migrations have already run by the time it fails.
+    it('has nothing to stop for a candidate the core did not start', async () => {
+        // Arrange
+        const microserviceService = MicroserviceService.getInstance();
+        await microserviceService.init();
+
+        const serviceHid = String(microservice1._hid);
+        const read = () => microserviceService.getMicroservices().data
+            .find((entry) => entry.name === microservice1.name)!.values;
+        read().installedVersion = '1.0.0';
+        read().version = '1.0.0';
+
+        await microserviceService.registerMicroservice({
+            ...microservice1,
+            version: '1.1.0',
+        } as IMicroservice);
+        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.1.0', containerId: '' });
+
+        // Act
+        const stopped = await microserviceService.stopUpdateCandidate(serviceHid);
+
+        // Assert — the candidate survives, so the update stays reachable.
+        expect(stopped).toBe(false);
+        expect(microserviceService.getCandidate(serviceHid)).toMatchObject({ version: '1.1.0' });
+    });
+
     describe('managed containers', () => {
         let runtime: FakeContainerRuntime;
 
@@ -492,8 +520,9 @@ describe('Microservice Service Tests', () => {
             // Act
             const installInfo = await microserviceService.getInstallInfo(microservice1._hid.toString());
 
-            // Assert
-            expect(installInfo).toStrictEqual(mockResponse);
+            // Assert — the manifest as delivered, plus the notes for the version being installed
+            // (none here: this service ships none).
+            expect(installInfo).toStrictEqual({ ...mockResponse, releaseNotes: [] });
             expect(axiosGetMock).toHaveBeenCalledTimes(1);
         });
 

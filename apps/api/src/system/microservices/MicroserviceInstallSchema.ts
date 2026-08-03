@@ -24,6 +24,10 @@ export const MicroserviceInstallSchema = Joi.object().keys({
     migrations: Joi.array().items(
         Joi.object().keys({
             bundle: Joi.string().required(),
+            // The version this migration belongs to — it is what places the migration in the
+            // update path. Joi rejects unknown keys, so leaving it out here would refuse every
+            // service that ships versioned migrations at all.
+            version: Joi.string().required(),
             label: Joi.string().required(),
             operations: Joi.array().items(
                 Joi.object().keys({
@@ -31,6 +35,15 @@ export const MicroserviceInstallSchema = Joi.object().keys({
                     params: Joi.object().unknown().required(),
                 }),
             ).min(1).required(),
+        }),
+    ).optional(),
+    // Release notes as shipped: raw markdown per version. Deliberately unvalidated beyond being
+    // two strings — the core parses the content and degrades on anything it cannot read, so a
+    // service must never fail to install over the prose it wrote.
+    releases: Joi.array().items(
+        Joi.object().keys({
+            version: Joi.string().required(),
+            notes: Joi.string().allow('').required(),
         }),
     ).optional(),
 });

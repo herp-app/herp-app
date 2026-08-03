@@ -1,4 +1,4 @@
-import type { IMicroservice, IServiceInstallationData, IServiceManifest, IServiceMigration, IServiceNodeConfiguration, IServiceTask } from "herp-types";
+import type { IMicroservice, IServiceInstallationData, IServiceManifest, IServiceMigration, IServiceNodeConfiguration, IServiceRelease, IServiceTask } from "herp-types";
 import type { ConnectionDetails } from "herp-connect";
 import type { FastifyBaseLogger, FastifyInstance, FastifyTypeProvider, RawServerDefault } from "fastify";
 import HerpConnect from "herp-connect";
@@ -49,6 +49,19 @@ export interface IHerpServiceOptions {
      * pin sequence. Everything found here is appended to the manifest's own `migrations`.
      */
     migrationsPath?: string;
+    /**
+     * Directory holding the release notes this service ships, read once at startup.
+     *
+     * One markdown file per version, named after the version it describes (`1.4.0.md`) — the file
+     * name *is* the version, so nothing has to be kept in sync. The core returns the notes between
+     * the installed and the new version when an operator reviews an update, which is the one moment
+     * a service gets to explain in prose what a diff of config objects cannot: what the change
+     * means, and what the operator has to do about it.
+     *
+     * The content is shipped untouched, frontmatter and all. The core parses it, so what the
+     * frontmatter may say can grow without every service having to be rebuilt.
+     */
+    releasesPath?: string;
     cache?: {
         /** Enable or disable the GET request cache. Default: true */
         enabled?: boolean;
@@ -319,6 +332,33 @@ function loadMigrations(directory: string): Array<IServiceMigration> {
 
 
 /**
+ * Read the release notes a directory holds, one per version.
+ *
+ * Deliberately the least strict of the three loaders: the file name becomes the version and the
+ * content is passed on byte for byte, unread. The neighbouring loaders throw on malformed content
+ * because a half-applied bundle is worse than no install — prose has no such failure mode, so
+ * nothing here can make a service refuse to start over a typo in its own changelog.
+ *
+ * A missing directory *is* still an error, exactly as it is for the other two: the option was passed
+ * on purpose, and a folder that did not make it into the image is a packaging mistake worth finding
+ * at startup rather than in front of an operator reviewing an update.
+ */
+function loadReleases(directory: string): Array<IServiceRelease> {
+    if (!Fs.existsSync(directory)) {
+        throw new Error(`Release notes directory "${directory}" does not exist`);
+    }
+
+    return Fs.readdirSync(directory)
+        .filter((file) => file.endsWith('.md'))
+        .sort()
+        .map((file) => ({
+            version: file.replace(/\.md$/, ''),
+            notes: Fs.readFileSync(Path.join(directory, file), 'utf8'),
+        }));
+}
+
+
+/**
  * Build a service from a single declarative manifest.
  *
  * This is the thin-SDK authoring entry: instead of hand-writing the `serviceInformation` +
@@ -359,6 +399,10 @@ export function defineService<ServiceConfiguration = {}>(
         migrations: [
             ...(manifest.migrations ?? []),
             ...(options?.migrationsPath ? loadMigrations(options.migrationsPath) : []),
+        ],
+        releases: [
+            ...(manifest.releases ?? []),
+            ...(options?.releasesPath ? loadReleases(options.releasesPath) : []),
         ],
     };
 

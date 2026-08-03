@@ -295,6 +295,42 @@ export function routeMicroservices(fastify: FastifyInstance) {
     });
 
     fastify.route<{ Params: { id: string } }>({
+        method: 'GET',
+        url: '/api/services/:id/update/candidate',
+        schema: {
+            description: 'Whether a newer version is waiting to be installed — read-only, unlike the update review, which records the operator\'s consent',
+            tags: ['microservices'],
+            response: 200,
+            security: [
+                {
+                    Authorization: [],
+                },
+            ],
+            params: {
+                type: 'object',
+                properties: {
+                    id: { type: 'string' },
+                },
+                additionalProperties: false,
+            },
+        },
+        handler: async function (request, reply) {
+            try {
+                const pending = await MicroserviceResolver.getInstance().getUpdateCandidate(request.params.id, request.User);
+                // Always 200: "nothing pending" is the normal answer, not a failure, and a polling
+                // card should not have to tell a 404 from a service that disappeared.
+                reply.status(200).send(pending);
+            } catch (e) {
+                if (e instanceof ServiceError) {
+                    replyServiceError(reply, e);
+                    return;
+                }
+                throw e;
+            }
+        },
+    });
+
+    fastify.route<{ Params: { id: string } }>({
         method: 'POST',
         url: '/api/services/:id/update/candidate',
         schema: {
@@ -350,8 +386,10 @@ export function routeMicroservices(fastify: FastifyInstance) {
         },
         handler: async function (request, reply) {
             try {
-                await MicroserviceResolver.getInstance().stopUpdateCandidate(request.params.id, request.User);
-                reply.status(200).send({ stopped: true });
+                const stopped = await MicroserviceResolver.getInstance().stopUpdateCandidate(request.params.id, request.User);
+                // `false` is a normal answer, not a failure: there was nothing to take down, or the
+                // candidate is the running service and taking it down would mean an outage.
+                reply.status(200).send({ stopped });
             } catch (e) {
                 if (e instanceof ServiceError) {
                     replyServiceError(reply, e);

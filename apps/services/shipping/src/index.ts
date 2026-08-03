@@ -61,6 +61,8 @@ const service = defineService<IConfiguration>({
   // The bundle this service owns, as plain config ymls. The core derives the ensure
   // operations from them at install.
   configPath: Path.join(__dirname, '../config'),
+  // One markdown file per version, named after it. Shown to the operator reviewing this version.
+  releasesPath: Path.join(__dirname, '../releases'),
 });
 
 

@@ -1,7 +1,7 @@
 import type { IMicroservice } from './Microservice.js';
 import type { IListResponse, IListSort } from '../utils/query/IQuery.js';
 import type { IPermission } from '../permissions/Permission.js';
-import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceMigration } from 'herp-types';
+import type { IMicroserviceTaskResponse, IServiceHealth, IMicroserviceHealthStatus, IServiceMigration, IServiceRelease } from 'herp-types';
 import ConfigurationService from '../configurations/ConfigurationService.js';
 import { setConfiguration } from '../configurations/ConfigurationUtils.js';
 import _ from 'lodash';
@@ -22,6 +22,7 @@ import { Query } from 'mingo';
 import Filter from '../filters/Filter.js';
 import ContentService from '../content/ContentService.js';
 import { applyServiceMigrations } from './applyServiceMigrations.js';
+import { selectReleases } from './serviceReleases.js';
 import { applyServiceConfigurations } from './applyServiceConfigurations.js';
 import ServiceInstallDocumentService, { UPDATE_STEPS } from './ServiceInstallDocument.js';
 import { validateServiceConfigurations } from './validateServiceConfigurations.js';
@@ -41,6 +42,8 @@ export interface IMicroserviceInstallation {
     }>;
     permissions: Array<IPermission>;
     migrations?: Array<IServiceMigration>;
+    /** Raw release notes, all the service knows about; the core picks the range it needs. */
+    releases?: Array<IServiceRelease>;
 }
 
 /** Status of a single provisioning step, rendered as a coloured icon in the add dialog. */
@@ -258,6 +261,20 @@ class MicroserviceService {
 
 
     /**
+     * Whether starting a candidate takes the running service's place instead of standing beside it.
+     *
+     * The topology decides, and the operator has to be told which one they are in before they press
+     * the button: on a shared docker network the service keeps serving while the new version is
+     * inspected, while a host-reachable setup has one published port to give and the new version
+     * takes it. Exposed as a property of the update rather than of the runtime — what matters to a
+     * caller is the consequence, not the docker detail behind it.
+     */
+    public get candidateReplacesRunning(): boolean {
+        return ContainerRuntimeService.getInstance().hostReachable;
+    }
+
+
+    /**
      * A newer version waiting to be installed.
      *
      * Normally that is a candidate the core started and is holding — next to the service or, in
@@ -366,15 +383,28 @@ class MicroserviceService {
      * Only meaningful for the parallel case. In host-reachable mode the container replaced the
      * service, so there is nothing to remove without taking the service with it; it keeps running
      * the newer code until the update is actually performed, and `getPendingUpdate` keeps saying so.
+     *
+     * @returns whether a candidate was actually taken down
      */
-    public async stopUpdateCandidate(serviceHid: string): Promise<void> {
+    public async stopUpdateCandidate(serviceHid: string): Promise<boolean> {
         const candidate = this._candidates.get(serviceHid);
-        if (!candidate) {
-            return;
+        // Nothing to take down: no candidate, or one that is only a record of a version a service
+        // reported about itself. Forgetting that would not stop anything and would only hide the
+        // update until the service is restarted.
+        if (!candidate?.containerId) {
+            return false;
+        }
+
+        // In place, this container is not *next to* the service — it is the service. Removing it
+        // would take the service down and leave nothing behind to put back, since the old image is
+        // no longer running. The newer code keeps serving until the update is actually performed.
+        if (ContainerRuntimeService.getInstance().hostReachable) {
+            return false;
         }
 
         await this._runtime.remove(candidate.containerId).catch(() => undefined);
         this.forgetCandidate(serviceHid);
+        return true;
     }
 
 
@@ -387,11 +417,19 @@ class MicroserviceService {
      */
     private _sweepExpiredCandidates(): void {
         const deadline = Date.now() - CANDIDATE_TTL_MS;
+        const replacesRunning = this.candidateReplacesRunning;
         for (const [serviceHid, candidate] of this._candidates) {
-            if (candidate.registeredAt < deadline) {
-                void this._runtime.remove(candidate.containerId).catch(() => undefined);
-                this.forgetCandidate(serviceHid);
+            if (candidate.registeredAt >= deadline) {
+                continue;
             }
+            // Where the candidate took the running service's place, only the bookkeeping expires.
+            // Removing that container would take the service down half an hour after somebody looked
+            // at an update and got distracted, and the update stays visible either way: the record
+            // still says the running version is not the installed one.
+            if (!replacesRunning && candidate.containerId) {
+                void this._runtime.remove(candidate.containerId).catch(() => undefined);
+            }
+            this.forgetCandidate(serviceHid);
         }
     }
 
@@ -549,7 +587,15 @@ class MicroserviceService {
 
         const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
-        return result;
+
+        // The raw notes stay out of the review: a service ships its whole history, and what is worth
+        // reading here is what this one version says about itself. Built after the checksum, which
+        // must keep hashing what the service actually answered.
+        const { releases, ...manifest } = result;
+        return {
+            ...manifest,
+            releaseNotes: selectReleases(releases, { to: String(microservice.values.version ?? '') }),
+        };
     }
 
     /**
@@ -582,7 +628,14 @@ class MicroserviceService {
         const changedMicroservice = microservice.schema.build(newMicroservice, microservice.values);
         await ConfigurationDAO.getInstance().set(changedMicroservice.values);
 
-        return { ...result, version: pending.version, installedVersion: microservice.values.installedVersion };
+        const installedVersion = microservice.values.installedVersion ? String(microservice.values.installedVersion) : undefined;
+        const { releases, ...manifest } = result;
+        return {
+            ...manifest,
+            releaseNotes: selectReleases(releases, { from: installedVersion, to: pending.version }),
+            version: pending.version,
+            installedVersion,
+        };
     }
 
 
@@ -723,7 +776,11 @@ class MicroserviceService {
         const candidate = this._candidates.get(microservice._hid.toString());
         const hostReachable = ContainerRuntimeService.getInstance().hostReachable;
 
-        if (hostReachable || !candidate) {
+        // A candidate the core did not start has no container behind it — a self-registered service
+        // that came back reporting a newer version is booked as one from the version alone. There is
+        // nothing to swap: the new code is already what is running. Getting this wrong is expensive,
+        // because the swap is the last step and the migrations have run by the time it is reached.
+        if (hostReachable || !candidate?.containerId) {
             return candidate?.containerId || String(microservice.values.containerId ?? '');
         }
 

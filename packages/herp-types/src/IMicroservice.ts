@@ -1,5 +1,6 @@
 import type { HerpId, IPermission, ISchema, IValues } from "./types.js";
 import type { IServiceMigration } from "./IMigration.js";
+import type { IParsedServiceRelease, IServiceRelease } from "./IServiceRelease.js";
 
 /** The `node` declaration of a microservice endpoint (MicroserviceSchema):
  *  the contract a service ships at registration time for the workflow node
@@ -130,6 +131,30 @@ export interface IServiceInstallationData {
     permissions?: Array<Omit<IPermission, "_hid">>;
     /** Ensure migrations the service ships; the core applies them via MigrationService at install. */
     migrations?: Array<IServiceMigration>;
+    /**
+     * Release notes, one per version the service knows about — raw, in no particular order.
+     *
+     * A service ships all of them because it has no idea which version an installation is on; the
+     * core picks the range it needs, exactly as it does with the migrations.
+     */
+    releases?: Array<IServiceRelease>;
+}
+
+/**
+ * What the core answers when an operator reviews an installation or an update.
+ *
+ * The manifest as the service delivered it, plus what only the core can add: the release notes for
+ * exactly this step, already parsed, and — on an update — the two versions the step spans. The raw
+ * `releases` array does not travel on; a service ships its whole history and the operator is being
+ * asked about one step of it.
+ */
+export interface IServiceReviewData extends Omit<IServiceInstallationData, "releases"> {
+    /** Notes for the versions this step covers, newest first. Empty when the service ships none. */
+    releaseNotes?: Array<IParsedServiceRelease>;
+    /** The version being installed. Only on an update. */
+    version?: string;
+    /** The version the configuration is at. Only on an update, and undefined before the first one. */
+    installedVersion?: string;
 }
 
 export interface IServiceInstallationResponse {
