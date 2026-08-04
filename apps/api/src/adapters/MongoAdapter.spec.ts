@@ -105,6 +105,22 @@ describe('Mongo Adapter Tests', () => {
         expect(result[1].name).toBe(newData2.values.name);
     });
 
+    // `typeof null` is "object", so an empty slot in a list used to reach `.constructor` and take
+    // the whole read down — every document in the collection, for every reader, because of one null.
+    it('reads a document whose list holds an empty slot', async () => {
+        // The complex schema is registered by the earlier case, as the rest of this file relies on.
+        await MongoAdapter.getInstance().createDocument(collectionNameComplex, newDataComplex);
+
+        // Planted past the schema, the way a cleared row or a partially written import leaves one.
+        await mongoose.connection.db.collection(collectionNameComplex)
+            .updateMany({}, { $set: { multiple: ['elem1', null] } });
+
+        const result = await MongoAdapter.getInstance().findDocuments(collectionNameComplex, complexSchema);
+
+        expect(result).toHaveLength(1);
+        expect(result[0].multiple).toEqual(['elem1', null]);
+    });
+
     it('find Document by ID', async () => {
         const documentId = await MongoAdapter.getInstance().createDocument(collectionName, newData);
 

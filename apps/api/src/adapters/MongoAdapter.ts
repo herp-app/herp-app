@@ -388,11 +388,15 @@ class MongoAdapter implements StorageAdapter {
                 const sub = d[key];
                 if (Array.isArray(sub)) {
                     sub.forEach((elem, index) => {
-                        if (typeof elem === "object" && elem.constructor.name === "Object") {
+                        // `typeof null` is "object", so an empty slot in a list — which a multiple
+                        // field acquires the moment a row is cleared — used to reach `.constructor`
+                        // and take the whole read down with it. Every document in the collection,
+                        // for every reader, because of one null.
+                        if (elem !== null && typeof elem === "object" && elem.constructor.name === "Object") {
                             d[key][index] = this._removeMongoId(elem as IValues);
                         }
                     });
-                } else if (typeof sub === "object" && sub.constructor.name === "Object") {
+                } else if (sub !== null && typeof sub === "object" && sub.constructor.name === "Object") {
                     d[key] = this._removeMongoId(sub as IValues);
                 }
             }
